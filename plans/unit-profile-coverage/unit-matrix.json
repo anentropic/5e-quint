@@ -5352,7 +5352,7 @@
       "id": "battle.spell-access-magic-initiate-casting",
       "profileKind": "spell-invocation",
       "qntOwners": [
-        "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+        "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
       ],
       "runtimeOwners": [
         "packages/battle-runtime/src/character-battle-resources.ts",
@@ -5370,7 +5370,7 @@
       "verificationOwners": [
         {
           "kind": "qnt-proof",
-          "ownerPath": "packages/battle-runtime/battle-runtime-magic-initiate-spell-access-tests.qnt"
+          "ownerPath": "packages/battle-runtime/battle-runtime-spell-access-casting-tests.qnt"
         },
         {
           "kind": "runtime-test",
@@ -11222,16 +11222,16 @@
         "joinStatus": "covered",
         "obligations": [
           {
-            "obligationId": "BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING",
+            "obligationId": "BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING",
             "runtime": "battle",
             "status": "covered",
-            "title": "Battle source-scoped Magic Initiate cantrip and prepared level-one casting with independent free-cast and slot cast options"
+            "title": "Battle source-scoped Magic Initiate and species trait cantrip and prepared casting with independent free-cast and slot cast options"
           }
         ],
         "profileId": "battle.spell-access-magic-initiate-casting",
         "profileKind": "spell-invocation",
         "qntOwners": [
-          "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+          "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
         ]
       },
       {
@@ -14202,16 +14202,16 @@
               "joinStatus": "covered",
               "obligations": [
                 {
-                  "obligationId": "BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING",
+                  "obligationId": "BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Battle source-scoped Magic Initiate cantrip and prepared level-one casting with independent free-cast and slot cast options"
+                  "title": "Battle source-scoped Magic Initiate and species trait cantrip and prepared casting with independent free-cast and slot cast options"
                 }
               ],
               "profileId": "battle.spell-access-magic-initiate-casting",
               "profileKind": "spell-invocation",
               "qntOwners": [
-                "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+                "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
               ]
             }
           ],
@@ -14224,16 +14224,16 @@
               "joinStatus": "covered",
               "obligations": [
                 {
-                  "obligationId": "BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING",
+                  "obligationId": "BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Battle source-scoped Magic Initiate cantrip and prepared level-one casting with independent free-cast and slot cast options"
+                  "title": "Battle source-scoped Magic Initiate and species trait cantrip and prepared casting with independent free-cast and slot cast options"
                 }
               ],
               "profileId": "battle.spell-access-magic-initiate-casting",
               "profileKind": "spell-invocation",
               "qntOwners": [
-                "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+                "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
               ]
             }
           ],
@@ -14246,16 +14246,16 @@
               "joinStatus": "covered",
               "obligations": [
                 {
-                  "obligationId": "BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING",
+                  "obligationId": "BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Battle source-scoped Magic Initiate cantrip and prepared level-one casting with independent free-cast and slot cast options"
+                  "title": "Battle source-scoped Magic Initiate and species trait cantrip and prepared casting with independent free-cast and slot cast options"
                 }
               ],
               "profileId": "battle.spell-access-magic-initiate-casting",
               "profileKind": "spell-invocation",
               "qntOwners": [
-                "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+                "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
               ]
             }
           ],
@@ -34114,7 +34114,7 @@
           "id": "battle.spell-access-magic-initiate-casting",
           "profileKind": "spell-invocation",
           "qntOwners": [
-            "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+            "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/character-battle-resources.ts",
@@ -34132,7 +34132,7 @@
           "verificationOwners": [
             {
               "kind": "qnt-proof",
-              "ownerPath": "packages/battle-runtime/battle-runtime-magic-initiate-spell-access-tests.qnt"
+              "ownerPath": "packages/battle-runtime/battle-runtime-spell-access-casting-tests.qnt"
             },
             {
               "kind": "runtime-test",
@@ -34179,7 +34179,7 @@
           "id": "battle.spell-access-magic-initiate-casting",
           "profileKind": "spell-invocation",
           "qntOwners": [
-            "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+            "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/character-battle-resources.ts",
@@ -34197,7 +34197,7 @@
           "verificationOwners": [
             {
               "kind": "qnt-proof",
-              "ownerPath": "packages/battle-runtime/battle-runtime-magic-initiate-spell-access-tests.qnt"
+              "ownerPath": "packages/battle-runtime/battle-runtime-spell-access-casting-tests.qnt"
             },
             {
               "kind": "runtime-test",
@@ -34244,7 +34244,7 @@
           "id": "battle.spell-access-magic-initiate-casting",
           "profileKind": "spell-invocation",
           "qntOwners": [
-            "packages/battle-runtime/battle-runtime-magic-initiate-spell-access.qnt"
+            "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/character-battle-resources.ts",
@@ -34262,7 +34262,7 @@
           "verificationOwners": [
             {
               "kind": "qnt-proof",
-              "ownerPath": "packages/battle-runtime/battle-runtime-magic-initiate-spell-access-tests.qnt"
+              "ownerPath": "packages/battle-runtime/battle-runtime-spell-access-casting-tests.qnt"
             },
             {
               "kind": "runtime-test",
