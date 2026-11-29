@@ -2,6 +2,62 @@
 
 ## 0.2.0 — unreleased
 
+- Add the Dragonborn's Draconic Flight. From character level 5 a Dragonborn
+  can use a Bonus Action, once per Long Rest, for a Fly Speed equal to its
+  Speed for 10 minutes. A new `endOngoingFeature` runtime command retracts the
+  wings with no action. Whenever an ongoing feature's Fly Speed ends
+  (retracted, Incapacitated or expired), the battle asks whether the creature
+  falls, as it does for a Fly spell: `BattleFlySpeedGrantEndFallCleanupFrame`
+  now carries `endedGrant`, an `EndedFlySpeedGrantSource` that is the ended
+  spell effect or the ended ongoing feature. Species traits can now be gated
+  by `acquiredAtCharacterLevel`.
+
+- Apply species traits to a character built from a character sheet. A sheet
+  binds its species traits as support profiles, and Halfling Luck, Brave,
+  Dwarven Resilience's save Advantage, Gnomish Cunning and Goliath Powerful
+  Build read only Unit feature bindings, so a sheet-built character lost them.
+  They now read either binding.
+
+- Add the Elf's Fey Ancestry, Keen Senses and Trance. Fey Ancestry gives
+  Advantage on saves to avoid or end Charmed. Keen Senses is a skill
+  proficiency choice of Insight, Perception or Survival. Trance is a new
+  `sleepless_trance` species trait shape: a character with it succeeds on
+  Sleep's saves automatically, without the table's non-sleeper fact. Its
+  4-hour Long Rest is recorded but not yet used by the character sheet.
+
+- Add the Elf's Elven Lineage and the Tiefling's Fiendish Legacy and
+  Otherworldly Presence. Both lineage traits use the `species_lineage_choice`
+  shape Gnomish Lineage uses, each with its own choice key (`elven_lineage`,
+  `fiendish_legacy`), and add character level 3 and 5 spell tiers. The
+  lineage spellcasting ability choice key is now
+  `species_lineage_spellcasting_ability` (was
+  `gnomish_lineage_spellcasting_ability`), and
+  `CharacterBuild.speciesChoiceFacts.gnomishLineage` is now `speciesLineage`.
+  The character sheet lists each lineage's spells, with one free cast per Long
+  Rest for the leveled ones, and Otherworldly Presence's Thaumaturgy. In
+  battle, a Fiendish Legacy gives its damage Resistance and a Wood Elf has a
+  35-foot Speed. The High Elf's Long Rest cantrip replacement is not yet
+  supported. A species free cast spent on the sheet stays spent through a
+  battle. Saved Elf and Tiefling
+  builds finalized before this change, saved Gnome builds that carry
+  `gnomishLineage`, and drafts that hold the old ability choice key no longer
+  load; rebuild them with the new lineage choice.
+
+- Cast species trait spells in battle. `CharacterBattleSpellAccessInit` is
+  now a union of `CharacterBattleFeatSpellAccessInit` (Magic Initiate, as
+  before) and `CharacterBattleSpeciesTraitSpellAccessInit`, which carries a
+  species trait's cantrips and always-prepared spells, the ability chosen
+  for its lineage, and its `grantSelection` (the selected lineage option, or
+  the fixed spells of a trait cast with the lineage's ability). Battle admits
+  exactly the spells and free casts that selection gives at the character's
+  level. Each prepared spell can be cast with its free casts (one
+  per Long Rest, or Proficiency Bonus times for the Forest Gnome's Speak with
+  Animals) or with a Spell Slot of its level or higher. A character whose only
+  spells come from a species trait now gets Spell-Access-only casting in
+  battle. The rules-kernel obligation
+  `BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING` is now
+  `BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING`.
+
 - Start the battle's opening turn like every other turn, so the first
   participant gets its start-of-turn effects, such as a Death Saving Throw at
   0 Hit Points or Heroic Warrior's Heroic Inspiration. When that start needs a

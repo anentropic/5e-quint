@@ -192,6 +192,7 @@ import {
   activeSelfTransformationModeEffect,
   spellCreatedHeldObjectEffectsForActor,
 } from "./spells-active-effects.ts";
+import { endOngoingFeatureActs } from "./ongoing-feature-dismissal.ts";
 import {
   attackActionOptionIsOrdinaryAttackAction,
   attackSubjectPart,
@@ -885,6 +886,7 @@ function discoverBattleActsWithoutRouteEvents(
     ...linkedDefenseResistanceDamageShareSeparationActs(state, actorId),
   );
   acts.push(...endConcentrationActs(state, actorId));
+  acts.push(...endOngoingFeatureActs(state, actorId));
   const readyResponses = readyResponseChoices(state, actorId, acts);
   if (
     includeReady &&
@@ -2199,7 +2201,7 @@ export function dashActsForActor(
 ): readonly BattleActDiscoveryCandidate[] {
   const actor = state.combatants.get(actorId);
   if (actor === undefined) return [];
-  const speedKinds = representedMovementSpeedKinds(actor);
+  const speedKinds = representedMovementSpeedKinds(state, actor);
 
   return speedKinds.map((speedKind) => ({
     subject: dashSubjectForSpeedKind(actorId, speedKind),
