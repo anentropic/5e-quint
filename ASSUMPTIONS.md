@@ -654,3 +654,25 @@ remains the same from round to round." `.references/srd-5.2.1/rules-glossary.md`
 dead creature returning to life. The SRD doesn't say whether a dead creature
 is still a participant that takes turns, or who stops the fighting when
 nobody is left alive.
+
+## A78: A feature die on any ability check or saving throw is offered when the roll fails
+
+**Assumption:** A feature that adds its die to an ability check or a saving
+throw after the roll is seen (Dark One's Own Luck) is offered on a roll that
+fails, as the other dice added to a failed D20 Test are (A68): once the roll's
+rerolls are decided, while the test as it stands fails. A roll that succeeds
+isn't offered the die. A Death Saving Throw is a saving throw, so the die is
+offered on a failed one and counts toward 10 as A69 sets. The use is spent
+when the die is added, whether or not the test then succeeds.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Dark One's Own
+Luck": "When you make an ability check or a saving throw, you can use this
+feature to add 1d10 to your roll. You can do so after seeing the roll but
+before any of the roll's effects occur." and "you can use it no more than
+once per roll". The feature isn't limited to a failed roll, but a die added
+to a roll that already succeeds changes nothing the engine resolves: an
+ability check's DC and a saving throw's outcome are both met already. The SRD
+doesn't say whether the roller may wait to see the effects of other dice
+before using it; the model asks once the rerolls are decided, alongside the
+other added dice, in the order the roller chooses. Unlike Tactical Mind, the
+feature says nothing about a use that fails, so the use is spent either way.

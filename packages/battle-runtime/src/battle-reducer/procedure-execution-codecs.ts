@@ -19,6 +19,7 @@ import {
   BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
   DRACONIC_ANCESTRY_DAMAGE_TYPES,
   DRACONIC_ANCESTRY_DAMAGE_TYPE_HOLE_ID,
+  FAILED_D20_TEST_FEATURE_DIE_TESTS,
 } from "../unit-feature-execution-constants.ts";
 import {
   BattleProcedureExecutionRef,
@@ -996,19 +997,21 @@ export const UnitFeatureBonusActionDelegatedStandardActionsProcedureExecutionSch
     actionEconomy: BonusActionDelegatedStandardActionsProcedureExecutionSchema,
   });
 
-export const FailedAbilityCheckResourceBoostProcedureExecutionSchema =
-  Schema.Struct({
-    kind: Schema.Literal("failedAbilityCheckResourceBoost"),
-    abilityCheck: Schema.Struct({
-      trigger: Schema.Literal("failedAbilityCheck"),
-      bonus: Schema.Struct({
-        dice: Schema.Literal(1),
-        dieSize: Schema.Literal(10),
-      }),
-      spends: MechanicalResourceSpendSchema,
-      refundSpendOnStillFailed: Schema.Literal(true),
+export const FailedD20TestFeatureDieProcedureExecutionSchema = Schema.Struct({
+  kind: Schema.Literal("failedD20TestFeatureDie"),
+  d20Test: Schema.Struct({
+    trigger: Schema.Literal("failedD20Test"),
+    tests: Schema.NonEmptyArray(
+      Schema.Literals(FAILED_D20_TEST_FEATURE_DIE_TESTS),
+    ),
+    bonus: Schema.Struct({
+      dice: Schema.Literal(1),
+      dieSize: Schema.Literal(10),
     }),
-  });
+    spends: MechanicalResourceSpendSchema,
+    refundSpendOnStillFailed: Schema.Boolean,
+  }),
+});
 
 export const FailedSavingThrowRerollProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("failedSavingThrowReroll"),
@@ -1372,7 +1375,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
     selection: AttackRollDefenseSelectionSchema,
   }),
   BrutalStrikeProcedureExecutionSchema,
-  FailedAbilityCheckResourceBoostProcedureExecutionSchema,
+  FailedD20TestFeatureDieProcedureExecutionSchema,
   FailedSavingThrowRerollProcedureExecutionSchema,
   MagicActionHealingPoolProcedureExecutionSchema,
   MagicActionAreaSaveDamageHealingProcedureExecutionSchema,
@@ -1415,7 +1418,7 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   AttackActionAttackCountScalingProcedureExecutionSchema,
   ZeroHitPointReplacementProcedureExecutionSchema,
   BonusActionDashTemporaryHitPointsProcedureExecutionSchema,
-  FailedAbilityCheckResourceBoostProcedureExecutionSchema,
+  FailedD20TestFeatureDieProcedureExecutionSchema,
   FailedSavingThrowRerollProcedureExecutionSchema,
   SpellSlotHealingModifierProcedureExecutionSchema,
   MagicActionHealingPoolProcedureExecutionSchema,

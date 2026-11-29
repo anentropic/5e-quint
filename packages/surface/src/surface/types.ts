@@ -1125,8 +1125,8 @@ export type SpellbookRitualAccessMechanics = Schema.Schema.Type<
 export type RestSpellSlotRecoveryMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.RestSpellSlotRecoveryMechanicsSchema
 >;
-export type FailedAbilityCheckResourceBoostMechanics = Schema.Schema.Type<
-  typeof SurfaceSchema.FailedAbilityCheckResourceBoostMechanicsSchema
+export type FailedD20TestFeatureDieMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.FailedD20TestFeatureDieMechanicsSchema
 >;
 export type SpellSlotHealingModifierMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.SpellSlotHealingModifierMechanicsSchema

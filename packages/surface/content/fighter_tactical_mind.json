@@ -11,13 +11,17 @@
       },
       "kind": "dice"
     },
-    "family": "failed_ability_check_resource_boost",
+    "family": "failed_d20_test_feature_die",
     "refundSpendOnStillFailed": true,
     "spends": {
+      "kind": "linked_resource_use",
       "resourceUnitId": "fighter_second_wind"
     },
     "trigger": {
-      "kind": "failed_ability_check"
+      "kind": "failed_d20_test",
+      "tests": [
+        "ability_check"
+      ]
     }
   },
   "name": "Tactical Mind",

@@ -10,11 +10,14 @@ let tacticalMind =
           }
 
       , mechanics =
-          { family = "failed_ability_check_resource_boost"
-          , trigger = { kind = "failed_ability_check" }
+          { family = "failed_d20_test_feature_die"
+          , trigger = { kind = "failed_d20_test", tests = [ "ability_check" ] }
           -- Required SRD cross-record reference: classes.md:4814-4816
           -- names Second Wind as the resource Tactical Mind expends.
-          , spends = { resourceUnitId = "fighter_second_wind" }
+          , spends =
+              { kind = "linked_resource_use"
+              , resourceUnitId = "fighter_second_wind"
+              }
           , bonus = { kind = "dice", expr = { dice = 1, dieSize = 10 } }
           , refundSpendOnStillFailed = True
           }

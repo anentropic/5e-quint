@@ -496,7 +496,7 @@ export {
   StartingEquipmentItemRefSchema,
   TimeResetCadenceSchema,
   EnemyZeroHitPointTemporaryHitPointsMechanicsSchema,
-  FailedAbilityCheckResourceBoostMechanicsSchema,
+  FailedD20TestFeatureDieMechanicsSchema,
   SpellSlotHealingModifierMechanicsSchema,
   SteadyAimMechanicsSchema,
   D20TestDieMinimumMechanicsSchema,

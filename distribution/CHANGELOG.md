@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- Support level-6 Warlock Fiend Patron Dark One's Own Luck: a failed ability
+  check or saving throw, a Death Saving Throw included, offers the roller's
+  1d10 once its rerolls are decided, and each use is spent when the die is
+  added (ASSUMPTIONS.md A78). Tactical Mind and Dark One's Own Luck now share
+  one Surface family, `failed_d20_test_feature_die`, which names the tests it
+  adds to and spends a linked resource or the feature's own uses. Battle holes
+  and fills rename `failedAbilityCheckResourceBoosts` to
+  `failedD20TestFeatureDice` and the effect kind to
+  `failed_d20_test_feature_die`; saving throw and Death Saving Throw holes
+  offer it too.
+
 - Start the battle's opening turn like every other turn, so the first
   participant gets its start-of-turn effects, such as a Death Saving Throw at
   0 Hit Points or Heroic Warrior's Heroic Inspiration. When that start needs a

@@ -2,7 +2,7 @@
 import type { AttackRollDefenseSelection as SharedAttackRollDefenseSelection } from "@dnd/shared/game-facts";
 // RAW-COVERAGE: runtime-owner RAW-QCORE9-UNIT-FEATURE-PROFILES-001
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bonus-action-healing-movement-rider
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.failed-ability-check-resource-boost unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.failed-d20-test-feature-die unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike-option-grant
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
@@ -177,6 +177,7 @@ import {
   type CunningStrikeSizeGatedConditionSaveEffect,
   type HideActionObscurementPermissionProfile,
   type MartialArtsDieSize,
+  type FailedD20TestFeatureDieTest,
   type OngoingFeatureDamageModifier,
   type OngoingFeatureExtensionTrigger,
   type OngoingFeatureLifecycleProfile,
@@ -189,8 +190,8 @@ import {
 } from "./unit-feature-execution-constants.ts";
 export const ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE =
   "zeroHitPointReplacement";
-export const FAILED_ABILITY_CHECK_RESOURCE_BOOST_SUPPORT_PROFILE =
-  "failedAbilityCheckResourceBoost";
+export const FAILED_D20_TEST_FEATURE_DIE_SUPPORT_PROFILE =
+  "failedD20TestFeatureDie";
 export const FAILED_SAVING_THROW_REROLL_SUPPORT_PROFILE =
   "failedSavingThrowReroll";
 export const BARDIC_INSPIRATION_GRANT_SUPPORT_PROFILE =
@@ -286,7 +287,7 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   DRUID_WILD_SHAPE_KNOWN_FORM_SUPPORT_PROFILE,
   DRUID_WILD_COMPANION_SPELL_CAST_SUPPORT_PROFILE,
   BONUS_ACTION_DASH_TEMPORARY_HIT_POINTS_SUPPORT_PROFILE,
-  FAILED_ABILITY_CHECK_RESOURCE_BOOST_SUPPORT_PROFILE,
+  FAILED_D20_TEST_FEATURE_DIE_SUPPORT_PROFILE,
   FAILED_SAVING_THROW_REROLL_SUPPORT_PROFILE,
   MONK_FOCUS_BATTLE_OPTIONS_SUPPORT_PROFILE,
   SPELL_SLOT_HEALING_MODIFIER_SUPPORT_PROFILE,
@@ -469,20 +470,25 @@ export type BattleBonusActionDashTemporaryHitPointsSupportProfile = {
   readonly kind: typeof BONUS_ACTION_DASH_TEMPORARY_HIT_POINTS_SUPPORT_PROFILE;
   readonly dashTemporaryHitPoints: BonusActionDashTemporaryHitPointsProfile;
 };
-export type FailedAbilityCheckResourceBoostProfile = {
-  readonly trigger: "failedAbilityCheck";
+export type FailedD20TestFeatureDieProfile = {
+  readonly trigger: "failedD20Test";
+  readonly tests: ReadonlyNonEmptyArray<FailedD20TestFeatureDieTest>;
   readonly bonus: {
     readonly dice: 1;
     readonly dieSize: 10;
   };
+  /**
+   * The Unit whose resource pays: another feature's, or the feature's own
+   * uses, which the feature's own Unit owns.
+   */
   readonly spends: {
     readonly resourceUnitId: AuthoredUnitSource["id"];
   };
-  readonly refundSpendOnStillFailed: true;
+  readonly refundSpendOnStillFailed: boolean;
 };
-export type BattleFailedAbilityCheckResourceBoostSupportProfile = {
-  readonly kind: typeof FAILED_ABILITY_CHECK_RESOURCE_BOOST_SUPPORT_PROFILE;
-  readonly abilityCheck: FailedAbilityCheckResourceBoostProfile;
+export type BattleFailedD20TestFeatureDieSupportProfile = {
+  readonly kind: typeof FAILED_D20_TEST_FEATURE_DIE_SUPPORT_PROFILE;
+  readonly d20Test: FailedD20TestFeatureDieProfile;
 };
 export type BattleOngoingFeatureActivationMovementRiderSupportProfile = {
   readonly kind: "ongoingFeatureActivationMovementRider";
@@ -1122,7 +1128,7 @@ export type BattleUnitSupportProfile =
   | BattleHideActionObscurementPermissionSupportProfile
   | BattleAttackActionAttackCountScalingSupportProfile
   | BattleBonusActionDashTemporaryHitPointsSupportProfile
-  | BattleFailedAbilityCheckResourceBoostSupportProfile
+  | BattleFailedD20TestFeatureDieSupportProfile
   | BattleOngoingFeatureActivationMovementRiderSupportProfile
   | BattlePassiveInitiativeRollModeSupportProfile
   | BattleBonusActionHealingMovementRiderSupportProfile
@@ -1169,7 +1175,7 @@ export type BattleUnitSupportProfile =
       | "hideActionObscurementPermission"
       | "attackActionAttackCountScaling"
       | "bonusActionDashTemporaryHitPoints"
-      | "failedAbilityCheckResourceBoost"
+      | "failedD20TestFeatureDie"
       | "bonusActionHealingMovementRider"
       | "failedSavingThrowReroll"
       | "spellSlotHealingModifier"
@@ -1796,17 +1802,17 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     supportProfiles.push(bonusActionDashTemporaryHitPointsSupport);
   }
 
-  const failedAbilityCheckResourceBoostSupport =
-    battleFailedAbilityCheckResourceBoostSupportForUnit(input.unit);
+  const failedD20TestFeatureDieSupport =
+    battleFailedD20TestFeatureDieSupportForUnit(input.unit);
   /* v8 ignore start -- @preserve -- Each focused hook reader owns malformed-shape conformance; this branch only translates its unsupported sentinel into the aggregate typed issue. */
-  if (failedAbilityCheckResourceBoostSupport === "unsupported") {
+  if (failedD20TestFeatureDieSupport === "unsupported") {
     return battleUnitSupportProfileIssue(
-      `Unsupported battle failed ability-check resource boost Unit hook: ${input.unit.id}.`,
+      `Unsupported battle failed D20 Test feature die Unit hook: ${input.unit.id}.`,
     );
   }
   /* v8 ignore stop -- @preserve */
   supportProfiles.push(
-    ...presentSupportProfiles(failedAbilityCheckResourceBoostSupport),
+    ...presentSupportProfiles(failedD20TestFeatureDieSupport),
   );
 
   supportProfiles.push(
@@ -2636,8 +2642,8 @@ export type SupportedUnitFeatureFacts =
       readonly dashTemporaryHitPoints: BonusActionDashTemporaryHitPointsProfile;
     }
   | {
-      readonly kind: "failedAbilityCheckResourceBoost";
-      readonly abilityCheck: FailedAbilityCheckResourceBoostProfile;
+      readonly kind: "failedD20TestFeatureDie";
+      readonly d20Test: FailedD20TestFeatureDieProfile;
     }
   | {
       readonly kind: "failedSavingThrowReroll";
@@ -3185,8 +3191,8 @@ export type BattleBonusActionDashTemporaryHitPointsSupport =
   | "unsupported"
   | null;
 
-export type BattleFailedAbilityCheckResourceBoostSupport =
-  | BattleFailedAbilityCheckResourceBoostSupportProfile
+export type BattleFailedD20TestFeatureDieSupport =
+  | BattleFailedD20TestFeatureDieSupportProfile
   | "unsupported"
   | null;
 
@@ -3560,18 +3566,18 @@ export function battleBonusActionDashTemporaryHitPointsSupportForUnit(
       };
 }
 
-export function battleFailedAbilityCheckResourceBoostSupportForUnit(
+export function battleFailedD20TestFeatureDieSupportForUnit(
   unit: AuthoredUnitSource,
-): BattleFailedAbilityCheckResourceBoostSupport {
-  if (!hasFailedAbilityCheckResourceBoostMechanics(unit)) {
+): BattleFailedD20TestFeatureDieSupport {
+  if (!hasFailedD20TestFeatureDieMechanics(unit)) {
     return null;
   }
-  const profile = failedAbilityCheckResourceBoostProfileForUnit(unit);
+  const profile = failedD20TestFeatureDieProfileForUnit(unit);
   return profile === null
     ? "unsupported"
     : {
-        kind: FAILED_ABILITY_CHECK_RESOURCE_BOOST_SUPPORT_PROFILE,
-        abilityCheck: profile.abilityCheck,
+        kind: FAILED_D20_TEST_FEATURE_DIE_SUPPORT_PROFILE,
+        d20Test: profile.d20Test,
       };
 }
 
@@ -4046,12 +4052,12 @@ function hasBonusActionDashTemporaryHitPointsMechanics(
   );
 }
 
-function hasFailedAbilityCheckResourceBoostMechanics(
+function hasFailedD20TestFeatureDieMechanics(
   unit: AuthoredUnitSource,
 ): boolean {
   return (
     unit.kind === "class_feature" &&
-    unit.mechanics.family === "failed_ability_check_resource_boost"
+    unit.mechanics.family === "failed_d20_test_feature_die"
   );
 }
 
@@ -4160,38 +4166,109 @@ export function bonusActionDashTemporaryHitPointsProfileForUnit(
   };
 }
 
-export function failedAbilityCheckResourceBoostProfileForUnit(
+export function failedD20TestFeatureDieProfileForUnit(
   unit: AuthoredUnitSource,
 ): Extract<
   SupportedUnitFeatureProfile,
-  { readonly kind: "failedAbilityCheckResourceBoost" }
+  { readonly kind: "failedD20TestFeatureDie" }
 > | null {
   if (
     unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "failed_ability_check_resource_boost"
+    unit.mechanics.family !== "failed_d20_test_feature_die"
   ) {
     return null;
   }
   const mechanics = unit.mechanics;
+  const spends = failedD20TestFeatureDieSpendsForUnit(unit.id, mechanics);
   if (
-    mechanics.trigger.kind !== "failed_ability_check" ||
     mechanics.bonus.kind !== "dice" ||
     mechanics.bonus.expr.dice !== 1 ||
     mechanics.bonus.expr.dieSize !== 10 ||
-    mechanics.refundSpendOnStillFailed !== true
+    spends === null
   ) {
     return null;
   }
+  const [firstTest, ...otherTests] = mechanics.trigger.tests;
   return {
-    kind: "failedAbilityCheckResourceBoost",
+    kind: "failedD20TestFeatureDie",
     unit,
-    abilityCheck: {
-      trigger: "failedAbilityCheck",
+    d20Test: {
+      trigger: "failedD20Test",
+      tests: [
+        failedD20TestFeatureDieTest(firstTest),
+        ...otherTests.map(failedD20TestFeatureDieTest),
+      ],
       bonus: { dice: 1, dieSize: 10 },
-      spends: { resourceUnitId: mechanics.spends.resourceUnitId },
-      refundSpendOnStillFailed: true,
+      spends,
+      refundSpendOnStillFailed: mechanics.refundSpendOnStillFailed,
     },
   };
+}
+
+type FailedD20TestFeatureDieMechanics = Extract<
+  Extract<AuthoredUnitSource, { readonly kind: "class_feature" }>["mechanics"],
+  { readonly family: "failed_d20_test_feature_die" }
+>;
+
+function failedD20TestFeatureDieTest(
+  test: FailedD20TestFeatureDieMechanics["trigger"]["tests"][number],
+): FailedD20TestFeatureDieTest {
+  return Match.value(test).pipe(
+    Match.when("ability_check", () => "abilityCheck" as const),
+    Match.when("saving_throw", () => "savingThrow" as const),
+    Match.exhaustive,
+  );
+}
+
+/**
+ * The Unit whose resource pays for the die: the linked feature's, or the
+ * feature's own when its own uses are a resource Battle supports.
+ */
+function failedD20TestFeatureDieSpendsForUnit(
+  unitId: AuthoredUnitSource["id"],
+  mechanics: FailedD20TestFeatureDieMechanics,
+): FailedD20TestFeatureDieProfile["spends"] | null {
+  return Match.value(mechanics.spends).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      linked_resource_use: ({ resourceUnitId }) => ({ resourceUnitId }),
+      own_use: (ownUse) =>
+        failedD20TestFeatureDieOwnUseIsSupported(ownUse)
+          ? { resourceUnitId: unitId }
+          : null,
+    }),
+  );
+}
+
+/** The feature's own uses, when Battle supports them as its resource. */
+export function failedD20TestFeatureDieOwnUseResource(
+  unit: AuthoredUnitSource,
+):
+  | Extract<
+      FailedD20TestFeatureDieMechanics["spends"],
+      { readonly kind: "own_use" }
+    >["resource"]
+  | null {
+  if (
+    unit.kind !== "class_feature" ||
+    unit.mechanics.family !== "failed_d20_test_feature_die" ||
+    unit.mechanics.spends.kind !== "own_use" ||
+    !failedD20TestFeatureDieOwnUseIsSupported(unit.mechanics.spends)
+  ) {
+    return null;
+  }
+  return unit.mechanics.spends.resource;
+}
+
+function failedD20TestFeatureDieOwnUseIsSupported(
+  ownUse: Extract<
+    FailedD20TestFeatureDieMechanics["spends"],
+    { readonly kind: "own_use" }
+  >,
+): boolean {
+  return (
+    ownUse.resource.cap.kind === "ability_modifier" &&
+    ownUse.resetCadence.kind === "long_rest"
+  );
 }
 
 export function failedSavingThrowRerollProfileForUnit(
@@ -5798,7 +5875,7 @@ export function parseSupportedUnitFeatureProfile(
     attackActionAttackCountScalingProfileForUnit(unit) ??
     zeroHitPointReplacementProfileForUnit(unit) ??
     bonusActionDashTemporaryHitPointsProfileForUnit(unit) ??
-    failedAbilityCheckResourceBoostProfileForUnit(unit) ??
+    failedD20TestFeatureDieProfileForUnit(unit) ??
     failedSavingThrowRerollProfileForUnit(unit) ??
     spellSlotHealingModifierProfileForUnit(unit) ??
     magicActionHealingPoolProfileForUnit(unit) ??

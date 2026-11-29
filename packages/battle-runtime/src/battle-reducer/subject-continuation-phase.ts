@@ -55,8 +55,8 @@ export function acceptedSubjectReplayEvidence(
       source.acceptedBardicInspirationDice,
     ),
     ...optionalProperty(
-      "acceptedFailedAbilityCheckResourceBoosts",
-      source.acceptedFailedAbilityCheckResourceBoosts,
+      "acceptedFailedD20TestFeatureDice",
+      source.acceptedFailedD20TestFeatureDice,
     ),
     ...optionalProperty(
       "acceptedAttackAmmunitionSpend",
@@ -101,8 +101,7 @@ export function stateForSubjectContinuation(
     acceptedHeroicInspirationRerolls: _previousHeroicInspiration,
     acceptedFailedSavingThrowRerolls: _previousFailedSavingThrowRerolls,
     acceptedBardicInspirationDice: _previousBardicInspirationDice,
-    acceptedFailedAbilityCheckResourceBoosts:
-      _previousFailedAbilityCheckResourceBoosts,
+    acceptedFailedD20TestFeatureDice: _previousFailedD20TestFeatureDice,
     acceptedAttackAmmunitionSpend: _previousAmmunition,
     acceptedThrownWeaponRelease: _previousThrow,
     ...phase

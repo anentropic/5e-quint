@@ -10,6 +10,13 @@ export const DRACONIC_ANCESTRY_DAMAGE_TYPES = [
   "lightning",
   "poison",
 ] as const satisfies ReadonlyArray<DamageType>;
+/** The D20 Tests a failed D20 Test feature die adds to. */
+export const FAILED_D20_TEST_FEATURE_DIE_TESTS = [
+  "abilityCheck",
+  "savingThrow",
+] as const;
+export type FailedD20TestFeatureDieTest =
+  (typeof FAILED_D20_TEST_FEATURE_DIE_TESTS)[number];
 export const MARTIAL_ARTS_ATTACK_PROJECTION_SUPPORT_PROFILE =
   "martialArtsAttackProjection";
 export const ATTACK_ACTION_ATTACK_COUNT_SCALING_SUPPORT_PROFILE =

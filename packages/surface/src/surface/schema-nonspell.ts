@@ -1316,12 +1316,32 @@ type WizardSpellbookLearningMechanicsCodec = Schema.Struct<
 export const WizardSpellbookLearningMechanicsSchema: WizardSpellbookLearningMechanicsCodec =
   Schema.Struct(wizardSpellbookLearningMechanicsFields);
 
-const failedAbilityCheckResourceBoostMechanicsFields = codecFields({
-  family: Schema.Literal("failed_ability_check_resource_boost"),
-  trigger: Schema.Struct({ kind: Schema.Literal("failed_ability_check") }),
-  spends: Schema.Struct({
-    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+/** The D20 Tests a failed D20 Test feature die may add to. */
+export const FAILED_D20_TEST_FEATURE_DIE_TESTS = [
+  "ability_check",
+  "saving_throw",
+] as const;
+
+const failedD20TestFeatureDieMechanicsFields = codecFields({
+  family: Schema.Literal("failed_d20_test_feature_die"),
+  trigger: Schema.Struct({
+    kind: Schema.Literal("failed_d20_test"),
+    tests: Schema.NonEmptyArray(
+      Schema.Literals(FAILED_D20_TEST_FEATURE_DIE_TESTS),
+    ),
   }),
+  // A use of another feature's resource, or of the feature's own uses.
+  spends: Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("linked_resource_use"),
+      resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("own_use"),
+      resource: UseCountResourceSchema,
+      resetCadence: RestResetCadenceSchema,
+    }),
+  ]),
   bonus: Schema.Struct({
     kind: Schema.Literal("dice"),
     expr: Schema.Struct({
@@ -1329,13 +1349,13 @@ const failedAbilityCheckResourceBoostMechanicsFields = codecFields({
       dieSize: Schema.Literal(10),
     }),
   }),
-  refundSpendOnStillFailed: Schema.Literal(true),
+  refundSpendOnStillFailed: Schema.Boolean,
 });
-type FailedAbilityCheckResourceBoostMechanicsCodec = Schema.Struct<
-  typeof failedAbilityCheckResourceBoostMechanicsFields
+type FailedD20TestFeatureDieMechanicsCodec = Schema.Struct<
+  typeof failedD20TestFeatureDieMechanicsFields
 >;
-export const FailedAbilityCheckResourceBoostMechanicsSchema: FailedAbilityCheckResourceBoostMechanicsCodec =
-  Schema.Struct(failedAbilityCheckResourceBoostMechanicsFields);
+export const FailedD20TestFeatureDieMechanicsSchema: FailedD20TestFeatureDieMechanicsCodec =
+  Schema.Struct(failedD20TestFeatureDieMechanicsFields);
 
 const ongoingFeatureActivationMovementRiderMechanicsFields = codecFields({
   family: Schema.Literal("ongoing_feature_activation_movement_rider"),
@@ -2342,7 +2362,7 @@ const classFeatureMechanicsMembers = codecMembers(
   WizardSpellbookLearningMechanicsSchema,
   DruidWildCompanionSpellCastMechanicsSchema,
   WarlockPactSlotRecoveryMechanicsSchema,
-  FailedAbilityCheckResourceBoostMechanicsSchema,
+  FailedD20TestFeatureDieMechanicsSchema,
   BonusActionHealingMovementRiderMechanicsSchema,
   MonkInitiativeFocusRecoveryMechanicsSchema,
   SpellSlotHealingModifierMechanicsSchema,
@@ -2471,7 +2491,7 @@ export const BarbarianClassFeatureMechanicsSchema: BarbarianClassFeatureMechanic
 
 const fighterClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
-  FailedAbilityCheckResourceBoostMechanicsSchema,
+  FailedD20TestFeatureDieMechanicsSchema,
   BonusActionHealingMovementRiderMechanicsSchema,
   IndomitableMechanicsSchema,
   TacticalMasterMechanicsSchema,
@@ -2562,6 +2582,7 @@ const warlockClassFeatureMechanicsMembers = codecMembers(
   ClassSpellcastingProjectionMechanicsSchema,
   WarlockPactSlotRecoveryMechanicsSchema,
   EnemyZeroHitPointTemporaryHitPointsMechanicsSchema,
+  FailedD20TestFeatureDieMechanicsSchema,
 );
 type WarlockClassFeatureMechanicsCodec = Schema.Union<
   typeof warlockClassFeatureMechanicsMembers

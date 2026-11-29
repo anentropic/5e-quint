@@ -8780,8 +8780,12 @@ describe("SRD Unit catalog boundary", () => {
         acquiredAtLevel: 2,
         kind: "class_feature",
         mechanics: {
-          family: "failed_ability_check_resource_boost",
-          spends: { resourceUnitId: "fighter_second_wind" },
+          family: "failed_d20_test_feature_die",
+          trigger: { kind: "failed_d20_test", tests: ["ability_check"] },
+          spends: {
+            kind: "linked_resource_use",
+            resourceUnitId: "fighter_second_wind",
+          },
         },
       });
     }
