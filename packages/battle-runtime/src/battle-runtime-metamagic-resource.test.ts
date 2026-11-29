@@ -48,8 +48,8 @@ import type {
   BattleTargetSpatialFact,
 } from "./battle-state-execution.ts";
 import { HEROIC_INSPIRATION_REROLL_EFFECT_KIND } from "./battle-state-execution.ts";
-import type { CombatantId } from "./identity.ts";
 import { ROLLED_DICE_HEROIC_INSPIRATION_REPLACEMENT_MESSAGE } from "./battle-reducer/rolled-dice-heroic-inspiration-reroll.ts";
+import type { CombatantId } from "./identity.ts";
 import { D20_TEST_SOURCE_REPEATED_MESSAGE } from "./battle-reducer/d20-test-decision-sequence.ts";
 import { SEEKING_SPELL_REPLACEMENT_MODIFIER_MESSAGE } from "./battle-reducer/spells-resolve.ts";
 import {
@@ -3898,7 +3898,7 @@ describe("battle runtime: Sorcerer Metamagic cast governor and Quickened Spell",
 const SAVE_CONDITION_METAMAGIC_SORCERY_POINTS = resourceCount(2);
 const CAREFUL_SAVE_CONDITION_PROTECTED_TARGET_ID = fighterId;
 const CAREFUL_SPELL_PROTECTED_TARGET_MUST_SUCCEED_MESSAGE =
-  "Careful Spell protected targets must be non-caster spell targets that succeed on the saving throw.";
+  "Careful Spell protected targets must be non-caster spell targets that succeed on the saving throw without rolling.";
 type SaveConditionExpectedEffect =
   | Pick<
       Extract<BattleActiveEffect, { readonly kind: "conditionImmunity" }>,
@@ -4509,6 +4509,8 @@ describe("battle runtime: Sorcerer save-affecting Metamagic", () => {
       { targetId: skeletonId, conditions: ["unconscious"] },
     ]);
 
+    expect(saveHole).toMatchObject({ targetAutomaticSuccesses: [fighterId] });
+
     const saveFill = (skeletonSucceeded: boolean) => ({
       kind: "savingThrowOutcome" as const,
       holeId: saveHole.holeId,
@@ -4526,6 +4528,33 @@ describe("battle runtime: Sorcerer save-affecting Metamagic", () => {
           },
         ],
       },
+    });
+    const withoutRoll = saveFill(false);
+    expect(
+      resolveBattleSubject({
+        state,
+        subject: act.subject,
+        fills: [
+          protectedTargetsFill,
+          {
+            ...withoutRoll,
+            value: {
+              ...withoutRoll.value,
+              outcomes: [
+                {
+                  targetId: fighterId,
+                  succeeded: true,
+                  d20TestRoll: { tag: "single", naturalD20: DieRollResult(20) },
+                },
+                ...withoutRoll.value.outcomes.slice(1),
+              ],
+            },
+          },
+        ],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      message: CAREFUL_SPELL_PROTECTED_TARGET_MUST_SUCCEED_MESSAGE,
     });
     const awaitingDamage = resolveBattleSubject({
       state,

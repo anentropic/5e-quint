@@ -42,7 +42,11 @@ import {
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { validateRolledDiceForDiceExpr } from "@dnd/shared-algebras/runtime-dice-algebra";
 import { isIncapacitated } from "@dnd/shared-algebras/conditions-algebra";
-import { type Condition, type DieRollResult } from "@dnd/shared/types";
+import {
+  type Condition,
+  type DieRollResult,
+  type ReadonlyNonEmptyArray,
+} from "@dnd/shared/types";
 import type { Ability, DamageType, DiceExpr } from "@dnd/surface/surface/types";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import {
@@ -1152,10 +1156,15 @@ export function spellSavingThrowOutcomeHoleId(
  * The save-affecting Metamagic its caster selected for one cast: Careful
  * Spell's protected targets and Heightened Spell's target.
  */
-export type SaveMetamagicSelections = {
-  readonly carefulSpellProtectedTargetIds: readonly CombatantId[];
-  readonly heightenedSpellTargetId: CombatantId | undefined;
-};
+export type SaveMetamagicSelections =
+  | {
+      readonly carefulSpellProtectedTargetIds: ReadonlyNonEmptyArray<CombatantId>;
+      readonly heightenedSpellTargetId: undefined;
+    }
+  | {
+      readonly carefulSpellProtectedTargetIds: readonly [];
+      readonly heightenedSpellTargetId: CombatantId | undefined;
+    };
 
 /** A cast with no save-affecting Metamagic, or a save no Metamagic reaches. */
 export const NO_SAVE_METAMAGIC_SELECTIONS: SaveMetamagicSelections = {
@@ -1299,6 +1308,10 @@ export function spellSavingThrowOutcomeHole(
         },
       },
       "everyCombatant",
+    ),
+    ...nonEmptyArrayProperty(
+      "targetAutomaticSuccesses",
+      metamagicSources.automaticSuccessTargetIds,
     ),
     ...cover.fact,
   };

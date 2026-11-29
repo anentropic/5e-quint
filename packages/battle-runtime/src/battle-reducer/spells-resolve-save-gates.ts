@@ -18,6 +18,7 @@ import type { SpellProcedureResolutionInput } from "./spell-procedure-profiles/r
 
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMMAND.OPTION_AND_NEXT_TURN BATTLE.SPELL.SAVE_GATED_CONDITION_LIFECYCLE BATTLE.SPELL.SAVE_GATED_ATTACK_ROLL_ADVANTAGE BATTLE.SPELL.SLEEP_REPEAT_SAVE_LIFECYCLE BATTLE.SPELL.RAY_OF_ENFEEBLEMENT_D20_LIFECYCLE BATTLE.SPELL.RAY_OF_ENFEEBLEMENT_DAMAGE_PENALTY BATTLE.FEATURE.METAMAGIC_CAREFUL_SAVE_PROTECTION BATTLE.FEATURE.METAMAGIC_HEIGHTENED_SAVE_DISADVANTAGE BATTLE.FEATURE.METAMAGIC_TRANSMUTED_DAMAGE_TYPE_SUBSTITUTION BATTLE.PROTOCOL.HOLE_FRONTIER_ORDERING
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.ANTIMAGIC_FIELD_MAGICAL_EFFECT_INTERDICTION BATTLE.DAMAGE.OBJECT_DAMAGE_TRANSITION
+import { fromNullishOr } from "effect/Array";
 import { optionalProperty } from "../optional-property.ts";
 import { elapsedTimeTicksFromTimeSpanDuration } from "@dnd/shared-algebras/elapsed-time-algebra";
 import {
@@ -346,9 +347,7 @@ export function saveMetamagicSelectionState(input: {
   const holes: SaveMetamagicSelectionHole[] = [];
   const carefulSpellProtectedTargetIds =
     includesCareful && targeting.kind === "singleCombatant"
-      ? input.targetId === undefined
-        ? []
-        : [input.targetId]
+      ? fromNullishOr(input.targetId)
       : (metamagicSelectionFills.carefulSpellProtectedTargetIds ?? []);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (
@@ -425,8 +424,12 @@ export function saveMetamagicSelectionState(input: {
     ? { tag: "needsHoles", holes }
     : {
         tag: "ok",
-        carefulSpellProtectedTargetIds,
-        heightenedSpellTargetId,
+        ...(isReadonlyArrayNonEmpty(carefulSpellProtectedTargetIds)
+          ? {
+              carefulSpellProtectedTargetIds,
+              heightenedSpellTargetId: undefined,
+            }
+          : { carefulSpellProtectedTargetIds: [], heightenedSpellTargetId }),
       };
 }
 
@@ -3825,24 +3828,20 @@ function validateSavingThrowOutcomeSelections(input: {
     ) {
       return "Careful Spell protected targets must not repeat.";
     }
-    const succeededTargets = new Set(
+    const successesWithoutRoll = new Set(
       input.outcomes
-        .filter((outcome) => outcome.succeeded)
+        .filter((outcome) => outcome.succeeded && outcome.withoutRoll === true)
         .map((outcome) => outcome.targetId),
-    );
-    const outcomeTargets = new Set(
-      input.outcomes.map((outcome) => outcome.targetId),
     );
     if (
       !carefulSpellProtectedTargetIds.every(
         (targetId) =>
           targetId !== input.actorId &&
           input.allowedTargetIds.has(targetId) &&
-          outcomeTargets.has(targetId) &&
-          succeededTargets.has(targetId),
+          successesWithoutRoll.has(targetId),
       )
     ) {
-      return "Careful Spell protected targets must be non-caster spell targets that succeed on the saving throw.";
+      return "Careful Spell protected targets must be non-caster spell targets that succeed on the saving throw without rolling.";
     }
   }
   if (heightenedSpellTargetId === undefined) {
