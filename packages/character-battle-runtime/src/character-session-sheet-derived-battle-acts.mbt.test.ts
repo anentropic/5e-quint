@@ -39,6 +39,7 @@ import {
 import {
   DieRollResult,
   Hp,
+  movementFeet,
   PositiveInteger,
   resourceCount,
   spellSlotLevel,
@@ -378,7 +379,24 @@ function createSheetDerivedBattleActsDriver(input: {
             casterId: characterCombatantId,
             targetId: targetCombatantId,
             sourceProcedureRef: battleProcedureExecutionRefForHole(targetHole),
+            ...(targetHole.kind === "targetChoice" &&
+            targetHole.spellTargetSpatialFactRequest?.requiresExactDistance ===
+              true
+              ? { distanceFeet: movementFeet(30) }
+              : {}),
           },
+          ...(targetHole.kind === "targetChoice" &&
+          targetHole.spellTargetSpatialFactRequest
+            ?.requiresEnemyProximityQualification === true
+            ? [
+                {
+                  kind: "rangedAttackEnemyProximity" as const,
+                  attackerId: characterCombatantId,
+                  procedureRef: battleProcedureExecutionRefForHole(targetHole),
+                  enemies: [],
+                },
+              ]
+            : []),
         ]);
         const attackHole = requireHole(
           resolveBattleSubject({
@@ -856,7 +874,9 @@ function requireHole(
   kind: BattleHole["kind"],
 ): BattleHole {
   if (result.tag !== "needsHoles") {
-    throw new Error(`Expected needsHoles battle result, got ${result.tag}.`);
+    throw new Error(
+      `Expected needsHoles battle result, got ${result.tag}: ${"message" in result ? result.message : ""}`,
+    );
   }
   const holes: readonly BattleHole[] =
     result.frontier.kind === "holes"
