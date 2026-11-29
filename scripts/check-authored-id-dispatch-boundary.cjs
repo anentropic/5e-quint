@@ -731,6 +731,9 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "resolveCompelledFleeCommand",
     "resolveEndConcentrationCommand",
     "resolveEndOngoingFeatureCommand",
+    "OwnEffectEndingCommandSubject",
+    "isOwnEffectEndingCommandSubject",
+    "resolveOwnEffectEndingCommand",
     "resolveGrantedAreaSaveDamageActionCommand",
     "runtimeCommandSubjectSpendsMagicAction",
     "resolveMoveCommand",
@@ -2854,9 +2857,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "ab0d8a41e274953043a0f3294c47c91c1d70ab9c4f0027aebced71655e1c85e4",
-  siteCount: 1760,
-  violationCount: 1882,
+  sha256: "197767beaa2cb37f473f37859dc158dacf72cf04e9986f1aa90c5430629c1946",
+  siteCount: 1764,
+  violationCount: 1887,
 };
 
 function escapeForRegExp(text) {
