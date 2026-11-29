@@ -59,8 +59,8 @@ export function acceptedSubjectReplayEvidence(
       source.acceptedBardicInspirationDice,
     ),
     ...optionalProperty(
-      "acceptedFailedAbilityCheckResourceBoosts",
-      source.acceptedFailedAbilityCheckResourceBoosts,
+      "acceptedD20TestFeatureDice",
+      source.acceptedD20TestFeatureDice,
     ),
     ...optionalProperty(
       "grantedFailedSaveReactionRerolls",
@@ -145,10 +145,10 @@ function continuationReplayEvidence(
       ),
     ),
     ...optionalProperty(
-      "acceptedFailedAbilityCheckResourceBoosts",
+      "acceptedD20TestFeatureDice",
       rollsWithLaterSpends(
-        frozen.acceptedFailedAbilityCheckResourceBoosts,
-        owner.acceptedFailedAbilityCheckResourceBoosts,
+        frozen.acceptedD20TestFeatureDice,
+        owner.acceptedD20TestFeatureDice,
       ),
     ),
   };
@@ -171,8 +171,7 @@ export function stateForSubjectContinuation(
     acceptedHeroicInspirationRerolls: _previousHeroicInspiration,
     acceptedFailedSavingThrowRerolls: _previousFailedSavingThrowRerolls,
     acceptedBardicInspirationDice: _previousBardicInspirationDice,
-    acceptedFailedAbilityCheckResourceBoosts:
-      _previousFailedAbilityCheckResourceBoosts,
+    acceptedD20TestFeatureDice: _previousD20TestFeatureDice,
     grantedFailedSaveReactionRerolls: _previousFailedSaveReactionRerolls,
     acceptedAttackAmmunitionSpend: _previousAmmunition,
     acceptedThrownWeaponRelease: _previousThrow,
