@@ -80,6 +80,7 @@ export function activeOngoingFeatureSpeedGrants(
   combatant: BattleCreatureState,
 ): readonly OngoingFeatureSpeedGrant[] {
   return [...combatant.activeOngoingFeatureOccurrences.keys()].flatMap(
-    (key) => ongoingFeatureProfileForSourceKey(combatant, key)?.speedGrants ?? [],
+    (key) =>
+      ongoingFeatureProfileForSourceKey(combatant, key)?.speedGrants ?? [],
   );
 }
