@@ -869,21 +869,27 @@ export type BattleAttackDamageInterruptionFrame = {
   readonly continuation: BattleAttackDamageInterruptionContinuation;
 };
 /**
- * How a turn start was reached. The battle's opening turn starts from battle
- * start, with no earlier actor; every later turn starts from the End Turn of
- * the actor before it.
+ * Which command owns a turn-start replay. The persisted `battleStart`
+ * discriminator denotes explicit Start Turn, at battle opening or after a
+ * death. End Turn owns a start reached as part of that command's replay.
  */
 export type BattleTurnStartEntry =
   | { readonly kind: "battleStart" }
   | { readonly kind: "endTurn"; readonly endingActorId: CombatantId };
 
-/**
- * Whether the current turn's start-of-turn procedure has run. Only the
- * battle's opening turn can wait on it: End Turn runs the next turn's start in
- * the same replay that ends the turn.
- */
 export const BATTLE_TURN_START_STATUSES = ["pending", "started"] as const;
-export type BattleTurnStartStatus = (typeof BATTLE_TURN_START_STATUSES)[number];
+
+/**
+ * A turn's start procedure can wait at battle opening or after Initiative
+ * advances from an actor who died. After a death, retain the round durations
+ * that tick when the new actor's start procedure finishes.
+ */
+export type BattleTurnStartStatus =
+  | (typeof BATTLE_TURN_START_STATUSES)[number]
+  | {
+      readonly kind: "pendingAfterDeath";
+      readonly roundDurationCohort: BattleStartTurnOccurrenceSequenceCheckpoint["roundDurationCohort"];
+    };
 
 export type BattleStartTurnOccurrenceSequenceCheckpoint = {
   readonly kind: "startTurnOccurrenceSequence";
@@ -924,6 +930,11 @@ export type BattleSpatialMeleeSpellAttackProxyCommitCheckpoint = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly operation: "createAndAttack" | "repositionAndAttack";
 };
+export type BattleAttackRollReduction = {
+  readonly holeId: BattleHoleId;
+  readonly amount: number;
+};
+
 export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
   (
     | {
@@ -932,8 +943,6 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly fills: readonly BattleFill[];
         readonly parentPosition?: never;
         readonly glyphStoredSpellReleaseReplay?: never;
-        /** What Reactions (attackRollReduction) took off the recorded attack roll: a roll the replay asks again is lowered by exactly this. */
-        readonly attackRollReduction?: number;
         readonly attackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
         readonly attackDamageAdditions?: ReadonlyNonEmptyArray<AttackSpellDamageAddition>;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
@@ -945,8 +954,6 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly fills: readonly BattleFill[];
         readonly parentPosition: BattleStartTurnOccurrenceSequenceCheckpoint;
         readonly glyphStoredSpellReleaseReplay?: never;
-        /** What Reactions (attackRollReduction) took off the recorded attack roll: a roll the replay asks again is lowered by exactly this. */
-        readonly attackRollReduction?: number;
         readonly attackDamageReductions?: never;
         readonly attackDamageAdditions?: never;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
@@ -961,8 +968,6 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly fills: readonly BattleFill[];
         readonly parentPosition?: never;
         readonly glyphStoredSpellReleaseReplay: GlyphStoredSpellReleaseReplayContext;
-        /** What Reactions (attackRollReduction) took off the recorded attack roll: a roll the replay asks again is lowered by exactly this. */
-        readonly attackRollReduction?: number;
         readonly attackDamageReductions?: never;
         readonly attackDamageAdditions?: never;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
@@ -1022,6 +1027,17 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
       }
     | BattleAttackDamageInterruptionFrame
   );
+export type BattleAttackHitContinuation = Extract<
+  BattleInterruptedProcedure,
+  {
+    readonly kind:
+      | "replay"
+      | "weaponMasteryCleave"
+      | "huntersPreyHordeBreaker"
+      | "resolved";
+  }
+>;
+
 export type BattleAttackHostSubject =
   | Extract<
       BattleSubject,
@@ -1371,6 +1387,9 @@ type BattleInterruptCheckpointWithContinuationBase =
 export type BattleInterruptCheckpoint =
   | (BattleInterruptCheckpointWithContinuationBase & {
       readonly trigger: "attackHit";
+      readonly continuation: BattleAttackHitContinuation;
+      readonly attackRollHoleId: BattleHoleId;
+      readonly attackRollDependentFillHoleIds: readonly BattleHoleId[];
       readonly attackerId: CombatantId;
       readonly targetId: CombatantId;
       readonly attackRoll: AttackRollResult;
@@ -4672,6 +4691,8 @@ export type BattleTakenFailedAbilityCheckResourceBoost =
 
 /** Accepted roll and attack outcomes owned by a subject while its resolution can replay. */
 export type BattleAcceptedSubjectReplayEvidence = {
+  /** Reaction reductions owned by the subject, keyed to their triggering roll. Raw fills stay unchanged. */
+  readonly acceptedAttackRollReductions?: ReadonlyNonEmptyArray<BattleAttackRollReduction>;
   /** The rolls of this subject that spent their roller's Heroic Inspiration. */
   readonly acceptedHeroicInspirationRerolls?: ReadonlyNonEmptyArray<BattleD20TestRollKey>;
   /** The rolls of this subject that spent a use of a failed saving throw reroll. */
