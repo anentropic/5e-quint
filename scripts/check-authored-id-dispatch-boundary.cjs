@@ -730,6 +730,10 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "resolveCompelledApproachCommand",
     "resolveCompelledFleeCommand",
     "resolveEndConcentrationCommand",
+    "resolveEndOngoingFeatureCommand",
+    "OwnEffectEndingCommandSubject",
+    "isOwnEffectEndingCommandSubject",
+    "resolveOwnEffectEndingCommand",
     "resolveGrantedAreaSaveDamageActionCommand",
     "runtimeCommandSubjectSpendsMagicAction",
     "resolveMoveCommand",
@@ -985,6 +989,10 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "battleStateWithFlySpeedGrantEndFallCleanupFrames",
     "isEndedFlySpeedGrant",
     "EndedFlySpeedGrant",
+    "EndedFlySpeedGrantSource",
+    "isEndedFlySpeedGrantEffectSource",
+    "flySpeedGrantSourceStillActive",
+    "brokenFlySpeedGrantEffects",
     "BattleFlySpeedGrantEndFallCleanupFrame",
   ].flatMap((identifier) =>
     exactCollision(
@@ -2849,9 +2857,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "41d5b571c7fee7f3fe3c0a8ab09d79089a4f39dcfeb2bd97df3f8fe416144ff9",
-  siteCount: 1746,
-  violationCount: 1867,
+  sha256: "56ed32baa3927efc8cd9f533205e784a735b71536b2c48ce1cc55700f534870a",
+  siteCount: 1764,
+  violationCount: 1887,
 };
 
 function escapeForRegExp(text) {

@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Add the Dragonborn's Draconic Flight. From character level 5 a Dragonborn
+  can use a Bonus Action, once per Long Rest, for a Fly Speed equal to its
+  Speed for 10 minutes. A new `endOngoingFeature` runtime command retracts the
+  wings with no action. Whenever an ongoing feature's Fly Speed ends
+  (retracted, Incapacitated or expired), the battle asks whether the creature
+  falls, as it does for a Fly spell: `BattleFlySpeedGrantEndFallCleanupFrame`
+  now carries `endedGrant`, an `EndedFlySpeedGrantSource` that is the ended
+  spell effect or the ended ongoing feature. Species traits can now be gated
+  by `acquiredAtCharacterLevel`.
+
 - Let a creature that Careful Spell protects succeed on the spell's save while
   Paralyzed, Petrified, Stunned or Unconscious. The saving throw hole no
   longer lists it among the targets that fail without rolling, and its outcome
