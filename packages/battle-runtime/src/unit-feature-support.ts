@@ -44,6 +44,8 @@ import type {
   EffectAtom,
   EquipmentPredicate,
   DragonbornSpeciesSource,
+  PassiveMechanics,
+  SpeciesLineageChoiceMechanics,
   StandardActionKind,
   AuthoredUnitSource,
   DcSource,
@@ -116,12 +118,6 @@ export const D20_TEST_NATURAL_ONE_REROLL_SUPPORT_PROFILE =
   "d20TestNaturalOneReroll";
 export const PASSIVE_SAVING_THROW_ROLL_MODE_SUPPORT_PROFILE =
   "passiveSavingThrowRollMode";
-const PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS = [
-  "poisoned",
-  "frightened",
-] as const satisfies ReadonlyArray<Condition>;
-type PassiveConditionSavingThrowRollModeCondition =
-  (typeof PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS)[number];
 export const PASSIVE_ABILITY_CHECK_ROLL_MODE_SUPPORT_PROFILE =
   "passiveAbilityCheckRollMode";
 export const PASSIVE_DAMAGE_RESISTANCE_SUPPORT_PROFILE =
@@ -144,6 +140,7 @@ import {
   CUNNING_STRIKE_OPTION_GRANT_SUPPORT_PROFILE,
   CUNNING_STRIKE_SUPPORT_PROFILE,
   DRACONIC_ANCESTRY_DAMAGE_TYPE_HOLE_ID,
+  SLEEPLESS_SUPPORT_PROFILE,
   HIDE_ACTION_OBSCUREMENT_PERMISSION_SUPPORT_PROFILE,
   HUNTERS_PREY_SUPPORT_PROFILE,
   LIGHT_EXTRA_ATTACK_DAMAGE_ABILITY_MODIFIER_SUPPORT_PROFILE,
@@ -181,6 +178,8 @@ import {
   type OngoingFeatureExtensionTrigger,
   type OngoingFeatureLifecycleProfile,
   type OngoingFeatureRollModifier,
+  PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS,
+  type PassiveConditionSavingThrowRollModeCondition,
   type PassiveSavingThrowRollModeProfile,
   type PassiveSpeedBonusCondition,
   type PassiveSpeedBonusProfile,
@@ -238,9 +237,22 @@ type DraconicAncestryDamageTypeSource =
 type DraconicAncestryDamageType =
   DraconicAncestryDamageTypeSource["options"][number]["damageType"];
 const DAMAGE_TYPE_VALUES = new Set<string>(DAMAGE_TYPES);
-export type BattleUnitSupportProfileSourceFacts = {
-  readonly draconicAncestryDamageType: DraconicAncestryDamageType;
-};
+/** The species lineage a character chose, as an option id of its lineage trait. */
+export type BattleSpeciesLineageId =
+  SpeciesLineageChoiceMechanics["options"][number]["id"];
+/**
+ * Facts a character's species choices supply to its trait profiles. A species
+ * offers at most one of these choices.
+ */
+export type BattleUnitSupportProfileSourceFacts =
+  | {
+      readonly draconicAncestryDamageType: DraconicAncestryDamageType;
+      readonly speciesLineageId?: never;
+    }
+  | {
+      readonly speciesLineageId: BattleSpeciesLineageId;
+      readonly draconicAncestryDamageType?: never;
+    };
 const BARDIC_INSPIRATION_DIE_TIERS = [
   { atLevel: 5, dieSize: 8 },
   { atLevel: 10, dieSize: 10 },
@@ -277,6 +289,7 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   D20_TEST_DIE_MINIMUM_SUPPORT_PROFILE,
   CREATURE_SPACE_MOVEMENT_PERMISSION_SUPPORT_PROFILE,
   HIDE_ACTION_OBSCUREMENT_PERMISSION_SUPPORT_PROFILE,
+  SLEEPLESS_SUPPORT_PROFILE,
   WEAPON_DAMAGE_DICE_ROLL_CHOICE_SUPPORT_PROFILE,
   ATTACK_DAMAGE_DIE_FLOOR_SUPPORT_PROFILE,
   LIGHT_EXTRA_ATTACK_DAMAGE_ABILITY_MODIFIER_SUPPORT_PROFILE,
@@ -699,6 +712,9 @@ export type BattleHideActionObscurementPermissionSupportProfile = {
   readonly kind: typeof HIDE_ACTION_OBSCUREMENT_PERMISSION_SUPPORT_PROFILE;
   readonly permission: HideActionObscurementPermissionProfile;
 };
+export type BattleSleeplessSupportProfile = {
+  readonly kind: typeof SLEEPLESS_SUPPORT_PROFILE;
+};
 export type BattleAlternateActionCostSupportProfile = {
   readonly kind: "alternateActionCost";
   readonly from: {
@@ -1120,6 +1136,7 @@ export type BattleUnitSupportProfile =
   | BattleD20TestDieMinimumSupportProfile
   | BattleCreatureSpaceMovementPermissionSupportProfile
   | BattleHideActionObscurementPermissionSupportProfile
+  | BattleSleeplessSupportProfile
   | BattleAttackActionAttackCountScalingSupportProfile
   | BattleBonusActionDashTemporaryHitPointsSupportProfile
   | BattleFailedAbilityCheckResourceBoostSupportProfile
@@ -1167,6 +1184,7 @@ export type BattleUnitSupportProfile =
       | "d20TestDieMinimum"
       | "creatureSpaceMovementPermission"
       | "hideActionObscurementPermission"
+      | "sleepless"
       | "attackActionAttackCountScaling"
       | "bonusActionDashTemporaryHitPoints"
       | "failedAbilityCheckResourceBoost"
@@ -1624,6 +1642,10 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
             () =>
               `Unsupported battle Hide action obscurement permission Unit hook: ${input.unit.id}.`,
           ),
+          Match.when(
+            "sleepless",
+            () => `Unsupported battle sleepless Unit hook: ${input.unit.id}.`,
+          ),
           Match.exhaustive,
         ),
       ),
@@ -1664,7 +1686,7 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
   const passiveDamageResistanceSupport =
     battlePassiveDamageResistanceSupportForUnit({
       unit: input.unit,
-      draconicAncestryDamageType: input.sourceFacts?.draconicAncestryDamageType,
+      ...speciesChoiceSourceFactValues(input.sourceFacts),
     });
   /* v8 ignore start -- @preserve -- Each focused hook reader owns malformed-shape conformance; this branch only translates its unsupported sentinel into the aggregate typed issue. */
   if (passiveDamageResistanceSupport === "unsupported") {
@@ -3292,6 +3314,7 @@ export function battleD20TestNaturalOneRerollSupportForUnit(
         Match.when({ kind: "d20TestNaturalOneReroll" }, (facts) => facts),
         Match.when({ kind: "creatureSpaceMovementPermission" }, () => null),
         Match.when({ kind: "hideActionObscurementPermission" }, () => null),
+        Match.when({ kind: "sleepless" }, () => null),
         Match.exhaustive,
       ),
     ),
@@ -3332,14 +3355,12 @@ export function battlePassiveAbilityCheckRollModeSupportForUnit(
 export function battlePassiveDamageResistanceSupportForUnit(input: {
   readonly unit: AuthoredUnitSource;
   readonly draconicAncestryDamageType?: DraconicAncestryDamageType | undefined;
+  readonly speciesLineageId?: BattleSpeciesLineageId | undefined;
 }): BattlePassiveDamageResistanceSupport {
-  if (!hasPassiveDamageResistanceMechanics(input.unit)) {
+  if (!hasPassiveDamageResistanceMechanics(input)) {
     return null;
   }
-  const resistance = passiveDamageResistanceProfileForUnit({
-    unit: input.unit,
-    draconicAncestryDamageType: input.draconicAncestryDamageType,
-  });
+  const resistance = passiveDamageResistanceProfileForUnit(input);
   return resistance === null
     ? "unsupported"
     : {
@@ -3438,6 +3459,7 @@ export function battleCreatureSpaceMovementPermissionSupportForUnit(
         ),
         Match.when({ kind: "d20TestNaturalOneReroll" }, () => null),
         Match.when({ kind: "hideActionObscurementPermission" }, () => null),
+        Match.when({ kind: "sleepless" }, () => null),
         Match.exhaustive,
       ),
     ),
@@ -3463,6 +3485,7 @@ export function battleHideActionObscurementPermissionSupportForUnit(
         ),
         Match.when({ kind: "creatureSpaceMovementPermission" }, () => null),
         Match.when({ kind: "d20TestNaturalOneReroll" }, () => null),
+        Match.when({ kind: "sleepless" }, () => null),
         Match.exhaustive,
       ),
     ),
@@ -3927,12 +3950,10 @@ function hasPassiveAbilityCheckRollModeMechanics(
 }
 
 function hasPassiveDamageResistanceMechanics(
-  unit: AuthoredUnitSource,
+  input: SpeciesTraitPassiveGrantsInput,
 ): boolean {
-  if (unit.kind !== "species_trait" || unit.mechanics.family !== "passive") {
-    return false;
-  }
-  return unit.mechanics.grants.some(
+  const grants = speciesTraitPassiveGrants(input);
+  return (grants ?? []).some(
     (effect) =>
       effect.kind === "grant_resistance" &&
       passiveResistanceDamageTypeMechanicsAreSupported(effect.damageType),
@@ -5003,15 +5024,54 @@ function draconicAncestryResistanceDamageTypeMechanicsAreSupported(
   );
 }
 
+/** Each species choice fact, absent when the character made no such choice. */
+function speciesChoiceSourceFactValues(
+  sourceFacts: BattleUnitSupportProfileSourceFacts | undefined,
+): {
+  readonly draconicAncestryDamageType: DraconicAncestryDamageType | undefined;
+  readonly speciesLineageId: BattleSpeciesLineageId | undefined;
+} {
+  return {
+    draconicAncestryDamageType: sourceFacts?.draconicAncestryDamageType,
+    speciesLineageId: sourceFacts?.speciesLineageId,
+  };
+}
+
+type SpeciesTraitPassiveGrantsInput = {
+  readonly unit: AuthoredUnitSource;
+  readonly speciesLineageId?: BattleSpeciesLineageId | undefined;
+};
+
+type SpeciesTraitPassiveGrant = PassiveMechanics["grants"][number];
+
+/**
+ * The passive grants a species trait gives this character. A lineage choice
+ * trait gives the passive grants of the lineage the character chose; without
+ * that choice it gives none this reader can claim.
+ */
+function speciesTraitPassiveGrants(
+  input: SpeciesTraitPassiveGrantsInput,
+): readonly SpeciesTraitPassiveGrant[] | null {
+  const { unit } = input;
+  if (unit.kind !== "species_trait") return null;
+  if (unit.mechanics.family === "passive") return unit.mechanics.grants;
+  if (unit.mechanics.family !== "species_lineage_choice") return null;
+  const option = unit.mechanics.options.find(
+    (candidate) => candidate.id === input.speciesLineageId,
+  );
+  return option === undefined ? null : option.mechanics.grants;
+}
+
 export function passiveDamageResistanceProfileForUnit(input: {
   readonly unit: AuthoredUnitSource;
   readonly draconicAncestryDamageType?: DraconicAncestryDamageType | undefined;
+  readonly speciesLineageId?: BattleSpeciesLineageId | undefined;
 }): PassiveDamageResistanceProfile | null {
-  const { unit } = input;
-  if (unit.kind !== "species_trait" || unit.mechanics.family !== "passive") {
+  const grants = speciesTraitPassiveGrants(input);
+  if (grants === null) {
     return null;
   }
-  const resistanceGrants = unit.mechanics.grants.filter(
+  const resistanceGrants = grants.filter(
     (effect): effect is GrantResistanceEffectAtom =>
       effect.kind === "grant_resistance",
   );
