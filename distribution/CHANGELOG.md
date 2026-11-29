@@ -2,6 +2,11 @@
 
 ## 0.2.0 — unreleased
 
+- Careful Spell grants automatic success on the spell's saving throw even
+  when a condition would cause automatic failure. The saving throw hole lists
+  protected creatures in `targetAutomaticSuccesses`. Submit their outcomes
+  with `succeeded: true` and `withoutRoll: true`.
+
 - Add the Goliath's Large Form. From character level 5 a Goliath can use a
   Bonus Action, once per Long Rest, to become Large for 10 minutes, with
   Advantage on Strength checks and 10 more feet of Speed. It ends with the
@@ -26,11 +31,6 @@
   now carries `endedGrant`, an `EndedFlySpeedGrantSource` that is the ended
   spell effect or the ended ongoing feature. Species traits can now be gated
   by `acquiredAtCharacterLevel`.
-
-- Let a creature that Careful Spell protects succeed on the spell's save while
-  Paralyzed, Petrified, Stunned or Unconscious. The saving throw hole no
-  longer lists it among the targets that fail without rolling, and its outcome
-  must be a success.
 
 - Apply species traits to a character built from a character sheet. A sheet
   binds its species traits as support profiles, and Halfling Luck, Brave,
