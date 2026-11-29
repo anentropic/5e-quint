@@ -289,6 +289,8 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       weaponAttackDamageEnhancementTargetItem: (value) =>
         projectHoleWithoutPresentationLabel(value),
+      fallDamageLanding: projectHoleWithoutPresentationLabel,
+      grantedFlightEndDisposition: projectHoleWithoutPresentationLabel,
       wildShapeEquipmentDisposition: (value) =>
         projectHoleWithoutPresentationLabel(value),
     }),

@@ -237,6 +237,8 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "executeCompelledApproach",
   "executeCompelledFlee",
   "controlledVerticalSuspensionAltitudeControl",
+  "resolveGrantedFlightEnd",
+  "resolveFallDamageLanding",
   "creatureFalls",
 ] as const;
 export type BattleRuntimeCommand = (typeof BATTLE_RUNTIME_COMMANDS)[number];
@@ -1500,6 +1502,18 @@ export const BattleSubjectSchema = Schema.Union([
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
+    command: Schema.Literal("resolveFallDamageLanding"),
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("resolveGrantedFlightEnd"),
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
     command: Schema.Literal("creatureFalls"),
     fallingCreatureId: CombatantId,
   }),
@@ -1633,6 +1647,8 @@ function battleRuntimeCommandProcedureRefs(
       executeCompelledFlee: noProcedureExecutionReferences,
       controlledVerticalSuspensionAltitudeControl:
         noProcedureExecutionReferences,
+      resolveFallDamageLanding: noProcedureExecutionReferences,
+      resolveGrantedFlightEnd: noProcedureExecutionReferences,
       creatureFalls: noProcedureExecutionReferences,
     }),
   );
@@ -1724,6 +1740,8 @@ export function battleSubjectProcedureRefsBelongToOwners(
         executeCompelledApproach: (v) => v.actorId,
         executeCompelledFlee: (v) => v.actorId,
         controlledVerticalSuspensionAltitudeControl: (v) => v.actorId,
+        resolveFallDamageLanding: (v) => v.targetId,
+        resolveGrantedFlightEnd: (v) => v.targetId,
         creatureFalls: (v) => v.fallingCreatureId,
       }),
     );
@@ -1929,6 +1947,8 @@ function battleRuntimeCommandBoundExecutionReferences(
       executeCompelledApproach: actorEffect,
       executeCompelledFlee: actorEffect,
       controlledVerticalSuspensionAltitudeControl: targetEffect,
+      resolveFallDamageLanding: noBoundExecutionReferences,
+      resolveGrantedFlightEnd: noBoundExecutionReferences,
       creatureFalls: noBoundExecutionReferences,
     }),
   );

@@ -28,8 +28,10 @@ import {
 import { completeSupportedProgressionDraft } from "@dnd/character-creation-runtime/test-support";
 import { describe, expect, test } from "vitest";
 import {
+  assumeFirstKnownWildShapeForm,
   battleSessionFromSheets,
   characterSheet,
+  levelFiveDruidWildShapeKnownFormStatBlockIds,
   monsterBattleInput,
   requireCombatant,
   requireResolved,
@@ -40,15 +42,18 @@ import {
 const dragonbornId = combatantId("combatant:dragonborn-flier");
 
 /** A real-catalog Dragonborn Fighter of `level`. */
-function dragonbornSession(level: number) {
+function dragonbornSession(
+  level: number,
+  classUnit: "class_fighter" | "class_druid" = "class_fighter",
+) {
   const draft = completeSupportedProgressionDraft({
     draftId: `draft:dragonborn-flight-${level}`,
     unitLibrary,
     speciesUnitId: unitId("species_dragonborn"),
     progression: {
-      startingClass: classUnitId(unitId("class_fighter")),
+      startingClass: classUnitId(unitId(classUnit)),
       advancements: Array.from({ length: level - 1 }, () => ({
-        classUnitId: classUnitId(unitId("class_fighter")),
+        classUnitId: classUnitId(unitId(classUnit)),
         hitPointRule: { tag: "fixedHigherLevelGain" as const },
       })),
     },
@@ -64,6 +69,13 @@ function dragonbornSession(level: number) {
         combatantId: dragonbornId,
         build: result.build,
         initiative: 20,
+        ...(classUnit === "class_druid"
+          ? {
+              druidWildShapeKnownFormStatBlockIds:
+                levelFiveDruidWildShapeKnownFormStatBlockIds,
+              druidCircleLand: { land: "temperate" },
+            }
+          : {}),
       }),
     ],
     monsters: [
@@ -102,8 +114,7 @@ function flySpeed(state: BattleState) {
 }
 
 /** The Dragonborn after taking flight with its Bonus Action. */
-function flyingDragonborn() {
-  const session = dragonbornSession(5);
+function flyingDragonborn(session = dragonbornSession(5)) {
   const act = draconicFlightAct(session);
   if (act === undefined) throw new Error("Missing Draconic Flight act");
   const flown = requireResolved(
@@ -228,6 +239,37 @@ describe("Dragonborn Draconic Flight real-catalog SDK handoff", () => {
         }),
       ),
     ).toBeUndefined();
+  });
+
+  test("entering Wild Shape ends Draconic Flight and asks whether the creature falls", () => {
+    const { session } = flyingDragonborn(dragonbornSession(5, "class_druid"));
+    const form = assumeFirstKnownWildShapeForm(
+      battleRuntimeSessionForTest({
+        context: session.context,
+        state: {
+          ...session.state,
+          currentTurnResources: {
+            ...session.state.currentTurnResources,
+            currentHasBonusAction: true,
+          },
+        },
+      }),
+    );
+
+    expect(
+      requireCombatant(form.state, dragonbornId).activeOngoingFeatureOccurrences
+        .size,
+    ).toBe(0);
+    expect(pendingFlightCleanup(form.state)).toEqual([
+      {
+        kind: "grantedFlightEndFallCleanup",
+        targetId: dragonbornId,
+        endedGrant: {
+          kind: "ongoingFeature",
+          sourceKey: draconicFlightRef(session),
+        },
+      },
+    ]);
   });
 
   test("the Incapacitated condition ends the wings and asks whether the Dragonborn falls", () => {

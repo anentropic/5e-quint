@@ -174,6 +174,16 @@ function contextualInputInstructions(
       : [
           "Omit relationshipFacts: this input does not request relationship facts.",
         ]),
+    ...(hole.kind === "fallDamageLanding"
+      ? [
+          "Supply the table's raw fall damage before applying any mitigation. The result reports the effective damage.",
+        ]
+      : []),
+    ...(hole.kind === "grantedFlightEndDisposition"
+      ? [
+          "Use notAloft if the creature was on the ground, or canStopFall with the reason if the table confirms it can stop the fall. For cannotStopFall, include reactionSpellTargetFacts, using [] if there are no eligible Reaction targets.",
+        ]
+      : []),
     ...(hole.kind === "savingThrowOutcome"
       ? [
           "For every rolled Saving Throw, include d20TestRoll with the actual natural d20 result and succeeded after the target's modifiers. withoutRoll: true is only for a rules-supported outcome that required no roll; it is not a replacement for missing roll data.",

@@ -646,6 +646,24 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.resolveFallDamageLanding": account(
+      "operation",
+      "runtimeCommand.resolveFallDamageLanding",
+      at(
+        "packages/battle-runtime/src/battle-reducer/environmental-fall-procedures.ts",
+        "resolveFallDamageLandingSubject",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.resolveGrantedFlightEnd": account(
+      "operation",
+      "runtimeCommand.resolveGrantedFlightEnd",
+      at(
+        "packages/battle-runtime/src/battle-reducer/environmental-fall-procedures.ts",
+        "resolveGrantedFlightEndSubject",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.creatureFalls": account(
       "operation",
       "runtimeCommand.creatureFalls",
@@ -1360,7 +1378,7 @@ export const OPERATION_ACCOUNTING = {
       "general",
       at(
         "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
-        "resolveBattleSubjectAfterD20TestNaturalOneReroll",
+        "resolveBattleSubjectAfterD20TestRerolls",
       ),
       REASONS.admission,
     ),
@@ -1909,6 +1927,24 @@ export const OPERATION_ACCOUNTING = {
     weaponAttackDamageEnhancementTargetItem: account(
       "continuation",
       "weaponAttackDamageEnhancementTargetItem",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
+    fallDamageLanding: account(
+      "continuation",
+      "fallDamageLanding",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
+    grantedFlightEndDisposition: account(
+      "continuation",
+      "grantedFlightEndDisposition",
       at(
         "packages/battle-runtime/src/battle-runtime-transaction.ts",
         "settleBattleRuntimeTransaction",
@@ -3948,8 +3984,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "passiveSavingThrowRollMode",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
-        "passiveSavingThrowRollModeProjection",
+        "packages/battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts",
+        "passiveFeatureContributions",
       ),
       REASONS.unitFact,
     ),
@@ -4283,8 +4319,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "sleepless",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-resolve-save-gates.ts",
-        "hitPointBudgetConditionTargetIsSleepless",
+        "packages/battle-runtime/src/battle-reducer/staged-save-condition-target-facts.ts",
+        "targetIsSleepless",
       ),
       REASONS.unitFact,
     ),
@@ -4489,8 +4525,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "passiveSavingThrowRollMode",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
-        "passiveSavingThrowRollModeProjection",
+        "packages/battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts",
+        "passiveFeatureContributions",
       ),
       REASONS.unitFact,
     ),

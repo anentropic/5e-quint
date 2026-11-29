@@ -25,6 +25,7 @@ import {
 import { completeSupportedProgressionDraft } from "@dnd/character-creation-runtime/test-support";
 import { describe, expect, test } from "vitest";
 import {
+  assumeFirstKnownWildShapeForm,
   battleSessionFromSheets,
   characterSheet,
   levelFiveDruidWildShapeKnownFormStatBlockIds,
@@ -187,54 +188,6 @@ function withBonusAction(session: GoliathSession): GoliathSession {
   });
 }
 
-/** `session` after the Goliath takes its first Wild Shape form. */
-function inWildShape(session: GoliathSession): GoliathSession {
-  const assume = discoverBattleActs(session).find(
-    (candidate) =>
-      candidate.subject.tag === "druidWildShape" &&
-      candidate.subject.action === "assumeForm",
-  );
-  if (assume === undefined) throw new Error("Missing Wild Shape act");
-  const needsDisposition = resolveBattleSubject({
-    state: session.state,
-    subject: assume.subject,
-    fills: [],
-  });
-  if (
-    needsDisposition.tag !== "needsHoles" ||
-    needsDisposition.frontier.kind !== "holes"
-  ) {
-    throw new Error("Expected the Wild Shape object handling question.");
-  }
-  const [hole] = needsDisposition.frontier.holes;
-  if (hole?.kind !== "wildShapeEquipmentDisposition") {
-    throw new Error("Expected the Wild Shape object handling question.");
-  }
-  const assumed = requireResolved(
-    resolveBattleSubject({
-      state: session.state,
-      subject: assume.subject,
-      fills: [
-        {
-          kind: "wildShapeEquipmentDisposition",
-          holeId: hole.holeId,
-          value: {
-            formLimbs: { kind: "canHandleObjects" },
-            choices: hole.candidates.map((item) => ({
-              item,
-              disposition: "merges" as const,
-            })),
-          },
-        },
-      ],
-    }),
-  );
-  return battleRuntimeSessionForTest({
-    context: session.context,
-    state: assumed.state,
-  });
-}
-
 /** The Goliath after becoming Large with its Bonus Action. */
 function largeGoliath(session: GoliathSession = goliathSession(5)) {
   const grown = requireResolved(
@@ -356,7 +309,7 @@ describe("Goliath Large Form real-catalog SDK handoff", () => {
     );
     expect(goliathSize(large.state)).toBe("large");
 
-    const rat = inWildShape(large);
+    const rat = assumeFirstKnownWildShapeForm(large);
     expect(goliathSize(rat.state)).toBe("tiny");
     expect(
       requiredAbilityCheckRollMode(rat.state, goliathId, "str"),
@@ -366,7 +319,9 @@ describe("Goliath Large Form real-catalog SDK handoff", () => {
         .size,
     ).toBe(0);
 
-    const fresh = inWildShape(goliathSession(5, "class_druid"));
+    const fresh = assumeFirstKnownWildShapeForm(
+      goliathSession(5, "class_druid"),
+    );
     expect(largeFormAct(withBonusAction(fresh))).toBeUndefined();
   });
 

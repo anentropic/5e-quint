@@ -38,6 +38,10 @@ import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 
+import {
+  resolveFallDamageLandingSubject,
+  resolveGrantedFlightEndSubject,
+} from "./environmental-fall-procedures.ts";
 import { currentInterruptFrame, snapshotBattle } from "./battle-snapshot.ts";
 import { withEndedOngoingFeatureFlightFallCleanup } from "./ended-ongoing-feature-flight-fall-cleanup.ts";
 export {
@@ -565,22 +569,9 @@ function resolvePendingInterruptSubject(input: {
       return activeContinuation.result;
     }
     const nonContinuationFrame = activeContinuation.frame;
-    /* v8 ignore start -- @preserve -- Defensive stale-subject rejection: these typed cleanup frames are resolved by their dedicated witness APIs, not ordinary subject dispatch. */
-    if (nonContinuationFrame.kind === "grantedFlightEndFallCleanup") {
-      return invalidResult(
-        input.input.state,
-        "staleSubject",
-        "Fly Speed end-fall witness must be resolved before other battle subjects.",
-      );
+    if (nonContinuationFrame.kind !== "interruptCheckpoint") {
+      return resolveFallInterruptCheckpoint(input.input, nonContinuationFrame);
     }
-    if (nonContinuationFrame.kind === "fallDamageLandingMitigation") {
-      return invalidResult(
-        input.input.state,
-        "staleSubject",
-        "Fall damage landing mitigation must be resolved before other battle subjects.",
-      );
-    }
-    /* v8 ignore stop -- @preserve */
     if (nonContinuationFrame.frame.activeInterrupt !== undefined) {
       return resolveActiveInterruptProcedure({
         resolution: input.input,
@@ -595,6 +586,39 @@ function resolvePendingInterruptSubject(input: {
     input.input.state,
     "staleSubject",
     "A pending interrupt checkpoint must be resolved before the interrupted procedure can continue.",
+  );
+}
+
+function resolveFallInterruptCheckpoint(
+  { state, subject, fills }: AdmittedBattleResolutionInput,
+  frame: Extract<
+    NonNullable<ReturnType<typeof currentInterruptFrame>>,
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+  >,
+): BattleResolutionResult {
+  if (frame.kind === "grantedFlightEndFallCleanup") {
+    if (
+      subject.tag === "runtimeCommand" &&
+      subject.command === "resolveGrantedFlightEnd"
+    ) {
+      return resolveGrantedFlightEndSubject({ state, subject, fills, frame });
+    }
+    return invalidResult(
+      state,
+      "staleSubject",
+      "Fly Speed end-fall witness must be resolved before other battle subjects.",
+    );
+  }
+  if (
+    subject.tag === "runtimeCommand" &&
+    subject.command === "resolveFallDamageLanding"
+  ) {
+    return resolveFallDamageLandingSubject({ state, subject, fills, frame });
+  }
+  return invalidResult(
+    state,
+    "staleSubject",
+    "Fall damage landing mitigation must be resolved before other battle subjects.",
   );
 }
 
@@ -928,11 +952,34 @@ function resolveBattleSubjectAfterD20TestRerolls(
     options,
   );
   if (obligationAdmission !== null) return obligationAdmission;
-  const result = (() => {
-    if (input.admissionKind !== "general") {
-      return resolveSpecializedAdmission(input, handledInterruptTrigger);
+  if (input.admissionKind !== "general") {
+    return consumeOrCloseLegendaryActionWindow(
+      input.subject,
+      resolveSpecializedAdmission(input, handledInterruptTrigger),
+    );
+  }
+  const admittedSubject = input.subject;
+  if (admittedSubject.tag === "runtimeCommand") {
+    if (admittedSubject.command === "resolveFallDamageLanding") {
+      return consumeOrCloseLegendaryActionWindow(
+        admittedSubject,
+        resolveFallDamageLandingSubject({
+          ...input,
+          subject: admittedSubject,
+          frame: null,
+        }),
+      );
     }
-    const subject = input.subject;
+    if (admittedSubject.command === "resolveGrantedFlightEnd") {
+      return invalidResult(
+        input.state,
+        "staleSubject",
+        "There is no current granted flight end to resolve.",
+      );
+    }
+  }
+  const result = (() => {
+    const subject = admittedSubject;
     if (isLongCastingCommandSubject(subject)) {
       return resolveLongCastingCommand(
         { ...input, subject },

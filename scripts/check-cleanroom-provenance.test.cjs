@@ -38,7 +38,7 @@ test("one accumulated result drives deterministic reports and rejection", () => 
   assert.equal(firstJson, secondJson);
   assert.doesNotMatch(firstJson, /generatedAt|timestamp|digest/i);
   assert.match(firstMarkdown, /Status: accepted/);
-  assert.equal(result.metrics.warningCounts["noncanonical-provenance"], 104);
+  assert.equal(result.metrics.warningCounts["noncanonical-provenance"], 98);
   assert.equal(result.metrics.warningCounts["source-visible-reference"], 35);
   const publishedSurface = JSON.parse(
     fs.readFileSync(
@@ -811,14 +811,8 @@ test("a species trait reference is evidenced by its trait name in the species se
   const tieflingSection =
     "You know the Thaumaturgy cantrip. ... your Fiendish Legacy trait.";
   assert.ok(
-    auditModule.sourceContainsIdentity(
-      "species_tiefling_fiendish_legacy",
-      tieflingSection,
-    ),
-  );
-  assert.ok(
     !auditModule.sourceContainsIdentity(
-      "species_elf_elven_lineage",
+      "species_elf_fiendish_legacy",
       tieflingSection,
     ),
   );

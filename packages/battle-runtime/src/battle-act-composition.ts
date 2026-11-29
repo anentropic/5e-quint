@@ -830,6 +830,8 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   executeCompelledApproach: "Approach",
   executeCompelledFlee: "Flee",
   controlledVerticalSuspensionAltitudeControl: "Altitude Control",
+  resolveFallDamageLanding: "Resolve the fall landing",
+  resolveGrantedFlightEnd: "Resolve the end of a granted Fly Speed",
   creatureFalls: "Fall",
 } as const satisfies Record<
   Extract<BattleSubject, { readonly tag: "runtimeCommand" }>["command"],

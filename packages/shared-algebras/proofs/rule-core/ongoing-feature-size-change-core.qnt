@@ -31,9 +31,12 @@ module ongoingFeatureSizeChangeCore {
     speedBonusFeet: int,
   }
 
+  type SizeChangeForm = NaturalForm | WildShape(int)
+
   type SizeChangeState = {
     characterLevel: int,
     baseSize: int,
+    form: SizeChangeForm,
     usesRemaining: int,
     hasBonusAction: bool,
     roundsRemaining: int,
@@ -53,6 +56,7 @@ module ongoingFeatureSizeChangeCore {
     state.usesRemaining > 0,
     state.hasBonusAction,
     not(state.active),
+    state.form == NaturalForm,
   }
 
   /**
@@ -86,7 +90,10 @@ module ongoingFeatureSizeChangeCore {
     state: SizeChangeState,
     spellShift: int
   ): int =
-    val base = if (sizeChangeActive(state)) feature.setsSize else state.baseSize
+    val base = match state.form {
+      | NaturalForm => if (sizeChangeActive(state)) feature.setsSize else state.baseSize
+      | WildShape(formSize) => formSize
+    }
     clampSize(base + spellShift)
 
   pure def strengthCheckHasAdvantage(state: SizeChangeState): bool =
@@ -103,6 +110,16 @@ module ongoingFeatureSizeChangeCore {
   /** Ending the feature takes no action. */
   pure def endSizeChange(state: SizeChangeState): SizeChangeState =
     if (sizeChangeActive(state)) { ...state, active: false } else state
+
+  /** Wild Shape replaces the creature's size and ends its species trait (A77). */
+  pure def enterWildShapeWithSize(
+    state: SizeChangeState,
+    formSize: int
+  ): SizeChangeState =
+    { ...endSizeChange(state), form: WildShape(formSize) }
+
+  pure def leaveWildShapeWithSize(state: SizeChangeState): SizeChangeState =
+    { ...state, form: NaturalForm }
 
   pure def elapseRound(state: SizeChangeState): SizeChangeState =
     if (state.active)

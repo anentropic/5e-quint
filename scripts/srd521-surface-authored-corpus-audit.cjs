@@ -1544,12 +1544,6 @@ function sourceIdentityCandidates(value) {
     if (prefix !== undefined) {
       const withoutPrefix = candidate.slice(prefix.length + 1);
       candidates.add(withoutPrefix.replace(/_/g, " "));
-      // A species trait id is species_<species>_<trait>; its species section
-      // prints only the trait's name, such as Fiendish Legacy.
-      const [, ...speciesTraitWords] = withoutPrefix.split("_");
-      if (prefix === "species" && speciesTraitWords.length > 0) {
-        candidates.add(speciesTraitWords.join(" "));
-      }
       if (
         CLASS_NAMES.includes(prefix) &&
         withoutPrefix.startsWith(`${prefix}s_`)
@@ -3217,7 +3211,20 @@ function authoredRelationIssuesForRecord(state, record, observations, source) {
         ? state.admittedStatBlockIds
         : state.admittedUnitIds
     ).has(record.id);
+    const owningSpeciesTraitReference =
+      record.kind === "species_trait" &&
+      record.value.mechanics?.family ===
+        "species_lineage_ability_spell_access" &&
+      observation.fieldPath === "mechanics.spellcastingAbility.traitId" &&
+      observation.role.category === "reference";
+    const speciesTraitPrefix = `species_${record.value.species}_`;
     const locallyVisible =
+      (owningSpeciesTraitReference &&
+        observation.value.startsWith(speciesTraitPrefix) &&
+        sourceContainsIdentity(
+          observation.value.slice(speciesTraitPrefix.length),
+          source,
+        )) ||
       sourceContainsIdentity(observation.value, source) ||
       (observation.role.category === "reference" &&
         sourceContainsCanonicalReference(observation.value, source));

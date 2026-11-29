@@ -37,6 +37,12 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   report_area_departure: defineChatGptBattleTool("report_area_departure"),
   report_area_removal: defineChatGptBattleTool("report_area_removal"),
   report_condition_attempt: defineChatGptBattleTool("report_condition_attempt"),
+  resolve_fall_damage_landing: defineChatGptBattleTool(
+    "resolve_fall_damage_landing",
+  ),
+  resolve_granted_flight_end: defineChatGptBattleTool(
+    "resolve_granted_flight_end",
+  ),
   report_creature_fall: defineChatGptBattleTool("report_creature_fall"),
   report_linked_defense_separation: defineChatGptBattleTool(
     "report_linked_defense_separation",

@@ -22,6 +22,10 @@ import {
   projectCharacterSheetClassFeature,
   type CharacterSheetClassFeatureFacts,
 } from "./character-feature-projection.ts";
+import {
+  characterSheetIssue,
+  type CharacterSheetIssue,
+} from "./sheet-types.ts";
 import type {
   CharacterSheet,
   SheetBuildHistory,
@@ -91,7 +95,7 @@ export function characterSheetClassFeaturePreparedSpellAccessesForBuild(input: {
 export function characterSheetSpellAccessesForBuild(input: {
   readonly build: CharacterBuildProjection;
   readonly unitLibrary: UnitCatalog;
-}): readonly CharacterSheetSpellAccess[] {
+}): Result.Result<readonly CharacterSheetSpellAccess[], CharacterSheetIssue> {
   const classFeatureAccesses =
     characterSheetClassFeaturePreparedSpellAccessesForBuild(input).flatMap(
       (access) => {
@@ -146,23 +150,23 @@ export function characterSheetSpellAccessesForBuild(input: {
     ],
   );
   const speciesTraitGrants = characterBuildSpeciesTraitSpellGrants(input);
-  /* v8 ignore next -- @preserve -- Finalization retained the species lineage fact only after matching the installed trait's rosters. */
-  const speciesTraitAccesses = Result.isSuccess(speciesTraitGrants)
-    ? speciesTraitGrants.success.map(
-        (grant): CharacterSheetSpellAccess => ({
-          source: "speciesTrait",
-          sourceUnitId: grant.sourceUnitId,
-          spellId: grant.spellId,
-          spellcastingAbility: grant.spellcastingAbility,
-          preparation: grant.preparation,
-        }),
-      )
-    : [];
-  return [
+  if (Result.isFailure(speciesTraitGrants)) {
+    return characterSheetIssue(speciesTraitGrants.failure.message);
+  }
+  const speciesTraitAccesses = speciesTraitGrants.success.map(
+    (grant): CharacterSheetSpellAccess => ({
+      source: "speciesTrait",
+      sourceUnitId: grant.sourceUnitId,
+      spellId: grant.spellId,
+      spellcastingAbility: grant.spellcastingAbility,
+      preparation: grant.preparation,
+    }),
+  );
+  return Result.succeed([
     ...classFeatureAccesses,
     ...magicInitiateAccesses,
     ...speciesTraitAccesses,
-  ];
+  ]);
 }
 
 export function characterSheetClassFeatureSelectedReferenceProjection(input: {
