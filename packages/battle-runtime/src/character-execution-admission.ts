@@ -4,8 +4,8 @@ import { spellProcedureExecution } from "./spell-procedure-execution-admission.t
 export { spellProcedureExecution } from "./spell-procedure-execution-admission.ts";
 import { optionalProperty } from "./optional-property.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bonus-action-healing-movement-rider
-// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING
-// UNIT-PROFILE-COVERAGE: runtime-owner battle.spell-access-magic-initiate-casting
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING
+// UNIT-PROFILE-COVERAGE: runtime-owner battle.spell-access-source-scoped-casting
 import { sameSpellProcedureExecution } from "./same-spell-procedure-execution.ts";
 import {
   characterStoredExecutionProcedureRef,
@@ -1644,6 +1644,7 @@ export function unitSupportProcedureExecution(
         kind: value.kind,
         permission: value.permission,
       }),
+      sleepless: (value) => ({ kind: value.kind }),
       attackActionAttackCountScaling: (value) => ({
         kind: value.kind,
         additionalAttacks: value.additionalAttacks,
