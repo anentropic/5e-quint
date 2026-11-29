@@ -1841,7 +1841,10 @@ export function characterSpellcasting(input: {
     return Result.fail(projectedSpellAccesses.failure);
   }
   const spellcasting = build.spellcasting;
-  const canCastSpells = characterBattleSpellcastingCanCast(input);
+  const canCastSpells = characterBattleSpellcastingCanCast(
+    input,
+    projectedSpellAccesses.success,
+  );
   if (Result.isFailure(canCastSpells)) {
     return battleCreatureInitIssue(
       battleCreatureInitIssueMessage(canCastSpells.failure),
@@ -1930,27 +1933,25 @@ export function characterSpellcasting(input: {
 export function characterBattleBuildCastsSpells(input: {
   readonly build: CharacterBuildProjection;
   readonly unitLibrary: UnitCatalog;
-}): boolean {
-  return (
-    input.build.spellcasting !== undefined ||
-    characterSheetSpellAccessesForBuild(input).some((access) =>
-      Match.value(access.source).pipe(
-        // A class feature's spells need its class's Spellcasting.
-        /* v8 ignore next -- @preserve -- The SRD's class-feature spells all belong to classes with Spellcasting, which the check above reports. */
-        Match.when("classFeature", () => false),
-        Match.when("magicInitiate", () => true),
-        Match.when("speciesTrait", () => true),
-        Match.exhaustive,
-      ),
-    )
+}): Result.Result<boolean, BattleCreatureInitIssue> {
+  if (input.build.spellcasting !== undefined) return Result.succeed(true);
+  const accesses = characterSheetSpellAccessesForBuild(input);
+  if (Result.isFailure(accesses)) {
+    return battleCreatureInitIssue(accesses.failure.message);
+  }
+  return Result.succeed(
+    accesses.success.some((access) => access.source !== "classFeature"),
   );
 }
 
-function characterBattleSpellcastingCanCast(input: {
-  readonly build: CharacterBuildProjection;
-  readonly unitLibrary: UnitCatalog;
-}): Result.Result<boolean, BattleCreatureInitIssue> {
-  if (!characterBattleBuildCastsSpells(input)) {
+function characterBattleSpellcastingCanCast(
+  input: {
+    readonly build: CharacterBuildProjection;
+    readonly unitLibrary: UnitCatalog;
+  },
+  spellAccesses: readonly CharacterBattleSpellAccessInit[],
+): Result.Result<boolean, BattleCreatureInitIssue> {
+  if (input.build.spellcasting === undefined && spellAccesses.length === 0) {
     return battleCreatureInitIssue(
       "Character build does not have spellcasting.",
     );
@@ -2709,17 +2710,12 @@ function battleProjectedSpellRecordsForIds(input: {
     }
     spells.push(unit.value);
   }
-  return issues.length === 0
-    ? Result.succeed(spells)
-    : isReadonlyArrayNonEmpty(issues)
-      ? battleCreatureInitIssuesFromMessages(issues, () => ({
-          kind: "characterBuildProjection",
-          phase: "spellcasting",
-        }))
-      : battleCreatureInitIssue(
-          "Character battle spell selection projection failed.",
-          { kind: "characterBuildProjection", phase: "spellcasting" },
-        );
+  return isReadonlyArrayNonEmpty(issues)
+    ? battleCreatureInitIssuesFromMessages(issues, () => ({
+        kind: "characterBuildProjection",
+        phase: "spellcasting",
+      }))
+    : Result.succeed(spells);
 }
 
 export function getRequiredUnit(

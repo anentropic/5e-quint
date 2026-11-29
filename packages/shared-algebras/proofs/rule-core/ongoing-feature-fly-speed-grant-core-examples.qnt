@@ -14,6 +14,7 @@ module ongoingFeatureFlySpeedGrantCoreExamples {
     usesRemaining: 1,
     hasBonusAction: true,
     incapacitated: false,
+    inWildShape: false,
     roundsRemaining: 0,
     active: false,
   }
@@ -57,6 +58,21 @@ module ongoingFeatureFlySpeedGrantCoreExamples {
       assert(flightActive(elapseRound(flying))),
       assert(not(flightActive(elapseRound(lastRound)))),
       assert(flightEnd(lastRound, elapseRound(lastRound)) == FlightEndAsksFall),
+    }
+  }
+
+  run test_wild_shape_ends_draconic_flight_and_asks_about_a_fall = {
+    val flying = activateFlight(draconicFlight, grounded(5))
+    val beast = enterWildShapeDuringFlight(flying)
+    val freshBeast = enterWildShapeDuringFlight(grounded(5))
+    all {
+      assert(not(flightActive(beast))),
+      assert(beast.usesRemaining == flying.usesRemaining),
+      assert(flightEnd(flying, beast) == FlightEndAsksFall),
+      assert(flightEnd(grounded(5), freshBeast) == NoFlightEnd),
+      assert(not(flightActive(leaveWildShapeDuringFlight(beast)))),
+      assert(not(flightFeatureAvailable(draconicFlight, freshBeast))),
+      assert(flightFeatureAvailable(draconicFlight, leaveWildShapeDuringFlight(freshBeast))),
     }
   }
 }

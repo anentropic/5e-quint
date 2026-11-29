@@ -25,6 +25,7 @@ module ongoingFeatureFlySpeedGrantCore {
     usesRemaining: int,
     hasBonusAction: bool,
     incapacitated: bool,
+    inWildShape: bool,
     roundsRemaining: int,
     active: bool,
   }
@@ -42,6 +43,7 @@ module ongoingFeatureFlySpeedGrantCore {
     state.hasBonusAction,
     not(state.incapacitated),
     not(state.active),
+    not(state.inWildShape),
   }
 
   /** Starting the feature spends the Bonus Action and its one use. */
@@ -69,6 +71,13 @@ module ongoingFeatureFlySpeedGrantCore {
   /** Retracting the wings takes no action. */
   pure def dismissFlight(state: OngoingFlightState): OngoingFlightState =
     if (flightActive(state)) { ...state, active: false } else state
+
+  /** Wild Shape ends the active species trait (ASSUMPTIONS.md A77). */
+  pure def enterWildShapeDuringFlight(state: OngoingFlightState): OngoingFlightState =
+    { ...dismissFlight(state), inWildShape: true }
+
+  pure def leaveWildShapeDuringFlight(state: OngoingFlightState): OngoingFlightState =
+    { ...state, inWildShape: false }
 
   pure def elapseRound(state: OngoingFlightState): OngoingFlightState =
     if (state.active)

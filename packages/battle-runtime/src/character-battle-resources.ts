@@ -1483,7 +1483,17 @@ function spellcastingAccessInitIssues(
     );
   }
   const spellAccessKeys = new Set<string>();
+  const speciesTraitSources = new Set<UnitRecord["id"]>();
   for (const source of input.spellAccesses) {
+    if (source.source.tag === "speciesTrait") {
+      const traitId = source.source.sourceUnit.id;
+      if (speciesTraitSources.has(traitId)) {
+        issues.push(
+          "A species trait may grant only one Spell Access selection.",
+        );
+      }
+      speciesTraitSources.add(traitId);
+    }
     issues.push(
       ...spellAccessSourceInitIssues(source, {
         spellAccessUnits,
@@ -1909,9 +1919,17 @@ function speciesTraitSpellAccessSourceInitIssues(
   access: CharacterBattleSpeciesTraitSpellAccessInit,
   context: SpellAccessSourceInitContext,
 ): readonly string[] {
-  const sourceUnit = access.source.sourceUnit;
+  const sourceUnit = context.sourceUnits.find(
+    (unit) => unit.id === access.source.sourceUnit.id,
+  );
+  if (sourceUnit?.kind !== "species_trait") {
+    return [
+      "Species trait Spell Access must reference a character source Unit.",
+    ];
+  }
   const granted = speciesTraitSelectedSpellGrants(
-    access.source,
+    sourceUnit,
+    access.source.grantSelection,
     context.characterLevel,
   );
   if (Option.isNone(granted)) {
@@ -1940,9 +1958,6 @@ function speciesTraitSpellAccessSourceInitIssues(
       : [],
   );
   return [
-    ...(context.sourceUnits.some((unit) => unit.id === sourceUnit.id)
-      ? []
-      : ["Species trait Spell Access must reference a character source Unit."]),
     ...(sameSpellIds(
       access.cantrips.map((spell) => spell.id),
       speciesTraitGrantSpellIds(granted.value, "known"),
@@ -1972,11 +1987,12 @@ function speciesTraitSpellAccessSourceInitIssues(
 }
 
 function speciesTraitSelectedSpellGrants(
-  source: CharacterBattleSpeciesTraitSpellAccessInit["source"],
+  sourceUnit: CharacterBattleSpeciesTraitSpellAccessInit["source"]["sourceUnit"],
+  grantSelection: CharacterBattleSpeciesTraitSpellGrantSelection,
   characterLevel: number,
 ): Option.Option<readonly SpeciesTraitSpellGrant[]> {
-  const mechanics = source.sourceUnit.mechanics;
-  return Match.value(source.grantSelection).pipe(
+  const { mechanics } = sourceUnit;
+  return Match.value(grantSelection).pipe(
     Match.when({ tag: "lineageOption" }, ({ lineageOptionId }) => {
       if (mechanics.family !== "species_lineage_choice") return Option.none();
       const option = mechanics.options.find(

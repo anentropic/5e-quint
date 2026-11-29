@@ -2,7 +2,12 @@
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SPECIES-ELF-TRAITS species_elf_trance
 import { savingThrowTargetModifiers } from "../../battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts";
 import { statBlockId, unitId } from "@dnd/shared/game-facts";
-import { combatantId, resolveBattleSubject } from "@dnd/battle-runtime";
+import {
+  combatantId,
+  endTurn,
+  resolveBattleSubject,
+} from "@dnd/battle-runtime";
+import { battleRuntimeSessionForTest } from "@dnd/battle-runtime/test-support";
 import {
   characterBuildUnitRefs,
   classUnitId,
@@ -12,8 +17,10 @@ import {
 import { completeSupportedProgressionDraft } from "@dnd/character-creation-runtime/test-support";
 import { describe, expect, test } from "vitest";
 import {
+  assumeFirstKnownWildShapeForm,
   battleSessionFromSheets,
   characterSheet,
+  levelFiveDruidWildShapeKnownFormStatBlockIds,
   levelFiveWizardBuild,
   monsterBattleInput,
   requireCombatant,
@@ -27,14 +34,23 @@ import {
 const elfId = combatantId("combatant:elf-traits");
 
 /** A real-catalog Fighter 1 of `species`, its Keen Senses skill Survival. */
-function fighterBuild(species: "species_elf" | "species_orc") {
+function traitBearerBuild(
+  species: "species_elf" | "species_orc",
+  classUnit: "class_fighter" | "class_druid" = "class_fighter",
+) {
   const draft = completeSupportedProgressionDraft({
     draftId: `draft:elf-traits-${species}`,
     unitLibrary,
     speciesUnitId: unitId(species),
     progression: {
-      startingClass: classUnitId(unitId("class_fighter")),
-      advancements: [],
+      startingClass: classUnitId(unitId(classUnit)),
+      advancements: Array.from(
+        { length: classUnit === "class_druid" ? 4 : 0 },
+        () => ({
+          classUnitId: classUnitId(unitId(classUnit)),
+          hitPointRule: { tag: "fixedHigherLevelGain" as const },
+        }),
+      ),
     },
     fixtureOptionIds: (source) =>
       source.choiceKey === "species_trait_proficiency_choice"
@@ -43,7 +59,7 @@ function fighterBuild(species: "species_elf" | "species_orc") {
   });
   const result = finalizeCharacterDraft({ draft, unitLibrary });
   if (result.tag !== "ready")
-    throw new Error(`Fighter creation: ${result.tag}`);
+    throw new Error(`Character creation: ${result.tag}`);
   return result.build;
 }
 
@@ -54,7 +70,7 @@ function charmedSaveRollModes(species: "species_elf" | "species_orc") {
       characterSheet({
         characterIdText: `character:elf-traits-${species}`,
         combatantId: elfId,
-        build: fighterBuild(species),
+        build: traitBearerBuild(species),
         initiative: 20,
       }),
     ],
@@ -84,8 +100,8 @@ const wizardId = combatantId("combatant:sleep-caster");
 const orcId = combatantId("combatant:orc-sleeper");
 
 /** A Wizard's Sleep cast on an Elf and an Orc built from sheets. */
-function sleepOnElfAndOrc() {
-  const session = battleSessionFromSheets({
+function sleepOnElfAndOrc(inWildShape = false) {
+  const started = battleSessionFromSheets({
     battleIdText: "battle:elf-trance-sleep",
     characters: [
       characterSheet({
@@ -97,18 +113,39 @@ function sleepOnElfAndOrc() {
       characterSheet({
         characterIdText: "character:elf-trance",
         combatantId: elfId,
-        build: fighterBuild("species_elf"),
-        initiative: 10,
+        build: traitBearerBuild(
+          "species_elf",
+          inWildShape ? "class_druid" : "class_fighter",
+        ),
+        initiative: inWildShape ? 30 : 10,
+        ...(inWildShape
+          ? {
+              druidWildShapeKnownFormStatBlockIds:
+                levelFiveDruidWildShapeKnownFormStatBlockIds,
+              druidCircleLand: { land: "temperate" },
+            }
+          : {}),
       }),
       characterSheet({
         characterIdText: "character:orc-sleeper",
         combatantId: orcId,
-        build: fighterBuild("species_orc"),
+        build: traitBearerBuild("species_orc"),
         initiative: 5,
       }),
     ],
     monsters: [],
   });
+  const session = inWildShape
+    ? battleRuntimeSessionForTest({
+        context: started.context,
+        state: requireResolved(
+          endTurn({
+            state: assumeFirstKnownWildShapeForm(started).state,
+            actorId: elfId,
+          }),
+        ).state,
+      })
+    : started;
   const act = spellSlotActForProcedure(
     session,
     "sleep",
@@ -144,7 +181,7 @@ function sleepOnElfAndOrc() {
 
 describe("Elf species traits real-catalog SDK handoff", () => {
   test("an Elf's Keen Senses skill choice becomes a proficiency of the build", () => {
-    const build = fighterBuild("species_elf");
+    const build = traitBearerBuild("species_elf");
     expect(build.proficiencyChoices).toContainEqual({
       kind: "skill",
       skill: "survival",
@@ -186,5 +223,16 @@ describe("Elf species traits real-catalog SDK handoff", () => {
       tag: "invalid",
       message: expect.stringContaining("automatically succeed"),
     });
+  });
+  test("Sleep needs an outcome for an Elf in a sleeping Wild Shape form", () => {
+    const castSleep = sleepOnElfAndOrc(true);
+    expect(castSleep([orcId])).toMatchObject({
+      tag: "invalid",
+      message: expect.stringContaining("must cover every selected target"),
+    });
+    const resolved = requireResolved(castSleep([elfId, orcId])).state;
+    expect(
+      requireCombatant(resolved, elfId).conditions.directIncapacitated,
+    ).toBe(true);
   });
 });

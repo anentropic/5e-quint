@@ -14,6 +14,7 @@ module ongoingFeatureSizeChangeCoreExamples {
   pure def mediumBearer(level: int): SizeChangeState = {
     characterLevel: level,
     baseSize: MEDIUM,
+    form: NaturalForm,
     usesRemaining: 1,
     hasBonusAction: true,
     roundsRemaining: 0,
@@ -69,6 +70,23 @@ module ongoingFeatureSizeChangeCoreExamples {
       assert(speedFeet(largeForm, ended, 35) == 35),
       assert(sizeChangeActive(elapseRound(large))),
       assert(not(sizeChangeActive(elapseRound(lastRound)))),
+    }
+  }
+
+  run test_wild_shape_ends_large_form_and_keeps_spell_size_shift = {
+    val large = activateSizeChange(largeForm, mediumBearer(5), SpaceBigEnough)
+    val beast = enterWildShapeWithSize(large, TINY)
+    val freshBeast = enterWildShapeWithSize(mediumBearer(5), TINY)
+    val reverted = leaveWildShapeWithSize(beast)
+    all {
+      assert(effectiveSize(largeForm, beast, 1) == TINY + 1),
+      assert(not(strengthCheckHasAdvantage(beast))),
+      assert(speedFeet(largeForm, beast, 30) == 30),
+      assert(beast.usesRemaining == large.usesRemaining),
+      assert(not(sizeChangeActive(reverted))),
+      assert(effectiveSize(largeForm, reverted, 1) == LARGE),
+      assert(not(sizeChangeAvailable(largeForm, freshBeast))),
+      assert(sizeChangeAvailable(largeForm, leaveWildShapeWithSize(freshBeast))),
     }
   }
 }

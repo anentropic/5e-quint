@@ -78,7 +78,6 @@ import {
   type CharacterSheetSorceryPointPoolResourceState,
   type CharacterSheetUseCountResource,
 } from "./sheet-types.ts";
-import { characterSheetSpellAccessesForBuild } from "./class-feature-spells.ts";
 
 const byKind = Match.discriminator("kind");
 
@@ -849,21 +848,13 @@ function spellAccessFreeCastResourcesForBuild(
       resources.push({ sourceUnitId: featureUnitId, ...resource });
     }
   }
-  for (const access of characterSheetSpellAccessesForBuild({
-    build,
-    unitLibrary,
-  })) {
-    if (
-      access.source === "magicInitiate" &&
-      access.preparation === "alwaysPrepared"
-    ) {
-      resources.push({
-        tag: "spellAccessFreeCast",
-        sourceUnitId: access.sourceUnitId,
-        spellId: access.spellId,
-        count: resourceCount(1),
-      });
-    }
+  for (const access of build.magicInitiateSpellAccesses) {
+    resources.push({
+      tag: "spellAccessFreeCast",
+      sourceUnitId: access.featUnitId,
+      spellId: access.levelOneSpell,
+      count: resourceCount(1),
+    });
   }
   const speciesTraitResources =
     characterSheetSpeciesTraitSpellFreeCastResources(build, unitLibrary);

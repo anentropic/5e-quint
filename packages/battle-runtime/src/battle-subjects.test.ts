@@ -281,6 +281,8 @@ describe("BattleSubject identity", () => {
       executeCompelledApproach: { effectRef },
       executeCompelledFlee: { effectRef },
       controlledVerticalSuspensionAltitudeControl: { effectRef, targetId },
+      resolveFallDamageLanding: { targetId },
+      resolveGrantedFlightEnd: { targetId },
       creatureFalls: { fallingCreatureId: targetId },
     } as const satisfies Record<
       BattleRuntimeCommand,

@@ -2,11 +2,6 @@
 
 ## 0.2.0 — unreleased
 
-- Careful Spell grants automatic success on the spell's saving throw even
-  when a condition would cause automatic failure. The saving throw hole lists
-  protected creatures in `targetAutomaticSuccesses`. Submit their outcomes
-  with `succeeded: true` and `withoutRoll: true`.
-
 - Add the Goliath's Large Form. From character level 5 a Goliath can use a
   Bonus Action, once per Long Rest, to become Large for 10 minutes, with
   Advantage on Strength checks and 10 more feet of Speed. It ends with the
@@ -29,7 +24,10 @@
   (retracted, Incapacitated or expired), the battle asks whether the creature
   falls, as it does for a Fly spell: `BattleFlySpeedGrantEndFallCleanupFrame`
   now carries `endedGrant`, an `EndedFlySpeedGrantSource` that is the ended
-  spell effect or the ended ongoing feature. Species traits can now be gated
+  spell effect or the ended ongoing feature. MCP exposes the fall disposition
+  as `resolve_granted_flight_end` and the landing after Slow Fall or Feather
+  Fall as `resolve_fall_damage_landing`. The landing reports effective damage
+  and records whether the creature lands Prone. Species traits can now be gated
   by `acquiredAtCharacterLevel`.
 
 - Apply species traits to a character built from a character sheet. A sheet
@@ -42,8 +40,9 @@
   Advantage on saves to avoid or end Charmed. Keen Senses is a skill
   proficiency choice of Insight, Perception or Survival. Trance is a new
   `sleepless_trance` species trait shape: a character with it succeeds on
-  Sleep's saves automatically, without the table's non-sleeper fact. Its
-  4-hour Long Rest is recorded but not yet used by the character sheet.
+  Sleep's saves automatically. The saving throw request lists known automatic
+  successes, and their outcomes are omitted. Wild Shape uses the Beast form's
+  traits. Trance's 4-hour Long Rest is recorded for future sheet support.
 
 - Add the Elf's Elven Lineage and the Tiefling's Fiendish Legacy and
   Otherworldly Presence. Both lineage traits use the `species_lineage_choice`
@@ -58,10 +57,10 @@
   battle, a Fiendish Legacy gives its damage Resistance and a Wood Elf has a
   35-foot Speed. The High Elf's Long Rest cantrip replacement is not yet
   supported. A species free cast spent on the sheet stays spent through a
-  battle. Saved Elf and Tiefling
-  builds finalized before this change, saved Gnome builds that carry
-  `gnomishLineage`, and drafts that hold the old ability choice key no longer
-  load; rebuild them with the new lineage choice.
+  battle. Manually migrate affected Elf, Tiefling and Gnome saves and drafts
+  before loading them. Gnome builds use `speciesLineage`, drafts use the
+  renamed spellcasting ability choice, and older Elf and Tiefling builds need
+  a lineage selection.
 
 - Cast species trait spells in battle. `CharacterBattleSpellAccessInit` is
   now a union of `CharacterBattleFeatSpellAccessInit` (Magic Initiate, as
@@ -70,13 +69,18 @@
   for its lineage, and its `grantSelection` (the selected lineage option, or
   the fixed spells of a trait cast with the lineage's ability). Battle admits
   exactly the spells and free casts that selection gives at the character's
-  level. Each prepared spell can be cast with its free casts (one
-  per Long Rest, or Proficiency Bonus times for the Forest Gnome's Speak with
-  Animals) or with a Spell Slot of its level or higher. A character whose only
-  spells come from a species trait now gets Spell-Access-only casting in
-  battle. The rules-kernel obligation
+  level. A supported prepared spell can be cast with its free casts or with
+  a Spell Slot of its level or higher. Forest Gnome's Minor Illusion and Speak
+  with Animals are admitted at battle start, and their execution is outside
+  this increment. A character whose only spells come from a species trait
+  now gets Spell-Access-only casting in battle. The rules-kernel obligation
   `BATTLE.SPELL_ACCESS.MAGIC_INITIATE_CASTING` is now
   `BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING`.
+
+- Careful Spell grants automatic success on the spell's saving throw even
+  when a condition would cause automatic failure. The saving throw hole lists
+  protected creatures in `targetAutomaticSuccesses`. Submit their outcomes
+  with `succeeded: true` and `withoutRoll: true`.
 
 - Start the battle's opening turn like every other turn, so the first
   participant gets its start-of-turn effects, such as a Death Saving Throw at

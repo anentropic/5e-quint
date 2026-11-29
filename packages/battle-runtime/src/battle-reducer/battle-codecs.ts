@@ -837,6 +837,23 @@ export const BattleFallingCreatureMitigationTriggerFactSchema = Schema.Struct({
     }),
   ]),
 });
+const BattleRawFallDamageSchema = Schema.Struct({
+  kind: Schema.Literal("rawFallDamage"),
+  amount: DamageAmount,
+});
+const GrantedFlightEndFallWitnessSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("notAloft") }),
+  Schema.Struct({
+    kind: Schema.Literal("canStopFall"),
+    reason: Schema.Literals(["hovering", "otherMeans"]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("cannotStopFall"),
+    reactionSpellTargetFacts: Schema.Array(
+      BattleFallingCreatureMitigationTriggerFactSchema,
+    ),
+  }),
+]);
 const UnitFeatureSphereFactRequestFields = {
   kind: Schema.Literal("magicActionAreaSaveDamageHealingTargetsInSphere"),
   actorId: CombatantId,
@@ -2848,6 +2865,16 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("fallDamageLanding"),
+    targetId: CombatantId,
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("grantedFlightEndDisposition"),
+    targetId: CombatantId,
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("wildShapeEquipmentDisposition"),
     actorId: CombatantId,
     formExecutionRef: BattleStatBlockExecutionScopeRef,
@@ -4670,6 +4697,18 @@ type BattleReadyResponseEncoded = Schema.Codec.Encoded<
 
 type BattleFillEncoded =
   | {
+      readonly kind: "fallDamageLanding";
+      readonly holeId: string;
+      readonly value: Schema.Codec.Encoded<typeof BattleRawFallDamageSchema>;
+    }
+  | {
+      readonly kind: "grantedFlightEndDisposition";
+      readonly holeId: string;
+      readonly value: Schema.Codec.Encoded<
+        typeof GrantedFlightEndFallWitnessSchema
+      >;
+    }
+  | {
       readonly kind: "readyDeclaration";
       readonly holeId: string;
       readonly value: {
@@ -6123,6 +6162,16 @@ export const BattleFillSchema: Schema.Codec<
           }),
         ]),
       ),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("fallDamageLanding"),
+      holeId: BattleHoleIdSchema,
+      value: BattleRawFallDamageSchema,
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("grantedFlightEndDisposition"),
+      holeId: BattleHoleIdSchema,
+      value: GrantedFlightEndFallWitnessSchema,
     }),
     Schema.Struct({
       kind: Schema.Literal("wildShapeEquipmentDisposition"),
@@ -9320,6 +9369,8 @@ function serializedBattleHoleExecutionReferences(
         ),
       ],
       objectTargetChoice: (value) => [source(value.sourceProcedureRef)],
+      fallDamageLanding: () => [],
+      grantedFlightEndDisposition: () => [],
       wildShapeEquipmentDisposition: (value) => [
         owned(value.formExecutionRef, value.actorId),
       ],
@@ -9634,6 +9685,8 @@ function serializedRuntimeCommandReferencePolicy(
       executeCompelledDrop: actorOwned,
       executeCompelledFlee: actorOwned,
       executeCompelledGrovel: actorOwned,
+      resolveFallDamageLanding: actorOwned,
+      resolveGrantedFlightEnd: actorOwned,
       creatureFalls: actorOwned,
       creatureTypeProtectionConditionAttempt: actorOwned,
       creatureTypeProtectionPossessionAttempt: actorOwned,

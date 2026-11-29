@@ -48,7 +48,6 @@ import {
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import {
   characterSheetSpeciesTraitSpellFreeCastResources,
-  characterSheetSpellAccessesForBuild,
   type CharacterSheet,
   type CharacterSheetArmorClassBaseChoice,
   type CharacterSheetResourceExpenditure,
@@ -497,7 +496,8 @@ export function battleCreatureInitFromCharacterBuild(
       input.build,
       input.unitLibrary,
     );
-    const spellcasting = !characterBattleBuildCastsSpells(input)
+    const castsSpells = yield* characterBattleBuildCastsSpells(input);
+    const spellcasting = !castsSpells
       ? undefined
       : yield* characterSpellcasting({
           build: input.build,
@@ -1008,19 +1008,12 @@ function characterBattleResourceInitsFromSpellAccesses(
 ): CharacterBattleResourceProjection {
   const resources: CharacterBattleResourceInit[] = [];
   const issues: string[] = [];
-  const magicInitiateFreeCasts = characterSheetSpellAccessesForBuild({
-    build,
-    unitLibrary,
-  }).flatMap((access) =>
-    access.source === "magicInitiate" && access.preparation === "alwaysPrepared"
-      ? [
-          {
-            sourceUnitId: access.sourceUnitId,
-            spellId: access.spellId,
-            count: 1,
-          },
-        ]
-      : [],
+  const magicInitiateFreeCasts = build.magicInitiateSpellAccesses.map(
+    (access) => ({
+      sourceUnitId: access.featUnitId,
+      spellId: access.levelOneSpell,
+      count: 1,
+    }),
   );
   const speciesTraitFreeCasts =
     characterSheetSpeciesTraitSpellFreeCastResources(build, unitLibrary);

@@ -209,6 +209,11 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         "unitFeatureDecision",
         () => "unitFeatureDecision" as const,
       ),
+      byBattleFillKind("fallDamageLanding", () => "fallDamageLanding" as const),
+      byBattleFillKind(
+        "grantedFlightEndDisposition",
+        () => "grantedFlightEndDisposition" as const,
+      ),
       byBattleFillKind(
         "wildShapeEquipmentDisposition",
         () => "wildShapeEquipmentDisposition" as const,
@@ -501,6 +506,14 @@ function runtimeCommandSubjectKind(
       byCommand(
         "controlledVerticalSuspensionAltitudeControl",
         () => "runtimeAltitudeControl" as const,
+      ),
+      byCommand(
+        "resolveGrantedFlightEnd",
+        () => "runtimeTableDecision" as const,
+      ),
+      byCommand(
+        "resolveFallDamageLanding",
+        () => "runtimeTableDecision" as const,
       ),
       byCommand("creatureFalls", () => "runtimeMovement" as const),
       byCommand("dropProne", () => "runtimeMovement" as const),

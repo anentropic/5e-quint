@@ -7232,6 +7232,11 @@ export type BattleSpellSavingThrowOutcomeHole = {
   readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
   readonly targetFlatBonuses: readonly BattleSavingThrowFlatBonusProjection[];
   readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+  /**
+   * Selected targets that succeed without rolling. For staged condition areas,
+   * keep them in the area and omit their outcomes. For other saves, submit
+   * an explicit successful outcome with `withoutRoll: true`.
+   */
   readonly targetAutomaticSuccesses?: ReadonlyNonEmptyArray<CombatantId>;
   /** Without it, cover adds to a Dexterity save on each target's outcome. */
   readonly saveCover?: BattleSpellSaveCover;
@@ -7784,6 +7789,20 @@ export type BattleOngoingSpellTargetChoiceHole = {
   readonly rangeFeet: MovementFeet;
   readonly choices: readonly BattleOngoingSpellTarget[];
 };
+export type BattleFallDamageLandingHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "fallDamageLanding";
+  readonly label: string;
+  readonly targetId: CombatantId;
+};
+export type BattleGrantedFlightEndDispositionHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "grantedFlightEndDisposition";
+  readonly label: string;
+  readonly targetId: CombatantId;
+};
 export type BattleWildShapeEquipmentDispositionHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -7801,7 +7820,17 @@ export type BattleReadyDeclarationHole = {
   readonly actorId: CombatantId;
   readonly responseChoices: readonly import("./battle-subjects.ts").BattleReadyResponse[];
 };
+export type FlyEndCanStopFallReason = "hovering" | "otherMeans";
+export type FlySpeedGrantEndFallWitness =
+  | { readonly kind: "notAloft" }
+  | { readonly kind: "canStopFall"; readonly reason: FlyEndCanStopFallReason }
+  | {
+      readonly kind: "cannotStopFall";
+      readonly reactionSpellTargetFacts: readonly BattleFallingCreatureMitigationTriggerFact[];
+    };
 export type BattleHole =
+  | BattleFallDamageLandingHole
+  | BattleGrantedFlightEndDispositionHole
   | BattleTargetChoiceHole
   | BattleHelpAttackAllyDecisionHole
   | BattleHelpAttackEnemyDecisionHole
@@ -8074,6 +8103,16 @@ export type BattleBrutalStrikeForcefulBlowMovementFill = {
   readonly value: BattleBrutalStrikeForcefulBlowMovementFillValue;
 };
 export type BattleFill =
+  | {
+      readonly kind: "fallDamageLanding";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleRawFallDamage;
+    }
+  | {
+      readonly kind: "grantedFlightEndDisposition";
+      readonly holeId: BattleHoleId;
+      readonly value: FlySpeedGrantEndFallWitness;
+    }
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
   | {
@@ -8858,6 +8897,7 @@ export type BattleResolutionResult =
       readonly state: BattleState;
       readonly snapshot: BattleSnapshot;
       readonly routeEvents?: BattleReducerRouteEvents;
+      readonly fallLanding?: BattleFallDamageLandingOutcome;
       readonly objectDamages?: readonly BattleObjectDamageOutcome[];
       readonly objectIgnitions?: readonly BattleObjectIgnitionOutcome[];
       readonly droppedObjects?: readonly BattleDroppedObjectOutcome[];
@@ -8930,6 +8970,10 @@ export type BattleRawFallDamage = {
   readonly kind: "rawFallDamage";
   readonly amount: DamageAmount;
 };
+export type BattleFallDamageLandingOutcome = Pick<
+  Extract<BattleFallDamageLandingResult, { readonly tag: "landed" }>,
+  "targetId" | "effectiveFallDamage" | "fallingPronePrevented"
+>;
 export type BattleFallDamageLandingResult =
   | {
       readonly tag: "landed";

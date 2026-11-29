@@ -993,6 +993,57 @@ describe("character battle resource projections", () => {
     );
   });
 
+  test("rejects two spell grant selections for the same Elven Lineage", () => {
+    const lineage = unitLibrary.requireUnit("species_elf_elven_lineage");
+    if (lineage.kind !== "species_trait") {
+      throw new Error("Expected the Elven Lineage species trait.");
+    }
+    const access = (
+      lineageOptionId: "drow" | "wood_elf",
+      cantrip: SpellRecord,
+    ) => ({
+      source: {
+        tag: "speciesTrait" as const,
+        sourceUnit: lineage,
+        grantSelection: { tag: "lineageOption" as const, lineageOptionId },
+      },
+      spellcastingAbilityModifier: 2,
+      cantrips: [cantrip],
+      alwaysPreparedSpells: [],
+    });
+    const drow = access("drow", spellRecord("dancing_lights"));
+    const woodElf = access("wood_elf", spellRecord("druidcraft"));
+    const startElf = (spellAccesses: readonly ReturnType<typeof access>[]) =>
+      startBattle({
+        battleId: battleId("character-battle-resource-elven-lineage-probe"),
+        combatants: [
+          characterSeed({
+            initiative: 20,
+            attack: null,
+            classLevels: [{ className: "fighter", level: 1 }],
+            resources: [],
+            characterUnitRefs: [{ unit: lineage, supportProfiles: [] }],
+            spellcasting: {
+              ...directSpeciesTraitSpellAccess().spellcasting,
+              spellAccesses,
+            },
+          }),
+          statBlockCreatureInit({ initiative: 10 }),
+        ],
+      });
+
+    expect(Result.isSuccess(startElf([drow]))).toBe(true);
+    expect(Result.isSuccess(startElf([woodElf]))).toBe(true);
+    expectBattleStartIssueContaining(
+      startElf([drow, woodElf]),
+      "A species trait may grant only one Spell Access selection.",
+    );
+    expectBattleStartIssueContaining(
+      startElf([drow, drow]),
+      "Spell Access source-and-spell keys must be unique.",
+    );
+  });
+
   test("parses supported invocation access and reports unsupported spell forms", () => {
     expect(
       parseCharacterBattleInvocationSpellAccesses([

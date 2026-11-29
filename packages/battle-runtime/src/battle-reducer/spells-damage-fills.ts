@@ -20,6 +20,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_POSITIVE_EFFECTS
 
+import { stagedSaveConditionTargetAutomaticallySucceeds } from "./staged-save-condition-target-facts.ts";
 import {
   savingThrowTargetModifiers,
   type SavingThrowContext,
@@ -1188,6 +1189,20 @@ function saveMetamagicProcedureSources(
   };
 }
 
+function spellSaveAutomaticSuccessTargets(
+  state: BattleState,
+  procedure: RuntimeSpellProcedure["procedure"],
+  metamagicTargets: readonly CombatantId[],
+): readonly CombatantId[] {
+  return procedure === "stagedSaveCondition"
+    ? [...state.combatants]
+        .filter(([, target]) =>
+          stagedSaveConditionTargetAutomaticallySucceeds(target),
+        )
+        .map(([targetId]) => targetId)
+    : metamagicTargets;
+}
+
 export function spellSavingThrowOutcomeHole(
   state: BattleState,
   actorId: CombatantId,
@@ -1234,6 +1249,11 @@ export function spellSavingThrowOutcomeHole(
   const { relationshipFacts = [] } = context;
   const metamagicSources = saveMetamagicProcedureSources(
     context.metamagicSelections,
+  );
+  const automaticSuccessTargetIds = spellSaveAutomaticSuccessTargets(
+    state,
+    invocation.procedure,
+    metamagicSources.automaticSuccessTargetIds,
   );
   const holeKey = `battle:spell:saving-throw-outcome:${invocation.procedure}`;
   const ability = spellSavingThrowAbility(invocation);
@@ -1303,7 +1323,7 @@ export function spellSavingThrowOutcomeHole(
             ...metamagicSources.rollModes,
             ...(context.procedureRollModes ?? []),
           ],
-          automaticSuccessTargetIds: metamagicSources.automaticSuccessTargetIds,
+          automaticSuccessTargetIds,
           bonuses: cover.flatBonuses,
         },
       },
@@ -1311,7 +1331,7 @@ export function spellSavingThrowOutcomeHole(
     ),
     ...nonEmptyArrayProperty(
       "targetAutomaticSuccesses",
-      metamagicSources.automaticSuccessTargetIds,
+      automaticSuccessTargetIds,
     ),
     ...cover.fact,
   };

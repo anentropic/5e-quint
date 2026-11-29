@@ -1,3 +1,4 @@
+import { battleRuntimeSessionForTest } from "@dnd/battle-runtime/test-support";
 import type { BattleSheetHistory } from "./battle-creature-init.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
@@ -1618,4 +1619,53 @@ function isCharacterCombatant(
   combatant: BattleCreatureState,
 ): combatant is CharacterCombatantState {
   return combatant.origin.kind === "character";
+}
+
+export function assumeFirstKnownWildShapeForm(
+  session: BattleRuntimeSession,
+): BattleRuntimeSession {
+  const assume = discoverBattleActs(session).find(
+    (candidate) =>
+      candidate.subject.tag === "druidWildShape" &&
+      candidate.subject.action === "assumeForm",
+  );
+  if (assume === undefined) throw new Error("Missing Wild Shape act");
+  const needsDisposition = resolveBattleSubject({
+    state: session.state,
+    subject: assume.subject,
+    fills: [],
+  });
+  if (
+    needsDisposition.tag !== "needsHoles" ||
+    needsDisposition.frontier.kind !== "holes"
+  ) {
+    throw new Error("Expected the Wild Shape object handling question.");
+  }
+  const [hole] = needsDisposition.frontier.holes;
+  if (hole?.kind !== "wildShapeEquipmentDisposition") {
+    throw new Error("Expected the Wild Shape object handling question.");
+  }
+  const assumed = requireResolved(
+    resolveBattleSubject({
+      state: session.state,
+      subject: assume.subject,
+      fills: [
+        {
+          kind: "wildShapeEquipmentDisposition",
+          holeId: hole.holeId,
+          value: {
+            formLimbs: { kind: "canHandleObjects" },
+            choices: hole.candidates.map((item) => ({
+              item,
+              disposition: "merges" as const,
+            })),
+          },
+        },
+      ],
+    }),
+  );
+  return battleRuntimeSessionForTest({
+    context: session.context,
+    state: assumed.state,
+  });
 }
