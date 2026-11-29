@@ -94,6 +94,7 @@ import {
   spellBurstDamageHole,
   spellDamageByTypeForTarget,
   spellDamageHole,
+  NO_SAVE_METAMAGIC_SELECTIONS,
   spellSavingThrowOutcomeHole,
   spellTargetHole,
   spellTargetInterdictionRequests,
@@ -918,6 +919,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
     damagedByAttack,
     input.actorId,
     input.invocation,
+    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   if (input.fillSet.savingThrowOutcomes === undefined) {
     return needsHolesResult(damagedByAttack, input.input.subject, [
@@ -925,6 +927,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
     ]);
   }
   const savingThrowValidation = resolveSavingThrowOutcomes({
+    metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
     value: input.fillSet.savingThrowOutcomes,
     invocation: input.invocation,
     state: damagedByAttack,
