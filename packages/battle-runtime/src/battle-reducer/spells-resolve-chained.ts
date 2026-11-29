@@ -1,3 +1,4 @@
+import { fromNullishOr } from "effect/Array";
 import { prepareAttackRollInput } from "./attack-roll-admission.ts";
 import {
   qualifyRangedAttackEnemyProximity,
@@ -696,6 +697,33 @@ export function resolveChainedSpellAttackDamageAct(input: {
       replayState,
       {
         trigger: "attackHit",
+        attackRollHoleId: chainedSpellAttackRollHoleId(
+          input.invocation,
+          stepIndex,
+        ),
+        attackRollDependentFillHoleIds: [
+          ...fromNullishOr(step.damageRoll).map((fill) => fill.holeId),
+          ...fillSet.concentrationSavingThrows
+            .filter(
+              (fill) =>
+                !concentrationHoles.some((hole) => hole.holeId === fill.holeId),
+            )
+            .map((fill) => fill.holeId),
+          ...fillSet.damageDispositions
+            .filter(
+              (fill) =>
+                !damageDispositionHoles.some(
+                  (hole) => hole.holeId === fill.holeId,
+                ),
+            )
+            .map((fill) => fill.holeId),
+          ...fillSet.saveGatedConditionWithRepeatDamageRepeatSaves
+            .filter(
+              (fill) =>
+                !stagedConditionDamageRepeatSaveHoleIds.has(fill.holeId),
+            )
+            .map((fill) => fill.holeId),
+        ],
         attackerId: input.actorId,
         targetId: target.combatantId,
         attackRoll: effectiveAttackRoll,

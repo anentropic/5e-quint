@@ -3238,6 +3238,13 @@
           "ownerPath": "packages/battle-runtime/src/death-saving-throw.mbt.test.ts",
           "qntSpecPath": "packages/battle-runtime/battle-runtime-death-saving-throw.mbt.qnt",
           "stepAction": "step"
+        },
+        {
+          "deterministicReplayRationale": "The named zero-Hit-Point case exercises the shared zero-Hit-Point lifecycle when Temporary Hit Points absorb all damage. The QNT driver computes vitals and the change in Death Saving Throw failures from the semantic core. The TypeScript witness applies the same damage to the same starting lifecycle and checks both projections.",
+          "kind": "deterministic-qnt-replay",
+          "ownerPath": "packages/battle-runtime/src/rule-core-hit-point-damage.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/rule-core-hit-point-damage.mbt.qnt",
+          "stepAction": "step"
         }
       ],
       "profiles": [],
@@ -3255,7 +3262,7 @@
       ],
       "status": "covered",
       "surfaceEvidence": [],
-      "title": "Battle start-turn Death Saving Throw holes apply shared death-save success, failure, Stable, death, and natural-20 recovery lifecycle"
+      "title": "Battle start-turn Death Saving Throw holes apply shared death-save success, failure, Stable, death, and natural-20 recovery lifecycle and damage taken at 0 Hit Points applies Death Saving Throw failures or instant death"
     },
     {
       "id": "CREATION.DRAFT.FILL_BATCH_SLICE_REPLAY",
@@ -4134,7 +4141,7 @@
       "kind": "state-transition",
       "parityWitnesses": [
         {
-          "deterministicReplayRationale": "DRP-T13 keeps positive Hit Point damage as a deterministic replay. The four explicitly named fixture cases cover Temporary Hit Points absorbing first, a monster dying at 0 Hit Points, a player character falling Unconscious at 0 Hit Points, and a player character dying from massive damage. The QNT driver computes every expected projection from applyResolvedDamageToPositiveHitPoints in the hit-point-damage semantic core, while the TS witness compares production applyBattleHitPointDamage and hpDamageProjection output to those QNT-owned q fields. qReplayIndex only orders the closed case table once per case; random branch interleavings are not the risk at this shared positive-HP damage boundary, and the manual Rust dry-run remains documentation-only generator-readiness evidence with no committed Rust source or ABI.",
+          "deterministicReplayRationale": "DRP-T13 keeps positive Hit Point damage as a deterministic replay. The four explicitly named fixture cases cover Temporary Hit Points absorbing first, a monster dying at 0 Hit Points, a player character falling Unconscious at 0 Hit Points, and a player character dying from massive damage. The QNT driver computes the expected projections for those four cases from applyResolvedDamageToPositiveHitPoints in the hit-point-damage semantic core, while the TS witness compares production applyBattleHitPointDamage and hpDamageProjection output to those QNT-owned q fields. qReplayIndex only orders the closed case table once per case; random branch interleavings are not the risk at this shared positive-HP damage boundary, and the manual Rust dry-run remains documentation-only generator-readiness evidence with no committed Rust source or ABI.",
           "kind": "deterministic-qnt-replay",
           "ownerPath": "packages/battle-runtime/src/rule-core-hit-point-damage.mbt.test.ts",
           "qntSpecPath": "packages/battle-runtime/rule-core-hit-point-damage.mbt.qnt",
@@ -6931,18 +6938,29 @@
         {
           "kind": "contract-test",
           "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-setup-and-discovery.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-active-creature-death.test.ts"
         }
       ],
       "profiles": [],
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/turn-start-lifecycle-core.qnt"
       ],
-      "reason": "The QNT owner runs the same starting-turn steps (prepare the starting turn, then resolve its start-turn occurrences) for both entries; End Turn first finishes the outgoing turn and advances to the next participant alive, passing over dead participants' turns (ASSUMPTIONS.md A73), and ticks round durations only when the round wraps. A pending turn start admits only the Start Turn subject. turn-boundary-lifecycle shares prepareStartingTurn and the start-turn occurrence cohort between End Turn and the startTurn runtime command; battle-start starts the opening turn once Initiative is final, leaving it pending when its start needs a roll or choice. The contract tests cover the opening Heroic Warrior offer, its order with a Death Saving Throw, the refusal of other subjects while pending, and an Initiative Swap that changes the first participant. Character Battle startup admits the complete initial companion roster and finalizes its Initiative before calling the same opening owner. The public startup contract witnesses cover a companion taking the first turn and ordinary later companion admission preserving the published actor, round, resources and pending opening question.",
+      "reason": "The QNT owner shares the starting-turn steps across opening, End Turn, and advancement after the current actor dies. Opening selects the first living participant. End Turn selects the next living participant after settling outgoing effects. A resolved procedure that leaves the current actor dead passes the rest of that actor's turn after reactions and cleanup finish, then offers the next living participant's Start Turn. Round durations tick after the starting occurrences when Initiative wraps. With nobody alive, the table can end the battle. Contract tests cover the opening roster, Death Saving Throws, reactions, and pending turn-start admission. Character Battle startup finalizes the initial companion roster and Initiative before calling the same opening owner.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
         "packages/battle-runtime/src/battle-start.ts",
-        "packages/character-battle-runtime/src/companion-handoff.ts"
+        "packages/character-battle-runtime/src/companion-handoff.ts",
+        "packages/battle-runtime/src/battle-execution-composition.ts",
+        "packages/battle-runtime/src/battle-session-execution.ts",
+        "packages/battle-runtime/src/battle-reducer/battle-discovery.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
@@ -6951,7 +6969,7 @@
         ".references/srd-5.2.1/classes.md#Level-10-Heroic-Warrior",
         ".references/srd-5.2.1/rules-glossary.md#Simultaneous-Effects"
       ],
-      "title": "Every turn starts through one turn-start procedure, whether the battle's opening or End Turn reaches it; only End Turn finishes an outgoing turn and ticks round durations when the round wraps"
+      "title": "The first living participant and each living participant reached after a turn finishes or its actor dies use one turn-start procedure"
     },
     {
       "id": "BATTLE.EQUIPMENT.WEAPON_GRIP_CHANGE",
@@ -7108,19 +7126,19 @@
         },
         {
           "kind": "contract-test",
-          "ownerPath": "packages/battle-runtime/src/failed-test-added-dice.test.ts"
-        },
-        {
-          "kind": "contract-test",
-          "ownerPath": "packages/character-battle-runtime/src/fighter-champion-sdk-handoff.test.ts"
-        },
-        {
-          "kind": "contract-test",
           "ownerPath": "packages/battle-runtime/src/d20-minimum-added-dice-composition.test.ts"
         },
         {
           "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/failed-test-added-dice.test.ts"
+        },
+        {
+          "kind": "contract-test",
           "ownerPath": "packages/battle-runtime/src/unit-profile-admission-dispel-magic.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/fighter-champion-sdk-handoff.test.ts"
         }
       ],
       "profiles": [
@@ -7130,7 +7148,7 @@
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/d20-test-failed-test-added-dice-core.qnt"
       ],
-      "reason": "The QNT owner offers each source only while the test as it stands fails and the roller has it, a Bardic Inspiration die on ability checks, saving throws and attack rolls and the failed ability check resource boost on ability checks only; each source decides once on each roll and adds its die at most once, an ability check adds the die to its total and compares it with the DC while a saving throw carries the table's ruling with the die, a rolled Death Saving Throw adds the Bardic Inspiration die to its d20 toward 10 with a 1 or a 20 on the d20 deciding first (A69), and an attack roll adds the die to its total against the Armor Class with a 1 or a 20 on the d20 deciding first, and on that roll a decision, a decline included, is refused where nothing was offered. The Bardic Inspiration die is expended when it is rolled; the boost's use is spent only when the check succeeds with every added die. d20-test-after-roll-decisions asks for the added dice only once d20-test-outcome-rerolls has decided every reroll, so the dice go on the roll the rerolls leave (A68), and refuses added dice sent before that; d20-test-added-dice folds the sources on that roll for every saving throw, Concentration save and ability check that d20-test-reroll-fills checks, the Glyph release and the start-turn Death Saving Throw that turn-boundary-lifecycle resolves in one step, where death-saves-algebra judges the roll with the die, and attack-roll-after-roll-decisions runs both stages for every attack roll site, judging the miss against the Armor Class as it stands, so a roll a Reaction turns into a miss is asked again for the die when the attack replays (A70), and replay-continuation takes the resubmitted roll's added dice on the recorded roll, which reaction-lowered-attack-roll lowers by exactly the reduction the replay kept from the Reaction; each source owns its availability, option, decision checks and spend, recorded on the subject so a replay does not spend twice. A take of the boost is recorded with whether it spent the use, so a replay accepts the boost its first pass took on a check that still failed, and only a spent use makes the roller's other rolls spentOnAnotherRoll. The QNT core models one roll: on a roll of a multi-roll subject whose source was spent on another roll, the runtime lets a decline stand and refuses a die, which the core's single-roll offer does not reach. The executable parity witnesses cover the offer, a die that turns the test and one that falls short, decline, no die or use left, a face outside the die, both dice in either order, a die after the test succeeded, the order after a Heroic Inspiration reroll, a saving throw with the table's ruling and a replay across its damage, a Concentration save, boost replays with and without the use spent, a real-catalog Champion Fighter's Hide check, on a death save the offer, a die that turns it and one that falls short, a 1 on the d20, decline, no offer on a success, no die or a face outside it, and the die after a Heroic Inspiration reroll, and on an attack roll the offer on a weapon attack, a Spell Attack and an Opportunity Attack, a die that turns the miss and one that falls short, a 1 on the d20, decline, no offer on a hit, no die or a face outside it, the die after a Heroic Inspiration reroll, and the die after Shield and after Cutting Words.",
+      "reason": "The QNT owner offers each source only while the test as it stands fails and the roller has it, a Bardic Inspiration die on ability checks, saving throws and attack rolls and the failed ability check resource boost on ability checks only; each source decides once on each roll and adds its die at most once, an ability check adds the die to its total and compares it with the DC while a saving throw carries the table's ruling with the die, a rolled Death Saving Throw adds the Bardic Inspiration die to its d20 toward 10 with a 1 or a 20 on the d20 deciding first (A69), and an attack roll adds the die to its total against the Armor Class with a 1 or a 20 on the d20 deciding first, and on that roll a decision, a decline included, is refused where nothing was offered. The Bardic Inspiration die is expended when it is rolled; the boost's use is spent only when the check succeeds with every added die. d20-test-after-roll-decisions asks for the added dice only once d20-test-outcome-rerolls has decided every reroll, so the dice go on the roll the rerolls leave (A68), and refuses added dice sent before that; d20-test-added-dice folds the sources on that roll for every saving throw, Concentration save and ability check that d20-test-reroll-fills checks, the Glyph release and the start-turn Death Saving Throw that turn-boundary-lifecycle resolves in one step, where death-saves-algebra judges the roll with the die, and attack-roll-after-roll-decisions runs both stages for every attack roll site, judging the miss against the Armor Class as it stands, so a roll a Reaction turns into a miss is asked again for the die when the attack replays (A70), and replay-continuation retains raw accepted roll fills when accepting later added-die decisions; reaction reductions are accepted subject replay evidence keyed by the triggering attack roll hole, subject-continuation-phase carries that evidence through resume and clears it for a fresh subject, and reaction-lowered-attack-roll derives only that roll's effective input from its accepted reductions, including its reroll replacement totals; unrelated rolls and completed damage lifecycle fills retain their accepted values; each source owns its availability, option, decision checks and spend, recorded on the subject so a replay does not spend twice. A take of the boost is recorded with whether it spent the use, so a replay accepts the boost its first pass took on a check that still failed, and only a spent use makes the roller's other rolls spentOnAnotherRoll. The QNT core models one roll: on a roll of a multi-roll subject whose source was spent on another roll, the runtime lets a decline stand and refuses a die, which the core's single-roll offer does not reach. The executable parity witnesses cover the offer, a die that turns the test and one that falls short, decline, no die or use left, a face outside the die, both dice in either order, a die after the test succeeded, the order after a Heroic Inspiration reroll, a saving throw with the table's ruling and a replay across its damage, a Concentration save, boost replays with and without the use spent, a real-catalog Champion Fighter's Hide check, on a death save the offer, a die that turns it and one that falls short, a 1 on the d20, decline, no offer on a success, no die or a face outside it, and the die after a Heroic Inspiration reroll, and on an attack roll the offer on a weapon attack, a Spell Attack and an Opportunity Attack, a die that turns the miss and one that falls short, a 1 on the d20, decline, no offer on a hit, no die or a face outside it, the die after a Heroic Inspiration reroll, and the die after Shield and after Cutting Words.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/d20-test-added-dice.ts",
@@ -7143,7 +7161,8 @@
         "packages/battle-runtime/src/battle-reducer/d20-test-added-die.ts",
         "packages/battle-runtime/src/battle-reducer/d20-test-reroll-fills.ts",
         "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
-        "packages/shared-algebras/src/death-saves-algebra.ts"
+        "packages/shared-algebras/src/death-saves-algebra.ts",
+        "packages/battle-runtime/src/battle-reducer/subject-continuation-phase.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
