@@ -23,6 +23,7 @@
 import {
   savingThrowTargetModifiers,
   type SavingThrowContext,
+  type SavingThrowProcedureSources,
 } from "./saving-throw-modifier-collector.ts";
 import {
   directTargetCover,
@@ -1147,6 +1148,31 @@ export function spellSavingThrowOutcomeHoleId(
   return holeId(`battle:spell:saving-throw-outcome:${invocation.procedure}`);
 }
 
+/**
+ * The save-affecting Metamagic its caster selected for one cast: Careful
+ * Spell's protected targets and Heightened Spell's target.
+ */
+export type SaveMetamagicSelections = {
+  readonly carefulSpellProtectedTargetIds: readonly CombatantId[];
+  readonly heightenedSpellTargetId: CombatantId | undefined;
+};
+
+/** What a cast's save-affecting Metamagic adds to each target's save. */
+function saveMetamagicProcedureSources(
+  metamagicSelections: SaveMetamagicSelections | undefined,
+): Pick<
+  SavingThrowProcedureSources,
+  "rollModes" | "automaticSuccessTargetIds"
+> {
+  return {
+    rollModes: heightenedRollModeProjections(
+      metamagicSelections?.heightenedSpellTargetId,
+    ),
+    automaticSuccessTargetIds:
+      metamagicSelections?.carefulSpellProtectedTargetIds ?? [],
+  };
+}
+
 export function spellSavingThrowOutcomeHole(
   state: BattleState,
   actorId: CombatantId,
@@ -1178,7 +1204,7 @@ export function spellSavingThrowOutcomeHole(
     >
   >,
   context: {
-    readonly heightenedSpellTargetId?: CombatantId | undefined;
+    readonly metamagicSelections?: SaveMetamagicSelections;
     readonly relationshipFacts?: readonly BattleSpellTargetListRelationshipFact[];
     /**
      * Complete target evidence for canonical admission, including disposition.
@@ -1189,7 +1215,10 @@ export function spellSavingThrowOutcomeHole(
     readonly procedureRollModes?: readonly BattleSavingThrowRollModeProjection[];
   } = {},
 ): BattleSpellSavingThrowOutcomeHole {
-  const { heightenedSpellTargetId, relationshipFacts = [] } = context;
+  const { relationshipFacts = [] } = context;
+  const metamagicSources = saveMetamagicProcedureSources(
+    context.metamagicSelections,
+  );
   const holeKey = `battle:spell:saving-throw-outcome:${invocation.procedure}`;
   const ability = spellSavingThrowAbility(invocation);
   const targeting =
@@ -1255,9 +1284,10 @@ export function spellSavingThrowOutcomeHole(
         ...spellSaveRollModeContext(actorId, invocation, relationshipFacts),
         procedureSources: {
           rollModes: [
-            ...heightenedRollModeProjections(heightenedSpellTargetId),
+            ...metamagicSources.rollModes,
             ...(context.procedureRollModes ?? []),
           ],
+          automaticSuccessTargetIds: metamagicSources.automaticSuccessTargetIds,
           bonuses: cover.flatBonuses,
         },
       },

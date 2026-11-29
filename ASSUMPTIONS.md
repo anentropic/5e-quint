@@ -719,3 +719,20 @@ rolled at once, applies the floor to the die that stands, as a d20 minimum
 applies to the d20 that stands, keeps Savage Attacker a choice between two
 rolls, and lets the roller order Heroic Inspiration and Empowered Spell, as
 A55 does for d20 rerolls.
+
+## A75: Careful Spell's automatic success overrides a condition's automatic failure
+
+**Assumption:** A creature that Careful Spell protects succeeds on its saving
+throw against the spell even when a condition (Paralyzed, Petrified, Stunned or
+Unconscious) would make it fail a Strength or Dexterity save automatically. The
+save is not rolled.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Careful Spell": "A
+chosen creature automatically succeeds on its saving throw against the spell".
+`.references/srd-5.2.1/rules-glossary.md`, "Unconscious" (and "Paralyzed",
+"Petrified", "Stunned"): "You automatically fail Strength and Dexterity saving
+throws." `.references/srd-5.2.1/playing-the-game.md`, "Exceptions Supersede
+General Rules": "When an exception and a general rule disagree, the exception
+wins." The SRD doesn't say which of two automatic outcomes wins. The model
+reads the condition as the general rule and Careful Spell, a class feature
+aimed at the chosen creatures and this one spell, as its exception.

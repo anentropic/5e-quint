@@ -93,6 +93,7 @@ import {
   compelledBehaviorOptionChoiceHole,
   carefulSpellProtectedTargetsHoleId,
   carefulSpellProtectedTargetsHole,
+  type SaveMetamagicSelections,
   damageAmountByTypeAfterSaveDamageResult,
   heightenedSpellTargetChoiceHoleId,
   spellConditionChoiceHole,
@@ -182,11 +183,7 @@ type SaveMetamagicSelectionHole =
   | ReturnType<typeof heightenedSpellTargetChoiceHole>;
 
 type SaveMetamagicSelectionState =
-  | {
-      readonly tag: "ok";
-      readonly carefulSpellProtectedTargetIds: readonly CombatantId[];
-      readonly heightenedSpellTargetId: CombatantId | undefined;
-    }
+  | ({ readonly tag: "ok" } & SaveMetamagicSelections)
   | {
       readonly tag: "needsHoles";
       readonly holes: ReadonlyNonEmptyArray<SaveMetamagicSelectionHole>;
@@ -475,7 +472,7 @@ export function resolveAreaSaveMetamagicFills(input: {
         input.state,
         input.actorId,
         input.invocation,
-        { heightenedSpellTargetId: selection.heightenedSpellTargetId },
+        { metamagicSelections: selection },
       ),
     ]);
   }
@@ -663,7 +660,7 @@ export function resolvePersistentAreaSaveConditionSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
@@ -941,7 +938,7 @@ export function resolveSaveGatedConditionWithRepeatSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
@@ -1424,7 +1421,7 @@ export function resolveSaveGateDamageSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       relationshipFacts: input.fillSet.targetList?.relationshipFacts ?? [],
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
@@ -2755,7 +2752,7 @@ export function resolveSaveGateConditionSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       relationshipFacts: input.fillSet.targetList?.relationshipFacts ?? [],
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
@@ -2914,7 +2911,7 @@ export function resolveSaveGateConditionImmunitySpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
@@ -3128,7 +3125,7 @@ export function resolveCompelledNextTurnBehaviorSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
@@ -3275,7 +3272,7 @@ export function resolveSaveGateAttackRollAdvantageSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
+      metamagicSelections: metamagicSelections,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
