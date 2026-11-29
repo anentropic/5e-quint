@@ -162,11 +162,11 @@ Selected-identity replay is Unit identity wiring evidence. This audit keeps it s
 | level-1-3 | 148 | 148/148 | 0 |
 | level-1-4 | 149 | 149/149 | 0 |
 | level-1-5 | 173 | 173/173 | 0 |
-| level-1-6 | 174 | 174/174 | 0 |
-| level-1-7 | 180 | 179/180 | 1 |
-| level-1-8 | 181 | 180/181 | 1 |
-| level-1-9 | 189 | 187/189 | 2 |
-| level-1-10 | 194 | 192/194 | 2 |
+| level-1-6 | 175 | 175/175 | 0 |
+| level-1-7 | 181 | 180/181 | 1 |
+| level-1-8 | 182 | 181/182 | 1 |
+| level-1-9 | 190 | 188/190 | 2 |
+| level-1-10 | 195 | 193/195 | 2 |
 
 | Scope | Unit | Kind | Evidence task | Evidence owner | Parity witness join | Parity witness owners for Unit | MCP join | Required MCP flows | Missing MCP flows | Profiles |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
