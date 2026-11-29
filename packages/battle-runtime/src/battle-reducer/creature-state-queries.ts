@@ -75,11 +75,17 @@ export function activeOngoingFeatureOccurrencesForCombatant(
   );
 }
 
-/** The speeds the combatant's active ongoing features grant (Draconic Flight). */
+/**
+ * The speeds the combatant's active ongoing features grant (Draconic Flight).
+ * A feature that a condition or worn armor has already ended grants none.
+ */
 export function activeOngoingFeatureSpeedGrants(
+  state: BattleState,
   combatant: BattleCreatureState,
 ): readonly OngoingFeatureSpeedGrant[] {
-  return [...combatant.activeOngoingFeatureOccurrences.keys()].flatMap(
+  return [
+    ...activeOngoingFeatureOccurrencesForCombatant(state, combatant).keys(),
+  ].flatMap(
     (key) =>
       ongoingFeatureProfileForSourceKey(combatant, key)?.speedGrants ?? [],
   );
