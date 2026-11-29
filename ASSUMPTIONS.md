@@ -737,3 +737,25 @@ General Rules": "When an exception and a general rule disagree, the exception
 wins." The SRD doesn't say which of two automatic outcomes wins. The model
 reads the condition as the general rule and Careful Spell, a class feature
 aimed at the chosen creatures and this one spell, as its exception.
+
+## A76: A size an ongoing feature sets comes before a spell's size change
+
+**Assumption:** While an ongoing feature sets its creature's size, such as
+the Goliath's Large Form, that size replaces the creature's own size. A
+spell that makes the creature one size category larger or smaller, such as
+Enlarge/Reduce, then changes that set size. So an enlarged Goliath in Large
+Form is Huge, and a reduced one is Medium. When the feature ends, the spell's
+change applies to the creature's own size again. The question whether the
+creature's space is big enough asks about the size it would end up with.
+
+**Rules basis / gap:** `.references/srd-5.2.1/character-origins.md`, Goliath,
+"Large Form": "you can change your size to Large as a Bonus Action if you're in
+a big enough space." `.references/srd-5.2.1/spells.md`, "Enlarge/Reduce":
+"The target's size increases by one category—from Medium to Large, for
+example", and "The target's size decreases by one category—from Medium to
+Small, for example." Large Form names a size; Enlarge/Reduce changes the size
+the target has. The SRD doesn't say which applies first when both are active.
+Reading the spell as a change to whatever size the creature has keeps both
+effects: applying Large Form last would cancel the spell. The runtime owner is
+`combatantEffectiveSize` in `druid-wild-shape.ts`, and the QNT owner is
+`ongoing-feature-size-change-core.qnt:effectiveSize`.
