@@ -23,6 +23,7 @@
 import {
   savingThrowTargetModifiers,
   type SavingThrowContext,
+  type SavingThrowProcedureSources,
 } from "./saving-throw-modifier-collector.ts";
 import {
   directTargetCover,
@@ -596,6 +597,7 @@ export function chainedSpellAttackRollHole(
 }
 
 export function chainedSpellDamageRollHole(
+  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -617,9 +619,14 @@ export function chainedSpellDamageRollHole(
   );
   return {
     kind: "rolledDice",
-    holeId: holeId(protocolId),
+    holeId: chainedSpellDamageRollHoleId(
+      invocation,
+      step.stepIndex,
+      step.critical,
+    ),
     holeInstanceKey: holeInstanceKey(protocolId),
     label: `Spell damage ${step.stepIndex + 1} (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical: step.critical,
   };
@@ -788,6 +795,7 @@ export function spellDamageTypes(
 }
 
 export function spellDamageHole(
+  rollerId: CombatantId,
   invocation: RuntimeExecutableDamageSpellProcedure,
   critical = false,
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
@@ -804,6 +812,7 @@ export function spellDamageHole(
       `battle:spell:damage-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell damage (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
@@ -813,7 +822,7 @@ export function spellDamageHole(
   };
 }
 
-function spellDamageHoleId(
+export function spellDamageHoleId(
   invocation: RuntimeDamageSpellProcedure,
   critical: boolean,
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[],
@@ -827,6 +836,7 @@ function spellDamageHoleId(
 }
 
 export function spellAttackSequencePartDamageHole(
+  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -853,6 +863,7 @@ export function spellAttackSequencePartDamageHole(
     holeId: holeId(protocolId),
     holeInstanceKey: holeInstanceKey(protocolId),
     label: `Spell ${partName} ${partIndex + 1} damage (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
@@ -887,6 +898,7 @@ function spellAttackSequencePartDamageProtocolId(
 }
 
 export function spellBurstDamageHole(
+  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -902,12 +914,13 @@ export function spellBurstDamageHole(
       `battle:spell:burst-damage-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell burst damage (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical: false,
   };
 }
 
-function spellBurstDamageHoleId(
+export function spellBurstDamageHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "attackBurstSaveDamage" }
@@ -920,6 +933,7 @@ function spellBurstDamageHoleId(
 }
 
 export function spellHealingRollHole(
+  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -935,11 +949,12 @@ export function spellHealingRollHole(
       `battle:spell:healing-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell healing (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
   };
 }
 
-function spellHealingRollHoleId(
+export function spellHealingRollHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "directHitPointRestoration" }
@@ -950,6 +965,7 @@ function spellHealingRollHoleId(
 }
 
 export function spellScalarBuffRollHole(
+  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<RuntimeSpellProcedure, { readonly procedure: "scalarBuff" }>
   >,
@@ -962,11 +978,12 @@ export function spellScalarBuffRollHole(
       `battle:spell:scalar-buff-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell Temporary Hit Points (${expr})`,
+    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
   };
 }
 
-function spellScalarBuffRollHoleId(
+export function spellScalarBuffRollHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "scalarBuff" }
@@ -1131,6 +1148,37 @@ export function spellSavingThrowOutcomeHoleId(
   return holeId(`battle:spell:saving-throw-outcome:${invocation.procedure}`);
 }
 
+/**
+ * The save-affecting Metamagic its caster selected for one cast: Careful
+ * Spell's protected targets and Heightened Spell's target.
+ */
+export type SaveMetamagicSelections = {
+  readonly carefulSpellProtectedTargetIds: readonly CombatantId[];
+  readonly heightenedSpellTargetId: CombatantId | undefined;
+};
+
+/** A cast with no save-affecting Metamagic, or a save no Metamagic reaches. */
+export const NO_SAVE_METAMAGIC_SELECTIONS: SaveMetamagicSelections = {
+  carefulSpellProtectedTargetIds: [],
+  heightenedSpellTargetId: undefined,
+};
+
+/** What a cast's save-affecting Metamagic adds to each target's save. */
+function saveMetamagicProcedureSources(
+  metamagicSelections: SaveMetamagicSelections,
+): Pick<
+  SavingThrowProcedureSources,
+  "rollModes" | "automaticSuccessTargetIds"
+> {
+  return {
+    rollModes: heightenedRollModeProjections(
+      metamagicSelections.heightenedSpellTargetId,
+    ),
+    automaticSuccessTargetIds:
+      metamagicSelections.carefulSpellProtectedTargetIds,
+  };
+}
+
 export function spellSavingThrowOutcomeHole(
   state: BattleState,
   actorId: CombatantId,
@@ -1162,7 +1210,8 @@ export function spellSavingThrowOutcomeHole(
     >
   >,
   context: {
-    readonly heightenedSpellTargetId?: CombatantId | undefined;
+    /** The cast's save-affecting Metamagic, which every route states. */
+    readonly metamagicSelections: SaveMetamagicSelections;
     readonly relationshipFacts?: readonly BattleSpellTargetListRelationshipFact[];
     /**
      * Complete target evidence for canonical admission, including disposition.
@@ -1171,9 +1220,12 @@ export function spellSavingThrowOutcomeHole(
     readonly targetSelection?: SpellSaveTargetSelection | undefined;
     /** Advantage or Disadvantage that only this spell's procedure gives. */
     readonly procedureRollModes?: readonly BattleSavingThrowRollModeProjection[];
-  } = {},
+  },
 ): BattleSpellSavingThrowOutcomeHole {
-  const { heightenedSpellTargetId, relationshipFacts = [] } = context;
+  const { relationshipFacts = [] } = context;
+  const metamagicSources = saveMetamagicProcedureSources(
+    context.metamagicSelections,
+  );
   const holeKey = `battle:spell:saving-throw-outcome:${invocation.procedure}`;
   const ability = spellSavingThrowAbility(invocation);
   const targeting =
@@ -1239,9 +1291,10 @@ export function spellSavingThrowOutcomeHole(
         ...spellSaveRollModeContext(actorId, invocation, relationshipFacts),
         procedureSources: {
           rollModes: [
-            ...heightenedRollModeProjections(heightenedSpellTargetId),
+            ...metamagicSources.rollModes,
             ...(context.procedureRollModes ?? []),
           ],
+          automaticSuccessTargetIds: metamagicSources.automaticSuccessTargetIds,
           bonuses: cover.flatBonuses,
         },
       },

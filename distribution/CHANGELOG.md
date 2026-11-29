@@ -2,6 +2,11 @@
 
 ## 0.2.0 — unreleased
 
+- Let a creature that Careful Spell protects succeed on the spell's save while
+  Paralyzed, Petrified, Stunned or Unconscious. The saving throw hole no
+  longer lists it among the targets that fail without rolling, and its outcome
+  must be a success.
+
 - Apply species traits to a character built from a character sheet. A sheet
   binds its species traits as support profiles, and Halfling Luck, Brave,
   Dwarven Resilience's save Advantage, Gnomish Cunning and Goliath Powerful

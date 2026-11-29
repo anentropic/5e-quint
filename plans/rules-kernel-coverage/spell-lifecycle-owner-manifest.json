@@ -4,7 +4,7 @@
     "plans/rules-kernel-coverage/qnt-owner-roles.jsonl"
   ],
   "provenance": {
-    "registryCommit": "9d4778d27eebf9db9437d1fa57515cf30e926e23",
+    "registryCommit": "a92b636652dbd008fe367fc48d8520fbb10a791d",
     "generator": {
       "path": "scripts/spell-lifecycle-owner-manifest.cjs",
       "sha256": "ba903bab8bc134d711ea81052abfbf0c0ec78df56db45a273c909adbdda6d15f"
@@ -12,11 +12,11 @@
     "inputs": [
       {
         "path": "plans/rules-kernel-coverage/obligations.jsonl",
-        "sha256": "39580a95b07981c6d1792e557a50c53ca728d9fca26e74910d766003e6850e4a"
+        "sha256": "c0a88b226a4ae935cd827577f31bcc12c552d6b2829774d52919937e4f157bf3"
       },
       {
         "path": "plans/rules-kernel-coverage/qnt-owner-roles.jsonl",
-        "sha256": "aff29b4f9d84b66c9bc64a4b19895a4521d33ad8fd81874bf63d75fd2835d6ba"
+        "sha256": "2e5bd9a4c4025428e4df249a3e658f448f654cebe3991c74f72d562ad27c8431"
       }
     ]
   },
@@ -556,6 +556,7 @@
     "packages/battle-runtime/src/battle-reducer/statblock.ts",
     "packages/battle-runtime/src/battle-reducer/targeting-save-interdiction.ts",
     "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
+    "packages/battle-runtime/src/battle-reducer/turn-order-advance.ts",
     "packages/battle-runtime/src/battle-reducer/unit-features.ts",
     "packages/battle-runtime/src/battle-runtime-transaction.ts",
     "packages/battle-runtime/src/battle-state-execution.ts",
@@ -602,6 +603,7 @@
     "packages/battle-runtime/src/after-hit-damage-riders.mbt.test.ts",
     "packages/battle-runtime/src/antimagic-field-action-interdiction.mbt.test.ts",
     "packages/battle-runtime/src/antimagic-field-ongoing-suppression.mbt.test.ts",
+    "packages/battle-runtime/src/battle-runtime-dead-creature-turns.test.ts",
     "packages/battle-runtime/src/battle-runtime-hunters-mark-and-hex.test.ts",
     "packages/battle-runtime/src/battle-runtime-interrupt-lifecycle-continuation-boundaries.test.ts",
     "packages/battle-runtime/src/battle-runtime-mage-armor-and-armor-of-shadows.test.ts",
@@ -951,8 +953,8 @@
   ],
   "pathCounts": {
     "obligationCount": 58,
-    "sourceOrPure": 248,
-    "parityOrFixture": 102,
+    "sourceOrPure": 249,
+    "parityOrFixture": 103,
     "qntFixtureSpec": 46,
     "deferredLaterIssue": 2
   },
