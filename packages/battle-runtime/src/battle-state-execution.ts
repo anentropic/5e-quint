@@ -1424,10 +1424,20 @@ export type EndedFlySpeedGrant = Extract<
   BattleActiveEffect,
   { readonly kind: "specialSpeedGrant"; readonly speedKind: "fly" }
 >;
+/**
+ * The source of a granted Fly Speed that ended: a spell's active effect, or an
+ * ongoing feature (such as a species trait) whose speed grants include Fly.
+ */
+export type EndedFlySpeedGrantSource =
+  | { readonly kind: "activeEffect"; readonly effect: EndedFlySpeedGrant }
+  | {
+      readonly kind: "ongoingFeature";
+      readonly sourceKey: OngoingFeatureSourceKey;
+    };
 export type BattleFlySpeedGrantEndFallCleanupFrame = {
   readonly kind: "grantedFlightEndFallCleanup";
   readonly targetId: CombatantId;
-  readonly endedEffect: EndedFlySpeedGrant;
+  readonly endedGrant: EndedFlySpeedGrantSource;
 };
 export type BattleFallDamageLandingMitigationFrame = {
   readonly kind: "fallDamageLandingMitigation";
@@ -1955,6 +1965,17 @@ export type BattleTargetSpatialFact =
       readonly casterId: CombatantId;
       readonly targetId: CombatantId;
       readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    }
+  | {
+      /**
+       * The table's answer whether the space around a creature is big enough
+       * for the size an ongoing feature it is starting would give it.
+       */
+      readonly kind: "ongoingFeatureSizeChangeSpace";
+      readonly actorId: CombatantId;
+      readonly sourceProcedureRef: BattleProcedureExecutionRef;
+      readonly size: Size;
+      readonly bigEnough: boolean;
     }
   | {
       readonly kind: "linkedEffectCreaturesDistance";
@@ -5338,6 +5359,24 @@ export type BattleUnitFeatureSphereFactsHole = {
     "targetIds"
   >;
 };
+/**
+ * Asks the table whether a creature starting an ongoing feature that sets its
+ * size has a big enough space for that size.
+ */
+export type BattleOngoingFeatureSizeChangeSpaceFactsHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "targetSpatialFacts";
+  readonly label: string;
+  readonly requiresTableSpatialFact: true;
+  readonly sizeChangeSpaceRequest: Omit<
+    Extract<
+      BattleTargetSpatialFact,
+      { readonly kind: "ongoingFeatureSizeChangeSpace" }
+    >,
+    "bigEnough"
+  >;
+};
 export type BattleLinkedEffectSeparationFactsHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -7617,6 +7656,7 @@ export type BattleHole =
   | BattleTurnConstraintSomaticSpellFailureOutcomeHole
   | BattleLinkedEffectSeparationFactsHole
   | BattleUnitFeatureSphereFactsHole
+  | BattleOngoingFeatureSizeChangeSpaceFactsHole
   | BattleAreaWindStrengthHole
   | BattleObjectTargetChoiceHole
   | BattleObjectContactTargetsHole
