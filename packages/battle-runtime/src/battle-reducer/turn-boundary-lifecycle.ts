@@ -2137,6 +2137,7 @@ function spellConditionEndTurnSavingThrowOutcomeHole(
             effect,
             targetId,
           ),
+          automaticSuccessTargetIds: [],
           bonuses: [],
         },
       },
