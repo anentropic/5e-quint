@@ -2,7 +2,7 @@
 import type { AttackRollDefenseSelection as SharedAttackRollDefenseSelection } from "@dnd/shared/game-facts";
 // RAW-COVERAGE: runtime-owner RAW-QCORE9-UNIT-FEATURE-PROFILES-001
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bonus-action-healing-movement-rider
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.ongoing-feature-fly-speed-grant unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.failed-ability-check-resource-boost unit-feature.failed-save-reaction-reroll unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.ongoing-feature-fly-speed-grant unit-feature.ongoing-feature-size-change unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.failed-ability-check-resource-boost unit-feature.failed-save-reaction-reroll unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike-option-grant
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
@@ -29,6 +29,7 @@ import {
   type Condition,
   type DamageType,
   type DamageDieSize,
+  type MovementDeltaFeet,
   type MovementFeet,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
@@ -179,7 +180,11 @@ import {
   type OngoingFeatureLifecycleProfile,
   type OngoingFeatureRollModifier,
   ONGOING_FEATURE_SPEED_GRANT_KINDS,
+  type OngoingFeatureAbilityCheckRollMode,
+  type OngoingFeatureSizeSetting,
+  type OngoingFeatureSpeedBonus,
   type OngoingFeatureSpeedGrant,
+  type OngoingFeatureWildShapeRetention,
   PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS,
   type PassiveConditionSavingThrowRollModeCondition,
   type PassiveSavingThrowRollModeProfile,
@@ -2562,6 +2567,10 @@ export type SupportedUnitFeatureFacts =
       readonly damageModifiers: readonly OngoingFeatureDamageModifier[];
       readonly resistances: readonly DamageType[];
       readonly speedGrants: readonly OngoingFeatureSpeedGrant[];
+      readonly sizeSetting?: OngoingFeatureSizeSetting;
+      readonly abilityCheckRollModes: readonly OngoingFeatureAbilityCheckRollMode[];
+      readonly speedBonuses: readonly OngoingFeatureSpeedBonus[];
+      readonly wildShapeRetention: OngoingFeatureWildShapeRetention;
     }
   | {
       readonly kind: "attackDamageRider";
@@ -5407,10 +5416,10 @@ function passiveSpeedBonusProfileForPassiveMechanics(
   const condition = passiveSpeedBonusConditionForEquipmentPredicate(
     mechanics.condition,
   );
+  const deltaFeet = effect === undefined ? null : speedIncreaseFeet(effect);
   if (
-    effect?.kind !== "modify_speed" ||
-    effect.delta !== 10 ||
-    effect.unit !== "feet" ||
+    deltaFeet === null ||
+    Number(deltaFeet) !== 10 ||
     extraEffects.length > 0 ||
     condition === null ||
     mechanics.operations !== undefined ||
@@ -5418,10 +5427,7 @@ function passiveSpeedBonusProfileForPassiveMechanics(
   ) {
     return null;
   }
-  return {
-    deltaFeet: movementDeltaFeet(effect.delta),
-    condition,
-  };
+  return { deltaFeet, condition };
 }
 
 function passiveSpeedBonusConditionForEquipmentPredicate(
@@ -7810,7 +7816,23 @@ function parseOngoingFeatureUnitFeatureProfile(
     damageModifiers: parsedEffects.effects.damageModifiers,
     resistances: parsedEffects.effects.resistances,
     speedGrants: parsedEffects.effects.speedGrants,
+    ...optionalProperty("sizeSetting", parsedEffects.effects.sizeSetting),
+    abilityCheckRollModes: parsedEffects.effects.abilityCheckRollModes,
+    speedBonuses: parsedEffects.effects.speedBonuses,
+    wildShapeRetention: ongoingFeatureWildShapeRetention(source.owner),
   };
+}
+
+// Wild Shape keeps class features but not species traits (SRD 5.2.1
+// classes.md, Wild Shape, "Game Statistics").
+function ongoingFeatureWildShapeRetention(
+  owner: OngoingFeatureOwner,
+): OngoingFeatureWildShapeRetention {
+  return Match.value(owner.kind).pipe(
+    Match.when("class_feature", () => "retained" as const),
+    Match.when("species_trait", () => "setAside" as const),
+    Match.exhaustive,
+  );
 }
 
 type OngoingFeatureOwner = Extract<
@@ -7829,19 +7851,22 @@ type OngoingFeatureEffects = Pick<
   | "damageModifiers"
   | "resistances"
   | "speedGrants"
+  | "sizeSetting"
+  | "abilityCheckRollModes"
+  | "speedBonuses"
 >;
 
 /**
- * Whether a species trait is a timed ongoing feature whose effects are
- * speeds equal to the bearer's Speed (Draconic Flight).
+ * Whether a species trait is a timed ongoing feature whose every effect is a
+ * bearer effect this profile admits (Draconic Flight, Large Form).
  */
-export function speciesTraitHasOngoingFeatureSpeedGrantMechanics(
+export function speciesTraitHasOngoingFeatureMechanics(
   unit: AuthoredUnitSource,
 ): boolean {
   const source = ongoingFeatureSource(unit);
   return (
     source?.owner.kind === "species_trait" &&
-    parseOngoingFeatureSpeedGrants(source.effects) !== null
+    parseSpeciesTraitBearerEffects(source.effects) !== null
   );
 }
 
@@ -7917,9 +7942,9 @@ function parseSpeciesTraitOngoingFeatureEffects(
     (total, candidate) => total + Number(candidate.level),
     0,
   );
-  const speedGrants = parseOngoingFeatureSpeedGrants(source.effects);
+  const bearerEffects = parseSpeciesTraitBearerEffects(source.effects);
   return characterLevel < (trait.acquiredAtCharacterLevel ?? 1) ||
-    speedGrants === null
+    bearerEffects === null
     ? null
     : {
         effects: {
@@ -7927,7 +7952,7 @@ function parseSpeciesTraitOngoingFeatureEffects(
           spellModifiers: [],
           damageModifiers: [],
           resistances: [],
-          speedGrants,
+          ...bearerEffects,
         },
         lifecycle: source.mechanics.ongoingFeature.lifecycle,
       };
@@ -7955,34 +7980,167 @@ function parseClassFeatureOngoingFeatureEffects(
     ?.filter((candidate) => classLevel >= candidate.atClassLevel)
     .at(-1);
   return {
-    effects: { ...effects, speedGrants: [] },
+    effects: { ...effects, ...NO_SPECIES_TRAIT_BEARER_EFFECTS },
     lifecycle: override?.lifecycle ?? support.lifecycle,
   };
 }
 
-// A species trait's speeds equal to the bearer's Speed (Draconic Flight).
-function parseOngoingFeatureSpeedGrants(
+// What a species trait's ongoing feature does to its bearer while it lasts.
+type SpeciesTraitBearerEffects = Pick<
+  OngoingFeatureEffects,
+  "speedGrants" | "sizeSetting" | "abilityCheckRollModes" | "speedBonuses"
+>;
+type SpeciesTraitBearerEffect =
+  | { readonly kind: "speedGrant"; readonly grant: OngoingFeatureSpeedGrant }
+  | {
+      readonly kind: "sizeSetting";
+      readonly setting: OngoingFeatureSizeSetting;
+    }
+  | {
+      readonly kind: "abilityCheckRollModes";
+      readonly rollModes: readonly OngoingFeatureAbilityCheckRollMode[];
+    }
+  | { readonly kind: "speedBonus"; readonly bonus: OngoingFeatureSpeedBonus };
+
+const NO_SPECIES_TRAIT_BEARER_EFFECTS: SpeciesTraitBearerEffects = {
+  speedGrants: [],
+  abilityCheckRollModes: [],
+  speedBonuses: [],
+};
+
+// A species trait's bearer effects, when every effect is one of them and it
+// sets at most one size (Draconic Flight, Large Form).
+function parseSpeciesTraitBearerEffects(
   effects: readonly EffectAtom[],
-): readonly OngoingFeatureSpeedGrant[] | null {
-  const speedGrants = effects.flatMap(
-    (effect): readonly OngoingFeatureSpeedGrant[] => {
-      if (
-        effect.kind !== "grant_speed" ||
-        typeof effect.feet === "number" ||
-        effect.feet.kind !== "walk_speed" ||
-        effect.hover !== undefined
-      ) {
-        return [];
-      }
-      const speedKind = ONGOING_FEATURE_SPEED_GRANT_KINDS.find(
-        (kind) => kind === effect.speedKind,
-      );
-      return speedKind === undefined
-        ? []
-        : [{ speedKind, speed: "equalToSpeed" }];
+): SpeciesTraitBearerEffects | null {
+  const parsed = effects.flatMap(
+    (effect): readonly SpeciesTraitBearerEffect[] => {
+      const bearerEffect = speciesTraitBearerEffect(effect);
+      return bearerEffect === null ? [] : [bearerEffect];
     },
   );
-  return speedGrants.length === effects.length ? speedGrants : null;
+  if (parsed.length !== effects.length) return null;
+  return parsed.reduce<SpeciesTraitBearerEffects | null>(
+    (bearerEffects, effect) =>
+      bearerEffects === null
+        ? null
+        : addSpeciesTraitBearerEffect(bearerEffects, effect),
+    NO_SPECIES_TRAIT_BEARER_EFFECTS,
+  );
+}
+
+// Adds one bearer effect; a second size setting is refused.
+function addSpeciesTraitBearerEffect(
+  effects: SpeciesTraitBearerEffects,
+  effect: SpeciesTraitBearerEffect,
+): SpeciesTraitBearerEffects | null {
+  return Match.value(effect).pipe(
+    Match.when({ kind: "speedGrant" }, ({ grant }) => ({
+      ...effects,
+      speedGrants: [...effects.speedGrants, grant],
+    })),
+    Match.when({ kind: "sizeSetting" }, ({ setting }) =>
+      effects.sizeSetting === undefined
+        ? { ...effects, sizeSetting: setting }
+        : null,
+    ),
+    Match.when({ kind: "abilityCheckRollModes" }, ({ rollModes }) => ({
+      ...effects,
+      abilityCheckRollModes: [...effects.abilityCheckRollModes, ...rollModes],
+    })),
+    Match.when({ kind: "speedBonus" }, ({ bonus }) => ({
+      ...effects,
+      speedBonuses: [...effects.speedBonuses, bonus],
+    })),
+    Match.exhaustive,
+  );
+}
+
+function speciesTraitBearerEffect(
+  effect: EffectAtom,
+): SpeciesTraitBearerEffect | null {
+  return (
+    speciesTraitSpeedGrant(effect) ??
+    speciesTraitSizeSetting(effect) ??
+    speciesTraitAbilityCheckRollModes(effect) ??
+    speciesTraitSpeedBonus(effect)
+  );
+}
+
+// A Speed equal to the bearer's Speed (Draconic Flight).
+function speciesTraitSpeedGrant(
+  effect: EffectAtom,
+): SpeciesTraitBearerEffect | null {
+  if (
+    effect.kind !== "grant_speed" ||
+    typeof effect.feet === "number" ||
+    effect.feet.kind !== "walk_speed" ||
+    effect.hover !== undefined
+  ) {
+    return null;
+  }
+  const speedKind = ONGOING_FEATURE_SPEED_GRANT_KINDS.find(
+    (kind) => kind === effect.speedKind,
+  );
+  return speedKind === undefined
+    ? null
+    : { kind: "speedGrant", grant: { speedKind, speed: "equalToSpeed" } };
+}
+
+// The bearer's size changes to a named size (Large Form).
+function speciesTraitSizeSetting(
+  effect: EffectAtom,
+): SpeciesTraitBearerEffect | null {
+  return effect.kind === "set_size_category"
+    ? { kind: "sizeSetting", setting: { size: effect.size } }
+    : null;
+}
+
+const SPECIES_TRAIT_ABILITY_CHECK_ROLL_MODE_KEYS: ReadonlySet<string> = new Set(
+  ["kind", "mode", "on", "abilityFilter"],
+);
+
+// Advantage or Disadvantage on the bearer's checks of named abilities, with no
+// other filter (Large Form: "Advantage on Strength checks").
+function speciesTraitAbilityCheckRollModes(
+  effect: EffectAtom,
+): SpeciesTraitBearerEffect | null {
+  if (
+    effect.kind !== "modify_roll_advantage" ||
+    effect.on.length !== 1 ||
+    effect.on[0] !== "ability_check" ||
+    !Array.isArray(effect.abilityFilter) ||
+    !Object.keys(effect).every((key) =>
+      SPECIES_TRAIT_ABILITY_CHECK_ROLL_MODE_KEYS.has(key),
+    )
+  ) {
+    return null;
+  }
+  const { mode } = effect;
+  const abilities: readonly Ability[] = effect.abilityFilter;
+  return {
+    kind: "abilityCheckRollModes",
+    rollModes: abilities.map((ability) => ({ mode, ability })),
+  };
+}
+
+// A Speed increase in feet (Large Form: "your Speed increases by 10 feet").
+function speciesTraitSpeedBonus(
+  effect: EffectAtom,
+): SpeciesTraitBearerEffect | null {
+  const deltaFeet = speedIncreaseFeet(effect);
+  return deltaFeet === null
+    ? null
+    : { kind: "speedBonus", bonus: { deltaFeet } };
+}
+
+// The feet a `modify_speed` effect increases Speed by.
+function speedIncreaseFeet(effect: EffectAtom): MovementDeltaFeet | null {
+  return effect.kind === "modify_speed" &&
+    effect.unit === "feet" &&
+    effect.delta > 0
+    ? movementDeltaFeet(effect.delta)
+    : null;
 }
 
 function ongoingFeatureActivation(

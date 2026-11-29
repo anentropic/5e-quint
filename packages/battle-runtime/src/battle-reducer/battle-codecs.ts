@@ -1000,6 +1000,13 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     sourceProcedureRef: BattleProcedureExecutionRef,
   }),
   Schema.Struct({
+    kind: Schema.Literal("ongoingFeatureSizeChangeSpace"),
+    actorId: CombatantId,
+    sourceProcedureRef: BattleProcedureExecutionRef,
+    size: Schema.Literals(SIZES),
+    bigEnough: Schema.Boolean,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("linkedEffectCreaturesDistance"),
     casterId: CombatantId,
     targetId: CombatantId,
@@ -2762,6 +2769,17 @@ const BattleHolePayloadMembers = [
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("targetSpatialFacts"),
     sphereFactRequest: Schema.Struct(UnitFeatureSphereFactRequestFields),
+    requiresTableSpatialFact: Schema.Literal(true),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("targetSpatialFacts"),
+    sizeChangeSpaceRequest: Schema.Struct({
+      kind: Schema.Literal("ongoingFeatureSizeChangeSpace"),
+      actorId: CombatantId,
+      sourceProcedureRef: BattleProcedureExecutionRef,
+      size: Schema.Literals(SIZES),
+    }),
     requiresTableSpatialFact: Schema.Literal(true),
   }),
   pairedBattleHoleMember({
@@ -9270,6 +9288,12 @@ function serializedBattleHoleExecutionReferences(
             source(
               hole.sphereFactRequest.sourceProcedureRef,
               hole.sphereFactRequest.actorId,
+            ),
+          ]),
+          Match.when({ sizeChangeSpaceRequest: Match.any }, (hole) => [
+            source(
+              hole.sizeChangeSpaceRequest.sourceProcedureRef,
+              hole.sizeChangeSpaceRequest.actorId,
             ),
           ]),
           Match.when({ linkedEffectSeparation: Match.any }, (hole) => [
