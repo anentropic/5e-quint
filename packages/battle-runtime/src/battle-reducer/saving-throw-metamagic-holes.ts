@@ -19,10 +19,7 @@ import {
   spellSavingThrowTargeting,
 } from "./spells-holes-fills.ts";
 import { actionSpellCastCandidate } from "./spell-cast-candidate.ts";
-import {
-  NO_SAVE_METAMAGIC_SELECTIONS,
-  spellSavingThrowOutcomeHole,
-} from "./spells-damage-fills.ts";
+import { spellSavingThrowOutcomeHole } from "./spells-damage-fills.ts";
 
 type SavingThrowInvocation = Parameters<typeof spellSavingThrowTargeting>[0] &
   BattleExecutableSpellInvocation;
@@ -36,7 +33,6 @@ export function discoverSavingThrowSpellCastActs(
     state,
     actorId,
     invocation,
-    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   const baseCastAct = actionSpellCastCandidate(
     actorId,

@@ -1,5 +1,4 @@
 import type { Condition } from "@dnd/shared/game-facts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
 import type { AdmittedSpellFacts } from "./profile.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
@@ -871,7 +870,6 @@ function discoverSaveGatedAreaControlCastAct(
     state,
     actorId,
     invocation,
-    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   const baseCastAct = actionSpellCastCandidate(
     actorId,

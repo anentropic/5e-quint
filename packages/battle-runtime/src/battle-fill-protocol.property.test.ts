@@ -1,5 +1,4 @@
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "./battle-reducer/spells-damage-fills.ts";
 import fc from "fast-check";
 import { DieRollResult } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
@@ -1470,7 +1469,6 @@ describe("battle fill protocol boundary owners", () => {
       sacredSession.state,
       wizardId,
       sacredInvocation,
-      { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
     );
     expect(sacredHole.label).toBe("Spell Saving Throw outcome");
     expect(sacredHole.outcomeTargeting).toBe("singleTarget");
@@ -1539,9 +1537,8 @@ describe("battle fill protocol boundary owners", () => {
       }),
     );
     expect(
-      spellSavingThrowOutcomeHole(raging.state, fighterId, ragingInvocation, {
-        metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
-      }).relationshipFactRequest,
+      spellSavingThrowOutcomeHole(raging.state, fighterId, ragingInvocation)
+        .relationshipFactRequest,
     ).toEqual({ kind: "savingThrowTargetIsEnemy", actorId: fighterId });
   });
 

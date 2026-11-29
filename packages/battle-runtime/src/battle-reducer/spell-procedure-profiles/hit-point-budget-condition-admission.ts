@@ -1,5 +1,4 @@
 import { leveledSpellInvocationOptions } from "./profile.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import type { AdmittedSpellFacts } from "./profile.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-sleep-target-admission
 //
@@ -1067,9 +1066,7 @@ function discoverStagedSaveConditionCastAct(
   invocation: BattleExecutableSpellInvocation<StagedSaveConditionSpellInvocation>,
 ): readonly BattleActDiscoveryCandidate[] {
   const actor = state.combatants.get(actorId);
-  const initialHole = spellSavingThrowOutcomeHole(state, actorId, invocation, {
-    metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
-  });
+  const initialHole = spellSavingThrowOutcomeHole(state, actorId, invocation);
   const baseCastAct = actionSpellCastCandidate(
     actorId,
     invocation.sourceProcedureRef,
@@ -1087,9 +1084,7 @@ function discoverStagedSaveConditionCastAct(
                 metamagic,
               },
               initialHoles: [
-                spellSavingThrowOutcomeHole(state, actorId, invocation, {
-                  metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
-                }),
+                spellSavingThrowOutcomeHole(state, actorId, invocation),
               ],
             };
           },

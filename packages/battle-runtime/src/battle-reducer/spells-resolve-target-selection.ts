@@ -21,7 +21,6 @@ import {
   spellRollModifierAbilityChoiceHole,
   spellRollModifierSkillChoiceHole,
   spellRollModifierTargetAbilityChoicesHole,
-  NO_SAVE_METAMAGIC_SELECTIONS,
   spellSavingThrowOutcomeHole,
   spellTargetHole,
   spellTargetIsLegal,
@@ -468,16 +467,12 @@ export function rollModifierSpellAffectedTargets(input: {
     input.input.state,
     input.actorId,
     input.invocation,
-    {
-      metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
-      targetSelection: spellFillSetTargetSelection(input.fillSet),
-    },
+    { targetSelection: spellFillSetTargetSelection(input.fillSet) },
   );
   if (input.fillSet.savingThrowOutcomes === undefined) {
     return { tag: "needsHoles", hole: savingThrowHole };
   }
   const validation = resolveSavingThrowOutcomes({
-    metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
     value: input.fillSet.savingThrowOutcomes,
     invocation: input.invocation,
     state: input.input.state,

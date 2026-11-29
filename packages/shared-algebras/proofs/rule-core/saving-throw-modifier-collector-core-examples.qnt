@@ -9,7 +9,6 @@ module savingThrowModifierCollectorCoreExamples {
     dodgeBenefit: false,
     restrained: false,
     failsStrengthAndDexteritySaves: false,
-    succeedsAutomatically: false,
     otherAdvantageSources: 0,
     otherDisadvantageSources: 0,
     bonuses: [],
@@ -50,18 +49,6 @@ module savingThrowModifierCollectorCoreExamples {
       assert(savingThrowRequirement(paralyzed) == AutomaticallyFailedSave),
       assert(savingThrowRequirement({ ...paralyzed, ability: StrengthSave }) == AutomaticallyFailedSave),
       assert(savingThrowRequirement({ ...paralyzed, ability: ConstitutionSave }) == rolledWith(AdvantageD20TestRoll, 0)),
-    }
-  }
-
-  run carefulSpellSuccessWinsOverAutomaticFailure = all {
-    val protectedWhileUnconscious = {
-      ...plainDexteritySave,
-      failsStrengthAndDexteritySaves: true,
-      succeedsAutomatically: true,
-    }
-    all {
-      assert(savingThrowRequirement(protectedWhileUnconscious) == AutomaticallySucceededSave),
-      assert(savingThrowRequirement({ ...protectedWhileUnconscious, succeedsAutomatically: false }) == AutomaticallyFailedSave),
     }
   }
 

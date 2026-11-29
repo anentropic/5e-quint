@@ -1,5 +1,4 @@
 import type { AdmittedSpellFacts } from "./profile.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 
 import {
@@ -236,7 +235,6 @@ function discoverAreaSaveGatedConditionCastActs(
     state,
     actorId,
     invocation,
-    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   const conditionChoiceHoles = saveGatedConditionChoiceHoles(invocation);
   const baseCastAct = actionSpellCastCandidate(

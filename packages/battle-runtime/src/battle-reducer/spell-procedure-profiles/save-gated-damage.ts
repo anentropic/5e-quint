@@ -1,5 +1,4 @@
 import type { AdmittedSpellFacts } from "./profile.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import {
   cantripSpellInvocationScalingFacts,
   leveledSpellInvocationOptions,
@@ -195,7 +194,6 @@ function discoverAreaSaveGatedDamageCastActs(
     state,
     actorId,
     invocation,
-    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   const baseCastAct = actionSpellCastCandidate(
     actorId,

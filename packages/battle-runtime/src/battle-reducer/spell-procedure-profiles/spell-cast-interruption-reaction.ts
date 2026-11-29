@@ -1,5 +1,4 @@
 import { interruptedProcedureSubject } from "../subject-continuation-phase.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import { breakBattleConcentration } from "../damage-apply.ts";
 import { spendStatBlockSpellcastingPool } from "../../stat-block-execution-state.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
@@ -863,7 +862,6 @@ function resolveSpellCastInterruption(
     input.input.state,
     input.input.subject.reactorId,
     input.invocation,
-    { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
   );
   if (input.fillSet.savingThrowOutcomes === undefined) {
     return needsHolesResult(input.input.state, input.input.subject, [
@@ -871,7 +869,6 @@ function resolveSpellCastInterruption(
     ]);
   }
   const validation = resolveSavingThrowOutcomes({
-    metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
     value: input.fillSet.savingThrowOutcomes,
     invocation: input.invocation,
     state: input.input.state,

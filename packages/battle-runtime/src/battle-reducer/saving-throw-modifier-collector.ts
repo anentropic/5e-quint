@@ -103,13 +103,11 @@ export type SpellSaveRollModeRuleContext = {
 
 /**
  * Sources that only the save's own procedure knows: Heightened Spell's
- * Disadvantage, a size or damage trigger's Advantage, the cover the table
- * ruled for a target, and Careful Spell's protected targets, which
- * automatically succeed.
+ * Disadvantage, a size or damage trigger's Advantage, and the cover the
+ * table ruled for a target.
  */
 export type SavingThrowProcedureSources = {
   readonly rollModes: readonly BattleSavingThrowRollModeProjection[];
-  readonly automaticSuccessTargetIds: readonly CombatantId[];
   readonly bonuses: readonly Extract<
     BattleSavingThrowFlatBonusProjection,
     { readonly kind: "cover" }
@@ -175,18 +173,11 @@ function targetConditionContributions(
     : [];
 }
 
-// A target that automatically succeeds doesn't also fail without rolling: the
-// procedure's success is the exception to the condition's general rule
-// (ASSUMPTIONS.md A75).
 function automaticFailureContributions(
   target: BattleCreatureState,
-  context: SavingThrowContext,
+  ability: Ability,
 ): readonly SavingThrowContribution[] {
-  const { ability, procedureSources } = context;
-  const succeedsAutomatically = (
-    procedureSources?.automaticSuccessTargetIds ?? []
-  ).includes(target.combatantId);
-  return (ability === "str" || ability === "dex") && !succeedsAutomatically
+  return ability === "str" || ability === "dex"
     ? strengthAndDexteritySaveFailingConditions(target.conditions).map(
         (condition) => ({
           role: "automaticFailure" as const,
@@ -404,7 +395,7 @@ function targetCarriedContributions(
   const { ability, avoidsCondition } = context;
   return [
     ...targetConditionContributions(target, ability),
-    ...automaticFailureContributions(target, context),
+    ...automaticFailureContributions(target, ability),
     ...passiveFeatureContributions(target, ability, avoidsCondition),
     ...target.activeEffects.flatMap((effect) =>
       activeEffectRollModeContributions(effect, ability, avoidsCondition),

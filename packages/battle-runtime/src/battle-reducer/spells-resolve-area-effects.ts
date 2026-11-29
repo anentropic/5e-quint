@@ -985,7 +985,7 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
     input.actorId,
     input.invocation,
     {
-      metamagicSelections: metamagicSelections,
+      heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
       targetSelection: spellFillSetTargetSelection(input.fillSet),
     },
   );
@@ -1002,7 +1002,9 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
     actorId: input.actorId,
     targetId: undefined,
     targetListIds: undefined,
-    metamagicSelections,
+    carefulSpellProtectedTargetIds:
+      metamagicSelections.carefulSpellProtectedTargetIds,
+    heightenedSpellTargetId: metamagicSelections.heightenedSpellTargetId,
     options:
       input.releaseResource?.kind === "storedGlyphSpellRelease"
         ? {

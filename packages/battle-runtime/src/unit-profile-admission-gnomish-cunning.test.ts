@@ -206,7 +206,6 @@ describe("Gnomish Cunning battle admission and Saving Throw Advantage", () => {
                 rollMode: "disadvantage",
               },
             ],
-            automaticSuccessTargetIds: [],
             bonuses: [],
           },
         },

@@ -1,5 +1,4 @@
 import { ordinaryMovementPath } from "./battle-reducer/movement-path.ts";
-import { NO_SAVE_METAMAGIC_SELECTIONS } from "./battle-reducer/spells-damage-fills.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import * as Result from "effect/Result";
 import { armorClass } from "@dnd/shared-algebras/armor-class-algebra";
@@ -854,7 +853,6 @@ describe("save-gate outcome validation frontiers", () => {
     ) =>
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: value,
           invocation: fixture.invocation,
           state: fixture.session.state,
@@ -908,7 +906,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [] },
           invocation: single.invocation,
           state: single.session.state,
@@ -921,7 +918,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: {
             area: {
               originAnchorId: spellCasterId,
@@ -940,7 +936,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: singleValue,
           invocation: single.invocation,
           state: single.session.state,
@@ -953,7 +948,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [saveOutcome(foreignCombatantId)] },
           invocation: single.invocation,
           state: single.session.state,
@@ -966,7 +960,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: singleValue,
           invocation: single.invocation,
           state: single.session.state,
@@ -985,7 +978,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: listValue,
           invocation: list.invocation,
           state: list.session.state,
@@ -998,7 +990,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: {
             area: {
               originAnchorId: spellCasterId,
@@ -1018,7 +1009,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [] },
           invocation: list.invocation,
           state: list.session.state,
@@ -1032,7 +1022,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: listValue,
           invocation: list.invocation,
           state: list.session.state,
@@ -1046,7 +1035,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: {
             outcomes: [saveOutcome(spellTargetId), saveOutcome(secondTargetId)],
           },
@@ -1062,7 +1050,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [saveOutcome(foreignCombatantId)] },
           invocation: list.invocation,
           state: list.session.state,
@@ -1076,7 +1063,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: {
             outcomes: [saveOutcome(spellTargetId), saveOutcome(spellTargetId)],
           },
@@ -1096,7 +1082,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: {
             area: {
               kind: "saveGatedTargetProjectionArea",
@@ -1119,7 +1104,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [saveOutcome(spellTargetId)] },
           invocation: sleep.invocation,
           state: sleep.session.state,
@@ -1134,7 +1118,6 @@ describe("save-gate outcome validation frontiers", () => {
     expect(
       Result.match(
         resolveSavingThrowOutcomes({
-          metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS,
           value: { outcomes: [saveOutcome(spellTargetId)] },
           invocation: grease.invocation,
           state: grease.session.state,
