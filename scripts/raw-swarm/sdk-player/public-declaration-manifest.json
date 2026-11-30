@@ -6,9 +6,9 @@
     "pathLedgerSha256": "fd48241ce438eb0f780a8fc8bfaf0035af6f4d0c686f2590dbe965420794083e"
   },
   "measure": {
-    "files": 404,
-    "bytes": 10279313
+    "files": 405,
+    "bytes": 10280666
   },
-  "pathLedgerSha256": "905ab36e28a77b118616059f42e8efb8d0ee3156417998408cf28f3eaf8ce7d1",
-  "contentLedgerSha256": "e9b360507e6bf2b305afd8e0a2cc964e98af4adddd67ab97dba4f806e6ccfbe4"
+  "pathLedgerSha256": "fc93605c6e4ba39d64a2a44daffd7762a017a57d185601fcc9ade38a82992b8b",
+  "contentLedgerSha256": "bf1f243f339b122640082d6e6bb72d97359d5bf771aa328916e7d52dd1af20a1"
 }
