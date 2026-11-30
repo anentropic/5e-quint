@@ -2467,7 +2467,7 @@ const GenericSavingThrowHoleBaseMembers = [
     ...BattleHoleBaseSchema,
     kind: Schema.Literal("savingThrowOutcome"),
     label: Schema.String,
-    spellConditionEndTurnSave: Schema.Struct({
+    conditionEndTurnSave: Schema.Struct({
       ...BattleProcedureSourceSchema,
       condition: Schema.Literals(ALL_CONDITIONS),
       save: SpellConditionRepeatSaveSchema,
@@ -2485,7 +2485,7 @@ const GenericSavingThrowHoleBaseMembers = [
     ...BattleHoleBaseSchema,
     kind: Schema.Literal("savingThrowOutcome"),
     label: Schema.String,
-    spellConditionCountedEndTurnSave: Schema.Struct({
+    conditionCountedEndTurnSave: Schema.Struct({
       ...BattleProcedureSourceSchema,
       condition: Schema.Literals(ALL_CONDITIONS),
       save: SpellConditionRepeatSaveSchema,
@@ -2493,24 +2493,6 @@ const GenericSavingThrowHoleBaseMembers = [
       failures: Schema.Finite,
       successThreshold: Schema.Finite,
       failureThreshold: Schema.Finite,
-    }),
-    ability: AbilitySchema,
-    dc: DcSourceSchema,
-    areaChoices: EmptySpellAreaChoicesSchema,
-    targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
-    targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
-    targetAutomaticFailures: Schema.Array(
-      BattleSavingThrowAutomaticFailureProjectionSchema,
-    ),
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("savingThrowOutcome"),
-    label: Schema.String,
-    unitFeatureConditionEndTurnSave: Schema.Struct({
-      ...BattleProcedureSourceSchema,
-      condition: Schema.Literals(ALL_CONDITIONS),
-      save: SpellConditionRepeatSaveSchema,
     }),
     ability: AbilitySchema,
     dc: DcSourceSchema,
@@ -2601,9 +2583,6 @@ const GenericSavingThrowHolePayloadMembers = [
   withSavingThrowAfterRollLabeledHoleOptions(
     GenericSavingThrowHoleBaseMembers[12],
   ),
-  withSavingThrowAfterRollLabeledHoleOptions(
-    GenericSavingThrowHoleBaseMembers[13],
-  ),
 ] as const satisfies {
   readonly length: (typeof GenericSavingThrowHoleBaseMembers)["length"];
 };
@@ -2647,9 +2626,6 @@ const GenericSavingThrowMechanicalHolePayloadMembers = [
   ),
   withSavingThrowAfterRollMechanicalHoleOptions(
     GenericSavingThrowHoleBaseMembers[12],
-  ),
-  withSavingThrowAfterRollMechanicalHoleOptions(
-    GenericSavingThrowHoleBaseMembers[13],
   ),
 ] as const satisfies {
   readonly length: (typeof GenericSavingThrowHoleBaseMembers)["length"];
@@ -3632,7 +3608,7 @@ const BattleHolePayloadMembers = [
     {
       ...BattleHoleBaseFieldsSchema,
       kind: Schema.Literal("savingThrowOutcome"),
-      spellConditionEndTurnSave: Schema.Struct({
+      conditionEndTurnSave: Schema.Struct({
         ...BattleProcedureSourceSchema,
         condition: Schema.Literals(ALL_CONDITIONS),
         save: SpellConditionRepeatSaveSchema,
@@ -3652,7 +3628,7 @@ const BattleHolePayloadMembers = [
     {
       ...BattleHoleBaseFieldsSchema,
       kind: Schema.Literal("savingThrowOutcome"),
-      spellConditionCountedEndTurnSave: Schema.Struct({
+      conditionCountedEndTurnSave: Schema.Struct({
         ...BattleProcedureSourceSchema,
         condition: Schema.Literals(ALL_CONDITIONS),
         save: SpellConditionRepeatSaveSchema,
@@ -3660,26 +3636,6 @@ const BattleHolePayloadMembers = [
         failures: Schema.Finite,
         successThreshold: Schema.Finite,
         failureThreshold: Schema.Finite,
-      }),
-      ability: AbilitySchema,
-      dc: DcSourceSchema,
-      areaChoices: EmptySpellAreaChoicesSchema,
-      targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
-      targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
-      targetAutomaticFailures: Schema.Array(
-        BattleSavingThrowAutomaticFailureProjectionSchema,
-      ),
-    },
-    SavingThrowAfterRollHoleOptionsFields,
-  ),
-  pairedBattleHoleMemberWithFields(
-    {
-      ...BattleHoleBaseFieldsSchema,
-      kind: Schema.Literal("savingThrowOutcome"),
-      unitFeatureConditionEndTurnSave: Schema.Struct({
-        ...BattleProcedureSourceSchema,
-        condition: Schema.Literals(ALL_CONDITIONS),
-        save: SpellConditionRepeatSaveSchema,
       }),
       ability: AbilitySchema,
       dc: DcSourceSchema,
@@ -9052,9 +9008,8 @@ function serializedBattleHoleExecutionReferences(
         { spellTurnStartSave: Match.any },
         { saveGatedConditionRepeatSave: Match.any },
         { stagedConditionRepeatSave: Match.any },
-        { spellConditionEndTurnSave: Match.any },
-        { spellConditionCountedEndTurnSave: Match.any },
-        { unitFeatureConditionEndTurnSave: Match.any },
+        { conditionEndTurnSave: Match.any },
+        { conditionCountedEndTurnSave: Match.any },
         { turnConstraintEndTurnSave: Match.any },
         { abilityD20TestRollModeEndTurnSave: Match.any },
         { protectionRelevantEffectSave: Match.any },
@@ -9087,18 +9042,11 @@ function serializedBattleHoleExecutionReferences(
             Match.when({ stagedConditionRepeatSave: Match.any }, (matched) =>
               procedureSource(matched.stagedConditionRepeatSave),
             ),
-            Match.when({ spellConditionEndTurnSave: Match.any }, (matched) =>
-              procedureSource(matched.spellConditionEndTurnSave),
+            Match.when({ conditionEndTurnSave: Match.any }, (matched) =>
+              procedureSource(matched.conditionEndTurnSave),
             ),
-            Match.when(
-              { spellConditionCountedEndTurnSave: Match.any },
-              (matched) =>
-                procedureSource(matched.spellConditionCountedEndTurnSave),
-            ),
-            Match.when(
-              { unitFeatureConditionEndTurnSave: Match.any },
-              (matched) =>
-                procedureSource(matched.unitFeatureConditionEndTurnSave),
+            Match.when({ conditionCountedEndTurnSave: Match.any }, (matched) =>
+              procedureSource(matched.conditionCountedEndTurnSave),
             ),
             Match.when({ turnConstraintEndTurnSave: Match.any }, (matched) =>
               procedureSource(matched.turnConstraintEndTurnSave),
@@ -9115,7 +9063,7 @@ function serializedBattleHoleExecutionReferences(
                 matched.protectionRelevantEffectSave.relevantEffect ===
                   "possession"
                   ? activeEffect("possession")
-                  : activeEffect("spellConditionRepeatSave"),
+                  : activeEffect("condition"),
               ),
             ),
             Match.exhaustive,

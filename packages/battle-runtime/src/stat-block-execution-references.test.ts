@@ -2695,7 +2695,7 @@ describe("Stat Block execution references", () => {
           procedure: {
             kind: "effectOccurrenceSource",
             effectRef: sharedEffectRef,
-            effectKind: "spellConditionRepeatSave",
+            effectKind: "condition",
           },
           resourcePoolRefs: [],
         },

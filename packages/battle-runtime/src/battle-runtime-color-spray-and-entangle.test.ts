@@ -30,7 +30,7 @@ import {
   spellSlotInvocationRef,
 } from "./battle-runtime.test-support.ts";
 import { spellActiveEffectExecutionRef } from "./effect-execution-ref.ts";
-import type { SpellActiveEffect } from "./effect-execution-ref.ts";
+import type { ReplayAddressableActiveEffect } from "./effect-execution-ref.ts";
 import { describe, expect, test } from "vitest";
 import type {
   BattleSubject,
@@ -127,7 +127,7 @@ describe("battle runtime: Color Spray and Entangle", () => {
       result.state.combatants.get(skeletonId)?.activeEffects,
     ).toContainEqual(
       expect.objectContaining({
-        kind: "spellCondition",
+        kind: "condition",
         sourceProcedureRef: holeProcedureRef(savingThrows),
         sourceCombatantId: wizardId,
         condition: "blinded",
@@ -278,7 +278,7 @@ describe("battle runtime: Color Spray and Entangle", () => {
       result.state.combatants.get(skeletonId)?.activeEffects,
     ).toContainEqual(
       expect.objectContaining({
-        kind: "spellCondition",
+        kind: "condition",
         sourceProcedureRef: holeProcedureRef(savingThrows),
         sourceCombatantId: wizardId,
         condition: "restrained",
@@ -548,11 +548,11 @@ describe("battle runtime: Color Spray and Entangle", () => {
     const skeletonEffects =
       skeletonTurn.combatants.get(skeletonId)?.activeEffects;
     const wizardRestraint = skeletonEffects?.find(
-      (effect): effect is SpellActiveEffect =>
+      (effect): effect is ReplayAddressableActiveEffect =>
         "sourceProcedureRef" in effect && effect.sourceCombatantId === wizardId,
     );
     const secondWizardRestraint = skeletonEffects?.find(
-      (effect): effect is SpellActiveEffect =>
+      (effect): effect is ReplayAddressableActiveEffect =>
         "sourceProcedureRef" in effect &&
         effect.sourceCombatantId === secondWizardId,
     );
@@ -595,7 +595,7 @@ describe("battle runtime: Color Spray and Entangle", () => {
       escapedSecondDruidRestraint.combatants
         .get(skeletonId)
         ?.activeEffects.map((effect) =>
-          effect.kind === "spellCondition" ? effect.sourceCombatantId : null,
+          effect.kind === "condition" ? effect.sourceCombatantId : null,
         ),
     ).toEqual([wizardId]);
     expect(
@@ -691,7 +691,7 @@ describe("battle runtime: Color Spray and Entangle", () => {
         .get(skeletonId)
         ?.activeEffects.filter(
           (effect) =>
-            effect.kind === "spellCondition" &&
+            effect.kind === "condition" &&
             effect.sourceCombatantId === wizardId,
         ),
     ).toHaveLength(1);

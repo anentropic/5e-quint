@@ -707,11 +707,16 @@ function withConditionRepeatSave(
     sourceCombatantId: input.sourceId,
     ownerId: input.ownerId,
     effect: {
-      kind: "spellConditionEndTurnSave",
+      kind: "condition",
       condition: input.condition,
-      heightenedSpellTargetDisadvantage: null,
-      save: repeatSave,
+      end: {
+        kind: "endTurnSave" as const,
+        save: repeatSave,
+        heightenedSpellTargetDisadvantage: null,
+      },
       expiresAt: repeatSaveExpiry,
+      turnStartDamage: null,
+      turnRestriction: null,
     },
   });
   // The low-level boundary allocates only the spell family; the other
@@ -729,26 +734,37 @@ function withConditionRepeatSave(
           effect:
             input.family === "countedSpellCondition"
               ? {
-                  kind: "spellConditionCountedEndTurnSave",
+                  kind: "condition",
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
                   condition: input.condition,
-                  save: repeatSave,
-                  successes: 0,
-                  failures: 0,
-                  successThreshold: 3,
-                  failureThreshold: 3,
-                  savingThrowDisadvantageAbility: "str",
-                  lockedIn: false,
+                  end: {
+                    kind: "countedEndTurnSave" as const,
+                    save: repeatSave,
+                    successes: 0,
+                    failures: 0,
+                    successThreshold: 3,
+                    failureThreshold: 3,
+                    savingThrowDisadvantageAbility: "str",
+                    lockedIn: false,
+                  },
                   expiresAt: repeatSaveExpiry,
+                  turnStartDamage: null,
+                  turnRestriction: null,
                 }
               : {
-                  kind: "unitFeatureConditionEndTurnSave",
+                  kind: "condition",
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
                   condition: input.condition,
-                  save: repeatSave,
+                  end: {
+                    kind: "endTurnSave" as const,
+                    save: repeatSave,
+                    heightenedSpellTargetDisadvantage: null,
+                  },
                   expiresAt: repeatSaveExpiry,
+                  turnStartDamage: null,
+                  turnRestriction: null,
                 },
         });
   return withEffect;
@@ -994,9 +1010,12 @@ describe("Countercharm on a repeat save at the end of a turn", () => {
     expect(resolved.state.combatants.get(spellCasterId)?.activeEffects).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          kind: "spellConditionCountedEndTurnSave",
-          successes: 1,
-          failures: 0,
+          kind: "condition",
+          end: expect.objectContaining({
+            kind: "countedEndTurnSave",
+            successes: 1,
+            failures: 0,
+          }),
         }),
       ]),
     );

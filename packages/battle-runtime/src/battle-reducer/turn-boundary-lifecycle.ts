@@ -11,7 +11,12 @@
 import {
   battleCreatureWithActiveEffects,
   combatantConditions,
+  isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
+import type {
+  ConditionActiveEffect,
+  ConditionActiveEffectEndingBy,
+} from "../active-effect/types.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
 import {
@@ -94,8 +99,8 @@ import type {
   BattleSavingThrowRollModeProjection,
   BattleStagedConditionRepeatSavingThrowOutcomeHole,
   BattleTurnConstraintEndTurnSavingThrowOutcomeHole,
-  BattleSpellConditionCountedEndTurnSavingThrowOutcomeHole,
-  BattleSpellConditionEndTurnSavingThrowOutcomeHole,
+  BattleConditionCountedEndTurnSavingThrowOutcomeHole,
+  BattleConditionEndTurnSavingThrowOutcomeHole,
   BattleSpellTurnEndDamageRollHole,
   BattleSpellTurnStartDamageRollHole,
   BattleSpellTurnStartSavingThrowOutcomeHole,
@@ -103,7 +108,6 @@ import type {
   BattleStatBlockRechargeRollResult,
   BattleState,
   BattleTurnResources,
-  BattleUnitFeatureConditionEndTurnSavingThrowOutcomeHole,
   SpellTurnStartDamage,
   BattleTurnStartEntry,
 } from "../battle-state-execution.ts";
@@ -165,7 +169,6 @@ import {
   statBlockRechargeRollHole,
 } from "./damage-apply.ts";
 import { damageAmountAfterTargetAdjustments } from "./damage-helpers.ts";
-import { UNIT_FEATURE_CONDITION_END_TURN_SAVE_HOLE_KEY_PREFIX } from "./domain-constants.ts";
 import {
   activeDruidWildShape,
   refreshActiveDruidWildShapeStartTurnExecution,
@@ -369,10 +372,10 @@ type StartTurnOccurrenceHandle =
     }
   | { readonly kind: "turnStartHeroicInspiration" }
   | {
-      readonly kind: "spellConditionTurnStartDamage";
+      readonly kind: "conditionTurnStartDamage";
       readonly effect: Extract<
         SpellTurnStartDamageEffect,
-        { readonly kind: "spellCondition" }
+        { readonly kind: "condition" }
       >;
     }
   | {
@@ -445,7 +448,7 @@ function startTurnOccurrenceOptionForHandle(
         "Offer start-turn Heroic Inspiration",
       ),
     ),
-    Match.when({ kind: "spellConditionTurnStartDamage" }, ({ effect }) =>
+    Match.when({ kind: "conditionTurnStartDamage" }, ({ effect }) =>
       spellTurnStartDamageOccurrenceOption(effect),
     ),
     Match.when({ kind: "spellTurnStartDamageAndSave" }, ({ effect }) =>
@@ -496,8 +499,8 @@ function startTurnOccurrenceHandlesForState(
       : [{ kind: "turnStartHeroicInspiration" as const }]),
     ...spellTurnStartDamageEffects(actor).map(
       (effect): StartTurnOccurrenceHandle =>
-        effect.kind === "spellCondition"
-          ? { kind: "spellConditionTurnStartDamage", effect }
+        effect.kind === "condition"
+          ? { kind: "conditionTurnStartDamage", effect }
           : { kind: "spellTurnStartDamageAndSave", effect },
     ),
     ...translatingPersistentAreaStartTurnMovementEffects(state, actorId).map(
@@ -1101,15 +1104,11 @@ type OutgoingTurnFills = {
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[];
-  readonly spellConditionEndTurnSaves: readonly Extract<
+  readonly conditionEndTurnSaves: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[];
-  readonly spellConditionCountedEndTurnSaves: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[];
-  readonly unitFeatureConditionEndTurnSaves: readonly Extract<
+  readonly conditionCountedEndTurnSaves: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[];
@@ -1169,28 +1168,21 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
       actorId,
       fills.saveGatedConditionWithRepeatRepeatSaves,
     );
-  const combatantsAfterSpellConditionRepeatSaves =
-    applySpellConditionEndTurnSaveFills(
-      combatantsAfterSaveGatedConditionWithRepeatRepeatSaves,
+  const combatantsAfterConditionEndTurnSaves = applyConditionEndTurnSaveFills(
+    combatantsAfterSaveGatedConditionWithRepeatRepeatSaves,
+    actorId,
+    fills.conditionEndTurnSaves,
+  );
+  const combatantsAfterConditionCountedEndTurnSaves =
+    applyConditionCountedEndTurnSaveFills(
+      combatantsAfterConditionEndTurnSaves,
       actorId,
-      fills.spellConditionEndTurnSaves,
-    );
-  const combatantsAfterCountedSpellConditionRepeatSaves =
-    applySpellConditionCountedEndTurnSaveFills(
-      combatantsAfterSpellConditionRepeatSaves,
-      actorId,
-      fills.spellConditionCountedEndTurnSaves,
-    );
-  const combatantsAfterUnitFeatureConditionRepeatSaves =
-    applyUnitFeatureConditionEndTurnSaveFills(
-      combatantsAfterCountedSpellConditionRepeatSaves,
-      actorId,
-      fills.unitFeatureConditionEndTurnSaves,
+      fills.conditionCountedEndTurnSaves,
     );
   const combatantsAfterSaveGatedTurnConstraintRepeatSaves =
     applySaveGatedTurnConstraintBundleEndTurnSaveFills(
-      { ...state, combatants: combatantsAfterUnitFeatureConditionRepeatSaves },
-      combatantsAfterUnitFeatureConditionRepeatSaves,
+      { ...state, combatants: combatantsAfterConditionCountedEndTurnSaves },
+      combatantsAfterConditionCountedEndTurnSaves,
       actorId,
       fills.saveGatedTurnConstraintBundleEndTurnSaves,
     );
@@ -1530,7 +1522,7 @@ function combatantHasMoveActionBonusActionRestriction(
     combatant !== undefined &&
     combatant.activeEffects.some(
       (effect) =>
-        effect.kind === "unitFeatureCondition" &&
+        effect.kind === "condition" &&
         effect.turnRestriction?.kind === "moveActionOrBonusAction",
     )
   );
@@ -1596,7 +1588,7 @@ function spellTurnStartDamageEffects(
   /* v8 ignore stop -- @preserve */
   return combatant.activeEffects.filter(
     (effect): effect is SpellTurnStartDamageEffect =>
-      (effect.kind === "spellCondition" &&
+      (effect.kind === "condition" &&
         effect.turnStartDamage !== null &&
         hasCondition(combatantConditions(combatant), effect.condition)) ||
       effect.kind === "spellTurnStartDamageAndSave",
@@ -1604,7 +1596,7 @@ function spellTurnStartDamageEffects(
 }
 
 type SpellTurnStartDamageEffect =
-  | (Extract<BattleActiveEffect, { readonly kind: "spellCondition" }> & {
+  | (ConditionActiveEffect & {
       readonly turnStartDamage: SpellTurnStartDamage;
     })
   | Extract<
@@ -1616,8 +1608,8 @@ function spellTurnStartDamageOccurrenceOption(
   effect: SpellTurnStartDamageEffect,
 ): StartTurnOccurrenceOption {
   return startTurnOccurrenceOption(
-    effect.kind === "spellCondition"
-      ? "spellConditionTurnStartDamage"
+    effect.kind === "condition"
+      ? "conditionTurnStartDamage"
       : "spellTurnStartDamageAndSave",
     { effectRef: effect.effectRef },
     "Resolve start-turn spell damage",
@@ -1763,15 +1755,13 @@ function spellTurnEndDamageDownstreamFillsForRawHoles<
 function spellTurnStartDamageForEffect(
   effect: SpellTurnStartDamageEffect,
 ): SpellTurnStartDamage {
-  return effect.kind === "spellCondition"
-    ? effect.turnStartDamage
-    : effect.damage;
+  return effect.kind === "condition" ? effect.turnStartDamage : effect.damage;
 }
 
 function spellTurnStartDamageTrigger(
   effect: SpellTurnStartDamageEffect,
 ): BattleSpellTurnStartDamageRollHole["spellTurnStartDamage"]["trigger"] {
-  if (effect.kind === "spellCondition") {
+  if (effect.kind === "condition") {
     return { kind: "condition", condition: effect.condition };
   }
   return {
@@ -1957,20 +1947,10 @@ function validateSpellTurnStartSavingThrowOutcome(
 type StagedSaveConditionPendingRepeatEffect =
   BoundStagedSaveConditionPendingRepeatEffect;
 
-type SpellConditionEndTurnSaveEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "spellConditionEndTurnSave" }
->;
+type ConditionEndTurnSaveEffect = ConditionActiveEffectEndingBy<"endTurnSave">;
 
-type SpellConditionCountedEndTurnSaveEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "spellConditionCountedEndTurnSave" }
->;
-
-type UnitFeatureConditionEndTurnSaveEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "unitFeatureConditionEndTurnSave" }
->;
+type ConditionCountedEndTurnSaveEffect =
+  ConditionActiveEffectEndingBy<"countedEndTurnSave">;
 
 type AbilityD20TestRollModeEndTurnSaveEffect = Extract<
   BattleActiveEffect,
@@ -2086,7 +2066,7 @@ export function hitPointBudgetConditionRepeatSaveSavingThrowHoleIds(
   );
 }
 
-export function conditionSpellEndTurnRepeatSaveHoleIds(
+export function conditionEndTurnRepeatSaveHoleIds(
   state: BattleState,
   actorId: CombatantId,
 ): ReadonlySet<BattleHoleId> {
@@ -2101,47 +2081,46 @@ export function conditionSpellEndTurnRepeatSaveHoleIds(
           state,
         ),
       ),
-      ...spellConditionEndTurnSaveEffects(actor).map((effect) =>
-        spellConditionEndTurnSavingThrowOutcomeHole(actorId, effect, state),
+      ...conditionEndTurnSaveEffects(actor).map((effect) =>
+        conditionEndTurnSavingThrowOutcomeHole(actorId, effect, state),
       ),
-      ...spellConditionCountedEndTurnSaveEffects(actor).map((effect) =>
-        spellConditionCountedEndTurnSavingThrowOutcomeHole(
-          actorId,
-          effect,
-          state,
-        ),
+      ...conditionCountedEndTurnSaveEffects(actor).map((effect) =>
+        conditionCountedEndTurnSavingThrowOutcomeHole(actorId, effect, state),
       ),
     ].map((hole) => hole.holeId),
   );
 }
 
-function spellConditionEndTurnSaveEffects(
+function conditionEndTurnSaveEffects(
   combatant: BattleCreatureState | undefined,
-): readonly SpellConditionEndTurnSaveEffect[] {
+): readonly ConditionEndTurnSaveEffect[] {
   return activeEffectsMatching(
     combatant,
-    (effect): effect is SpellConditionEndTurnSaveEffect =>
-      effect.kind === "spellConditionEndTurnSave",
+    (effect): effect is BattleActiveEffect & ConditionEndTurnSaveEffect =>
+      isConditionActiveEffectEndingBy(effect, "endTurnSave"),
   );
 }
 
-function spellConditionCountedEndTurnSaveEffects(
+function conditionCountedEndTurnSaveEffects(
   combatant: BattleCreatureState | undefined,
-): readonly SpellConditionCountedEndTurnSaveEffect[] {
+): readonly ConditionCountedEndTurnSaveEffect[] {
   return activeEffectsMatching(
     combatant,
-    (effect): effect is SpellConditionCountedEndTurnSaveEffect =>
-      effect.kind === "spellConditionCountedEndTurnSave" && !effect.lockedIn,
+    (
+      effect,
+    ): effect is BattleActiveEffect & ConditionCountedEndTurnSaveEffect =>
+      isConditionActiveEffectEndingBy(effect, "countedEndTurnSave") &&
+      !effect.end.lockedIn,
   );
 }
 
-function spellConditionEndTurnSavingThrowOutcomeHole(
+function conditionEndTurnSavingThrowOutcomeHole(
   targetId: CombatantId,
-  effect: SpellConditionEndTurnSaveEffect,
+  effect: ConditionEndTurnSaveEffect,
   state?: BattleState,
-): BattleSpellConditionEndTurnSavingThrowOutcomeHole {
+): BattleConditionEndTurnSavingThrowOutcomeHole {
   const key = [
-    "battle:spell-condition-end-turn-save",
+    "battle:condition-end-turn-save",
     targetId,
     effect.sourceCombatantId,
     effect.sourceProcedureRef,
@@ -2154,23 +2133,23 @@ function spellConditionEndTurnSavingThrowOutcomeHole(
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
     label: `${effect.condition} end-turn save`,
-    spellConditionEndTurnSave: {
+    conditionEndTurnSave: {
       targetId,
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
       condition: effect.condition,
-      save: effect.save,
+      save: effect.end.save,
     },
-    ability: effect.save.ability,
-    dc: effect.save.dc,
+    ability: effect.end.save.ability,
+    dc: effect.end.save.dc,
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
       {
-        ability: effect.save.ability,
+        ability: effect.end.save.ability,
         avoidsCondition: effect.condition,
         procedureSources: {
-          rollModes: spellConditionEndTurnSaveHeightenedRollModeProjection(
+          rollModes: conditionEndTurnSaveHeightenedRollModeProjection(
             effect,
             targetId,
           ),
@@ -2183,32 +2162,32 @@ function spellConditionEndTurnSavingThrowOutcomeHole(
   };
 }
 
-function spellConditionEndTurnSaveHeightenedRollModeProjection(
-  effect: SpellConditionEndTurnSaveEffect,
+function conditionEndTurnSaveHeightenedRollModeProjection(
+  effect: ConditionEndTurnSaveEffect,
   targetId: CombatantId,
 ): readonly BattleSavingThrowRollModeProjection[] {
-  return effect.heightenedSpellTargetDisadvantage === null
+  return effect.end.heightenedSpellTargetDisadvantage === null
     ? []
     : [{ targetId, rollMode: "disadvantage" }];
 }
 
-function spellConditionEndTurnSavingThrowOutcomeFor(
+function conditionEndTurnSavingThrowOutcomeFor(
   fills: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[],
-  hole: BattleSpellConditionEndTurnSavingThrowOutcomeHole,
+  hole: BattleConditionEndTurnSavingThrowOutcomeHole,
 ): Extract<BattleFill, { readonly kind: "savingThrowOutcome" }> | undefined {
   return savingThrowOutcomeFillThatStandsFor(fills, hole);
 }
 
-function spellConditionCountedEndTurnSavingThrowOutcomeHole(
+function conditionCountedEndTurnSavingThrowOutcomeHole(
   targetId: CombatantId,
-  effect: SpellConditionCountedEndTurnSaveEffect,
+  effect: ConditionCountedEndTurnSaveEffect,
   state?: BattleState,
-): BattleSpellConditionCountedEndTurnSavingThrowOutcomeHole {
+): BattleConditionCountedEndTurnSavingThrowOutcomeHole {
   const key = [
-    "battle:spell-condition-counted-end-turn-save",
+    "battle:condition-counted-end-turn-save",
     targetId,
     effect.sourceCombatantId,
     effect.sourceProcedureRef,
@@ -2221,92 +2200,34 @@ function spellConditionCountedEndTurnSavingThrowOutcomeHole(
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
     label: `${effect.condition} counted end-turn save`,
-    spellConditionCountedEndTurnSave: {
+    conditionCountedEndTurnSave: {
       targetId,
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
       condition: effect.condition,
-      save: effect.save,
-      successes: effect.successes,
-      failures: effect.failures,
-      successThreshold: effect.successThreshold,
-      failureThreshold: effect.failureThreshold,
+      save: effect.end.save,
+      successes: effect.end.successes,
+      failures: effect.end.failures,
+      successThreshold: effect.end.successThreshold,
+      failureThreshold: effect.end.failureThreshold,
     },
-    ability: effect.save.ability,
-    dc: effect.save.dc,
+    ability: effect.end.save.ability,
+    dc: effect.end.save.dc,
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
-      { ability: effect.save.ability, avoidsCondition: effect.condition },
+      { ability: effect.end.save.ability, avoidsCondition: effect.condition },
       [targetId],
     ),
   };
 }
 
-function spellConditionCountedEndTurnSavingThrowOutcomeFor(
+function conditionCountedEndTurnSavingThrowOutcomeFor(
   fills: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[],
-  hole: BattleSpellConditionCountedEndTurnSavingThrowOutcomeHole,
-): Extract<BattleFill, { readonly kind: "savingThrowOutcome" }> | undefined {
-  return savingThrowOutcomeFillThatStandsFor(fills, hole);
-}
-
-function unitFeatureConditionEndTurnSaveEffects(
-  combatant: BattleCreatureState | undefined,
-): readonly UnitFeatureConditionEndTurnSaveEffect[] {
-  return activeEffectsMatching(
-    combatant,
-    (effect): effect is UnitFeatureConditionEndTurnSaveEffect =>
-      effect.kind === "unitFeatureConditionEndTurnSave",
-  );
-}
-
-function unitFeatureConditionEndTurnSavingThrowOutcomeHole(
-  targetId: CombatantId,
-  effect: UnitFeatureConditionEndTurnSaveEffect,
-  state?: BattleState,
-): BattleUnitFeatureConditionEndTurnSavingThrowOutcomeHole {
-  const key =
-    UNIT_FEATURE_CONDITION_END_TURN_SAVE_HOLE_KEY_PREFIX +
-    [
-      targetId,
-      effect.sourceCombatantId,
-      effect.sourceProcedureRef,
-      effect.condition,
-    ]
-      .map(String)
-      .join(":");
-  return {
-    kind: "savingThrowOutcome",
-    holeId: holeId(key),
-    holeInstanceKey: holeInstanceKey(key),
-    label: `${effect.condition} end-turn save`,
-    unitFeatureConditionEndTurnSave: {
-      targetId,
-      sourceProcedureRef: effect.sourceProcedureRef,
-      sourceCombatantId: effect.sourceCombatantId,
-      condition: effect.condition,
-      save: effect.save,
-    },
-    ability: effect.save.ability,
-    dc: effect.save.dc,
-    areaChoices: [],
-    ...savingThrowTargetModifiersWhenStateKnown(
-      state,
-      { ability: effect.save.ability, avoidsCondition: effect.condition },
-      [targetId],
-    ),
-  };
-}
-
-function unitFeatureConditionEndTurnSavingThrowOutcomeFor(
-  fills: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[],
-  hole: BattleUnitFeatureConditionEndTurnSavingThrowOutcomeHole,
+  hole: BattleConditionCountedEndTurnSavingThrowOutcomeHole,
 ): Extract<BattleFill, { readonly kind: "savingThrowOutcome" }> | undefined {
   return savingThrowOutcomeFillThatStandsFor(fills, hole);
 }
@@ -2437,7 +2358,7 @@ function validateSingleTargetSavingThrowOutcome(
   /* v8 ignore stop -- @preserve */
 }
 
-function validateSpellConditionEndTurnSavingThrowOutcome(
+function validateConditionEndTurnSavingThrowOutcome(
   value: BattleSavingThrowOutcomeValue,
   targetId: CombatantId,
 ): string | null {
@@ -2594,7 +2515,7 @@ function applySaveGatedConditionWithRepeatRepeatSaveFills(
   }, combatants);
 }
 
-function applySpellConditionEndTurnSaveFills(
+function applyConditionEndTurnSaveFills(
   combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
   actorId: CombatantId,
   saves: readonly Extract<
@@ -2603,25 +2524,21 @@ function applySpellConditionEndTurnSaveFills(
   >[],
 ): ReadonlyMap<CombatantId, BattleCreatureState> {
   const actor = combatants.get(actorId);
-  const effects = spellConditionEndTurnSaveEffects(actor);
+  const effects = conditionEndTurnSaveEffects(actor);
   if (actor === undefined || effects.length === 0) {
     return combatants;
   }
   return effects.reduce((nextCombatants, effect) => {
-    const hole = spellConditionEndTurnSavingThrowOutcomeHole(actorId, effect);
-    const save = spellConditionEndTurnSavingThrowOutcomeFor(saves, hole);
+    const hole = conditionEndTurnSavingThrowOutcomeHole(actorId, effect);
+    const save = conditionEndTurnSavingThrowOutcomeFor(saves, hole);
     if (save?.value.outcomes[0]?.succeeded !== true) {
       return nextCombatants;
     }
-    return removeSpellConditionEffectFromCombatants(
-      nextCombatants,
-      actorId,
-      effect,
-    );
+    return removeConditionEffectFromCombatants(nextCombatants, actorId, effect);
   }, combatants);
 }
 
-function applySpellConditionCountedEndTurnSaveFills(
+function applyConditionCountedEndTurnSaveFills(
   combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
   actorId: CombatantId,
   saves: readonly Extract<
@@ -2630,74 +2547,37 @@ function applySpellConditionCountedEndTurnSaveFills(
   >[],
 ): ReadonlyMap<CombatantId, BattleCreatureState> {
   const actor = combatants.get(actorId);
-  const effects = spellConditionCountedEndTurnSaveEffects(actor);
+  const effects = conditionCountedEndTurnSaveEffects(actor);
   if (actor === undefined || effects.length === 0) {
     return combatants;
   }
   return effects.reduce((nextCombatants, effect) => {
-    const hole = spellConditionCountedEndTurnSavingThrowOutcomeHole(
-      actorId,
-      effect,
-    );
-    const save = spellConditionCountedEndTurnSavingThrowOutcomeFor(saves, hole);
+    const hole = conditionCountedEndTurnSavingThrowOutcomeHole(actorId, effect);
+    const save = conditionCountedEndTurnSavingThrowOutcomeFor(saves, hole);
     const succeeded = save?.value.outcomes[0]?.succeeded;
     if (succeeded === undefined) {
       return nextCombatants;
     }
     if (succeeded) {
-      const successes = effect.successes + 1;
-      return successes >= effect.successThreshold
-        ? removeSpellConditionEffectFromCombatants(
-            nextCombatants,
-            actorId,
-            effect,
-          )
-        : updateSpellConditionCountedEndTurnSaveEffect(
+      const successes = effect.end.successes + 1;
+      return successes >= effect.end.successThreshold
+        ? removeConditionEffectFromCombatants(nextCombatants, actorId, effect)
+        : updateConditionCountedEndTurnSaveEffect(
             nextCombatants,
             actorId,
             effect,
             { successes },
           );
     }
-    const failures = effect.failures + 1;
-    return updateSpellConditionCountedEndTurnSaveEffect(
+    const failures = effect.end.failures + 1;
+    return updateConditionCountedEndTurnSaveEffect(
       nextCombatants,
       actorId,
       effect,
       {
         failures,
-        lockedIn: failures >= effect.failureThreshold,
+        lockedIn: failures >= effect.end.failureThreshold,
       },
-    );
-  }, combatants);
-}
-
-function applyUnitFeatureConditionEndTurnSaveFills(
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
-  actorId: CombatantId,
-  saves: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[],
-): ReadonlyMap<CombatantId, BattleCreatureState> {
-  const actor = combatants.get(actorId);
-  const effects = unitFeatureConditionEndTurnSaveEffects(actor);
-  if (actor === undefined || effects.length === 0) {
-    return combatants;
-  }
-  return effects.reduce((nextCombatants, effect) => {
-    const hole = unitFeatureConditionEndTurnSavingThrowOutcomeHole(
-      actorId,
-      effect,
-    );
-    const save = unitFeatureConditionEndTurnSavingThrowOutcomeFor(saves, hole);
-    if (save?.value.outcomes[0]?.succeeded !== true) {
-      return nextCombatants;
-    }
-    return removeUnitFeatureConditionEndTurnSaveEffectFromCombatants(
-      nextCombatants,
-      actorId,
-      effect,
     );
   }, combatants);
 }
@@ -2803,12 +2683,12 @@ function removeAbilityD20TestRollModeEffectFromCombatants(
   );
 }
 
-function removeSpellConditionEffectFromCombatants(
+function removeConditionEffectFromCombatants(
   combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
   targetId: CombatantId,
   expiringEffect:
-    | SpellConditionEndTurnSaveEffect
-    | SpellConditionCountedEndTurnSaveEffect,
+    | ConditionEndTurnSaveEffect
+    | ConditionCountedEndTurnSaveEffect,
 ): ReadonlyMap<CombatantId, BattleCreatureState> {
   return afterActiveEffectOccurrenceUpdate(
     updateCombatantWithActiveEffectOccurrence(
@@ -2830,13 +2710,13 @@ function removeSpellConditionEffectFromCombatants(
   );
 }
 
-function updateSpellConditionCountedEndTurnSaveEffect(
+function updateConditionCountedEndTurnSaveEffect(
   combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
   targetId: CombatantId,
-  effect: SpellConditionCountedEndTurnSaveEffect,
+  effect: ConditionCountedEndTurnSaveEffect,
   patch: Partial<
     Pick<
-      SpellConditionCountedEndTurnSaveEffect,
+      ConditionCountedEndTurnSaveEffect["end"],
       "successes" | "failures" | "lockedIn"
     >
   >,
@@ -2849,28 +2729,10 @@ function updateSpellConditionCountedEndTurnSaveEffect(
       ...target,
       activeEffects: target.activeEffects.map((candidate) =>
         candidate.effectRef === effect.effectRef
-          ? { ...effect, ...patch }
+          ? { ...effect, end: { ...effect.end, ...patch } }
           : candidate,
       ),
     }),
-  ).combatants;
-}
-
-function removeUnitFeatureConditionEndTurnSaveEffectFromCombatants(
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
-  targetId: CombatantId,
-  expiringEffect: UnitFeatureConditionEndTurnSaveEffect,
-): ReadonlyMap<CombatantId, BattleCreatureState> {
-  return updateCombatantWithActiveEffectOccurrence(
-    combatants,
-    targetId,
-    expiringEffect,
-    (target) => {
-      const activeEffects = target.activeEffects.filter(
-        (effect) => effect.effectRef !== expiringEffect.effectRef,
-      );
-      return battleCreatureWithActiveEffects(target, activeEffects);
-    },
   ).combatants;
 }
 
@@ -3109,7 +2971,7 @@ type StartTurnDamageEffectResolution =
       readonly tag: "damageOnly";
       readonly effect: Extract<
         SpellTurnStartDamageEffect,
-        { readonly kind: "spellCondition" }
+        { readonly kind: "condition" }
       >;
     }
   | {
@@ -3856,7 +3718,7 @@ function resolveOrderedStartTurnOccurrenceHandle(input: {
         occurrence,
       }),
     ),
-    Match.when({ kind: "spellConditionTurnStartDamage" }, (handle) =>
+    Match.when({ kind: "conditionTurnStartDamage" }, (handle) =>
       resolveOrderedSpellTurnStartDamageOccurrence({
         ...input,
         handle,
@@ -4216,9 +4078,7 @@ function resolveOrderedSpellTurnStartDamageOccurrence(input: {
   readonly handle: Extract<
     StartTurnOccurrenceHandle,
     {
-      readonly kind:
-        | "spellConditionTurnStartDamage"
-        | "spellTurnStartDamageAndSave";
+      readonly kind: "conditionTurnStartDamage" | "spellTurnStartDamageAndSave";
     }
   >;
 }): OrderedStartTurnOccurrenceSequenceResult {
@@ -5314,39 +5174,28 @@ function resolveEndTurnCommandForParent(
     saveGatedConditionWithRepeatRepeatSaveRequests.map(
       (request) => request.hole,
     );
-  const spellConditionEndTurnSaveRequests = spellConditionEndTurnSaveEffects(
-    actor,
-  ).map((effect) => ({
-    effect,
-    hole: spellConditionEndTurnSavingThrowOutcomeHole(
-      actorId,
+  const conditionEndTurnSaveRequests = conditionEndTurnSaveEffects(actor).map(
+    (effect) => ({
       effect,
-      input.state,
-    ),
-  }));
-  const spellConditionEndTurnSaveHoles = spellConditionEndTurnSaveRequests.map(
+      hole: conditionEndTurnSavingThrowOutcomeHole(
+        actorId,
+        effect,
+        input.state,
+      ),
+    }),
+  );
+  const conditionEndTurnSaveHoles = conditionEndTurnSaveRequests.map(
     (request) => request.hole,
   );
-  const spellConditionCountedEndTurnSaveRequests =
-    spellConditionCountedEndTurnSaveEffects(actor).map((effect) => ({
+  const conditionCountedEndTurnSaveRequests =
+    conditionCountedEndTurnSaveEffects(actor).map((effect) => ({
       effect,
-      hole: spellConditionCountedEndTurnSavingThrowOutcomeHole(
+      hole: conditionCountedEndTurnSavingThrowOutcomeHole(
         actorId,
         effect,
         input.state,
       ),
     }));
-  const unitFeatureConditionEndTurnSaveRequests =
-    unitFeatureConditionEndTurnSaveEffects(actor).map((effect) => ({
-      effect,
-      hole: unitFeatureConditionEndTurnSavingThrowOutcomeHole(
-        actorId,
-        effect,
-        input.state,
-      ),
-    }));
-  const unitFeatureConditionEndTurnSaveHoles =
-    unitFeatureConditionEndTurnSaveRequests.map((request) => request.hole);
   const saveGatedTurnConstraintBundleEndTurnSaveRequests =
     saveGatedTurnConstraintBundleEffects(input.state, actor).map((effect) => ({
       effect,
@@ -5391,8 +5240,7 @@ function resolveEndTurnCommandForParent(
   const initialHoles = [
     ...hitPointBudgetConditionRepeatSaveHoles,
     ...saveGatedConditionWithRepeatRepeatSaveHoles,
-    ...spellConditionEndTurnSaveHoles,
-    ...unitFeatureConditionEndTurnSaveHoles,
+    ...conditionEndTurnSaveHoles,
     ...saveGatedTurnConstraintBundleEndTurnSaveHoles,
     ...abilityD20TestEndTurnSaveHoles,
     ...endTurnDamageHoles,
@@ -5489,35 +5337,24 @@ function resolveEndTurnCommandForParent(
     saveGatedConditionWithRepeatRepeatSaveCollection.resolved.map(
       ({ fill }) => fill,
     );
-  const spellConditionEndTurnSaveCollection = collectTurnBoundaryHoleFills(
-    spellConditionEndTurnSaveRequests,
+  const conditionEndTurnSaveCollection = collectTurnBoundaryHoleFills(
+    conditionEndTurnSaveRequests,
     (hole) =>
-      spellConditionEndTurnSavingThrowOutcomeFor(savingThrowOutcomeFills, hole),
+      conditionEndTurnSavingThrowOutcomeFor(savingThrowOutcomeFills, hole),
   );
-  const spellConditionEndTurnSaves =
-    spellConditionEndTurnSaveCollection.resolved.map(({ fill }) => fill);
-  const spellConditionCountedEndTurnSaveCollection =
-    collectTurnBoundaryHoleFills(
-      spellConditionCountedEndTurnSaveRequests,
-      (hole) =>
-        spellConditionCountedEndTurnSavingThrowOutcomeFor(
-          savingThrowOutcomeFills,
-          hole,
-        ),
-    );
-  const spellConditionCountedEndTurnSaves =
-    spellConditionCountedEndTurnSaveCollection.resolved.map(({ fill }) => fill);
-  const unitFeatureConditionEndTurnSaveCollection =
-    collectTurnBoundaryHoleFills(
-      unitFeatureConditionEndTurnSaveRequests,
-      (hole) =>
-        unitFeatureConditionEndTurnSavingThrowOutcomeFor(
-          savingThrowOutcomeFills,
-          hole,
-        ),
-    );
-  const unitFeatureConditionEndTurnSaves =
-    unitFeatureConditionEndTurnSaveCollection.resolved.map(({ fill }) => fill);
+  const conditionEndTurnSaves = conditionEndTurnSaveCollection.resolved.map(
+    ({ fill }) => fill,
+  );
+  const conditionCountedEndTurnSaveCollection = collectTurnBoundaryHoleFills(
+    conditionCountedEndTurnSaveRequests,
+    (hole) =>
+      conditionCountedEndTurnSavingThrowOutcomeFor(
+        savingThrowOutcomeFills,
+        hole,
+      ),
+  );
+  const conditionCountedEndTurnSaves =
+    conditionCountedEndTurnSaveCollection.resolved.map(({ fill }) => fill);
   const saveGatedTurnConstraintBundleEndTurnSaveCollection =
     collectTurnBoundaryHoleFills(
       saveGatedTurnConstraintBundleEndTurnSaveRequests,
@@ -5546,11 +5383,8 @@ function resolveEndTurnCommandForParent(
       hitPointBudgetConditionRepeatSaveCollection.missingHoles,
     saveGatedConditionWithRepeatRepeat:
       saveGatedConditionWithRepeatRepeatSaveCollection.missingHoles,
-    spellCondition: spellConditionEndTurnSaveCollection.missingHoles,
-    countedSpellCondition:
-      spellConditionCountedEndTurnSaveCollection.missingHoles,
-    unitFeatureCondition:
-      unitFeatureConditionEndTurnSaveCollection.missingHoles,
+    condition: conditionEndTurnSaveCollection.missingHoles,
+    countedCondition: conditionCountedEndTurnSaveCollection.missingHoles,
     saveGatedTurnConstraintBundle:
       saveGatedTurnConstraintBundleEndTurnSaveCollection.missingHoles,
     abilityD20TestRollMode: abilityD20TestEndTurnSaveCollection.missingHoles,
@@ -5562,9 +5396,8 @@ function resolveEndTurnCommandForParent(
     sourceTurn: outgoingFrontierSource,
     missingSaveHoles: missingEndTurnSaveHoles,
     repeatSaves: [
-      ...spellConditionEndTurnSaveCollection.resolved,
-      ...spellConditionCountedEndTurnSaveCollection.resolved,
-      ...unitFeatureConditionEndTurnSaveCollection.resolved,
+      ...conditionEndTurnSaveCollection.resolved,
+      ...conditionCountedEndTurnSaveCollection.resolved,
     ].map(({ request, fill }) => ({
       holeId: request.hole.holeId,
       save: fill,
@@ -5712,11 +5545,8 @@ function resolveEndTurnCommandForParent(
     [
       ...hitPointBudgetConditionRepeatSaveHoles,
       ...saveGatedConditionWithRepeatRepeatSaveHoles,
-      ...spellConditionEndTurnSaveHoles,
-      ...spellConditionCountedEndTurnSaveRequests.map(
-        (request) => request.hole,
-      ),
-      ...unitFeatureConditionEndTurnSaveHoles,
+      ...conditionEndTurnSaveHoles,
+      ...conditionCountedEndTurnSaveRequests.map((request) => request.hole),
       ...saveGatedTurnConstraintBundleEndTurnSaveHoles,
       ...abilityD20TestEndTurnSaveHoles,
       ...endTurnSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -5729,9 +5559,8 @@ function resolveEndTurnCommandForParent(
     ).length !==
     hitPointBudgetConditionRepeatSaves.length +
       saveGatedConditionWithRepeatRepeatSaves.length +
-      spellConditionEndTurnSaves.length +
-      spellConditionCountedEndTurnSaves.length +
-      unitFeatureConditionEndTurnSaves.length +
+      conditionEndTurnSaves.length +
+      conditionCountedEndTurnSaves.length +
       saveGatedTurnConstraintBundleEndTurnSaves.length +
       abilityD20TestEndTurnSaves.length +
       endTurnSaveGatedConditionWithRepeatDamageRepeatSaves.length
@@ -5781,8 +5610,8 @@ function resolveEndTurnCommandForParent(
     }
     /* v8 ignore stop -- @preserve */
   }
-  for (const { fill } of spellConditionEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+  for (const { fill } of conditionEndTurnSaveCollection.resolved) {
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
@@ -5792,19 +5621,8 @@ function resolveEndTurnCommandForParent(
     }
     /* v8 ignore stop -- @preserve */
   }
-  for (const { fill } of spellConditionCountedEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
-      fill.value,
-      actorId,
-    );
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (validation !== null) {
-      return invalidResult(input.state, "invalidFill", validation);
-    }
-    /* v8 ignore stop -- @preserve */
-  }
-  for (const { fill } of unitFeatureConditionEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+  for (const { fill } of conditionCountedEndTurnSaveCollection.resolved) {
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
@@ -5815,7 +5633,7 @@ function resolveEndTurnCommandForParent(
     /* v8 ignore stop -- @preserve */
   }
   for (const { fill } of abilityD20TestEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
@@ -5963,9 +5781,8 @@ function resolveEndTurnCommandForParent(
     state: input.state,
     hitPointBudgetConditionRepeatSaves,
     saveGatedConditionWithRepeatRepeatSaves,
-    spellConditionEndTurnSaves,
-    spellConditionCountedEndTurnSaves,
-    unitFeatureConditionEndTurnSaves,
+    conditionEndTurnSaves,
+    conditionCountedEndTurnSaves,
     saveGatedTurnConstraintBundleEndTurnSaves,
     abilityD20TestRollModeEndTurnSaves: abilityD20TestEndTurnSaves,
     spellTurnEndDamageRolls: endTurnDamageRolls,
