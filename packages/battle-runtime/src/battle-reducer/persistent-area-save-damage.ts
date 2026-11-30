@@ -1797,7 +1797,7 @@ function persistentAreaSavingThrowHoleFacts(
   | "dc"
   | "areaChoices"
   | "targetRollModes"
-  | "targetFlatBonuses"
+  | "targetBonuses"
   | "targetAutomaticFailures"
 > {
   return {
