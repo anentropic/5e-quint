@@ -76,6 +76,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.bardic-inspiration-failed-d20-test",
@@ -488,6 +492,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.bardic-inspiration-failed-d20-test",
@@ -1636,6 +1644,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.bardic-inspiration-failed-d20-test",
@@ -1871,6 +1883,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.d20-test-feature-die",
@@ -2449,6 +2465,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.bardic-inspiration-failed-d20-test",
@@ -3213,6 +3233,10 @@
             {
               "kind": "contract-test",
               "ownerPath": "packages/character-battle-runtime/src/warlock-dark-ones-own-luck-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "contract-test",
+              "ownerPath": "packages/battle-runtime/src/ability-check-cutting-words.test.ts"
             }
           ],
           "profileId": "unit-feature.d20-test-feature-die",

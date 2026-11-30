@@ -635,6 +635,10 @@ function openPreparedInterruptWindowWithChoices(
       ...triggerFrame,
       ...frameCommon,
     })),
+    Match.when({ trigger: "abilityCheckSucceeded" }, (triggerFrame) => ({
+      ...triggerFrame,
+      ...frameCommon,
+    })),
     Match.exhaustive,
   );
   const nextState = openBattleInterruptWindow({

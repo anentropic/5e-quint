@@ -12,6 +12,7 @@
 import type {
   AdmittedBattleResolutionInput,
   BattleFill,
+  BattleInterruptRouteOptions,
   BattleResolutionResult,
   BattleState,
 } from "../battle-state-execution.ts";
@@ -27,6 +28,8 @@ export type RollRerollPrefixResolver = (
 export type RollRerollFillCheckInput = {
   readonly resolutionInput: AdmittedBattleResolutionInput;
   readonly resolvePrefix: RollRerollPrefixResolver;
+  /** How the subject's owners meet the windows it already handled. */
+  readonly interruptRouteOptions: BattleInterruptRouteOptions;
   /** The input state after what the earlier fills' decisions spend. */
   readonly state: BattleState;
   readonly fillIndex: number;
@@ -41,12 +44,15 @@ export type RollRerollFillCheck =
 /**
  * Checks the after-roll decisions on every roll in the fills, in fill
  * order. Settles with a hole asked again while a roller has a source to
- * decide on, or with an invalid result; otherwise admits the fills and gives
- * the state after what their decisions spend.
+ * decide on, with an ability check's success Reaction window, or with an
+ * invalid result; otherwise admits the fills and gives the state after what
+ * their decisions spend.
  */
 export function resolveRollRerollFills(input: {
   readonly resolutionInput: AdmittedBattleResolutionInput;
   readonly resolvePrefix: RollRerollPrefixResolver;
+  /** How the subject's owners meet the windows it already handled. */
+  readonly interruptRouteOptions: BattleInterruptRouteOptions;
 }): RollRerollFillCheck {
   let state = input.resolutionInput.state;
   for (const [fillIndex, fill] of input.resolutionInput.fills.entries()) {

@@ -881,6 +881,15 @@ const ThrownWeaponLandingFactSchema = Schema.Struct({
   positionId: BattleTablePositionId,
 });
 
+/** The table's report that a reactor is within its Reaction's range of a roller. */
+const BattleReactionReductionRangeFactSchema = Schema.Struct({
+  kind: Schema.Literal("reactionRollOrDamageReductionTargetWithinRange"),
+  reactorId: CombatantId,
+  targetId: CombatantId,
+  sourceProcedureRef: BattleProcedureExecutionRef,
+  rangeFeet: MovementFeet,
+});
+
 const BattleTargetSpatialFactSchema = Schema.Union([
   BattleAttackObjectTargetSpatialFactSchema,
   Schema.Struct({
@@ -1187,13 +1196,7 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     targetId: CombatantId,
     sourceProcedureRef: BattleProcedureExecutionRef,
   }),
-  Schema.Struct({
-    kind: Schema.Literal("reactionRollOrDamageReductionTargetWithinRange"),
-    reactorId: CombatantId,
-    targetId: CombatantId,
-    sourceProcedureRef: BattleProcedureExecutionRef,
-    rangeFeet: MovementFeet,
-  }),
+  BattleReactionReductionRangeFactSchema,
   Schema.Struct({
     kind: Schema.Literal("retaliationDamagerWithinFiveFeet"),
     damagedId: CombatantId,
@@ -1996,10 +1999,33 @@ const SavingThrowAfterRollHoleOptionsFields = mergeBattleHoleFieldPairs(
   CheckOrSaveAddedDieHoleOptionsFields,
 );
 
-/** What an ability check hole can offer after the roll: rerolls, then added dice. */
+/** The reactors whose range a successful ability check asks the table for. */
+const AbilityCheckSuccessHoleOptionsFields = (() => {
+  const requests = Schema.optionalKey(
+    Schema.NonEmptyArray(
+      Schema.Struct({
+        reactorId: CombatantId,
+        sourceProcedureRef: BattleProcedureExecutionRef,
+        rangeFeet: MovementFeet,
+      }),
+    ),
+  );
+  return {
+    labeled: { reactionReductionRangeFactRequests: requests },
+    mechanical: { reactionReductionRangeFactRequests: requests },
+  };
+})();
+
+/**
+ * What an ability check hole can offer after the roll: rerolls, then added
+ * dice, then the range a Reaction that lowers a success needs.
+ */
 const AbilityCheckAfterRollHoleOptionsFields = mergeBattleHoleFieldPairs(
-  D20TestRerollHoleOptionsFields,
-  CheckOrSaveAddedDieHoleOptionsFields,
+  mergeBattleHoleFieldPairs(
+    D20TestRerollHoleOptionsFields,
+    CheckOrSaveAddedDieHoleOptionsFields,
+  ),
+  AbilityCheckSuccessHoleOptionsFields,
 );
 
 /** A labeled saving throw hole member with what it can offer after the roll. */
@@ -5678,6 +5704,9 @@ type BattleFillEncoded =
         readonly actorId: string;
         readonly targetId: string;
       }[];
+      readonly reactionReductionRangeFacts?: readonly Schema.Codec.Encoded<
+        typeof BattleReactionReductionRangeFactSchema
+      >[];
     }
   | {
       readonly kind: "grappleOutcome";
@@ -6794,6 +6823,9 @@ export const BattleFillSchema: Schema.Codec<
             targetId: CombatantId,
           }),
         ),
+      ),
+      reactionReductionRangeFacts: Schema.optionalKey(
+        Schema.Array(BattleReactionReductionRangeFactSchema),
       ),
     }),
     Schema.Struct({
@@ -11543,7 +11575,10 @@ function serializedInterruptChoiceMatchesTrigger(
         ),
       reactionModifier: ({ modifier }) =>
         Match.value(modifier.kind).pipe(
-          Match.when("abilityCheckReduction", () => false),
+          Match.when(
+            "abilityCheckReduction",
+            () => trigger === "abilityCheckSucceeded",
+          ),
           Match.when("attackDamageReduction", () => trigger === "attackHit"),
           Match.when("attackRollReduction", () => trigger === "attackHit"),
           Match.when("damageRollReduction", () => trigger === "attackDamage"),

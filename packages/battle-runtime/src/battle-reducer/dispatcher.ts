@@ -483,6 +483,7 @@ function resolveBattleSubjectThroughRerollFills(
     resolutionInput: input,
     resolvePrefix: (prefixInput) =>
       resolveBattleSubjectAfterD20TestRerolls(prefixInput, options),
+    interruptRouteOptions: options.interruptRouteOptions,
   });
   if (rollRerolls.tag === "settled") {
     return rollRerolls.result;

@@ -948,6 +948,7 @@ function resolveSubjectMechanicalContinuation(input: {
   const rollRerolls = resolveRollRerollFills({
     resolutionInput: input.input,
     resolvePrefix: resolveAfterMovement,
+    interruptRouteOptions: input.routeOptions,
   });
   const result =
     rollRerolls.tag === "settled"
