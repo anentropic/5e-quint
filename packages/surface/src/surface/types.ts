@@ -1128,6 +1128,9 @@ export type RestSpellSlotRecoveryMechanics = Schema.Schema.Type<
 export type FailedAbilityCheckResourceBoostMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.FailedAbilityCheckResourceBoostMechanicsSchema
 >;
+export type D20TestFeatureDieMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.D20TestFeatureDieMechanicsSchema
+>;
 export type SpellSlotHealingModifierMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.SpellSlotHealingModifierMechanicsSchema
 >;
@@ -1157,6 +1160,9 @@ export type BrutalStrikeMechanics = Schema.Schema.Type<
 >;
 export type IndomitableMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.IndomitableMechanicsSchema
+>;
+export type FailedSavingThrowRerollReactionMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.FailedSavingThrowRerollReactionMechanicsSchema
 >;
 export type TacticalMasterMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.TacticalMasterMechanicsSchema

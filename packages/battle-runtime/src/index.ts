@@ -795,11 +795,18 @@ export {
 } from "./battle-state-execution.ts";
 
 export {
+  FAILED_SAVE_REACTION_REROLL_EFFECT_KIND,
+  type BattleFailedSaveReactionReroll,
+  type BattleFailedSaveReactionRerollChoice,
+  type BattleFailedSaveReactionRerollOption,
+} from "./battle-state-execution.ts";
+
+export {
   BARDIC_INSPIRATION_DIE_EFFECT_KIND,
-  FAILED_ABILITY_CHECK_RESOURCE_BOOST_EFFECT_KIND,
+  D20_TEST_FEATURE_DIE_EFFECT_KIND,
   type BattleAbilityCheckAddedDieDecision,
   type BattleBardicInspirationDieOption,
-  type BattleFailedAbilityCheckResourceBoostOption,
+  type BattleD20TestFeatureDieOption,
   type BattleRolledOutcomeAddedDieDecision,
 } from "./battle-state-execution.ts";
 
@@ -827,7 +834,7 @@ export {
   BARDIC_INSPIRATION_GRANT_SUPPORT_PROFILE,
   DRUID_WILD_COMPANION_SPELL_CAST_SUPPORT_PROFILE,
   DRUID_WILD_SHAPE_KNOWN_FORM_SUPPORT_PROFILE,
-  FAILED_ABILITY_CHECK_RESOURCE_BOOST_SUPPORT_PROFILE,
+  D20_TEST_FEATURE_DIE_SUPPORT_PROFILE,
   FAILED_SAVING_THROW_REROLL_SUPPORT_PROFILE,
   PASSIVE_ABILITY_CHECK_ROLL_MODE_SUPPORT_PROFILE,
   PASSIVE_ARMOR_CLASS_BONUS_SUPPORT_PROFILE,
@@ -856,7 +863,7 @@ export {
   battleDruidWildCompanionSpellCastSupportForUnit,
   battleDruidWildShapeKnownFormSupportForUnit,
   battleAttackRollMissToHitReplacementSupportForUnit,
-  battleFailedAbilityCheckResourceBoostSupportForUnit,
+  battleD20TestFeatureDieSupportForUnit,
   battleFailedSavingThrowRerollSupportForUnit,
   battlePassiveAbilityCheckRollModeSupportForUnit,
   battlePassiveArmorClassBonusSupportForUnit,
@@ -920,8 +927,8 @@ export {
   type BattleBonusActionStandardActionSupport,
   type BattleDruidWildShapeKnownFormSupport,
   type BattleDruidWildShapeKnownFormSupportProfile,
-  type BattleFailedAbilityCheckResourceBoostSupport,
-  type BattleFailedAbilityCheckResourceBoostSupportProfile,
+  type BattleD20TestFeatureDieSupport,
+  type BattleD20TestFeatureDieSupportProfile,
   type BattleInitiativeProficiencyAndSwapSupport,
   type BattleInitiativeProficiencyAndSwapSupportProfile,
   type BattlePassiveArmorClassBonusSupport,
@@ -954,7 +961,7 @@ export {
   type BattleWeaponMasteryToppleSupport,
   type BattleMartialArtsAttackProjectionSupport,
   type BattleZeroHitPointReplacementSupport,
-  type FailedAbilityCheckResourceBoostProfile,
+  type D20TestFeatureDieProfile,
   type InitiativeProficiencyAndSwapProfile,
   type PassiveArmorClassBonusProfile,
   type PassiveAbilityCheckRollModeProfile,

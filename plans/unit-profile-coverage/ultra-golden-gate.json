@@ -100,7 +100,7 @@
               "numerator": 48
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 5,
               "focused-mbt": 57,
               "runtime-test": 19
@@ -481,7 +481,7 @@
               "numerator": 51
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 8,
               "focused-mbt": 57,
               "runtime-test": 19
@@ -865,7 +865,7 @@
               "numerator": 77
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 14,
               "focused-mbt": 79,
               "runtime-test": 34
@@ -1112,7 +1112,7 @@
               "numerator": 78
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 15,
               "focused-mbt": 79,
               "runtime-test": 36
@@ -1360,7 +1360,7 @@
               "numerator": 84
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 17,
               "focused-mbt": 82,
               "runtime-test": 42
@@ -1566,8 +1566,8 @@
               "strictTargetOpenCount": 0
             },
             "selectedIdentityReadiness": {
-              "denominator": 210,
-              "numerator": 210,
+              "denominator": 211,
+              "numerator": 211,
               "percent": "100%"
             },
             "srdAuthoredProductReadiness": {
@@ -1581,8 +1581,8 @@
               "percent": "100%"
             },
             "strictTargetClosure": {
-              "denominator": 276,
-              "numerator": 276,
+              "denominator": 277,
+              "numerator": 277,
               "percent": "100%"
             }
           },
@@ -1614,7 +1614,7 @@
               "numerator": 85
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 18,
               "focused-mbt": 82,
               "runtime-test": 44
@@ -1821,13 +1821,13 @@
               "strictTargetOpenCount": 0
             },
             "selectedIdentityReadiness": {
-              "denominator": 217,
-              "numerator": 217,
+              "denominator": 219,
+              "numerator": 219,
               "percent": "100%"
             },
             "srdAuthoredProductReadiness": {
-              "denominator": 143,
-              "numerator": 143,
+              "denominator": 144,
+              "numerator": 144,
               "percent": "100%"
             },
             "strictFinalSupport": {
@@ -1836,8 +1836,8 @@
               "percent": "100%"
             },
             "strictTargetClosure": {
-              "denominator": 306,
-              "numerator": 306,
+              "denominator": 308,
+              "numerator": 308,
               "percent": "100%"
             }
           },
@@ -1869,7 +1869,7 @@
               "numerator": 86
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 19,
               "focused-mbt": 82,
               "runtime-test": 46
@@ -2077,13 +2077,13 @@
               "strictTargetOpenCount": 0
             },
             "selectedIdentityReadiness": {
-              "denominator": 218,
-              "numerator": 218,
+              "denominator": 220,
+              "numerator": 220,
               "percent": "100%"
             },
             "srdAuthoredProductReadiness": {
-              "denominator": 155,
-              "numerator": 155,
+              "denominator": 156,
+              "numerator": 156,
               "percent": "100%"
             },
             "strictFinalSupport": {
@@ -2092,8 +2092,8 @@
               "percent": "100%"
             },
             "strictTargetClosure": {
-              "denominator": 307,
-              "numerator": 307,
+              "denominator": 309,
+              "numerator": 309,
               "percent": "100%"
             }
           },
@@ -2125,7 +2125,7 @@
               "numerator": 86
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 19,
               "focused-mbt": 82,
               "runtime-test": 46
@@ -2333,13 +2333,13 @@
               "strictTargetOpenCount": 0
             },
             "selectedIdentityReadiness": {
-              "denominator": 264,
-              "numerator": 264,
+              "denominator": 266,
+              "numerator": 266,
               "percent": "100%"
             },
             "srdAuthoredProductReadiness": {
-              "denominator": 164,
-              "numerator": 164,
+              "denominator": 165,
+              "numerator": 165,
               "percent": "100%"
             },
             "strictFinalSupport": {
@@ -2348,8 +2348,8 @@
               "percent": "100%"
             },
             "strictTargetClosure": {
-              "denominator": 353,
-              "numerator": 353,
+              "denominator": 355,
+              "numerator": 355,
               "percent": "100%"
             }
           },
@@ -2381,7 +2381,7 @@
               "numerator": 86
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 19,
               "focused-mbt": 82,
               "runtime-test": 46
@@ -2577,13 +2577,13 @@
               "strictTargetOpenCount": 0
             },
             "selectedIdentityReadiness": {
-              "denominator": 276,
-              "numerator": 276,
+              "denominator": 278,
+              "numerator": 278,
               "percent": "100%"
             },
             "srdAuthoredProductReadiness": {
-              "denominator": 171,
-              "numerator": 171,
+              "denominator": 172,
+              "numerator": 172,
               "percent": "100%"
             },
             "strictFinalSupport": {
@@ -2592,8 +2592,8 @@
               "percent": "100%"
             },
             "strictTargetClosure": {
-              "denominator": 365,
-              "numerator": 365,
+              "denominator": 367,
+              "numerator": 367,
               "percent": "100%"
             }
           },
@@ -2625,7 +2625,7 @@
               "numerator": 86
             },
             "witnessKinds": {
-              "contract-test": 17,
+              "contract-test": 18,
               "deterministic-qnt-replay": 19,
               "focused-mbt": 82,
               "runtime-test": 46
@@ -2910,15 +2910,15 @@
       {
         "metrics": {
           "auditedEvidenceRows": {
-            "denominator": 174,
-            "numerator": 174
+            "denominator": 175,
+            "numerator": 175
           },
           "joinedEvidenceRows": {
-            "denominator": 174,
-            "numerator": 174
+            "denominator": 175,
+            "numerator": 175
           },
           "missingJoinRows": {
-            "denominator": 174,
+            "denominator": 175,
             "numerator": 0
           }
         },
@@ -2929,58 +2929,138 @@
       {
         "metrics": {
           "auditedEvidenceRows": {
-            "denominator": 179,
-            "numerator": 179
+            "denominator": 181,
+            "numerator": 181
           },
           "joinedEvidenceRows": {
-            "denominator": 179,
-            "numerator": 179
-          },
-          "missingJoinRows": {
-            "denominator": 179,
-            "numerator": 0
-          }
-        },
-        "rowCount": 0,
-        "rows": [],
-        "scopeId": "level-1-7"
-      },
-      {
-        "metrics": {
-          "auditedEvidenceRows": {
-            "denominator": 180,
-            "numerator": 180
-          },
-          "joinedEvidenceRows": {
-            "denominator": 180,
+            "denominator": 181,
             "numerator": 180
           },
           "missingJoinRows": {
-            "denominator": 180,
-            "numerator": 0
-          }
-        },
-        "rowCount": 0,
-        "rows": [],
-        "scopeId": "level-1-8"
-      },
-      {
-        "metrics": {
-          "auditedEvidenceRows": {
-            "denominator": 188,
-            "numerator": 188
-          },
-          "joinedEvidenceRows": {
-            "denominator": 188,
-            "numerator": 187
-          },
-          "missingJoinRows": {
-            "denominator": 188,
+            "denominator": 181,
             "numerator": 1
           }
         },
         "rowCount": 1,
         "rows": [
+          {
+            "collectionId": "srd-5.2.1",
+            "evidence": {
+              "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts",
+              "tag": "selected-identity-replay",
+              "taskId": "U580-COUNTERCHARM"
+            },
+            "kind": "class_feature",
+            "mcpScenarioJoin": {
+              "coveredFlowIds": [],
+              "missingFlowIds": [],
+              "requiredFlowIds": [],
+              "status": "not-applicable"
+            },
+            "parityWitnessJoin": {
+              "joinedRows": [],
+              "status": "missing-unit-profile-join",
+              "unitProfileJoinRowCount": 0,
+              "unitProfileWitnessOwners": []
+            },
+            "profileIds": [
+              "unit-feature.failed-save-reaction-reroll"
+            ],
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "unitId": "bard_countercharm"
+          }
+        ],
+        "scopeId": "level-1-7"
+      },
+      {
+        "metrics": {
+          "auditedEvidenceRows": {
+            "denominator": 182,
+            "numerator": 182
+          },
+          "joinedEvidenceRows": {
+            "denominator": 182,
+            "numerator": 181
+          },
+          "missingJoinRows": {
+            "denominator": 182,
+            "numerator": 1
+          }
+        },
+        "rowCount": 1,
+        "rows": [
+          {
+            "collectionId": "srd-5.2.1",
+            "evidence": {
+              "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts",
+              "tag": "selected-identity-replay",
+              "taskId": "U580-COUNTERCHARM"
+            },
+            "kind": "class_feature",
+            "mcpScenarioJoin": {
+              "coveredFlowIds": [],
+              "missingFlowIds": [],
+              "requiredFlowIds": [],
+              "status": "not-applicable"
+            },
+            "parityWitnessJoin": {
+              "joinedRows": [],
+              "status": "missing-unit-profile-join",
+              "unitProfileJoinRowCount": 0,
+              "unitProfileWitnessOwners": []
+            },
+            "profileIds": [
+              "unit-feature.failed-save-reaction-reroll"
+            ],
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "unitId": "bard_countercharm"
+          }
+        ],
+        "scopeId": "level-1-8"
+      },
+      {
+        "metrics": {
+          "auditedEvidenceRows": {
+            "denominator": 190,
+            "numerator": 190
+          },
+          "joinedEvidenceRows": {
+            "denominator": 190,
+            "numerator": 188
+          },
+          "missingJoinRows": {
+            "denominator": 190,
+            "numerator": 2
+          }
+        },
+        "rowCount": 2,
+        "rows": [
+          {
+            "collectionId": "srd-5.2.1",
+            "evidence": {
+              "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts",
+              "tag": "selected-identity-replay",
+              "taskId": "U580-COUNTERCHARM"
+            },
+            "kind": "class_feature",
+            "mcpScenarioJoin": {
+              "coveredFlowIds": [],
+              "missingFlowIds": [],
+              "requiredFlowIds": [],
+              "status": "not-applicable"
+            },
+            "parityWitnessJoin": {
+              "joinedRows": [],
+              "status": "missing-unit-profile-join",
+              "unitProfileJoinRowCount": 0,
+              "unitProfileWitnessOwners": []
+            },
+            "profileIds": [
+              "unit-feature.failed-save-reaction-reroll"
+            ],
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "unitId": "bard_countercharm"
+          },
           {
             "collectionId": "srd-5.2.1",
             "evidence": {
@@ -3013,20 +3093,46 @@
       {
         "metrics": {
           "auditedEvidenceRows": {
-            "denominator": 193,
-            "numerator": 193
+            "denominator": 195,
+            "numerator": 195
           },
           "joinedEvidenceRows": {
-            "denominator": 193,
-            "numerator": 192
+            "denominator": 195,
+            "numerator": 193
           },
           "missingJoinRows": {
-            "denominator": 193,
-            "numerator": 1
+            "denominator": 195,
+            "numerator": 2
           }
         },
-        "rowCount": 1,
+        "rowCount": 2,
         "rows": [
+          {
+            "collectionId": "srd-5.2.1",
+            "evidence": {
+              "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts",
+              "tag": "selected-identity-replay",
+              "taskId": "U580-COUNTERCHARM"
+            },
+            "kind": "class_feature",
+            "mcpScenarioJoin": {
+              "coveredFlowIds": [],
+              "missingFlowIds": [],
+              "requiredFlowIds": [],
+              "status": "not-applicable"
+            },
+            "parityWitnessJoin": {
+              "joinedRows": [],
+              "status": "missing-unit-profile-join",
+              "unitProfileJoinRowCount": 0,
+              "unitProfileWitnessOwners": []
+            },
+            "profileIds": [
+              "unit-feature.failed-save-reaction-reroll"
+            ],
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "unitId": "bard_countercharm"
+          },
           {
             "collectionId": "srd-5.2.1",
             "evidence": {

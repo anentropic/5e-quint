@@ -338,6 +338,20 @@ export function traceClassFeatureMechanics(
         });
         return [indomitableId];
       },
+      failed_saving_throw_reroll_reaction: (m) => {
+        const rerollReactionId = ids("failed-saving-throw-reroll-reaction");
+        nodes.push({
+          id: rerollReactionId,
+          category: "procedure",
+          atomKind: "failed_saving_throw_reroll_reaction",
+          label:
+            `failed_saving_throw_reroll_reaction\n${m.activationCost.kind}\n` +
+            `${m.trigger.kind} ${m.trigger.creatures} ${m.trigger.rangeFeet} ft\n` +
+            `against ${m.trigger.againstEffectApplyingAnyOf.join(" | ")}\n` +
+            `reroll ${m.reroll.rollMode}, must use new roll ${m.reroll.mustUseNewRoll}`,
+        });
+        return [rerollReactionId];
+      },
       weapon_mastery_property_replacement: (m) => {
         const tacticalId = ids("tactical-master");
         nodes.push({
@@ -612,6 +626,7 @@ type ResourceLinkedClassMechanics = Extract<
   {
     readonly family:
       | "failed_ability_check_resource_boost"
+      | "d20_test_feature_die"
       | "bonus_action_healing_movement_rider";
   }
 >;
@@ -621,6 +636,7 @@ function isResourceLinkedClassMechanics(
 ): mechanics is ResourceLinkedClassMechanics {
   return (
     mechanics.family === "failed_ability_check_resource_boost" ||
+    mechanics.family === "d20_test_feature_die" ||
     mechanics.family === "bonus_action_healing_movement_rider"
   );
 }
@@ -643,6 +659,26 @@ function traceResourceLinkedClassMechanics(
           `+${m.bonus.expr.dice}d${m.bonus.expr.dieSize}`,
       });
       return [tacticalId];
+    }),
+    Match.when({ family: "d20_test_feature_die" }, (m) => {
+      const featureDieId = ids("feature-die");
+      const spends = Match.value(m.spends).pipe(
+        Match.discriminatorsExhaustive("kind")({
+          linked_resource_use: ({ resourceUnitId }) => resourceUnitId,
+          own_use: () => "own use",
+        }),
+      );
+      nodes.push({
+        id: featureDieId,
+        category: "resource",
+        atomKind: "d20_test_feature_die",
+        label:
+          `d20_test_feature_die\n` +
+          `${m.trigger.tests.join(", ")}\n` +
+          `spend ${spends}\n` +
+          `+${m.bonus.expr.dice}d${m.bonus.expr.dieSize}`,
+      });
+      return [featureDieId];
     }),
     Match.when({ family: "bonus_action_healing_movement_rider" }, (m) => {
       const movementId = ids("healing-movement");

@@ -23,6 +23,8 @@ import {
   ONGOING_FEATURE_SPEED_GRANT_KINDS,
   ONGOING_FEATURE_WILD_SHAPE_RETENTIONS,
   PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS,
+  D20_TEST_FEATURE_DIE_TESTS,
+  D20_TEST_ADDED_DIE_OFFER_WINDOWS,
 } from "../unit-feature-execution-constants.ts";
 import {
   BattleProcedureExecutionRef,
@@ -575,6 +577,24 @@ export const RemarkableAthleteProcedureExecutionSchema = Schema.Struct({
   }),
 });
 
+export const FailedSavingThrowRerollReactionProcedureExecutionSchema =
+  Schema.Struct({
+    kind: Schema.Literal("failedSavingThrowRerollReaction"),
+    reaction: Schema.Struct({
+      trigger: Schema.Struct({
+        kind: Schema.Literal("selfOrCreatureWithinRangeFailsSavingThrow"),
+        rangeFeet: MovementFeet,
+        againstEffectApplyingAnyOf: Schema.NonEmptyArray(
+          Schema.Literals(CONDITIONS),
+        ),
+      }),
+      reroll: Schema.Struct({
+        use: Schema.Literal("newRoll"),
+        rollMode: Schema.Literal("advantage"),
+      }),
+    }),
+  });
+
 export const HuntersPreyProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("huntersPrey"),
   huntersPrey: Schema.Union([
@@ -1022,19 +1042,19 @@ export const UnitFeatureBonusActionDelegatedStandardActionsProcedureExecutionSch
     actionEconomy: BonusActionDelegatedStandardActionsProcedureExecutionSchema,
   });
 
-export const FailedAbilityCheckResourceBoostProcedureExecutionSchema =
-  Schema.Struct({
-    kind: Schema.Literal("failedAbilityCheckResourceBoost"),
-    abilityCheck: Schema.Struct({
-      trigger: Schema.Literal("failedAbilityCheck"),
-      bonus: Schema.Struct({
-        dice: Schema.Literal(1),
-        dieSize: Schema.Literal(10),
-      }),
-      spends: MechanicalResourceSpendSchema,
-      refundSpendOnStillFailed: Schema.Literal(true),
+export const D20TestFeatureDieProcedureExecutionSchema = Schema.Struct({
+  kind: Schema.Literal("d20TestFeatureDie"),
+  d20Test: Schema.Struct({
+    offeredOn: Schema.Literals(D20_TEST_ADDED_DIE_OFFER_WINDOWS),
+    tests: Schema.NonEmptyArray(Schema.Literals(D20_TEST_FEATURE_DIE_TESTS)),
+    bonus: Schema.Struct({
+      dice: Schema.Literal(1),
+      dieSize: Schema.Literal(10),
     }),
-  });
+    spends: MechanicalResourceSpendSchema,
+    refundSpendOnStillFailed: Schema.Boolean,
+  }),
+});
 
 export const FailedSavingThrowRerollProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("failedSavingThrowReroll"),
@@ -1393,13 +1413,14 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   DruidWildShapeKnownFormProcedureExecutionSchema,
   BonusActionDelegatedStandardActionsProcedureExecutionSchema,
   RemarkableAthleteProcedureExecutionSchema,
+  FailedSavingThrowRerollReactionProcedureExecutionSchema,
   HuntersPreyProcedureExecutionSchema,
   Schema.Struct({
     kind: Schema.Literal("attackRollDefense"),
     selection: AttackRollDefenseSelectionSchema,
   }),
   BrutalStrikeProcedureExecutionSchema,
-  FailedAbilityCheckResourceBoostProcedureExecutionSchema,
+  D20TestFeatureDieProcedureExecutionSchema,
   FailedSavingThrowRerollProcedureExecutionSchema,
   MagicActionHealingPoolProcedureExecutionSchema,
   MagicActionAreaSaveDamageHealingProcedureExecutionSchema,
@@ -1442,7 +1463,7 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   AttackActionAttackCountScalingProcedureExecutionSchema,
   ZeroHitPointReplacementProcedureExecutionSchema,
   BonusActionDashTemporaryHitPointsProcedureExecutionSchema,
-  FailedAbilityCheckResourceBoostProcedureExecutionSchema,
+  D20TestFeatureDieProcedureExecutionSchema,
   FailedSavingThrowRerollProcedureExecutionSchema,
   SpellSlotHealingModifierProcedureExecutionSchema,
   MagicActionHealingPoolProcedureExecutionSchema,
@@ -1451,6 +1472,7 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   EnemyZeroHitPointTemporaryHitPointsProcedureExecutionSchema,
   UnitFeatureBonusActionDelegatedStandardActionsProcedureExecutionSchema,
   RemarkableAthleteProcedureExecutionSchema,
+  FailedSavingThrowRerollReactionProcedureExecutionSchema,
   OpenHandTechniqueProcedureExecutionSchema,
   StunningStrikeProcedureExecutionSchema,
   PaladinSacredWeaponProcedureExecutionSchema,

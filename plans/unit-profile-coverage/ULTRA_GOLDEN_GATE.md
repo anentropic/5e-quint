@@ -162,13 +162,17 @@ Selected-identity replay is Unit identity wiring evidence. This audit keeps it s
 | level-1-3 | 148 | 148/148 | 0 |
 | level-1-4 | 149 | 149/149 | 0 |
 | level-1-5 | 173 | 173/173 | 0 |
-| level-1-6 | 174 | 174/174 | 0 |
-| level-1-7 | 179 | 179/179 | 0 |
-| level-1-8 | 180 | 180/180 | 0 |
-| level-1-9 | 188 | 187/188 | 1 |
-| level-1-10 | 193 | 192/193 | 1 |
+| level-1-6 | 175 | 175/175 | 0 |
+| level-1-7 | 181 | 180/181 | 1 |
+| level-1-8 | 182 | 181/182 | 1 |
+| level-1-9 | 190 | 188/190 | 2 |
+| level-1-10 | 195 | 193/195 | 2 |
 
 | Scope | Unit | Kind | Evidence task | Evidence owner | Parity witness join | Parity witness owners for Unit | MCP join | Required MCP flows | Missing MCP flows | Profiles |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| level-1-7 | `bard_countercharm` | class_feature | `U580-COUNTERCHARM` | `packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-save-reaction-reroll` |
+| level-1-8 | `bard_countercharm` | class_feature | `U580-COUNTERCHARM` | `packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-save-reaction-reroll` |
+| level-1-9 | `bard_countercharm` | class_feature | `U580-COUNTERCHARM` | `packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-save-reaction-reroll` |
 | level-1-9 | `fighter_indomitable` | class_feature | `L19D-04-FIGHTER-INDOMITABLE` | `packages/character-battle-runtime/src/fighter-indomitable-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-saving-throw-reroll` |
+| level-1-10 | `bard_countercharm` | class_feature | `U580-COUNTERCHARM` | `packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-save-reaction-reroll` |
 | level-1-10 | `fighter_indomitable` | class_feature | `L19D-04-FIGHTER-INDOMITABLE` | `packages/character-battle-runtime/src/fighter-indomitable-sdk-handoff.test.ts` | missing-unit-profile-join | _none_ | not-applicable | _none_ | _none_ | `unit-feature.failed-saving-throw-reroll` |
