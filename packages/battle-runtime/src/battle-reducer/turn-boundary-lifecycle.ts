@@ -2358,7 +2358,7 @@ function validateSingleTargetSavingThrowOutcome(
   /* v8 ignore stop -- @preserve */
 }
 
-function validateSpellConditionEndTurnSavingThrowOutcome(
+function validateConditionEndTurnSavingThrowOutcome(
   value: BattleSavingThrowOutcomeValue,
   targetId: CombatantId,
 ): string | null {
@@ -5611,7 +5611,7 @@ function resolveEndTurnCommandForParent(
     /* v8 ignore stop -- @preserve */
   }
   for (const { fill } of conditionEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
@@ -5622,7 +5622,7 @@ function resolveEndTurnCommandForParent(
     /* v8 ignore stop -- @preserve */
   }
   for (const { fill } of conditionCountedEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
@@ -5633,7 +5633,7 @@ function resolveEndTurnCommandForParent(
     /* v8 ignore stop -- @preserve */
   }
   for (const { fill } of abilityD20TestEndTurnSaveCollection.resolved) {
-    const validation = validateSpellConditionEndTurnSavingThrowOutcome(
+    const validation = validateConditionEndTurnSavingThrowOutcome(
       fill.value,
       actorId,
     );
