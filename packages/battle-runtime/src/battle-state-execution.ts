@@ -225,9 +225,7 @@ import type {
 } from "./battle-action-options.ts";
 import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
 
-export type BattleSpellAdmissionSource = {
-  readonly id: UnitId;
-  readonly name: string;
+export type BattleSpellAdmissionSource = SpellAdmissionIdentity & {
   readonly mechanics: SpellMechanics;
   /** Projected exactly once while authored spell admission is still in scope. */
   readonly spellDefinitionRuleFacts: SpellDefinitionRuleFacts;
@@ -285,6 +283,7 @@ import type {
   StatBlockResourceGraphAdmissionFailure,
 } from "./stat-block-execution-state.ts";
 import type { StatBlockId, UnitId } from "@dnd/shared/game-facts";
+import type { SpellAdmissionIdentity } from "./procedure-execution/spell-combining-key.ts";
 import type { D20TestAddedDieOfferWindow } from "./unit-feature-execution-constants.ts";
 import type { BattleCompanionDurableId } from "./companion-state.ts";
 
@@ -4255,6 +4254,7 @@ export type SupportedSpellInvocation = {
               Spell,
               | "id"
               | "name"
+              | "spellCombiningKey"
               | "spellDefinitionRuleFacts"
               | "castingSource"
               | "spellAccessFreeCastResourcePoolRefs"
