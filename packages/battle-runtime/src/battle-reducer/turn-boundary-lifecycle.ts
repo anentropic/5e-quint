@@ -3960,7 +3960,7 @@ function resolveOrderedDeathSavingThrowOccurrence(input: {
   if (!startTurnDeathSavingThrowRequired(actor)) {
     return ordinaryStartTurnOccurrenceAdvance(input.state);
   }
-  const hole = deathSavingThrowHole(input.input.sourceTurn.actorId);
+  const hole = deathSavingThrowHole(actor);
   const fills = input.input.fills.filter(
     (
       fill,
@@ -3999,6 +3999,7 @@ function resolveOrderedDeathSavingThrowOccurrence(input: {
     scope: { kind: "oneStep" },
     roll: { rollerId: input.input.sourceTurn.actorId, holeId: hole.holeId },
     fill,
+    rollModifiers: hole.d20RollModifiers ?? [],
   });
   if (afterRoll.tag === "decisionsRequired") {
     return {
