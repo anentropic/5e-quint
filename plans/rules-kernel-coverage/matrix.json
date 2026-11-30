@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 195,
-    "covered": 184,
+    "total": 196,
+    "covered": 185,
     "open": 5,
     "nonSemantic": 6,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 155,
+      "battle": 156,
       "character-creation": 20,
       "character-sheet": 15,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 184,
+      "covered": 185,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 0,
       "needs-surface-evidence": 0,
@@ -977,7 +977,7 @@
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/_save-gate-helpers.ts",
         "packages/battle-runtime/src/battle-reducer/spells-resolve-save-gates.ts",
         "packages/battle-runtime/src/battle-reducer/attack-roll.ts",
-        "packages/battle-runtime/src/battle-reducer/hole-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/ability-check-roll-mode-collector.ts",
         "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
         "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
         "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
@@ -1216,7 +1216,7 @@
         "packages/battle-runtime/src/battle-state-execution.ts",
         "packages/battle-runtime/src/battle-reducer/creature-size-change-effects.ts",
         "packages/battle-runtime/src/battle-reducer/druid-wild-shape.ts",
-        "packages/battle-runtime/src/battle-reducer/hole-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/ability-check-roll-mode-collector.ts",
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-size-change.ts",
         "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
         "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
@@ -6737,6 +6737,7 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/help-ability-check.ts",
         "packages/battle-runtime/src/battle-reducer/hole-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/ability-check-roll-mode-collector.ts",
         "packages/battle-runtime/src/battle-reducer/attack-resolution.ts",
         "packages/battle-runtime/src/battle-reducer/battle-discovery.ts",
         "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts"
@@ -7051,6 +7052,47 @@
         "UBIQUITOUS_LANGUAGE.md#Combat"
       ],
       "title": "Every route that asks for a saving throw asks one collector which Advantage, Disadvantage, bonuses and automatic failures reach each target, so Dodge, Restrained, Paralyzed, features, effects, the spell's own rule and cover combine the same way on every save"
+    },
+    {
+      "id": "BATTLE.ABILITY_CHECK.ROLL_MODE_COLLECTOR",
+      "kind": "boundary-protocol",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-ability-check-roll-mode-collector.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-escape-grapple-help.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-help-ability-check.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-hunters-mark-and-hex.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core.qnt"
+      ],
+      "reason": "The QNT owner models how the sources that reach one ability check combine: Poisoned's Disadvantage on every check, a Help benefit for the check's skill, and the other counted Advantage and Disadvantage sources, with one of each cancelling; when Help is used up stays with the Help core. The runtime collector names each source as a contribution (the roller's condition, a size change, an ongoing feature, an active effect, a creature's mark on the roller, the roller's mark on the creature it looks for, a temporary roll mode, a skill feature, a feature on checks to end a condition, a feature's Advantage on Initiative, and Help). Every skill check hole, the escape check, the marked-damage Search route and Initiative ask it; Dispel Magic's spellcasting ability check doesn't yet, since its hole doesn't carry the ability. The contract tests pin Poisoned on Hide, escape and influence checks and on Initiative, Help cancelling it and being used up, Help for another skill staying, an escape check's Help and Poisoned, and the marked-damage Search route following the rolled check.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/ability-check-roll-mode-collector.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/rules-glossary.md#Poisoned [Condition]",
+        ".references/srd-5.2.1/rules-glossary.md#Help [Action]",
+        ".references/srd-5.2.1/rules-glossary.md#Advantage",
+        ".references/srd-5.2.1/rules-glossary.md#Disadvantage",
+        ".references/srd-5.2.1/playing-the-game.md#Initiative",
+        "UBIQUITOUS_LANGUAGE.md#D20-Rolls"
+      ],
+      "title": "The ability checks a battle asks for, and Initiative, ask one collector which Advantage and Disadvantage reach them, so Poisoned, features, effects, marks, a feature's Advantage on checks to end a condition and Help combine the same way on each"
     },
     {
       "id": "BATTLE.MOVEMENT.SPEED_COLLECTOR",
@@ -14391,6 +14433,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns how the sources that reach one ability check combine: Poisoned's Disadvantage on every check, a Help benefit for the check's skill, and counted Advantage and Disadvantage with one of each cancelling, over the D20 Test circumstance core's combination. When Help is used up is owned by the Help core.",
+      "obligationIds": ["BATTLE.ABILITY_CHECK.ROLL_MODE_COLLECTOR"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Executable closed examples cover a plain check, Poisoned's Disadvantage, Help cancelling Poisoned, two Advantage sources not stacking, one source of each cancelling, and one Advantage cancelling several Disadvantages.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Owns how the parts of a creature's AC combine: the highest base calculation in effect, a spell's base calculation only without armor, bonuses and penalties, the highest floor, and the attack's cover after the floor, over the cover defense core's degrees.",
       "obligationIds": ["BATTLE.ARMOR_CLASS.COLLECTOR"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/armor-class-collector-core.qnt",
@@ -15837,6 +15891,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/ability-check-proficiency-bonus.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core.qnt",
       "role": "semantic-core"
     },
     {
@@ -22404,6 +22468,26 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/saving-throw-modifier-collector-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "import",
+        "record",
+        "pure-def",
+        "int",
+        "bool",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.ABILITY_CHECK.ROLL_MODE_COLLECTOR",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/ability-check-roll-mode-collector-core.qnt"
       ],
       "status": "generation-subset-clean"
     },
