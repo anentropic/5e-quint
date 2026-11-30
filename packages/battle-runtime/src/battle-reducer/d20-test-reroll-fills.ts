@@ -229,17 +229,28 @@ function pendingHolesBeforeFill(
     : [pending.frontier.decisionHole];
 }
 
+/**
+ * The ability check hole a fill answers, and the holes the subject asked
+ * with it: those don't depend on how the check turns out.
+ */
 function abilityCheckHoleForFill(
   input: D20TestRerollFillContext & {
     readonly fill: Extract<BattleFill, { readonly kind: "abilityCheck" }>;
   },
-): D20TestRerollAbilityCheckHole | undefined {
-  return pendingHolesBeforeFill(input).find(
-    (hole): hole is D20TestRerollAbilityCheckHole =>
-      (hole.kind === "abilityCheck" ||
-        hole.kind === "spellcastingAbilityCheck") &&
-      hole.holeId === input.fill.holeId,
-  );
+): {
+  readonly hole: D20TestRerollAbilityCheckHole | undefined;
+  readonly askedWithHoleIds: readonly BattleFill["holeId"][];
+} {
+  const pending = pendingHolesBeforeFill(input);
+  return {
+    hole: pending.find(
+      (hole): hole is D20TestRerollAbilityCheckHole =>
+        (hole.kind === "abilityCheck" ||
+          hole.kind === "spellcastingAbilityCheck") &&
+        hole.holeId === input.fill.holeId,
+    ),
+    askedWithHoleIds: pending.map((hole) => hole.holeId),
+  };
 }
 
 function savingThrowOutcomeHoleForFill(
@@ -325,6 +336,7 @@ function abilityCheckRollCheck<Roll extends D20TestAbilityCheckValue>(
     readonly holeKind: "abilityCheck" | "spellcastingAbilityCheck";
     readonly fill: Extract<BattleFill, { readonly kind: "abilityCheck" }>;
     readonly hole: D20TestRerollAbilityCheckHole | undefined;
+    readonly askedWithHoleIds: readonly BattleFill["holeId"][];
     readonly stateBefore: BattleState;
   },
 ): D20TestRollCheck {
@@ -340,6 +352,7 @@ function abilityCheckRollCheck<Roll extends D20TestAbilityCheckValue>(
               fillIndex: hole.fillIndex,
               fill: hole.fill,
               hole: hole.hole,
+              askedWithHoleIds: hole.askedWithHoleIds,
               total: decisions.roll.total,
               stateBefore: hole.stateBefore,
             },
@@ -418,7 +431,10 @@ function abilityCheckRollChecks(
   const { state, subject } = input.resolutionInput;
   const scope = { kind: "subject", subject } as const;
   const fill = input.fill;
-  const hole = abilityCheckHoleForFill({ ...input, fill });
+  const { hole, askedWithHoleIds } = abilityCheckHoleForFill({
+    ...input,
+    fill,
+  });
   const abilityCheckHole = hole?.kind === "abilityCheck" ? hole : undefined;
   const dieMinimum = abilityCheckD20TestDieMinimum(
     abilityCheckHole,
@@ -454,6 +470,7 @@ function abilityCheckRollChecks(
         holeKind: hole?.kind ?? "abilityCheck",
         fill,
         hole,
+        askedWithHoleIds,
         stateBefore: state,
       },
     ),
@@ -694,8 +711,8 @@ export function d20TestRerollFillCheck(
 
 /**
  * The fill admitted, unless an ability check it holds stands successful and
- * opens its Reaction window, or first asks the table to place the reactors
- * who could lower it.
+ * opens its Reaction window, first asks the table to place the reactors who
+ * could lower it, or answers those reactors' places wrongly.
  */
 function abilityCheckSuccessFillCheck(input: {
   readonly input: RollRerollFillCheckInput;
@@ -718,6 +735,14 @@ function abilityCheckSuccessFillCheck(input: {
       windowOpened: ({ result }): RollRerollFillCheck => ({
         tag: "settled",
         result,
+      }),
+      invalidRangeFacts: ({ message }): RollRerollFillCheck => ({
+        tag: "settled",
+        result: invalidResult(
+          fillInput.resolutionInput.state,
+          "invalidFill",
+          message,
+        ),
       }),
       rangeRequired: ({ check, requests }): RollRerollFillCheck => ({
         tag: "settled",
