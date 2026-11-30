@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- A creature's conditions now derive from what gives each one. Battle state
+  stores only a creature's standalone conditions, as
+  `BattleCreatureState.standaloneConditions` (renamed from `conditions`), and
+  the new `combatantConditions` export adds the conditions its active effects
+  give, less any it is immune to (ASSUMPTIONS.md A83). An effect's condition
+  ends when the effect ends, unless a standalone source also gives it. A
+  knocked-out creature now gets the conditions of effects applied to it while
+  it is knocked out. Saved battles that store `conditions` must be migrated by
+  hand.
+
 - Support level-6 Warlock Fiend Patron Dark One's Own Luck: any ability
   check or saving throw, a Death Saving Throw included and one that succeeds
   too, offers the roller's 1d10 once its rerolls are decided, alongside the
