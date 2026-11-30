@@ -3346,6 +3346,7 @@ describe("Dispel Magic's spellcasting ability check and roll modifier effects", 
 
     expect(checkHole.d20RollModifiers).toEqual([
       {
+        source: "rollModifierEffect",
         sourceCombatantId: spellCasterId,
         sourceProcedureRef: continualFlameRef,
         delta: everyCheck.delta,

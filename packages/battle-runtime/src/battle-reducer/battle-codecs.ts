@@ -1,3 +1,7 @@
+import {
+  BATTLE_EXHAUSTION_LEVELS,
+  EXHAUSTION_D20_TEST_PENALTIES,
+} from "./exhaustion.ts";
 import { StatBlockSpellInvocationDeltasSchema } from "@dnd/surface/surface/schema";
 import { statBlockSpellDispatchBindingsAreValid } from "../stat-block-spell-invocation-selection.ts";
 import { statBlockSpellInvocationProcedureRef } from "../identity.ts";
@@ -1515,14 +1519,27 @@ const BattleSavingThrowRollModeProjectionSchema = Schema.Struct({
   rollMode: Schema.Literals(ATTACK_ROLL_MODES),
 });
 
-const BattleD20RollModifierTermFields = {
+const BattleD20RollModifierEffectTermFields = {
+  source: Schema.Literal("rollModifierEffect"),
   sourceCombatantId: CombatantId,
   sourceProcedureRef: BattleProcedureExecutionRef,
   delta: BattleD20RollModifierDeltaSchema,
 };
+const BattleD20RollModifierExhaustionTermFields = {
+  source: Schema.Literal("exhaustion"),
+  delta: Schema.Struct({
+    kind: Schema.Literal("fixedNumber"),
+    sign: Schema.Literal("-"),
+    amount: Schema.Literals(EXHAUSTION_D20_TEST_PENALTIES),
+  }),
+};
+const BattleD20RollModifierTermSchema = Schema.Union([
+  Schema.Struct(BattleD20RollModifierEffectTermFields),
+  Schema.Struct(BattleD20RollModifierExhaustionTermFields),
+]);
 const BattleD20RollModifierTermsField = {
   d20RollModifiers: Schema.optionalKey(
-    Schema.NonEmptyArray(Schema.Struct(BattleD20RollModifierTermFields)),
+    Schema.NonEmptyArray(BattleD20RollModifierTermSchema),
   ),
 };
 
@@ -1530,7 +1547,12 @@ const BattleSavingThrowBonusProjectionSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("rollModifier"),
     targetId: CombatantId,
-    ...BattleD20RollModifierTermFields,
+    ...BattleD20RollModifierEffectTermFields,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("rollModifier"),
+    targetId: CombatantId,
+    ...BattleD20RollModifierExhaustionTermFields,
   }),
   Schema.Struct({
     kind: Schema.Literal("effect"),
@@ -4117,6 +4139,7 @@ const BattleHolePayloadMembers = [
     ability: Schema.Literal("wis"),
     dc: DcSourceSchema,
     choices: Schema.Array(CombatantId),
+    ...BattleD20RollModifierTermsField,
     replacementTargetKind: Schema.Literal("attackRoll"),
     attack: Schema.optionalKey(Schema.Struct(BattleAttackTargetRequestFields)),
     relationshipFactRequest: Schema.optionalKey(
@@ -4160,6 +4183,7 @@ const BattleHolePayloadMembers = [
     ability: Schema.Literal("wis"),
     dc: DcSourceSchema,
     choices: Schema.Array(CombatantId),
+    ...BattleD20RollModifierTermsField,
     replacementTargetKind: Schema.Literal("nonAttack"),
   }),
   pairedBattleHoleMemberWithFields(
@@ -8006,6 +8030,7 @@ const BattleCreatureSnapshotCommonFields = {
   ),
   armorClass: BattleArmorClassSchema,
   size: Schema.Literals(SIZES),
+  exhaustionLevel: Schema.Literals(BATTLE_EXHAUSTION_LEVELS),
   zeroHpLifecycle: BattleCreatureZeroHpLifecycleSnapshotSchema,
   conditions: Schema.Array(Schema.Literals(ALL_CONDITIONS)),
   concentrating: Schema.Boolean,
@@ -8894,19 +8919,29 @@ function savingThrowBonusReferences(
   );
 }
 
+// An effect's term names the procedure its creature owns; an Exhaustion term
+// names none.
 function d20RollModifierTermReferences(
   terms:
-    | readonly {
-        readonly sourceProcedureRef: BattleProcedureExecutionRef;
-        readonly sourceCombatantId: CombatantId;
-      }[]
+    | readonly (
+        | {
+            readonly source: "rollModifierEffect";
+            readonly sourceProcedureRef: BattleProcedureExecutionRef;
+            readonly sourceCombatantId: CombatantId;
+          }
+        | { readonly source: "exhaustion" }
+      )[]
     | undefined,
 ): readonly SerializedExecutionReferenceOwnership[] {
-  return (terms ?? []).map((term) =>
-    serializedExecutionReference(
-      term.sourceProcedureRef,
-      term.sourceCombatantId,
-    ),
+  return (terms ?? []).flatMap((term) =>
+    term.source === "rollModifierEffect"
+      ? [
+          serializedExecutionReference(
+            term.sourceProcedureRef,
+            term.sourceCombatantId,
+          ),
+        ]
+      : [],
   );
 }
 
@@ -9627,6 +9662,7 @@ function serializedBattleHoleExecutionReferences(
       targetingSaveInterdictionOutcome: (value) => [
         owned(value.sourceProcedureRef, value.sourceCombatantId),
         source(value.triggeringProcedureRef, value.triggeringCombatantId),
+        ...d20RollModifierTermReferences(value.d20RollModifiers),
       ],
       abilityCheck: (value) =>
         d20RollModifierTermReferences(value.d20RollModifiers),
