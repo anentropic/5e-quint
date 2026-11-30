@@ -8,14 +8,15 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CONDITION_REMOVAL_AND_PROTECTION
 
 import {
-  activeEffectConditions,
   combatantConditions,
+  givesCondition,
   isConditionActiveEffectEndingBy,
-  isConditionApplyingActiveEffect,
+  isConditionActiveEffect,
 } from "../active-effect/condition-ledger.ts";
 import type {
   ConditionActiveEffect,
   ConditionActiveEffectEndingBy,
+  ConditionEffectShakerReach,
 } from "../active-effect/types.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
 import {
@@ -59,14 +60,7 @@ type ProtectionRelevantEffect =
   | Extract<BattleActiveEffect, { readonly kind: "possession" }>;
 type ProtectionRelevantEffectKind = ProtectionRelevantCondition | "possession";
 
-type SaveGatedConditionWithRepeatEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "saveGatedConditionWithRepeat" }
->;
-type SaveGatedAreaControlEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "saveGatedAreaControl" }
->;
+type ShakeEndedConditionEffect = ConditionActiveEffectEndingBy<"shake">;
 export type SpellConcentrationEffectSource = {
   readonly sourceCombatantId: CombatantId;
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
@@ -334,7 +328,7 @@ function isProtectionRelevantEffect(
 function protectionRelevantEffectKind(
   effect: ProtectionRelevantEffect,
 ): ProtectionRelevantEffectKind {
-  return effect.kind === "condition" ? effect.condition : effect.kind;
+  return effect.kind === "condition" ? effect.conditions[0] : effect.kind;
 }
 
 function targetHasProtectionRelevantEffectSaveAdvantage(
@@ -422,7 +416,7 @@ function protectionRelevantEffectQuery(
   return Match.value(effect).pipe(
     Match.discriminatorsExhaustive("kind")({
       possession: () => ({ kind: "possession" as const }),
-      condition: ({ condition }) => ({
+      condition: ({ conditions: [condition] }) => ({
         kind: "condition" as const,
         condition,
       }),
@@ -434,10 +428,7 @@ function activeEffectDirectlyAppliesCondition(
   effect: BattleActiveEffect,
   condition: Condition,
 ): boolean {
-  return (
-    isConditionApplyingActiveEffect(effect) &&
-    activeEffectConditions(effect).includes(condition)
-  );
+  return isConditionActiveEffect(effect) && givesCondition(effect, condition);
 }
 
 function isConcentrationSpellEffectDirectlyApplyingCondition(
@@ -476,7 +467,7 @@ export function spellRestraintEffects(
   return combatant.activeEffects.filter(
     (effect): effect is BattleActiveEffect & EscapableConditionEffect =>
       isConditionActiveEffectEndingBy(effect, "escape") &&
-      effect.condition === "restrained",
+      givesCondition(effect, "restrained"),
   );
 }
 
@@ -525,77 +516,47 @@ export function removeConditionEffect(
   };
 }
 
-export function combatantHasHitPointBudgetConditionEffect(
-  combatant: BattleCreatureState | undefined,
-): combatant is BattleCreatureState {
-  return (
-    combatant?.activeEffects.some(isHitPointBudgetConditionEffect) === true
-  );
-}
-
-export function hitPointBudgetConditionShakeAwakeTargetChoices(
+/**
+ * The creatures another creature can shake out of a condition effect that
+ * needs its shaker to be where this reach says.
+ */
+export function conditionShakeTargetChoices(
   state: BattleState,
   actorId: CombatantId,
-): readonly CombatantId[] {
-  return [...state.combatants]
-    .filter(
-      ([id, combatant]) =>
-        id !== actorId && combatantHasHitPointBudgetConditionEffect(combatant),
-    )
-    .map(([id]) => id);
-}
-
-export function saveGatedAreaControlShakeAwakeTargetChoices(
-  state: BattleState,
-  actorId: CombatantId,
+  shakerReach: ConditionEffectShakerReach,
 ): readonly CombatantId[] {
   return [...state.combatants]
     .filter(
       ([id, combatant]) =>
         id !== actorId &&
-        combatant.activeEffects.some(isSaveGatedAreaControlEffect),
+        combatant.activeEffects.some(
+          (effect) =>
+            isShakeEndedConditionEffect(effect) &&
+            effect.end.shakerReach === shakerReach,
+        ),
     )
     .map(([id]) => id);
 }
 
-export function removeHitPointBudgetConditionEffectsFromTarget(
+/**
+ * Ends the condition effects a creature is shaken out of: those that need
+ * their shaker to be where this reach says, or every one that a shake or
+ * damage ends when the creature takes damage.
+ */
+export function removeShakeEndedConditionEffectsFromTarget(
   state: BattleState,
   targetId: CombatantId,
+  ending: ConditionEffectShakerReach | "damage",
 ): BattleState {
   const target = state.combatants.get(targetId);
   if (target === undefined) {
     return state;
   }
-  const expiring = target.activeEffects.filter(isHitPointBudgetConditionEffect);
-  if (expiring.length === 0) {
-    return state;
-  }
-  const activeEffects = target.activeEffects.filter(
-    (effect) => !expiring.some((expired) => expired === effect),
+  const expiring = target.activeEffects.filter(
+    (effect): effect is BattleActiveEffect & ShakeEndedConditionEffect =>
+      isShakeEndedConditionEffect(effect) &&
+      (ending === "damage" || effect.end.shakerReach === ending),
   );
-  const nextCombatant: BattleCreatureState = { ...target, activeEffects };
-  return {
-    ...state,
-    combatants: new Map(state.combatants).set(targetId, nextCombatant),
-  };
-}
-
-function isHitPointBudgetConditionEffect(effect: BattleActiveEffect): boolean {
-  return (
-    effect.kind === "stagedSaveConditionPendingRepeat" ||
-    effect.kind === "stagedSaveConditionApplied"
-  );
-}
-
-export function removeSaveGatedAreaControlEffectsFromTarget(
-  state: BattleState,
-  targetId: CombatantId,
-): BattleState {
-  const target = state.combatants.get(targetId);
-  if (target === undefined) {
-    return state;
-  }
-  const expiring = target.activeEffects.filter(isSaveGatedAreaControlEffect);
   if (expiring.length === 0) {
     return state;
   }
@@ -621,17 +582,16 @@ export function removeSaveGatedAreaControlEffectsFromTarget(
   };
 }
 
-export function removeSaveGatedConditionWithRepeatEffectFromTarget(
+/** Ends one condition effect on a target; the spell's concentration ends with its last effect. */
+export function removeConditionEffectFromTarget(
   state: BattleState,
   targetId: CombatantId,
   effectRef: BattleEffectExecutionRef,
 ): BattleState {
   const target = state.combatants.get(targetId);
-  const expiringEffect = target?.activeEffects.find(
-    (effect): effect is SaveGatedConditionWithRepeatEffect =>
-      effect.kind === "saveGatedConditionWithRepeat" &&
-      effect.effectRef === effectRef,
-  );
+  const expiringEffect = target?.activeEffects
+    .filter(isConditionActiveEffect)
+    .find((effect) => effect.effectRef === effectRef);
   if (target === undefined || expiringEffect === undefined) {
     return state;
   }
@@ -642,23 +602,11 @@ export function removeSaveGatedConditionWithRepeatEffectFromTarget(
   const combatants = new Map(state.combatants).set(targetId, nextCombatant);
   return {
     ...state,
-    combatants:
-      combatantsAfterSaveGatedConditionWithRepeatSpellEndedIfNoEffects(
-        combatants,
-        expiringEffect,
-      ),
+    combatants: combatantsAfterConcentrationSpellEffectsEndedIfNoEffects(
+      combatants,
+      expiringEffect,
+    ),
   };
-}
-
-export function combatantsAfterSaveGatedConditionWithRepeatSpellEndedIfNoEffects(
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
-  source: SaveGatedConditionWithRepeatEffect,
-): ReadonlyMap<CombatantId, BattleCreatureState> {
-  return combatantsAfterMatchingConcentrationSpellEffectsEndedIfNoEffects(
-    combatants,
-    source,
-    sameSaveGatedConditionWithRepeatSpellEffect,
-  );
 }
 
 export function combatantsAfterConcentrationSpellEffectsEndedIfNoEffects(
@@ -722,21 +670,10 @@ export function combatantsAfterConcentrationSpellEffectsEndedIfNoEffectsForSourc
   );
 }
 
-function isSaveGatedAreaControlEffect(
+function isShakeEndedConditionEffect(
   effect: BattleActiveEffect,
-): effect is SaveGatedAreaControlEffect {
-  return effect.kind === "saveGatedAreaControl";
-}
-
-function sameSaveGatedConditionWithRepeatSpellEffect(
-  effect: BattleActiveEffect,
-  source: SaveGatedConditionWithRepeatEffect,
-): effect is SaveGatedConditionWithRepeatEffect {
-  return (
-    effect.kind === "saveGatedConditionWithRepeat" &&
-    effect.sourceProcedureRef === source.sourceProcedureRef &&
-    effect.sourceCombatantId === source.sourceCombatantId
-  );
+): effect is BattleActiveEffect & ShakeEndedConditionEffect {
+  return isConditionActiveEffectEndingBy(effect, "shake");
 }
 
 function sameConcentrationSpellEffectSource(

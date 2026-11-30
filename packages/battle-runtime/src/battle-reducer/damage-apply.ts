@@ -140,9 +140,8 @@ import {
 } from "./staged-condition-repeat-save.ts";
 import { battleStateAfterTargetActionEarlyEndForActor } from "./targeting-save-interdiction.ts";
 import {
-  removeSaveGatedAreaControlEffectsFromTarget,
-  removeSaveGatedConditionWithRepeatEffectFromTarget,
-  removeHitPointBudgetConditionEffectsFromTarget,
+  removeShakeEndedConditionEffectsFromTarget,
+  removeConditionEffectFromTarget,
 } from "./spell-condition-effects-helpers.ts";
 import { battleCreatureWithSpellCreatedHeldObjectHandStateFromActiveEffects } from "./spell-created-held-object.ts";
 import {
@@ -540,30 +539,24 @@ export function applyBattleHitPointDamage(input: {
           input.damageSourceId,
         )
       : afterCasterOrAllyDamageEscapes;
-  const afterHitPointBudgetConditionRemoval =
+  const afterShakeEndedConditions =
     input.damageAmount > 0
-      ? removeHitPointBudgetConditionEffectsFromTarget(
+      ? removeShakeEndedConditionEffectsFromTarget(
           afterTargetActionEarlyEnd,
           targetId,
+          "damage",
         )
       : afterTargetActionEarlyEnd;
-  const afterSaveGatedAreaControl =
-    input.damageAmount > 0
-      ? removeSaveGatedAreaControlEffectsFromTarget(
-          afterHitPointBudgetConditionRemoval,
-          targetId,
-        )
-      : afterHitPointBudgetConditionRemoval;
   const afterSaveGatedConditionWithRepeat =
     input.damageAmount > 0 &&
     input.saveGatedConditionDamageRepeatSave.kind === "repeatSave"
       ? applySaveGatedConditionWithRepeatDamageRepeatSaves(
-          afterSaveGatedAreaControl,
+          afterShakeEndedConditions,
           targetId,
           input.saveGatedConditionDamageRepeatSave.fills,
           input.saveGatedConditionDamageRepeatSave.occurrenceKey,
         )
-      : afterSaveGatedAreaControl;
+      : afterShakeEndedConditions;
   const afterEnemyZeroHitPointTemporaryHitPoints =
     input.damageAmount > 0
       ? applyEnemyZeroHitPointTemporaryHitPointsAwards({
@@ -971,36 +964,31 @@ function applySaveGatedConditionWithRepeatDamageRepeatSaves(
   if (target === undefined) {
     return state;
   }
-  const succeededEffects = saveGatedConditionWithRepeatEffects(
-    state,
-    target,
-  ).filter((effect) => {
-    const hole = saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole(
-      targetId,
-      effect,
-      { trigger: "damage", occurrenceKey: damageOccurrenceKey },
-    );
-    const fill = fills.find((candidate) => candidate.holeId === hole.holeId);
-    if (
-      fill === undefined ||
-      validateSaveGatedConditionWithRepeatRepeatSavingThrowOutcome(
-        fill.value,
+  const succeededEffects = saveGatedConditionWithRepeatEffects(target).filter(
+    (effect) => {
+      const hole = saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole(
         targetId,
-      ) !== null
-    ) {
-      return false;
-    }
-    return (
-      savingThrowOutcomesThatStand(fill.value).outcomes[0]?.succeeded === true
-    );
-  });
+        effect,
+        damageOccurrenceKey,
+      );
+      const fill = fills.find((candidate) => candidate.holeId === hole.holeId);
+      if (
+        fill === undefined ||
+        validateSaveGatedConditionWithRepeatRepeatSavingThrowOutcome(
+          fill.value,
+          targetId,
+        ) !== null
+      ) {
+        return false;
+      }
+      return (
+        savingThrowOutcomesThatStand(fill.value).outcomes[0]?.succeeded === true
+      );
+    },
+  );
   return succeededEffects.reduce(
     (nextState, effect) =>
-      removeSaveGatedConditionWithRepeatEffectFromTarget(
-        nextState,
-        targetId,
-        effect.effectRef,
-      ),
+      removeConditionEffectFromTarget(nextState, targetId, effect.effectRef),
     state,
   );
 }

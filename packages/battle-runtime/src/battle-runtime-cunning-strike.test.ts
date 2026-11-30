@@ -771,7 +771,7 @@ describe("battle runtime: Cunning Strike", () => {
           kind: "condition",
           sourceProcedureRef: poisonProcedureRef,
           sourceCombatantId: fighterId,
-          condition: "poisoned",
+          conditions: ["poisoned"],
           end: expect.objectContaining({ kind: "endTurnSave" }),
           expiresAt: {
             kind: "duration",
@@ -902,14 +902,16 @@ describe("battle runtime: Cunning Strike", () => {
           "synthetic_end_turn_save_spell",
         ),
         sourceCombatantId: fighterId,
-        condition: "frightened" as const,
+        conditions: ["frightened"] as const,
         end: {
           kind: "endTurnSave" as const,
           save: spellSave,
           heightenedSpellTargetDisadvantage: null,
+          damageSave: null,
         },
         turnStartDamage: null,
         turnRestriction: null,
+        speed: null,
         expiresAt: {
           kind: "duration" as const,
           durationTicks: elapsedTimeTicks(10),
@@ -921,7 +923,7 @@ describe("battle runtime: Cunning Strike", () => {
           "synthetic_counted_save_spell",
         ),
         sourceCombatantId: fighterId,
-        condition: "blinded" as const,
+        conditions: ["blinded"] as const,
         end: {
           kind: "countedEndTurnSave" as const,
           save: spellSave,
@@ -934,6 +936,7 @@ describe("battle runtime: Cunning Strike", () => {
         },
         turnStartDamage: null,
         turnRestriction: null,
+        speed: null,
         expiresAt: {
           kind: "duration" as const,
           durationTicks: elapsedTimeTicks(10),
@@ -959,12 +962,12 @@ describe("battle runtime: Cunning Strike", () => {
     expect(endTurnSaveHoles).toEqual([
       expect.objectContaining({
         conditionEndTurnSave: expect.objectContaining({
-          condition: "poisoned",
+          conditions: ["poisoned"],
         }),
       }),
       expect.objectContaining({
         conditionEndTurnSave: expect.objectContaining({
-          condition: "frightened",
+          conditions: ["frightened"],
         }),
       }),
     ]);
@@ -996,7 +999,7 @@ describe("battle runtime: Cunning Strike", () => {
     ).toEqual([
       expect.objectContaining({
         conditionCountedEndTurnSave: expect.objectContaining({
-          condition: "blinded",
+          conditions: ["blinded"],
         }),
       }),
     ]);

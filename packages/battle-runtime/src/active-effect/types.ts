@@ -36,6 +36,7 @@ import type {
   Condition,
   DamageDieSize,
   MovementFeet,
+  ReadonlyNonEmptyArray,
   Round as RoundType,
 } from "@dnd/shared/types";
 import type { GlyphStoredSpellRelease } from "../procedure-execution/glyph-stored-spell.ts";
@@ -382,8 +383,37 @@ export type ConditionEffectEscapeEnd = {
   readonly kind: "escape";
   readonly escape: SpellConditionEscape;
 };
+/**
+ * Where a creature must be to shake another out of a condition effect: within
+ * 5 feet of it, or able to reach it physically.
+ */
+export type ConditionEffectShakerReach = "within5Feet" | "physicalReach";
 /** A condition effect that ends when the creature takes any damage. */
 export type ConditionEffectAnyDamageEnd = { readonly kind: "anyDamage" };
+/**
+ * A condition effect that ends when the creature takes any damage, or when
+ * another creature takes an action to shake it out.
+ */
+export type ConditionEffectShakeEnd = {
+  readonly kind: "shake";
+  /** Where the creature that shakes it must be. */
+  readonly shakerReach: ConditionEffectShakerReach;
+  /** The one save still to come before the effect settles, if any. */
+  readonly followUpSave: ConditionEffectFollowUpSave | null;
+};
+/**
+ * A save a condition effect asks for once, at the end of a set turn: a
+ * success ends the effect, and a failure makes it give these other
+ * conditions for the rest of its duration.
+ */
+export type ConditionEffectFollowUpSave = {
+  readonly at: Extract<
+    BattleActiveEffectExpiration,
+    { readonly kind: "endOfTurn" }
+  >;
+  readonly save: SpellConditionRepeatSave;
+  readonly failedSaveConditions: ReadonlyNonEmptyArray<Condition>;
+};
 /** A condition effect that ends when the creature takes an action to end it. */
 export type ConditionEffectTargetActionEnd = { readonly kind: "targetAction" };
 /** A condition effect the creature can save against again when a rule offers it. */
@@ -396,6 +426,8 @@ export type ConditionEffectEndTurnSaveEnd = {
   readonly kind: "endTurnSave";
   readonly save: SpellConditionRepeatSave;
   readonly heightenedSpellTargetDisadvantage: CombatantOwnedSpellEffectHeightenedRepeatSaveRider;
+  /** Whether taking damage also offers the save, and with what roll mode. */
+  readonly damageSave: null | { readonly rollMode: "advantage" };
 };
 /**
  * A condition effect whose end-of-turn saves are counted: enough successes
@@ -416,6 +448,7 @@ export type ConditionEffectEnd =
   | ConditionEffectExpiryEnd
   | ConditionEffectEscapeEnd
   | ConditionEffectAnyDamageEnd
+  | ConditionEffectShakeEnd
   | ConditionEffectTargetActionEnd
   | ConditionEffectRepeatSaveEnd
   | ConditionEffectEndTurnSaveEnd
@@ -427,34 +460,40 @@ type ConditionActiveEffectFields = BattleActiveEffectSource &
     /** Damage the creature takes at the start of each of its turns. */
     readonly turnStartDamage: SpellTurnStartDamage | null;
     /** Limits what the creature can do on its turns. */
-    readonly turnRestriction: null | {
-      readonly kind: "moveActionOrBonusAction";
-    };
+    readonly turnRestriction:
+      | null
+      | { readonly kind: "moveActionOrBonusAction" }
+      | { readonly kind: "cannotEndProneOnItself" };
+    /** Sets the creature's Speed while it lasts. */
+    readonly speed: null | { readonly kind: "zero" };
   };
 
 /**
- * An active effect that gives a creature one condition until it expires or
- * its ending clause ends it.
+ * An active effect that gives a creature one or more conditions until it
+ * expires or its ending clause ends it.
  */
 export type ConditionActiveEffect = ConditionActiveEffectFields &
   (
     | {
-        readonly condition: Condition;
+        readonly conditions: ReadonlyNonEmptyArray<Condition>;
         readonly end:
           | ConditionEffectExpiryEnd
           | ConditionEffectEscapeEnd
           | ConditionEffectAnyDamageEnd
+          | ConditionEffectShakeEnd
           | ConditionEffectEndTurnSaveEnd
           | ConditionEffectCountedEndTurnSaveEnd;
         readonly expiresAt: BattleActiveEffectExpiration;
       }
     | {
-        readonly condition: Condition;
+        readonly conditions: ReadonlyNonEmptyArray<Condition>;
         readonly end: ConditionEffectTargetActionEnd;
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       }
     | {
-        readonly condition: CreatureTypeProtectionPreventedCondition;
+        readonly conditions: readonly [
+          CreatureTypeProtectionPreventedCondition,
+        ];
         readonly end: ConditionEffectRepeatSaveEnd;
         readonly expiresAt: BattleActiveEffectExpiration;
       }
@@ -591,46 +630,6 @@ export type BattleActiveEffect = (
         readonly save: SpellConditionRepeatSave;
         readonly expiresAt: BattleActiveEffectExpiration;
       })
-  | (BattleSpellEffectBase &
-      BattleReplayAddressableEffect & {
-        readonly kind: "stagedSaveConditionPendingRepeat";
-        readonly repeatAt: Extract<
-          BattleActiveEffectExpiration,
-          { readonly kind: "endOfTurn" }
-        >;
-        readonly expiresAt: Extract<
-          BattleActiveEffectExpiration,
-          { readonly kind: "concentration" }
-        > & { readonly durationTicks: ElapsedTimeTicks };
-      })
-  | (BattleSpellEffectBase &
-      BattleReplayAddressableEffect & {
-        readonly kind: "stagedSaveConditionApplied";
-        readonly expiresAt: Extract<
-          BattleActiveEffectExpiration,
-          { readonly kind: "concentration" }
-        > & { readonly durationTicks: ElapsedTimeTicks };
-      })
-  | (BattleSpellEffectBase & {
-      readonly kind: "saveGatedConditionWithRepeat";
-      readonly repeatSaveRollMode: Extract<
-        AttackRollMode,
-        "disadvantage"
-      > | null;
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "concentration" }
-      > & { readonly durationTicks: ElapsedTimeTicks };
-    })
-  | (BattleSpellEffectBase & {
-      readonly kind: "saveGatedAreaControl";
-      readonly expiresAt:
-        | (Extract<
-            BattleActiveEffectExpiration,
-            { readonly kind: "concentration" }
-          > & { readonly durationTicks: ElapsedTimeTicks })
-        | Extract<BattleActiveEffectExpiration, { readonly kind: "duration" }>;
-    })
   | (BattleSpellEffectBase & {
       readonly kind: "saveGatedTurnConstraintBundle";
       readonly expiresAt: Extract<
@@ -1057,10 +1056,8 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "persistentAreaSaveCondition",
   "directionalPersistentArea",
   "heldLight",
-  "saveGatedConditionWithRepeat",
   "hitPointMaximumIncrease",
   "hitPointRegainPrevented",
-  "saveGatedAreaControl",
   "invisibleBenefitDenied",
   "fixedCostMovementReplacement",
   "magicalDarknessPointOrigin",
@@ -1076,8 +1073,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "selfAttackRollAndAbilityCheckRollMode",
   "selfTransformation",
   "afterHitDamageAndIllumination",
-  "stagedSaveConditionPendingRepeat",
-  "stagedSaveConditionApplied",
   "persistentAreaSaveComposite",
   "saveGatedTurnConstraintBundle",
   "sourceDamageRollPenalty",

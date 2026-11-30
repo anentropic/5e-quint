@@ -6411,7 +6411,10 @@ export type BattleSpellTurnStartDamageRollHole = Extract<
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
     readonly trigger:
-      | { readonly kind: "condition"; readonly condition: Condition }
+      | {
+          readonly kind: "condition";
+          readonly conditions: ReadonlyNonEmptyArray<Condition>;
+        }
       | {
           readonly kind: "saveToEnd";
           readonly ability: Ability;
@@ -6460,19 +6463,15 @@ export type BattleStagedConditionRepeatSavingThrowOutcomeHole = {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
-    readonly save: {
-      readonly ability: Extract<Ability, "wis">;
-      readonly dc: DcSource;
-    };
+    readonly save: SpellConditionRepeatSave;
   };
-  readonly ability: Extract<Ability, "wis">;
+  readonly ability: Ability;
   readonly dc: DcSource;
   readonly areaChoices: readonly [];
   readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
   readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
   readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
 } & BattleSavingThrowAfterRollHoleOptions;
-export type BattleSaveGatedConditionRepeatTrigger = "endTurn" | "damage";
 export type BattleDamageOccurrenceSource =
   | { readonly kind: "untrackedDamage" }
   | {
@@ -6490,13 +6489,9 @@ export type BattleSaveGatedConditionRepeatSavingThrowOutcomeHole = {
     readonly effectRef: BattleEffectExecutionRef;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
-    readonly trigger: BattleSaveGatedConditionRepeatTrigger;
-    readonly save: {
-      readonly ability: Extract<Ability, "wis">;
-      readonly dc: DcSource;
-    };
+    readonly save: SpellConditionRepeatSave;
   };
-  readonly ability: Extract<Ability, "wis">;
+  readonly ability: Ability;
   readonly dc: DcSource;
   readonly areaChoices: readonly [];
   readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
@@ -6512,7 +6507,7 @@ export type BattleConditionCountedEndTurnSavingThrowOutcomeHole = {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
-    readonly condition: Condition;
+    readonly conditions: ReadonlyNonEmptyArray<Condition>;
     readonly save: SpellConditionRepeatSave;
     readonly successes: number;
     readonly failures: number;
@@ -6752,7 +6747,7 @@ export type BattleConditionEndTurnSavingThrowOutcomeHole = {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
-    readonly condition: Condition;
+    readonly conditions: ReadonlyNonEmptyArray<Condition>;
     readonly save: SpellConditionRepeatSave;
   };
   readonly ability: Ability;

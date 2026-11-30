@@ -256,7 +256,7 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
       spellTurnStartDamage: {
         sourceProcedureRef: choice.subject.procedureRef,
         targetId: spellTargetId,
-        trigger: { kind: "condition", condition: "restrained" },
+        trigger: { kind: "condition", conditions: ["restrained"] },
         damage: { expr: { dice: 1, dieSize: 6 }, damageType: "piercing" },
       },
     });
@@ -564,7 +564,7 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
               effectRef: battleEffectExecutionRefForTest(
                 "unrelated-escapable-condition",
               ),
-              condition: "restrained" as const,
+              conditions: ["restrained" as const],
               end: {
                 kind: "escape" as const,
                 escape: {
@@ -581,6 +581,7 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
                 durationTicks: elapsedTimeTicks(600),
               },
               turnRestriction: null,
+              speed: null,
             },
           ],
         },

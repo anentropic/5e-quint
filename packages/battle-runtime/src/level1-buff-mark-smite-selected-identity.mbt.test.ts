@@ -1,4 +1,5 @@
 import type { BattleSpellSpeedModifierEffect } from "./active-effect/types.ts";
+import { givesCondition } from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { statBlockId } from "@dnd/shared/game-facts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
@@ -2333,13 +2334,24 @@ function createLevel1BuffMarkSmiteSelectedIdentityRuntime() {
       );
       const turnStartDamage =
         requireSpellTurnStartDamageRollHole(awaitingTurnStart);
-      const turnStartSave =
-        requireSpellTurnStartSavingThrowOutcomeHole(awaitingTurnStart);
+      const turnStartDamageFill = damageRollFillWithGroups(turnStartDamage, [
+        [4],
+      ]);
+      const awaitingTurnStartSave = requireNeedsHoles(
+        endTurn({
+          state: afterWeaponDamage.state,
+          actorId: casterId,
+          fills: [turnStartDamageFill],
+        }),
+      );
+      const turnStartSave = requireSpellTurnStartSavingThrowOutcomeHole(
+        awaitingTurnStartSave,
+      );
       const successfulSave = endTurn({
         state: afterWeaponDamage.state,
         actorId: casterId,
         fills: [
-          damageRollFillWithGroups(turnStartDamage, [[4]]),
+          turnStartDamageFill,
           savingThrowOutcomeFill(turnStartSave, [
             { targetId, succeeded: true, withoutRoll: true as const },
           ]),
@@ -2350,6 +2362,7 @@ function createLevel1BuffMarkSmiteSelectedIdentityRuntime() {
         afterSearingSmite,
         afterWeaponDamage,
         awaitingTurnStart,
+        awaitingTurnStartSave,
         successfulSave,
       );
       recordResolvedResult(successfulSave, "searingSmite");
@@ -3425,7 +3438,7 @@ function ensnaringStrikeRestrainsTarget(state: BattleState): boolean {
       (effect) =>
         effect.kind === "condition" &&
         effect.sourceCombatantId === casterId &&
-        effect.condition === "restrained" &&
+        givesCondition(effect, "restrained") &&
         effect.turnStartDamage?.damageType === "piercing" &&
         effect.turnStartDamage.expr.dice === 1 &&
         effect.turnStartDamage.expr.dieSize === 6,

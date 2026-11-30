@@ -711,7 +711,7 @@ describe("damage and hit point lifecycle helpers", () => {
           spellSlotInvocationRef("charm_person", 1, "saveGatedCondition"),
         ),
         sourceCombatantId: fighterId,
-        condition: "charmed",
+        conditions: ["charmed"],
         end: {
           kind: "escape" as const,
           escape: { kind: "targetDamagedByCasterOrAlly" },
@@ -722,6 +722,7 @@ describe("damage and hit point lifecycle helpers", () => {
           durationTicks: elapsedTimeTicks(Number(requireElapsedHours(1)) - 4),
         },
         turnRestriction: null,
+        speed: null,
       },
     });
     const targetWithEscape = {
@@ -767,16 +768,24 @@ describe("damage and hit point lifecycle helpers", () => {
       {
         owner: target,
         effect: {
-          kind: "saveGatedConditionWithRepeat",
+          kind: "condition",
           sourceProcedureRef: concentrationProcedureRef,
           sourceCombatantId: fighterId,
-          repeatSaveRollMode: null,
-          save: { ability: "wis", dc: { kind: "caster_spell_save_dc" } },
           expiresAt: {
             kind: "concentration",
             combatantId: fighterId,
             durationTicks: elapsedTimeTicks(7),
           },
+          conditions: ["prone", "incapacitated"],
+          end: {
+            kind: "endTurnSave",
+            save: { ability: "wis", dc: { kind: "caster_spell_save_dc" } },
+            heightenedSpellTargetDisadvantage: null,
+            damageSave: { rollMode: "advantage" },
+          },
+          turnStartDamage: null,
+          turnRestriction: { kind: "cannotEndProneOnItself" },
+          speed: null,
         },
       },
     );

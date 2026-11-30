@@ -737,7 +737,7 @@ describe("level 5 SDK tracer bullets", () => {
           kind: "condition",
           sourceProcedureRef: stunningStrikeProcedureRef,
           sourceCombatantId: monkId,
-          condition: "stunned",
+          conditions: ["stunned"],
           expiresAt: { kind: "startOfTurn", combatantId: monkId },
         }),
       ]),
@@ -2459,7 +2459,14 @@ describe("level 5 SDK tracer bullets", () => {
       expect(target.activeEffects).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: "saveGatedAreaControl",
+            kind: "condition",
+            conditions: ["charmed", "incapacitated"],
+            end: {
+              kind: "shake",
+              shakerReach: "physicalReach",
+              followUpSave: null,
+            },
+            speed: { kind: "zero" },
             sourceProcedureRef: act.subject.procedureRef,
             sourceCombatantId: hypnoticPatternCase.casterId,
           }),

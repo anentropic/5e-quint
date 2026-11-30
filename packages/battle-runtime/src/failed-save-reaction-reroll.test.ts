@@ -708,15 +708,17 @@ function withConditionRepeatSave(
     ownerId: input.ownerId,
     effect: {
       kind: "condition",
-      condition: input.condition,
+      conditions: [input.condition],
       end: {
         kind: "endTurnSave" as const,
         save: repeatSave,
         heightenedSpellTargetDisadvantage: null,
+        damageSave: null,
       },
       expiresAt: repeatSaveExpiry,
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
     },
   });
   // The low-level boundary allocates only the spell family; the other
@@ -737,7 +739,7 @@ function withConditionRepeatSave(
                   kind: "condition",
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
-                  condition: input.condition,
+                  conditions: [input.condition],
                   end: {
                     kind: "countedEndTurnSave" as const,
                     save: repeatSave,
@@ -751,20 +753,23 @@ function withConditionRepeatSave(
                   expiresAt: repeatSaveExpiry,
                   turnStartDamage: null,
                   turnRestriction: null,
+                  speed: null,
                 }
               : {
                   kind: "condition",
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
-                  condition: input.condition,
+                  conditions: [input.condition],
                   end: {
                     kind: "endTurnSave" as const,
                     save: repeatSave,
                     heightenedSpellTargetDisadvantage: null,
+                    damageSave: null,
                   },
                   expiresAt: repeatSaveExpiry,
                   turnStartDamage: null,
                   turnRestriction: null,
+                  speed: null,
                 },
         });
   return withEffect;

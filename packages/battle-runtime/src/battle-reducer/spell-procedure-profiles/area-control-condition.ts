@@ -1,5 +1,8 @@
 import type { Condition } from "@dnd/shared/game-facts";
-import { combatantConditions } from "../../active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  isConditionActiveEffectEndingBy,
+} from "../../active-effect/condition-ledger.ts";
 import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
 import type { AdmittedSpellFacts } from "./profile.ts";
@@ -1112,16 +1115,27 @@ function applySaveGatedAreaControlControlEffects(
     }
     const replacing = target.activeEffects.filter(
       (effect) =>
-        effect.kind === "saveGatedAreaControl" &&
+        isConditionActiveEffectEndingBy(effect, "shake") &&
         effect.sourceProcedureRef === invocation.sourceProcedureRef &&
         effect.sourceCombatantId === actorId,
     );
     const allocation = allocateBattleEffectOccurrenceForCreature({
       owner: target,
       effect: {
-        kind: "saveGatedAreaControl" as const,
+        kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
+        // RAW: Charmed, and while Charmed the creature has the Incapacitated
+        // condition and a Speed of 0.
+        conditions: SAVE_GATED_AREA_CONTROL_FAILED_SAVE_CONDITIONS,
+        end: {
+          kind: "shake" as const,
+          shakerReach: "physicalReach" as const,
+          followUpSave: null,
+        },
+        turnStartDamage: null,
+        turnRestriction: null,
+        speed: { kind: "zero" as const },
         expiresAt: {
           kind: "concentration" as const,
           combatantId: actorId,

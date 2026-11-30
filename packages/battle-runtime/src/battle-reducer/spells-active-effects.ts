@@ -31,7 +31,10 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.OBJECT_LIGHT_EMITTER_LIFECYCLE BATTLE.SPELL.DANCING_LIGHTS_EMITTER_LIFECYCLE
 export { applyDirectConditionSpellEffects } from "./direct-condition-lifecycle.ts";
 
-import { combatantConditions } from "../active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  givesCondition,
+} from "../active-effect/condition-ledger.ts";
 import type { SpellCombiningKey } from "../procedure-execution/spell-combining-key.ts";
 import { Match } from "effect";
 import type { Condition } from "@dnd/shared/game-facts";
@@ -138,7 +141,11 @@ import {
   PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION,
   PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
   PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
+  SAVE_GATED_CONDITION_WITH_REPEAT_AUTHORED_FACTS,
+  SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
   SPELL_CREATED_HELD_OBJECT_MELEE_REACH_FEET,
+  STAGED_SAVE_CONDITION_AUTHORED_FACTS,
+  STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
 } from "./domain-constants.ts";
 import {
   battleCreatureWithSpellCreatedHeldObjectHand,
@@ -1745,7 +1752,7 @@ export function applyFailedSaveSpellConditionEffects(
       (activeEffect) =>
         activeEffect.kind === "condition" &&
         sourceRefsMatch(activeEffect, sourceProcedureRef, sourceCombatantId) &&
-        activeEffect.condition === appliedEffect.condition,
+        givesCondition(activeEffect, appliedEffect.condition),
     );
     const expiresAt = activeEffectExpirationForPostDamageRider(
       state,
@@ -1758,8 +1765,9 @@ export function applyFailedSaveSpellConditionEffects(
         kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        condition: appliedEffect.condition,
+        conditions: [appliedEffect.condition] as const,
         turnRestriction: null,
+        speed: null,
         expiresAt,
       };
       if (appliedEffect.repeatSave === null) {
@@ -1796,6 +1804,7 @@ export function applyFailedSaveSpellConditionEffects(
                   heightenedSpellTargetId,
                 ),
               save: appliedEffect.repeatSave,
+              damageSave: null,
             },
       };
     })();
@@ -1909,14 +1918,29 @@ export function applyStagedSaveConditionPendingRepeatEffects(
     const allocation = allocateBattleEffectOccurrenceForCreature({
       owner: target,
       effect: {
-        kind: "stagedSaveConditionPendingRepeat" as const,
+        kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        repeatAt: endOfNextTurnExpiration(
-          state,
-          targetId,
-          END_OF_NEXT_TURN_DURING_TURN,
-        ),
+        conditions: STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
+        end: {
+          kind: "shake" as const,
+          shakerReach: "within5Feet" as const,
+          followUpSave: {
+            at: endOfNextTurnExpiration(
+              state,
+              targetId,
+              END_OF_NEXT_TURN_DURING_TURN,
+            ),
+            save: { ability: invocation.ability, dc: invocation.dc },
+            failedSaveConditions: [
+              STAGED_SAVE_CONDITION_AUTHORED_FACTS.phase.repeat.onFailAgain
+                .condition,
+            ],
+          },
+        },
+        turnStartDamage: null,
+        turnRestriction: null,
+        speed: null,
         expiresAt: {
           kind: "concentration" as const,
           combatantId: actorId,
@@ -1959,13 +1983,26 @@ export function applySaveGatedConditionWithRepeatEffects(
     const allocation = allocateBattleEffectOccurrenceForCreature({
       owner: target,
       effect: {
-        kind: "saveGatedConditionWithRepeat" as const,
+        kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        repeatSaveRollMode: saveGatedConditionWithRepeatRepeatSaveRollMode(
-          targetId,
-          heightenedSpellTargetId,
-        ),
+        conditions: SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
+        end: {
+          kind: "endTurnSave" as const,
+          save: { ability: invocation.ability, dc: invocation.dc },
+          heightenedSpellTargetDisadvantage:
+            targetId === heightenedSpellTargetId
+              ? { kind: "heightenedSpellTargetDisadvantage" as const }
+              : null,
+          damageSave: {
+            rollMode:
+              SAVE_GATED_CONDITION_WITH_REPEAT_AUTHORED_FACTS.phase.repeats
+                .onDamage.rollMode,
+          },
+        },
+        turnStartDamage: null,
+        turnRestriction: { kind: "cannotEndProneOnItself" as const },
+        speed: null,
         expiresAt: {
           kind: "concentration" as const,
           combatantId: actorId,
@@ -1995,16 +2032,6 @@ export function applySaveGatedConditionWithRepeatEffects(
     (nextState, targetId) => breakBattleConcentration(nextState, targetId),
     effected,
   );
-}
-
-function saveGatedConditionWithRepeatRepeatSaveRollMode(
-  targetId: CombatantId,
-  heightenedSpellTargetId: CombatantId | undefined,
-): Extract<
-  BattleActiveEffect,
-  { readonly kind: "saveGatedConditionWithRepeat" }
->["repeatSaveRollMode"] {
-  return targetId === heightenedSpellTargetId ? "disadvantage" : null;
 }
 
 export function applyPersistentAreaSaveConditionCastEffects(input: {
@@ -2911,8 +2938,10 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
     (candidate) =>
       candidate.kind === "condition" &&
       activeEffectSourceMatches(candidate, effect) &&
-      candidate.condition ===
+      givesCondition(
+        candidate,
         PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
+      ),
   );
   const allocation = allocateBattleEffectOccurrenceForCreature({
     owner: target,
@@ -2920,7 +2949,7 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
       kind: "condition",
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
-      condition: PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
+      conditions: [PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION],
       end: {
         kind: "escape",
         escape: {
@@ -2933,6 +2962,7 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
       },
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
       expiresAt: effect.expiresAt,
     },
   });
@@ -2962,8 +2992,10 @@ export function removePersistentAreaSaveConditionEscapeRestrainedCondition(input
     (candidate): candidate is BattleActiveEffect & ConditionActiveEffect =>
       candidate.kind === "condition" &&
       activeEffectSourceMatches(candidate, input) &&
-      candidate.condition ===
+      givesCondition(
+        candidate,
         PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
+      ),
   );
   return effect === undefined
     ? input.state
@@ -3318,10 +3350,11 @@ function spellPostDamageRiderActiveEffect(input: {
       kind: "condition" as const,
       sourceProcedureRef: input.sourceProcedureRef,
       sourceCombatantId: input.actorId,
-      condition: rider.condition,
+      conditions: [rider.condition] as const,
       end: { kind: "expiry" as const },
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
       expiresAt,
     })),
     Match.when({ kind: "opportunityAttackDenied" }, () => ({

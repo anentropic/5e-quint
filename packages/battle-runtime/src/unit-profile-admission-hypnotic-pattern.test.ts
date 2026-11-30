@@ -1,4 +1,7 @@
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  isConditionActiveEffectEndingBy,
+} from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L3SPELL-08-HYPNOTIC-PATTERN-CONTROL-RUNTIME hypnotic_pattern
@@ -463,7 +466,12 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     expect(Number(effectiveWalkSpeed(cast.state, target))).toBe(0);
     expect(target.activeEffects).toEqual([
       expect.objectContaining({
-        kind: "saveGatedAreaControl",
+        kind: "condition",
+        end: {
+          kind: "shake",
+          shakerReach: "physicalReach",
+          followUpSave: null,
+        },
         sourceProcedureRef: act.subject.procedureRef,
         sourceCombatantId: spellCasterId,
         expiresAt: {
@@ -674,8 +682,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     );
     expect(Number(effectiveWalkSpeed(cast.state, target))).toBe(0);
     expect(
-      target.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      target.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(true);
     expect(
@@ -770,8 +778,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     );
     expect(Number(effectiveWalkSpeed(cast.state, target))).toBeGreaterThan(0);
     expect(
-      target.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      target.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
     expect(
@@ -807,8 +815,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     const cast = castFailedHypnoticPattern(state);
     const controlled = requireCombatant(cast.state, spellTargetId);
     expect(
-      controlled.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      controlled.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(true);
 
@@ -822,8 +830,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     });
     const target = requireCombatant(damaged, spellTargetId);
     expect(
-      target.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      target.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
     expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
@@ -854,8 +862,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
       Number(effectiveWalkSpeed(concentrationBroken, target)),
     ).toBeGreaterThan(0);
     expect(
-      target.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      target.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
     expect(
@@ -876,7 +884,7 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
       {
         ...controlled,
         activeEffects: controlled.activeEffects.map((effect) =>
-          effect.kind === "saveGatedAreaControl" &&
+          isConditionActiveEffectEndingBy(effect, "shake") &&
           effect.expiresAt.kind === "concentration"
             ? {
                 ...effect,
@@ -939,8 +947,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     });
     const firstCast = castFailedHypnoticPattern(state);
     const firstControlled = requireCombatant(firstCast.state, spellTargetId);
-    const firstControl = firstControlled.activeEffects.find(
-      (effect) => effect.kind === "saveGatedAreaControl",
+    const firstControl = firstControlled.activeEffects.find((effect) =>
+      isConditionActiveEffectEndingBy(effect, "shake"),
     );
     if (firstControl === undefined) {
       throw new Error("Expected the first Hypnotic Pattern occurrence.");
@@ -967,13 +975,18 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
       }),
     );
     const controlled = requireCombatant(recast.state, spellTargetId);
-    const recastControls = controlled.activeEffects.filter(
-      (effect) => effect.kind === "saveGatedAreaControl",
+    const recastControls = controlled.activeEffects.filter((effect) =>
+      isConditionActiveEffectEndingBy(effect, "shake"),
     );
     expect(recastControls).toHaveLength(1);
     expect(controlled.activeEffects).toEqual([
       expect.objectContaining({
-        kind: "saveGatedAreaControl",
+        kind: "condition",
+        end: {
+          kind: "shake",
+          shakerReach: "physicalReach",
+          followUpSave: null,
+        },
         effectRef: expect.any(String),
       }),
     ]);
@@ -998,8 +1011,8 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     });
     const target = requireCombatant(damaged, spellTargetId);
     expect(
-      target.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      target.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
     expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
@@ -1237,7 +1250,16 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
           kind: "activeEffect",
           ownerId: spellTargetId,
           effect: {
-            kind: "saveGatedAreaControl" as const,
+            kind: "condition" as const,
+            conditions: ["charmed", "incapacitated"] as const,
+            end: {
+              kind: "shake" as const,
+              shakerReach: "physicalReach" as const,
+              followUpSave: null,
+            },
+            turnStartDamage: null,
+            turnRestriction: null,
+            speed: { kind: "zero" as const },
             sourceProcedureRef: unrelatedSource,
             sourceCombatantId: unrelatedCasterId,
             expiresAt: {
@@ -1252,7 +1274,7 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     const unrelatedOccurrence = allocated.occurrences[0];
     if (
       unrelatedOccurrence?.kind !== "activeEffect" ||
-      unrelatedOccurrence.effect.kind !== "saveGatedAreaControl"
+      !isConditionActiveEffectEndingBy(unrelatedOccurrence.effect, "shake")
     ) {
       throw new Error("Expected allocated unrelated Hypnotic Pattern control.");
     }
@@ -1268,12 +1290,17 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
     expect(effects).toContainEqual(unrelatedOccurrence.effect);
     const freshControl = effects.find(
       (effect) =>
-        effect.kind === "saveGatedAreaControl" &&
+        isConditionActiveEffectEndingBy(effect, "shake") &&
         effect.effectRef !== unrelatedOccurrence.effect.effectRef,
     );
     expect(freshControl).toEqual(
       expect.objectContaining({
-        kind: "saveGatedAreaControl",
+        kind: "condition",
+        end: {
+          kind: "shake",
+          shakerReach: "physicalReach",
+          followUpSave: null,
+        },
         sourceCombatantId: spellCasterId,
         expiresAt: expect.objectContaining({ kind: "concentration" }),
       }),

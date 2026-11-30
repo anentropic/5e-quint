@@ -1,4 +1,7 @@
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  isConditionActiveEffectEndingBy,
+} from "./active-effect/condition-ledger.ts";
 import { Schema } from "effect";
 import { SpatialMeleeSpellAttackProxyRepeatTargetingSchema } from "./active-effect/codecs.ts";
 import { admittedSpellInvocationCastingFacts } from "./battle-reducer/spell-procedure-profiles/profile.ts";
@@ -2164,7 +2167,7 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     );
     expect(releasedEffects).toEqual([
       expect.objectContaining({
-        condition: "invisible",
+        conditions: ["invisible"],
         expiresAt: {
           kind: "duration",
           durationTicks: storedInvocation.activeEffect.expiresAt.durationTicks,
@@ -2723,13 +2726,8 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     if (released.tag !== "released") return;
     const caster = requireCombatant(released.state, spellCasterId);
     const target = requireCombatant(released.state, spellTargetId);
-    const control = target.activeEffects.find(
-      (
-        effect,
-      ): effect is Extract<
-        BattleActiveEffect,
-        { readonly kind: "saveGatedAreaControl" }
-      > => effect.kind === "saveGatedAreaControl",
+    const control = target.activeEffects.find((effect) =>
+      isConditionActiveEffectEndingBy(effect, "shake"),
     );
 
     expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
@@ -2738,7 +2736,8 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     );
     expect(Number(effectiveWalkSpeed(released.state, target))).toBe(0);
     expect(control).toMatchObject({
-      kind: "saveGatedAreaControl",
+      kind: "condition",
+      end: { kind: "shake", shakerReach: "physicalReach", followUpSave: null },
       sourceCombatantId: spellCasterId,
       expiresAt: {
         kind: "duration",
@@ -2783,8 +2782,8 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
       throw new Error("Expected target after duration cleanup.");
     }
     expect(
-      expiredTarget.activeEffects.some(
-        (effect) => effect.kind === "saveGatedAreaControl",
+      expiredTarget.activeEffects.some((effect) =>
+        isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
     expect(hasCondition(combatantConditions(expiredTarget), "charmed")).toBe(
@@ -2916,13 +2915,8 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     ).toBeNull();
     const caster = requireCombatant(afterDecline.state, spellCasterId);
     const target = requireCombatant(afterDecline.state, spellTargetId);
-    const control = target.activeEffects.find(
-      (
-        effect,
-      ): effect is Extract<
-        BattleActiveEffect,
-        { readonly kind: "saveGatedAreaControl" }
-      > => effect.kind === "saveGatedAreaControl",
+    const control = target.activeEffects.find((effect) =>
+      isConditionActiveEffectEndingBy(effect, "shake"),
     );
 
     expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
@@ -2931,7 +2925,8 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     );
     expect(Number(effectiveWalkSpeed(afterDecline.state, target))).toBe(0);
     expect(control).toMatchObject({
-      kind: "saveGatedAreaControl",
+      kind: "condition",
+      end: { kind: "shake", shakerReach: "physicalReach", followUpSave: null },
       sourceProcedureRef: storedSpellProcedureRefInState(
         state,
         storedInvocation,
@@ -3876,7 +3871,7 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
         "spiritual-weapon-relationship-source",
       ),
       sourceCombatantId: spatialMeleeSpellAttackProxyRelationshipSourceId,
-      condition: "charmed" as const,
+      conditions: ["charmed" as const],
       end: {
         kind: "escape" as const,
         escape: { kind: "targetDamagedByCasterOrAlly" as const },
@@ -3887,6 +3882,7 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
         durationTicks: elapsedTimeTicks(1),
       },
       turnRestriction: null,
+      speed: null,
     } satisfies BattleActiveEffect;
     const state: BattleState = {
       ...release.state,
@@ -5480,7 +5476,6 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     expect(repeatSave).toMatchObject({
       saveGatedConditionRepeatSave: {
         targetId: spellTargetId,
-        trigger: "damage",
       },
     });
     const repeatSaveFill = repeatSavingThrowOutcomeFill(repeatSave, [
@@ -6431,15 +6426,24 @@ function stateWithTargetStagedCondition(
   sourceProcedureRef: BattleProcedureExecutionRef,
 ): BattleState {
   const saveGatedConditionWithRepeatEffect = {
-    kind: "saveGatedConditionWithRepeat",
+    kind: "condition",
     sourceProcedureRef,
     sourceCombatantId: spellCasterId,
-    repeatSaveRollMode: null,
     expiresAt: {
       kind: "concentration",
       combatantId: spellCasterId,
       durationTicks: elapsedTimeTicks(60),
     },
+    conditions: ["prone", "incapacitated"],
+    end: {
+      kind: "endTurnSave",
+      save: { ability: "wis", dc: { kind: "caster_spell_save_dc" } },
+      heightenedSpellTargetDisadvantage: null,
+      damageSave: { rollMode: "advantage" },
+    },
+    turnStartDamage: null,
+    turnRestriction: { kind: "cannotEndProneOnItself" },
+    speed: null,
   } as const;
   return battleStateWithAllocatedEffectForTest({
     state,
