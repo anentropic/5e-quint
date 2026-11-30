@@ -3250,7 +3250,7 @@ export function activeEffectKindForSpellPostDamageRider(
   rider: SpellActiveEffectPostDamageRider,
 ): BattleActiveEffect["kind"] {
   return Match.value(rider).pipe(
-    Match.when({ kind: "speedDelta" }, () => "speedDelta" as const),
+    Match.when({ kind: "speedDelta" }, () => "speedModifier" as const),
     Match.when({ kind: "condition" }, () => "spellCondition" as const),
     Match.when(
       { kind: "opportunityAttackDenied" },
@@ -3276,7 +3276,7 @@ type SpellPostDamageRiderActiveEffect = Extract<
   BattleActiveEffect,
   {
     readonly kind:
-      | "speedDelta"
+      | "speedModifier"
       | "spellCondition"
       | "opportunityAttackDenied"
       | "nextAttackRollAgainstSelf"
@@ -3333,11 +3333,14 @@ function spellPostDamageRiderActiveEffect(input: {
   );
   const effect = Match.value(input.rider).pipe(
     Match.when({ kind: "speedDelta" }, (rider) => ({
-      kind: "speedDelta" as const,
+      kind: "speedModifier" as const,
       sourceProcedureRef: input.sourceProcedureRef,
       sourceCombatantId: input.actorId,
-      spellCombiningKey: input.spellCombiningKey,
-      deltaFeet: rider.deltaFeet,
+      change: { kind: "delta" as const, deltaFeet: rider.deltaFeet },
+      overlap: {
+        kind: "sameSpell" as const,
+        spellCombiningKey: input.spellCombiningKey,
+      },
       expiresAt,
     })),
     Match.when({ kind: "condition" }, (rider) => ({

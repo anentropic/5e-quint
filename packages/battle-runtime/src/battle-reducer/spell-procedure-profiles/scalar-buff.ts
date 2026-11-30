@@ -171,9 +171,15 @@ type ScalarBuffInvocation = Extract<
 const ScalarBuffActiveEffectTemplateSchema = Schema.Union([
   Schema.Struct({
     sourceCombatantId: CombatantId,
-    kind: Schema.Literal("speedDelta"),
-    spellCombiningKey: SpellCombiningKeySchema,
-    deltaFeet: MovementDeltaFeet,
+    kind: Schema.Literal("speedModifier"),
+    change: Schema.Struct({
+      kind: Schema.Literal("delta"),
+      deltaFeet: MovementDeltaFeet,
+    }),
+    overlap: Schema.Struct({
+      kind: Schema.Literal("sameSpell"),
+      spellCombiningKey: SpellCombiningKeySchema,
+    }),
     expiresAt: BattleActiveEffectExpirationSchema,
     ...BattleEffectOccurrenceTemplateSchemaFields,
   }),
@@ -1798,10 +1804,10 @@ function scalarBuffNonInstantEffectForCast(
     Match.when({ kind: "speedDelta" }, ({ deltaFeet }) => ({
       kind: "activeEffect" as const,
       activeEffect: {
-        kind: "speedDelta" as const,
+        kind: "speedModifier" as const,
         sourceCombatantId: actorId,
-        spellCombiningKey,
-        deltaFeet,
+        change: { kind: "delta" as const, deltaFeet },
+        overlap: { kind: "sameSpell" as const, spellCombiningKey },
         expiresAt: scalarBuffExpirationForEffect(actorId, duration, false),
       },
     })),
