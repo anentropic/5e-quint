@@ -161,7 +161,7 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
     expect(
       requireCombatant(replayed, spellTargetId).activeEffects.filter(
         (effect) =>
-          effect.kind === "unitFeatureCondition" &&
+          effect.kind === "condition" &&
           effect.sourceProcedureRef === procedureRef,
       ),
     ).toHaveLength(1);
@@ -315,11 +315,11 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
     expect(failedTarget.activeEffects).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          kind: "unitFeatureCondition",
+          kind: "condition",
           sourceProcedureRef: procedureRef,
           sourceCombatantId: spellCasterId,
           condition: "frightened",
-          earlyEnd: { kind: "targetTakesAnyDamage" },
+          end: { kind: "anyDamage" },
           turnRestriction: { kind: "moveActionOrBonusAction" },
           expiresAt: { kind: "duration", durationTicks: 10 },
         }),
@@ -362,7 +362,7 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
     expect(
       damagedTarget.activeEffects.some(
         (effect) =>
-          effect.kind === "unitFeatureCondition" &&
+          effect.kind === "condition" &&
           effect.sourceProcedureRef === procedureRef,
       ),
     ).toBe(false);

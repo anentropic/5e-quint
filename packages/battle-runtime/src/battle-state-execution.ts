@@ -414,6 +414,7 @@ import type {
   BattleSpellEffectBase,
   BattleSpellActiveEffectTemplate,
   BattleSpellSpeedModifierEffect,
+  ConditionActiveEffectEndingBy,
   MarkedDamageRiderRetargetTiming,
   PersistentArmorSpellActiveEffect,
   SelfTransformationNaturalWeaponFacts,
@@ -513,6 +514,9 @@ export type {
   BattleActiveEffect,
   BattleActiveEffectExpiration,
   BattlePossessionAttemptDisposition,
+  ConditionActiveEffect,
+  ConditionActiveEffectEndingBy,
+  ConditionEffectEnd,
   BattleShapeShiftReplacementFormFacts,
   BattleSpellEffectEarlyEnd,
   BattleTurnAnchor,
@@ -3207,10 +3211,7 @@ type DirectConditionSpellInvocationShape = {
   readonly actionCost: "magicAction" | "bonusAction";
   readonly targeting: SpellTargetListTargeting;
   readonly activeEffect: BattleSpellActiveEffectTemplate<
-    Extract<
-      BattleActiveEffect,
-      { readonly kind: "targetActionEndedSpellCondition" }
-    >
+    ConditionActiveEffectEndingBy<"targetAction">
   >;
   readonly rangeFeet: MovementFeet;
 };
@@ -6502,12 +6503,12 @@ export type BattleSaveGatedConditionRepeatSavingThrowOutcomeHole = {
   readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
   readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
 } & BattleSavingThrowAfterRollHoleOptions;
-export type BattleSpellConditionCountedEndTurnSavingThrowOutcomeHole = {
+export type BattleConditionCountedEndTurnSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
   readonly kind: "savingThrowOutcome";
   readonly label: string;
-  readonly spellConditionCountedEndTurnSave: {
+  readonly conditionCountedEndTurnSave: {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
@@ -6742,31 +6743,12 @@ export type BattleDirectionalPersistentAreaDirectionChoiceHole = {
   readonly directionId: BattleLineDirectionId;
   readonly requiresTableSpatialFact: true;
 };
-export type BattleSpellConditionEndTurnSavingThrowOutcomeHole = {
+export type BattleConditionEndTurnSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
   readonly kind: "savingThrowOutcome";
   readonly label: string;
-  readonly spellConditionEndTurnSave: {
-    readonly targetId: CombatantId;
-    readonly sourceProcedureRef: BattleProcedureExecutionRef;
-    readonly sourceCombatantId: CombatantId;
-    readonly condition: Condition;
-    readonly save: SpellConditionRepeatSave;
-  };
-  readonly ability: Ability;
-  readonly dc: DcSource;
-  readonly areaChoices: readonly [];
-  readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
-  readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
-  readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
-} & BattleSavingThrowAfterRollHoleOptions;
-export type BattleUnitFeatureConditionEndTurnSavingThrowOutcomeHole = {
-  readonly holeInstanceKey: HoleInstanceKey;
-  readonly holeId: BattleHoleId;
-  readonly kind: "savingThrowOutcome";
-  readonly label: string;
-  readonly unitFeatureConditionEndTurnSave: {
+  readonly conditionEndTurnSave: {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
@@ -7660,7 +7642,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "statBlockRecharge",
   "turnStartTemporaryHitPoints",
   "turnStartHeroicInspiration",
-  "spellConditionTurnStartDamage",
+  "conditionTurnStartDamage",
   "spellTurnStartDamageAndSave",
   "persistentAreaSourceTurnTranslation",
 ] as const;
@@ -8025,9 +8007,8 @@ export type BattleHole =
   | BattleTranslatingPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaDirectionChoiceHole
-  | BattleSpellConditionEndTurnSavingThrowOutcomeHole
-  | BattleSpellConditionCountedEndTurnSavingThrowOutcomeHole
-  | BattleUnitFeatureConditionEndTurnSavingThrowOutcomeHole
+  | BattleConditionEndTurnSavingThrowOutcomeHole
+  | BattleConditionCountedEndTurnSavingThrowOutcomeHole
   | BattleTurnConstraintEndTurnSavingThrowOutcomeHole
   | BattleAbilityD20TestRollModeEndTurnSavingThrowOutcomeHole
   | BattlePersistentAreaSaveDamageRamMovementHole
