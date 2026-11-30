@@ -20,6 +20,11 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-glyph-stored-spell-release spell.invocation-glyph-stored-concentration-full-duration spell.invocation-glyph-stored-summon-object-placement
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.GLYPH_STORED_SPELL_RELEASE BATTLE.SPELL.GLYPH_STORED_CONCENTRATION_FULL_DURATION
 import type { SpellCombiningKey } from "../procedure-execution/spell-combining-key.ts";
+import type {
+  SpeedModifier,
+  SpeedModifierChange,
+  SpellSpeedModifier,
+} from "./speed-modifier.ts";
 import type { ArmorClass } from "@dnd/shared-algebras/armor-class-values";
 import type { AttackOnceOrDashDisengageHideUtilizeActionRestriction } from "@dnd/shared-algebras/action-economy-algebra";
 import type { ElapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
@@ -30,7 +35,6 @@ import type {
   AttackBonus,
   Condition,
   DamageDieSize,
-  MovementDeltaFeet,
   MovementFeet,
   Round as RoundType,
 } from "@dnd/shared/types";
@@ -88,7 +92,6 @@ export type {
   TurnAnchoredBattleActiveEffectExpiration,
 } from "./expiration.ts";
 import type { BattleActiveEffectSource } from "./source.ts";
-import type { BrutalStrikeHamstringEffect } from "../procedure-execution/brutal-strike.ts";
 
 export type AreaSpellEffectHeightenedRepeatSaveRider = null | {
   readonly kind: "heightenedSpellTargetDisadvantage";
@@ -118,9 +121,6 @@ export type BattleEffectOccurrenceTemplate<E> = E extends unknown
     }
   : never;
 export type BattleSpellEffectBase = BattleActiveEffectSource;
-export type BattleSourceTurnActiveEffectExpiration = {
-  readonly kind: "startOfSourceTurn";
-};
 export type MarkedDamageRiderFindingAdvantage = {
   readonly kind: "findingAdvantage";
   readonly ability: "wis";
@@ -405,53 +405,11 @@ export type BattleActiveEffect = (
         { readonly kind: "duration" }
       >;
     })
-  | (BattleUnitFeatureEffectBase & {
-      readonly kind: "selfSpeedZero";
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "endOfTurn" }
-      >;
-    })
-  | (BattleSpellEffectBase & {
-      readonly kind: "speedDelta";
-      /** The spell that made it: castings of one spell don't combine. */
-      readonly spellCombiningKey: SpellCombiningKey;
-      readonly deltaFeet: MovementDeltaFeet;
-      readonly expiresAt: BattleActiveEffectExpiration;
-    })
-  | (BattleUnitFeatureEffectBase & {
-      readonly kind: "weaponMasterySpeedReduction";
-      readonly reductionFeet: MovementFeet;
-      readonly expiresAt: BattleActiveEffectExpiration;
-    })
-  | (BattleUnitFeatureEffectBase & {
-      readonly kind: "brutalStrikeHamstring";
-      readonly effect: BrutalStrikeHamstringEffect;
-      readonly expiresAt: BattleSourceTurnActiveEffectExpiration;
-    })
-  | (BattleUnitFeatureEffectBase & {
-      readonly kind: "speedHalved";
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "startOfTurn" }
-      >;
-    })
-  | (BattleSpellEffectBase &
-      BattleReplayAddressableEffect & {
-        readonly kind: "speedRatio";
-        /** The spell that made it: castings of one spell don't combine. */
-        readonly spellCombiningKey: SpellCombiningKey;
-        readonly numerator: number;
-        readonly denominator: number;
-        readonly expiresAt: BattleActiveEffectExpiration;
+  | (BattleActiveEffectSource &
+      BattleReplayAddressableEffect &
+      SpeedModifier & {
+        readonly kind: "speedModifier";
       })
-  | (BattleSpellEffectBase & {
-      readonly kind: "spellSpeedZero";
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "endOfTurn" }
-      >;
-    })
   | (BattleSpellEffectBase & {
       readonly kind: "specialSpeedGrant";
       readonly expiresAt: BattleActiveEffectExpiration;
@@ -865,6 +823,8 @@ export type BattleActiveEffect = (
   | (BattleSpellEffectBase &
       BattleReplayAddressableEffect & {
         readonly kind: "spellEndTargetState";
+        /** The spell that made it: castings of one spell don't combine. */
+        readonly spellCombiningKey: SpellCombiningKey;
         readonly condition: "incapacitated";
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       })
@@ -1047,7 +1007,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "magicSuppressionEmanation",
   "bardicInspirationDie",
   "perceptionGatedAttackRollDefense",
-  "brutalStrikeHamstring",
   "persistentAreaSaveDamage",
   "compelledNextTurnBehavior",
   "conditionImmunity",
@@ -1083,7 +1042,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "savingThrowRollMode",
   "seeInvisibleAndEthereal",
   "selfAttackRollAndAbilityCheckRollMode",
-  "selfSpeedZero",
   "selfTransformation",
   "afterHitDamageAndIllumination",
   "stagedSaveConditionPendingRepeat",
@@ -1092,9 +1050,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "saveGatedTurnConstraintBundle",
   "sourceDamageRollPenalty",
   "specialSpeedGrant",
-  "speedDelta",
-  "speedHalved",
-  "speedRatio",
+  "speedModifier",
   "spellArmorClassBonus",
   "spellArmorClassFloor",
   "spellBaseArmorClass",
@@ -1114,7 +1070,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "spellMarkedDamageRider",
   "spellObjectContactDamage",
   "spellShapeShiftedForm",
-  "spellSpeedZero",
   "spellTurnEndDamage",
   "spellTurnStartDamageAndSave",
   "spellWeaponAttackOverride",
@@ -1126,7 +1081,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "turnStartTemporaryHitPoints",
   "unitFeatureCondition",
   "unitFeatureConditionEndTurnSave",
-  "weaponMasterySpeedReduction",
   "linkedDefenseResistanceDamageShare",
   "persistentAreaSaveConditionEscape",
 ] as const satisfies readonly BattleActiveEffect["kind"][];
@@ -1163,3 +1117,12 @@ export type DirectConditionSpellActiveEffectTemplate = Omit<
   >,
   "conditionHadNonSpellSource"
 >;
+
+/** A spell's Speed modifier effect, whose change is of one kind. */
+export type BattleSpellSpeedModifierEffect<
+  Change extends SpeedModifierChange["kind"],
+> = BattleActiveEffectSource &
+  BattleReplayAddressableEffect &
+  SpellSpeedModifier<
+    Extract<SpeedModifierChange, { readonly kind: Change }>
+  > & { readonly kind: "speedModifier" };

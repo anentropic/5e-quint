@@ -29,7 +29,7 @@ import {
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   abilityModifier,
-  movementFeet,
+  movementDeltaFeet,
   SIZES,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
@@ -757,10 +757,14 @@ export function applyWeaponMasterySlowAfterDamage(input: {
   const allocation = allocateBattleEffectOccurrenceForCreature({
     owner: target,
     effect: {
-      kind: "weaponMasterySpeedReduction",
+      kind: "speedModifier",
       sourceProcedureRef: selection.procedureRef,
       sourceCombatantId: attackerId,
-      reductionFeet: movementFeet(WEAPON_MASTERY_SPEED_REDUCTION_FEET),
+      change: {
+        kind: "delta",
+        deltaFeet: movementDeltaFeet(-WEAPON_MASTERY_SPEED_REDUCTION_FEET),
+      },
+      overlap: { kind: "reductionCap", feature: "weaponMasterySlow" },
       expiresAt: { kind: "startOfTurn", combatantId: attackerId },
     },
   });
@@ -768,7 +772,7 @@ export function applyWeaponMasterySlowAfterDamage(input: {
     ...allocation.owner.activeEffects.filter(
       (effect) =>
         !(
-          effect.kind === "weaponMasterySpeedReduction" &&
+          effect.kind === "speedModifier" &&
           "sourceProcedureRef" in effect &&
           effect.sourceProcedureRef === selection.procedureRef
         ),

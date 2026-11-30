@@ -864,11 +864,26 @@ ratio and a hit point maximum increase. An Armor Class bonus and a hit point
 maximum increase are as potent as their amount. A Speed change in feet is as
 potent as the feet it adds or removes, so a reduction compares by its size. A
 Speed ratio is as potent as the factor it changes Speed by, up or down, so
-doubling and halving are equally potent. Of equally potent castings the most recent applies, as in
-A79.
+doubling and halving are equally potent, and every Speed 0 is as potent as
+another. Of equally potent castings the most recent applies, as in A79.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Combining Spell
 Effects": "the most potent effect—such as the highest bonus—from those
 castings applies while their durations overlap." The SRD gives the highest
 bonus as its example, but doesn't say how a penalty or a ratio compares, and
 one spell's castings only differ in amount when cast at different levels.
+
+## A82: Each Stunning Strike halves a creature's Speed
+
+**Assumption:** A creature that succeeds on its save against two Stunning
+Strikes, from two monks, has its Speed halved by each while both last, so a
+Speed of 40 feet becomes 10 feet. When one ends, the other still halves it.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Stunning
+Strike": "On a successful save, the target's Speed is halved until the start
+of your next turn". `.references/srd-5.2.1/spells.md`, "Combining Spell
+Effects", covers castings of one spell only, and the SRD has no such rule for
+two uses of one feature on the same creature. Hamstring Blow ("only one
+Hamstring Blow at a time—the most recent one") and Slow ("the Speed reduction
+doesn't exceed 10 feet") each state their own overlap; Stunning Strike states
+none, so the model applies each halving.
