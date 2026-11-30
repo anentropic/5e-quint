@@ -1,4 +1,6 @@
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
+import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
@@ -213,7 +215,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     if (resolved.tag !== "resolved") {
       throw new Error("Expected Hold Person to resolve.");
     }
-    expect(resolved.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ paralyzed: true }),
       activeEffects: [
         expect.objectContaining({
@@ -230,7 +234,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         }),
       ],
     });
-    expect(resolved.state.combatants.get(secondHumanoidId)).toMatchObject({
+    expect(
+      withDerivedConditions(resolved.state.combatants.get(secondHumanoidId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -245,7 +251,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       resolved.state,
       spellCasterId,
     );
-    expect(concentrationBroken.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(concentrationBroken.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -274,7 +282,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       nearlyExpiredCombatants,
     ).value;
     expect(expiredCombatants.get(spellCasterId)?.concentration).toBeNull();
-    expect(expiredCombatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(expiredCombatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -318,7 +328,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     if (maintained.tag !== "resolved") {
       throw new Error("Expected failed Hold Person repeat save to resolve.");
     }
-    expect(maintained.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(maintained.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ paralyzed: true }),
       activeEffects: [
         expect.objectContaining({
@@ -352,7 +364,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         "Expected successful Hold Person repeat save to resolve.",
       );
     }
-    expect(ended.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(ended.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -400,7 +414,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     });
 
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
-    expect(requireCombatant(declined.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(declined.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ paralyzed: true }),
       activeEffects: [
         expect.objectContaining({
@@ -505,7 +521,11 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     if (selectedEnded.tag !== "resolved") {
       throw new Error("Expected selected Hold Person repeat save to resolve.");
     }
-    expect(requireCombatant(selectedEnded.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(
+        requireCombatant(selectedEnded.state, spellTargetId),
+      ),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -537,7 +557,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       );
     }
     expect(
-      requireCombatant(unselectedEnded.state, secondHumanoidId),
+      withDerivedConditions(
+        requireCombatant(unselectedEnded.state, secondHumanoidId),
+      ),
     ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
@@ -590,7 +612,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       throw new Error("Expected self-target Hold Person to resolve.");
     }
     const caster = requireCombatant(resolved.state, spellCasterId);
-    expect(caster).toMatchObject({
+    expect(withDerivedConditions(caster)).toMatchObject({
       concentration: null,
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
@@ -695,7 +717,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         effectKind: "spellEffect",
       },
     );
-    expect(resolved.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       concentration: null,
       conditions: expect.objectContaining({ paralyzed: true }),
       activeEffects: [
@@ -771,7 +795,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       { spellLevel: 2, count: 1, expended: 1 },
     ]);
     expect(resolved.state.currentTurnResources.actionResources).toEqual([]);
-    expect(resolved.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ paralyzed: true }),
       activeEffects: [],
     });
@@ -1008,7 +1034,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     }
 
     const poisonedTarget = requireCombatant(resolved.state, spellTargetId);
-    expect(hasCondition(poisonedTarget.conditions, "poisoned")).toBe(true);
+    expect(hasCondition(combatantConditions(poisonedTarget), "poisoned")).toBe(
+      true,
+    );
     expect(poisonedTarget.activeEffects).toContainEqual(
       expect.objectContaining({
         kind: "spellConditionCountedEndTurnSave",
@@ -1041,7 +1069,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     successState = resolveContagionTargetEndTurnSave(successState, true);
     expect(
       hasCondition(
-        requireCombatant(successState, spellTargetId).conditions,
+        combatantConditions(requireCombatant(successState, spellTargetId)),
         "poisoned",
       ),
     ).toBe(false);
@@ -1219,7 +1247,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     );
     expect(
       hasCondition(
-        requireCombatant(lockedState, spellTargetId).conditions,
+        combatantConditions(requireCombatant(lockedState, spellTargetId)),
         "poisoned",
       ),
     ).toBe(true);
@@ -1349,7 +1377,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     if (resolved.tag !== "resolved") {
       throw new Error("Expected Blindness/Deafness to resolve.");
     }
-    expect(resolved.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ deafened: true }),
       activeEffects: [
         expect.objectContaining({
@@ -1407,7 +1437,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     if (ended.tag !== "resolved") {
       throw new Error("Expected successful repeat save to resolve.");
     }
-    expect(ended.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(ended.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ deafened: true }),
       activeEffects: [],
     });
@@ -1688,7 +1720,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     });
 
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
-    expect(requireCombatant(declined.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(declined.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ directIncapacitated: true }),
       activeEffects: [
         expect.objectContaining({
@@ -1731,7 +1765,6 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       ),
       sourceCombatantId: spellCasterId,
       condition: "paralyzed" as const,
-      conditionHadNonSpellSource: false,
       heightenedSpellTargetDisadvantage: null,
       save: {
         ability: "wis" as const,
@@ -1749,7 +1782,6 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       ),
       sourceCombatantId: spellCasterId,
       condition: "poisoned" as const,
-      conditionHadNonSpellSource: false,
       heightenedSpellTargetDisadvantage: null,
       save: {
         ability: "con" as const,
@@ -1765,7 +1797,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         ...target,
       },
       applyCondition(
-        applyCondition(target.conditions, "paralyzed"),
+        applyCondition(target.standaloneConditions, "paralyzed"),
         "poisoned",
       ),
     );
@@ -1861,8 +1893,10 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       throw new Error("Expected Lesser Restoration to resolve.");
     }
     const cleansed = requireCombatant(resolved.state, spellTargetId);
-    expect(hasCondition(cleansed.conditions, "paralyzed")).toBe(false);
-    expect(hasCondition(cleansed.conditions, "poisoned")).toBe(true);
+    expect(hasCondition(combatantConditions(cleansed), "paralyzed")).toBe(
+      false,
+    );
+    expect(hasCondition(combatantConditions(cleansed), "poisoned")).toBe(true);
     expect(cleansed.activeEffects).not.toContainEqual(paralyzedEffect);
     expect(cleansed.activeEffects).toContainEqual(poisonedEffect);
     const caster = requireCombatant(resolved.state, spellCasterId);
@@ -1895,7 +1929,6 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       ),
       sourceCombatantId: spellCasterId,
       condition: "paralyzed" as const,
-      conditionHadNonSpellSource: false,
       heightenedSpellTargetDisadvantage: null,
       save: {
         ability: "wis" as const,
@@ -1911,7 +1944,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       {
         ...target,
       },
-      applyCondition(target.conditions, "paralyzed"),
+      applyCondition(target.standaloneConditions, "paralyzed"),
     );
     const concentratingState: BattleState = {
       ...baseState,
@@ -1976,7 +2009,9 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
     }
 
     const cleansed = requireCombatant(resolved.state, spellTargetId);
-    expect(hasCondition(cleansed.conditions, "paralyzed")).toBe(false);
+    expect(hasCondition(combatantConditions(cleansed), "paralyzed")).toBe(
+      false,
+    );
     expect(cleansed.activeEffects).not.toContainEqual(paralyzedEffect);
     expect(
       requireCombatant(resolved.state, spellCasterId).concentration,

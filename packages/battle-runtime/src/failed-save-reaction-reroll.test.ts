@@ -5,7 +5,7 @@
 // or a creature within 30 feet of you fails a saving throw against an effect
 // that applies the Charmed or Frightened condition, you can take a Reaction
 // to cause the save to be rerolled, and the new roll has Advantage."
-import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
+import { optionalCombatantConditions } from "./condition-ledger.test-support.ts";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { difficultyClass, DieRollResult } from "@dnd/shared/types";
 import { Result, Schema } from "effect";
@@ -21,7 +21,6 @@ import {
   interruptDecisionFill,
   resolveBattleInterrupt,
   resolveBattleSubject,
-  testBattleCreatureStateWithConditions,
   type BattleState,
   type BattleSubject,
 } from "./battle-runtime.test-support.ts";
@@ -365,7 +364,7 @@ describe("Countercharm: a Reaction rerolls a failed save against Charmed or Frig
     expect(resolved).toMatchObject({ tag: "resolved" });
     if (resolved.tag !== "resolved") throw new Error("Expected resolution.");
     expect(
-      resolved.state.combatants.get(spellTargetId)?.conditions,
+      optionalCombatantConditions(resolved.state.combatants.get(spellTargetId)),
     ).not.toEqual(expect.objectContaining({ charmed: true }));
     expect(currentInterruptCheckpoint(resolved.state)).toBeNull();
   });
@@ -392,9 +391,9 @@ describe("Countercharm: a Reaction rerolls a failed save against Charmed or Frig
 
     expect(resolved).toMatchObject({ tag: "resolved" });
     if (resolved.tag !== "resolved") throw new Error("Expected resolution.");
-    expect(resolved.state.combatants.get(spellTargetId)?.conditions).toEqual(
-      expect.objectContaining({ charmed: true }),
-    );
+    expect(
+      optionalCombatantConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toEqual(expect.objectContaining({ charmed: true }));
   });
 
   test("the new roll must have Advantage", () => {
@@ -531,7 +530,7 @@ describe("Countercharm's new roll is a fresh roll (the table's ruling)", () => {
     expect(resolved).toMatchObject({ tag: "resolved" });
     if (resolved.tag !== "resolved") throw new Error("Expected resolution.");
     expect(
-      resolved.state.combatants.get(spellTargetId)?.conditions,
+      optionalCombatantConditions(resolved.state.combatants.get(spellTargetId)),
     ).not.toEqual(expect.objectContaining({ charmed: true }));
     expect(heroicInspirationOf(resolved.state, spellTargetId)).toEqual(
       NO_HEROIC_INSPIRATION,
@@ -710,7 +709,6 @@ function withConditionRepeatSave(
     effect: {
       kind: "spellConditionEndTurnSave",
       condition: input.condition,
-      conditionHadNonSpellSource: false,
       heightenedSpellTargetDisadvantage: null,
       save: repeatSave,
       expiresAt: repeatSaveExpiry,
@@ -735,7 +733,6 @@ function withConditionRepeatSave(
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
                   condition: input.condition,
-                  conditionHadNonSpellSource: false,
                   save: repeatSave,
                   successes: 0,
                   failures: 0,
@@ -750,23 +747,11 @@ function withConditionRepeatSave(
                   sourceProcedureRef: allocated.sourceProcedureRef,
                   sourceCombatantId: input.sourceId,
                   condition: input.condition,
-                  conditionHadNonSpellSource: false,
                   save: repeatSave,
                   expiresAt: repeatSaveExpiry,
                 },
         });
-  const owner = withEffect.combatants.get(input.ownerId);
-  if (owner === undefined) throw new Error("Expected the repeat save's owner.");
-  return {
-    ...withEffect,
-    combatants: new Map(withEffect.combatants).set(
-      input.ownerId,
-      testBattleCreatureStateWithConditions(
-        owner,
-        applyCondition(owner.conditions, input.condition),
-      ),
-    ),
-  };
+  return withEffect;
 }
 
 function withoutActiveEffect(
@@ -862,7 +847,7 @@ const failedRepeatSave = {
 } as const;
 
 function conditionsOf(state: BattleState, id: CombatantId = spellCasterId) {
-  return state.combatants.get(id)?.conditions;
+  return optionalCombatantConditions(state.combatants.get(id));
 }
 
 describe("Countercharm on a repeat save at the end of a turn", () => {
@@ -1175,7 +1160,7 @@ describe("Countercharm on a repeat save at the end of a turn", () => {
     });
     const interruptedBard =
       requireNeedsHoles(interrupted).state.combatants.get(spellTargetId);
-    expect(interruptedBard?.conditions).toEqual(
+    expect(optionalCombatantConditions(interruptedBard)).toEqual(
       expect.objectContaining({ prone: true }),
     );
     const asked = requireNeedsHoles(takeCountercharm(interrupted));

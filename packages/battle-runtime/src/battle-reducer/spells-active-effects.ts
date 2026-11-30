@@ -31,6 +31,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.OBJECT_LIGHT_EMITTER_LIFECYCLE BATTLE.SPELL.DANCING_LIGHTS_EMITTER_LIFECYCLE
 export { applyDirectConditionSpellEffects } from "./direct-condition-lifecycle.ts";
 
+import { combatantConditions } from "../active-effect/condition-ledger.ts";
 import type { SpellCombiningKey } from "../procedure-execution/spell-combining-key.ts";
 import { Match } from "effect";
 import type { Condition } from "@dnd/shared/game-facts";
@@ -79,7 +80,6 @@ import { breakBattleConcentration } from "./damage-apply.ts";
 import {
   combatantsAfterConcentrationSpellEffectsEndedIfNoEffects,
   conditionApplicationPreventedByCreatureTypeProtection,
-  conditionHadNonSpellSourceBeforeSpellEffect,
   removeSpellConditionEffect,
 } from "./spell-condition-effects-helpers.ts";
 import {
@@ -1760,11 +1760,6 @@ export function applyFailedSaveSpellConditionEffects(
           sourceProcedureRef: invocation.sourceProcedureRef,
           sourceCombatantId: actorId,
           condition: appliedEffect.condition,
-          conditionHadNonSpellSource:
-            conditionHadNonSpellSourceBeforeSpellEffect(
-              target,
-              appliedEffect.condition,
-            ),
           escape: appliedEffect.escape,
           turnStartDamage: appliedEffect.turnStartDamage,
           expiresAt,
@@ -1776,11 +1771,6 @@ export function applyFailedSaveSpellConditionEffects(
             sourceProcedureRef: invocation.sourceProcedureRef,
             sourceCombatantId: actorId,
             condition: appliedEffect.condition,
-            conditionHadNonSpellSource:
-              conditionHadNonSpellSourceBeforeSpellEffect(
-                target,
-                appliedEffect.condition,
-              ),
             save: appliedEffect.repeatSave.save,
             successes: 0,
             failures: 0,
@@ -1797,11 +1787,6 @@ export function applyFailedSaveSpellConditionEffects(
             sourceProcedureRef: invocation.sourceProcedureRef,
             sourceCombatantId: actorId,
             condition: appliedEffect.condition,
-            conditionHadNonSpellSource:
-              conditionHadNonSpellSourceBeforeSpellEffect(
-                target,
-                appliedEffect.condition,
-              ),
             heightenedSpellTargetDisadvantage:
               spellConditionEndTurnSaveHeightenedRollMode(
                 targetId,
@@ -1864,7 +1849,7 @@ function breakConcentrationIfCombatantIsIncapacitated(
   const combatant = state.combatants.get(combatantId);
   return combatant !== undefined &&
     combatant.concentration !== null &&
-    hasCondition(combatant.conditions, "incapacitated")
+    hasCondition(combatantConditions(combatant), "incapacitated")
     ? breakBattleConcentration(state, combatantId)
     : state;
 }
@@ -1924,10 +1909,6 @@ export function applyStagedSaveConditionPendingRepeatEffects(
         kind: "stagedSaveConditionPendingRepeat" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        conditionHadNonSpellSource: conditionHadNonSpellSourceBeforeSpellEffect(
-          target,
-          "incapacitated",
-        ),
         repeatAt: endOfNextTurnExpiration(
           state,
           targetId,
@@ -1978,10 +1959,6 @@ export function applySaveGatedConditionWithRepeatEffects(
         kind: "saveGatedConditionWithRepeat" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        conditionHadNonSpellProneSource:
-          conditionHadNonSpellSourceBeforeSpellEffect(target, "prone"),
-        conditionHadNonSpellIncapacitatedSource:
-          conditionHadNonSpellSourceBeforeSpellEffect(target, "incapacitated"),
         repeatSaveRollMode: saveGatedConditionWithRepeatRepeatSaveRollMode(
           targetId,
           heightenedSpellTargetId,
@@ -2007,7 +1984,8 @@ export function applySaveGatedConditionWithRepeatEffects(
   const incapacitatedTargetIds = targetIds.filter((targetId) => {
     const target = combatants.get(targetId);
     return (
-      target !== undefined && hasCondition(target.conditions, "incapacitated")
+      target !== undefined &&
+      hasCondition(combatantConditions(target), "incapacitated")
     );
   });
   return incapacitatedTargetIds.reduce(
@@ -2940,10 +2918,6 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
       condition: PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
-      conditionHadNonSpellSource: conditionHadNonSpellSourceBeforeSpellEffect(
-        target,
-        PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
-      ),
       escape: {
         kind: "abilityCheck",
         ability: "str",
@@ -3113,7 +3087,7 @@ export function applyExecuteCompelledGrovelProneToTarget(
             (candidate) => candidate !== effect,
           ),
         },
-        applyCondition(target.conditions, COMPELLED_GROVEL_CONDITION),
+        applyCondition(target.standaloneConditions, COMPELLED_GROVEL_CONDITION),
       ),
     ),
   };
@@ -3135,7 +3109,7 @@ function applyConditionToCombatants(
       targetId,
       battleCreatureStateWithKnockOutPreservedConditions(
         target,
-        applyCondition(target.conditions, condition),
+        applyCondition(target.standaloneConditions, condition),
       ),
     );
   }
@@ -3205,11 +3179,6 @@ export function applySaveGatedConditionImmunityEffects(
           ...effect,
           sourceProcedureRef: invocation.sourceProcedureRef,
           sourceCombatantId: actorId,
-          conditionHadNonSpellSource:
-            conditionHadNonSpellSourceBeforeSpellEffect(
-              target,
-              effect.condition,
-            ),
         },
       });
       allocatedTarget = allocation.owner;
@@ -3348,10 +3317,6 @@ function spellPostDamageRiderActiveEffect(input: {
       sourceProcedureRef: input.sourceProcedureRef,
       sourceCombatantId: input.actorId,
       condition: rider.condition,
-      conditionHadNonSpellSource: conditionHadNonSpellSourceBeforeSpellEffect(
-        input.target,
-        rider.condition,
-      ),
       escape: null,
       turnStartDamage: null,
       expiresAt,

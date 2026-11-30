@@ -1,4 +1,5 @@
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
@@ -236,7 +237,9 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
       throw new Error("Expected Ensnaring Strike host attack to resolve.");
     }
     expect(
-      requireCombatant(afterWeaponDamage.state, spellTargetId),
+      withDerivedConditions(
+        requireCombatant(afterWeaponDamage.state, spellTargetId),
+      ),
     ).toMatchObject({
       conditions: expect.objectContaining({ restrained: true }),
     });
@@ -319,7 +322,9 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
     if (escaped.tag !== "resolved") {
       throw new Error("Expected Ensnaring Strike escape to resolve.");
     }
-    expect(requireCombatant(escaped.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(escaped.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
     expect(
@@ -378,7 +383,11 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
     if (helperEscaped.tag !== "resolved") {
       throw new Error("Expected Ensnaring Strike helper escape to resolve.");
     }
-    expect(requireCombatant(helperEscaped.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(
+        requireCombatant(helperEscaped.state, spellTargetId),
+      ),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
     expect(
@@ -556,7 +565,6 @@ describe("SRDINV31 deterministic Ensnaring Strike and Searing Smite admission", 
                 "unrelated-escapable-condition",
               ),
               condition: "restrained" as const,
-              conditionHadNonSpellSource: false,
               escape: {
                 kind: "abilityCheck" as const,
                 ability: "str" as const,

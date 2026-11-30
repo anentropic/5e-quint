@@ -1,3 +1,5 @@
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
+import { optionalCombatantConditions } from "./condition-ledger.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SRDINV30C animal_friendship
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SRDINV37 charm_person
@@ -117,9 +119,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
         expiresAt: expect.objectContaining({ kind: "duration" }),
       }),
     );
-    expect(resolved.state.combatants.get(beastId)?.conditions).toEqual(
-      expect.objectContaining({ charmed: true }),
-    );
+    expect(
+      optionalCombatantConditions(resolved.state.combatants.get(beastId)),
+    ).toEqual(expect.objectContaining({ charmed: true }));
   });
   test("animal friendship scales target count by slot level", () => {
     const spell = spellRecord(animalFriendshipUnitId);
@@ -271,7 +273,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     if (damaged.tag !== "resolved") {
       throw new Error("Expected Sacred Flame damage to resolve.");
     }
-    expect(damaged.state.combatants.get(beastId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.state.combatants.get(beastId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ charmed: true }),
       activeEffects: expect.not.arrayContaining([
         expect.objectContaining({
@@ -311,7 +315,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
       ],
     });
 
-    expect(damaged.combatants.get(beastId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.combatants.get(beastId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ charmed: true }),
       activeEffects: expect.not.arrayContaining([
         expect.objectContaining({
@@ -343,7 +349,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
       spatialFacts: [],
     });
 
-    expect(damaged.combatants.get(beastId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.combatants.get(beastId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ charmed: true }),
       activeEffects: expect.arrayContaining([
         expect.objectContaining({
@@ -421,7 +429,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
       ],
     });
 
-    expect(damaged.combatants.get(beastId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.combatants.get(beastId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ charmed: true }),
       activeEffects: [
         expect.objectContaining({
@@ -583,9 +593,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
         expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(600) },
       }),
     );
-    expect(resolved.state.combatants.get(spellTargetId)?.conditions).toEqual(
-      expect.objectContaining({ charmed: true }),
-    );
+    expect(
+      optionalCombatantConditions(resolved.state.combatants.get(spellTargetId)),
+    ).toEqual(expect.objectContaining({ charmed: true }));
 
     const afterCasterTurn = resolveBattleSubject({
       state: resolved.state,
@@ -617,7 +627,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     if (damaged.tag !== "resolved") {
       throw new Error("Expected caster weapon attack to resolve.");
     }
-    expect(damaged.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ charmed: true }),
       activeEffects: expect.not.arrayContaining([
         expect.objectContaining({
@@ -687,9 +699,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
       appliedConditions: ["charmed"],
     });
     const declined = declineTargetReadiedSpellAfterFailedSave(interrupted);
-    expect(declined.state.combatants.get(spellTargetId)?.conditions).toEqual(
-      expect.objectContaining({ charmed: true }),
-    );
+    expect(
+      optionalCombatantConditions(declined.state.combatants.get(spellTargetId)),
+    ).toEqual(expect.objectContaining({ charmed: true }));
   });
 
   test("charm person ends when the caster damages the target with a spell", () => {
@@ -815,7 +827,9 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     if (damaged.tag !== "resolved") {
       throw new Error("Expected Sacred Flame damage to resolve.");
     }
-    expect(damaged.state.combatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(damaged.state.combatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.not.objectContaining({ charmed: true }),
       activeEffects: expect.not.arrayContaining([
         expect.objectContaining({
