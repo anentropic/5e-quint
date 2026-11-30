@@ -1,4 +1,5 @@
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { testMovementPath } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
@@ -326,7 +327,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
   test("entry save failure restrains and records first-entry resolution for the turn", () => {
     const failed = failedWebEntrySession();
 
-    expect(requireCombatant(failed.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(failed.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: true }),
       activeEffects: [
         expect.objectContaining({
@@ -395,7 +398,7 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
     });
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
     const target = requireCombatant(declined.state, spellTargetId);
-    expect(target).toMatchObject({
+    expect(withDerivedConditions(target)).toMatchObject({
       conditions: expect.objectContaining({ restrained: true }),
     });
     expect(target.concentration).not.toBeNull();
@@ -441,7 +444,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
         ],
       }),
     ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
-    expect(requireCombatant(targetTurn.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(targetTurn.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
       activeEffects: [],
     });
@@ -542,7 +547,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
     if (escaped.tag !== "resolved") {
       throw new Error("Expected Web escape to resolve.");
     }
-    expect(requireCombatant(escaped.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(escaped.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
     expect(requireCombatant(escaped.state, spellCasterId)).toMatchObject({
@@ -576,7 +583,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
     if (succeeded.tag !== "resolved") {
       throw new Error("Expected Web start-turn save to resolve.");
     }
-    expect(requireCombatant(succeeded.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(succeeded.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
     expect(
@@ -770,7 +779,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
       throw new Error("Expected Web no-longer-in-area cleanup to resolve.");
     }
     expect(
-      requireCombatant(noLongerRestrained.state, spellTargetId),
+      withDerivedConditions(
+        requireCombatant(noLongerRestrained.state, spellTargetId),
+      ),
     ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
@@ -807,7 +818,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
       concentration: null,
       activeEffects: [],
     });
-    expect(requireCombatant(removed.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(removed.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
     });
     expect(
@@ -852,7 +865,9 @@ describe("L12G deterministic Web restraint-hazard admission", () => {
       concentration: null,
       activeEffects: [],
     });
-    expect(expiredCombatants.get(spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(expiredCombatants.get(spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ restrained: false }),
       activeEffects: [],
     });

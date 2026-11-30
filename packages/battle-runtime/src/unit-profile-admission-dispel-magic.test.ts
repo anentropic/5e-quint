@@ -2237,7 +2237,6 @@ describe("SRD Dispel Magic ongoing spell ending admission", () => {
       sourceProcedureRef: unrelatedSource,
       sourceCombatantId: spellTargetId,
       condition: "frightened",
-      conditionHadNonSpellSource: false,
       expiresAt: {
         kind: "duration",
         durationTicks: elapsedTimeTicks(10),

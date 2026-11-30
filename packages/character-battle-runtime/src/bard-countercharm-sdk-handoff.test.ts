@@ -20,6 +20,7 @@ import {
   type BattleInterruptProcedureChoice,
   type BattleResolutionResult,
   type BattleSavingThrowOutcome,
+  combatantConditions,
 } from "@dnd/battle-runtime";
 import { DieRollResult } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
@@ -185,7 +186,8 @@ describe("Bard Countercharm real-catalog SDK handoff", () => {
     if (rerolled.tag !== "resolved") return;
     const bard = rerolled.state.combatants.get(bardId);
     expect(bard?.reactionAvailable).toBe(false);
-    expect(bard?.conditions).not.toEqual(
+    if (bard === undefined) throw new Error("Expected the Bard.");
+    expect(combatantConditions(bard)).not.toEqual(
       expect.objectContaining({ charmed: true }),
     );
     expect(session.state.combatants.get(bardId)?.reactionAvailable).toBe(true);

@@ -1,4 +1,6 @@
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
+import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
@@ -252,7 +254,7 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
       throw new Error("Expected Grease cast to resolve.");
     }
     expect(
-      requireCombatant(resolved.state, spellTargetId).conditions,
+      combatantConditions(requireCombatant(resolved.state, spellTargetId)),
     ).not.toEqual(expect.objectContaining({ prone: true }));
     expect(
       requireCombatant(resolved.state, spellCasterId).activeEffects,
@@ -301,10 +303,12 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
       throw new Error("Expected Grease cast to resolve.");
     }
     expect(
-      requireCombatant(resolved.state, spellTargetId).conditions,
+      combatantConditions(requireCombatant(resolved.state, spellTargetId)),
     ).not.toEqual(expect.objectContaining({ prone: true }));
     expect(
-      requireCombatant(resolved.state, thunderwaveSecondTargetId).conditions,
+      combatantConditions(
+        requireCombatant(resolved.state, thunderwaveSecondTargetId),
+      ),
     ).toEqual(expect.objectContaining({ prone: true }));
   });
   test("a failed Grease appearance save opens the target's readied-spell Reaction", () => {
@@ -342,7 +346,9 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
     });
 
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
-    expect(requireCombatant(declined.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(declined.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ prone: true }),
     });
     expect(
@@ -414,7 +420,11 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
     });
     const afterDecline =
       declineTargetReadiedSpellAfterFailedSave(endTurnReaction);
-    expect(requireCombatant(afterDecline.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(
+        requireCombatant(afterDecline.state, spellTargetId),
+      ),
+    ).toMatchObject({
       conditions: expect.objectContaining({ prone: true }),
     });
     expect(afterDecline.snapshot).toMatchObject({
@@ -475,7 +485,9 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
       },
     });
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
-    expect(requireCombatant(declined.state, spellTargetId)).toMatchObject({
+    expect(
+      withDerivedConditions(requireCombatant(declined.state, spellTargetId)),
+    ).toMatchObject({
       conditions: expect.objectContaining({ prone: true }),
     });
   });
@@ -645,9 +657,11 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
     if (entrySucceeded.tag !== "resolved") {
       throw new Error("Expected Grease entry save to resolve.");
     }
-    expect(requireCombatant(entrySucceeded.state, spellTargetId)).toMatchObject(
-      { conditions: expect.not.arrayContaining(["prone"]) },
-    );
+    expect(
+      withDerivedConditions(
+        requireCombatant(entrySucceeded.state, spellTargetId),
+      ),
+    ).toMatchObject({ conditions: expect.not.arrayContaining(["prone"]) });
   });
   test("Heightened Grease entry saves project Disadvantage for the selected target", () => {
     const session = castHeightenedGreaseWithSelectedTarget();
