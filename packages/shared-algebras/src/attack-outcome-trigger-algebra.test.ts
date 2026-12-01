@@ -7,9 +7,11 @@ import {
   attackOutcomeTriggerFires,
   attackOutcomeTriggerFiresForEveryAttack,
   attackOutcomeTriggerFiresOnlyFor,
+  attackOutcomeTriggerFiresOnlyForAnyOf,
   type AttackOutcomeFacets,
   type AttackOutcomeFacts,
   type AttackOutcomeTrigger,
+  type AttackWeaponFacts,
 } from "./attack-outcome-trigger-algebra.ts";
 
 const weaponAttackOnACreature: AttackOutcomeFacets = {
@@ -47,13 +49,49 @@ const savageAttackerTrigger: AttackOutcomeTrigger = {
   filter: { anyOf: [{ attackSource: "weapon" }] },
 };
 
+const longsword: AttackWeaponFacts = {
+  category: "martial",
+  usage: "melee",
+  properties: ["versatile"],
+};
+
 const meleeWeaponAttackOnACreature: AttackOutcomeFacts = {
   attackSource: "weapon",
+  weapon: longsword,
+  weaponMastery: "usable",
   attackRange: "melee",
   target: "creature",
   attackAbility: "str",
   turn: "attackersTurn",
-  weaponMastery: "usable",
+};
+
+const unarmedStrikeOnACreature: AttackOutcomeFacts = {
+  attackSource: "unarmedStrike",
+  attackRange: "melee",
+  target: "creature",
+  attackAbility: "dex",
+  turn: "attackersTurn",
+};
+
+// Stunning Strike: "when you hit a creature with a Monk weapon or an Unarmed
+// Strike"; Martial Arts: Monk weapons are "Simple Melee weapons" and "Martial
+// Melee weapons that have the Light property".
+const monkWeaponOrUnarmedStrikeOnACreature: readonly [
+  AttackOutcomeFacets,
+  ...AttackOutcomeFacets[],
+] = [
+  { attackSource: "unarmedStrike", target: "creature" },
+  { weaponCategory: "simple", weaponUsage: "melee", target: "creature" },
+  {
+    weaponCategory: "martial",
+    weaponUsage: "melee",
+    weaponProperties: ["light"],
+    target: "creature",
+  },
+];
+const stunningStrikeTrigger: AttackOutcomeTrigger = {
+  on: "attackHit",
+  filter: { anyOf: monkWeaponOrUnarmedStrikeOnACreature },
 };
 
 describe("attack outcome trigger algebra", () => {
@@ -73,12 +111,7 @@ describe("attack outcome trigger algebra", () => {
     expect(
       fires("attackHit", { ...meleeWeaponAttackOnACreature, target: "object" }),
     ).toBe(false);
-    expect(
-      fires("attackHit", {
-        ...meleeWeaponAttackOnACreature,
-        attackSource: "unarmedStrike",
-      }),
-    ).toBe(false);
+    expect(fires("attackHit", unarmedStrikeOnACreature)).toBe(false);
     expect(fires("attackMissed", meleeWeaponAttackOnACreature)).toBe(false);
     expect(fires("attackDamageDealt", meleeWeaponAttackOnACreature)).toBe(
       false,
@@ -161,10 +194,11 @@ describe("attack outcome trigger algebra", () => {
       }),
     ).toBe(true);
     expect(
-      attackOutcomeTriggerFires(savageAttackerTrigger, "attackHit", {
-        ...meleeWeaponAttackOnACreature,
-        attackSource: "unarmedStrike",
-      }),
+      attackOutcomeTriggerFires(
+        savageAttackerTrigger,
+        "attackHit",
+        unarmedStrikeOnACreature,
+      ),
     ).toBe(false);
   });
 
@@ -324,8 +358,7 @@ describe("attack outcome trigger algebra", () => {
 
     expect(
       attackOutcomeTriggerFires(brutalStrike, "attackHit", {
-        ...meleeWeaponAttackOnACreature,
-        attackSource: "unarmedStrike",
+        ...unarmedStrikeOnACreature,
         attackAbility: "spellcasting",
       }),
     ).toBe(false);
@@ -359,5 +392,125 @@ describe("attack outcome trigger algebra", () => {
         "attackHit",
       ),
     ).toBe(true);
+  });
+
+  test("weapon facets read the weapon the attack is made with", () => {
+    const thrownDagger: AttackOutcomeFacts = {
+      ...meleeWeaponAttackOnACreature,
+      attackRange: "ranged",
+      weapon: {
+        category: "simple",
+        usage: "melee",
+        properties: ["finesse", "light", "thrown"],
+      },
+    };
+    const shortsword: AttackOutcomeFacts = {
+      ...meleeWeaponAttackOnACreature,
+      weapon: {
+        category: "martial",
+        usage: "melee",
+        properties: ["finesse", "light", "versatile"],
+      },
+    };
+
+    // A thrown dagger is still a Simple Melee weapon.
+    expect(
+      attackOutcomeTriggerFires(
+        stunningStrikeTrigger,
+        "attackHit",
+        thrownDagger,
+      ),
+    ).toBe(true);
+    expect(
+      attackOutcomeTriggerFires(stunningStrikeTrigger, "attackHit", shortsword),
+    ).toBe(true);
+    expect(
+      attackOutcomeTriggerFires(
+        stunningStrikeTrigger,
+        "attackHit",
+        unarmedStrikeOnACreature,
+      ),
+    ).toBe(true);
+    // A longsword is a Martial weapon without the Light property.
+    expect(
+      attackOutcomeTriggerFires(
+        stunningStrikeTrigger,
+        "attackHit",
+        meleeWeaponAttackOnACreature,
+      ),
+    ).toBe(false);
+    expect(
+      attackOutcomeTriggerFires(stunningStrikeTrigger, "attackHit", {
+        ...thrownDagger,
+        weapon: {
+          category: "simple",
+          usage: "ranged",
+          properties: [],
+        },
+      }),
+    ).toBe(false);
+    // An Unarmed Strike has no weapon, so no weapon facet matches it.
+    expect(
+      attackOutcomeFilterMatches(
+        { anyOf: [{ weaponCategory: "simple" }] },
+        unarmedStrikeOnACreature,
+      ),
+    ).toBe(false);
+  });
+
+  test("fires only for any of several alternatives, each at least as narrow", () => {
+    expect(
+      attackOutcomeTriggerFiresOnlyForAnyOf(
+        stunningStrikeTrigger,
+        "attackHit",
+        monkWeaponOrUnarmedStrikeOnACreature,
+      ),
+    ).toBe(true);
+    // Naming more properties is narrower.
+    expect(
+      attackOutcomeTriggerFiresOnlyForAnyOf(
+        {
+          on: "attackHit",
+          filter: {
+            anyOf: [
+              {
+                weaponCategory: "martial",
+                weaponUsage: "melee",
+                weaponProperties: ["light", "finesse"],
+                target: "creature",
+              },
+            ],
+          },
+        },
+        "attackHit",
+        monkWeaponOrUnarmedStrikeOnACreature,
+      ),
+    ).toBe(true);
+    // A Martial melee weapon without Light isn't a Monk weapon.
+    expect(
+      attackOutcomeTriggerFiresOnlyForAnyOf(
+        {
+          on: "attackHit",
+          filter: {
+            anyOf: [
+              {
+                weaponCategory: "martial",
+                weaponUsage: "melee",
+                target: "creature",
+              },
+            ],
+          },
+        },
+        "attackHit",
+        monkWeaponOrUnarmedStrikeOnACreature,
+      ),
+    ).toBe(false);
+    expect(
+      attackOutcomeTriggerFiresOnlyForAnyOf(
+        stunningStrikeTrigger,
+        "attackMissed",
+        monkWeaponOrUnarmedStrikeOnACreature,
+      ),
+    ).toBe(false);
   });
 });

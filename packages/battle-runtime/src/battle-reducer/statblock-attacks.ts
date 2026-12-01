@@ -32,6 +32,8 @@ import {
 import type { UnitFeatureProcedureExecution } from "../character-execution-queries.ts";
 import {
   attackOutcomeTriggerFires,
+  attackWeaponFacts,
+  type AttackMadeWith,
   type AttackOutcomeFacts,
   type AttackTargetKind,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
@@ -158,11 +160,7 @@ export function attackOutcomeFactsForCharacterAttack(
   target: AttackTargetKind,
 ): AttackOutcomeFacts {
   return {
-    attackSource: Match.value(attack).pipe(
-      Match.when({ kind: "weapon" }, () => "weapon" as const),
-      Match.when({ kind: "unarmedStrike" }, () => "unarmedStrike" as const),
-      Match.exhaustive,
-    ),
+    ...attackMadeWith(attack),
     attackRange: Match.value(attackTargetConstraint(attack)).pipe(
       Match.when({ kind: "meleeReach" }, () => "melee" as const),
       Match.when({ kind: "rangedRange" }, () => "ranged" as const),
@@ -173,11 +171,26 @@ export function attackOutcomeFactsForCharacterAttack(
       attack.kind === "weapon" ? attack.ability : attack.attackAbility,
     turn:
       currentActorId(state) === attackerId ? "attackersTurn" : "anotherTurn",
-    weaponMastery:
-      attack.kind === "weapon" && "masteryProperty" in attack.weapon
-        ? "usable"
-        : "none",
   };
+}
+
+/**
+ * What a Character's attack is made with: the weapon, and whether the attacker
+ * can use its mastery property, or an Unarmed Strike.
+ */
+function attackMadeWith(attack: CharacterAttackActionOption): AttackMadeWith {
+  return Match.value(attack).pipe(
+    Match.when({ kind: "weapon" }, ({ weapon }) => ({
+      attackSource: "weapon" as const,
+      weapon: attackWeaponFacts(weapon),
+      weaponMastery:
+        "masteryProperty" in weapon ? ("usable" as const) : ("none" as const),
+    })),
+    Match.when({ kind: "unarmedStrike" }, () => ({
+      attackSource: "unarmedStrike" as const,
+    })),
+    Match.exhaustive,
+  );
 }
 
 export function attackCanCarryKnockOutChoice(

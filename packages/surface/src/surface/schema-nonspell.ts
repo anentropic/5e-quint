@@ -43,6 +43,7 @@ import {
   WeaponCategorySchema,
   WeaponDamageSchema,
   WeaponPropertyDetailSchema,
+  WeaponPropertySchema,
   WeaponUsageSchema,
 } from "./schema-base.ts";
 import { ForbiddenValueSchema, exactOptional } from "./schema-helpers.ts";
@@ -92,6 +93,11 @@ export const AttackOutcomeFacetsSchema = Schema.Struct({
   weaponMastery: exactOptional(
     Schema.Literals(SURFACE_ATTACK_WEAPON_MASTERIES),
   ),
+  weaponCategory: exactOptional(WeaponCategorySchema),
+  /** A thrown melee weapon is still a melee weapon, unlike `attackRange`. */
+  weaponUsage: exactOptional(WeaponUsageSchema),
+  /** The weapon has every property listed. */
+  weaponProperties: exactOptional(Schema.NonEmptyArray(WeaponPropertySchema)),
 }).check(Schema.isMinProperties(1));
 
 /** Matches an attack when any one of its alternatives does. */
@@ -1754,12 +1760,14 @@ type OpenHandTechniqueMechanicsCodec = Schema.Struct<
 export const OpenHandTechniqueMechanicsSchema: OpenHandTechniqueMechanicsCodec =
   Schema.Struct(openHandTechniqueMechanicsFields);
 
+const OncePerTurnUsageLimitSchema = Schema.Struct({
+  kind: Schema.Literal("once_per_turn"),
+});
+
 const stunningStrikeMechanicsFields = codecFields({
   family: Schema.Literal("stunning_strike"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("hit_creature_with_monk_weapon_or_unarmed_strike"),
-    usageLimit: Schema.Literal("once_per_turn"),
-  }),
+  trigger: AttackHitTriggerSchema,
+  usageLimit: OncePerTurnUsageLimitSchema,
   optional: Schema.Literal(true),
   spends: Schema.Struct({
     resourceUnitId: surfaceExactDependency("monk_monks_focus", "resource-link"),
@@ -3061,10 +3069,6 @@ export const OnHitRiderEffectSchema = Schema.Union([
 const OnHitTriggerMechanicsBaseFields = {
   family: Schema.Literal("on_hit_trigger"),
 };
-
-const OncePerTurnUsageLimitSchema = Schema.Struct({
-  kind: Schema.Literal("once_per_turn"),
-});
 
 export const SapMasteryMechanicsSchema = Schema.Struct({
   ...OnHitTriggerMechanicsBaseFields,

@@ -1,9 +1,10 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
-import type {
-  AttackOutcomeEvent,
-  AttackOutcomeFacets,
-  AttackOutcomeFilter,
-  AttackOutcomeTrigger,
+import {
+  ATTACK_WEAPON_PROPERTY_BY_WEAPON_PROPERTY,
+  type AttackOutcomeEvent,
+  type AttackOutcomeFacets,
+  type AttackOutcomeFilter,
+  type AttackOutcomeTrigger,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type {
   AttackOutcomeFacets as AuthoredAttackOutcomeFacets,
@@ -39,14 +40,21 @@ const ATTACK_OUTCOME_FACET_BY_AUTHORED_FACET = {
   },
   turn: { your_turn: "attackersTurn", another_turn: "anotherTurn" },
   weaponMastery: { usable: "usable", none: "none" },
+  weaponCategory: { simple: "simple", martial: "martial" },
+  weaponUsage: { melee: "melee", ranged: "ranged" },
 } as const satisfies {
-  readonly [Facet in AuthoredAttackOutcomeFacet]: Record<
+  readonly [Facet in AuthoredAttackOutcomeValueFacet]: Record<
     NonNullable<AuthoredAttackOutcomeFacets[Facet]>,
     NonNullable<AttackOutcomeFacets[Facet]>
   >;
 };
 
 type AuthoredAttackOutcomeFacet = keyof Required<AuthoredAttackOutcomeFacets>;
+/** The facets that name one value; `weaponProperties` lists several. */
+type AuthoredAttackOutcomeValueFacet = Exclude<
+  AuthoredAttackOutcomeFacet,
+  "weaponProperties"
+>;
 
 /**
  * How each authored facet parses. Every authored facet has an entry and the
@@ -94,6 +102,34 @@ const ATTACK_OUTCOME_FACET_PARSERS: {
           weaponMastery:
             ATTACK_OUTCOME_FACET_BY_AUTHORED_FACET.weaponMastery[weaponMastery],
         },
+  weaponCategory: ({ weaponCategory }) =>
+    weaponCategory === undefined
+      ? {}
+      : {
+          weaponCategory:
+            ATTACK_OUTCOME_FACET_BY_AUTHORED_FACET.weaponCategory[
+              weaponCategory
+            ],
+        },
+  weaponUsage: ({ weaponUsage }) =>
+    weaponUsage === undefined
+      ? {}
+      : {
+          weaponUsage:
+            ATTACK_OUTCOME_FACET_BY_AUTHORED_FACET.weaponUsage[weaponUsage],
+        },
+  weaponProperties: ({ weaponProperties }) => {
+    if (weaponProperties === undefined) return {};
+    const [first, ...rest] = weaponProperties;
+    return {
+      weaponProperties: [
+        ATTACK_WEAPON_PROPERTY_BY_WEAPON_PROPERTY[first],
+        ...rest.map(
+          (property) => ATTACK_WEAPON_PROPERTY_BY_WEAPON_PROPERTY[property],
+        ),
+      ],
+    };
+  },
 };
 
 /**
