@@ -11685,6 +11685,7 @@
               "family": "on_hit_trigger",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_hit",
                 "filter": {
                   "anyOf": [
@@ -12648,6 +12649,7 @@
               "family": "on_hit_trigger",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_hit",
                 "filter": {
                   "anyOf": [
@@ -12689,6 +12691,7 @@
               "family": "weapon_attack_miss_damage",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_missed",
                 "filter": {
                   "anyOf": [
@@ -12748,6 +12751,7 @@
               "family": "on_hit_trigger",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_hit",
                 "filter": {
                   "anyOf": [
@@ -12779,6 +12783,7 @@
               "family": "on_hit_trigger",
               "optional": false,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_hit",
                 "filter": {
                   "anyOf": [
@@ -12815,6 +12820,7 @@
               "family": "on_hit_trigger",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_damage_dealt",
                 "filter": {
                   "anyOf": [
@@ -12848,6 +12854,7 @@
               "family": "on_hit_trigger",
               "optional": true,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_hit",
                 "filter": {
                   "anyOf": [
@@ -12888,6 +12895,7 @@
               "family": "on_hit_trigger",
               "optional": false,
               "trigger": {
+                "kind": "attack_outcome",
                 "on": "attack_damage_dealt",
                 "filter": {
                   "anyOf": [
