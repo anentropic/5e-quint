@@ -17,6 +17,7 @@ import {
 } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { CLASS_NAMES, unitId } from "@dnd/shared/game-facts";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
+import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import { zeroHitPointReplacementUnitProfile } from "@dnd/shared-algebras/zero-hit-point-replacement-algebra";
 import {
   ARMOR_CATEGORIES,
@@ -79,13 +80,19 @@ import {
   type MonkFocusProcedureFacts,
 } from "./procedure-admission/monk-focus.ts";
 import { admitWeaponMasteryProcedure } from "./procedure-admission/weapon-mastery.ts";
+import {
+  attackOutcomeTriggerFiresOnlyFor,
+  attackOutcomeTriggerForAuthoredTrigger,
+} from "./procedure-admission/attack-outcome-trigger.ts";
 export {
   battleWeaponMasteryCleaveSupportForUnit,
+  battleWeaponMasteryGrazeSupportForUnit,
   battleWeaponMasteryPushSupportForUnit,
   battleWeaponMasterySapSupportForUnit,
   battleWeaponMasterySlowSupportForUnit,
   battleWeaponMasteryToppleSupportForUnit,
   type BattleWeaponMasteryCleaveSupport,
+  type BattleWeaponMasteryGrazeSupport,
   type BattleWeaponMasteryPushSupport,
   type BattleWeaponMasterySapSupport,
   type BattleWeaponMasterySlowSupport,
@@ -166,6 +173,9 @@ import {
   type AlternateActionCostAction,
   type BattleAttackActionAdditionalAttacks,
   type BattleCunningStrikeSupportProfile,
+  type BattleWeaponDamageDiceRollChoiceSupportProfile,
+  type BattleWeaponMasterySupportProfile,
+  type WeaponMasteryPropertySupportProfile,
   type BattlePassiveSpeedBonusSupportProfile,
   type BattlePassiveSpeedKindGrantsSupportProfile,
   type CunningStrikeEquipmentGatedConditionSaveEffect,
@@ -1202,6 +1212,8 @@ export type BattleUnitSupportProfile =
   | BattleRetaliationReactionAttackSupportProfile
   | BattleTacticalMasterReplacementSupportProfile
   | BattleLightExtraAttackDamageAbilityModifierSupportProfile
+  | BattleWeaponMasterySupportProfile
+  | BattleWeaponDamageDiceRollChoiceSupportProfile
   | Exclude<
       (typeof BATTLE_UNIT_SUPPORT_PROFILES)[number],
       | "alternateActionCost"
@@ -1249,6 +1261,8 @@ export type BattleUnitSupportProfile =
       | "grappler"
       | "tacticalMasterReplacement"
       | "lightExtraAttackDamageAbilityModifier"
+      | WeaponMasteryPropertySupportProfile
+      | typeof WEAPON_DAMAGE_DICE_ROLL_CHOICE_SUPPORT_PROFILE
     >;
 
 export type BattleUnitSupportProfileIssue = {
@@ -1788,8 +1802,8 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     );
   }
   /* v8 ignore stop -- @preserve */
-  if (weaponDamageDiceRollChoiceSupport === "weaponDamageDiceRollChoice") {
-    supportProfiles.push(WEAPON_DAMAGE_DICE_ROLL_CHOICE_SUPPORT_PROFILE);
+  if (weaponDamageDiceRollChoiceSupport !== null) {
+    supportProfiles.push(weaponDamageDiceRollChoiceSupport);
   }
 
   const attackDamageDieFloorSupport = battleAttackDamageDieFloorSupportForUnit(
@@ -2125,6 +2139,11 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
             WEAPON_MASTERY_SLOW_SUPPORT_PROFILE,
             () =>
               `Unsupported battle Weapon Mastery Slow Unit hook: ${input.unit.id}.`,
+          ),
+          Match.when(
+            WEAPON_MASTERY_GRAZE_SUPPORT_PROFILE,
+            () =>
+              `Unsupported battle Weapon Mastery Graze Unit hook: ${input.unit.id}.`,
           ),
           Match.when(
             "unrecognizedWeaponMastery",
@@ -2497,7 +2516,7 @@ export type AcrobaticMovementProfile = {
 
 export type WeaponDamageDiceRollChoiceProfile = {
   readonly optional: true;
-  readonly trigger: "weaponHit";
+  readonly trigger: AttackOutcomeTrigger;
   readonly usageLimit: "oncePerTurn";
   readonly diceScope: "weaponDamageDice";
   readonly choose: "eitherRoll";
@@ -3032,6 +3051,20 @@ export function battleAttackDamageRiderSupportForUnit(
     : "attackDamageRider";
 }
 
+type OnHitTriggerClassFeatureTrigger = Extract<
+  Extract<AuthoredUnitSource, { readonly kind: "class_feature" }>["mechanics"],
+  { readonly family: "on_hit_trigger" }
+>["trigger"];
+
+function isHitWithAttackRollTrigger(
+  trigger: OnHitTriggerClassFeatureTrigger,
+): trigger is Extract<
+  OnHitTriggerClassFeatureTrigger,
+  { readonly kind: "hit_with_attack_roll" }
+> {
+  return "kind" in trigger && trigger.kind === "hit_with_attack_roll";
+}
+
 function attackDamageRiderMechanicsProjection(
   unit: AuthoredUnitSource,
 ): AttackDamageRiderMechanicsProjection | null {
@@ -3043,7 +3076,7 @@ function attackDamageRiderMechanicsProjection(
   }
   const mechanics = unit.mechanics;
   if (
-    mechanics.trigger.kind !== "hit_with_attack_roll" ||
+    !isHitWithAttackRollTrigger(mechanics.trigger) ||
     !("usageLimit" in mechanics) ||
     mechanics.usageLimit.kind !== "once_per_turn" ||
     mechanics.effect.kind !== "add_attack_damage_dice" ||
@@ -3240,7 +3273,7 @@ export type BattleHideActionObscurementPermissionSupport =
   | null;
 
 export type BattleWeaponDamageDiceRollChoiceSupport =
-  | "weaponDamageDiceRollChoice"
+  | BattleWeaponDamageDiceRollChoiceSupportProfile
   | "unsupported"
   | null;
 
@@ -3566,9 +3599,13 @@ export function battleWeaponDamageDiceRollChoiceSupportForUnit(
   if (!hasWeaponDamageDiceRollChoiceMechanics(unit)) {
     return null;
   }
-  return weaponDamageDiceRollChoiceProfileForUnit(unit) === null
+  const profile = weaponDamageDiceRollChoiceProfileForUnit(unit);
+  return profile === null
     ? "unsupported"
-    : "weaponDamageDiceRollChoice";
+    : {
+        kind: WEAPON_DAMAGE_DICE_ROLL_CHOICE_SUPPORT_PROFILE,
+        trigger: profile.trigger,
+      };
 }
 
 export function battleAttackDamageDieFloorSupportForUnit(
@@ -5632,9 +5669,12 @@ export function weaponDamageDiceRollChoiceProfileForUnit(
     return null;
   }
   const mechanics = unit.mechanics;
+  const trigger = attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger);
   if (
     mechanics.optional !== true ||
-    mechanics.trigger.kind !== "weapon_hit" ||
+    !attackOutcomeTriggerFiresOnlyFor(trigger, "attackHit", {
+      attackSource: "weapon",
+    }) ||
     !("usageLimit" in mechanics) ||
     mechanics.usageLimit?.kind !== "once_per_turn" ||
     mechanics.effect.kind !== "reroll_weapon_damage_dice" ||
@@ -5645,7 +5685,7 @@ export function weaponDamageDiceRollChoiceProfileForUnit(
   }
   return {
     optional: true,
-    trigger: "weaponHit",
+    trigger,
     usageLimit: "oncePerTurn",
     diceScope: "weaponDamageDice",
     choose: "eitherRoll",

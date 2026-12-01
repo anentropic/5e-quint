@@ -6,14 +6,14 @@ Generated detail; do not edit or read wholesale. Start with `plans/rules-kernel-
 
 ## Summary
 
-- Total obligations: 198
-- Covered obligations: 187
+- Total obligations: 199
+- Covered obligations: 188
 - Open transitional obligations: 5
 - Boundary or unsupported obligations: 6
 
 | Status                   | Count |
 | ------------------------ | ----: |
-| covered                  |   187 |
+| covered                  |   188 |
 | needs-qnt-owner          |     5 |
 | needs-parity-witness     |     0 |
 | needs-surface-evidence   |     0 |
@@ -23,7 +23,7 @@ Generated detail; do not edit or read wholesale. Start with `plans/rules-kernel-
 | Runtime            | Count |
 | ------------------ | ----: |
 | shared-algebras    |     1 |
-| battle             |   158 |
+| battle             |   159 |
 | character-creation |    20 |
 | character-sheet    |    15 |
 | character-battle   |     4 |
@@ -230,6 +230,7 @@ Generated detail; do not edit or read wholesale. Start with `plans/rules-kernel-
 | `BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE`                       | battle             | covered                  | `unit-feature.bardic-inspiration-failed-d20-test`, `unit-feature.d20-test-feature-die`                                                                                                                                                                                                                                                                                                                                                           |
 | `BATTLE.D20_TEST.ROLL_MODIFIER_TERMS`                             | battle             | covered                  | _direct reducer entrypoint_                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `BATTLE.SPELL_EFFECTS.COMBINING`                                  | battle             | covered                  | _direct reducer entrypoint_                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `BATTLE.ATTACK.OUTCOME_TRIGGER`                                   | battle             | covered                  | _direct reducer entrypoint_                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Battle Hole Frontier
 
@@ -1031,6 +1032,8 @@ Generated detail; do not edit or read wholesale. Start with `plans/rules-kernel-
 | `packages/shared-algebras/proofs/rule-core/d20-roll-modifier-terms-core-examples.qnt`                               | proof-only              | _none_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `packages/shared-algebras/proofs/rule-core/combining-spell-effects-core.qnt`                                        | semantic-core           | `BATTLE.SPELL_EFFECTS.COMBINING`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `packages/shared-algebras/proofs/rule-core/combining-spell-effects-core-examples.qnt`                               | proof-only              | _none_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `packages/shared-algebras/proofs/rule-core/attack-outcome-trigger-core.qnt`                                         | semantic-core           | `BATTLE.ATTACK.OUTCOME_TRIGGER`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/shared-algebras/proofs/rule-core/attack-outcome-trigger-core-examples.qnt`                                | proof-only              | _none_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## QNT Registry
 
@@ -1315,6 +1318,8 @@ Rows here inventory `packages/**/*.qnt` files excluding `.mbt.qnt` drivers and `
 | `packages/shared-algebras/proofs/rule-core/attack-damage-composition-examples.qnt`                                  | qnt-owner-role | proof-only                                                                                                                                                                                               |
 | `packages/shared-algebras/proofs/rule-core/attack-damage-composition-inductive.qnt`                                 | qnt-owner-role | proof-only                                                                                                                                                                                               |
 | `packages/shared-algebras/proofs/rule-core/attack-damage-composition.qnt`                                           | qnt-owner-role | semantic-core                                                                                                                                                                                            |
+| `packages/shared-algebras/proofs/rule-core/attack-outcome-trigger-core-examples.qnt`                                | qnt-owner-role | proof-only                                                                                                                                                                                               |
+| `packages/shared-algebras/proofs/rule-core/attack-outcome-trigger-core.qnt`                                         | qnt-owner-role | semantic-core                                                                                                                                                                                            |
 | `packages/shared-algebras/proofs/rule-core/attack-roll-damage-dice-core.qnt`                                        | qnt-owner-role | semantic-core                                                                                                                                                                                            |
 | `packages/shared-algebras/proofs/rule-core/attack-roll-defense-core.qnt`                                            | qnt-owner-role | semantic-core                                                                                                                                                                                            |
 | `packages/shared-algebras/proofs/rule-core/attack-roll-mode-collector-core-examples.qnt`                            | qnt-owner-role | proof-only                                                                                                                                                                                               |
@@ -1773,6 +1778,7 @@ Rows here are derived from `plans/unit-profile-coverage/profiles.jsonl` for prof
 | `BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE`                       | generation-subset-clean | `import`, `variant`, `record`, `pure-def`, `int`, `bool`, `if-expression`, `let-binding`, `arithmetic`, `comparison`, `boolean-connective`, `pattern-match`, `record-update`, `all-block`, `list`, `fold`                                                                                                          |          |           |
 | `BATTLE.D20_TEST.ROLL_MODIFIER_TERMS`                             | generation-subset-clean | `variant`, `record`, `pure-def`, `constant-val`, `int`, `bool`, `arithmetic`, `if-expression`, `let-binding`, `comparison`, `boolean-connective`, `pattern-match`, `set`, `list`, `membership`, `fold`                                                                                                             |          |           |
 | `BATTLE.SPELL_EFFECTS.COMBINING`                                  | generation-subset-clean | `record`, `pure-def`, `int`, `bool`, `arithmetic`, `if-expression`, `let-binding`, `comparison`, `boolean-connective`, `list`, `fold`                                                                                                                                                                              |          |           |
+| `BATTLE.ATTACK.OUTCOME_TRIGGER`                                   | generation-subset-clean | `variant`, `record`, `pure-def`, `constant-val`, `bool`, `comparison`, `boolean-connective`, `all-block`, `pattern-match`, `list`, `fold`                                                                                                                                                                          |          |           |
 
 ### Generator Readiness Backlog
 
