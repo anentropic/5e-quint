@@ -14,7 +14,11 @@ let masterySlow =
       , mechanics =
           { family = "on_hit_trigger"
           , optional = True
-          , trigger = { kind = "weapon_hit_with_damage" }
+          , trigger =
+              { kind = "attack_outcome"
+              , on = "attack_damage_dealt"
+              , filter.anyOf = [ { attackSource = "weapon", target = "creature" } ]
+              }
           , effect =
               { kind = "speed_delta"
               , deltaFeet = -10

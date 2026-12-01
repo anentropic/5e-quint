@@ -5,6 +5,7 @@ import grazeInput from "../../content/mastery_graze.json";
 import nickInput from "../../content/mastery_nick.json";
 import vexInput from "../../content/mastery_vex.json";
 import { decodeUnitRecordSync } from "../surface/schema.ts";
+import { describeAttackOutcomeTrigger } from "./tracer-mastery.ts";
 import { traceUnit as traceUnitResult } from "./tracer-public.ts";
 import {
   traceAtomKinds,
@@ -38,7 +39,7 @@ describe("Surface Weapon Mastery trace projections", () => {
         "target",
       ],
       labels: [
-        "attack_roll\nweapon attack miss",
+        "attack_roll\n(attack_missed: weapon, against creature)",
         "on_miss_window\n(wielder choice)",
         "target\n(primary)",
         "damage\nattack_ability_modifier\nweapon_damage_type\nattack_ability_modifier_only",
@@ -85,7 +86,7 @@ describe("Surface Weapon Mastery trace projections", () => {
         "turn_end_window",
       ],
       labels: [
-        "attack_roll\n(weapon hit with damage)",
+        "attack_roll\n(attack_damage_dealt: weapon, against creature)",
         "modify_roll_advantage\nadvantage on attack_roll ×1",
         "turn_end_window\n(attacker's next turn)",
       ],
@@ -120,4 +121,28 @@ describe("Surface Weapon Mastery trace projections", () => {
       ).toEqual(edges);
     },
   );
+});
+
+describe("Surface Attack Outcome Trigger labels", () => {
+  test("labels the event and each alternative by the facets it names", () => {
+    expect(
+      describeAttackOutcomeTrigger({
+        kind: "attack_outcome",
+        on: "attack_hit",
+        filter: {
+          anyOf: [
+            {
+              attackSource: "weapon",
+              attackRange: "melee",
+              target: "creature",
+            },
+            { attackSource: "unarmed_strike" },
+            {},
+          ],
+        },
+      }),
+    ).toBe(
+      "(attack_hit: weapon, melee attack, against creature or unarmed_strike or any attack)",
+    );
+  });
 });

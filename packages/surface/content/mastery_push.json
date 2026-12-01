@@ -11,7 +11,16 @@
     "family": "on_hit_trigger",
     "optional": true,
     "trigger": {
-      "kind": "weapon_hit"
+      "filter": {
+        "anyOf": [
+          {
+            "attackSource": "weapon",
+            "target": "creature"
+          }
+        ]
+      },
+      "kind": "attack_outcome",
+      "on": "attack_hit"
     }
   },
   "name": "Push",

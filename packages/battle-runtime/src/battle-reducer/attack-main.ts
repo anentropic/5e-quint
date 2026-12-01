@@ -2478,6 +2478,7 @@ export function resolveSelectedAttackProcedure<
         attackRolledState,
         attackerId,
         attack,
+        "creature",
       )
     : [];
   const eligibleDamageDieFloorChoiceUnitIds = hit

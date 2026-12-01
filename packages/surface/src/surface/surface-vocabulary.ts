@@ -27,6 +27,19 @@ export const SURFACE_WEAPON_PROPERTIES = [
   SURFACE_WEAPON_PROPERTY_VERSATILE,
 ] as const;
 
+/** The attack hits. */
+export const SURFACE_ATTACK_HIT = "attack_hit";
+/** The attack roll misses. */
+export const SURFACE_ATTACK_MISSED = "attack_missed";
+/** The attack hits and deals damage. */
+export const SURFACE_ATTACK_DAMAGE_DEALT = "attack_damage_dealt";
+/** What an attack is made with, as an attack outcome filter names it. */
+export const SURFACE_ATTACK_SOURCES = ["weapon", "unarmed_strike"] as const;
+/** Whether an attack roll is a melee or a ranged attack roll. */
+export const SURFACE_ATTACK_RANGES = ["melee", "ranged"] as const;
+/** What an attack is made against. */
+export const SURFACE_ATTACK_TARGET_KINDS = ["creature", "object"] as const;
+
 export type SurfaceWeaponFilter<ItemReference> =
   | { readonly kind: typeof SURFACE_WEAPON_FILTER_SOURCE_ITEM }
   | {

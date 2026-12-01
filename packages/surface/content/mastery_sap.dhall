@@ -14,7 +14,11 @@ let sap =
 
       , mechanics =
           { family = "on_hit_trigger"
-          , trigger = { kind = "weapon_hit" }
+          , trigger =
+              { kind = "attack_outcome"
+              , on = "attack_hit"
+              , filter.anyOf = [ { attackSource = "weapon", target = "creature" } ]
+              }
           , optional = False
           , effect =
               { kind = "modify_roll_advantage"

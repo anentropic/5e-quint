@@ -10,7 +10,11 @@ let masteryGraze =
       , mechanics =
           { family = "weapon_attack_miss_damage"
           , optional = True
-          , trigger = { kind = "weapon_attack_miss" }
+          , trigger =
+              { kind = "attack_outcome"
+              , on = "attack_missed"
+              , filter.anyOf = [ { attackSource = "weapon", target = "creature" } ]
+              }
           , effect =
               { kind = "deal_weapon_damage"
               , amount = { kind = "attack_ability_modifier" }

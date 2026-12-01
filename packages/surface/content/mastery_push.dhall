@@ -13,7 +13,11 @@ let masteryPush =
       , mechanics =
           { family = "on_hit_trigger"
           , optional = True
-          , trigger = { kind = "weapon_hit" }
+          , trigger =
+              { kind = "attack_outcome"
+              , on = "attack_hit"
+              , filter.anyOf = [ { attackSource = "weapon", target = "creature" } ]
+              }
           , effect =
               { kind = "push_creature"
               , maxDistanceFeet = 10
