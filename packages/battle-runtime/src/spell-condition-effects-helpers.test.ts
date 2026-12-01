@@ -168,15 +168,17 @@ describe("spell condition effect source ownership", () => {
     const allocation = allocateBattleEffectOccurrenceForCreature({
       owner: immune,
       effect: {
-        kind: "unitFeatureCondition",
+        kind: "condition",
         sourceProcedureRef: battleProcedureExecutionRefForTest(
           "synthetic-unconscious-unit-feature",
         ),
         sourceCombatantId: fighterId,
-        condition: "unconscious",
-        earlyEnd: null,
+        conditions: ["unconscious"],
+        end: { kind: "expiry" as const },
         turnRestriction: null,
+        speed: null,
         expiresAt: { kind: "startOfTurn", combatantId: goblinId },
+        turnStartDamage: null,
       } as const,
     });
     const withEffect = battleCreatureWithActiveEffects(allocation.owner, [
