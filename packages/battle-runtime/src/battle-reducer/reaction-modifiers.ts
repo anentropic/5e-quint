@@ -314,7 +314,7 @@ export function isBattleRolledDiceFill(
 }
 
 /**
- * A creature that could lower another creature's ability check, before the
+ * A creature that could lower the ability check, before the
  * table places it: one that can take a Reaction, holds a use, and can see the
  * roller.
  */
@@ -327,7 +327,6 @@ function abilityCheckReductionCandidate(
 ): modifier is AbilityCheckReductionModifier {
   return (
     modifier.kind === "abilityCheckReduction" &&
-    reactorId !== rollerId &&
     reactionModifierResourceAvailable(state, reactorId, source, modifier) &&
     combatantCanSee(state, reactorId, rollerId)
   );
@@ -365,11 +364,9 @@ function reactionRollOrDamageReductionBindings(state: BattleState): readonly {
 }
 
 /**
- * The reactors the table must place before a successful ability check of the
- * roller's can open its Reaction window: each that could lower the check,
- * with its reduction's range.
+ * The reactors who could lower the successful check and their ranges.
  */
-export function abilityCheckReductionRangeFactRequests(
+export function abilityCheckReductionCandidates(
   state: BattleState,
   rollerId: CombatantId,
 ): readonly BattleReactionReductionRangeFactRequest[] {
@@ -578,7 +575,7 @@ function attackDamageReductionChoice(input: {
 
 /**
  * Cutting Words offered on a successful ability check: to a creature that
- * could lower it and that the table placed within the reduction's range.
+ * could lower it and is within range.
  */
 function abilityCheckReductionChoice(input: {
   readonly state: BattleState;
@@ -601,13 +598,14 @@ function abilityCheckReductionChoice(input: {
     modifier,
   ) &&
     check.total >= check.dc &&
-    frame.reactionReductionRangeFacts.some(
-      (fact) =>
-        fact.reactorId === reactorId &&
-        fact.targetId === check.rollerId &&
-        fact.sourceProcedureRef === procedureRef &&
-        fact.rangeFeet === modifier.rangeFeet,
-    )
+    (reactorId === check.rollerId ||
+      frame.reactionReductionRangeFacts.some(
+        (fact) =>
+          fact.reactorId === reactorId &&
+          fact.targetId === check.rollerId &&
+          fact.sourceProcedureRef === procedureRef &&
+          fact.rangeFeet === modifier.rangeFeet,
+      ))
     ? rolledReactionReductionChoice(
         reactorId,
         procedureRef,

@@ -28,7 +28,7 @@ import { optionalProperty } from "../optional-property.ts";
 import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import { battleSubjectActorId } from "./creature-state-execution.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
-import { abilityCheckReductionRangeFactRequests } from "./reaction-modifiers.ts";
+import { abilityCheckReductionCandidates } from "./reaction-modifiers.ts";
 import { subjectContinuationPhaseFor } from "./subject-continuation-phase.ts";
 
 /** An ability check whose after-roll decisions are decided, with the total that stands. */
@@ -171,6 +171,40 @@ export function abilityCheckSuccessWindow(input: {
   return { tag: "none" };
 }
 
+function abilityCheckReactionRange(
+  state: BattleState,
+  rollerId: CombatantId,
+  check: StandingAbilityCheck,
+):
+  | Exclude<AbilityCheckSuccessWindow, { readonly tag: "windowOpened" }>
+  | {
+      readonly tag: "placed";
+      readonly facts: readonly BattleReactionReductionRangeFact[];
+    } {
+  const candidates = abilityCheckReductionCandidates(state, rollerId);
+  if (candidates.length === 0) return { tag: "none" };
+  const requests = candidates.filter(({ reactorId }) => reactorId !== rollerId);
+  const [firstRequest, ...otherRequests] = requests;
+  if (
+    firstRequest !== undefined &&
+    check.fill.reactionReductionRangeFacts === undefined
+  ) {
+    return {
+      tag: "rangeRequired",
+      check,
+      requests: [firstRequest, ...otherRequests],
+    };
+  }
+  const rangeFacts = check.fill.reactionReductionRangeFacts ?? [];
+  if (!rangeFactsAnswerRequests(rangeFacts, requests, rollerId)) {
+    return {
+      tag: "invalidRangeFacts",
+      message: ABILITY_CHECK_REACTION_RANGE_FACT_UNREQUESTED_MESSAGE,
+    };
+  }
+  return { tag: "placed", facts: rangeFacts };
+}
+
 /** The window one check opens, or none when it fails, has opened one, or no reactor could lower it. */
 function checkSuccessWindow(input: {
   readonly resolutionInput: AdmittedBattleResolutionInput;
@@ -190,29 +224,8 @@ function checkSuccessWindow(input: {
     return { tag: "none" };
   }
   const rollerId = battleSubjectActorId(subject);
-  const [firstRequest, ...otherRequests] =
-    abilityCheckReductionRangeFactRequests(state, rollerId);
-  if (firstRequest === undefined) return { tag: "none" };
-  const rangeFacts = check.fill.reactionReductionRangeFacts;
-  if (rangeFacts === undefined) {
-    return {
-      tag: "rangeRequired",
-      check,
-      requests: [firstRequest, ...otherRequests],
-    };
-  }
-  if (
-    !rangeFactsAnswerRequests(
-      rangeFacts,
-      [firstRequest, ...otherRequests],
-      rollerId,
-    )
-  ) {
-    return {
-      tag: "invalidRangeFacts",
-      message: ABILITY_CHECK_REACTION_RANGE_FACT_UNREQUESTED_MESSAGE,
-    };
-  }
+  const range = abilityCheckReactionRange(state, rollerId, check);
+  if (range.tag !== "placed") return range;
   const windowState: BattleState = {
     ...state,
     subjectResolutionPhase: {
@@ -234,7 +247,7 @@ function checkSuccessWindow(input: {
         .slice(check.fillIndex + 1)
         .map((fill) => fill.holeId)
         .filter((holeId) => !check.askedWithHoleIds.includes(holeId)),
-      reactionReductionRangeFacts: rangeFacts,
+      reactionReductionRangeFacts: range.facts,
       continuation: abilityCheckSucceededContinuation(
         input.resolutionInput,
         input.interruptRouteOptions,
