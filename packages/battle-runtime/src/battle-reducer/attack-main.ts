@@ -32,7 +32,10 @@ import { Match } from "effect";
 import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
 
 import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebra";
-import { attackOutcomeFilterMatches } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import {
+  attackOutcomeFilterMatches,
+  type AttackGrant,
+} from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 
 import {
   damageAmount as toDamageAmount,
@@ -229,6 +232,8 @@ import {
   selectedAttackDamageRiders,
   selectedAttackRollMissToHitReplacement,
   attackOutcomeFactsForCharacterAttack,
+  ADDITIONAL_WEAPON_ATTACK_GRANT,
+  attackGrantForHostSubject,
   CREATURE_ATTACK_TARGET,
   selectedWeaponDamage,
 } from "./statblock-attacks.ts";
@@ -394,6 +399,7 @@ function brutalStrikeDecisionHoleForAttack(
   state: BattleState,
   attackerId: CombatantId,
   attack: SupportedAttackActionOption,
+  grantedBy: AttackGrant,
 ): BattleUnitFeatureDecisionHole | null {
   if (
     state.currentTurnResources.brutalStrike.kind !== "available" ||
@@ -401,7 +407,7 @@ function brutalStrikeDecisionHoleForAttack(
   ) {
     return null;
   }
-  const selection = brutalStrikeSelection(state, attackerId, attack);
+  const selection = brutalStrikeSelection(state, attackerId, attack, grantedBy);
   return selection === null
     ? null
     : {
@@ -458,6 +464,7 @@ function brutalStrikeSelection(
   state: BattleState,
   attackerId: CombatantId,
   attack: SupportedAttackActionOption,
+  grantedBy: AttackGrant,
 ): BrutalStrikeSelection | null {
   if (attack.kind === "statBlockAttack") {
     return null;
@@ -474,6 +481,7 @@ function brutalStrikeSelection(
     attackerId,
     attack,
     CREATURE_ATTACK_TARGET,
+    grantedBy,
   );
   for (const binding of attacker.origin.execution.procedureBindings) {
     const procedure = binding.procedure;
@@ -1751,6 +1759,7 @@ export function resolveSelectedAttackProcedure<
   const pendingAttackDamageAdditions = input.pendingAttackDamageAdditions ?? [];
 
   const attackerId = battleAttackHostParticipantId(input.subject);
+  const grantedBy = attackGrantForHostSubject(input.subject);
   const parsedFillSet = selectedAttackFillSet(
     input.fills,
     attackerId,
@@ -1949,6 +1958,7 @@ export function resolveSelectedAttackProcedure<
     input.state,
     attackerId,
     attack,
+    grantedBy,
   );
   if (tacticalMasterReplacementHole === null) {
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -1981,6 +1991,7 @@ export function resolveSelectedAttackProcedure<
     attackerId,
     attack,
     decision: fillSet.tacticalMasterReplacementDecision,
+    grantedBy,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (tacticalMasterAttack.tag === "invalid") {
@@ -1998,11 +2009,13 @@ export function resolveSelectedAttackProcedure<
     input.state,
     attackerId,
     attack,
+    grantedBy,
   );
   const brutalStrikeSupportSelection = brutalStrikeSelection(
     input.state,
     attackerId,
     attack,
+    grantedBy,
   );
   /* v8 ignore start -- @preserve -- Malformed resolution input: Forceful Blow movement fills cannot be replayed after support admission has become unavailable. */
   if (
@@ -2466,6 +2479,7 @@ export function resolveSelectedAttackProcedure<
           attackerId,
           target.combatantId,
           attack,
+          grantedBy,
           effectiveAttackRoll,
           fillSet.targetSpatialFacts,
           frenzyDamageType,
@@ -2481,6 +2495,7 @@ export function resolveSelectedAttackProcedure<
         attackerId,
         attack,
         "creature",
+        grantedBy,
       )
     : [];
   const eligibleDamageDieFloorChoiceUnitIds = hit
@@ -2528,6 +2543,7 @@ export function resolveSelectedAttackProcedure<
     attack,
     hit,
     decision: fillSet.weaponMasteryGrazeDecision,
+    grantedBy,
   });
   if (grazeMissDamage.tag === "result") return grazeMissDamage.result;
   const fixedBaseDamageByTypeEntries = hit
@@ -2661,6 +2677,7 @@ export function resolveSelectedAttackProcedure<
         actorId: attackerId,
         targetId: target.combatantId,
         attack,
+        grantedBy,
         decision: fillSet.stunningStrikeDecision,
         savingThrow: fillSet.stunningStrikeSavingThrow,
       })
@@ -2700,6 +2717,7 @@ export function resolveSelectedAttackProcedure<
         subject: input.subject,
         actorId: attackerId,
         targetId: target.combatantId,
+        attack,
         decision: fillSet.openHandTechniqueDecision,
         savingThrow: fillSet.openHandTechniqueSavingThrow,
       })
@@ -2735,6 +2753,7 @@ export function resolveSelectedAttackProcedure<
           target,
         ),
         attack,
+        grantedBy,
         targetSpatialFacts: fillSet.targetSpatialFacts,
       })
     : ({
@@ -2765,6 +2784,7 @@ export function resolveSelectedAttackProcedure<
           target,
         ),
         attack,
+        grantedBy,
       })
     : null;
   if (toppleSaveHole === null) {
@@ -2806,6 +2826,7 @@ export function resolveSelectedAttackProcedure<
         ),
         target: requireCurrentAttackParticipant(toppleApplied.state, target),
         attack,
+        grantedBy,
       })
     : toppleApplied.state;
   const hitAppliedState =
@@ -3113,6 +3134,7 @@ export function resolveSelectedAttackProcedure<
         attacker,
         target,
         attack,
+        grantedBy,
         damageAmount: Number(reducedFixedDamageAmount),
       });
     const spent = spendAttackProcedure(
@@ -3697,6 +3719,7 @@ export function resolveSelectedAttackProcedure<
         attacker,
         target,
         attack,
+        grantedBy,
         damageAmount: Number(reducedDamageAmount),
       });
     const brutalStrikeApplied =
@@ -3827,6 +3850,7 @@ function weaponMasteryGrazeMissDamage(input: {
     "holeId" | "holeInstanceKey"
   >;
   readonly attack: SupportedAttackActionOption;
+  readonly grantedBy: AttackGrant;
   readonly hit: boolean;
   readonly decision: Extract<
     AttackFillSet,
@@ -4054,6 +4078,7 @@ function weaponMasteryCleaveAfterPrimaryDamageContinuation(input: {
     input.subject.actorId,
     input.firstTargetId,
     input.attack,
+    attackGrantForHostSubject(input.subject),
   );
   return decisionHole === null && cleaveFillIsAbsent(input.fillSet)
     ? { kind: "resolved", subject: input.subject }
@@ -5159,6 +5184,7 @@ function prepareWeaponMasteryCleaveAttack(input: {
       input.subject.actorId,
       input.firstTargetId,
       input.attack,
+      attackGrantForHostSubject(input.subject),
     ),
     attack: input.attack,
     fills: weaponMasteryCleaveAdditionalWeaponAttackFills(input.fillSet),
@@ -5415,6 +5441,7 @@ function huntersPreyHordeBreakerAfterPrimaryDamageContinuation(input: {
     input.subject.actorId,
     input.firstTargetId,
     input.attack,
+    attackGrantForHostSubject(input.subject),
   );
   if (decisionHole === null && hordeBreakerFillIsAbsent(input.fillSet)) {
     return { kind: "resolved", subject: input.subject };
@@ -5461,6 +5488,7 @@ function resolveHuntersPreyHordeBreakerMiss(input: {
     attacker,
     attack,
     hit,
+    grantedBy: ADDITIONAL_WEAPON_ATTACK_GRANT,
     decision: input.fillSet.huntersPreyHordeBreakerGrazeDecision,
     decisionHole: {
       holeId: HUNTERS_PREY_HORDE_BREAKER_GRAZE_DECISION_HOLE_ID,
@@ -5631,6 +5659,7 @@ function resolveHuntersPreyHordeBreakerAfterPrimaryDamage(input: {
         input.subject.actorId,
         secondTargetId,
         hordeBreakerAttack,
+        ADDITIONAL_WEAPON_ATTACK_GRANT,
         effectiveHordeBreakerAttackRoll,
         targetFacts,
         frenzyDamageType,
@@ -5933,6 +5962,7 @@ function resolveHuntersPreyHordeBreakerDecision(
       input.subject.actorId,
       input.firstTargetId,
       input.attack,
+      attackGrantForHostSubject(input.subject),
     ),
     attack: input.attack,
     fills: huntersPreyHordeBreakerAdditionalWeaponAttackFills(input.fillSet),
@@ -5941,6 +5971,7 @@ function resolveHuntersPreyHordeBreakerDecision(
       input.subject.actorId,
       input.firstTargetId,
       input.attack,
+      attackGrantForHostSubject(input.subject),
     ),
   });
   if (decision.tag !== "use") {
