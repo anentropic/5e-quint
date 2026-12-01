@@ -92,7 +92,10 @@ import {
   resolveWeaponMasteryHitUses,
   weaponMasteryDamageDealtUsesWithoutDamageIssue,
 } from "./weapon-mastery-uses.ts";
-import { triggeredUseFillsNameAttack } from "./triggered-use-stage.ts";
+import {
+  triggeredUseFillsArePresent,
+  triggeredUseFillsNameAttack,
+} from "./triggered-use-stage.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
 
 import {
@@ -279,8 +282,8 @@ import type {
   SpellAttackDamageComponent,
   BattleState,
   BattleTargetSpatialFact,
-  BattleTriggeredUseDecisionFill,
   BattleUnitFeatureDecisionHole,
+  TriggeredUseFills,
 } from "../battle-state-execution.ts";
 import {
   sameBattleSubject,
@@ -2538,7 +2541,7 @@ export function resolveSelectedAttackProcedure<
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     attack,
     hit,
-    decisions: fillSet.triggeredUseDecisions,
+    fills: fillSet.triggeredUseFills,
     grantedBy,
   });
   if (grazeMissDamage.tag === "result") return grazeMissDamage.result;
@@ -2752,8 +2755,7 @@ export function resolveSelectedAttackProcedure<
     hit,
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     targetSpatialFacts: fillSet.targetSpatialFacts,
-    decisions: fillSet.triggeredUseDecisions,
-    savingThrows: fillSet.triggeredUseSavingThrows,
+    fills: fillSet.triggeredUseFills,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (weaponMasteryHitUses.tag === "invalid") {
@@ -3080,12 +3082,13 @@ export function resolveSelectedAttackProcedure<
       invalidFillState: input.state,
       subject: input.subject,
       state: fixedDamageAppliedState,
+      preDamageState: grapplerPunchAndGrab.state,
       attacker,
       target,
       attack,
       grantedBy,
       damageAmount: Number(reducedFixedDamageAmount),
-      decisions: fillSet.triggeredUseDecisions,
+      fills: fillSet.triggeredUseFills,
     });
     if (fixedDamageUses.tag === "result") return fixedDamageUses.result;
     const fixedDamageWithWeaponMasterySpeedReductionState =
@@ -3207,7 +3210,7 @@ export function resolveSelectedAttackProcedure<
   /* v8 ignore stop -- @preserve */
   if (!hit) {
     const damageDealtUseIssue = weaponMasteryDamageDealtUsesWithoutDamageIssue(
-      fillSet.triggeredUseDecisions,
+      fillSet.triggeredUseFills,
       ATTACK_ROLL_HOLE_ID,
     );
     if (damageDealtUseIssue !== null) {
@@ -3677,12 +3680,13 @@ export function resolveSelectedAttackProcedure<
       invalidFillState: input.state,
       subject: input.subject,
       state: cunningStrike.state,
+      preDamageState: grapplerPunchAndGrab.state,
       attacker,
       target,
       attack,
       grantedBy,
       damageAmount: Number(reducedDamageAmount),
-      decisions: fillSet.triggeredUseDecisions,
+      fills: fillSet.triggeredUseFills,
     });
     if (damageUses.tag === "result") return damageUses.result;
     const damageWithWeaponMasterySpeedReductionState = damageUses.state;
@@ -3813,7 +3817,7 @@ function weaponMasteryGrazeMissDamage(input: {
   readonly attack: SupportedAttackActionOption;
   readonly grantedBy: AttackGrant;
   readonly hit: boolean;
-  readonly decisions: readonly BattleTriggeredUseDecisionFill[];
+  readonly fills: TriggeredUseFills;
 }):
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
   | {
@@ -3847,12 +3851,17 @@ function weaponMasteryUsesAfterDamage(input: {
   readonly invalidFillState: BattleState;
   readonly subject: BattleAttackHostSubject;
   readonly state: BattleState;
+  /**
+   * The state before the attack's damage. A decision hole returns it, so the
+   * replay after the decision applies the damage once.
+   */
+  readonly preDamageState: BattleState;
   readonly attacker: BattleCreatureState;
   readonly target: BattleCreatureState;
   readonly attack: SupportedAttackActionOption;
   readonly grantedBy: AttackGrant;
   readonly damageAmount: number;
-  readonly decisions: readonly BattleTriggeredUseDecisionFill[];
+  readonly fills: TriggeredUseFills;
 }):
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
   | { readonly tag: "ok"; readonly state: BattleState } {
@@ -3863,14 +3872,14 @@ function weaponMasteryUsesAfterDamage(input: {
     attack: input.attack,
     grantedBy: input.grantedBy,
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
-    decisions: input.decisions,
+    fills: input.fills,
     damageAmount: input.damageAmount,
   });
   return Match.value(uses).pipe(
     byTag("ok", ({ state }) => ({ tag: "ok" as const, state })),
     byTag("needsHoles", ({ holes }) => ({
       tag: "result" as const,
-      result: needsHolesResult(input.state, input.subject, holes),
+      result: needsHolesResult(input.preDamageState, input.subject, holes),
     })),
     byTag("invalid", ({ message }) => ({
       tag: "result" as const,
@@ -3946,8 +3955,7 @@ function weaponMasteryFillsArePresent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
   return (
-    fillSet.triggeredUseDecisions.length > 0 ||
-    fillSet.triggeredUseSavingThrows.length > 0 ||
+    triggeredUseFillsArePresent(fillSet.triggeredUseFills) ||
     weaponMasteryCleaveFillsArePresent(fillSet)
   );
 }
@@ -5461,7 +5469,7 @@ function resolveHuntersPreyHordeBreakerMiss(input: {
     hit,
     grantedBy: ADDITIONAL_WEAPON_ATTACK_GRANT,
     attackRollHoleId: HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
-    decisions: input.fillSet.triggeredUseDecisions,
+    fills: input.fillSet.triggeredUseFills,
   });
   if (grazeMissDamage.tag === "result") return grazeMissDamage;
   if (grazeMissDamage.damageByType !== null) {
@@ -6092,7 +6100,7 @@ function hordeBreakerTriggeredUseFillsArePresent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
   return triggeredUseFillsNameAttack(
-    [...fillSet.triggeredUseDecisions, ...fillSet.triggeredUseSavingThrows],
+    fillSet.triggeredUseFills,
     HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
   );
 }

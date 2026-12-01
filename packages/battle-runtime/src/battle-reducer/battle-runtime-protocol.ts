@@ -30,7 +30,7 @@ import type {
   BattleFill,
   BattleRolledDiceFill,
   BattleTargetSpatialFact,
-  BattleTriggeredUseDecisionFill,
+  TriggeredUseFills,
 } from "../battle-state-execution.ts";
 import type { BattleObjectId, CombatantId } from "../identity.ts";
 import type { DamageRelationshipDecisionsByHole } from "./damage-relationship-decisions.ts";
@@ -255,13 +255,8 @@ export type AttackFillSet =
       readonly attackDamageReductionRedirectDamage:
         | BattleRolledDiceFill
         | undefined;
-      /** Decisions on the uses an attack outcome offered, by outcome point and use. */
-      readonly triggeredUseDecisions: readonly BattleTriggeredUseDecisionFill[];
-      /** Saving throws a chosen triggered use's body asks for (Topple's). */
-      readonly triggeredUseSavingThrows: readonly Extract<
-        BattleFill,
-        { readonly kind: "savingThrowOutcome" }
-      >[];
+      /** Fills for the uses the attack's Outcome Points offered. */
+      readonly triggeredUseFills: TriggeredUseFills;
       readonly tacticalMasterReplacementDecision:
         | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
         | undefined;

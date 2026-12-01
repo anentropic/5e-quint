@@ -8,6 +8,7 @@ import type {
   BattleHoleId,
   BattleTriggeredUseDecisionFill,
   BattleTriggeredUseDecisionHole,
+  TriggeredUseFills,
 } from "../battle-state-execution.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { TRIGGERED_USE_DECISION_CHOICES } from "../battle-state-execution.ts";
@@ -105,41 +106,41 @@ export function triggeredUseDecision(
   return decision.value === "use" ? { tag: "use" } : { tag: "declined" };
 }
 
+/** Whether a triggered use hole belongs to one of these Outcome Points. */
+export function triggeredUseHoleNamesPoint(
+  candidate: BattleHoleId,
+  points: readonly BattleAttackOutcomePoint[],
+): boolean {
+  return points.some((point) => String(candidate).startsWith(pointKey(point)));
+}
+
 /**
- * The issue with a decision at this point for a use the point did not offer:
- * its trigger did not fire there, or the attack never reached the point.
+ * The issue with a fill at this point that the point did not ask for: a
+ * decision for a use its trigger did not offer there (or the attack never
+ * reached the point), or a follow-up that no chosen use requested. Every
+ * Outcome Point an attack can reach checks its fills here, with nothing
+ * offered when its trigger did not fire.
  */
-export function unofferedTriggeredUseDecisionIssue(
-  decisions: readonly BattleTriggeredUseDecisionFill[],
+export function triggeredUseFillsAtPointIssue(
+  fills: TriggeredUseFills,
   point: BattleAttackOutcomePoint,
   offered: readonly OfferedTriggeredUse[],
+  requestedFollowUps: readonly BattleHoleId[],
 ): string | null {
   const prefix = pointKey(point);
   const offeredIds = new Set(
     offered.map((use) => String(triggeredUseDecisionHoleId(point, use.useRef))),
   );
-  const unoffered = decisions.find(
+  const unoffered = fills.decisions.find(
     (fill) =>
       String(fill.holeId).startsWith(prefix) &&
       !offeredIds.has(String(fill.holeId)),
   );
-  return unoffered === undefined
-    ? null
-    : `A triggered use decision names a use the ${point.outcome} outcome did not offer.`;
-}
-
-/**
- * The issue with a follow-up fill (a save) at this point whose hole no chosen
- * use asked for.
- */
-export function unrequestedTriggeredUseFollowUpIssue(
-  fills: readonly { readonly holeId: BattleHoleId }[],
-  point: BattleAttackOutcomePoint,
-  requested: readonly BattleHoleId[],
-): string | null {
-  const prefix = pointKey(point);
-  const requestedIds = new Set(requested.map(String));
-  const unrequested = fills.find(
+  if (unoffered !== undefined) {
+    return `A triggered use decision names a use the ${point.outcome} outcome did not offer.`;
+  }
+  const requestedIds = new Set(requestedFollowUps.map(String));
+  const unrequested = fills.savingThrows.find(
     (fill) =>
       String(fill.holeId).startsWith(prefix) &&
       !requestedIds.has(String(fill.holeId)),
@@ -149,11 +150,18 @@ export function unrequestedTriggeredUseFollowUpIssue(
     : `A fill names a triggered use step the ${point.outcome} outcome did not ask for.`;
 }
 
+/** Whether the command received any triggered use fill. */
+export function triggeredUseFillsArePresent(fills: TriggeredUseFills): boolean {
+  return fills.decisions.length > 0 || fills.savingThrows.length > 0;
+}
+
 /** Whether any triggered use fill names a point of this attack roll. */
 export function triggeredUseFillsNameAttack(
-  fills: readonly { readonly holeId: BattleHoleId }[],
+  fills: TriggeredUseFills,
   attackRollHoleId: BattleHoleId,
 ): boolean {
   const prefix = `${TRIGGERED_USE_HOLE_ID_PREFIX}${String(attackRollHoleId)}:`;
-  return fills.some((fill) => String(fill.holeId).startsWith(prefix));
+  return [...fills.decisions, ...fills.savingThrows].some((fill) =>
+    String(fill.holeId).startsWith(prefix),
+  );
 }

@@ -7640,8 +7640,19 @@ export type BattleTurnStartHeroicInspirationChoiceHole = {
  */
 export type BattleAttackOutcomePoint = {
   readonly attackRollHoleId: BattleHoleId;
-  readonly outcome: AttackOutcomeEvent;
+  readonly outcome: AttackOutcomePointEvent;
 };
+/**
+ * The Attack Outcome Trigger events that are Outcome Points: the attack hits,
+ * it misses, it deals damage.
+ */
+export const ATTACK_OUTCOME_POINT_EVENTS = [
+  "attackHit",
+  "attackMissed",
+  "attackDamageDealt",
+] as const satisfies readonly AttackOutcomeEvent[];
+export type AttackOutcomePointEvent =
+  (typeof ATTACK_OUTCOME_POINT_EVENTS)[number];
 export const TRIGGERED_USE_DECISION_CHOICES = ["use", "decline"] as const;
 export type TriggeredUseDecisionChoice =
   (typeof TRIGGERED_USE_DECISION_CHOICES)[number];
@@ -8234,6 +8245,17 @@ export type BattleTriggeredUseDecisionFill = {
   readonly kind: "triggeredUseDecision";
   readonly holeId: BattleHoleId;
   readonly value: TriggeredUseDecisionChoice;
+};
+/**
+ * The fills an attack received for its triggered uses: decisions, and the
+ * follow-up saving throws chosen uses ask for (Topple's).
+ */
+export type TriggeredUseFills = {
+  readonly decisions: readonly BattleTriggeredUseDecisionFill[];
+  readonly savingThrows: readonly Extract<
+    BattleFill,
+    { readonly kind: "savingThrowOutcome" }
+  >[];
 };
 export type BattleBrutalStrikeForcefulBlowMovementFill = {
   readonly kind: "movement";
