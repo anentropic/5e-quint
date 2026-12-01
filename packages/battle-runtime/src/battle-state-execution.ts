@@ -158,6 +158,7 @@ import type {
   CoverBenefit,
   SaveCoverBenefit,
 } from "@dnd/shared-algebras/cover-algebra";
+import type { AttackOutcomeEvent } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type { DeathSaveRuntimeState } from "@dnd/shared-algebras/death-saves-algebra";
 import type { ElapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import type { InitiativeStack } from "@dnd/shared-algebras/initiative-algebra";
@@ -7632,6 +7633,45 @@ export type BattleTurnStartHeroicInspirationChoiceHole = {
   };
   readonly occurrenceId: BattleStartTurnOccurrenceOption["occurrenceId"];
 };
+/**
+ * One outcome of one attack roll: the point a triggered use follows. The attack
+ * roll hole names the attack, since one procedure can roll several (a Horde
+ * Breaker attack after the first).
+ */
+export type BattleAttackOutcomePoint = {
+  readonly attackRollHoleId: BattleHoleId;
+  readonly outcome: AttackOutcomePointEvent;
+};
+/**
+ * The Attack Outcome Trigger events that are Outcome Points: the attack hits,
+ * it misses, it deals damage.
+ */
+export const ATTACK_OUTCOME_POINT_EVENTS = [
+  "attackHit",
+  "attackMissed",
+  "attackDamageDealt",
+] as const satisfies readonly AttackOutcomeEvent[];
+export type AttackOutcomePointEvent =
+  (typeof ATTACK_OUTCOME_POINT_EVENTS)[number];
+export const TRIGGERED_USE_DECISION_CHOICES = ["use", "decline"] as const;
+export type TriggeredUseDecisionChoice =
+  (typeof TRIGGERED_USE_DECISION_CHOICES)[number];
+/**
+ * A record whose trigger fired at an attack outcome, and whose rules text says
+ * its owner "can" use it, asks whether they do (Push, Topple, Slow, Graze).
+ */
+export type BattleTriggeredUseDecisionHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "triggeredUseDecision";
+  readonly label: string;
+  /** The record the use belongs to. */
+  readonly useRef: BattleProcedureExecutionRef;
+  /** The creature whose use it is, who decides. */
+  readonly actorId: CombatantId;
+  readonly point: BattleAttackOutcomePoint;
+  readonly choices: typeof TRIGGERED_USE_DECISION_CHOICES;
+};
 export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "deathSavingThrow",
   "statBlockRecharge",
@@ -8023,6 +8063,7 @@ export type BattleHole =
   | BattleStartTurnOccurrenceOrderHole
   | BattleTemporaryHitPointChoiceHole
   | BattleTurnStartHeroicInspirationChoiceHole
+  | BattleTriggeredUseDecisionHole
   | BattlePersistentAreaSourceTurnTranslationHole
   | BattleMovementHole
   | BattleControlledVerticalSuspensionAltitudeChangeHole
@@ -8200,6 +8241,22 @@ export type BattleTurnStartHeroicInspirationChoiceFill = {
   readonly holeId: BattleHoleId;
   readonly value: BattleTurnStartHeroicInspirationChoice;
 };
+export type BattleTriggeredUseDecisionFill = {
+  readonly kind: "triggeredUseDecision";
+  readonly holeId: BattleHoleId;
+  readonly value: TriggeredUseDecisionChoice;
+};
+/**
+ * The fills an attack received for its triggered uses: decisions, and the
+ * follow-up saving throws chosen uses ask for (Topple's).
+ */
+export type TriggeredUseFills = {
+  readonly decisions: readonly BattleTriggeredUseDecisionFill[];
+  readonly savingThrows: readonly Extract<
+    BattleFill,
+    { readonly kind: "savingThrowOutcome" }
+  >[];
+};
 export type BattleBrutalStrikeForcefulBlowMovementFill = {
   readonly kind: "movement";
   readonly holeId: BattleHoleId;
@@ -8218,6 +8275,7 @@ export type BattleFill =
     }
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
+  | BattleTriggeredUseDecisionFill
   | {
       readonly kind: "readyDeclaration";
       readonly holeId: BattleHoleId;
