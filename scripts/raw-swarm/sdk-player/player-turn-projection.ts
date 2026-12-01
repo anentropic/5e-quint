@@ -16,9 +16,8 @@ import {
   type StatBlockAttackDamageSelection as StatBlockAttackDamageSelectionType,
 } from "../../../packages/battle-runtime/src/stat-block-attack-damage-selection.ts";
 import {
-  activeEffectConditions,
   combatantConditions,
-  isConditionApplyingActiveEffect,
+  isConditionActiveEffect,
 } from "../../../packages/battle-runtime/src/active-effect/condition-ledger.ts";
 import type { ConditionState } from "../../../packages/shared-algebras/src/conditions-algebra.ts";
 import {
@@ -811,15 +810,23 @@ function isActiveEffectEvidence(
 function activeEffectEvidenceNamesKnownConditions(
   effect: BattleActiveEffect,
 ): boolean {
-  const named: ReadonlyArray<unknown> = [
-    ...(isConditionApplyingActiveEffect(effect)
-      ? activeEffectConditions(effect)
-      : []),
-    ...(effect.kind === "conditionImmunity" ? [effect.condition] : []),
-  ];
-  return named.every((condition) =>
-    (CONDITIONS as ReadonlyArray<unknown>).includes(condition),
+  if (isConditionActiveEffect(effect)) {
+    // Evidence is untrusted JSON: a condition effect must name one or more.
+    const conditions: unknown = effect.conditions;
+    return (
+      Array.isArray(conditions) &&
+      conditions.length > 0 &&
+      conditions.every(isKnownConditionEvidence)
+    );
+  }
+  return (
+    effect.kind !== "conditionImmunity" ||
+    isKnownConditionEvidence(effect.condition)
   );
+}
+
+function isKnownConditionEvidence(condition: unknown): boolean {
+  return (CONDITIONS as ReadonlyArray<unknown>).includes(condition);
 }
 
 /**

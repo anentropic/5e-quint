@@ -1,6 +1,8 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMPOSITION.REDUCER_ROUTE_CONNECTOR
 
 import { Round } from "@dnd/shared/types";
+import { isConditionActiveEffectEndingBy } from "../active-effect/condition-ledger.ts";
+import type { ConditionActiveEffectEndingBy } from "../active-effect/types.ts";
 import type {
   BattleActDiscoveryCandidate,
   BattleActiveEffect,
@@ -1043,8 +1045,8 @@ function combatantOwnsPendingHitPointBudgetConditionRepeatSaveEffect(
   return [...state.combatants.values()].some((combatant) =>
     combatant.activeEffects.some(
       (effect) =>
-        effect.kind === "stagedSaveConditionPendingRepeat" &&
-        effect.expiresAt.combatantId === combatantId,
+        isConcentrationAdjacentShakeEndedConditionEffect(effect, combatantId) &&
+        effect.end.followUpSave !== null,
     ),
   );
 }
@@ -1055,11 +1057,8 @@ function hitPointBudgetConditionRepeatSaveEffectCount(
   return [...state.combatants.values()].reduce(
     (count, combatant) =>
       count +
-      combatant.activeEffects.filter(
-        (effect) =>
-          effect.kind === "stagedSaveConditionPendingRepeat" ||
-          effect.kind === "stagedSaveConditionApplied",
-      ).length,
+      combatant.activeEffects.filter(isAdjacentShakeEndedConditionEffect)
+        .length,
     0,
   );
 }
@@ -1069,12 +1068,30 @@ function combatantOwnsHitPointBudgetConditionRepeatSaveEffect(
   combatantId: CombatantId,
 ): boolean {
   return [...state.combatants.values()].some((combatant) =>
-    combatant.activeEffects.some(
-      (effect) =>
-        (effect.kind === "stagedSaveConditionPendingRepeat" ||
-          effect.kind === "stagedSaveConditionApplied") &&
-        effect.expiresAt.combatantId === combatantId,
+    combatant.activeEffects.some((effect) =>
+      isConcentrationAdjacentShakeEndedConditionEffect(effect, combatantId),
     ),
+  );
+}
+
+/** A condition effect a shake from within 5 feet ends (Sleep's shape). */
+function isAdjacentShakeEndedConditionEffect(
+  effect: BattleActiveEffect,
+): effect is BattleActiveEffect & ConditionActiveEffectEndingBy<"shake"> {
+  return (
+    isConditionActiveEffectEndingBy(effect, "shake") &&
+    effect.end.shakerReach === "within5Feet"
+  );
+}
+
+function isConcentrationAdjacentShakeEndedConditionEffect(
+  effect: BattleActiveEffect,
+  concentratingCombatantId: CombatantId,
+): effect is BattleActiveEffect & ConditionActiveEffectEndingBy<"shake"> {
+  return (
+    isAdjacentShakeEndedConditionEffect(effect) &&
+    effect.expiresAt.kind === "concentration" &&
+    effect.expiresAt.combatantId === concentratingCombatantId
   );
 }
 

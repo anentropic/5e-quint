@@ -16,6 +16,7 @@ import {
 import type {
   ConditionActiveEffect,
   ConditionActiveEffectEndingBy,
+  ConditionEffectFollowUpSave,
 } from "../active-effect/types.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
@@ -180,7 +181,6 @@ import {
 import {
   saveGatedConditionDamageOccurrenceKeyForHole,
   saveGatedConditionDamageOccurrenceKeyForStartTurn,
-  saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole,
   type SaveGatedConditionDamageOccurrenceKey,
 } from "./staged-condition-repeat-save.ts";
 import {
@@ -208,7 +208,6 @@ export type { SaveGatedTurnConstraintBundleEffect } from "./save-gated-turn-cons
 import {
   combatantsAfterConcentrationSpellEffectsEndedIfNoEffects,
   combatantsAfterConcentrationSpellEffectsEndedIfNoEffectsForSources,
-  combatantsAfterSaveGatedConditionWithRepeatSpellEndedIfNoEffects,
   spellConcentrationEffectSourceFromEffect,
 } from "./spell-condition-effects-helpers.ts";
 import { battleCreatureWithSpellCreatedHeldObjectHandStateFromActiveEffects } from "./spell-created-held-object.ts";
@@ -230,12 +229,6 @@ import {
 } from "./spells-active-effects.ts";
 import { applyPreparedSlotSpellDamage } from "./spells-damage-fills.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
-import type { SaveGatedConditionWithRepeatEffect } from "./staged-condition-repeat-save.ts";
-import { saveGatedConditionWithRepeatEffects } from "./staged-condition-repeat-save.ts";
-import {
-  boundStagedSaveConditionPendingRepeatEffect,
-  type BoundStagedSaveConditionPendingRepeatEffect,
-} from "./spell-modifier-binding.ts";
 import { resetBattleTurnResources } from "./turn-resource-reset.ts";
 import {
   collectTurnBoundaryHoleFills,
@@ -1100,10 +1093,6 @@ type OutgoingTurnFills = {
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
   >[];
-  readonly saveGatedConditionWithRepeatRepeatSaves: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[];
   readonly conditionEndTurnSaves: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
@@ -1161,15 +1150,8 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
       round,
       fills.hitPointBudgetConditionRepeatSaves,
     );
-  const combatantsAfterSaveGatedConditionWithRepeatRepeatSaves =
-    applySaveGatedConditionWithRepeatRepeatSaveFills(
-      stateAfterHitPointBudgetConditionRepeatSaves,
-      stateAfterHitPointBudgetConditionRepeatSaves.combatants,
-      actorId,
-      fills.saveGatedConditionWithRepeatRepeatSaves,
-    );
   const combatantsAfterConditionEndTurnSaves = applyConditionEndTurnSaveFills(
-    combatantsAfterSaveGatedConditionWithRepeatRepeatSaves,
+    stateAfterHitPointBudgetConditionRepeatSaves.combatants,
     actorId,
     fills.conditionEndTurnSaves,
   );
@@ -1590,7 +1572,9 @@ function spellTurnStartDamageEffects(
     (effect): effect is SpellTurnStartDamageEffect =>
       (effect.kind === "condition" &&
         effect.turnStartDamage !== null &&
-        hasCondition(combatantConditions(combatant), effect.condition)) ||
+        effect.conditions.some((condition) =>
+          hasCondition(combatantConditions(combatant), condition),
+        )) ||
       effect.kind === "spellTurnStartDamageAndSave",
   );
 }
@@ -1762,7 +1746,7 @@ function spellTurnStartDamageTrigger(
   effect: SpellTurnStartDamageEffect,
 ): BattleSpellTurnStartDamageRollHole["spellTurnStartDamage"]["trigger"] {
   if (effect.kind === "condition") {
-    return { kind: "condition", condition: effect.condition };
+    return { kind: "condition", conditions: effect.conditions };
   }
   return {
     kind: "saveToEnd",
@@ -1944,8 +1928,14 @@ function validateSpellTurnStartSavingThrowOutcome(
   return "Turn-start spell Saving Throw outcome must match the starting-turn target.";
 }
 
-type StagedSaveConditionPendingRepeatEffect =
-  BoundStagedSaveConditionPendingRepeatEffect;
+type StagedSaveConditionPendingRepeatEffect = Omit<
+  ConditionActiveEffectEndingBy<"shake">,
+  "end"
+> & {
+  readonly end: ConditionActiveEffectEndingBy<"shake">["end"] & {
+    readonly followUpSave: ConditionEffectFollowUpSave;
+  };
+};
 
 type ConditionEndTurnSaveEffect = ConditionActiveEffectEndingBy<"endTurnSave">;
 
@@ -1982,7 +1972,6 @@ function activeEffectsMatching<Effect extends BattleActiveEffect>(
 }
 
 function stagedSaveConditionPendingRepeatEffects(
-  state: BattleState,
   combatant: BattleCreatureState | undefined,
   actorId: CombatantId,
   round: RoundType,
@@ -1990,18 +1979,15 @@ function stagedSaveConditionPendingRepeatEffects(
   return combatant === undefined
     ? []
     : combatant.activeEffects.flatMap((effect) => {
-        if (
-          effect.kind !== "stagedSaveConditionPendingRepeat" ||
-          effect.repeatAt.combatantId !== actorId ||
-          effect.repeatAt.round !== round
-        ) {
+        if (!isConditionActiveEffectEndingBy(effect, "shake")) {
           return [];
         }
-        const boundEffect = boundStagedSaveConditionPendingRepeatEffect(
-          state,
-          effect,
-        );
-        return boundEffect === undefined ? [] : [boundEffect];
+        const followUpSave = effect.end.followUpSave;
+        return followUpSave !== null &&
+          followUpSave.at.combatantId === actorId &&
+          followUpSave.at.round === round
+          ? [{ ...effect, end: { ...effect.end, followUpSave } }]
+          : [];
       });
 }
 
@@ -2010,24 +1996,28 @@ function hitPointBudgetConditionRepeatSavingThrowOutcomeHole(
   effect: StagedSaveConditionPendingRepeatEffect,
   state?: BattleState,
 ): BattleStagedConditionRepeatSavingThrowOutcomeHole {
-  const key = `battle:hit-point-budget-condition-repeat-save:${targetId}:${effect.sourceCombatantId}:${effect.sourceProcedureRef}`;
+  const { save } = effect.end.followUpSave;
+  const key = `battle:hit-point-budget-condition-repeat-save:${targetId}:${effect.sourceCombatantId}:${effect.sourceProcedureRef}:${effect.effectRef}`;
   return {
     kind: "savingThrowOutcome",
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
-    label: "Repeat WIS save",
+    label: `Repeat ${save.ability.toUpperCase()} save`,
     stagedConditionRepeatSave: {
       targetId,
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
-      save: effect.save,
+      save,
     },
-    ability: effect.save.ability,
-    dc: effect.save.dc,
+    ability: save.ability,
+    dc: save.dc,
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
-      { ability: effect.save.ability },
+      {
+        ability: save.ability,
+        avoidsConditions: effect.end.followUpSave.failedSaveConditions,
+      },
       [targetId],
     ),
   };
@@ -2051,7 +2041,6 @@ export function hitPointBudgetConditionRepeatSaveSavingThrowHoleIds(
   return new Set(
     [
       ...stagedSaveConditionPendingRepeatEffects(
-        state,
         actor,
         actorId,
         state.initiative.round,
@@ -2073,14 +2062,6 @@ export function conditionEndTurnRepeatSaveHoleIds(
   const actor = state.combatants.get(actorId);
   return new Set(
     [
-      ...saveGatedConditionWithRepeatEffects(state, actor).map((effect) =>
-        saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole(
-          actorId,
-          effect,
-          { trigger: "endTurn" },
-          state,
-        ),
-      ),
       ...conditionEndTurnSaveEffects(actor).map((effect) =>
         conditionEndTurnSavingThrowOutcomeHole(actorId, effect, state),
       ),
@@ -2124,7 +2105,8 @@ function conditionEndTurnSavingThrowOutcomeHole(
     targetId,
     effect.sourceCombatantId,
     effect.sourceProcedureRef,
-    effect.condition,
+    effect.conditions.join("+"),
+    effect.effectRef,
   ]
     .map(String)
     .join(":");
@@ -2132,12 +2114,12 @@ function conditionEndTurnSavingThrowOutcomeHole(
     kind: "savingThrowOutcome",
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
-    label: `${effect.condition} end-turn save`,
+    label: `${effect.conditions.join(" and ")} end-turn save`,
     conditionEndTurnSave: {
       targetId,
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
-      condition: effect.condition,
+      conditions: effect.conditions,
       save: effect.end.save,
     },
     ability: effect.end.save.ability,
@@ -2147,7 +2129,7 @@ function conditionEndTurnSavingThrowOutcomeHole(
       state,
       {
         ability: effect.end.save.ability,
-        avoidsCondition: effect.condition,
+        avoidsConditions: effect.conditions,
         procedureSources: {
           rollModes: conditionEndTurnSaveHeightenedRollModeProjection(
             effect,
@@ -2191,7 +2173,8 @@ function conditionCountedEndTurnSavingThrowOutcomeHole(
     targetId,
     effect.sourceCombatantId,
     effect.sourceProcedureRef,
-    effect.condition,
+    effect.conditions.join("+"),
+    effect.effectRef,
   ]
     .map(String)
     .join(":");
@@ -2199,12 +2182,12 @@ function conditionCountedEndTurnSavingThrowOutcomeHole(
     kind: "savingThrowOutcome",
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
-    label: `${effect.condition} counted end-turn save`,
+    label: `${effect.conditions.join(" and ")} counted end-turn save`,
     conditionCountedEndTurnSave: {
       targetId,
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
-      condition: effect.condition,
+      conditions: effect.conditions,
       save: effect.end.save,
       successes: effect.end.successes,
       failures: effect.end.failures,
@@ -2216,7 +2199,10 @@ function conditionCountedEndTurnSavingThrowOutcomeHole(
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
-      { ability: effect.end.save.ability, avoidsCondition: effect.condition },
+      {
+        ability: effect.end.save.ability,
+        avoidsConditions: effect.conditions,
+      },
       [targetId],
     ),
   };
@@ -2334,16 +2320,6 @@ function abilityD20TestRollModeEndTurnSavingThrowOutcomeFor(
   return savingThrowOutcomeFillThatStandsFor(fills, hole);
 }
 
-function saveGatedConditionWithRepeatRepeatSavingThrowOutcomeFor(
-  fills: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[],
-  hole: BattleSaveGatedConditionRepeatSavingThrowOutcomeHole,
-): Extract<BattleFill, { readonly kind: "savingThrowOutcome" }> | undefined {
-  return savingThrowOutcomeFillThatStandsFor(fills, hole);
-}
-
 function validateSingleTargetSavingThrowOutcome(
   value: BattleSavingThrowOutcomeValue,
   targetId: CombatantId,
@@ -2397,7 +2373,6 @@ function applyHitPointBudgetConditionRepeatSaveFills(
 ): BattleState {
   const actor = state.combatants.get(actorId);
   const effects = stagedSaveConditionPendingRepeatEffects(
-    state,
     actor,
     actorId,
     round,
@@ -2429,27 +2404,26 @@ function applyHitPointBudgetConditionRepeatSaveFills(
     if (succeeded) {
       return {
         ...nextState,
-        combatants: new Map(nextCombatants).set(
-          actorId,
-          battleCreatureWithActiveEffects(target, activeEffectsWithoutPending),
+        combatants: combatantsAfterConcentrationSpellEffectsEndedIfNoEffects(
+          new Map(nextCombatants).set(
+            actorId,
+            battleCreatureWithActiveEffects(
+              target,
+              activeEffectsWithoutPending,
+            ),
+          ),
+          effect,
         ),
       };
     }
-    const unconsciousEffect: Extract<
-      BattleActiveEffect,
-      { readonly kind: "stagedSaveConditionApplied" }
-    > = {
-      kind: "stagedSaveConditionApplied" as const,
-      effectRef: effect.effectRef,
-      sourceProcedureRef: effect.sourceProcedureRef,
-      sourceCombatantId: effect.sourceCombatantId,
-      expiresAt: {
-        kind: "concentration" as const,
-        combatantId: effect.sourceCombatantId,
-        durationTicks: effect.expiresAt.durationTicks,
-      },
+    // The effect keeps its occurrence and duration, now giving the
+    // conditions a failed follow-up save leaves, with no save to come.
+    const settledEffect: BattleActiveEffect = {
+      ...effect,
+      conditions: effect.end.followUpSave.failedSaveConditions,
+      end: { ...effect.end, followUpSave: null },
     };
-    const activeEffects = [...activeEffectsWithoutPending, unconsciousEffect];
+    const activeEffects = [...activeEffectsWithoutPending, settledEffect];
     const nextMap = new Map(nextCombatants).set(
       actorId,
       battleCreatureWithActiveEffects(target, activeEffects),
@@ -2475,44 +2449,6 @@ function applyHitPointBudgetConditionRepeatSaveFills(
       broken.spellEndTargetStatePromotionIds,
     );
   }, state);
-}
-
-function applySaveGatedConditionWithRepeatRepeatSaveFills(
-  state: BattleState,
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
-  actorId: CombatantId,
-  saves: readonly Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[],
-): ReadonlyMap<CombatantId, BattleCreatureState> {
-  const actor = combatants.get(actorId);
-  const effects = saveGatedConditionWithRepeatEffects(
-    { ...state, combatants },
-    actor,
-  );
-  if (actor === undefined || effects.length === 0) {
-    return combatants;
-  }
-  return effects.reduce((nextCombatants, effect) => {
-    const hole = saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole(
-      actorId,
-      effect,
-      { trigger: "endTurn" },
-    );
-    const save = saveGatedConditionWithRepeatRepeatSavingThrowOutcomeFor(
-      saves,
-      hole,
-    );
-    if (save?.value.outcomes[0]?.succeeded !== true) {
-      return nextCombatants;
-    }
-    return removeSaveGatedConditionWithRepeatEffectFromCombatants(
-      nextCombatants,
-      actorId,
-      effect,
-    );
-  }, combatants);
 }
 
 function applyConditionEndTurnSaveFills(
@@ -2755,31 +2691,6 @@ function removeSaveGatedTurnConstraintBundleEffectFromCombatants(
     ),
     (updatedCombatants) =>
       combatantsAfterConcentrationSpellEffectsEndedIfNoEffects(
-        updatedCombatants,
-        expiringEffect,
-      ),
-  );
-}
-
-function removeSaveGatedConditionWithRepeatEffectFromCombatants(
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
-  targetId: CombatantId,
-  expiringEffect: SaveGatedConditionWithRepeatEffect,
-): ReadonlyMap<CombatantId, BattleCreatureState> {
-  return afterActiveEffectOccurrenceUpdate(
-    updateCombatantWithActiveEffectOccurrence(
-      combatants,
-      targetId,
-      expiringEffect,
-      (target) => {
-        const activeEffects = target.activeEffects.filter(
-          (effect) => effect.effectRef !== expiringEffect.effectRef,
-        );
-        return battleCreatureWithActiveEffects(target, activeEffects);
-      },
-    ),
-    (updatedCombatants) =>
-      combatantsAfterSaveGatedConditionWithRepeatSpellEndedIfNoEffects(
         updatedCombatants,
         expiringEffect,
       ),
@@ -5146,7 +5057,6 @@ function resolveEndTurnCommandForParent(
   const actor = input.state.combatants.get(actorId);
   const hitPointBudgetConditionRepeatSaveRequests =
     stagedSaveConditionPendingRepeatEffects(
-      input.state,
       actor,
       actorId,
       input.state.initiative.round,
@@ -5160,20 +5070,6 @@ function resolveEndTurnCommandForParent(
     }));
   const hitPointBudgetConditionRepeatSaveHoles =
     hitPointBudgetConditionRepeatSaveRequests.map((request) => request.hole);
-  const saveGatedConditionWithRepeatRepeatSaveRequests =
-    saveGatedConditionWithRepeatEffects(input.state, actor).map((effect) => ({
-      effect,
-      hole: saveGatedConditionWithRepeatRepeatSavingThrowOutcomeHole(
-        actorId,
-        effect,
-        { trigger: "endTurn" },
-        input.state,
-      ),
-    }));
-  const saveGatedConditionWithRepeatRepeatSaveHoles =
-    saveGatedConditionWithRepeatRepeatSaveRequests.map(
-      (request) => request.hole,
-    );
   const conditionEndTurnSaveRequests = conditionEndTurnSaveEffects(actor).map(
     (effect) => ({
       effect,
@@ -5239,7 +5135,6 @@ function resolveEndTurnCommandForParent(
   };
   const initialHoles = [
     ...hitPointBudgetConditionRepeatSaveHoles,
-    ...saveGatedConditionWithRepeatRepeatSaveHoles,
     ...conditionEndTurnSaveHoles,
     ...saveGatedTurnConstraintBundleEndTurnSaveHoles,
     ...abilityD20TestEndTurnSaveHoles,
@@ -5324,19 +5219,6 @@ function resolveEndTurnCommandForParent(
     hitPointBudgetConditionRepeatSaveCollection.resolved.map(
       ({ fill }) => fill,
     );
-  const saveGatedConditionWithRepeatRepeatSaveCollection =
-    collectTurnBoundaryHoleFills(
-      saveGatedConditionWithRepeatRepeatSaveRequests,
-      (hole) =>
-        saveGatedConditionWithRepeatRepeatSavingThrowOutcomeFor(
-          savingThrowOutcomeFills,
-          hole,
-        ),
-    );
-  const saveGatedConditionWithRepeatRepeatSaves =
-    saveGatedConditionWithRepeatRepeatSaveCollection.resolved.map(
-      ({ fill }) => fill,
-    );
   const conditionEndTurnSaveCollection = collectTurnBoundaryHoleFills(
     conditionEndTurnSaveRequests,
     (hole) =>
@@ -5381,8 +5263,6 @@ function resolveEndTurnCommandForParent(
   const missingEndTurnSaveHoles = firstMissingEndTurnSaveHoleFrontier({
     hitPointBudgetConditionRepeat:
       hitPointBudgetConditionRepeatSaveCollection.missingHoles,
-    saveGatedConditionWithRepeatRepeat:
-      saveGatedConditionWithRepeatRepeatSaveCollection.missingHoles,
     condition: conditionEndTurnSaveCollection.missingHoles,
     countedCondition: conditionCountedEndTurnSaveCollection.missingHoles,
     saveGatedTurnConstraintBundle:
@@ -5401,7 +5281,7 @@ function resolveEndTurnCommandForParent(
     ].map(({ request, fill }) => ({
       holeId: request.hole.holeId,
       save: fill,
-      condition: request.effect.condition,
+      conditions: request.effect.conditions,
       sourceProcedureRef: request.effect.sourceProcedureRef,
     })),
   });
@@ -5544,7 +5424,6 @@ function resolveEndTurnCommandForParent(
   const savingThrowOutcomeHoleIds = new Set<BattleHoleId>(
     [
       ...hitPointBudgetConditionRepeatSaveHoles,
-      ...saveGatedConditionWithRepeatRepeatSaveHoles,
       ...conditionEndTurnSaveHoles,
       ...conditionCountedEndTurnSaveRequests.map((request) => request.hole),
       ...saveGatedTurnConstraintBundleEndTurnSaveHoles,
@@ -5558,7 +5437,6 @@ function resolveEndTurnCommandForParent(
       savingThrowOutcomeHoleIds.has(fill.holeId),
     ).length !==
     hitPointBudgetConditionRepeatSaves.length +
-      saveGatedConditionWithRepeatRepeatSaves.length +
       conditionEndTurnSaves.length +
       conditionCountedEndTurnSaves.length +
       saveGatedTurnConstraintBundleEndTurnSaves.length +
@@ -5591,19 +5469,6 @@ function resolveEndTurnCommandForParent(
         fill.value,
         actorId,
       );
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (validation !== null) {
-      return invalidResult(input.state, "invalidFill", validation);
-    }
-    /* v8 ignore stop -- @preserve */
-  }
-  for (const {
-    fill,
-  } of saveGatedConditionWithRepeatRepeatSaveCollection.resolved) {
-    const validation = validateSingleTargetSavingThrowOutcome(
-      fill.value,
-      actorId,
-    );
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
     if (validation !== null) {
       return invalidResult(input.state, "invalidFill", validation);
@@ -5780,7 +5645,6 @@ function resolveEndTurnCommandForParent(
   const outgoing = finishOutgoingTurn({
     state: input.state,
     hitPointBudgetConditionRepeatSaves,
-    saveGatedConditionWithRepeatRepeatSaves,
     conditionEndTurnSaves,
     conditionCountedEndTurnSaves,
     saveGatedTurnConstraintBundleEndTurnSaves,

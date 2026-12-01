@@ -14,6 +14,7 @@
 // parent's object outcomes, so the replay still reports them.
 
 import type { Condition } from "@dnd/shared/game-facts";
+import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
 
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import type {
@@ -38,7 +39,7 @@ export type EndTurnConditionRepeatSave = {
   readonly holeId: BattleHoleId;
   /** The save as it stands, after its roller's own decisions. */
   readonly save: SavingThrowOutcomeFill;
-  readonly condition: Condition;
+  readonly conditions: ReadonlyNonEmptyArray<Condition>;
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
 };
 
@@ -63,7 +64,7 @@ export function endTurnRepeatSaveFailedInterruptWindow(input: {
       {
         trigger: "saveFailed",
         failedTargetIds: [input.actorId],
-        appliedConditions: [repeatSave.condition],
+        appliedConditions: repeatSave.conditions,
         failedSaveHoleIds: [repeatSave.holeId],
         sourceProcedureRef: repeatSave.sourceProcedureRef,
         continuation: {

@@ -133,10 +133,7 @@ import {
   combatantCanTakeActions,
   isCharacterBattleCreatureState,
 } from "./creature-state-execution.ts";
-import {
-  saveGatedAreaControlShakeAwakeTargetChoices,
-  hitPointBudgetConditionShakeAwakeTargetChoices,
-} from "./spell-condition-effects-helpers.ts";
+import { conditionShakeTargetChoices } from "./spell-condition-effects-helpers.ts";
 import { strengthOrDexteritySavingThrowChoices } from "./saving-throw-modifier-collector.ts";
 
 export type BattleHoleFamilyKind = BattleHole["kind"];
@@ -546,7 +543,7 @@ export function hitPointBudgetConditionShakeAwakeTargetHole(
       HIT_POINT_BUDGET_CONDITION_SHAKE_AWAKE_TARGET_HOLE_INSTANCE,
     label: "Hit-point-budget condition target to shake awake",
     requiresTableSpatialFact: true,
-    choices: hitPointBudgetConditionShakeAwakeTargetChoices(state, actorId),
+    choices: conditionShakeTargetChoices(state, actorId, "within5Feet"),
   };
 }
 
@@ -560,7 +557,7 @@ export function saveGatedAreaControlShakeAwakeTargetHole(
     holeInstanceKey: SAVE_GATED_AREA_CONTROL_SHAKE_AWAKE_TARGET_HOLE_INSTANCE,
     label: "Area-control condition target to shake awake",
     requiresTableSpatialFact: true,
-    choices: saveGatedAreaControlShakeAwakeTargetChoices(state, actorId),
+    choices: conditionShakeTargetChoices(state, actorId, "physicalReach"),
   };
 }
 
@@ -580,7 +577,7 @@ export function grappleOutcomeHole(
     targetSavingThrowChoices: strengthOrDexteritySavingThrowChoices(
       state,
       link.targetId,
-      "grappled",
+      ["grappled"],
     ),
     ...(ongoingFeatureEnemyRelationshipDecisionRequired(
       state,

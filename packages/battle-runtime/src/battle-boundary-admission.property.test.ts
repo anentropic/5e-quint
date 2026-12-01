@@ -589,15 +589,24 @@ describe("battle boundary admission owners", () => {
             kind: "activeEffect",
             ownerId: goblinId,
             effect: {
-              kind: "saveGatedConditionWithRepeat",
+              kind: "condition",
               sourceProcedureRef: codecProcedureRef,
               sourceCombatantId: wizardId,
-              repeatSaveRollMode: null,
               expiresAt: {
                 kind: "concentration",
                 combatantId: wizardId,
                 durationTicks: elapsedTimeTicks(10),
               },
+              conditions: ["prone", "incapacitated"],
+              end: {
+                kind: "endTurnSave",
+                save: { ability: "wis", dc: { kind: "caster_spell_save_dc" } },
+                heightenedSpellTargetDisadvantage: null,
+                damageSave: { rollMode: "advantage" },
+              },
+              turnStartDamage: null,
+              turnRestriction: { kind: "cannotEndProneOnItself" },
+              speed: null,
             },
           },
           {
@@ -834,8 +843,7 @@ describe("battle boundary admission owners", () => {
         kind: "savingThrowOutcome",
         saveGatedConditionRepeatSave: {
           ...codecSource,
-          effectRef: occurrenceRef("saveGatedConditionWithRepeat"),
-          trigger: "endTurn",
+          effectRef: occurrenceRef("condition"),
           save: { ability: "wis", dc: { kind: "fixed", dc: 12 } },
         },
         damageOccurrence: { kind: "untrackedDamage" },
@@ -848,7 +856,7 @@ describe("battle boundary admission owners", () => {
       }),
       codecSaving("condition", "conditionEndTurnSave", {
         ...codecSource,
-        condition: "restrained",
+        conditions: ["restrained"],
         save: { ability: "dex", dc: { kind: "fixed", dc: 12 } },
       }),
       encodedCodecHole({
@@ -913,7 +921,7 @@ describe("battle boundary admission owners", () => {
         spellTurnStartDamage: {
           ...codecSource,
           effectRef: occurrenceRef("spellTurnStartDamageAndSave"),
-          trigger: { kind: "condition", condition: "poisoned" },
+          trigger: { kind: "condition", conditions: ["poisoned"] },
           damage: { expr: { dice: 1, dieSize: 6 }, damageType: "cold" },
         },
       }),

@@ -1,7 +1,10 @@
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
 import type { ConditionActiveEffectEndingBy } from "./battle-state-execution.ts";
 import { withDerivedConditions } from "./condition-ledger.test-support.ts";
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  givesCondition,
+} from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
@@ -224,7 +227,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
           kind: "condition",
           sourceProcedureRef: act.subject.procedureRef,
           sourceCombatantId: spellCasterId,
-          condition: "paralyzed",
+          conditions: ["paralyzed"],
           end: expect.objectContaining({
             kind: "endTurnSave",
             save: { ability: "wis", dc: { kind: "caster_spell_save_dc" } },
@@ -310,7 +313,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         conditionEndTurnSave: expect.objectContaining({
           targetId: spellTargetId,
           sourceProcedureRef: act.subject.procedureRef,
-          condition: "paralyzed",
+          conditions: ["paralyzed"],
         }),
         ability: "wis",
       }),
@@ -339,7 +342,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       activeEffects: [
         expect.objectContaining({
           kind: "condition",
-          condition: "paralyzed",
+          conditions: ["paralyzed"],
           end: expect.objectContaining({ kind: "endTurnSave" }),
         }),
       ],
@@ -426,7 +429,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       activeEffects: [
         expect.objectContaining({
           kind: "condition",
-          condition: "paralyzed",
+          conditions: ["paralyzed"],
           end: expect.objectContaining({ kind: "endTurnSave" }),
         }),
       ],
@@ -501,6 +504,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         end: expect.objectContaining({
           kind: "endTurnSave",
           heightenedSpellTargetDisadvantage: null,
+          damageSave: null,
         }),
       }),
     );
@@ -1055,7 +1059,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         kind: "condition",
         sourceProcedureRef: act.subject.procedureRef,
         sourceCombatantId: spellCasterId,
-        condition: "poisoned",
+        conditions: ["poisoned"],
         end: expect.objectContaining({
           kind: "countedEndTurnSave",
           save: { ability: "con", dc: { kind: "caster_spell_save_dc" } },
@@ -1416,7 +1420,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
           kind: "condition",
           sourceProcedureRef: act.subject.procedureRef,
           sourceCombatantId: spellCasterId,
-          condition: "deafened",
+          conditions: ["deafened"],
           end: expect.objectContaining({
             kind: "endTurnSave",
             save: { ability: "con", dc: { kind: "caster_spell_save_dc" } },
@@ -1443,7 +1447,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         conditionEndTurnSave: expect.objectContaining({
           targetId: spellTargetId,
           sourceProcedureRef: act.subject.procedureRef,
-          condition: "deafened",
+          conditions: ["deafened"],
         }),
         ability: "con",
       }),
@@ -1759,7 +1763,12 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       conditions: expect.objectContaining({ directIncapacitated: true }),
       activeEffects: [
         expect.objectContaining({
-          kind: "stagedSaveConditionPendingRepeat",
+          kind: "condition",
+          conditions: ["incapacitated"],
+          end: expect.objectContaining({
+            kind: "shake",
+            followUpSave: expect.anything(),
+          }),
         }),
       ],
     });
@@ -1797,7 +1806,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         String(holdPersonUnitId),
       ),
       sourceCombatantId: spellCasterId,
-      condition: "paralyzed" as const,
+      conditions: ["paralyzed"] as const,
       end: {
         kind: "endTurnSave" as const,
         save: {
@@ -1805,6 +1814,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
           dc: { kind: "caster_spell_save_dc" as const },
         },
         heightenedSpellTargetDisadvantage: null,
+        damageSave: null,
       },
       expiresAt: {
         kind: "duration" as const,
@@ -1812,6 +1822,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       },
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
     };
     const poisonedEffectTemplate = {
       kind: "condition" as const,
@@ -1819,7 +1830,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         String("synthetic_poison_spell"),
       ),
       sourceCombatantId: spellCasterId,
-      condition: "poisoned" as const,
+      conditions: ["poisoned"] as const,
       end: {
         kind: "endTurnSave" as const,
         save: {
@@ -1827,6 +1838,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
           dc: { kind: "caster_spell_save_dc" as const },
         },
         heightenedSpellTargetDisadvantage: null,
+        damageSave: null,
       },
       expiresAt: {
         kind: "duration" as const,
@@ -1834,6 +1846,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       },
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
     };
     const affectedTarget = battleCreatureStateWithKnockOutPreservedConditions(
       {
@@ -1973,7 +1986,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
         String(holdPersonUnitId),
       ),
       sourceCombatantId: spellCasterId,
-      condition: "paralyzed" as const,
+      conditions: ["paralyzed"] as const,
       end: {
         kind: "endTurnSave" as const,
         save: {
@@ -1981,6 +1994,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
           dc: { kind: "caster_spell_save_dc" as const },
         },
         heightenedSpellTargetDisadvantage: null,
+        damageSave: null,
       },
       expiresAt: {
         kind: "concentration" as const,
@@ -1989,6 +2003,7 @@ describe("QMBT14 deterministic save-condition Spell Unit admission", () => {
       },
       turnStartDamage: null,
       turnRestriction: null,
+      speed: null,
     };
     const affectedTarget = battleCreatureStateWithKnockOutPreservedConditions(
       {
@@ -2207,7 +2222,7 @@ function resolveContagionTargetEndTurnSave(
         targetId: spellTargetId,
         sourceProcedureRef: activeEffect?.sourceProcedureRef,
         sourceCombatantId: spellCasterId,
-        condition: "poisoned",
+        conditions: ["poisoned"],
       }),
       ability: "con",
     }),
@@ -2252,6 +2267,6 @@ function contagionEffect(
       effect.kind === "condition" &&
       effect.end.kind === "countedEndTurnSave" &&
       effect.sourceCombatantId === spellCasterId &&
-      effect.condition === "poisoned",
+      givesCondition(effect, "poisoned"),
   );
 }
