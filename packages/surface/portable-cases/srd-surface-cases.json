@@ -7105,12 +7105,7 @@
               "criticalHitMovement": {
                 "trigger": {
                   "kind": "attack_outcome",
-                  "on": "critical_hit",
-                  "filter": {
-                    "anyOf": [
-                      {}
-                    ]
-                  }
+                  "on": "critical_hit"
                 },
                 "timing": "immediately_after_trigger",
                 "distance": {
@@ -11498,12 +11493,7 @@
               "family": "triggered_replacement",
               "trigger": {
                 "kind": "attack_outcome",
-                "on": "attack_missed",
-                "filter": {
-                  "anyOf": [
-                    {}
-                  ]
-                }
+                "on": "attack_missed"
               },
               "effect": {
                 "kind": "replace_miss_with_hit"

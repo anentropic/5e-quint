@@ -9585,6 +9585,14 @@ describe("SRD Unit catalog boundary", () => {
       {
         family: "on_hit_trigger",
         optional: false,
+        // An alternative names at least one facet; a trigger for every attack
+        // leaves out its filter.
+        trigger: { ...weaponHit, filter: { anyOf: [{}] } },
+        effect: sapEffect,
+      },
+      {
+        family: "on_hit_trigger",
+        optional: false,
         trigger: { ...weaponHit, on: "attack_rolled" },
         effect: sapEffect,
       },
@@ -9631,6 +9639,16 @@ describe("SRD Unit catalog boundary", () => {
           family: "on_hit_trigger",
           optional: false,
           trigger: damagingWeaponHit,
+          effect: vexLikeEffect,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      Result.isSuccess(
+        decode({
+          family: "on_hit_trigger",
+          optional: false,
+          trigger: { kind: "attack_outcome", on: "attack_damage_dealt" },
           effect: vexLikeEffect,
         }),
       ),
