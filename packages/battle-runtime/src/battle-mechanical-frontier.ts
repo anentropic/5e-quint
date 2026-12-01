@@ -279,6 +279,8 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       temporaryHitPointChoice: (value) =>
         projectHoleWithoutPresentationLabel(value),
+      triggeredUseDecision: (value) =>
+        projectHoleWithoutPresentationLabel(value),
       turnStartHeroicInspirationChoice: (value) =>
         projectHoleWithoutPresentationLabel(value),
       toolPossessionFacts: (value) =>
