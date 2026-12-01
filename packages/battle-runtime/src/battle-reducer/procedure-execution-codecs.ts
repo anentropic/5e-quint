@@ -6,9 +6,12 @@ import {
   ATTACK_RANGES,
   ATTACK_SOURCES,
   ATTACK_TARGET_KINDS,
+  ATTACK_TURNS,
+  ATTACK_WEAPON_MASTERIES,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 import {
+  ABILITIES,
   CLASS_NAMES,
   CONDITIONS,
   CREATURE_TYPES,
@@ -69,6 +72,11 @@ export const AttackOutcomeTriggerExecutionSchema = Schema.Struct({
         attackSource: Schema.optionalKey(Schema.Literals(ATTACK_SOURCES)),
         attackRange: Schema.optionalKey(Schema.Literals(ATTACK_RANGES)),
         target: Schema.optionalKey(Schema.Literals(ATTACK_TARGET_KINDS)),
+        attackAbility: Schema.optionalKey(Schema.Literals(ABILITIES)),
+        turn: Schema.optionalKey(Schema.Literals(ATTACK_TURNS)),
+        weaponMastery: Schema.optionalKey(
+          Schema.Literals(ATTACK_WEAPON_MASTERIES),
+        ),
       }),
     ),
   }),
@@ -336,6 +344,7 @@ export const RetaliationReactionAttackProcedureExecutionSchema = Schema.Struct({
 
 export const TacticalMasterReplacementProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("tacticalMasterReplacement"),
+  trigger: AttackOutcomeTriggerExecutionSchema,
   replacementProperties: Schema.Tuple([
     Schema.Literal("push"),
     Schema.Literal("sap"),
@@ -624,7 +633,7 @@ export const HuntersPreyProcedureExecutionSchema = Schema.Struct({
   huntersPrey: Schema.Union([
     Schema.Struct({
       kind: Schema.Literal("woundedTargetWeaponDamage"),
-      trigger: Schema.Literal("hitCreatureWithWeapon"),
+      trigger: AttackOutcomeTriggerExecutionSchema,
       targetPredicate: Schema.Literal("missingAnyHitPoints"),
       usageLimit: Schema.Literal("oncePerTurn"),
       damage: Schema.Struct({
@@ -638,7 +647,7 @@ export const HuntersPreyProcedureExecutionSchema = Schema.Struct({
     }),
     Schema.Struct({
       kind: Schema.Literal("nearbyDifferentTargetSameWeaponAttack"),
-      trigger: Schema.Literal("makeWeaponAttack"),
+      trigger: AttackOutcomeTriggerExecutionSchema,
       usageLimit: Schema.Literal("oncePerTurn"),
       extraAttack: Schema.Struct({
         weapon: Schema.Literal("sameWeapon"),
@@ -656,8 +665,8 @@ export const HuntersPreyProcedureExecutionSchema = Schema.Struct({
 export const BrutalStrikeProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("brutalStrike"),
   brutalStrike: Schema.Struct({
-    trigger: Schema.Struct({
-      kind: Schema.Literal("recklessAttackStrengthAttackHit"),
+    trigger: AttackOutcomeTriggerExecutionSchema,
+    chosenAttackRoll: Schema.Struct({
       advantageForgone: Schema.Literal(true),
       attackMustNotHaveDisadvantage: Schema.Literal(true),
     }),

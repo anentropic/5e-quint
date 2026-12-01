@@ -1,3 +1,4 @@
+// KERNEL-COVERAGE: parity-witness BATTLE.ATTACK.OUTCOME_TRIGGER
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.bonus-action-healing-movement-rider
 // KERNEL-COVERAGE: parity-witness BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection FACTORY-549 fighter_tactical_shift
@@ -95,7 +96,10 @@ import {
   battleStateWithAllocatedEffectOccurrencesForTest,
 } from "./battle-runtime.test-support.ts";
 import { projectAuthoredStatBlock } from "./stat-block-authored-projection.ts";
-import { BRUTAL_STRIKE_SUPPORT_PROFILE } from "./unit-feature-support.ts";
+import {
+  BRUTAL_STRIKE_SUPPORT_PROFILE,
+  battleUnitSupportProfilesForUnit,
+} from "./unit-feature-support.ts";
 import { activeRageDamageBonusForFrenzy } from "./battle-reducer/barbarian-frenzy.ts";
 import { ongoingFeatureDamageModifier } from "./battle-reducer/damage-helpers.ts";
 import { resolveSelectedAttackProcedure } from "./battle-reducer/attack-main.ts";
@@ -3292,10 +3296,16 @@ describe("battle runtime: class action features", () => {
       expect.objectContaining({
         kind: BRUTAL_STRIKE_SUPPORT_PROFILE,
         brutalStrike: expect.objectContaining({
-          trigger: expect.objectContaining({
-            kind: "recklessAttackStrengthAttackHit",
+          trigger: {
+            on: "attackHit",
+            filter: {
+              anyOf: [{ attackAbility: "str", turn: "attackersTurn" }],
+            },
+          },
+          chosenAttackRoll: {
             advantageForgone: true,
-          }),
+            attackMustNotHaveDisadvantage: true,
+          },
           damage: { dice: 1, dieSize: 10, damageType: "sameAsAttack" },
         }),
       }),
@@ -3336,6 +3346,99 @@ describe("battle runtime: class action features", () => {
     },
     SURFACE_UNIT_RECORD_SCHEMA_NEGATIVE_TEST_TIMEOUT_MILLISECONDS,
   );
+
+  test.each([
+    ["any turn", "synthetic_brutal_strike_any_turn", { attackAbility: "str" }],
+    [
+      "any ability",
+      "synthetic_brutal_strike_any_ability",
+      { turn: "your_turn" },
+    ],
+  ] as const)(
+    "Brutal Strike admission rejects a trigger that fires on %s",
+    (_label, id, facets) => {
+      const unit = unitLibrary.requireUnit("barbarian_brutal_strike");
+      if (
+        unit.kind !== "class_feature" ||
+        unit.mechanics.family !== "brutal_strike"
+      ) {
+        throw new Error("Expected Brutal Strike mechanics.");
+      }
+      const widened = decodeUnitRecordSync({
+        ...unit,
+        id,
+        mechanics: {
+          ...unit.mechanics,
+          trigger: {
+            ...unit.mechanics.trigger,
+            filter: { anyOf: [facets] },
+          },
+        },
+      });
+
+      expect(battleUnitSupportProfilesForUnit({ unit: widened })).toEqual(
+        Result.fail({
+          tag: "battleUnitSupportProfileIssue",
+          message: `Unsupported battle Brutal Strike Unit hook: ${id}.`,
+        }),
+      );
+    },
+  );
+
+  test("Brutal Strike is offered only for an attack its trigger's filter matches", () => {
+    const unit = unitLibrary.requireUnit("barbarian_brutal_strike");
+    if (
+      unit.kind !== "class_feature" ||
+      unit.mechanics.family !== "brutal_strike"
+    ) {
+      throw new Error("Expected Brutal Strike mechanics.");
+    }
+    const unarmedStrikeOnly = decodeUnitRecordSync({
+      ...unit,
+      id: "synthetic_brutal_strike_unarmed_strike",
+      mechanics: {
+        ...unit.mechanics,
+        trigger: {
+          ...unit.mechanics.trigger,
+          filter: {
+            anyOf: [
+              {
+                attackSource: "unarmed_strike",
+                attackAbility: "str",
+                turn: "your_turn",
+              },
+            ],
+          },
+        },
+      },
+    });
+    const session = startBattleSessionRight({
+      battleId: battleId("battle-barbarian-brutal-strike-filter"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          classLevels: [{ className: "barbarian", level: 9 }],
+          unitFeatures: [recklessAttackFeature()],
+          characterUnitRefs: [supportedBattleUnitRef(unarmedStrikeOnly)],
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+      ],
+    });
+    const state = session.state;
+    const attackSubject = fighterAttackSubject(state);
+    const target = attackInitialTargetHole(state, attackSubject);
+
+    // The trigger names only Unarmed Strikes, so no Brutal Strike choice
+    // comes before the longsword's attack roll.
+    requireHole(
+      resolveBattleSubject({
+        state,
+        subject: attackSubject,
+        fills: [targetFill(target, goblinId)],
+      }),
+      "attackRoll",
+    );
+  });
 
   test("Brutal Strike forgoes Reckless Advantage and adds same-type damage on a Strength hit", () => {
     const brutalStrikeUnit = unitLibrary.requireUnit("barbarian_brutal_strike");

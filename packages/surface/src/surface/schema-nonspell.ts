@@ -50,10 +50,14 @@ import { MAGIC_INITIATE_SPELL_LISTS } from "./nonspell-vocabulary.ts";
 import {
   SURFACE_ATTACK_DAMAGE_DEALT,
   SURFACE_ATTACK_HIT,
+  SURFACE_ATTACK_MADE,
   SURFACE_ATTACK_MISSED,
   SURFACE_ATTACK_RANGES,
   SURFACE_ATTACK_SOURCES,
   SURFACE_ATTACK_TARGET_KINDS,
+  SURFACE_ATTACK_TURNS,
+  SURFACE_ATTACK_WEAPON_MASTERIES,
+  SURFACE_CRITICAL_HIT,
 } from "./surface-vocabulary.ts";
 
 import {
@@ -73,6 +77,66 @@ import {
   SpellRecordSchema,
   SpawnedCreatureStatBlockSchema,
 } from "./schema-spell.ts";
+
+/**
+ * One alternative of an attack outcome filter. Every facet it names must hold;
+ * a facet it leaves out doesn't constrain the attack. It names at least one
+ * facet: a trigger that fires for every attack leaves out its filter.
+ */
+export const AttackOutcomeFacetsSchema = Schema.Struct({
+  attackSource: exactOptional(Schema.Literals(SURFACE_ATTACK_SOURCES)),
+  attackRange: exactOptional(Schema.Literals(SURFACE_ATTACK_RANGES)),
+  target: exactOptional(Schema.Literals(SURFACE_ATTACK_TARGET_KINDS)),
+  attackAbility: exactOptional(AbilitySchema),
+  turn: exactOptional(Schema.Literals(SURFACE_ATTACK_TURNS)),
+  weaponMastery: exactOptional(
+    Schema.Literals(SURFACE_ATTACK_WEAPON_MASTERIES),
+  ),
+}).check(Schema.isMinProperties(1));
+
+/** Matches an attack when any one of its alternatives does. */
+const AttackOutcomeFilterSchema = Schema.Struct({
+  anyOf: Schema.NonEmptyArray(AttackOutcomeFacetsSchema),
+});
+
+/**
+ * When a feature fires during an attack: the event, and the attacks it fires
+ * for. Each record pins the event its own text names. A trigger with no filter
+ * fires for every attack at its event.
+ */
+export const AttackMadeTriggerSchema = Schema.Struct({
+  kind: Schema.Literal("attack_outcome"),
+  on: Schema.Literal(SURFACE_ATTACK_MADE),
+  filter: exactOptional(AttackOutcomeFilterSchema),
+});
+export const AttackHitTriggerSchema = Schema.Struct({
+  kind: Schema.Literal("attack_outcome"),
+  on: Schema.Literal(SURFACE_ATTACK_HIT),
+  filter: exactOptional(AttackOutcomeFilterSchema),
+});
+export const CriticalHitTriggerSchema = Schema.Struct({
+  kind: Schema.Literal("attack_outcome"),
+  on: Schema.Literal(SURFACE_CRITICAL_HIT),
+  filter: exactOptional(AttackOutcomeFilterSchema),
+});
+export const AttackMissedTriggerSchema = Schema.Struct({
+  kind: Schema.Literal("attack_outcome"),
+  on: Schema.Literal(SURFACE_ATTACK_MISSED),
+  filter: exactOptional(AttackOutcomeFilterSchema),
+});
+export const AttackDamageDealtTriggerSchema = Schema.Struct({
+  kind: Schema.Literal("attack_outcome"),
+  on: Schema.Literal(SURFACE_ATTACK_DAMAGE_DEALT),
+  filter: exactOptional(AttackOutcomeFilterSchema),
+});
+/** An Attack Outcome Trigger at any event. */
+export const AttackOutcomeTriggerSchema = Schema.Union([
+  AttackMadeTriggerSchema,
+  AttackHitTriggerSchema,
+  CriticalHitTriggerSchema,
+  AttackMissedTriggerSchema,
+  AttackDamageDealtTriggerSchema,
+]);
 
 const codecMembers = <const Members extends ReadonlyArray<Schema.Top>>(
   ...members: Members
@@ -1624,9 +1688,7 @@ const remarkableAthleteMechanicsFields = codecFields({
     skill: Schema.Literal("athletics"),
   }),
   criticalHitMovement: Schema.Struct({
-    trigger: Schema.Struct({
-      kind: Schema.Literal("score_critical_hit"),
-    }),
+    trigger: CriticalHitTriggerSchema,
     timing: Schema.Literal("immediately_after_trigger"),
     distance: Schema.Struct({
       kind: Schema.Literal("half_speed"),
@@ -1838,13 +1900,12 @@ export const CunningStrikeMechanicsSchema: CunningStrikeMechanicsCodec =
 
 const brutalStrikeMechanicsFields = codecFields({
   family: Schema.Literal("brutal_strike"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("reckless_attack_strength_attack_hit"),
+  trigger: AttackHitTriggerSchema,
+  chosenAttackRoll: Schema.Struct({
     prerequisiteUnitId: surfaceDependency(
       Schema.Literal("barbarian_reckless_attack"),
       "unit-reference",
     ),
-    timing: Schema.Literal("on_your_turn"),
     advantageForgone: Schema.Literal(true),
     attackMustNotHaveDisadvantage: Schema.Literal(true),
   }),
@@ -1964,9 +2025,7 @@ export const FailedSavingThrowRerollReactionMechanicsSchema: FailedSavingThrowRe
 
 const tacticalMasterMechanicsFields = codecFields({
   family: Schema.Literal("weapon_mastery_property_replacement"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("attack_with_weapon_mastery_property_you_can_use"),
-  }),
+  trigger: AttackMadeTriggerSchema,
   replacement: Schema.Struct({
     timing: Schema.Literal("for_that_attack"),
     chooseOne: Schema.Tuple([
@@ -2136,9 +2195,7 @@ const huntersPreyMechanicsFields = codecFields({
   options: Schema.Tuple([
     Schema.Struct({
       id: surfaceIdentity(Schema.Literal("colossus_slayer"), "id"),
-      trigger: Schema.Struct({
-        kind: Schema.Literal("hit_creature_with_weapon"),
-      }),
+      trigger: AttackHitTriggerSchema,
       targetPredicate: Schema.Literal("missing_any_hit_points"),
       usageLimit: Schema.Struct({ kind: Schema.Literal("once_per_turn") }),
       damage: Schema.Struct({
@@ -2152,9 +2209,7 @@ const huntersPreyMechanicsFields = codecFields({
     }),
     Schema.Struct({
       id: surfaceIdentity(Schema.Literal("horde_breaker"), "id"),
-      trigger: Schema.Struct({
-        kind: Schema.Literal("make_weapon_attack"),
-      }),
+      trigger: AttackMadeTriggerSchema,
       usageLimit: Schema.Struct({ kind: Schema.Literal("once_per_turn") }),
       extraAttack: Schema.Struct({
         weapon: Schema.Literal("same_weapon"),
@@ -2666,47 +2721,6 @@ export type WarlockClassFeatureMechanics =
 export const WarlockClassFeatureMechanicsSchema: WarlockClassFeatureMechanicsCodec =
   Schema.Union(warlockClassFeatureMechanicsMembers);
 /* v8 ignore stop -- @preserve */
-
-/**
- * One alternative of an attack outcome filter. Every facet it names must hold;
- * a facet it leaves out doesn't constrain the attack.
- */
-export const AttackOutcomeFacetsSchema = Schema.Struct({
-  attackSource: exactOptional(Schema.Literals(SURFACE_ATTACK_SOURCES)),
-  attackRange: exactOptional(Schema.Literals(SURFACE_ATTACK_RANGES)),
-  target: exactOptional(Schema.Literals(SURFACE_ATTACK_TARGET_KINDS)),
-});
-
-/** Matches an attack when any one of its alternatives does. */
-const AttackOutcomeFilterSchema = Schema.Struct({
-  anyOf: Schema.NonEmptyArray(AttackOutcomeFacetsSchema),
-});
-
-/**
- * When a feature fires during an attack: the event, and the attacks it fires
- * for. Each record pins the event its own text names.
- */
-export const AttackHitTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_HIT),
-  filter: AttackOutcomeFilterSchema,
-});
-export const AttackMissedTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_MISSED),
-  filter: AttackOutcomeFilterSchema,
-});
-export const AttackDamageDealtTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_DAMAGE_DEALT),
-  filter: AttackOutcomeFilterSchema,
-});
-/** An Attack Outcome Trigger at any event. */
-export const AttackOutcomeTriggerSchema = Schema.Union([
-  AttackHitTriggerSchema,
-  AttackMissedTriggerSchema,
-  AttackDamageDealtTriggerSchema,
-]);
 
 export const SneakAttackDamageRiderTriggerSchema = Schema.Struct({
   kind: Schema.Literal("hit_with_attack_roll"),
@@ -3261,9 +3275,7 @@ export const HitPointReplacementEffectSchema = Schema.Struct({
   replacementHp: Schema.Finite,
 });
 
-export const AttackRollMissReplacementTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("miss_with_attack_roll"),
-});
+export const AttackRollMissReplacementTriggerSchema = AttackMissedTriggerSchema;
 
 export const AttackRollMissReplacementEffectSchema = Schema.Struct({
   kind: Schema.Literal("replace_miss_with_hit"),

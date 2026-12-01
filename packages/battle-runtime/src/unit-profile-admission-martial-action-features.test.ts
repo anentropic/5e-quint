@@ -1,3 +1,4 @@
+// KERNEL-COVERAGE: parity-witness BATTLE.ATTACK.OUTCOME_TRIGGER
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection QMBT8 fighter_action_surge fighter_improved_critical barbarian_rage rogue_cunning_action rogue_uncanny_dodge rogue_sneak_attack
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection QMBT59 monk_deflect_attacks
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L14G-03A-MONK-SLOW-FALL-RUNTIME monk_slow_fall
@@ -118,6 +119,7 @@ import {
   requireResolved,
   targetFill,
   wizardSpellcasting,
+  TACTICAL_MASTER_TRIGGER,
 } from "./battle-runtime.test-support.ts";
 import type { UnitRecord } from "./unit-profile-admission.test-support.ts";
 import { battleInitializationIssueMessage } from "./battle-reducer/api-lifecycle.ts";
@@ -2320,6 +2322,7 @@ describe("QMBT8 deterministic Unit feature admission expansion", () => {
 
     expect(battleTacticalMasterReplacementSupportForUnit(unit)).toEqual({
       kind: TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE,
+      trigger: TACTICAL_MASTER_TRIGGER,
       replacementProperties: TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES,
     });
     expect(
@@ -2346,6 +2349,7 @@ describe("QMBT8 deterministic Unit feature admission expansion", () => {
         supportProfiles: [
           {
             kind: TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE,
+            trigger: TACTICAL_MASTER_TRIGGER,
             replacementProperties:
               TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES,
           },

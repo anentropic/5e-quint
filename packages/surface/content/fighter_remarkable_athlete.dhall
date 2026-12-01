@@ -18,7 +18,8 @@ let remarkableAthlete =
               , skill = "athletics"
               }
           , criticalHitMovement =
-              { trigger = { kind = "score_critical_hit" }
+              { trigger =
+                  { kind = "attack_outcome", on = "critical_hit" }
               , timing = "immediately_after_trigger"
               , distance = { kind = "half_speed" }
               , opportunityAttacks = "does_not_provoke"

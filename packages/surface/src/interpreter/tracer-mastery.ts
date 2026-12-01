@@ -210,9 +210,16 @@ export function describeOnHitTrigger(
   );
 }
 
-/** Labels a trigger as its event and the alternatives of its filter. */
+/**
+ * Labels a trigger as its event and the alternatives of its filter, or "any
+ * attack" when it has none.
+ */
 export function describeAttackOutcomeTrigger(t: AttackOutcomeTrigger): string {
-  return `(${t.on}: ${t.filter.anyOf.map(describeAttackOutcomeFacets).join(" or ")})`;
+  const attacks =
+    t.filter === undefined
+      ? "any attack"
+      : t.filter.anyOf.map(describeAttackOutcomeFacets).join(" or ");
+  return `(${t.on}: ${attacks})`;
 }
 
 function describeAttackOutcomeFacets(facets: AttackOutcomeFacets): string {
@@ -222,8 +229,15 @@ function describeAttackOutcomeFacets(facets: AttackOutcomeFacets): string {
       ? undefined
       : `${facets.attackRange} attack`,
     facets.target === undefined ? undefined : `against ${facets.target}`,
+    facets.attackAbility === undefined
+      ? undefined
+      : `${facets.attackAbility}-based`,
+    facets.turn === undefined ? undefined : `on ${facets.turn}`,
+    facets.weaponMastery === undefined
+      ? undefined
+      : `weapon mastery ${facets.weaponMastery}`,
   ].filter((part) => part !== undefined);
-  return parts.length === 0 ? "any attack" : parts.join(", ");
+  return parts.join(", ");
 }
 
 export function traceOnHitRiderEffect(
