@@ -1760,10 +1760,14 @@ type OpenHandTechniqueMechanicsCodec = Schema.Struct<
 export const OpenHandTechniqueMechanicsSchema: OpenHandTechniqueMechanicsCodec =
   Schema.Struct(openHandTechniqueMechanicsFields);
 
+const OncePerTurnUsageLimitSchema = Schema.Struct({
+  kind: Schema.Literal("once_per_turn"),
+});
+
 const stunningStrikeMechanicsFields = codecFields({
   family: Schema.Literal("stunning_strike"),
   trigger: AttackHitTriggerSchema,
-  usageLimit: Schema.Literal("once_per_turn"),
+  usageLimit: OncePerTurnUsageLimitSchema,
   optional: Schema.Literal(true),
   spends: Schema.Struct({
     resourceUnitId: surfaceExactDependency("monk_monks_focus", "resource-link"),
@@ -3065,10 +3069,6 @@ export const OnHitRiderEffectSchema = Schema.Union([
 const OnHitTriggerMechanicsBaseFields = {
   family: Schema.Literal("on_hit_trigger"),
 };
-
-const OncePerTurnUsageLimitSchema = Schema.Struct({
-  kind: Schema.Literal("once_per_turn"),
-});
 
 export const SapMasteryMechanicsSchema = Schema.Struct({
   ...OnHitTriggerMechanicsBaseFields,
