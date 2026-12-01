@@ -18,6 +18,7 @@ import {
 import { CLASS_NAMES, unitId } from "@dnd/shared/game-facts";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
+  attackOutcomeTriggerFiresForEveryAttack,
   attackOutcomeTriggerFiresOnlyFor,
   type AttackOutcomeTrigger,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
@@ -1022,7 +1023,7 @@ export type BattlePaladinSacredWeaponSupportProfile = {
 };
 export type HuntersPreyWoundedTargetWeaponDamageProfile = {
   readonly kind: "woundedTargetWeaponDamage";
-  readonly trigger: "hitCreatureWithWeapon";
+  readonly trigger: AttackOutcomeTrigger;
   readonly targetPredicate: "missingAnyHitPoints";
   readonly usageLimit: "oncePerTurn";
   readonly damage: {
@@ -1033,7 +1034,7 @@ export type HuntersPreyWoundedTargetWeaponDamageProfile = {
 };
 export type HuntersPreyNearbyDifferentTargetSameWeaponAttackProfile = {
   readonly kind: "nearbyDifferentTargetSameWeaponAttack";
-  readonly trigger: "makeWeaponAttack";
+  readonly trigger: AttackOutcomeTrigger;
   readonly usageLimit: "oncePerTurn";
   readonly extraAttack: {
     readonly weapon: "sameWeapon";
@@ -1143,7 +1144,10 @@ export type BattleBrutalStrikeSupportProfile = {
   readonly kind: typeof BRUTAL_STRIKE_SUPPORT_PROFILE;
   readonly brutalStrike: BrutalStrikeProfile;
 };
-export type BattleBrutalStrikeSupport = BattleBrutalStrikeSupportProfile | null;
+export type BattleBrutalStrikeSupport =
+  | BattleBrutalStrikeSupportProfile
+  | "unsupported"
+  | null;
 export type RetaliationReactionAttackProfile = {
   readonly trigger: {
     readonly kind: "takesDamageFromCreatureWithinFiveFeet";
@@ -1162,6 +1166,7 @@ export type BattleMonkFocusBattleOptionsSupportProfile =
   MonkFocusProcedureFacts;
 export type BattleTacticalMasterReplacementSupportProfile = {
   readonly kind: typeof TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE;
+  readonly trigger: AttackOutcomeTrigger;
   readonly replacementProperties: typeof TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES;
 };
 export type BattleUnitSupportProfile =
@@ -2052,10 +2057,13 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     supportProfiles.push(grapplerSupport);
   }
 
-  const brutalStrikeSupport = battleBrutalStrikeSupportForUnit(input.unit);
-  if (brutalStrikeSupport !== null) {
-    supportProfiles.push(brutalStrikeSupport);
-  }
+  const brutalStrikeSupport = focusedUnitHookSupportProfiles(
+    battleBrutalStrikeSupportForUnit(input.unit),
+    `Unsupported battle Brutal Strike Unit hook: ${input.unit.id}.`,
+  );
+  if (Result.isFailure(brutalStrikeSupport))
+    return Result.fail(brutalStrikeSupport.failure);
+  supportProfiles.push(...brutalStrikeSupport.success);
 
   const bardicInspirationGrantSupport =
     battleBardicInspirationGrantSupportForUnit(input.unit);
@@ -2090,16 +2098,13 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
           input.unit,
           input.classLevels,
         );
-  /* v8 ignore start -- @preserve -- Each focused hook reader owns malformed-shape conformance; this branch only translates its unsupported sentinel into the aggregate typed issue. */
-  if (tacticalMasterReplacementSupport === "unsupported") {
-    return battleUnitSupportProfileIssue(
-      `Unsupported battle Tactical Master Unit hook: ${input.unit.id}.`,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  if (tacticalMasterReplacementSupport !== null) {
-    supportProfiles.push(tacticalMasterReplacementSupport);
-  }
+  const tacticalMasterSupport = focusedUnitHookSupportProfiles(
+    tacticalMasterReplacementSupport,
+    `Unsupported battle Tactical Master Unit hook: ${input.unit.id}.`,
+  );
+  if (Result.isFailure(tacticalMasterSupport))
+    return Result.fail(tacticalMasterSupport.failure);
+  supportProfiles.push(...tacticalMasterSupport.success);
 
   const weaponMasteryProcedure = Match.value(
     admitWeaponMasteryProcedure(input.unit),
@@ -4012,7 +4017,7 @@ function hasAttackRollMissToHitReplacementMechanics(
   return (
     unit.kind === "feat" &&
     unit.mechanics.family === "triggered_replacement" &&
-    unit.mechanics.trigger.kind === "miss_with_attack_roll"
+    unit.mechanics.trigger.kind === "attack_outcome"
   );
 }
 
@@ -4994,7 +4999,11 @@ export function attackRollMissToHitReplacementProfileForUnit(
   }
   const mechanics = unit.mechanics;
   if (
-    mechanics.trigger.kind !== "miss_with_attack_roll" ||
+    mechanics.trigger.kind !== "attack_outcome" ||
+    !attackOutcomeTriggerFiresForEveryAttack(
+      attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger),
+      "attackMissed",
+    ) ||
     mechanics.effect.kind !== "replace_miss_with_hit" ||
     mechanics.optional !== true ||
     mechanics.resetCadence.kind !== "start_of_next_turn"
@@ -6252,7 +6261,12 @@ function remarkableAthleteProfileForUnit(
     mechanics.abilityCheck.kind !== "roll_advantage" ||
     mechanics.abilityCheck.ability !== "str" ||
     mechanics.abilityCheck.skill !== "athletics" ||
-    mechanics.criticalHitMovement.trigger.kind !== "score_critical_hit" ||
+    !attackOutcomeTriggerFiresForEveryAttack(
+      attackOutcomeTriggerForAuthoredTrigger(
+        mechanics.criticalHitMovement.trigger,
+      ),
+      "criticalHit",
+    ) ||
     mechanics.criticalHitMovement.timing !== "immediately_after_trigger" ||
     mechanics.criticalHitMovement.distance.kind !== "half_speed" ||
     mechanics.criticalHitMovement.opportunityAttacks !== "does_not_provoke"
@@ -6925,7 +6939,11 @@ function huntersPreyAdmittedMechanicsProfileForUnit(
     (option) =>
       "targetPredicate" in option &&
       "damage" in option &&
-      option.trigger.kind === "hit_creature_with_weapon" &&
+      attackOutcomeTriggerFiresOnlyFor(
+        attackOutcomeTriggerForAuthoredTrigger(option.trigger),
+        "attackHit",
+        { attackSource: "weapon", target: "creature" },
+      ) &&
       option.targetPredicate === "missing_any_hit_points" &&
       option.usageLimit.kind === "once_per_turn" &&
       option.damage.kind === "add_attack_damage_dice" &&
@@ -6936,7 +6954,11 @@ function huntersPreyAdmittedMechanicsProfileForUnit(
   const nearbyDifferentTargetSameWeaponAttack = mechanics.options.find(
     (option) =>
       "extraAttack" in option &&
-      option.trigger.kind === "make_weapon_attack" &&
+      attackOutcomeTriggerFiresOnlyFor(
+        attackOutcomeTriggerForAuthoredTrigger(option.trigger),
+        "attackMade",
+        { attackSource: "weapon", turn: "attackersTurn" },
+      ) &&
       option.usageLimit.kind === "once_per_turn" &&
       option.extraAttack.weapon === "same_weapon" &&
       option.extraAttack.target.kind ===
@@ -6957,7 +6979,9 @@ function huntersPreyAdmittedMechanicsProfileForUnit(
   return {
     woundedTargetWeaponDamage: {
       kind: "woundedTargetWeaponDamage",
-      trigger: "hitCreatureWithWeapon",
+      trigger: attackOutcomeTriggerForAuthoredTrigger(
+        woundedTargetWeaponDamage.trigger,
+      ),
       targetPredicate: "missingAnyHitPoints",
       usageLimit: "oncePerTurn",
       damage: {
@@ -6968,7 +6992,9 @@ function huntersPreyAdmittedMechanicsProfileForUnit(
     },
     nearbyDifferentTargetSameWeaponAttack: {
       kind: "nearbyDifferentTargetSameWeaponAttack",
-      trigger: "makeWeaponAttack",
+      trigger: attackOutcomeTriggerForAuthoredTrigger(
+        nearbyDifferentTargetSameWeaponAttack.trigger,
+      ),
       usageLimit: "oncePerTurn",
       extraAttack: {
         weapon: "sameWeapon",
@@ -7244,12 +7270,6 @@ export function battleBrutalStrikeSupportForUnit(
   return battleBrutalStrikeSupportForAdmittedUnit(unit);
 }
 
-const BRUTAL_STRIKE_TRIGGER_KIND = {
-  reckless_attack_strength_attack_hit: "recklessAttackStrengthAttackHit",
-} as const satisfies Record<
-  BrutalStrikeMechanics["trigger"]["kind"],
-  BrutalStrikeProfile["trigger"]["kind"]
->;
 const BRUTAL_STRIKE_DAMAGE_TYPE = {
   same_as_attack: "sameAsAttack",
 } as const satisfies Record<
@@ -7334,18 +7354,30 @@ function isBrutalStrikeUnit(
   );
 }
 
+/**
+ * Brutal Strike acts on the attacker's own turn, so it admits only a trigger
+ * that fires at the hit of an attack on the attacker's turn.
+ */
 function battleBrutalStrikeSupportForAdmittedUnit(
   unit: BrutalStrikeUnit,
-): BattleBrutalStrikeSupportProfile {
+): BattleBrutalStrikeSupportProfile | "unsupported" {
   const mechanics = unit.mechanics;
+  const trigger = attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger);
+  if (
+    !attackOutcomeTriggerFiresOnlyFor(trigger, "attackHit", {
+      turn: "attackersTurn",
+    })
+  ) {
+    return "unsupported";
+  }
   return {
     kind: BRUTAL_STRIKE_SUPPORT_PROFILE,
     brutalStrike: {
-      trigger: {
-        kind: BRUTAL_STRIKE_TRIGGER_KIND[mechanics.trigger.kind],
-        advantageForgone: mechanics.trigger.advantageForgone,
+      trigger,
+      chosenAttackRoll: {
+        advantageForgone: mechanics.chosenAttackRoll.advantageForgone,
         attackMustNotHaveDisadvantage:
-          mechanics.trigger.attackMustNotHaveDisadvantage,
+          mechanics.chosenAttackRoll.attackMustNotHaveDisadvantage,
       },
       damage: {
         dice: mechanics.damage.dice.dice,
@@ -7483,9 +7515,12 @@ export function battleTacticalMasterReplacementSupportForUnit(
   }
   const mechanics = unit.mechanics;
   /* v8 ignore start -- @preserve -- Malformed Tactical Master replacement mechanics are rejected at profile admission; the canonical mastery-choice projection is covered. */
+  const trigger = attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger);
   const supported =
-    mechanics.trigger.kind ===
-      "attack_with_weapon_mastery_property_you_can_use" &&
+    attackOutcomeTriggerFiresOnlyFor(trigger, "attackMade", {
+      attackSource: "weapon",
+      weaponMastery: "usable",
+    }) &&
     mechanics.replacement.timing === "for_that_attack" &&
     TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES.length ===
       mechanics.replacement.chooseOne.length &&
@@ -7495,6 +7530,7 @@ export function battleTacticalMasterReplacementSupportForUnit(
   return supported
     ? {
         kind: TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE,
+        trigger,
         replacementProperties: TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES,
       }
     : "unsupported";
