@@ -903,7 +903,18 @@ creature already has. "Condition" says that "various rules define how to end a
 condition", and Immunity isn't one of them, so the model keeps the condition
 and only stops it affecting the creature.
 
-## A84: A Concentration spell whose effects have all ended ends the caster's Concentration
+## A84: Cutting Words can target the Bard's own successful ability check
+
+The Bard can spend the Reaction on their own successful ability check when
+they can see themselves. A blinded Bard cannot. An observer using Cutting
+Words still needs to see the roller within 60 feet.
+
+The feature describes distracting and confusing “others”, then gives its
+trigger as “a creature that you can see within 60 feet of yourself”. We use
+the trigger to determine who qualifies. The Bard is a creature within that
+distance of themselves. [SRD 5.2.1, Cutting Words](.references/srd-5.2.1/classes.md#level-3-cutting-words)
+
+## A85: A Concentration spell whose effects have all ended ends the caster's Concentration
 
 **Assumption:** When every effect of a spell that requires Concentration has
 ended on every creature, for example when each target of Sleep, Hypnotic

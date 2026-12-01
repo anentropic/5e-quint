@@ -63,6 +63,7 @@ type AbilityCheckFill = Extract<BattleFill, { readonly kind: "abilityCheck" }>;
 type AbilityCheckHole = Extract<BattleHole, { readonly kind: "abilityCheck" }>;
 
 const bardId = combatantId("lore-bard");
+const otherBardId = combatantId("second-lore-bard");
 const HIDE_DC = 15;
 
 describe("Cutting Words on a successful Hide check", () => {
@@ -101,11 +102,88 @@ describe("Cutting Words on a successful Hide check", () => {
     ).toEqual(placed);
   });
 
+  test("a sighted Bard can take Cutting Words on their own Hide without a range ruling", () => {
+    const { state, subject, check } = hideCheck({ rollerId: bardId });
+    const window = resolveBattleSubject({
+      state,
+      subject,
+      fills: [abilityCheckFill(check, 17)],
+    });
+    if (
+      window.tag !== "needsHoles" ||
+      window.frontier.kind !== "interruptDecision"
+    ) {
+      throw new Error("Expected a Reaction window on the Bard's own check.");
+    }
+    const reduced = requireResolved(takeCuttingWords(window.state, 3));
+    expect(reduced.state.combatants.get(bardId)?.hidden).toBeNull();
+    expect(reduced.state.combatants.get(bardId)?.reactionAvailable).toBe(false);
+  });
+
+  test("a second Bard needs a range ruling while the roller can always reach themself", () => {
+    const { state, subject, check } = hideCheck({
+      rollerId: bardId,
+      secondBard: true,
+    });
+    const roll = abilityCheckFill(check, 17);
+    const asked = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: [roll] }),
+      "abilityCheck",
+    );
+    const requests = asked.reactionReductionRangeFactRequests;
+    expect(requests?.map(({ reactorId }) => reactorId)).toEqual([otherBardId]);
+    const request = requests?.[0];
+    if (!request) throw new Error("Expected the second Bard's range request.");
+    const withinRange = {
+      kind: "reactionRollOrDamageReductionTargetWithinRange",
+      reactorId: request.reactorId,
+      targetId: bardId,
+      sourceProcedureRef: request.sourceProcedureRef,
+      rangeFeet: request.rangeFeet,
+    } as const;
+    for (const ranges of [[], [withinRange]]) {
+      const window = resolveBattleSubject({
+        state,
+        subject,
+        fills: [{ ...roll, reactionReductionRangeFacts: ranges }],
+      });
+      if (
+        window.tag !== "needsHoles" ||
+        window.frontier.kind !== "interruptDecision"
+      ) {
+        throw new Error(
+          "Expected the eligible Bard or Bards to receive a Reaction window.",
+        );
+      }
+      expect(new Set(window.frontier.decisionHole.eligibleResponders)).toEqual(
+        new Set(ranges.length === 0 ? [bardId] : [bardId, otherBardId]),
+      );
+    }
+  });
+
+  test("a blinded Bard cannot take Cutting Words on their own Hide", () => {
+    const { state, subject, check } = hideCheck({
+      rollerId: bardId,
+      bard: { blinded: true },
+    });
+    const resolved = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [abilityCheckFill(check, 17)],
+      }),
+    );
+    expect(resolved.state.combatants.get(bardId)?.hidden).toEqual({
+      discoveryDc: difficultyClass(17),
+    });
+    expect(resolved.state.combatants.get(bardId)?.reactionAvailable).toBe(true);
+  });
+
   test("a reduction that turns the success into a failure spends the Reaction and a use", () => {
     const { state, subject, check } = hideCheck({});
     const window = cuttingWordsWindow({ state, subject, check, total: 17 });
 
-    const reduced = requireResolved(takeCuttingWords(window, 3));
+    const reduced = requireResolved(takeCuttingWords(window.state, 3));
 
     expect(reduced.state.combatants.get(fighterId)?.hidden).toBeNull();
     const bard = reduced.state.combatants.get(bardId);
@@ -120,7 +198,7 @@ describe("Cutting Words on a successful Hide check", () => {
     const { state, subject, check } = hideCheck({});
     const window = cuttingWordsWindow({ state, subject, check, total: 19 });
 
-    const reduced = requireResolved(takeCuttingWords(window, 3));
+    const reduced = requireResolved(takeCuttingWords(window.state, 3));
 
     expect(reduced.state.combatants.get(fighterId)?.hidden).toEqual({
       discoveryDc: difficultyClass(16),
@@ -308,35 +386,45 @@ describe("Cutting Words on a successful Hide check", () => {
 });
 
 function hideCheck(input: {
+  readonly rollerId?: typeof bardId;
+  readonly secondBard?: true;
   readonly bardicInspiration?: boolean;
   readonly bard?: {
+    readonly blinded?: true;
     readonly usesRemaining?: number;
     readonly reactionAvailable?: boolean;
   };
 }) {
+  const rollerId = input.rollerId ?? fighterId;
   const cuttingWords = cuttingWordsUnit();
+  const seedBard = (id: typeof bardId, initiative: number) =>
+    characterSeed({
+      combatantId: id,
+      displayName: "Lore Bard",
+      initiative,
+      ...(id === bardId && input.bard?.blinded === true
+        ? { conditions: ["blinded"] }
+        : {}),
+      classLevels: [{ className: "bard", level: 3 }],
+      attack: null,
+      resources: [
+        cuttingWordsResource({
+          unit: cuttingWords,
+          usesRemaining: input.bard?.usesRemaining ?? 1,
+        }),
+      ],
+      characterUnitRefs: [reactionModifierUnitRef(cuttingWords.id)],
+    });
   const started = startBattleSessionRight({
     battleId: battleId("ability-check-cutting-words-hide"),
     combatants: [
-      characterSeed({ initiative: 20 }),
+      characterSeed({ initiative: rollerId === fighterId ? 20 : 5 }),
       statBlockCreatureInit({ initiative: 10 }),
-      characterSeed({
-        combatantId: bardId,
-        displayName: "Lore Bard",
-        initiative: 5,
-        classLevels: [{ className: "bard", level: 3 }],
-        attack: null,
-        resources: [
-          cuttingWordsResource({
-            unit: cuttingWords,
-            usesRemaining: input.bard?.usesRemaining ?? 1,
-          }),
-        ],
-        characterUnitRefs: [reactionModifierUnitRef(cuttingWords.id)],
-      }),
+      seedBard(bardId, rollerId === bardId ? 20 : 5),
+      ...(input.secondBard ? [seedBard(otherBardId, 4)] : []),
     ],
     hidePrerequisites: hidePrerequisites([
-      [fighterId, { kind: "heavilyObscuredOutOfEnemyLineOfSight" }],
+      [rollerId, { kind: "heavilyObscuredOutOfEnemyLineOfSight" }],
     ]),
   });
   const withReaction = withBardReaction(
@@ -345,11 +433,11 @@ function hideCheck(input: {
   );
   const state =
     input.bardicInspiration === true
-      ? withBardicInspirationDie(withReaction, fighterId)
+      ? withBardicInspirationDie(withReaction, rollerId)
       : withReaction;
   const subject = {
     tag: "action",
-    actorId: fighterId,
+    actorId: rollerId,
     action: "hide",
   } satisfies BattleSubject;
   const check = requireResultHole(
@@ -463,11 +551,8 @@ function cuttingWordsWindow(input: {
   return { ...window, request };
 }
 
-function takeCuttingWords(
-  window: ReturnType<typeof cuttingWordsWindow>,
-  reductionRoll: number,
-) {
-  const decision = battleFrontierInterruptDecisionForState(window.state);
+function takeCuttingWords(state: BattleState, reductionRoll: number) {
+  const decision = battleFrontierInterruptDecisionForState(state);
   if (decision === null || decision === undefined) {
     throw new Error("Expected the Cutting Words decision.");
   }
@@ -481,7 +566,7 @@ function takeCuttingWords(
     throw new Error("Expected the reduction die hole.");
   }
   return resolveBattleInterrupt({
-    state: window.state,
+    state,
     fill: interruptDecisionFill(decision.decisionHole, {
       kind: "resolve",
       responderId: bardId,

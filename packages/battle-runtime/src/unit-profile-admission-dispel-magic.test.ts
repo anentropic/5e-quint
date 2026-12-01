@@ -2940,6 +2940,98 @@ function abilityCheckFill(
   return { kind: "abilityCheck", holeId: hole.holeId, value: { total } };
 }
 
+describe("Dispel Magic's spellcasting ability check and roll modifier effects", () => {
+  // .references/srd-5.2.1/spells.md, "Guidance": "adds 1d4 to any ability
+  // check using the chosen skill". A spellcasting ability check uses no skill.
+  test("the check lists a roll modifier on every ability check, but not one on a skill", () => {
+    const objectId = battleObjectId("dispel-roll-modifier-object");
+    const base = spellBattle({
+      preparedSpells: [
+        spellRecord(dispelMagicUnitId),
+        spellRecord(continualFlameUnitId),
+      ],
+      spellSlots: [
+        { spellLevel: 3, count: 1 },
+        { spellLevel: 4, count: 1 },
+      ],
+    });
+    const continualFlameRef = requireCharacterSpellProcedureRefForTest(
+      base,
+      spellCasterId,
+      spellSlotInvocationRef(continualFlameUnitId, 4, "objectLight"),
+    );
+    const everyCheck = {
+      kind: "d20RollModifier" as const,
+      spellCombiningKey: SpellCombiningKeySchema.make("every-check-fixture"),
+      sourceProcedureRef: continualFlameRef,
+      sourceCombatantId: spellCasterId,
+      on: ["ability_check" as const],
+      delta: { dice: 1, dieSize: 4 as const, sign: "+" as const },
+      skillFilter: { kind: "none" as const },
+      expiresAt: {
+        kind: "duration" as const,
+        durationTicks: elapsedTimeTicks(600),
+      },
+    };
+    const allocated = battleStateWithAllocatedEffectOccurrencesForTest({
+      state: base.state,
+      occurrences: [
+        {
+          kind: "storedLightEmitter",
+          ownerId: spellCasterId,
+          emitter: objectSpellEmitter({
+            objectId,
+            sourceProcedureRef: continualFlameRef,
+            sourceCombatantId: spellCasterId,
+            sourceSpellLevel: 4,
+          }),
+        },
+        { kind: "activeEffect", ownerId: spellCasterId, effect: everyCheck },
+        {
+          kind: "activeEffect",
+          ownerId: spellCasterId,
+          effect: {
+            ...everyCheck,
+            spellCombiningKey: SpellCombiningKeySchema.make("arcana-fixture"),
+            skillFilter: { kind: "fixed", skill: "arcana" },
+          },
+        },
+      ],
+    });
+    const state = battleRuntimeSessionForTest({
+      ...base,
+      state: allocated.state,
+    });
+    const act = spellAct({
+      session: state,
+      spellId: dispelMagicUnitId,
+      slotLevel: 3,
+    });
+    const checkHole = requireResultHole(
+      resolveBattleSubject({
+        state: state.state,
+        subject: act.subject,
+        fills: [
+          ongoingSpellTargetFill({
+            hole: requireHole(act.initialHoles, "ongoingSpellTargetChoice"),
+            target: { kind: "object", objectId },
+          }),
+        ],
+      }),
+      "spellcastingAbilityCheck",
+    );
+
+    expect(checkHole.d20RollModifiers).toEqual([
+      {
+        source: "rollModifierEffect",
+        sourceCombatantId: spellCasterId,
+        sourceProcedureRef: continualFlameRef,
+        delta: everyCheck.delta,
+      },
+    ]);
+  });
+});
+
 describe("Cutting Words on Dispel Magic's spellcasting ability check", () => {
   // SRD 5.2.1, Cutting Words: a creature that "succeeds on an ability check"
   // can have the number rolled subtracted from its roll, "potentially turning
@@ -3261,95 +3353,3 @@ function dispelCheckWithCuttingWordsBard(
       : [];
   return { session, act, targetFill, checkHole, checkHoles, emitter, emitters };
 }
-
-describe("Dispel Magic's spellcasting ability check and roll modifier effects", () => {
-  // .references/srd-5.2.1/spells.md, "Guidance": "adds 1d4 to any ability
-  // check using the chosen skill". A spellcasting ability check uses no skill.
-  test("the check lists a roll modifier on every ability check, but not one on a skill", () => {
-    const objectId = battleObjectId("dispel-roll-modifier-object");
-    const base = spellBattle({
-      preparedSpells: [
-        spellRecord(dispelMagicUnitId),
-        spellRecord(continualFlameUnitId),
-      ],
-      spellSlots: [
-        { spellLevel: 3, count: 1 },
-        { spellLevel: 4, count: 1 },
-      ],
-    });
-    const continualFlameRef = requireCharacterSpellProcedureRefForTest(
-      base,
-      spellCasterId,
-      spellSlotInvocationRef(continualFlameUnitId, 4, "objectLight"),
-    );
-    const everyCheck = {
-      kind: "d20RollModifier" as const,
-      spellCombiningKey: SpellCombiningKeySchema.make("every-check-fixture"),
-      sourceProcedureRef: continualFlameRef,
-      sourceCombatantId: spellCasterId,
-      on: ["ability_check" as const],
-      delta: { dice: 1, dieSize: 4 as const, sign: "+" as const },
-      skillFilter: { kind: "none" as const },
-      expiresAt: {
-        kind: "duration" as const,
-        durationTicks: elapsedTimeTicks(600),
-      },
-    };
-    const allocated = battleStateWithAllocatedEffectOccurrencesForTest({
-      state: base.state,
-      occurrences: [
-        {
-          kind: "storedLightEmitter",
-          ownerId: spellCasterId,
-          emitter: objectSpellEmitter({
-            objectId,
-            sourceProcedureRef: continualFlameRef,
-            sourceCombatantId: spellCasterId,
-            sourceSpellLevel: 4,
-          }),
-        },
-        { kind: "activeEffect", ownerId: spellCasterId, effect: everyCheck },
-        {
-          kind: "activeEffect",
-          ownerId: spellCasterId,
-          effect: {
-            ...everyCheck,
-            spellCombiningKey: SpellCombiningKeySchema.make("arcana-fixture"),
-            skillFilter: { kind: "fixed", skill: "arcana" },
-          },
-        },
-      ],
-    });
-    const state = battleRuntimeSessionForTest({
-      ...base,
-      state: allocated.state,
-    });
-    const act = spellAct({
-      session: state,
-      spellId: dispelMagicUnitId,
-      slotLevel: 3,
-    });
-    const checkHole = requireResultHole(
-      resolveBattleSubject({
-        state: state.state,
-        subject: act.subject,
-        fills: [
-          ongoingSpellTargetFill({
-            hole: requireHole(act.initialHoles, "ongoingSpellTargetChoice"),
-            target: { kind: "object", objectId },
-          }),
-        ],
-      }),
-      "spellcastingAbilityCheck",
-    );
-
-    expect(checkHole.d20RollModifiers).toEqual([
-      {
-        source: "rollModifierEffect",
-        sourceCombatantId: spellCasterId,
-        sourceProcedureRef: continualFlameRef,
-        delta: everyCheck.delta,
-      },
-    ]);
-  });
-});
