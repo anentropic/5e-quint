@@ -1,6 +1,6 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMPOSITION.SHARED_TURN_START
 import { resolveMoveAfterMovement } from "./battle-reducer/movement-procedures.ts";
-import { resolveD20TestRerollFills } from "./battle-reducer/d20-test-reroll-fills.ts";
+import { resolveRollRerollFills } from "./battle-reducer/roll-reroll-fills.ts";
 import { needsHolesResultCommitsState } from "./battle-reducer/needs-holes-result.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.MOVEMENT.FRONTIER_AND_RESOURCE_SPEND
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.TABLE_CIRCUMSTANCE_DECISION
@@ -943,18 +943,18 @@ function resolveSubjectMechanicalContinuation(input: {
         )
       : result;
   };
-  // The fills after an admitted movement skip the dispatcher, so their rolled
-  // D20 Test outcomes are checked, and their Heroic Inspiration spent, here.
-  const d20TestRerolls = resolveD20TestRerollFills({
+  // The fills after an admitted movement skip the dispatcher, so their rolls'
+  // after-roll decisions are checked, and their Heroic Inspiration spent, here.
+  const rollRerolls = resolveRollRerollFills({
     resolutionInput: input.input,
     resolvePrefix: resolveAfterMovement,
     interruptRouteOptions: input.routeOptions,
   });
   const result =
-    d20TestRerolls.tag === "settled"
-      ? d20TestRerolls.result
+    rollRerolls.tag === "settled"
+      ? rollRerolls.result
       : resolveAfterMovement({
-          state: d20TestRerolls.state,
+          state: rollRerolls.state,
           fills: input.input.fills,
         });
   return completeBattleResolution(result);

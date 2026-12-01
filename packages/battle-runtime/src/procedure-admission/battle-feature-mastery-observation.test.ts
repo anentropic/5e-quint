@@ -42,6 +42,7 @@ const EXPECTED_OBSERVED_ROOT_IDS = [
   "barbarian_instinctive_pounce",
   "barbarian_retaliation",
   "bard_bardic_inspiration",
+  "bard_countercharm",
   "bard_cutting_words",
   "cleric_disciple_of_life",
   "cleric_preserve_life",
@@ -109,6 +110,7 @@ const EXPECTED_OBSERVED_ROOT_IDS = [
   "species_halfling_naturally_stealthy",
   "species_halfling_nimbleness",
   "warlock_dark_ones_blessing",
+  "warlock_dark_ones_own_luck",
   "wizard_potent_cantrip",
 ] as const;
 

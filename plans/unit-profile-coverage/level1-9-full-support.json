@@ -10241,7 +10241,7 @@
   "generatedBy": "scripts/unit-profile-coverage-check.cjs",
   "groups": [
     {
-      "count": 203,
+      "count": 205,
       "description": "An executable Unit profile exists for this strict accounting scope.",
       "status": "supported-profile",
       "unitIds": [
@@ -10267,6 +10267,7 @@
         "bard_ability_score_improvement_l4",
         "bard_bardic_inspiration",
         "bard_bonus_proficiencies",
+        "bard_countercharm",
         "bard_cutting_words",
         "bard_expertise",
         "bard_font_of_inspiration",
@@ -10438,6 +10439,7 @@
         "warlock_ability_score_improvement_l4",
         "warlock_contact_patron",
         "warlock_dark_ones_blessing",
+        "warlock_dark_ones_own_luck",
         "warlock_eldritch_invocations",
         "warlock_fiend_spells",
         "warlock_magical_cunning",
@@ -10642,8 +10644,8 @@
       "numerator": 1070,
       "percent": "100%",
       "rowsByStatus": {
-        "accepted": 641,
-        "accepted-no-battle-effect": 429
+        "accepted": 643,
+        "accepted-no-battle-effect": 427
       }
     },
     "rulesKernelCoveredProfileJoin": {
@@ -10657,9 +10659,9 @@
       "percent": "100%"
     },
     "rulesKernelSupportedUnitCoverage": {
-      "denominator": 200,
-      "numerator": 160,
-      "percent": "80%"
+      "denominator": 201,
+      "numerator": 161,
+      "percent": "80.1%"
     },
     "strictFinalSupport": {
       "denominator": 387,
@@ -10667,13 +10669,13 @@
       "percent": "100%"
     },
     "strictRuntimeProfileSupport": {
-      "denominator": 353,
-      "numerator": 203,
-      "percent": "57.5%"
+      "denominator": 355,
+      "numerator": 205,
+      "percent": "57.7%"
     },
     "strictTargetClosure": {
-      "denominator": 353,
-      "numerator": 353,
+      "denominator": 355,
+      "numerator": 355,
       "percent": "100%"
     }
   },
@@ -10747,49 +10749,6 @@
           }
         ],
         "unitId": "barbarian_mindless_rage"
-      },
-      {
-        "inventoryAccounting": [
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "future class-feature triggered-Reaction save-failure reroll owner plus condition-application and range-witness owners",
-              "reason": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-              "source": "unit-claim",
-              "state": "recorded"
-            },
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "concept": "Bard Countercharm",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "levelBand": "level-7",
-            "nextAction": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-            "rowId": "srd521:classes:level-7:class-feature-grant:bard_countercharm",
-            "rowKind": "class-feature-grant",
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "reason": "The SRD row has level-7 class-feature pressure, but no Unit matrix row exists yet.",
-        "sourceRows": [
-          {
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "category": "class feature",
-            "concept": "Bard Countercharm",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "id": "srd521:classes:level-7:class-feature-grant:bard_countercharm",
-            "levelBand": "level-7",
-            "nextAction": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-            "rowKind": "class-feature-grant",
-            "source": {
-              "lineEnd": 917,
-              "lineStart": 914,
-              "path": ".references/srd-5.2.1/classes.md"
-            },
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "unitId": "bard_countercharm"
       },
       {
         "inventoryAccounting": [
@@ -12716,49 +12675,6 @@
           }
         ],
         "unitId": "unseen_servant"
-      },
-      {
-        "inventoryAccounting": [
-          {
-            "battleReadinessClosure": {
-              "kind": "character-fact-and-runtime-detached-split",
-              "owner": "future-owner-before-SDK character-sheet-runtime Dark One's Own Luck Long Rest resource owner plus battle-runtime and Character Sheet reactionless Ability Check and Saving Throw d10 modifier owners",
-              "reason": "SRD Dark One's Own Luck lets the Warlock add 1d10 to the Warlock's own Ability Check or Saving Throw after seeing the roll but before any effects occur, with uses equal to Charisma modifier minimum one, no more than one use per roll, and Long Rest recovery. Existing Fighter Tactical Mind support is limited to failed Ability Checks that spend Second Wind and may refund the spend, Bardic Inspiration support is a granted held die spent after an already failed D20 Test, spell roll-modifier support is active Spell Effect state, and reaction roll-reduction support spends a Reaction. None admits this selected-feature, reactionless Ability Check and Saving Throw modifier window or its own rest resource. A future owner must consume typed Surface facts for the selected Dark One's Own Luck feature, existing Charisma ability state, existing Ability Check and Saving Throw roll/result boundaries, and canonical Long Rest resource state, then apply exactly one optional 1d10 modifier per eligible roll without duplicating D20 roll state, Ability Check state, Saving Throw state, character ability state, rest use-count state, subclass selection state, or dispatching on Warlock, Fiend Patron, or Dark One's Own Luck authored identity.",
-              "source": "unit-claim",
-              "state": "recorded"
-            },
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "concept": "Warlock Dark One's Own Luck",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "levelBand": "level-6",
-            "nextAction": "SRD Dark One's Own Luck lets the Warlock add 1d10 to the Warlock's own Ability Check or Saving Throw after seeing the roll but before any effects occur, with uses equal to Charisma modifier minimum one, no more than one use per roll, and Long Rest recovery. Existing Fighter Tactical Mind support is limited to failed Ability Checks that spend Second Wind and may refund the spend, Bardic Inspiration support is a granted held die spent after an already failed D20 Test, spell roll-modifier support is active Spell Effect state, and reaction roll-reduction support spends a Reaction. None admits this selected-feature, reactionless Ability Check and Saving Throw modifier window or its own rest resource. A future owner must consume typed Surface facts for the selected Dark One's Own Luck feature, existing Charisma ability state, existing Ability Check and Saving Throw roll/result boundaries, and canonical Long Rest resource state, then apply exactly one optional 1d10 modifier per eligible roll without duplicating D20 roll state, Ability Check state, Saving Throw state, character ability state, rest use-count state, subclass selection state, or dispatching on Warlock, Fiend Patron, or Dark One's Own Luck authored identity.",
-            "rowId": "srd521:classes:level-6:subclass-feature-grant:warlock_dark_ones_own_luck",
-            "rowKind": "subclass-feature-grant",
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "reason": "The SRD row has level-6 SRD pressure, but no Unit matrix row exists yet.",
-        "sourceRows": [
-          {
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "category": "subclass feature",
-            "concept": "Warlock Dark One's Own Luck",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "id": "srd521:classes:level-6:subclass-feature-grant:warlock_dark_ones_own_luck",
-            "levelBand": "level-6",
-            "nextAction": "SRD Dark One's Own Luck lets the Warlock add 1d10 to the Warlock's own Ability Check or Saving Throw after seeing the roll but before any effects occur, with uses equal to Charisma modifier minimum one, no more than one use per roll, and Long Rest recovery. Existing Fighter Tactical Mind support is limited to failed Ability Checks that spend Second Wind and may refund the spend, Bardic Inspiration support is a granted held die spent after an already failed D20 Test, spell roll-modifier support is active Spell Effect state, and reaction roll-reduction support spends a Reaction. None admits this selected-feature, reactionless Ability Check and Saving Throw modifier window or its own rest resource. A future owner must consume typed Surface facts for the selected Dark One's Own Luck feature, existing Charisma ability state, existing Ability Check and Saving Throw roll/result boundaries, and canonical Long Rest resource state, then apply exactly one optional 1d10 modifier per eligible roll without duplicating D20 roll state, Ability Check state, Saving Throw state, character ability state, rest use-count state, subclass selection state, or dispatching on Warlock, Fiend Patron, or Dark One's Own Luck authored identity.",
-            "rowKind": "subclass-feature-grant",
-            "source": {
-              "lineEnd": 9787,
-              "lineStart": 9782,
-              "path": ".references/srd-5.2.1/classes.md"
-            },
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "unitId": "warlock_dark_ones_own_luck"
       },
       {
         "inventoryAccounting": [
@@ -16987,9 +16903,9 @@
     "denominatorRule": "supported Unit ids with at least one rules-kernel-applicable profile",
     "metrics": {
       "rulesKernelSupportedUnitCoverage": {
-        "denominator": 200,
-        "numerator": 160,
-        "percent": "80%"
+        "denominator": 201,
+        "numerator": 161,
+        "percent": "80.1%"
       }
     },
     "units": [
@@ -17559,7 +17475,7 @@
                 "obligationId": "BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE",
                 "runtime": "battle",
                 "status": "covered",
-                "title": "A creature that fails a D20 Test can add a Bardic Inspiration die, or on an ability check its failed ability check resource boost, once its rerolls are decided, while the test still fails"
+                "title": "A creature that fails a D20 Test can add a Bardic Inspiration die, or on an ability check or saving throw a D20 Test feature die, once its rerolls are decided, while the test still fails or, for a feature die offered on any roll, whatever the roll"
               },
               {
                 "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -18988,7 +18904,7 @@
                 "obligationId": "BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE",
                 "runtime": "battle",
                 "status": "covered",
-                "title": "A creature that fails a D20 Test can add a Bardic Inspiration die, or on an ability check its failed ability check resource boost, once its rerolls are decided, while the test still fails"
+                "title": "A creature that fails a D20 Test can add a Bardic Inspiration die, or on an ability check or saving throw a D20 Test feature die, once its rerolls are decided, while the test still fails or, for a feature die offered on any roll, whatever the roll"
               },
               {
                 "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -18997,7 +18913,7 @@
                 "title": "Battle Unit feature procedure profiles for supported action, bonus action, reaction, passive, resource, and active-effect shapes"
               }
             ],
-            "profileId": "unit-feature.failed-ability-check-resource-boost",
+            "profileId": "unit-feature.d20-test-feature-die",
             "profileKind": "resource",
             "qntOwners": [
               "packages/shared-algebras/proofs/rule-core/d20-test-failed-test-added-dice-core.qnt"
@@ -22506,6 +22422,34 @@
         "unitId": "warlock_dark_ones_blessing"
       },
       {
+        "joinStatus": "covered",
+        "profiles": [
+          {
+            "joinStatus": "covered",
+            "obligations": [
+              {
+                "obligationId": "BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE",
+                "runtime": "battle",
+                "status": "covered",
+                "title": "A creature that fails a D20 Test can add a Bardic Inspiration die, or on an ability check or saving throw a D20 Test feature die, once its rerolls are decided, while the test still fails or, for a feature die offered on any roll, whatever the roll"
+              },
+              {
+                "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
+                "runtime": "battle",
+                "status": "covered",
+                "title": "Battle Unit feature procedure profiles for supported action, bonus action, reaction, passive, resource, and active-effect shapes"
+              }
+            ],
+            "profileId": "unit-feature.d20-test-feature-die",
+            "profileKind": "resource",
+            "qntOwners": [
+              "packages/shared-algebras/proofs/rule-core/d20-test-failed-test-added-dice-core.qnt"
+            ]
+          }
+        ],
+        "unitId": "warlock_dark_ones_own_luck"
+      },
+      {
         "joinStatus": "mapped-open",
         "profiles": [
           {
@@ -22774,18 +22718,18 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 264,
-      "numerator": 264,
+      "denominator": 266,
+      "numerator": 266,
       "percent": "100%"
     },
     "readyRowsByStatus": {
       "not-applicable": 32,
-      "witness-present": 232
+      "witness-present": 234
     },
     "rowsByStatus": {
       "not-applicable": 32,
       "not-required": 89,
-      "witness-present": 232
+      "witness-present": 234
     }
   },
   "sourceArtifacts": {
@@ -23378,8 +23322,8 @@
         "group": "level-scoped-class-feature-grants",
         "label": "SRD class feature grants through level 9",
         "metrics": {
-          "denominator": 98,
-          "numerator": 98,
+          "denominator": 99,
+          "numerator": 99,
           "percent": "100%"
         },
         "rows": [
@@ -23526,6 +23470,15 @@
             "sourceRecordPath": "packages/surface/content/bard_font_of_inspiration.json",
             "status": "installed",
             "unitId": "bard_font_of_inspiration"
+          },
+          {
+            "kind": "class_feature",
+            "ownerUnitId": "class_bard",
+            "ready": true,
+            "relation": "class.featureGrants.level-7",
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "status": "installed",
+            "unitId": "bard_countercharm"
           },
           {
             "kind": "class_feature",
@@ -24267,7 +24220,7 @@
           }
         ],
         "rowsByStatus": {
-          "installed": 98
+          "installed": 99
         }
       },
       {
@@ -24458,8 +24411,8 @@
       }
     ],
     "metrics": {
-      "denominator": 164,
-      "numerator": 164,
+      "denominator": 165,
+      "numerator": 165,
       "percent": "100%"
     },
     "openBlockerCount": 0
@@ -24469,7 +24422,7 @@
     "candidateUnitIdsBeforeExclusions": 400,
     "groupsByClaimTag": {
       "profile-subset-supported": 61,
-      "supported-profile": 203,
+      "supported-profile": 205,
       "unsupported-profile": 89
     },
     "groupsByStatus": {
@@ -24478,9 +24431,9 @@
       "closed-companion-control-boundary": 7,
       "closed-outside-battle-runtime-boundary": 45,
       "closed-runtime-detached-table-adjudication": 84,
-      "supported-profile": 203
+      "supported-profile": 205
     },
     "nonSupportedFrontier": 150,
-    "strictDenominator": 353
+    "strictDenominator": 355
   }
 }
