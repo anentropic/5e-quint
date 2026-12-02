@@ -622,6 +622,41 @@ potentially turning the success into a failure") leaves the same gap, and the
 model reads it the same way. It reads "add the number rolled to the d20" as A69
 does: the number adds to the total, and the d20 still shows its face.
 
+## A71: A Reaction that rerolls a failed save asks one fresh roll, once the save stands failed
+
+**Assumption:** A Reaction that causes a failed saving throw to be rerolled
+(Countercharm) is offered once the save stands failed after its roller's own
+rerolls and added dice (A68). The responder picks one creature whose save
+failed, if more than one did, and the table rules whether that creature is
+within the range, measured as a straight line. The new roll is a roll of its
+own: its roll mode combines the Reaction's Advantage with the save's own
+Advantage and Disadvantage, which cancel as usual, and its roller may use any
+source the first roll left unspent, while a source the first roll spent stays
+spent. The new roll stands. A save is rerolled this way at most once, so the
+save-failed window doesn't reopen on the new roll, and a second responder
+can't take the Reaction on the same save. A save a creature repeats to end the
+condition (at the end of each of its turns) is a save against the effect that
+applies it, so a failed repeat save offers the Reaction as the first save
+does. When one turn's end holds several failed repeat saves, the first that a
+responder can answer opens the window, and no other save-failed window opens
+at that turn's end.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Countercharm": "If
+you or a creature within 30 feet of you fails a saving throw against an effect
+that applies the Charmed or Frightened condition, you can take a Reaction to
+cause the save to be rerolled, and the new roll has Advantage."
+`.references/srd-5.2.1/playing-the-game.md`, "Advantage/Disadvantage": "If
+circumstances cause a roll to have both Advantage and Disadvantage, the roll
+has neither of them." The SRD doesn't say when the save has failed if its
+roller can still reroll it, which creature the Reaction rerolls when several
+fail, whether the new roll keeps the first roll's spent or unspent sources,
+whether a failed new roll triggers the Reaction again, or whether a repeat
+save to end the condition counts. The model reads the failure from the result
+that stands, as A70 does, lets the responder choose, treats the new roll as a
+fresh D20 Test, reads "the save" as the one save the trigger names, so the new
+roll can't trigger it again, and counts a repeat save, which is still "a
+saving throw against an effect that applies" the condition.
+
 ## A72: Damage that Temporary Hit Points absorb at 0 Hit Points
 
 **Assumption:** A creature at 0 Hit Points that takes damage suffers the Death
@@ -663,6 +698,37 @@ remains the same from round to round." `.references/srd-5.2.1/rules-glossary.md`
 dead creature returning to life. The SRD doesn't say whether a dead creature
 is still a participant that takes turns, or who stops the fighting when
 nobody is left alive.
+
+## A74: Heroic Inspiration rerolls one die of a roll its roller sees whole
+
+**Assumption:** A player character with Heroic Inspiration may reroll one die
+of a damage, healing or Temporary Hit Points roll that is theirs: the dice of
+their own attack or spell, which they roll. Dice rolled together (8d6 for one
+spell) are seen together, so the roller picks the die after seeing them all;
+one use rerolls one die, and the new face stands. A die floor (Great Weapon
+Fighting) applies to the face that stands after the reroll. Under Savage
+Attacker the two rolls of the weapon's damage dice stay two rolls: the roller
+may reroll one die of either roll before picking the roll to use, never the
+best dice of both. With Empowered Spell the roller may reroll a die before
+Empowered Spell rerolls its dice, or one of the dice Empowered Spell rerolled.
+
+**Rules basis / gap:** `.references/srd-5.2.1/rules-glossary.md`, "Heroic
+Inspiration": "you can expend it to reroll any die immediately after rolling
+it, and you must use the new roll." `.references/srd-5.2.1/feats.md`, "Savage
+Attacker": "you can roll the weapon's damage dice twice and use either roll
+against the target"; "Great Weapon Fighting": "you can treat any 1 or 2 on a
+damage die as a 3". `.references/srd-5.2.1/classes.md`, "Empowered Spell":
+"you can spend 1 Sorcery Point to reroll a number of the damage dice up to
+your Charisma modifier (minimum of one), and you must use the new rolls." The
+SRD doesn't say who rolls an effect's dice, whether "any die" means one die
+of a roll or the roll, when "immediately after rolling it" falls for dice
+rolled together, or how the reroll orders with a die floor, Savage Attacker
+or Empowered Spell. The model has the creature whose attack or spell it is
+roll its dice, reads "any die" as one die, treats dice rolled together as
+rolled at once, applies the floor to the die that stands, as a d20 minimum
+applies to the d20 that stands, keeps Savage Attacker a choice between two
+rolls, and lets the roller order Heroic Inspiration and Empowered Spell, as
+A55 does for d20 rerolls.
 
 ## A75: Careful Spell's automatic success overrides a condition's automatic failure
 
@@ -723,6 +789,28 @@ back when the form ends, since the creature no longer had the trait while the
 effect would have run. The runtime owner is `ongoingFeatureSetAsideByWildShape`
 in `creature-state-queries.ts`, read through the ongoing feature profile's
 `wildShapeRetention`.
+
+## A78: A feature die on any ability check or saving throw is asked with the other added dice
+
+**Assumption:** A feature that adds its die to an ability check or a saving
+throw after the roll is seen (Dark One's Own Luck) is offered on any such
+roll, one that succeeds too, while the roller has a use left. It is asked
+once the roll's rerolls are decided, alongside the dice added to a failed
+D20 Test (A68), in the order the roller chooses, and it is asked again on the
+roll another die leaves until the roller adds it or declines that roll. A
+Death Saving Throw is a saving throw, so the die is offered on a rolled one
+and counts toward 10 as A69 sets. The use is spent when the die is added,
+whether or not the test then succeeds.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Dark One's Own
+Luck": "When you make an ability check or a saving throw, you can use this
+feature to add 1d10 to your roll. You can do so after seeing the roll but
+before any of the roll's effects occur." and "you can use it no more than
+once per roll". The feature isn't limited to a failed roll. The SRD doesn't
+say whether the roller may wait to see rerolls or other added dice before
+using it; the model asks once the rerolls are decided, with the other added
+dice. Unlike Tactical Mind, the feature says nothing about a use that fails,
+so the use is spent either way.
 
 ## A79: One casting of a spell applies at a time, and potency is the average
 

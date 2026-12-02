@@ -1,5 +1,5 @@
 import { MARTIAL_ARTS_ATTACK_PROJECTION_SUPPORT_PROFILE } from "./unit-feature-execution-constants.ts";
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-initiative-roll-mode unit-feature.ongoing-feature-activation-movement-rider
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-initiative-roll-mode unit-feature.ongoing-feature-activation-movement-rider unit-feature.failed-save-reaction-reroll
 import { spellProcedureExecution } from "./spell-procedure-execution-admission.ts";
 export { spellProcedureExecution } from "./spell-procedure-execution-admission.ts";
 import { optionalProperty } from "./optional-property.ts";
@@ -1366,20 +1366,21 @@ export function unitFeatureProcedureExecution(
         kind: value.kind,
         dashTemporaryHitPoints: value.dashTemporaryHitPoints,
       }),
-      failedAbilityCheckResourceBoost: (value) => {
+      d20TestFeatureDie: (value) => {
         const resourcePoolRef = context.resourcePoolRefsByUnitId.get(
-          value.abilityCheck.spends.resourceUnitId,
+          value.d20Test.spends.resourceUnitId,
         );
         return resourcePoolRef === undefined
           ? undefined
           : {
               kind: value.kind,
-              abilityCheck: {
-                trigger: value.abilityCheck.trigger,
-                bonus: value.abilityCheck.bonus,
+              d20Test: {
+                offeredOn: value.d20Test.offeredOn,
+                tests: value.d20Test.tests,
+                bonus: value.d20Test.bonus,
                 spends: { resourcePoolRef },
                 refundSpendOnStillFailed:
-                  value.abilityCheck.refundSpendOnStillFailed,
+                  value.d20Test.refundSpendOnStillFailed,
               },
             };
       },
@@ -1485,6 +1486,10 @@ export function unitFeatureProcedureExecution(
       remarkableAthlete: (value) => ({
         kind: value.kind,
         remarkableAthlete: value.remarkableAthlete,
+      }),
+      failedSavingThrowRerollReaction: (value) => ({
+        kind: value.kind,
+        reaction: value.reaction,
       }),
       openHandTechnique: (value) => ({
         kind: value.kind,
@@ -1661,6 +1666,10 @@ export function unitSupportProcedureExecution(
         kind: value.kind,
         remarkableAthlete: value.remarkableAthlete,
       }),
+      failedSavingThrowRerollReaction: (value) => ({
+        kind: value.kind,
+        reaction: value.reaction,
+      }),
       attackRollDefense: (value) => ({
         kind: value.kind,
         selection: value.selection,
@@ -1745,20 +1754,21 @@ export function unitSupportProcedureExecution(
           jumpDistanceMultiplier: value.stepOfTheWind.jumpDistanceMultiplier,
         },
       }),
-      failedAbilityCheckResourceBoost: (value) => {
+      d20TestFeatureDie: (value) => {
         const resourcePoolRef = context.resourcePoolRefsByUnitId.get(
-          value.abilityCheck.spends.resourceUnitId,
+          value.d20Test.spends.resourceUnitId,
         );
         return resourcePoolRef === undefined
           ? undefined
           : {
               kind: value.kind,
-              abilityCheck: {
-                trigger: value.abilityCheck.trigger,
-                bonus: value.abilityCheck.bonus,
+              d20Test: {
+                offeredOn: value.d20Test.offeredOn,
+                tests: value.d20Test.tests,
+                bonus: value.d20Test.bonus,
                 spends: { resourcePoolRef },
                 refundSpendOnStillFailed:
-                  value.abilityCheck.refundSpendOnStillFailed,
+                  value.d20Test.refundSpendOnStillFailed,
               },
             };
       },

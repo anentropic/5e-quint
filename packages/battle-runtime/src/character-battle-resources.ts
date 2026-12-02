@@ -52,6 +52,7 @@ import {
   battleReactionRollOrDamageReductionSupportForUnit,
   bonusActionDashTemporaryHitPointsProfileForUnit,
   speciesTraitHasOngoingFeatureMechanics,
+  d20TestFeatureDieOwnUseResource,
   requireCharacterClassLevel,
   parseSupportedUnitFeatureProfile,
   unitHasAttackActionAreaSaveDamageReplacementResourceShape,
@@ -1297,6 +1298,12 @@ function classFeatureBattleResourceForUnit(
       unit.mechanics.resource,
     )
       ? unit.mechanics.resource
+      : null;
+  }
+  const featureDieOwnUse = d20TestFeatureDieOwnUseResource(unit);
+  if (featureDieOwnUse !== null) {
+    return activationResourceIsSupportedByBattle(featureDieOwnUse)
+      ? featureDieOwnUse
       : null;
   }
   return classFeatureActivationResourceForUnit(unit);
