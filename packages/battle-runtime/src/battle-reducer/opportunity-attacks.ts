@@ -162,7 +162,7 @@ import {
 } from "./weapon-mastery-uses.ts";
 import { HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID } from "./domain-constants.ts";
 import {
-  resolveTriggeredUsesAfterAttackDamage,
+  resolveTriggeredUseBodiesAfterAttackDamage,
   triggeredUseFillsArePresent,
   triggeredUseFillsNameAttack,
   type TriggeredUsesAfterAttackDamage,
@@ -1187,6 +1187,8 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
     // chosen on its owner's turn.
     brutalStrike: null,
     attackAction: false,
+    // A Reaction attack has no Cleave or Horde Breaker after it.
+    followUpAttacks: [],
   });
   if (hitUses.tag === "invalid") {
     return {
@@ -2053,7 +2055,7 @@ function reactionAttackDamageDealtUses(
     };
   }
   /* v8 ignore stop -- @preserve */
-  const hitUses = resolveTriggeredUsesAfterAttackDamage({
+  const hitUses = resolveTriggeredUseBodiesAfterAttackDamage({
     state: afterDamagePath.state,
     fills: input.fillSet.triggeredUseFills,
     afterDamage: input.afterDamage,
