@@ -64,7 +64,6 @@ import { battleReducerStartRouteEvent } from "./index.ts";
 import {
   characterCreature,
   zeroAbilityWeaponAttack,
-  zeroAbilityWeaponAttackWithSelectedMastery,
   requireHole,
   requireResultHole,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
@@ -2236,11 +2235,13 @@ function breathWeaponBattle(
         initiative: 20,
         ...(input.markedSecondaryDamage
           ? {
-              attack: input.cleave
-                ? zeroAbilityWeaponAttackWithSelectedMastery("weapon_greataxe")
-                : zeroAbilityWeaponAttack(
-                    input.cunning ? "weapon_shortsword" : "weapon_longsword",
-                  ),
+              attack: zeroAbilityWeaponAttack(
+                input.cleave
+                  ? "weapon_greataxe"
+                  : input.cunning
+                    ? "weapon_shortsword"
+                    : "weapon_longsword",
+              ),
               ...(input.cleave
                 ? { weaponMasteries: greataxeWeaponMasterySelections() }
                 : {}),
