@@ -293,11 +293,11 @@ import type {
   UnitId,
 } from "@dnd/shared/game-facts";
 import type { SpellAdmissionIdentity } from "./procedure-execution/spell-combining-key.ts";
+import type { D20TestAddedDieOfferWindow } from "./unit-feature-execution-constants.ts";
 import type {
   BattleExhaustionLevel,
   ExhaustionD20TestPenalty,
 } from "./battle-reducer/exhaustion.ts";
-import type { D20TestAddedDieOfferWindow } from "./unit-feature-execution-constants.ts";
 import type { BattleCompanionDurableId } from "./companion-state.ts";
 
 export type BattleStatBlockExecutionCatalog = {
@@ -1315,7 +1315,34 @@ export type BattleInterruptProcedureChoice =
       readonly responderId: CombatantId;
       readonly modifier: BattleReactionModifierChoice;
       readonly initialHoles: readonly BattleHole[];
+    }
+  | {
+      readonly kind: "failedSaveReactionReroll";
+      readonly responderId: CombatantId;
+      readonly reroll: BattleFailedSaveReactionRerollChoice;
+      /** None: the new roll is asked on the save's own hole when the save replays. */
+      readonly initialHoles: readonly [];
     };
+
+/**
+ * A Reaction that causes a creature's failed saving throw to be rerolled
+ * (Countercharm): the creature, and where it has to be.
+ */
+export type BattleFailedSaveReactionRerollChoice = {
+  readonly procedureRef: BattleProcedureExecutionRef;
+  /** The creature whose failed saving throw is rerolled. */
+  readonly rollerId: CombatantId;
+  readonly rollerPosition: BattleFailedSaveReactionRerollRollerPosition;
+};
+
+/**
+ * Where the creature whose save is rerolled is: the responder itself, or
+ * another creature within the range, which the table rules on the board.
+ * Selecting a choice that names a range states the table's ruling.
+ */
+export type BattleFailedSaveReactionRerollRollerPosition =
+  | { readonly kind: "responder" }
+  | { readonly kind: "withinRange"; readonly rangeFeet: MovementFeet };
 
 type BattleInterruptChoiceResponderInput =
   | {
@@ -1324,6 +1351,10 @@ type BattleInterruptChoiceResponderInput =
     }
   | {
       readonly kind: "reactionModifier";
+      readonly responderId: CombatantId;
+    }
+  | {
+      readonly kind: "failedSaveReactionReroll";
       readonly responderId: CombatantId;
     };
 
@@ -1346,6 +1377,7 @@ export function interruptChoiceResponderId(
           }),
         ),
       reactionModifier: ({ responderId }) => responderId,
+      failedSaveReactionReroll: ({ responderId }) => responderId,
     }),
   );
 }
@@ -1395,6 +1427,11 @@ export type BattleInterruptProcedureSelection = {
       readonly procedureRef: BattleProcedureExecutionRef;
       readonly modifierKind: BattleReactionModifierChoice["kind"];
     }
+  | ({
+      readonly kind: "failedSaveReactionReroll";
+      /** None: the new roll is asked on the save's own hole when it replays. */
+      readonly fills: readonly [];
+    } & BattleFailedSaveReactionRerollChoice)
 );
 type BattleActiveInterruptProcedure = {
   readonly responderId: CombatantId;
@@ -1460,12 +1497,7 @@ export type BattleInterruptCheckpoint =
       readonly targetIds: readonly CombatantId[];
       readonly reactionSpellTargetFacts: readonly BattleSpellCastReactionFact[];
     })
-  | (BattleInterruptCheckpointWithContinuationBase & {
-      readonly trigger: "saveFailed";
-      readonly targetId: CombatantId;
-      readonly sourceProcedureRef?: BattleProcedureExecutionRef;
-      readonly effectRef?: BattleEffectExecutionRef;
-    })
+  | (BattleInterruptCheckpointWithContinuationBase & BattleSaveFailedOccurrence)
   | (BattleInterruptCheckpointWithContinuationBase & {
       readonly trigger: "afterDamage";
       readonly damageSourceId: CombatantId;
@@ -1583,13 +1615,30 @@ export type BattleAbilityCheckSucceededContinuation = Extract<
     readonly glyphStoredSpellReleaseReplay?: never;
   }
 >;
+/**
+ * The saving throws one effect's resolution leaves failed. Each failed creature
+ * is a trigger for a Reaction that answers a failed save.
+ */
+export type BattleSaveFailedOccurrence = {
+  readonly trigger: "saveFailed";
+  readonly failedTargetIds: ReadonlyNonEmptyArray<CombatantId>;
+  /**
+   * The conditions the effect applies to a creature that fails this save, from
+   * the effect's own shape. Empty when the failure applies no condition.
+   */
+  readonly appliedConditions: readonly Condition[];
+  /**
+   * The saving throw holes this failure is, when the interrupted subject also
+   * holds a failed target's saves against other effects (the repeat saves at
+   * the end of a turn). Absent when every failed save the subject holds for
+   * a failed target is against this effect.
+   */
+  readonly failedSaveHoleIds?: ReadonlyNonEmptyArray<BattleHoleId>;
+  readonly sourceProcedureRef?: BattleProcedureExecutionRef;
+  readonly effectRef?: BattleEffectExecutionRef;
+};
 export type BattleHandledInterruptOccurrence =
-  | {
-      readonly trigger: "saveFailed";
-      readonly targetId: CombatantId;
-      readonly sourceProcedureRef?: BattleProcedureExecutionRef;
-      readonly effectRef?: BattleEffectExecutionRef;
-    }
+  | BattleSaveFailedOccurrence
   | {
       readonly trigger: "attackHit";
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
@@ -4472,6 +4521,12 @@ export type PendingAttackRollMissToHitReplacementContext = {
 export type BattleD20TestRollKey = {
   readonly rollerId: CombatantId;
   readonly holeId: HoleId;
+  /**
+   * Present on the new roll a failed save reaction reroll gave the roller
+   * (`BattleFailedSaveReactionReroll`), which is a roll of its own; absent on
+   * the roll the hole asked for.
+   */
+  readonly attempt?: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
 };
 
 type PendingAttackRollMissToHitReplacementSelection = {
@@ -4849,6 +4904,11 @@ export type BattleAcceptedSubjectReplayEvidence = {
    * it is recorded too, so a replay finds the die decided on it.
    */
   readonly acceptedD20TestFeatureDice?: ReadonlyNonEmptyArray<BattleTakenD20TestFeatureDie>;
+  /**
+   * The failed saving throws of this subject that a Reaction caused to be
+   * rerolled: the replay asks each one's new roll.
+   */
+  readonly grantedFailedSaveReactionRerolls?: ReadonlyNonEmptyArray<BattleGrantedFailedSaveReactionReroll>;
   readonly acceptedAttackAmmunitionSpend?: BattleAcceptedAttackAmmunitionSpend;
   readonly acceptedThrownWeaponRelease?: BattleAcceptedThrownWeaponRelease;
 };
@@ -5398,6 +5458,17 @@ export type BattleSavingThrowRerollHoleOptions =
       BattleFailedSavingThrowRerollOption,
     ];
   };
+/**
+ * The new roll a saving throw outcome hole asks, on a replay, of a failed
+ * save that a Reaction caused to be rerolled. While it is present, the hole's
+ * other after-roll options are offered on the new roll: answer them in the
+ * outcome's `failedSaveReactionReroll.newRoll`.
+ */
+export type BattleFailedSaveReactionRerollHoleOptions = {
+  readonly failedSaveReactionRerolls?: readonly [
+    BattleFailedSaveReactionRerollOption,
+  ];
+};
 /**
  * The dice a D20 Test hole offers to add to a test that stands failed, once
  * its rerolls are decided (ASSUMPTIONS.md A68).
@@ -6098,6 +6169,52 @@ export type BattleBardicInspirationDieOption = {
   readonly rollerId: CombatantId;
   readonly dieSize: DamageDieSize;
 };
+export const FAILED_SAVE_REACTION_REROLL_EFFECT_KIND =
+  "failed_save_reaction_reroll";
+/**
+ * A failed saving throw that a creature's Reaction caused to be rerolled
+ * (Countercharm), kept on the interrupted subject so that its replay asks the
+ * new roll.
+ */
+export type BattleGrantedFailedSaveReactionReroll = Pick<
+  BattleD20TestRollKey,
+  "rollerId" | "holeId"
+> & {
+  /** The creature that took the Reaction. */
+  readonly responderId: CombatantId;
+  readonly procedureRef: BattleProcedureExecutionRef;
+  /** The roll mode the Reaction gives the new roll. */
+  readonly rollMode: Extract<AttackRollMode, "advantage">;
+};
+/**
+ * The new roll a Reaction caused a failed saving throw to take, offered on
+ * the replay's saving throw hole once the save stands failed after its
+ * roller's own decisions.
+ */
+export type BattleFailedSaveReactionRerollOption = {
+  readonly effectKind: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
+  readonly label: string;
+  /** The creature whose failed saving throw is rerolled. */
+  readonly rollerId: CombatantId;
+  /** The creature that took the Reaction. */
+  readonly responderId: CombatantId;
+  /**
+   * The new roll's mode: the Reaction's Advantage with the save's own
+   * Advantage and Disadvantage, which cancel as usual.
+   */
+  readonly rollMode: AttackRollMode;
+};
+/**
+ * The new roll of a failed saving throw that a Reaction caused to be
+ * rerolled: a roll of its own, with its own after-roll decisions, that stands
+ * in place of the failed one.
+ */
+export type BattleFailedSaveReactionReroll = {
+  readonly effectKind: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
+  /** The creature that took the Reaction. */
+  readonly responderId: CombatantId;
+  readonly newRoll: BattleD20TestRolledOutcome;
+};
 export const D20_TEST_FEATURE_DIE_EFFECT_KIND = "d20_test_feature_die";
 /**
  * A die the roller's own feature adds to its ability check or saving throw,
@@ -6286,33 +6403,48 @@ export type BattleCunningStrikeOption = BattleCunningStrikeOptionSelection & {
     readonly dieSize: 6;
   };
 };
+/**
+ * What a rolled-dice hole states about whose dice it asks for: the roller,
+ * any creature, and, once the dice are rolled and the roller is a player
+ * character who has Heroic Inspiration, the option to reroll one (A74). A
+ * hole without these fields asks for dice nobody may reroll this way yet.
+ */
+export type BattleRolledDiceHeroicInspirationHoleFields = {
+  /** The creature that rolls the dice: the attacker, the caster or the healer. */
+  readonly rollerId: CombatantId;
+  readonly heroicInspirationRerolls?: readonly [
+    BattleHeroicInspirationRerollOption,
+  ];
+};
 export type BattleDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> & {
-  readonly attack: SupportedAttackActionOption;
-  readonly critical: boolean;
-  readonly damageDice:
-    | {
-        readonly kind: "fixed";
-        readonly groups: readonly Pick<DiceExpr, "dice" | "dieSize">[];
-      }
-    | { readonly kind: "selectionDependent" };
-  readonly attackDamageRiders?: readonly AttackDamageRider[];
-  readonly spellWeaponDamageRiders?: readonly SpellAttackDamageComponent[];
-  readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
-  readonly cunningStrikeOptions?: readonly BattleCunningStrikeOption[];
-  readonly weaponDamageDiceRollChoiceProcedureRefs?: readonly BattleProcedureExecutionRef[];
-  readonly attackDamageDieFloorChoiceProcedureRefs?: AttackDamageDieFloorChoiceProcedureRefs;
-  readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoice;
-};
+> &
+  BattleRolledDiceHeroicInspirationHoleFields & {
+    readonly attack: SupportedAttackActionOption;
+    readonly critical: boolean;
+    readonly damageDice:
+      | {
+          readonly kind: "fixed";
+          readonly groups: readonly Pick<DiceExpr, "dice" | "dieSize">[];
+        }
+      | { readonly kind: "selectionDependent" };
+    readonly attackDamageRiders?: readonly AttackDamageRider[];
+    readonly spellWeaponDamageRiders?: readonly SpellAttackDamageComponent[];
+    readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
+    readonly cunningStrikeOptions?: readonly BattleCunningStrikeOption[];
+    readonly weaponDamageDiceRollChoiceProcedureRefs?: readonly BattleProcedureExecutionRef[];
+    readonly attackDamageDieFloorChoiceProcedureRefs?: AttackDamageDieFloorChoiceProcedureRefs;
+    readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoice;
+  };
 type BattleSpellDamageRollContext = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> & {
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly critical: boolean;
-};
+> &
+  BattleRolledDiceHeroicInspirationHoleFields & {
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly critical: boolean;
+  };
 export type BattleSpellDamageRollHole = BattleSpellDamageRollContext & {
   readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
   readonly spellDamageRerolls?: readonly BattleSpellDamageRerollOption[];
@@ -6934,7 +7066,10 @@ export type BattleProtectionRelevantEffectSavingThrowOutcomeHole = {
 export type BattleSpellHealingRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> & { readonly sourceProcedureRef: BattleProcedureExecutionRef };
+> &
+  BattleRolledDiceHeroicInspirationHoleFields & {
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  };
 export type BattleSpellSkillChoiceHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7074,11 +7209,17 @@ export type BattleRolledSavingThrowOutcome = BattleD20TestRolledOutcome & {
    * and the runtime checks the degree against the hole.
    */
   readonly cover?: BonusCoverType;
+  /**
+   * The new roll a Reaction caused this failed save to take. Its outcome
+   * stands in place of this one's.
+   */
+  readonly failedSaveReactionReroll?: BattleFailedSaveReactionReroll;
 };
 export type BattleSavingThrowWithoutRollOutcome =
   BattleD20TestWithoutRollOutcome & {
     readonly targetId: CombatantId;
     readonly cover?: never;
+    readonly failedSaveReactionReroll?: never;
   };
 export type BattleSavingThrowOutcome =
   | BattleRolledSavingThrowOutcome
@@ -7293,6 +7434,9 @@ export type BattleSpellSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
+  readonly failedSaveReactionRerolls?: readonly [
+    BattleFailedSaveReactionRerollOption,
+  ];
   readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 } & (
@@ -7333,6 +7477,9 @@ export type BattleGrantedAreaSaveDamageActionSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
+  readonly failedSaveReactionRerolls?: readonly [
+    BattleFailedSaveReactionRerollOption,
+  ];
   readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 };
@@ -7361,6 +7508,9 @@ export type BattleGlyphExplosiveRuneSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
+  readonly failedSaveReactionRerolls?: readonly [
+    BattleFailedSaveReactionRerollOption,
+  ];
   readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
 };
 export type BattleUnitFeatureSavingThrowOutcomeHole = {
@@ -7382,6 +7532,9 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
+  readonly failedSaveReactionRerolls?: readonly [
+    BattleFailedSaveReactionRerollOption,
+  ];
   readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 } & (
@@ -8126,7 +8279,38 @@ export type BattleRolledDiceFill = {
   readonly attackDamageDieFloorChoice?: AttackDamageDieFloorChoiceFill;
   readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoiceFill;
   readonly spellDamageReroll?: BattleSpellDamageRerollDecision;
+  readonly heroicInspirationReroll?: BattleRolledDiceHeroicInspirationRerollDecision;
 };
+/**
+ * Where a die Heroic Inspiration rerolled stands in a rolled-dice fill: in
+ * one of the fill's groups, in one of Savage Attacker's two rolls, or among
+ * the dice Empowered Spell rerolled.
+ */
+export type BattleRolledDieRef =
+  | { readonly source: "rolledDiceGroup"; readonly groupIndex: number }
+  | {
+      readonly source: "weaponDamageDiceRollCandidate";
+      readonly candidate: WeaponDamageDiceRollChoiceFill["selection"];
+    }
+  | { readonly source: "spellDamageReroll" };
+/**
+ * A roller's Heroic Inspiration decision on a rolled-dice fill. The fill
+ * reports each die as it stands, so a reroll names the die, the face it
+ * showed and the face that replaced it, which the fill reports there
+ * (ASSUMPTIONS.md A74).
+ */
+export type BattleRolledDiceHeroicInspirationRerollDecision =
+  | {
+      readonly kind: "decline";
+      readonly effectKind: typeof HEROIC_INSPIRATION_REROLL_EFFECT_KIND;
+    }
+  | {
+      readonly kind: "rerollRolledDie";
+      readonly effectKind: typeof HEROIC_INSPIRATION_REROLL_EFFECT_KIND;
+      readonly rolledDie: BattleRolledDieRef;
+      readonly original: DieRollResult;
+      readonly replacement: DieRollResult;
+    };
 export const ATTACK_DAMAGE_DIE_FLOOR_CHOICE_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE =
   "Attack damage die floor choices are not available for this damage-roll owner.";
 export function attackDamageDieFloorChoiceUnsupportedIssue(
@@ -9029,7 +9213,9 @@ export type BonusActionDashSpellBattleResolutionInput =
   };
 export type UnitFeatureBattleResolutionInput = BattleResolutionInputForSubject<
   Extract<BattleSubject, { readonly tag: "unitFeature" }>
->;
+> & {
+  readonly handledInterruptTrigger?: BattleInterruptTrigger;
+};
 export type UnitFeatureHeldWeaponActivationBattleResolutionInput =
   BattleResolutionInputForSubject<
     Extract<BattleSubject, { readonly tag: "unitFeatureHeldWeaponActivation" }>

@@ -22,6 +22,10 @@ import type {
 } from "../active-effect/types.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
+import {
+  endTurnRepeatSaveFailedInterruptWindow,
+  type EndTurnConditionRepeatSave,
+} from "./end-turn-repeat-save-failed-window.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-object-contact-damage
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-LEGENDARY-ACTION-LIFECYCLE-001 RAW-STAT-BLOCK-LIMITED-USAGE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.legendary-action-lifecycle stat-block.resource-lifecycle
@@ -250,6 +254,7 @@ import {
   collectTurnBoundaryHoleFills,
   firstMissingEndTurnSaveHoleFrontier,
   firstMissingTurnBoundaryDamageHoleFrontier,
+  type BattleTurnBoundaryHoleRequest,
   type BattleTurnBoundaryStartTurnOccurrence,
   turnBoundaryNeedsHolesResult,
 } from "./turn-boundary-hole-frontier.ts";
@@ -5057,6 +5062,43 @@ function orderedStartTurnOccurrenceCohort(
 }
 
 /**
+ * What holds the end of a turn at its saves: the saves still to ask, or else
+ * the save-failed Reaction window of a condition repeat save that failed;
+ * null when neither does.
+ */
+function endTurnSaveHoldResult(input: {
+  readonly resolution: EndTurnResolutionInput;
+  readonly parent: ReplayParentContinuation;
+  readonly actorId: CombatantId;
+  readonly sourceTurn: Extract<
+    BattleTurnBoundaryHoleRequest,
+    { readonly kind: "outgoingEndTurn" }
+  >["sourceTurn"];
+  readonly missingSaveHoles: ReturnType<
+    typeof firstMissingEndTurnSaveHoleFrontier
+  >;
+  readonly repeatSaves: readonly EndTurnConditionRepeatSave[];
+}): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
+  if (isReadonlyArrayNonEmpty(input.missingSaveHoles)) {
+    return turnBoundaryNeedsHolesResult({
+      kind: "outgoingEndTurn",
+      state: input.resolution.state,
+      subject: input.resolution.subject,
+      endingActorId: input.actorId,
+      sourceTurn: input.sourceTurn,
+      holes: input.missingSaveHoles,
+    });
+  }
+  return endTurnRepeatSaveFailedInterruptWindow({
+    resolution: input.resolution,
+    parentObjectOutcomes: input.parent.objectOutcomes,
+    actorId: input.actorId,
+    repeatSaves: input.repeatSaves,
+    handledInterruptTrigger: input.resolution.handledInterruptTrigger,
+  });
+}
+
+/**
  * End Turn for its replay parent: an unrelated fill is refused, a resumed
  * start-turn sequence continues, and otherwise the turn ends toward the next
  * participant alive. With nobody left alive, the table decides how the battle ends.
@@ -6759,16 +6801,23 @@ function resolveEndTurnCommandForParent(
       saveGatedTurnConstraintBundleEndTurnSaveCollection.missingHoles,
     abilityD20TestRollMode: abilityD20TestEndTurnSaveCollection.missingHoles,
   });
-  if (isReadonlyArrayNonEmpty(missingEndTurnSaveHoles)) {
-    return turnBoundaryNeedsHolesResult({
-      kind: "outgoingEndTurn",
-      state: input.state,
-      subject: input.subject,
-      endingActorId: actorId,
-      sourceTurn: outgoingFrontierSource,
-      holes: missingEndTurnSaveHoles,
-    });
-  }
+  const endTurnSaveHold = endTurnSaveHoldResult({
+    resolution: input,
+    parent,
+    actorId,
+    sourceTurn: outgoingFrontierSource,
+    missingSaveHoles: missingEndTurnSaveHoles,
+    repeatSaves: [
+      ...conditionEndTurnSaveCollection.resolved,
+      ...conditionCountedEndTurnSaveCollection.resolved,
+    ].map(({ request, fill }) => ({
+      holeId: request.hole.holeId,
+      save: fill,
+      conditions: request.effect.conditions,
+      sourceProcedureRef: request.effect.sourceProcedureRef,
+    })),
+  });
+  if (endTurnSaveHold !== null) return endTurnSaveHold;
   const endTurnDamageRollCollection = collectTurnBoundaryHoleFills(
     endTurnDamageRequests,
     (hole) => spellTurnEndDamageRollFor(input.fills, hole),

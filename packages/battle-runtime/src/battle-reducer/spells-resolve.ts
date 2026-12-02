@@ -1864,7 +1864,12 @@ function spellDamageHoleWithEmpoweredOption(
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
   castApplicationsAlreadyPaid = false,
 ): ReturnType<typeof spellDamageHole> {
-  const hole = spellDamageHole(invocation, critical, spellMarkedDamageRiders);
+  const hole = spellDamageHole(
+    attackerId,
+    invocation,
+    critical,
+    spellMarkedDamageRiders,
+  );
   if (
     invocation.procedure !== "spellAttackDamage" ||
     invocation.access.tag === "spellEffect" ||

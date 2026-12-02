@@ -14,6 +14,7 @@ import type {
   BattleCheckOrSaveAddedDieHoleOptions,
   BattleD20TestAddedDieHoleOptions,
   BattleSavingThrowRerollHoleOptions,
+  BattleFailedSaveReactionRerollHoleOptions,
   BattleHole,
   BattleInputFrontier,
   BattleInterruptProcedureChoice,
@@ -398,6 +399,19 @@ function mechanicalD20TestFeatureDieOptions(
       };
 }
 
+/** A saving throw outcome hole's failed save reaction reroll option, without its label. */
+function mechanicalFailedSaveReactionRerollOptions(
+  options: BattleFailedSaveReactionRerollHoleOptions,
+) {
+  return options.failedSaveReactionRerolls === undefined
+    ? {}
+    : {
+        failedSaveReactionRerolls: [
+          projectNestedPresentationLabel(options.failedSaveReactionRerolls[0]),
+        ] as const,
+      };
+}
+
 /** A saving throw hole's failed saving throw reroll option, without its label. */
 function mechanicalFailedSavingThrowRerollOptions(
   options: BattleSavingThrowRerollHoleOptions,
@@ -501,15 +515,27 @@ function projectMechanicalRolledDiceHole(
           attack: projectMechanicalAttackActionOption(withoutLabel.attack),
         }
       : withoutLabel;
+  const withHeroicInspiration =
+    "heroicInspirationRerolls" in mechanical &&
+    mechanical.heroicInspirationRerolls !== undefined
+      ? {
+          ...mechanical,
+          heroicInspirationRerolls: [
+            projectNestedPresentationLabel(
+              mechanical.heroicInspirationRerolls[0],
+            ),
+          ] as const,
+        }
+      : mechanical;
   if ("spellDamageRerolls" in hole && hole.spellDamageRerolls !== undefined) {
     return {
-      ...mechanical,
+      ...withHeroicInspiration,
       spellDamageRerolls: hole.spellDamageRerolls.map(
         projectNestedPresentationLabel,
       ),
     };
   }
-  return mechanical;
+  return withHeroicInspiration;
 }
 
 function projectMechanicalSavingThrowHole(
@@ -524,6 +550,9 @@ function projectMechanicalSavingThrowHole(
     ...withoutLabel,
     ...mechanicalFailedSavingThrowRerollOptions(hole),
     ...mechanicalBardicInspirationDieOptions(hole),
+    ...("failedSaveReactionRerolls" in hole
+      ? mechanicalFailedSaveReactionRerollOptions(hole)
+      : {}),
     ...mechanicalD20TestFeatureDieOptions(hole),
   };
   if (
@@ -547,6 +576,8 @@ function projectMechanicalInterruptChoice(
     Match.discriminatorsExhaustive("kind")({
       nestedProcedure: (value) => projectChoiceWithMechanicalHoles(value),
       reactionModifier: (value) => projectChoiceWithMechanicalHoles(value),
+      // No initial holes to project.
+      failedSaveReactionReroll: (value) => value,
     }),
   );
 }

@@ -10,16 +10,16 @@ SRD 5.2.1 is conceptually part of Classic, but it is stored separately because t
 
 | Metric | Value |
 | --- | ---: |
-| Installed collection inventory count | 470 Units |
+| Installed collection inventory count | 471 Units |
 
 ## Coverage Metrics
 
 | Metric | Covered | Percent |
 | --- | ---: | ---: |
-| Authored Surface Unit catalog admission | 469/646 | 72.6% |
-| Authored Surface executable catalog admission | 414/558 | 74.2% |
-| Installed Unit profile classification coverage | 470/470 | 100% |
-| Supported executable Unit coverage | 257/415 | 61.9% |
+| Authored Surface Unit catalog admission | 470/647 | 72.6% |
+| Authored Surface executable catalog admission | 415/559 | 74.2% |
+| Installed Unit profile classification coverage | 471/471 | 100% |
+| Supported executable Unit coverage | 258/416 | 62% |
 | QNT profile modeling coverage | 175/180 | 97.2% |
 | QNT proof coverage | 170/180 | 94.4% |
 | Runtime mapping coverage | 175/180 | 97.2% |
@@ -27,8 +27,8 @@ SRD 5.2.1 is conceptually part of Classic, but it is stored separately because t
 | Rules-kernel profile join coverage | 224/226 | 99.1% |
 | Rules-kernel covered profile coverage | 201/226 | 88.9% |
 | Supported Unit rules-kernel chain coverage | 198/241 | 82.2% |
-| Deterministic admission/projection coverage | 245/257 | 95.3% |
-| Selected identity replay coverage | 206/219 | 94.1% |
+| Deterministic admission/projection coverage | 246/258 | 95.3% |
+| Selected identity replay coverage | 207/220 | 94.1% |
 | Classic non-SRD expression gate | 1/1 | 100% |
 
 ## Metric Semantics
@@ -62,7 +62,7 @@ Background, feat, spell, and class-feature groups are counted from installed Uni
 | Background Units | 4 | 0 | 0 | 0 | 4 | 0 | 0/0 | 0 | 0 |
 | Feat Units | 13 | 13 | 12 | 0 | 1 | 14 | 8/11 | 3 | 0 |
 | Spell Units | 229 | 229 | 100 | 53 | 76 | 211 | 149/149 | 0 | 0 |
-| Class-feature Units | 134 | 134 | 122 | 10 | 2 | 189 | 94/97 | 3 | 0 |
+| Class-feature Units | 135 | 135 | 123 | 10 | 2 | 190 | 95/98 | 3 | 0 |
 
 | Denominator | Rule |
 | --- | --- |
@@ -201,6 +201,7 @@ The Unit matrix owns authored-content breadth. `plans/rules-kernel-coverage/prof
 | `bard_bardic_inspiration` | srd-5.2.1 | `unit-feature.bardic-inspiration-grant`, `unit-feature.bardic-inspiration-failed-d20-test` |
 | `bard_bonus_proficiencies` | srd-5.2.1 | `character-creation.class-feature-proficiency-choice` |
 | `bard_font_of_inspiration` | srd-5.2.1 | `character-sheet.use-count-resource-recovery` |
+| `bard_countercharm` | srd-5.2.1 | `unit-feature.failed-save-reaction-reroll` |
 | `bard_magical_discoveries` | srd-5.2.1 | `character-creation.chosen-prepared-spell-access` |
 | `bard_cutting_words` | srd-5.2.1 | `unit-feature.reaction-roll-or-damage-reduction` |
 | `bard_expertise` | srd-5.2.1 | `character-creation.skill-expertise-choice` |
@@ -929,6 +930,7 @@ This raw inventory lists authored Surface records that are absent from the insta
 | `bard_bardic_inspiration` | `unit-feature.bardic-inspiration-grant`, `unit-feature.bardic-inspiration-failed-d20-test` | SRDINV72B | `packages/battle-runtime/src/battle-runtime.test-support.ts` |
 | `bard_bonus_proficiencies` | `character-creation.class-feature-proficiency-choice` | FEATURE-567 | `packages/character-battle-runtime/src/bard-feature-sdk.test.ts` |
 | `bard_font_of_inspiration` | `character-sheet.use-count-resource-recovery` | FEATURE-558 | `packages/character-battle-runtime/src/bard-feature-sdk.test.ts` |
+| `bard_countercharm` | `unit-feature.failed-save-reaction-reroll` | U580-COUNTERCHARM | `packages/battle-runtime/src/failed-save-reaction-reroll.test.ts` |
 | `bard_magical_discoveries` | `character-creation.chosen-prepared-spell-access` | FEATURE-571 | `packages/character-battle-runtime/src/bard-feature-sdk.test.ts` |
 | `bard_cutting_words` | `unit-feature.reaction-roll-or-damage-reduction` | QMBT65 | `packages/battle-runtime/src/unit-profile-admission-class-roll-and-resource-features.test.ts` |
 | `bard_expertise` | `character-creation.skill-expertise-choice` | L12G-AUTHOR-BARD-EXPERTISE | `packages/character-creation-runtime/src/bard-expertise.test.ts` |
@@ -1308,6 +1310,7 @@ This raw inventory lists authored Surface records that are absent from the insta
 | `barbarian_fast_movement` | `unit-feature.passive-speed-bonus` | movement-forced-movement | `packages/battle-runtime/src/movement-forced-movement-selected-identity.mbt.test.ts` |
 | `barbarian_weapon_mastery` | `character-creation.weapon-mastery-choice`, `character-creation.weapon-mastery-level-gain`, `character-sheet.weapon-mastery-class-level-reselection` | L1D2-WEAPON-MASTERY-CONTAINERS | `packages/character-creation-runtime/src/weapon-mastery-containers-selected-identity.mbt.test.ts` |
 | `bard_bardic_inspiration` | `unit-feature.bardic-inspiration-grant`, `unit-feature.bardic-inspiration-failed-d20-test` | L1D2-BARDIC-INSPIRATION-SCALING | `packages/battle-runtime/src/bardic-inspiration-selected-identity.mbt.test.ts` |
+| `bard_countercharm` | `unit-feature.failed-save-reaction-reroll` | U580-COUNTERCHARM | `packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts` |
 | `bard_cutting_words` | `unit-feature.reaction-roll-or-damage-reduction` | reaction-interruption | `packages/battle-runtime/src/rule-core-features.mbt.test.ts` |
 | `bard_expertise` | `character-creation.skill-expertise-choice` | B4-CLASS-FEATURE-IDENTITY-BATCH-1 | `packages/character-creation-runtime/src/class-feature-selected-identity.mbt.test.ts` |
 | `bard_jack_of_all_trades` | `character-sheet.ability-check-proficiency-bonus` | B4-CLASS-FEATURE-IDENTITY-BATCH-1 | `packages/character-sheet-runtime/src/class-feature-selected-identity.mbt.test.ts` |
@@ -2319,6 +2322,7 @@ These profile-subset rows have no selected-identity replay witness, but the decl
 | L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION | completed-runtime-parity | `character-sheet.scrying-session-invocation`, `table-caller.scrying-remote-sensor-perception` |
 | L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION | completed-runtime-parity | `character-sheet.awaken-session-invocation`, `table-caller.awaken-transformation` |
 | L19D-04-FIGHTER-INDOMITABLE | completed-runtime-parity | `unit-feature.failed-saving-throw-reroll` |
+| U580-COUNTERCHARM | completed-runtime-parity | `unit-feature.failed-save-reaction-reroll` |
 | L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION | completed-runtime-parity | `character-sheet.dream-session-invocation`, `table-caller.dream-communication-nightmare` |
 | L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION | completed-runtime-parity | `character-sheet.seeming-session-invocation`, `table-caller.seeming-illusion-perception` |
 | L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION | completed-runtime-parity | `character-sheet.geas-session-invocation`, `table-caller.geas-command-compliance` |
