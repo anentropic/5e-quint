@@ -30,6 +30,7 @@ import {
   masteryToppleUnitRefs,
   masteryCleaveUnitRefs,
   tacticalMasterReplacementUnitRefs,
+  testLongswordAttack,
   longswordWeaponMasterySelections,
   greataxeWeaponMasterySelections,
   longbowWeaponMasterySelections,
@@ -84,17 +85,27 @@ import {
   Hp,
   movementFeet,
   movementFill,
+  opportunityAttackProcedureSelectionForTest,
+  attackTargetDistanceSpatialFact,
+  readyDeclarationFillForTest,
   resolveBattleInterrupt,
   resolveBattleSubject,
   supportedBattleUnitRef,
   statBlockRecord,
   triggeredUseDecisionFill,
-  triggeredUseOrderFill,
+  simultaneousEffectOrderFill,
   unitLibrary,
   weaponMasteryUseDecisionHoleIdForTest,
+  withSimultaneousEffectOrder,
+  withHitOrder,
 } from "./battle-runtime.test-support.ts";
 import { WEAPON_MASTERY_PUSH_SUPPORT_PROFILE } from "./unit-feature-execution-constants.ts";
 import { battleAmmunitionStock } from "./index.ts";
+import { settleBattleRuntimeTransaction } from "./battle-runtime-transaction.ts";
+import { currentBattleCheckpointFrontierEnvelope } from "./battle-session-execution.ts";
+import { ATTACK_TARGET_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
+import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
+import type { BattleFill, BattleHole } from "./battle-state-execution.ts";
 import type {
   BattleState,
   BattleSubject,
@@ -713,12 +724,24 @@ describe("battle runtime: Weapon Mastery", () => {
       "attackRoll",
     );
     const roll = attackRollFill(rollHole, { total: 15, naturalD20: 10 });
+    const order = simultaneousEffectOrderFill(
+      requireHole(
+        resolveBattleSubject({
+          state: state,
+          subject: subject,
+          fills: [target, replacement, roll],
+        }),
+        "simultaneousEffectOrder",
+      ),
+    );
     const pushDecision = requireHole(
-      resolveBattleSubject({
-        state,
-        subject,
-        fills: [target, replacement, roll],
-      }),
+      resolveBattleSubject(
+        withHitOrder({
+          state,
+          subject,
+          fills: [target, replacement, roll, order],
+        }),
+      ),
       "triggeredUseDecision",
     );
     expect(pushDecision).toMatchObject({
@@ -732,7 +755,7 @@ describe("battle runtime: Weapon Mastery", () => {
       resolveBattleSubject({
         state,
         subject,
-        fills: [target, replacement, roll, usePush],
+        fills: [target, replacement, roll, order, usePush],
       }),
       "rolledDice",
     );
@@ -744,6 +767,7 @@ describe("battle runtime: Weapon Mastery", () => {
           target,
           replacement,
           roll,
+          order,
           usePush,
           damageRollFill(damageHole, 1),
         ],
@@ -757,6 +781,7 @@ describe("battle runtime: Weapon Mastery", () => {
           target,
           replacement,
           roll,
+          order,
           triggeredUseDecisionFill(pushDecision, "decline"),
           damageRollFill(damageHole, 1),
         ],
@@ -837,16 +862,22 @@ describe("battle runtime: Weapon Mastery", () => {
         subject,
         fills: [target, replacement, roll],
       }),
-      "triggeredUseOrder",
+      "simultaneousEffectOrder",
     );
     const athleteFirst = [
       target,
       replacement,
       roll,
-      triggeredUseOrderFill(order, ["Remarkable Athlete", "Use Push"]),
+      simultaneousEffectOrderFill(order, [
+        "Remarkable Athlete",
+        "Use Push",
+        "The attack's damage",
+      ]),
     ];
     const athleteDecision = requireHole(
-      resolveBattleSubject({ state, subject, fills: athleteFirst }),
+      resolveBattleSubject(
+        withHitOrder({ state, subject, fills: athleteFirst }),
+      ),
       "triggeredUseDecision",
     );
     const throughAthleteDecision = [
@@ -865,7 +896,9 @@ describe("battle runtime: Weapon Mastery", () => {
       }),
     ];
     const pushDecision = requireHole(
-      resolveBattleSubject({ state, subject, fills: throughMove }),
+      resolveBattleSubject(
+        withHitOrder({ state, subject, fills: throughMove }),
+      ),
       "triggeredUseDecision",
     );
     expect(pushDecision).toMatchObject({ label: "Use Push" });
@@ -1191,13 +1224,21 @@ describe("battle runtime: Weapon Mastery", () => {
     const subject = fighterAttackSubject(state, "Quarterstaff");
     const targetHole = attackInitialTargetHole(state, subject);
     const rollHole = attackRollHoleAfterTarget(state, targetHole, subject);
-    const hitFills = [
+    const hitRolledFills = [
       targetFill(targetHole, goblinId),
       attackRollFill(rollHole, { total: 15, naturalD20: 10 }),
     ];
+    const hitFills = withSimultaneousEffectOrder(
+      resolveBattleSubject({
+        state: state,
+        subject: subject,
+        fills: hitRolledFills,
+      }),
+      hitRolledFills,
+    );
 
     const decision = requireHole(
-      resolveBattleSubject({ state, subject, fills: hitFills }),
+      resolveBattleSubject(withHitOrder({ state, subject, fills: hitFills })),
       "triggeredUseDecision",
     );
     expect(decision).toMatchObject({
@@ -1240,12 +1281,20 @@ describe("battle runtime: Weapon Mastery", () => {
     const subject = fighterAttackSubject(state, "Quarterstaff");
     const targetHole = attackInitialTargetHole(state, subject);
     const rollHole = attackRollHoleAfterTarget(state, targetHole, subject);
-    const hitFills = [
+    const hitRolledFills = [
       targetFill(targetHole, goblinId),
       attackRollFill(rollHole, { total: 15, naturalD20: 10 }),
     ];
+    const hitFills = withSimultaneousEffectOrder(
+      resolveBattleSubject({
+        state: state,
+        subject: subject,
+        fills: hitRolledFills,
+      }),
+      hitRolledFills,
+    );
     const decision = requireHole(
-      resolveBattleSubject({ state, subject, fills: hitFills }),
+      resolveBattleSubject(withHitOrder({ state, subject, fills: hitFills })),
       "triggeredUseDecision",
     );
     const useTopple = triggeredUseDecisionFill(decision, "use");
@@ -1365,8 +1414,14 @@ describe("battle runtime: Weapon Mastery", () => {
     const target = targetFill(targetHole, goblinId);
     const hit = attackRollFill(rollHole, { total: 15, naturalD20: 10 });
     const miss = attackRollFill(rollHole, { total: 5, naturalD20: 4 });
+    const order = simultaneousEffectOrderFill(
+      requireHole(
+        resolveBattleSubject({ state, subject, fills: [target, hit] }),
+        "simultaneousEffectOrder",
+      ),
+    );
     const decision = requireHole(
-      resolveBattleSubject({ state, subject, fills: [target, hit] }),
+      resolveBattleSubject({ state, subject, fills: [target, hit, order] }),
       "triggeredUseDecision",
     );
     if (decision.kind !== "triggeredUseDecision") {
@@ -1374,7 +1429,11 @@ describe("battle runtime: Weapon Mastery", () => {
     }
     const useTopple = triggeredUseDecisionFill(decision, "use");
     const saveHole = requireHole(
-      resolveBattleSubject({ state, subject, fills: [target, hit, useTopple] }),
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [target, hit, order, useTopple],
+      }),
       "savingThrowOutcome",
     );
     const failedSave = savingThrowOutcomeFill(saveHole, [
@@ -1384,13 +1443,14 @@ describe("battle runtime: Weapon Mastery", () => {
       resolveBattleSubject({
         state,
         subject,
-        fills: [target, hit, useTopple, failedSave],
+        fills: [target, hit, order, useTopple, failedSave],
       }),
       "rolledDice",
     );
     const hitFills = [
       target,
       hit,
+      order,
       useTopple,
       failedSave,
       damageRollFill(damageHole, 1),
@@ -1498,12 +1558,22 @@ describe("battle runtime: Weapon Mastery", () => {
       targetHole,
       subject,
     );
-    const hitFills = [
+    const hitRolledFills = [
       targetFill(targetHole, goblinId),
       attackRollFill(rollHole, { total: 15, naturalD20: 10 }),
     ];
+    const hitFills = withSimultaneousEffectOrder(
+      resolveBattleSubject({
+        state: eligibleState,
+        subject: subject,
+        fills: hitRolledFills,
+      }),
+      hitRolledFills,
+    );
     const decision = requireHole(
-      resolveBattleSubject({ state: eligibleState, subject, fills: hitFills }),
+      resolveBattleSubject(
+        withHitOrder({ state: eligibleState, subject, fills: hitFills }),
+      ),
       "triggeredUseDecision",
     );
     const useTopple = triggeredUseDecisionFill(decision, "use");
@@ -1548,7 +1618,7 @@ describe("battle runtime: Weapon Mastery", () => {
           attack: testQuarterstaffAttack(),
         }),
         subject,
-        attack: hitFills,
+        attack: hitRolledFills,
       },
       {
         state: fighterVsGoblinBattle({
@@ -1556,7 +1626,7 @@ describe("battle runtime: Weapon Mastery", () => {
           attack: testQuarterstaffAttack(),
         }),
         subject,
-        attack: hitFills,
+        attack: hitRolledFills,
       },
       {
         state: nonToppleWeaponState,
@@ -2032,11 +2102,13 @@ describe("battle runtime: Weapon Mastery", () => {
       rollMode: "disadvantage",
     });
     const remarkableAthleteDecision = requireHole(
-      resolveBattleSubject({
-        state: fighterTurn,
-        subject,
-        fills: [...throughSecondTarget, criticalCleaveRoll],
-      }),
+      resolveBattleSubject(
+        withHitOrder({
+          state: fighterTurn,
+          subject,
+          fills: [...throughSecondTarget, criticalCleaveRoll],
+        }),
+      ),
       "triggeredUseDecision",
     );
     expect(remarkableAthleteDecision).toMatchObject({
@@ -2862,6 +2934,631 @@ describe("battle runtime: Weapon Mastery", () => {
         kind: "holes",
         holes: [{ kind: "unitFeatureDecision" }],
       },
+    });
+  });
+
+  describe("a Reaction to the attack's damage", () => {
+    type Operation = Parameters<
+      typeof settleBattleRuntimeTransaction
+    >[0]["operation"];
+
+    /**
+     * Drives one session through the runtime transactions, the way a table
+     * answers each frontier, from a turn where the Wizard has Readied a spell
+     * for after damage and the Fighter attacks.
+     */
+    function readiedWizardTable(
+      name: string,
+      fighter: Omit<Parameters<typeof characterSeed>[0], "initiative">,
+      attackName: string,
+      options: {
+        readonly concentratingGoblin?: boolean;
+        readonly reactionAttack?: "opportunityAttack" | "releaseReadiedAttack";
+      } = {},
+    ) {
+      let session = startBattleSessionRight({
+        battleId: battleId(name),
+        combatants: [
+          characterSeed({
+            combatantId: wizardId,
+            displayName: "Wizard",
+            initiative: 30,
+            attack: null,
+            spellcasting: wizardSpellcasting(),
+          }),
+          characterSeed({ initiative: 20, ...fighter }),
+          statBlockCreatureInit({ combatantId: goblinId, initiative: 10 }),
+        ],
+      });
+      const goblin = session.state.combatants.get(goblinId);
+      if (options.concentratingGoblin === true) {
+        if (goblin === undefined || goblin.positiveHpUnconscious !== null)
+          throw new Error("Expected the conscious Goblin.");
+        session = battleRuntimeSessionWithState(session, {
+          ...session.state,
+          combatants: new Map(session.state.combatants).set(goblinId, {
+            ...goblin,
+            concentration: {
+              sourceProcedureRef: battleProcedureExecutionRefForTest(
+                "synthetic-goblin-concentration",
+              ),
+              effectKind: "spellEffect",
+            },
+          }),
+        });
+      }
+      let transaction: Parameters<
+        typeof settleBattleRuntimeTransaction
+      >[0]["transaction"] = null;
+      const settle = (operation: Operation) => {
+        const result = settleBattleRuntimeTransaction({
+          session,
+          transaction,
+          operation,
+        });
+        if (result.tag === "needsHoles") {
+          session = result.resolution.session;
+          transaction = result.transaction;
+        } else if (result.tag === "settled") {
+          session = result.session;
+          transaction = null;
+        } else {
+          throw new Error(
+            `Unexpected transaction result: ${
+              "message" in result.resolution
+                ? result.resolution.message
+                : result.tag
+            }`,
+          );
+        }
+        return result;
+      };
+      settle({
+        kind: "ordinarySubject",
+        subject: {
+          tag: "actionSpell",
+          actorId: wizardId,
+          procedureRef: requireMechanicalCharacterProcedureRef(
+            session.state,
+            wizardId,
+            "spellAttackDamage",
+          ),
+          mode: { tag: "ready", trigger: "afterDamage" },
+        },
+        fills: [],
+      });
+      settle({
+        kind: "ordinarySubject",
+        subject: {
+          tag: "runtimeCommand",
+          actorId: wizardId,
+          command: "endTurn",
+        },
+        fills: [],
+      });
+      const attack = fighterAttackSubject(session.state, attackName);
+      // With `reactionAttack`, the Fighter attacks with the same weapon on the
+      // Goblin's turn: as an Opportunity Attack when the Goblin moves away, or
+      // by releasing a Readied attack when the Goblin reports its trigger.
+      const reactionAttack = options.reactionAttack;
+      const opportunity =
+        reactionAttack !== undefined
+          ? (() => {
+              const selection =
+                attackExecutionSelectionForSubjectForTest(attack);
+              if (reactionAttack === "releaseReadiedAttack") {
+                const ready = {
+                  tag: "action",
+                  actorId: fighterId,
+                  action: "ready",
+                } as const;
+                const declaration = pendingHole(
+                  settle({
+                    kind: "ordinarySubject",
+                    subject: ready,
+                    fills: [],
+                  }),
+                  "readyDeclaration",
+                );
+                const response = declaration.responseChoices.find(
+                  (choice) =>
+                    choice.kind === "attack" &&
+                    choice.selection.procedureRef === selection.procedureRef,
+                );
+                if (response === undefined) {
+                  throw new Error("Expected the Quarterstaff Ready response.");
+                }
+                settle({
+                  kind: "ordinarySubject",
+                  subject: ready,
+                  fills: [
+                    readyDeclarationFillForTest(
+                      declaration,
+                      "the goblin comes within reach",
+                      response,
+                    ),
+                  ],
+                });
+              }
+              settle({
+                kind: "ordinarySubject",
+                subject: {
+                  tag: "runtimeCommand",
+                  actorId: fighterId,
+                  command: "endTurn",
+                },
+                fills: [],
+              });
+              if (reactionAttack === "releaseReadiedAttack") {
+                settle({
+                  kind: "ordinarySubject",
+                  subject: {
+                    tag: "runtimeCommand",
+                    actorId: goblinId,
+                    command: "reportReadyTrigger",
+                    readiedActorId: fighterId,
+                  },
+                  fills: [],
+                });
+              } else {
+                const move = {
+                  tag: "runtimeCommand",
+                  actorId: goblinId,
+                  command: "move",
+                } as const;
+                const movement = pendingHole(
+                  settle({ kind: "ordinarySubject", subject: move, fills: [] }),
+                  "movement",
+                );
+                settle({
+                  kind: "ordinarySubject",
+                  subject: move,
+                  fills: [
+                    movementFill(movement, {
+                      distanceFeet: 5,
+                      provokedOpportunityAttacks: [
+                        {
+                          reactorId: fighterId,
+                          distanceFeet: movementFeet(5),
+                          ...selection,
+                        },
+                      ],
+                    }),
+                  ],
+                });
+              }
+              const pending = battleFrontierInterruptDecisionForState(
+                session.state,
+              );
+              const choice = pending?.choices.find(
+                (candidate) =>
+                  candidate.kind === "nestedProcedure" &&
+                  candidate.subject.command === reactionAttack,
+              );
+              if (pending == null || choice?.kind !== "nestedProcedure") {
+                throw new Error(`Expected the ${reactionAttack} choice.`);
+              }
+              const distance: BattleFill = {
+                kind: "targetSpatialFacts",
+                holeId: ATTACK_TARGET_HOLE_ID,
+                spatialFacts: [
+                  attackTargetDistanceSpatialFact(
+                    fighterId,
+                    goblinId,
+                    selection,
+                    movementFeet(5),
+                  ),
+                ],
+              };
+              const started = settle({
+                kind: "interruptDecision",
+                fill: interruptDecisionFill(pending.decisionHole, {
+                  kind: "resolve",
+                  responderId: fighterId,
+                  choice:
+                    reactionAttack === "releaseReadiedAttack"
+                      ? {
+                          kind: "releaseReadiedAttack" as const,
+                          targetId: goblinId,
+                          procedureRef: selection.procedureRef,
+                          fills: [distance],
+                        }
+                      : opportunityAttackProcedureSelectionForTest(choice, [
+                          distance,
+                        ]),
+                }),
+              });
+              // The attack goes on as the subject the transaction now owns.
+              const frontier =
+                started.tag === "needsHoles"
+                  ? started.resolution.envelope.frontier
+                  : null;
+              if (frontier?.kind !== "holes") {
+                throw new Error("Expected the Reaction attack's roll.");
+              }
+              return { subject: frontier.replaySubject, started };
+            })()
+          : null;
+      const answered: BattleSubject = opportunity?.subject ?? attack;
+      const answer = (...fills: readonly BattleFill[]) =>
+        settle({ kind: "ordinarySubject", subject: answered, fills });
+      const decline = (result: ReturnType<typeof settle>) => {
+        const frontier = pendingFrontier(result);
+        if (frontier.kind !== "interruptDecision") {
+          throw new Error("Expected the after-damage reaction.");
+        }
+        expect(frontier.trigger).toBe("afterDamage");
+        return settle({
+          kind: "interruptDecision",
+          fill: interruptDecisionFill(frontier.decisionHole, {
+            kind: "decline",
+            responderId: wizardId,
+          }),
+        });
+      };
+      return {
+        subject: attack,
+        answer,
+        decline,
+        state: () => session.state,
+        session: () => session,
+        reactionAttackStarted: opportunity?.started ?? null,
+      };
+    }
+
+    function pendingFrontier(
+      result: ReturnType<typeof settleBattleRuntimeTransaction>,
+    ) {
+      if (result.tag !== "needsHoles") {
+        throw new Error(`Expected a pending transaction, got ${result.tag}.`);
+      }
+      return result.resolution.envelope.frontier;
+    }
+
+    function pendingHole<Kind extends BattleHole["kind"]>(
+      result: ReturnType<typeof settleBattleRuntimeTransaction>,
+      kind: Kind,
+    ): Extract<BattleHole, { readonly kind: Kind }> {
+      const frontier = pendingFrontier(result);
+      if (frontier.kind !== "holes") {
+        throw new Error(`Expected holes, got ${frontier.kind}.`);
+      }
+      return findHole(frontier.holes, kind);
+    }
+
+    function goblinIsProne(state: BattleState): boolean {
+      const goblin = state.combatants.get(goblinId);
+      if (goblin === undefined) throw new Error("Expected the Goblin.");
+      return hasCondition(combatantConditions(goblin), "prone");
+    }
+
+    const topple = {
+      characterUnitRefs: masteryToppleUnitRefs(),
+      weaponMasteries: quarterstaffWeaponMasterySelections(),
+      attack: testQuarterstaffAttack(),
+    };
+
+    test("comes before a Topple use the hit's order put after the damage", () => {
+      const table = readiedWizardTable(
+        "battle-topple-after-damage-reaction",
+        topple,
+        "Quarterstaff",
+      );
+      const rollHole = pendingHole(
+        table.answer(
+          targetFill(
+            attackInitialTargetHole(table.state(), table.subject),
+            goblinId,
+          ),
+        ),
+        "attackRoll",
+      );
+      const orderHole = pendingHole(
+        table.answer(attackRollFill(rollHole, { total: 15, naturalD20: 10 })),
+        "simultaneousEffectOrder",
+      );
+      expect(orderHole.effects.map((effect) => effect.kind)).toEqual([
+        "triggeredUse",
+        "attackDamage",
+      ]);
+      const damageHole = pendingHole(
+        table.answer(
+          simultaneousEffectOrderFill(
+            orderHole,
+            orderHole.effects.map((effect) => effect.label).reverse(),
+          ),
+        ),
+        "rolledDice",
+      );
+      const damaged = table.answer(damageRollFill(damageHole, 1));
+
+      // The damage is dealt and the Wizard's Reaction to it comes next, before
+      // the Fighter decides on Topple.
+      expect(pendingFrontier(damaged)).toMatchObject({
+        kind: "interruptDecision",
+        trigger: "afterDamage",
+      });
+      expect(table.state().combatants.get(goblinId)?.hp).toBe(Hp(6));
+      expect(goblinIsProne(table.state())).toBe(false);
+
+      const decision = pendingHole(
+        table.decline(damaged),
+        "triggeredUseDecision",
+      );
+      expect(decision).toMatchObject({
+        label: "Use Topple",
+        actorId: fighterId,
+      });
+      // The session's own frontier asks the same question.
+      expect(
+        currentBattleCheckpointFrontierEnvelope(table.session()).frontier,
+      ).toMatchObject({
+        kind: "holes",
+        holes: [expect.objectContaining({ holeId: decision.holeId })],
+      });
+      const saveHole = pendingHole(
+        table.answer(triggeredUseDecisionFill(decision, "use")),
+        "savingThrowOutcome",
+      );
+      expect(
+        table.answer(
+          savingThrowOutcomeFill(saveHole, [
+            {
+              targetId: goblinId,
+              succeeded: false,
+              withoutRoll: true as const,
+            },
+          ]),
+        ).tag,
+      ).toBe("settled");
+      expect(table.state().combatants.get(goblinId)?.hp).toBe(Hp(6));
+      expect(goblinIsProne(table.state())).toBe(true);
+    });
+
+    test("comes after the target's Concentration save, and a Topple use ordered after the damage is still decided", () => {
+      const table = readiedWizardTable(
+        "battle-topple-after-concentration-save",
+        topple,
+        "Quarterstaff",
+        { concentratingGoblin: true },
+      );
+      const rollHole = pendingHole(
+        table.answer(
+          targetFill(
+            attackInitialTargetHole(table.state(), table.subject),
+            goblinId,
+          ),
+        ),
+        "attackRoll",
+      );
+      const orderHole = pendingHole(
+        table.answer(attackRollFill(rollHole, { total: 15, naturalD20: 10 })),
+        "simultaneousEffectOrder",
+      );
+      const damageHole = pendingHole(
+        table.answer(
+          simultaneousEffectOrderFill(
+            orderHole,
+            orderHole.effects.map((effect) => effect.label).reverse(),
+          ),
+        ),
+        "rolledDice",
+      );
+      // The damage pauses the attack for the Goblin's Concentration save.
+      const concentration = pendingHole(
+        table.answer(damageRollFill(damageHole, 1)),
+        "concentrationSavingThrow",
+      );
+      const damaged = table.answer(
+        concentrationSavingThrowFill(concentration, true),
+      );
+      const decision = pendingHole(
+        table.decline(damaged),
+        "triggeredUseDecision",
+      );
+      expect(decision).toMatchObject({ label: "Use Topple" });
+      const saveHole = pendingHole(
+        table.answer(triggeredUseDecisionFill(decision, "use")),
+        "savingThrowOutcome",
+      );
+      expect(
+        table.answer(
+          savingThrowOutcomeFill(saveHole, [
+            {
+              targetId: goblinId,
+              succeeded: false,
+              withoutRoll: true as const,
+            },
+          ]),
+        ).tag,
+      ).toBe("settled");
+      expect(goblinIsProne(table.state())).toBe(true);
+    });
+
+    test.each([
+      { reactionAttack: "opportunityAttack", concentratingGoblin: false },
+      { reactionAttack: "opportunityAttack", concentratingGoblin: true },
+      { reactionAttack: "releaseReadiedAttack", concentratingGoblin: false },
+    ] as const)(
+      "comes before a Topple use a Reaction attack's order put after the damage ($reactionAttack, concentrating Goblin: $concentratingGoblin)",
+      ({ reactionAttack, concentratingGoblin }) => {
+        const table = readiedWizardTable(
+          `battle-${reactionAttack}-topple-after-damage-${String(concentratingGoblin)}`,
+          topple,
+          "Quarterstaff",
+          { concentratingGoblin, reactionAttack },
+        );
+        const started = table.reactionAttackStarted;
+        if (started === null) throw new Error("Expected the Reaction attack.");
+        const orderHole = pendingHole(
+          table.answer(
+            attackRollFill(pendingHole(started, "attackRoll"), {
+              total: 15,
+              naturalD20: 10,
+            }),
+          ),
+          "simultaneousEffectOrder",
+        );
+        // It is the Goblin's turn, so the Goblin orders the Fighter's Topple
+        // and the attack's damage.
+        expect(orderHole.actorId).toBe(goblinId);
+        const damageHole = pendingHole(
+          table.answer(
+            simultaneousEffectOrderFill(
+              orderHole,
+              orderHole.effects.map((effect) => effect.label).reverse(),
+            ),
+          ),
+          "rolledDice",
+        );
+        const dealt = table.answer(damageRollFill(damageHole, 1));
+        const damaged = concentratingGoblin
+          ? table.answer(
+              concentrationSavingThrowFill(
+                pendingHole(dealt, "concentrationSavingThrow"),
+                true,
+              ),
+            )
+          : dealt;
+        expect(pendingFrontier(damaged)).toMatchObject({
+          kind: "interruptDecision",
+          trigger: "afterDamage",
+        });
+        expect(goblinIsProne(table.state())).toBe(false);
+
+        const decision = pendingHole(
+          table.decline(damaged),
+          "triggeredUseDecision",
+        );
+        expect(decision).toMatchObject({
+          label: "Use Topple",
+          actorId: fighterId,
+        });
+        const saveHole = pendingHole(
+          table.answer(triggeredUseDecisionFill(decision, "use")),
+          "savingThrowOutcome",
+        );
+        // The Goblin keeps its feet, so its move goes on as it was given.
+        expect(
+          table.answer(
+            savingThrowOutcomeFill(saveHole, [
+              {
+                targetId: goblinId,
+                succeeded: true,
+                withoutRoll: true as const,
+              },
+            ]),
+          ).tag,
+        ).toBe("settled");
+        expect(goblinIsProne(table.state())).toBe(false);
+      },
+    );
+
+    test("comes after a Topple use the hit's order put before the damage", () => {
+      const table = readiedWizardTable(
+        "battle-topple-before-damage-reaction",
+        topple,
+        "Quarterstaff",
+      );
+      const rollHole = pendingHole(
+        table.answer(
+          targetFill(
+            attackInitialTargetHole(table.state(), table.subject),
+            goblinId,
+          ),
+        ),
+        "attackRoll",
+      );
+      const orderHole = pendingHole(
+        table.answer(attackRollFill(rollHole, { total: 15, naturalD20: 10 })),
+        "simultaneousEffectOrder",
+      );
+      const decision = pendingHole(
+        table.answer(simultaneousEffectOrderFill(orderHole)),
+        "triggeredUseDecision",
+      );
+      const damageHole = pendingHole(
+        table.answer(triggeredUseDecisionFill(decision, "decline")),
+        "rolledDice",
+      );
+      const declined = table.decline(
+        table.answer(damageRollFill(damageHole, 1)),
+      );
+      expect(declined.tag).toBe("settled");
+      expect(table.state().combatants.get(goblinId)?.hp).toBe(Hp(6));
+    });
+
+    test("lets the table answer the Cleave decision after it", () => {
+      const table = readiedWizardTable(
+        "battle-cleave-after-damage-reaction",
+        {
+          characterUnitRefs: masteryCleaveUnitRefs(),
+          weaponMasteries: greataxeWeaponMasterySelections(),
+          attack: testGreataxeAttack(),
+        },
+        "Greataxe",
+      );
+      const rollHole = pendingHole(
+        table.answer(
+          attackTargetFill(
+            attackInitialTargetHole(table.state(), table.subject),
+            fighterId,
+            goblinId,
+            attackExecutionSelectionForSubjectForTest(table.subject),
+          ),
+        ),
+        "attackRoll",
+      );
+      const damageHole = pendingHole(
+        table.answer(attackRollFill(rollHole, { total: 15, naturalD20: 10 })),
+        "rolledDice",
+      );
+      const afterDecline = table.decline(
+        table.answer(damageRollFill(damageHole, 1)),
+      );
+      const decision = pendingHole(afterDecline, "unitFeatureDecision");
+      expect(
+        table.answer(unitFeatureDecisionFill(decision, "decline")).tag,
+      ).toBe("settled");
+      expect(table.state().combatants.get(goblinId)?.hp).toBe(Hp(6));
+    });
+
+    test("comes before the Slow decision", () => {
+      const table = readiedWizardTable(
+        "battle-slow-after-damage-reaction",
+        {
+          characterUnitRefs: tacticalMasterReplacementUnitRefs(),
+          weaponMasteries: longswordWeaponMasterySelections(),
+          attack: testLongswordAttack(),
+        },
+        "Longsword",
+      );
+      const replacementHole = pendingHole(
+        table.answer(
+          attackTargetFill(
+            attackInitialTargetHole(table.state(), table.subject),
+            fighterId,
+            goblinId,
+            attackExecutionSelectionForSubjectForTest(table.subject),
+          ),
+        ),
+        "unitFeatureDecision",
+      );
+      const rollHole = pendingHole(
+        table.answer(unitFeatureDecisionFill(replacementHole, "slow")),
+        "attackRoll",
+      );
+      const damageHole = pendingHole(
+        table.answer(attackRollFill(rollHole, { total: 15, naturalD20: 10 })),
+        "rolledDice",
+      );
+      const afterDecline = table.decline(
+        table.answer(damageRollFill(damageHole, 1)),
+      );
+      expect(pendingHole(afterDecline, "triggeredUseDecision")).toMatchObject({
+        label: "Use Slow",
+        actorId: fighterId,
+      });
     });
   });
 
