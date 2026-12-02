@@ -3722,7 +3722,7 @@ function resolveSpellActInternal(
     {
       trigger: "afterDamage",
       ...primaryEvent,
-      continuation: { kind: "resolved", subject: input.subject },
+      continuation: { kind: "resolved", subject: spellResumeSubject(input) },
     },
     input.handledInterruptTrigger,
   );
