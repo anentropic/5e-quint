@@ -6,7 +6,7 @@ import {
   type HeroicInspiration,
 } from "@dnd/shared/game-facts";
 import { DieRollResult } from "@dnd/shared/types";
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -14,6 +14,7 @@ import {
   BattleHoleSchema,
 } from "./battle-reducer/battle-codecs.ts";
 import { HEROIC_INSPIRATION_REROLL_UNAVAILABLE_MESSAGE } from "./battle-reducer/heroic-inspiration-reroll.ts";
+import { battleMechanicalFrontier } from "./battle-mechanical-frontier.ts";
 import {
   ROLLED_DICE_HEROIC_INSPIRATION_CANDIDATE_MESSAGE,
   ROLLED_DICE_HEROIC_INSPIRATION_EMPOWERED_SPELL_MESSAGE,
@@ -368,6 +369,42 @@ describe("Heroic Inspiration reroll on weapon attack damage (A74)", () => {
         Schema.encodeSync(BattleHoleSchema)(asked),
       ),
     ).toEqual(asked);
+  });
+
+  test("the mechanical frontier keeps the asked option without its label", () => {
+    const state = fighterBattle(HEROIC_INSPIRATION_AVAILABLE);
+    const hit = longswordHit(state);
+    const asked = requireNeedsHoles(
+      resolveBattleSubject({
+        state,
+        subject: hit.subject,
+        fills: [...hit.fills, damageRollFillWithGroups(hit.damage, [[2]])],
+      }),
+    );
+    const frontier = battleMechanicalFrontier({
+      result: asked.frontier,
+      acceptedFills: [],
+    });
+    if (
+      Result.isFailure(frontier) ||
+      frontier.success.kind !== "ordinaryHoles"
+    ) {
+      throw new Error("Expected an ordinary mechanical frontier.");
+    }
+    const hole = frontier.success.holes.find(
+      (candidate) => candidate.kind === "rolledDice",
+    );
+
+    expect(hole).toMatchObject({
+      heroicInspirationRerolls: [
+        { effectKind: HEROIC_INSPIRATION_REROLL_EFFECT_KIND },
+      ],
+    });
+    expect(
+      hole !== undefined && "heroicInspirationRerolls" in hole
+        ? hole.heroicInspirationRerolls?.[0]
+        : undefined,
+    ).not.toHaveProperty("label");
   });
 });
 
