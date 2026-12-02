@@ -1,4 +1,7 @@
-import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
+import {
+  battleResolutionHolesForTest,
+  startingGripForWeaponAttack,
+} from "./battle-runtime.test-support.ts";
 import {
   unitId as parseSharedUnitId,
   type UnitId,
@@ -2430,14 +2433,6 @@ function featureActor(input: {
       supportProfiles: [],
     });
   }
-  const grip =
-    attack === null
-      ? undefined
-      : attack.weapon.properties.some(
-            (property) => property.kind === "two_handed",
-          )
-        ? ("two_handed" as const)
-        : ("one_handed" as const);
   const ammunitionRequirement =
     attack === null
       ? undefined
@@ -2465,7 +2460,8 @@ function featureActor(input: {
         ...loadoutHandUses({
           holdsShield: false,
           holdsOffHandWeapon: false,
-          mainWeaponGrip: grip,
+          mainWeaponGrip:
+            attack === null ? undefined : startingGripForWeaponAttack(attack),
         }),
       },
       size: "medium",
@@ -2474,13 +2470,13 @@ function featureActor(input: {
       maxHp: Hp(12),
       tempHp: Hp(0),
       selectedLoadout:
-        attack === null || grip === undefined
+        attack === null
           ? {}
           : {
               weapon: {
                 itemId: battleObjectId("main:feature-weapon"),
                 unitId: attack.weapon.weaponUnitId,
-                grip,
+                grip: startingGripForWeaponAttack(attack),
               },
             },
       attack,

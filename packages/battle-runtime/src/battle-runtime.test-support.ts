@@ -108,6 +108,7 @@ import {
   type Condition,
   type MovementFeet,
   type ReadonlyNonEmptyArray,
+  type WeaponGrip,
 } from "@dnd/shared/types";
 import {
   statBlockId,
@@ -4130,7 +4131,27 @@ export function rolledDiceGroup(
   };
 }
 
-function admitSelectedWeaponMasteryForCharacterSeed(
+/**
+ * The grip a character starts with its weapon in: both hands for a
+ * Two-Handed weapon, otherwise one.
+ */
+export function startingGripForWeaponAttack(attack: {
+  readonly weapon: {
+    readonly properties: readonly { readonly kind: string }[];
+  };
+}): WeaponGrip {
+  return attack.weapon.properties.some(
+    (property) => property.kind === "two_handed",
+  )
+    ? "two_handed"
+    : "one_handed";
+}
+
+/**
+ * The attack with its weapon's own mastery property when the character
+ * selected that weapon's mastery, as Battle init requires.
+ */
+export function admitSelectedWeaponMasteryForTest(
   attack: CharacterBattleCreatureInitWeaponAttack,
   weaponMasteries: Extract<
     CharacterBattleCombatantInit["creatureInit"],
@@ -4280,11 +4301,10 @@ export function characterSeed(input: {
               input.attack === undefined
                 ? parseUnitId("weapon_longsword")
                 : input.attack.weapon.weaponUnitId,
-            grip: input.attack?.weapon.properties.some(
-              (property) => property.kind === "two_handed",
-            )
-              ? ("two_handed" as const)
-              : ("one_handed" as const),
+            grip:
+              input.attack === undefined
+                ? ("one_handed" as const)
+                : startingGripForWeaponAttack(input.attack),
           },
         });
   const attack =
@@ -4299,7 +4319,7 @@ export function characterSeed(input: {
   const admittedAttack =
     attack === null
       ? null
-      : admitSelectedWeaponMasteryForCharacterSeed(attack, weaponMasteries);
+      : admitSelectedWeaponMasteryForTest(attack, weaponMasteries);
   const initAttack =
     admittedAttack === null
       ? null
@@ -4307,10 +4327,7 @@ export function characterSeed(input: {
   const admittedOffHandAttack =
     input.offHandAttack === undefined
       ? undefined
-      : admitSelectedWeaponMasteryForCharacterSeed(
-          input.offHandAttack,
-          weaponMasteries,
-        );
+      : admitSelectedWeaponMasteryForTest(input.offHandAttack, weaponMasteries);
   const classLevels = input.classLevels ?? [
     {
       className:
@@ -4456,7 +4473,7 @@ export function characterSeed(input: {
               ({ itemId, attack: ownedAttack }) => ({
                 itemId,
                 attack: characterBattleCreatureInitWeaponAttack(
-                  admitSelectedWeaponMasteryForCharacterSeed(
+                  admitSelectedWeaponMasteryForTest(
                     ownedAttack,
                     weaponMasteries,
                   ),

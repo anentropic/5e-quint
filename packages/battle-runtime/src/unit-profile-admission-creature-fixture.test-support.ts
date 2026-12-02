@@ -51,10 +51,10 @@ import { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics
 import {
   admitCharacterWeaponAttackExecutionWeapon,
   admitCharacterWeaponAttackExecutionWeaponWithSyntheticMastery,
-  admitResolvedCharacterWeaponAttackExecutionWeapon,
+  admitSelectedWeaponMasteryForTest,
+  startingGripForWeaponAttack,
   testD20TestRoll,
 } from "./battle-runtime.test-support.ts";
-import { resolveWeaponMasteryReference } from "@dnd/surface/surface/unit-catalog";
 import { battleObjectId } from "./identity.ts";
 import { attackActionOptionForSubject } from "./battle-reducer/attack-damage-apply.ts";
 import {
@@ -168,7 +168,16 @@ export function characterCreature(input: {
     { readonly kind: "character" }
   >["heroicInspiration"];
 }): BattleCreatureInit {
-  const attack = input.attack ?? null;
+  // The attack carries its weapon's mastery when the character selected it.
+  const weaponMasteries = input.weaponMasteries ?? [];
+  const attack =
+    input.attack === undefined || input.attack === null
+      ? null
+      : admitSelectedWeaponMasteryForTest(input.attack, weaponMasteries);
+  const offHandAttack =
+    input.offHandAttack === undefined
+      ? undefined
+      : admitSelectedWeaponMasteryForTest(input.offHandAttack, weaponMasteries);
   const selectedLoadout =
     input.selectedLoadout ??
     (attack === null
@@ -177,14 +186,10 @@ export function characterCreature(input: {
           weapon: {
             itemId: battleObjectId(`main:${attack.weapon.weaponUnitId}`),
             unitId: attack.weapon.weaponUnitId,
-            grip: attack.weapon.properties.some(
-              (property) => property.kind === "two_handed",
-            )
-              ? ("two_handed" as const)
-              : ("one_handed" as const),
+            grip: startingGripForWeaponAttack(attack),
           },
         });
-  const weaponPresentationUnitRefs = [attack, input.offHandAttack].flatMap(
+  const weaponPresentationUnitRefs = [attack, offHandAttack].flatMap(
     (candidate) => {
       if (candidate === null || candidate === undefined) return [];
       const unit = [...unitLibrary.listUnits(), ...testUnitRecords].find(
@@ -202,7 +207,7 @@ export function characterCreature(input: {
     ).values(),
   ];
   const ammunitionKinds = new Set(
-    [attack, input.offHandAttack].flatMap((candidate) => {
+    [attack, offHandAttack].flatMap((candidate) => {
       if (candidate === null || candidate === undefined) return [];
       const ammunition = candidate.weapon.properties.find(
         (property) => property.kind === "ammunition",
@@ -227,7 +232,7 @@ export function characterCreature(input: {
       classLevels: input.classLevels ?? [{ className: "wizard", level: 1 }],
       knownLanguages: ["Common"],
       d20Statistics: input.d20Statistics ?? testCharacterD20Statistics(),
-      weaponMasteries: input.weaponMasteries ?? [],
+      weaponMasteries,
       ...(input.weaponProficiencies === undefined
         ? {}
         : { weaponProficiencies: input.weaponProficiencies }),
@@ -249,9 +254,7 @@ export function characterCreature(input: {
       tempHp: Hp(input.tempHp ?? 0),
       selectedLoadout,
       attack,
-      ...(input.offHandAttack === undefined
-        ? {}
-        : { offHandAttack: input.offHandAttack }),
+      ...(offHandAttack === undefined ? {} : { offHandAttack }),
       ...(input.unitFeatures === undefined
         ? {}
         : { unitFeatures: input.unitFeatures }),
@@ -417,34 +420,6 @@ export function zeroAbilityWeaponAttack(
     ...admitCharacterWeaponAttackExecutionWeapon(
       weapon,
       battleObjectId(`main:${weapon.id}`),
-    ),
-    ability: weapon.usage === "ranged" ? "dex" : "str",
-    abilityModifier: abilityModifier(0),
-  };
-}
-
-/**
- * A zero-modifier attack with a catalog weapon whose own mastery the
- * character selected, so the attack carries that mastery property.
- */
-export function zeroAbilityWeaponAttackWithSelectedMastery(
-  unitId: string,
-): CharacterWeaponAttackActionOption {
-  const weapon = unitLibrary.requireUnit(unitId);
-  if (weapon.kind !== "weapon") {
-    throw new Error(`Expected ${unitId} weapon Unit.`);
-  }
-  const resolution = Result.getOrThrow(
-    resolveWeaponMasteryReference(weapon, unitLibrary),
-  );
-  return {
-    kind: "weapon",
-    ...Result.getOrThrow(
-      admitResolvedCharacterWeaponAttackExecutionWeapon(
-        resolution,
-        battleObjectId(`main:${weapon.id}`),
-        [{ weaponUnitId: weapon.id }],
-      ),
     ),
     ability: weapon.usage === "ranged" ? "dex" : "str",
     abilityModifier: abilityModifier(0),
