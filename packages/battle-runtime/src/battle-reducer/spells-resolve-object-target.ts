@@ -433,11 +433,9 @@ function resolveObjectTargetSpellAttackCore(
       );
     }
     /* v8 ignore stop -- @preserve */
-    return needsHolesResult(
-      postAttackHitUsesState,
-      input.input.subject,
-      [spellDamageHole(input.actorId, damageInvocation, critical)],
-    );
+    return needsHolesResult(postAttackHitUsesState, input.input.subject, [
+      spellDamageHole(input.actorId, damageInvocation, critical),
+    ]);
   }
   const damageValidation = validateSpellDamageFill(
     input.fillSet.damageRoll,
