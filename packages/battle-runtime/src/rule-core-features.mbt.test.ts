@@ -1,4 +1,7 @@
-import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
+import {
+  battleResolutionHolesForTest,
+  startingGripForWeaponAttack,
+} from "./battle-runtime.test-support.ts";
 import {
   unitId as parseSharedUnitId,
   type UnitId,
@@ -80,7 +83,10 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import myceliumStepInput from "../../../plans/unit-profile-coverage/fixtures/classic-non-srd/mycelium_step.json";
-import { defaultArmorClassState } from "@dnd/shared-algebras/armor-class-algebra";
+import {
+  defaultArmorClassState,
+  loadoutHandUses,
+} from "@dnd/shared-algebras/armor-class-algebra";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   abilityModifier,
@@ -2449,10 +2455,15 @@ function featureActor(input: {
       knownLanguages: ["Common"],
       d20Statistics: testCharacterD20Statistics(),
       weaponMasteries: [],
-      armorClass:
-        attack === null
-          ? defaultArmorClassState()
-          : { ...defaultArmorClassState(), rightHandUse: "mainWeapon" },
+      armorClass: {
+        ...defaultArmorClassState(),
+        ...loadoutHandUses({
+          holdsShield: false,
+          holdsOffHandWeapon: false,
+          mainWeaponGrip:
+            attack === null ? undefined : startingGripForWeaponAttack(attack),
+        }),
+      },
       size: "medium",
       speed: { walkFeet: movementFeet(30) },
       currentHp: Hp(input.currentHp ?? 12),
@@ -2465,7 +2476,7 @@ function featureActor(input: {
               weapon: {
                 itemId: battleObjectId("main:feature-weapon"),
                 unitId: attack.weapon.weaponUnitId,
-                grip: "one_handed" as const,
+                grip: startingGripForWeaponAttack(attack),
               },
             },
       attack,
