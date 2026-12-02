@@ -80,7 +80,10 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import myceliumStepInput from "../../../plans/unit-profile-coverage/fixtures/classic-non-srd/mycelium_step.json";
-import { defaultArmorClassState } from "@dnd/shared-algebras/armor-class-algebra";
+import {
+  defaultArmorClassState,
+  loadoutHandUses,
+} from "@dnd/shared-algebras/armor-class-algebra";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   abilityModifier,
@@ -2427,6 +2430,14 @@ function featureActor(input: {
       supportProfiles: [],
     });
   }
+  const grip =
+    attack === null
+      ? undefined
+      : attack.weapon.properties.some(
+            (property) => property.kind === "two_handed",
+          )
+        ? ("two_handed" as const)
+        : ("one_handed" as const);
   const ammunitionRequirement =
     attack === null
       ? undefined
@@ -2449,23 +2460,27 @@ function featureActor(input: {
       knownLanguages: ["Common"],
       d20Statistics: testCharacterD20Statistics(),
       weaponMasteries: [],
-      armorClass:
-        attack === null
-          ? defaultArmorClassState()
-          : { ...defaultArmorClassState(), rightHandUse: "mainWeapon" },
+      armorClass: {
+        ...defaultArmorClassState(),
+        ...loadoutHandUses({
+          holdsShield: false,
+          holdsOffHandWeapon: false,
+          mainWeaponGrip: grip,
+        }),
+      },
       size: "medium",
       speed: { walkFeet: movementFeet(30) },
       currentHp: Hp(input.currentHp ?? 12),
       maxHp: Hp(12),
       tempHp: Hp(0),
       selectedLoadout:
-        attack === null
+        attack === null || grip === undefined
           ? {}
           : {
               weapon: {
                 itemId: battleObjectId("main:feature-weapon"),
                 unitId: attack.weapon.weaponUnitId,
-                grip: "one_handed" as const,
+                grip,
               },
             },
       attack,

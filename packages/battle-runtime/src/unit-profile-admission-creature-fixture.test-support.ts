@@ -51,8 +51,10 @@ import { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics
 import {
   admitCharacterWeaponAttackExecutionWeapon,
   admitCharacterWeaponAttackExecutionWeaponWithSyntheticMastery,
+  admitResolvedCharacterWeaponAttackExecutionWeapon,
   testD20TestRoll,
 } from "./battle-runtime.test-support.ts";
+import { resolveWeaponMasteryReference } from "@dnd/surface/surface/unit-catalog";
 import { battleObjectId } from "./identity.ts";
 import { attackActionOptionForSubject } from "./battle-reducer/attack-damage-apply.ts";
 import {
@@ -415,6 +417,34 @@ export function zeroAbilityWeaponAttack(
     ...admitCharacterWeaponAttackExecutionWeapon(
       weapon,
       battleObjectId(`main:${weapon.id}`),
+    ),
+    ability: weapon.usage === "ranged" ? "dex" : "str",
+    abilityModifier: abilityModifier(0),
+  };
+}
+
+/**
+ * A zero-modifier attack with a catalog weapon whose own mastery the
+ * character selected, so the attack carries that mastery property.
+ */
+export function zeroAbilityWeaponAttackWithSelectedMastery(
+  unitId: string,
+): CharacterWeaponAttackActionOption {
+  const weapon = unitLibrary.requireUnit(unitId);
+  if (weapon.kind !== "weapon") {
+    throw new Error(`Expected ${unitId} weapon Unit.`);
+  }
+  const resolution = Result.getOrThrow(
+    resolveWeaponMasteryReference(weapon, unitLibrary),
+  );
+  return {
+    kind: "weapon",
+    ...Result.getOrThrow(
+      admitResolvedCharacterWeaponAttackExecutionWeapon(
+        resolution,
+        battleObjectId(`main:${weapon.id}`),
+        [{ weaponUnitId: weapon.id }],
+      ),
     ),
     ability: weapon.usage === "ranged" ? "dex" : "str",
     abilityModifier: abilityModifier(0),

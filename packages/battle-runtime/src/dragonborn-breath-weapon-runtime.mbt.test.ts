@@ -64,6 +64,7 @@ import { battleReducerStartRouteEvent } from "./index.ts";
 import {
   characterCreature,
   zeroAbilityWeaponAttack,
+  zeroAbilityWeaponAttackWithSelectedMastery,
   requireHole,
   requireResultHole,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
@@ -1511,15 +1512,23 @@ describe("Dragonborn Breath Weapon runtime", () => {
       ]),
     );
     const acid = release(hit, earlyReadiedCasterId);
+    const acidSave = savingThrowOutcomeFill(
+      ordinary(acid, "savingThrowOutcome"),
+      [{ targetId: earlyReadiedVictimId, succeeded: false, withoutRoll: true }],
+    );
+    const acidValue = acidSave.value;
+    if (!("area" in acidValue) || "kind" in acidValue.area)
+      throw new Error("Expected the Acid Splash Sphere.");
+    // The Sphere is centred on the victim, a creature in this battle.
     const acidDamage = pending(
       submit(acid, [
-        savingThrowOutcomeFill(ordinary(acid, "savingThrowOutcome"), [
-          {
-            targetId: earlyReadiedVictimId,
-            succeeded: false,
-            withoutRoll: true,
+        {
+          ...acidSave,
+          value: {
+            ...acidValue,
+            area: { ...acidValue.area, originAnchorId: earlyReadiedVictimId },
           },
-        ]),
+        },
       ]),
     );
     const acidWindow = pending(
@@ -2060,18 +2069,15 @@ describe("Dragonborn Breath Weapon runtime", () => {
       ],
       areaTargetIds: [spellTargetId, secondTargetId],
     });
-    expect(pendingDamage).toMatchObject({
-      tag: "needsHoles",
-      holes: [
-        expect.objectContaining({
-          kind: "rolledDice",
-          label: "Area damage replacement (2d10)",
-        }),
-      ],
-    });
     if (pendingDamage.tag !== "needsHoles") {
       throw new Error("Expected Breath Weapon to request a damage roll.");
     }
+    expect(battleResolutionHolesForTest(pendingDamage)).toEqual([
+      expect.objectContaining({
+        kind: "rolledDice",
+        label: "Area damage replacement (2d10)",
+      }),
+    ]);
 
     const damage = requireHole(
       battleResolutionHolesForTest(pendingDamage),
@@ -2230,13 +2236,11 @@ function breathWeaponBattle(
         initiative: 20,
         ...(input.markedSecondaryDamage
           ? {
-              attack: zeroAbilityWeaponAttack(
-                input.cleave
-                  ? "weapon_greataxe"
-                  : input.cunning
-                    ? "weapon_shortsword"
-                    : "weapon_longsword",
-              ),
+              attack: input.cleave
+                ? zeroAbilityWeaponAttackWithSelectedMastery("weapon_greataxe")
+                : zeroAbilityWeaponAttack(
+                    input.cunning ? "weapon_shortsword" : "weapon_longsword",
+                  ),
               ...(input.cleave
                 ? { weaponMasteries: greataxeWeaponMasterySelections() }
                 : {}),

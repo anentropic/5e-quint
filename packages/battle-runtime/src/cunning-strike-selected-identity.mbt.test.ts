@@ -262,12 +262,14 @@ function cunningStrikeDamageWindow(
   optionId: CunningStrikeOptionId,
 ): CunningStrikeDamageWindow {
   const state = cunningStrikeBattle();
-  const cunningStrikeProcedureRef = unitSupportProcedureRef(
+  const cunningStrikeProcedureRef = unitProcedureRef(
     state,
+    "unitSupportProfile",
     "cunningStrike",
   );
-  const sourceDamageRiderProcedureRef = unitSupportProcedureRef(
+  const sourceDamageRiderProcedureRef = unitProcedureRef(
     state,
+    "unitFeature",
     "attackDamageRider",
   );
   const subject = fighterAttackSubject(state, "Dagger");
@@ -362,8 +364,13 @@ function selectedCunningStrikeBoundary(
   };
 }
 
-function unitSupportProcedureRef(
+/**
+ * Sneak Attack binds as a Unit feature procedure, Cunning Strike as a Unit
+ * support profile procedure.
+ */
+function unitProcedureRef(
   state: BattleState,
+  procedureKind: "unitFeature" | "unitSupportProfile",
   executionKind: "attackDamageRider" | "cunningStrike",
 ): BattleProcedureExecutionRef {
   const actor = state.combatants.get(fighterId);
@@ -372,7 +379,7 @@ function unitSupportProcedureRef(
   }
   const binding = actor.origin.execution.procedureBindings.find(
     (candidate) =>
-      candidate.procedure.kind === "unitSupportProfile" &&
+      candidate.procedure.kind === procedureKind &&
       typeof candidate.procedure.execution !== "string" &&
       candidate.procedure.execution.kind === executionKind,
   );
