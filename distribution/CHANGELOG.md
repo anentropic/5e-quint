@@ -3,11 +3,15 @@
 ## 0.2.0 — unreleased
 
 - A readied spell released as a Reaction whose damage opens a Reaction window
-  (for example another creature's readied spell triggered by that damage) no
+  (for example another creature's readied spell triggered by that damage, or
+  an Opportunity Attack provoked by the movement Dissonant Whispers forces) no
   longer stalls a pending transaction: the window now resumes the release, not
   the spell's cast. Ready no longer holds the released spell once its damage
   is dealt, and the Reaction that released it completes when the window
   closes.
+- A released readied Dissonant Whispers no longer deals its damage twice: the
+  question for the target's forced movement is now asked from the state the
+  spell resolved from, as the spell's other questions are.
 - Weapon Mastery properties are now Triggered Uses, asked at the point of the
   attack where they fire. Push, Topple and Slow, whose text says "you can", are
   each offered with a new `triggeredUseDecision` hole (choices `use` and

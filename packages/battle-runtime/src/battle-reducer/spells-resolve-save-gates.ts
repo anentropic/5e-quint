@@ -28,7 +28,6 @@ import {
 } from "@dnd/shared/types";
 import type { DamageType } from "@dnd/surface/surface/types";
 import { Result } from "effect";
-import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import {
@@ -165,7 +164,10 @@ import {
   openAfterDamageSequenceInterruptWindow,
   spendReaction,
 } from "./interrupt-execution.ts";
-import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  spellReplayContinuation,
+  spellResumeSubject,
+} from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 
 type SaveMetamagicSelectionHole =
@@ -2189,18 +2191,14 @@ export function resolveSaveGateDamageSpellAct(input: {
     }),
   );
   const forcedMovement = resolveFailedSaveForcedReactionMovement({
+    resolution: input.input,
     state: nextState,
-    subject: input.input.subject,
     failedTargets,
     invocation: input.invocation,
     movementFill: input.fillSet.movement,
     afterDamageEvents,
     objectDamages,
     objectIgnitions,
-    ...optionalProperty(
-      "handledInterruptTrigger",
-      input.input.handledInterruptTrigger,
-    ),
   });
   if (forcedMovement !== null) {
     return forcedMovement;
@@ -2208,7 +2206,7 @@ export function resolveSaveGateDamageSpellAct(input: {
 
   return openAfterDamageSequenceInterruptWindow({
     state: nextState,
-    subject: input.input.subject,
+    subject: spellResumeSubject(input.input),
     events: afterDamageEvents,
     objectDamages,
     objectIgnitions,
@@ -2426,10 +2424,15 @@ function resolveSaveGateDamageSpellCastResources(
 }
 
 function resolveFailedSaveForcedReactionMovement(input: {
+  /**
+   * The spell's resolution: the movement question replays it from the state
+   * it resolved from, and the Reaction windows after the damage resume it.
+   */
+  readonly resolution:
+    | ActionSpellBattleResolutionInput
+    | BonusActionSpellBattleResolutionInput;
+  /** The state once the spell's damage is dealt. */
   readonly state: BattleState;
-  readonly subject:
-    | ActionSpellBattleResolutionInput["subject"]
-    | BonusActionSpellBattleResolutionInput["subject"];
   readonly failedTargets: readonly CombatantId[];
   readonly invocation: Extract<
     BattleExecutableSpellInvocation,
@@ -2444,8 +2447,9 @@ function resolveFailedSaveForcedReactionMovement(input: {
   readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
   readonly objectDamages: readonly BattleObjectDamageOutcome[];
   readonly objectIgnitions: readonly BattleObjectIgnitionOutcome[];
-  readonly handledInterruptTrigger?: BattleInterruptTrigger;
 }): BattleResolutionResult | null {
+  const resumeSubject = spellResumeSubject(input.resolution);
+  const handledInterruptTrigger = input.resolution.handledInterruptTrigger;
   const forcedMovementRider = input.invocation.failedSavePostDamageRiders.find(
     (rider) => rider.kind === "forcedReactionMovement",
   );
@@ -2505,16 +2509,18 @@ function resolveFailedSaveForcedReactionMovement(input: {
     /* v8 ignore stop -- @preserve */
     return openAfterDamageSequenceInterruptWindow({
       state: spendReaction(input.state, targetId),
-      subject: input.subject,
+      subject: resumeSubject,
       events: input.afterDamageEvents,
       objectDamages: input.objectDamages,
       objectIgnitions: input.objectIgnitions,
       droppedObjects: [],
-      handledInterruptTrigger: input.handledInterruptTrigger,
+      handledInterruptTrigger,
     });
   }
   if (input.movementFill === undefined) {
-    return needsHolesResult(input.state, input.subject, [movementHole]);
+    return needsHolesResult(input.resolution.state, input.resolution.subject, [
+      movementHole,
+    ]);
   }
   const parsedMovement = parseBattleMovement(
     input.state,
@@ -2547,7 +2553,7 @@ function resolveFailedSaveForcedReactionMovement(input: {
         threats,
         continuation: {
           kind: "movementThenAfterDamageSequence",
-          subject: input.subject,
+          subject: resumeSubject,
           movement: parsedMovement.movement,
           events: input.afterDamageEvents,
           objectDamages: input.objectDamages,
@@ -2555,7 +2561,7 @@ function resolveFailedSaveForcedReactionMovement(input: {
           droppedObjects: [],
         },
       },
-      input.handledInterruptTrigger,
+      handledInterruptTrigger,
     );
     if (reactionWindow !== null) {
       return reactionWindow;
@@ -2566,12 +2572,12 @@ function resolveFailedSaveForcedReactionMovement(input: {
       stateAfterReactionSpend,
       parsedMovement.movement,
     ),
-    subject: input.subject,
+    subject: resumeSubject,
     events: input.afterDamageEvents,
     objectDamages: input.objectDamages,
     objectIgnitions: input.objectIgnitions,
     droppedObjects: [],
-    handledInterruptTrigger: input.handledInterruptTrigger,
+    handledInterruptTrigger,
   });
 }
 

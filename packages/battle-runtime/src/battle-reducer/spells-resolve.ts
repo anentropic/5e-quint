@@ -100,7 +100,10 @@ import { isCantripSpellAccess } from "../procedure-execution/spell-invocation-vo
 import { attackRollIsCriticalHit } from "./attack-resolution.ts";
 import { resolveRemarkableAthleteCriticalHitMovement } from "./remarkable-athlete-critical-movement.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
-import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  spellReplayContinuation,
+  spellResumeSubject,
+} from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
@@ -3705,7 +3708,7 @@ function resolveSpellActInternal(
   if (applied.deferredMarkedSecondary !== undefined) {
     return openAfterDamageSequenceInterruptWindow({
       state: nextState,
-      subject: input.subject,
+      subject: spellResumeSubject(input),
       events: [primaryEvent],
       deferredMarkedSecondary: applied.deferredMarkedSecondary,
       objectDamages: [],

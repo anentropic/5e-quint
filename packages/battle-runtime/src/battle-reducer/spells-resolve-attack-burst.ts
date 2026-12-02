@@ -36,7 +36,10 @@ import {
   maybeOpenInterruptWindow,
   openAfterDamageSequenceInterruptWindow,
 } from "./interrupt-execution.ts";
-import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  spellReplayContinuation,
+  spellResumeSubject,
+} from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import { spellAttackRerollUnsupportedIssue } from "./spell-reroll-issues.ts";
 import type { CharacterBattleMetamagicOptionFact } from "../character-battle-resource-execution.ts";
@@ -1543,7 +1546,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
   ];
   const afterDamageReactionWindow = openAfterDamageSequenceInterruptWindow({
     state: afterResources,
-    subject: input.input.subject,
+    subject: spellResumeSubject(input.input),
     events: afterDamageEvents,
     objectDamages: [],
     objectIgnitions: [],
