@@ -1,3 +1,4 @@
+import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
 import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { SpellCombiningKeySchema } from "./procedure-execution/spell-combining-key.ts";
 import { testMovementPath } from "./battle-runtime.test-support.ts";
@@ -519,6 +520,13 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
         kind: "interruptDecision",
         decisionHole: { kind: "interruptDecision", trigger: "saveFailed" },
       },
+    });
+    if (awaitingReaction.tag !== "needsHoles") {
+      throw new Error("Expected the failed-save Reaction window.");
+    }
+    expect(currentInterruptCheckpoint(awaitingReaction.state)).toMatchObject({
+      failedTargetIds: [spellTargetId],
+      appliedConditions: ["prone"],
     });
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
     expect(

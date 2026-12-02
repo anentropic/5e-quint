@@ -1,6 +1,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.HEROIC_INSPIRATION_REROLL
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_SAVING_THROW_REROLL
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE
+// KERNEL-COVERAGE: runtime-owner BATTLE.ROLLED_DICE.HEROIC_INSPIRATION_REROLL
 // What a D20 Test source that costs something (Heroic Inspiration, a use of a
 // failed saving throw reroll, a Bardic Inspiration die, a use of a failed
 // ability check boost) shares: where its cost stands for one roll, and the
@@ -18,6 +19,7 @@ import type {
 } from "../battle-state-execution.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import { subjectContinuationPhaseFor } from "./subject-continuation-phase.ts";
+import { sameD20TestRollKey } from "./d20-test-roll-key.ts";
 
 /**
  * Where a roller's cost for a reroll source can stand for one roll:
@@ -50,19 +52,12 @@ export type D20TestSpendRecord = keyof Pick<
   | "acceptedHeroicInspirationRerolls"
   | "acceptedFailedSavingThrowRerolls"
   | "acceptedBardicInspirationDice"
-  | "acceptedFailedAbilityCheckResourceBoosts"
+  | "acceptedD20TestFeatureDice"
 >;
 
 /** What one record keeps for each roll that took its source: the roll, and what the source needs on a replay. */
 export type D20TestSpendRecordEntry<Record extends D20TestSpendRecord> =
   NonNullable<BattleAcceptedSubjectReplayEvidence[Record]>[number];
-
-function sameD20TestRoll(
-  left: BattleD20TestRollKey,
-  right: BattleD20TestRollKey,
-): boolean {
-  return left.rollerId === right.rollerId && left.holeId === right.holeId;
-}
 
 function takenRolls<Record extends D20TestSpendRecord>(
   state: BattleState,
@@ -90,8 +85,17 @@ export function d20TestSourceTakeOnRoll<
   readonly roll: BattleD20TestRollKey;
 }): D20TestSpendRecordEntry<Record> | undefined {
   return takenRolls(input.state, input.scope, input.record).find((taken) =>
-    sameD20TestRoll(taken, input.roll),
+    sameD20TestRollKey(taken, input.roll),
   );
+}
+
+/** Whether an earlier pass of the subject recorded any roll as taking the source. */
+export function d20TestSourceTakenInScope(input: {
+  readonly state: BattleState;
+  readonly scope: D20TestSpendScope;
+  readonly record: D20TestSpendRecord;
+}): boolean {
+  return takenRolls(input.state, input.scope, input.record).length > 0;
 }
 
 /** Whether an earlier pass of the subject recorded this roll as taking its source. */
@@ -123,7 +127,7 @@ const D20_TEST_SPEND_RECORD_ENTRY_PAID: {
   acceptedHeroicInspirationRerolls: () => true,
   acceptedFailedSavingThrowRerolls: () => true,
   acceptedBardicInspirationDice: () => true,
-  acceptedFailedAbilityCheckResourceBoosts: (entry) => entry.useSpent,
+  acceptedD20TestFeatureDice: (entry) => entry.useSpent,
 };
 
 function d20TestSpendRecordEntryPaid<Record extends D20TestSpendRecord>(
@@ -148,13 +152,25 @@ export function d20TestSpendUnavailability<
   readonly record: Record;
   readonly roll: BattleD20TestRollKey;
 }): D20TestSpendUnavailability {
-  return takenRolls(input.state, input.scope, input.record).some(
+  return d20TestSpendPaidByRoller(input).length > 0
+    ? "spentOnAnotherRoll"
+    : "unavailable";
+}
+
+/** The records of the subject's rolls by this roller that paid the source's cost. */
+export function d20TestSpendPaidByRoller<
+  Record extends D20TestSpendRecord,
+>(input: {
+  readonly state: BattleState;
+  readonly scope: D20TestSpendScope;
+  readonly record: Record;
+  readonly roll: BattleD20TestRollKey;
+}): readonly D20TestSpendRecordEntry<Record>[] {
+  return takenRolls(input.state, input.scope, input.record).filter(
     (taken) =>
       taken.rollerId === input.roll.rollerId &&
       d20TestSpendRecordEntryPaid(input.record, taken),
-  )
-    ? "spentOnAnotherRoll"
-    : "unavailable";
+  );
 }
 
 /** Where the roller's cost stands for this roll. */

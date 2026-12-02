@@ -20,6 +20,10 @@ import type {
 } from "../active-effect/types.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
+import {
+  endTurnRepeatSaveFailedInterruptWindow,
+  type EndTurnConditionRepeatSave,
+} from "./end-turn-repeat-save-failed-window.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-object-contact-damage
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-LEGENDARY-ACTION-LIFECYCLE-001 RAW-STAT-BLOCK-LIMITED-USAGE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.legendary-action-lifecycle stat-block.resource-lifecycle
@@ -56,7 +60,7 @@ import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.INSECT_PLAGUE_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.WEB_RESTRAINT_HAZARD_LIFECYCLE BATTLE.SPELL.GUST_OF_WIND_LINE_LIFECYCLE BATTLE.SPELL.SPIKE_GROWTH_MOVEMENT_HAZARD
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.GREASE_GROUND_HAZARD_LIFECYCLE BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE BATTLE.SPELL.JUMP_MOVEMENT_REPLACEMENT_LIFECYCLE BATTLE.SPELL.MOONBEAM_MOVABLE_ZONE_LIFECYCLE BATTLE.COMMAND.OPTION_AND_NEXT_TURN
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.OBJECT_LIGHT_EMITTER_LIFECYCLE BATTLE.SPELL.DANCING_LIGHTS_EMITTER_LIFECYCLE
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-natural-one-reroll unit-feature.failed-ability-check-resource-boost unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-natural-one-reroll unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 
 import { enableMovementActionBonusActionExclusion } from "@dnd/shared-algebras/action-economy-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
@@ -230,6 +234,7 @@ import {
   collectTurnBoundaryHoleFills,
   firstMissingEndTurnSaveHoleFrontier,
   firstMissingTurnBoundaryDamageHoleFrontier,
+  type BattleTurnBoundaryHoleRequest,
   type BattleTurnBoundaryStartTurnOccurrence,
   turnBoundaryNeedsHolesResult,
 } from "./turn-boundary-hole-frontier.ts";
@@ -4954,6 +4959,43 @@ function orderedStartTurnOccurrenceCohort(
 }
 
 /**
+ * What holds the end of a turn at its saves: the saves still to ask, or else
+ * the save-failed Reaction window of a condition repeat save that failed;
+ * null when neither does.
+ */
+function endTurnSaveHoldResult(input: {
+  readonly resolution: EndTurnResolutionInput;
+  readonly parent: ReplayParentContinuation;
+  readonly actorId: CombatantId;
+  readonly sourceTurn: Extract<
+    BattleTurnBoundaryHoleRequest,
+    { readonly kind: "outgoingEndTurn" }
+  >["sourceTurn"];
+  readonly missingSaveHoles: ReturnType<
+    typeof firstMissingEndTurnSaveHoleFrontier
+  >;
+  readonly repeatSaves: readonly EndTurnConditionRepeatSave[];
+}): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
+  if (isReadonlyArrayNonEmpty(input.missingSaveHoles)) {
+    return turnBoundaryNeedsHolesResult({
+      kind: "outgoingEndTurn",
+      state: input.resolution.state,
+      subject: input.resolution.subject,
+      endingActorId: input.actorId,
+      sourceTurn: input.sourceTurn,
+      holes: input.missingSaveHoles,
+    });
+  }
+  return endTurnRepeatSaveFailedInterruptWindow({
+    resolution: input.resolution,
+    parentObjectOutcomes: input.parent.objectOutcomes,
+    actorId: input.actorId,
+    repeatSaves: input.repeatSaves,
+    handledInterruptTrigger: input.resolution.handledInterruptTrigger,
+  });
+}
+
+/**
  * End Turn for its replay parent: an unrelated fill is refused, a resumed
  * start-turn sequence continues, and otherwise the turn ends toward the next
  * participant alive. With nobody left alive, the table decides how the battle ends.
@@ -5227,16 +5269,23 @@ function resolveEndTurnCommandForParent(
       saveGatedTurnConstraintBundleEndTurnSaveCollection.missingHoles,
     abilityD20TestRollMode: abilityD20TestEndTurnSaveCollection.missingHoles,
   });
-  if (isReadonlyArrayNonEmpty(missingEndTurnSaveHoles)) {
-    return turnBoundaryNeedsHolesResult({
-      kind: "outgoingEndTurn",
-      state: input.state,
-      subject: input.subject,
-      endingActorId: actorId,
-      sourceTurn: outgoingFrontierSource,
-      holes: missingEndTurnSaveHoles,
-    });
-  }
+  const endTurnSaveHold = endTurnSaveHoldResult({
+    resolution: input,
+    parent,
+    actorId,
+    sourceTurn: outgoingFrontierSource,
+    missingSaveHoles: missingEndTurnSaveHoles,
+    repeatSaves: [
+      ...conditionEndTurnSaveCollection.resolved,
+      ...conditionCountedEndTurnSaveCollection.resolved,
+    ].map(({ request, fill }) => ({
+      holeId: request.hole.holeId,
+      save: fill,
+      conditions: request.effect.conditions,
+      sourceProcedureRef: request.effect.sourceProcedureRef,
+    })),
+  });
+  if (endTurnSaveHold !== null) return endTurnSaveHold;
   const endTurnDamageRollCollection = collectTurnBoundaryHoleFills(
     endTurnDamageRequests,
     (hole) => spellTurnEndDamageRollFor(input.fills, hole),

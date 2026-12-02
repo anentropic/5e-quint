@@ -11,9 +11,10 @@ import {
 } from "./battle-reducer/battle-codecs.ts";
 import { projectMechanicalAttackActionOption } from "./battle-mechanical-attack-options.ts";
 import type {
-  BattleAbilityCheckAddedDieHoleOptions,
+  BattleCheckOrSaveAddedDieHoleOptions,
   BattleD20TestAddedDieHoleOptions,
   BattleSavingThrowRerollHoleOptions,
+  BattleFailedSaveReactionRerollHoleOptions,
   BattleHole,
   BattleInputFrontier,
   BattleInterruptProcedureChoice,
@@ -360,8 +361,8 @@ function projectMechanicalD20Hole(
     ...("bardicInspirationDice" in hole
       ? mechanicalBardicInspirationDieOptions(hole)
       : {}),
-    ...("failedAbilityCheckResourceBoosts" in hole
-      ? mechanicalFailedAbilityCheckResourceBoostOptions(hole)
+    ...("d20TestFeatureDice" in hole
+      ? mechanicalD20TestFeatureDieOptions(hole)
       : {}),
   };
 }
@@ -379,17 +380,28 @@ function mechanicalBardicInspirationDieOptions(
       };
 }
 
-/** An ability check hole's failed ability check resource boost option, without its label. */
-function mechanicalFailedAbilityCheckResourceBoostOptions(
-  options: BattleAbilityCheckAddedDieHoleOptions,
+/** An ability check or saving throw hole's D20 Test feature die option, without its label. */
+function mechanicalD20TestFeatureDieOptions(
+  options: BattleCheckOrSaveAddedDieHoleOptions,
 ) {
-  return options.failedAbilityCheckResourceBoosts === undefined
+  return options.d20TestFeatureDice === undefined
     ? {}
     : {
-        failedAbilityCheckResourceBoosts: [
-          projectNestedPresentationLabel(
-            options.failedAbilityCheckResourceBoosts[0],
-          ),
+        d20TestFeatureDice: [
+          projectNestedPresentationLabel(options.d20TestFeatureDice[0]),
+        ] as const,
+      };
+}
+
+/** A saving throw outcome hole's failed save reaction reroll option, without its label. */
+function mechanicalFailedSaveReactionRerollOptions(
+  options: BattleFailedSaveReactionRerollHoleOptions,
+) {
+  return options.failedSaveReactionRerolls === undefined
+    ? {}
+    : {
+        failedSaveReactionRerolls: [
+          projectNestedPresentationLabel(options.failedSaveReactionRerolls[0]),
         ] as const,
       };
 }
@@ -497,15 +509,27 @@ function projectMechanicalRolledDiceHole(
           attack: projectMechanicalAttackActionOption(withoutLabel.attack),
         }
       : withoutLabel;
+  const withHeroicInspiration =
+    "heroicInspirationRerolls" in mechanical &&
+    mechanical.heroicInspirationRerolls !== undefined
+      ? {
+          ...mechanical,
+          heroicInspirationRerolls: [
+            projectNestedPresentationLabel(
+              mechanical.heroicInspirationRerolls[0],
+            ),
+          ] as const,
+        }
+      : mechanical;
   if ("spellDamageRerolls" in hole && hole.spellDamageRerolls !== undefined) {
     return {
-      ...mechanical,
+      ...withHeroicInspiration,
       spellDamageRerolls: hole.spellDamageRerolls.map(
         projectNestedPresentationLabel,
       ),
     };
   }
-  return mechanical;
+  return withHeroicInspiration;
 }
 
 function projectMechanicalSavingThrowHole(
@@ -520,6 +544,10 @@ function projectMechanicalSavingThrowHole(
     ...withoutLabel,
     ...mechanicalFailedSavingThrowRerollOptions(hole),
     ...mechanicalBardicInspirationDieOptions(hole),
+    ...("failedSaveReactionRerolls" in hole
+      ? mechanicalFailedSaveReactionRerollOptions(hole)
+      : {}),
+    ...mechanicalD20TestFeatureDieOptions(hole),
   };
   if (
     "d20TestNaturalOneRerolls" in hole &&
@@ -542,6 +570,8 @@ function projectMechanicalInterruptChoice(
     Match.discriminatorsExhaustive("kind")({
       nestedProcedure: (value) => projectChoiceWithMechanicalHoles(value),
       reactionModifier: (value) => projectChoiceWithMechanicalHoles(value),
+      // No initial holes to project.
+      failedSaveReactionReroll: (value) => value,
     }),
   );
 }
