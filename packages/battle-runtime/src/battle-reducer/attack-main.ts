@@ -25,7 +25,7 @@ import {
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.THROWN_WEAPON_ATTACK
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_GRAZE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hunters-prey unit-feature.open-hand-technique unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.reaction-roll-or-damage-reduction unit-feature.remarkable-athlete unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.stunning-strike unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hunters-prey unit-feature.open-hand-technique unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.stunning-strike unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-ray-of-enfeeblement-damage-penalty
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike
@@ -192,6 +192,7 @@ import {
   selectedAttackFillSet,
 } from "./attack-fill-set.ts";
 import {
+  WEAPON_MASTERY_CLEAVE_ATTACK_ROLL_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DECISION_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_DISPOSITION_HOLE_ID,
@@ -212,8 +213,10 @@ import {
   targetChoiceFillAfterAttackRedirectionWardAttackRollReplacement,
 } from "./targeting-save-interdiction.ts";
 import { duplicateHitInterceptionCheck } from "./duplicate-hit-interception.ts";
-import { resolveRemarkableAthleteCriticalHitMovement } from "./remarkable-athlete-critical-movement.ts";
-import { resolveAttackHitUses } from "./attack-hit-uses.ts";
+import {
+  resolveAnyAttackHitUsesForSubject,
+  resolveAttackHitUses,
+} from "./attack-hit-uses.ts";
 import { ongoingFeatureProfileIsRecklessAttackForFrenzy } from "./barbarian-frenzy.ts";
 import {
   cunningStrikeDamageContinuation,
@@ -1996,32 +1999,14 @@ function resolveSelectedAttackBeforeDamage<
       return reactionWindow;
     }
   }
-  const remarkableAthleteMovement = resolveRemarkableAthleteCriticalHitMovement(
-    {
-      state: attackRolledState,
-      subject: input.subject,
-      attackerId,
-      scoredCriticalHit: critical,
-      fills: fillSet,
-    },
-  );
-  if (remarkableAthleteMovement.tag === "result") {
-    return remarkableAthleteMovement.result;
-  }
-  const postRemarkableAthleteMovementState = remarkableAthleteMovement.state;
   const hitUses = resolveAttackHitUses({
-    state: postRemarkableAthleteMovementState,
-    attacker: requireCurrentAttackParticipant(
-      postRemarkableAthleteMovementState,
-      attacker,
-    ),
-    target: requireCurrentAttackParticipant(
-      postRemarkableAthleteMovementState,
-      target,
-    ),
+    state: attackRolledState,
+    attacker: requireCurrentAttackParticipant(attackRolledState, attacker),
+    target: requireCurrentAttackParticipant(attackRolledState, target),
     attack,
     grantedBy,
     hit,
+    criticalHit: critical,
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     targetSpatialFacts: fillSet.targetSpatialFacts,
     fills: fillSet.triggeredUseFills,
@@ -2033,11 +2018,7 @@ function resolveSelectedAttackBeforeDamage<
     return invalidResult(input.state, "invalidFill", hitUses.message);
   }
   if (hitUses.tag === "needsHoles") {
-    return needsHolesResult(
-      postRemarkableAthleteMovementState,
-      input.subject,
-      hitUses.holes,
-    );
+    return needsHolesResult(attackRolledState, input.subject, hitUses.holes);
   }
   const shovePushes = hitUses.shovePushes;
   const weaponHitAppliedState = hitUses.state;
@@ -3217,8 +3198,6 @@ function attackPostDuplicateHitInterceptionFillsArePresent(
     ].some((fill) => fill !== undefined) ||
     fillSet.saveGatedConditionWithRepeatDamageRepeatSaves.length > 0 ||
     fillSet.concentrationSavingThrows.length > 0 ||
-    fillSet.remarkableAthleteCriticalHitMovementDecision !== undefined ||
-    fillSet.remarkableAthleteCriticalHitMovement !== undefined ||
     !hordeBreakerFillIsAbsent(fillSet)
   );
 }
@@ -3233,23 +3212,7 @@ function triggeredUseOrCleaveFillsArePresent(
 ): boolean {
   return (
     triggeredUseFillsArePresent(fillSet.triggeredUseFills) ||
-    weaponMasteryCleaveFillsArePresent(fillSet)
-  );
-}
-
-function weaponMasteryCleaveFillsArePresent(
-  fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
-): boolean {
-  return (
-    fillSet.weaponMasteryCleaveDecision !== undefined ||
-    fillSet.weaponMasteryCleaveTarget !== undefined ||
-    fillSet.weaponMasteryCleaveAttackRoll !== undefined ||
-    fillSet.weaponMasteryCleaveDamageRoll !== undefined ||
-    fillSet.weaponMasteryCleaveDamageDispositionFilled ||
-    fillSet.weaponMasteryCleaveRemarkableAthleteCriticalHitMovementDecision !==
-      undefined ||
-    fillSet.weaponMasteryCleaveRemarkableAthleteCriticalHitMovement !==
-      undefined
+    !cleaveFillIsAbsent(fillSet)
   );
 }
 
@@ -3356,6 +3319,8 @@ type WeaponMasteryTurnAdditionalWeaponAttackFills = {
   readonly damageRoll: ParsedAttackFillSet["weaponMasteryCleaveDamageRoll"];
   readonly damageDispositionFilled: boolean;
   readonly sourceDamageRollPenaltyRolls: ParsedAttackFillSet["sourceDamageRollPenaltyRolls"];
+  /** Whether a triggered use fill names this attack's Outcome Points. */
+  readonly triggeredUseFillsPresent: boolean;
 };
 
 type ProcedureExecutionAdditionalWeaponAttackFills = {
@@ -3365,6 +3330,8 @@ type ProcedureExecutionAdditionalWeaponAttackFills = {
   readonly damageRoll: ParsedAttackFillSet["huntersPreyHordeBreakerDamageRoll"];
   readonly damageDispositionFilled: boolean;
   readonly sourceDamageRollPenaltyRolls: ParsedAttackFillSet["sourceDamageRollPenaltyRolls"];
+  /** Whether a triggered use fill names this attack's Outcome Points. */
+  readonly triggeredUseFillsPresent: boolean;
 };
 
 type AdditionalWeaponAttackFills =
@@ -3447,6 +3414,7 @@ type AdditionalWeaponAttackMessages = {
   readonly invalidEligibility: string;
   readonly wrongDecisionHole: string;
   readonly fillsRequireUse: string;
+  readonly triggeredUsesRequireAttack: string;
   readonly requiresWeapon: string;
   readonly damageAfterMiss: string;
 };
@@ -3463,6 +3431,8 @@ function additionalWeaponAttackMessages(
         "Weapon Mastery additional weapon attack decision uses the wrong hole.",
       fillsRequireUse:
         "Weapon Mastery additional weapon attack fills require using the attack.",
+      triggeredUsesRequireAttack:
+        "A triggered use fill names the Cleave attack, which was not made.",
       requiresWeapon:
         "Weapon Mastery additional weapon attack requires a weapon attack.",
       damageAfterMiss:
@@ -3476,6 +3446,8 @@ function additionalWeaponAttackMessages(
         "Procedure-bound additional weapon attack decision uses the wrong hole.",
       fillsRequireUse:
         "Procedure-bound additional weapon attack fills require using the attack.",
+      triggeredUsesRequireAttack:
+        "A triggered use fill names the Horde Breaker attack, which was not made.",
       requiresWeapon:
         "Procedure-bound additional weapon attack requires a weapon attack.",
       damageAfterMiss:
@@ -3498,6 +3470,10 @@ function weaponMasteryCleaveAdditionalWeaponAttackFills(
       fillSet.sourceDamageRollPenaltyRolls,
       WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID,
     ),
+    triggeredUseFillsPresent: triggeredUseFillsNameAttack(
+      fillSet.triggeredUseFills,
+      WEAPON_MASTERY_CLEAVE_ATTACK_ROLL_HOLE_ID,
+    ),
   };
 }
 
@@ -3515,6 +3491,10 @@ function huntersPreyHordeBreakerAdditionalWeaponAttackFills(
       fillSet.sourceDamageRollPenaltyRolls,
       HUNTERS_PREY_HORDE_BREAKER_DAMAGE_HOLE_ID,
     ),
+    triggeredUseFillsPresent: triggeredUseFillsNameAttack(
+      fillSet.triggeredUseFills,
+      HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
+    ),
   };
 }
 
@@ -3523,6 +3503,7 @@ function additionalWeaponAttackFillsAreAbsent(
 ): boolean {
   return (
     fills.decision === undefined &&
+    !fills.triggeredUseFillsPresent &&
     additionalWeaponAttackFillsAfterDecisionAreAbsent(fills)
   );
 }
@@ -3563,6 +3544,8 @@ function resolveAdditionalWeaponAttackDecision(
 ): AdditionalWeaponAttackDecisionResolution<AdditionalWeaponAttackFamily> {
   const messages = additionalWeaponAttackMessages(input.kind);
   if (input.decisionHole === null) {
+    if (input.fills.triggeredUseFillsPresent)
+      return additionalWeaponAttackNotMadeResult(input.state, messages);
     /* v8 ignore start -- @preserve -- Malformed fill set: additional-weapon-attack fills cannot exist when the completed primary attack is ineligible. */
     if (!additionalWeaponAttackFillsAreAbsent(input.fills)) {
       return {
@@ -3620,6 +3603,24 @@ function resolveAdditionalWeaponAttackDecision(
   );
 }
 
+/**
+ * The refusal of a triggered use fill naming an additional weapon attack that
+ * was not made (declined, or not offered): its Outcome Points never came.
+ */
+function additionalWeaponAttackNotMadeResult(
+  state: BattleState,
+  messages: AdditionalWeaponAttackMessages,
+): { readonly tag: "result"; readonly result: BattleResolutionResult } {
+  return {
+    tag: "result",
+    result: invalidResult(
+      state,
+      "invalidFill",
+      messages.triggeredUsesRequireAttack,
+    ),
+  };
+}
+
 function resolveAdditionalWeaponAttackDecisionForFamily(
   input: Omit<AdditionalWeaponAttackDecisionCommon, "decisionHole"> & {
     readonly decisionHole: BattleUnitFeatureDecisionHole;
@@ -3649,6 +3650,8 @@ function resolveAdditionalWeaponAttackDecisionForFamily(
   }
   /* v8 ignore stop -- @preserve */
   if (fills.decision.value === "decline") {
+    if (fills.triggeredUseFillsPresent)
+      return additionalWeaponAttackNotMadeResult(input.state, messages);
     /* v8 ignore start -- @preserve -- Malformed fill set: declining an additional weapon attack exposes none of its target, attack-roll, or damage holes. */
     if (!additionalWeaponAttackFillsAfterDecisionAreAbsent(fills)) {
       return {
@@ -4202,25 +4205,18 @@ function resolveWeaponMasteryCleaveAfterPrimaryDamage(input: {
       return { tag: "result", result: attackHitReactionWindow };
     }
   }
-  const remarkableAthleteMovement = resolveRemarkableAthleteCriticalHitMovement(
-    {
-      state: cleaveAttackRolledState,
-      subject: input.subject,
-      attackerId: input.subject.actorId,
-      scoredCriticalHit: cleaveCritical,
-      fills: {
-        remarkableAthleteCriticalHitMovementDecision:
-          input.fillSet
-            .weaponMasteryCleaveRemarkableAthleteCriticalHitMovementDecision,
-        remarkableAthleteCriticalHitMovement:
-          input.fillSet.weaponMasteryCleaveRemarkableAthleteCriticalHitMovement,
-      },
-    },
-  );
-  if (remarkableAthleteMovement.tag === "result") {
-    return { tag: "result", result: remarkableAthleteMovement.result };
-  }
-  cleaveAttackRolledState = remarkableAthleteMovement.state;
+  const cleaveHitUses = resolveAnyAttackHitUsesForSubject({
+    state: cleaveAttackRolledState,
+    subject: input.subject,
+    invalidFillState: input.state,
+    actorId: input.subject.actorId,
+    attackRollHoleId: cleaveAttackRoll.fill.holeId,
+    hit: cleaveHit,
+    criticalHit: cleaveCritical,
+    fills: input.fillSet.triggeredUseFills,
+  });
+  if (cleaveHitUses.tag === "result") return cleaveHitUses;
+  cleaveAttackRolledState = cleaveHitUses.state;
   const cleaveDamageDieFloorChoiceUnitIds =
     eligibleAttackDamageDieFloorProcedureRefs(
       cleaveAttackRolledState,
@@ -4739,6 +4735,39 @@ function huntersPreyHordeBreakerAfterPrimaryDamageContinuation(input: {
   };
 }
 
+/**
+ * The Horde Breaker attack's hit uses (Remarkable Athlete), then its miss
+ * (Graze): a hit goes on to damage on the state its uses left.
+ */
+function resolveHuntersPreyHordeBreakerHitUsesAndMiss(
+  input: Parameters<typeof resolveHuntersPreyHordeBreakerMiss>[0] & {
+    readonly attackRollHoleId: BattleHoleId;
+    readonly critical: boolean;
+  },
+):
+  | { readonly tag: "hit"; readonly state: BattleState }
+  | Exclude<
+      ReturnType<typeof resolveHuntersPreyHordeBreakerMiss>,
+      { readonly tag: "hit" }
+    > {
+  const hitUses = resolveAnyAttackHitUsesForSubject({
+    state: input.rolledState,
+    subject: input.subject,
+    invalidFillState: input.state,
+    actorId: input.subject.actorId,
+    attackRollHoleId: input.attackRollHoleId,
+    hit: input.hit,
+    criticalHit: input.critical,
+    fills: input.fillSet.triggeredUseFills,
+  });
+  if (hitUses.tag === "result") return hitUses;
+  const miss = resolveHuntersPreyHordeBreakerMiss({
+    ...input,
+    rolledState: hitUses.state,
+  });
+  return miss.tag === "hit" ? { tag: "hit", state: hitUses.state } : miss;
+}
+
 function resolveHuntersPreyHordeBreakerMiss(input: {
   readonly state: BattleState;
   readonly rolledState: BattleState;
@@ -4868,7 +4897,7 @@ function resolveHuntersPreyHordeBreakerAfterPrimaryDamage(input: {
   } = preparation;
   const effectiveHordeBreakerAttackRoll = hordeBreakerAttackRoll.attackRoll;
   const hit = hordeBreakerAttackRoll.hits;
-  const rolledState = consumeHelpAttackForAttackRoll(
+  let rolledState = consumeHelpAttackForAttackRoll(
     recordAttackRollOngoingFeatures(
       revealHidden(
         battleStateAfterAttackRollAfterRollUses(
@@ -4987,17 +5016,20 @@ function resolveHuntersPreyHordeBreakerAfterPrimaryDamage(input: {
       return { tag: "result", result: attackHitReactionWindow };
     }
   }
-  const hordeBreakerMiss = resolveHuntersPreyHordeBreakerMiss({
+  const hordeBreakerMiss = resolveHuntersPreyHordeBreakerHitUsesAndMiss({
     ...input,
     rolledState,
     attack: hordeBreakerAttack,
     attackRoll: effectiveHordeBreakerAttackRoll,
+    attackRollHoleId: hordeBreakerAttackRoll.fill.holeId,
     target: secondTarget,
     targetFacts,
     family: decision.family,
     hit,
+    critical,
   });
   if (hordeBreakerMiss.tag !== "hit") return hordeBreakerMiss;
+  rolledState = hordeBreakerMiss.state;
   const hordeBreakerDamageDieFloorChoiceUnitIds =
     eligibleAttackDamageDieFloorProcedureRefs(
       rolledState,
@@ -5234,7 +5266,7 @@ type HuntersPreyHordeBreakerPreparation =
 function resolveHuntersPreyHordeBreakerDecision(
   input: Parameters<typeof prepareHuntersPreyHordeBreakerAttack>[0],
 ): AdditionalWeaponAttackDecisionResolution<ProcedureExecutionAdditionalWeaponAttackFamily> {
-  const decision = resolveAdditionalWeaponAttackDecision({
+  return resolveAdditionalWeaponAttackDecision({
     kind: "procedureExecution",
     state: input.state,
     subject: input.subject,
@@ -5255,20 +5287,6 @@ function resolveHuntersPreyHordeBreakerDecision(
       attackGrantForHostSubject(input.subject),
     ),
   });
-  if (decision.tag !== "use") {
-    if (hordeBreakerTriggeredUseFillsArePresent(input.fillSet)) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Horde Breaker Graze requires an eligible Horde Breaker attack.",
-        ),
-      };
-    }
-    return decision;
-  }
-  return decision;
 }
 
 function prepareHuntersPreyHordeBreakerAttack(input: {
@@ -5401,23 +5419,11 @@ function hordeBreakerFillsThroughAttackRoll(
   );
 }
 
-function hordeBreakerTriggeredUseFillsArePresent(
-  fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
-): boolean {
-  return triggeredUseFillsNameAttack(
-    fillSet.triggeredUseFills,
-    HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
-  );
-}
-
 function hordeBreakerFillIsAbsent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
-  return (
-    !hordeBreakerTriggeredUseFillsArePresent(fillSet) &&
-    additionalWeaponAttackFillsAreAbsent(
-      huntersPreyHordeBreakerAdditionalWeaponAttackFills(fillSet),
-    )
+  return additionalWeaponAttackFillsAreAbsent(
+    huntersPreyHordeBreakerAdditionalWeaponAttackFills(fillSet),
   );
 }
 
