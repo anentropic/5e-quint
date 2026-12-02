@@ -7845,6 +7845,32 @@ export type BattleTriggeredUseDecisionHole = {
   readonly point: BattleAttackOutcomePoint;
   readonly choices: TriggeredUseDecisionChoices;
 };
+/** One use offered at a point, as the point's order hole lists it. */
+export type BattleTriggeredUseOrderOption = {
+  readonly useRef: BattleProcedureExecutionRef;
+  /** The creature whose use it is. */
+  readonly actorId: CombatantId;
+  readonly label: string;
+};
+/**
+ * Two or more uses offered at one point of an attack happen at the same time,
+ * so the creature whose turn it is orders them (Simultaneous Effects), even
+ * when the attack is made on that creature's turn by someone else.
+ */
+export type BattleTriggeredUseOrderHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "triggeredUseOrder";
+  readonly label: string;
+  /** The creature whose turn it is, who orders. */
+  readonly actorId: CombatantId;
+  readonly point: BattleAttackOutcomePoint;
+  readonly uses: readonly [
+    BattleTriggeredUseOrderOption,
+    BattleTriggeredUseOrderOption,
+    ...BattleTriggeredUseOrderOption[],
+  ];
+};
 export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "deathSavingThrow",
   "statBlockRecharge",
@@ -8247,6 +8273,7 @@ export type BattleHole =
   | BattleTemporaryHitPointChoiceHole
   | BattleTurnStartHeroicInspirationChoiceHole
   | BattleTriggeredUseDecisionHole
+  | BattleTriggeredUseOrderHole
   | BattlePersistentAreaSourceTurnTranslationHole
   | BattleMovementHole
   | BattleControlledVerticalSuspensionAltitudeChangeHole
@@ -8447,16 +8474,30 @@ export type BattleTriggeredUseDecisionFill = {
   readonly holeId: BattleHoleId;
   readonly value: TriggeredUseChoice;
 };
+/** The order the turn's creature gives the uses offered at one point. */
+export type BattleTriggeredUseOrderFill = {
+  readonly kind: "triggeredUseOrder";
+  readonly holeId: BattleHoleId;
+  readonly value: {
+    readonly useRefs: readonly [
+      BattleProcedureExecutionRef,
+      BattleProcedureExecutionRef,
+      ...BattleProcedureExecutionRef[],
+    ];
+  };
+};
 /**
  * The kinds of fill a chosen use's body can ask for after its decision: a
  * saving throw (Topple's), a further choice (Forceful Blow's move), a move,
- * a grapple's outcome (Punch and Grab's).
+ * a grapple's outcome (Punch and Grab's), or a target named again with fresh
+ * table facts (Punch and Grab's reach after an earlier use moved a creature).
  */
 export const TRIGGERED_USE_FOLLOW_UP_FILL_KINDS = [
   "savingThrowOutcome",
   "unitFeatureDecision",
   "movement",
   "grappleOutcome",
+  "targetChoice",
 ] as const;
 export type TriggeredUseFollowUpFillKind =
   (typeof TRIGGERED_USE_FOLLOW_UP_FILL_KINDS)[number];
@@ -8465,10 +8506,11 @@ export type TriggeredUseFollowUpFill = Extract<
   { readonly kind: TriggeredUseFollowUpFillKind }
 >;
 /**
- * The fills an attack received for its triggered uses: decisions, and the
- * follow-ups chosen uses ask for.
+ * The fills an attack received for its triggered uses: the order of each
+ * point's uses, decisions, and the follow-ups chosen uses ask for.
  */
 export type TriggeredUseFills = {
+  readonly orders: readonly BattleTriggeredUseOrderFill[];
   readonly decisions: readonly BattleTriggeredUseDecisionFill[];
   readonly followUps: readonly TriggeredUseFollowUpFill[];
 };
@@ -8491,6 +8533,7 @@ export type BattleFill =
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
   | BattleTriggeredUseDecisionFill
+  | BattleTriggeredUseOrderFill
   | {
       readonly kind: "readyDeclaration";
       readonly holeId: BattleHoleId;

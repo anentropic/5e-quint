@@ -394,6 +394,9 @@ function triggeredUseAdmissionError(
         "A triggered use fill names an Outcome Point the attack does not have.",
       ),
     ),
+    Match.when({ tag: "duplicate", fill: "order" }, () =>
+      selectedAttackFillError("A triggered use order was filled twice."),
+    ),
     Match.when({ tag: "duplicate", fill: "decision" }, () =>
       selectedAttackFillError("A triggered use decision was filled twice."),
     ),
@@ -452,6 +455,7 @@ const SELECTED_ATTACK_SUPPORTED_FILL_KINDS = [
   "targetingSaveInterdictionOutcome",
   "unitFeatureDecision",
   "triggeredUseDecision",
+  "triggeredUseOrder",
   "movement",
   "targetChoice",
   "objectTargetChoice",
@@ -510,8 +514,9 @@ function processSelectedAttackSupportedFill(input: {
     Match.when({ kind: "unitFeatureDecision" }, (value) =>
       processUnitFeatureDecisionFill(value, context),
     ),
-    /* v8 ignore start -- @preserve -- Internal invariant: a triggered use decision is admitted above. */
+    /* v8 ignore start -- @preserve -- Internal invariant: triggered use decisions and orders are admitted above. */
     Match.when({ kind: "triggeredUseDecision" }, () => null),
+    Match.when({ kind: "triggeredUseOrder" }, () => null),
     /* v8 ignore stop -- @preserve */
     Match.when({ kind: "movement" }, (value) =>
       processMovementFill(value, context),
