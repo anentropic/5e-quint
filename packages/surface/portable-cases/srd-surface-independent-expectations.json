@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "schemaSha256": "e5b02c8763cef2144c4c2cb52836b9a054533ca02f8311d4442632e5115c5cdb",
+  "schemaSha256": "e45c713c0822806a4c4353cc5b5822ff393bce7e067e70724ec125d86f3b9ac8",
   "dependencyContractSha256": "6ecb4623b66ef89ea994d4233be1f9cd6717ca2a7b6c1e21383cefa674b23155",
   "cases": [
     {
       "name": "valid published aggregate",
-      "inputSha256": "77c63d87073a1e546f25a3a1837e28441daf9235794161350e08bb142a2509f2",
+      "inputSha256": "b59b34ce731cfecc6f20473823ba654839306ba3ad175b04393ffdae78c22ace",
       "expected": {
         "tag": "accepted"
       }
@@ -367,7 +367,7 @@
     },
     {
       "name": "all canonical dependency fields are checked",
-      "inputSha256": "7a095f18532ffcbaf718bd672bbe915449ba1681825f0c728a86bbe548ca9a66",
+      "inputSha256": "e73b4b2db6f4dcfe4b5ae224d2e3e8da215a4d670f8450afb17c4a4ffd87beba",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -669,19 +669,26 @@
             "code": "dangling-authored-dependency",
             "path": "$.units[1].featureGrants[5].unitId",
             "targetKind": "unit",
-            "targetId": "bard_ability_score_improvement_l4",
+            "targetId": "bard_countercharm",
             "relation": "unit-reference"
           },
           {
             "code": "dangling-authored-dependency",
             "path": "$.units[1].featureGrants[6].unitId",
             "targetKind": "unit",
-            "targetId": "bard_expertise",
+            "targetId": "bard_ability_score_improvement_l4",
             "relation": "unit-reference"
           },
           {
             "code": "dangling-authored-dependency",
             "path": "$.units[1].featureGrants[7].unitId",
+            "targetKind": "unit",
+            "targetId": "bard_expertise",
+            "relation": "unit-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[1].featureGrants[8].unitId",
             "targetKind": "unit",
             "targetId": "bard_magical_secrets",
             "relation": "unit-reference"
@@ -787,6 +794,13 @@
           {
             "code": "dangling-authored-dependency",
             "path": "$.units[26].featureGrants[2].unitId",
+            "targetKind": "unit",
+            "targetId": "warlock_dark_ones_own_luck",
+            "relation": "unit-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[26].featureGrants[3].unitId",
             "targetKind": "unit",
             "targetId": "warlock_fiendish_resilience",
             "relation": "unit-reference"

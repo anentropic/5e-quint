@@ -19,10 +19,11 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike-option-grant
 // RAW-COVERAGE: runtime-owner RAW-QCORE7-MOVEMENT-GRAPPLE-001 RAW-PTG-REACTIONS-002 RAW-PTG-REACTIONS-004 RAW-PTG-REACTIONS-005 RAW-PTG-REACTIONS-006 RAW-QCORE9-UNIT-FEATURE-PROFILES-001 RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.failed-ability-check-resource-boost unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-damage-illumination spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-command-approach-route spell.invocation-command-drop-held-object spell.invocation-command-flee-route spell.invocation-command-halt-grovel spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.invocation-feather-fall-mitigation spell.invocation-mirror-image-hit-interception spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-counterspell spell.reaction-hellish-rebuke spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-damage-illumination spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-command-approach-route spell.invocation-command-drop-held-object spell.invocation-command-flee-route spell.invocation-command-halt-grovel spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.invocation-feather-fall-mitigation spell.invocation-mirror-image-hit-interception spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-counterspell spell.reaction-hellish-rebuke spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DRAGONS_BREATH_GRANTED_ACTION
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE BATTLE.SPELL.FEATHER_FALL_MITIGATION_LIFECYCLE BATTLE.SPELL.REACTION_CASTING_TIME BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.AFTER_HIT_DAMAGE_RIDERS
+// KERNEL-COVERAGE: runtime-owner BATTLE.ROLLED_DICE.HEROIC_INSPIRATION_REROLL
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.CONCENTRATION_BREAK_TEARDOWN
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner CHARACTER.LIFECYCLE.LAYER_PROJECTION BATTLE.COMPOSITION.REDUCER_SPINE_CONTRACT BATTLE.COMPOSITION.REDUCER_ROUTE_CONNECTOR
@@ -35,6 +36,7 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 import { Match } from "effect";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
+import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 
 import {
   resolveFallDamageLandingSubject,
@@ -126,7 +128,7 @@ import {
   resolveProtectionRelevantEffectSaveCommand,
 } from "./protection-charm-procedures.ts";
 import { resolveCastAttackHitBonusActionSpellCommand } from "./attack-hit-bonus-action-spell-procedures.ts";
-import { resolveD20TestRerollFills } from "./d20-test-reroll-fills.ts";
+import { resolveRollRerollFills } from "./roll-reroll-fills.ts";
 import { invalidResult } from "./result-helpers.ts";
 import { battleReducerRouteForInterrupt } from "./interrupt-route-projection.ts";
 import { battleReducerRouteForResolution } from "./reducer-route.ts";
@@ -461,33 +463,45 @@ function resolveNormalizedBattleSubject(
     /* v8 ignore stop -- @preserve */
     return resolveBattleSubjectInternal(replayAdmission.input, options);
   }
-  return resolveBattleSubjectThroughD20TestRerolls(input, options);
+  return resolveBattleSubjectThroughRerollFills(input, options);
 }
 
-/** Fold the subject's after-roll decisions, then resolve it with the state they leave. */
-function resolveBattleSubjectThroughD20TestRerolls(
+/**
+ * Checks the after-roll decisions on the subject's rolls, in the order they
+ * were made, and resolves it from the state after what they spend.
+ */
+function resolveBattleSubjectThroughRerollFills(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): BattleResolutionResult {
-  if (subjectResumesActiveReplay(input, options)) {
+  // A subject an interrupt checkpoint holds resolves in the interrupt's
+  // continuation, which replays its fills and checks their decisions there;
+  // a prefix of the fills resolved here would replay past them.
+  if (interruptSubjectRequiresCheckpoint(input, options))
     return resolveBattleSubjectAfterD20TestRerolls(input, options);
-  }
-  const d20TestRerolls = resolveD20TestRerollFills({
+  const rollRerolls = resolveRollRerollFills({
     resolutionInput: input,
     resolvePrefix: (prefixInput) =>
       resolveBattleSubjectAfterD20TestRerolls(prefixInput, options),
     interruptRouteOptions: options.interruptRouteOptions,
   });
-  if (d20TestRerolls.tag === "settled") {
-    return d20TestRerolls.result;
+  if (rollRerolls.tag === "settled") {
+    return rollRerolls.result;
   }
-  if (d20TestRerolls.state === input.state) {
-    return resolveBattleSubjectAfterD20TestRerolls(input, options);
-  }
-  const rerolledAdmission = admitBattleResolutionInput({
-    ...input,
-    state: d20TestRerolls.state,
-  });
+  const afterRerolls = admittedInputAfterRerollSpends(input, rollRerolls.state);
+  if (afterRerolls.tag === "invalid") return afterRerolls;
+  return resolveBattleSubjectAfterD20TestRerolls(afterRerolls.input, options);
+}
+
+/** The input admitted again for the state after its rolls' reroll costs. */
+function admittedInputAfterRerollSpends(
+  input: AdmittedBattleResolutionInput,
+  state: BattleState,
+):
+  | { readonly tag: "admitted"; readonly input: AdmittedBattleResolutionInput }
+  | Extract<BattleResolutionResult, { readonly tag: "invalid" }> {
+  if (state === input.state) return { tag: "admitted", input };
+  const rerolledAdmission = admitBattleResolutionInput({ ...input, state });
   /* v8 ignore start -- @preserve -- Spending a reroll's cost changes only the roller's Heroic Inspiration or resource uses and the subject's accepted rolls; procedure bindings come from the roller's execution, which the spend preserves. */
   if (rerolledAdmission.tag === "staleCharacterProcedure") {
     return invalidResult(
@@ -497,10 +511,7 @@ function resolveBattleSubjectThroughD20TestRerolls(
     );
   }
   /* v8 ignore stop -- @preserve */
-  return resolveBattleSubjectAfterD20TestRerolls(
-    rerolledAdmission.input,
-    options,
-  );
+  return { tag: "admitted", input: rerolledAdmission.input };
 }
 
 const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
@@ -533,21 +544,6 @@ function interruptSubjectRequiresCheckpoint(
       subject.tag === "runtimeCommand" &&
       subject.command === "reportReadyTrigger"
     )
-  );
-}
-
-/**
- * A subject that answers a replay's holes: the replay restores the subject's
- * own evidence and folds its after-roll decisions itself, so folding them here
- * too would spend each decision's cost twice.
- */
-function subjectResumesActiveReplay(
-  input: AdmittedBattleResolutionInput,
-  options: ResolveBattleSubjectInternalOptions,
-): boolean {
-  return (
-    interruptSubjectRequiresCheckpoint(input, options) &&
-    currentInterruptFrame(input.state)?.kind === "replayContinuation"
   );
 }
 
@@ -960,7 +956,7 @@ function resolveBattleSubjectAfterD20TestRerolls(
   if (input.admissionKind !== "general") {
     return consumeOrCloseLegendaryActionWindow(
       input.subject,
-      resolveSpecializedAdmission(input),
+      resolveSpecializedAdmission(input, handledInterruptTrigger),
     );
   }
   const admittedSubject = input.subject;
@@ -1340,9 +1336,15 @@ function resolveSpecializedAdmission(
     AdmittedBattleResolutionInput,
     { readonly admissionKind: "general" }
   >,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
 ): BattleResolutionResult {
   return Match.value(input).pipe(
-    Match.when({ admissionKind: "unitFeature" }, resolveUnitFeature),
+    Match.when({ admissionKind: "unitFeature" }, (unitFeatureInput) =>
+      resolveUnitFeature({
+        ...unitFeatureInput,
+        ...optionalProperty("handledInterruptTrigger", handledInterruptTrigger),
+      }),
+    ),
     Match.when(
       { admissionKind: "druidWildShape" },
       resolveDruidWildShapeUnitFeature,
