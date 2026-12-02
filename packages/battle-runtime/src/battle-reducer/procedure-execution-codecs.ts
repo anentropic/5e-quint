@@ -4,7 +4,7 @@ import { ATTACK_ROLL_MODES } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   ATTACK_OUTCOME_EVENTS,
   ATTACK_RANGES,
-  ATTACK_SOURCES,
+  type AttackOutcomeTrigger,
   ATTACK_TARGET_KINDS,
   ATTACK_TURNS,
   ATTACK_WEAPON_CATEGORIES,
@@ -33,6 +33,10 @@ import {
   BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
   DRACONIC_ANCESTRY_DAMAGE_TYPES,
   DRACONIC_ANCESTRY_DAMAGE_TYPE_HOLE_ID,
+  D20_TEST_FEATURE_DIE_TESTS,
+  D20_TEST_ADDED_DIE_OFFER_WINDOWS,
+  MARTIAL_ARTS_BASE_DIE_SIZE,
+  MARTIAL_ARTS_DIE_TIERS,
   ONGOING_FEATURE_SPEED_GRANT_KINDS,
   ONGOING_FEATURE_WILD_SHAPE_RETENTIONS,
   PASSIVE_CONDITION_SAVING_THROW_ROLL_MODE_CONDITIONS,
@@ -56,6 +60,7 @@ import {
 export const LiteralUnitSupportProcedureExecutionSchema = Schema.Literals([
   "markedCreatureDefensesDisclosure",
   "combatTurnStartHeroicInspiration",
+  "selfRestorationAtTurnEnd",
   "weaponOrUnarmedCriticalRange19",
   "attackDamageRider",
   "saveDamageReplacement",
@@ -68,31 +73,43 @@ export const LiteralUnitSupportProcedureExecutionSchema = Schema.Literals([
   "zeroHitPointReplacement",
 ]);
 
+const commonAttackOutcomeFacetFields = {
+  attackRange: Schema.optionalKey(Schema.Literals(ATTACK_RANGES)),
+  target: Schema.optionalKey(Schema.Literals(ATTACK_TARGET_KINDS)),
+  attackAbility: Schema.optionalKey(Schema.Literals(ABILITIES)),
+  turn: Schema.optionalKey(Schema.Literals(ATTACK_TURNS)),
+  grantedBy: Schema.optionalKey(Schema.Literals(ATTACK_GRANTS)),
+};
+
+const AttackOutcomeFacetsExecutionSchema = Schema.Union([
+  Schema.Struct({
+    ...commonAttackOutcomeFacetFields,
+    attackSource: Schema.optionalKey(Schema.Literal("weapon")),
+    weaponMastery: Schema.optionalKey(Schema.Literals(ATTACK_WEAPON_MASTERIES)),
+    weaponCategory: Schema.optionalKey(
+      Schema.Literals(ATTACK_WEAPON_CATEGORIES),
+    ),
+    weaponUsage: Schema.optionalKey(Schema.Literals(ATTACK_WEAPON_USAGES)),
+    weaponProperties: Schema.optionalKey(
+      Schema.NonEmptyArray(Schema.Literals(ATTACK_WEAPON_PROPERTIES)),
+    ),
+  }),
+  Schema.Struct({
+    ...commonAttackOutcomeFacetFields,
+    attackSource: Schema.Literal("unarmedStrike"),
+    weaponMastery: Schema.optionalKey(Schema.Literal("none")),
+    weaponCategory: Schema.optionalKey(Schema.Never),
+    weaponUsage: Schema.optionalKey(Schema.Never),
+    weaponProperties: Schema.optionalKey(Schema.Never),
+  }),
+]);
+
 export const AttackOutcomeTriggerExecutionSchema = Schema.Struct({
   on: Schema.Literals(ATTACK_OUTCOME_EVENTS),
   filter: Schema.Struct({
-    anyOf: Schema.NonEmptyArray(
-      Schema.Struct({
-        attackSource: Schema.optionalKey(Schema.Literals(ATTACK_SOURCES)),
-        attackRange: Schema.optionalKey(Schema.Literals(ATTACK_RANGES)),
-        target: Schema.optionalKey(Schema.Literals(ATTACK_TARGET_KINDS)),
-        attackAbility: Schema.optionalKey(Schema.Literals(ABILITIES)),
-        turn: Schema.optionalKey(Schema.Literals(ATTACK_TURNS)),
-        weaponMastery: Schema.optionalKey(
-          Schema.Literals(ATTACK_WEAPON_MASTERIES),
-        ),
-        weaponCategory: Schema.optionalKey(
-          Schema.Literals(ATTACK_WEAPON_CATEGORIES),
-        ),
-        weaponUsage: Schema.optionalKey(Schema.Literals(ATTACK_WEAPON_USAGES)),
-        weaponProperties: Schema.optionalKey(
-          Schema.NonEmptyArray(Schema.Literals(ATTACK_WEAPON_PROPERTIES)),
-        ),
-        grantedBy: Schema.optionalKey(Schema.Literals(ATTACK_GRANTS)),
-      }),
-    ),
+    anyOf: Schema.NonEmptyArray(AttackOutcomeFacetsExecutionSchema),
   }),
-});
+}) satisfies Schema.Schema<AttackOutcomeTrigger>;
 
 export const WeaponMasteryProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literals(WEAPON_MASTERY_PROPERTY_SUPPORT_PROFILES),
@@ -734,16 +751,38 @@ export const ExtraActionGrantProcedureExecutionSchema = Schema.Struct({
   restriction: ActionRestrictionSchema,
 });
 
-export const SelfBonusActionHealingProcedureExecutionSchema = Schema.Struct({
-  kind: Schema.Literal("selfBonusActionHealing"),
-  dice: Schema.Finite,
-  dieSize: Schema.Finite,
-  flatBase: Schema.Finite,
-  flatPerLevel: Schema.Finite,
-  startingAtLevel: Schema.Finite,
-  className: Schema.Literals(CLASS_NAMES),
-  classLevel: ClassLevel,
-});
+const selfBonusActionHealingKind = Schema.Literal("selfBonusActionHealing");
+
+export const SelfBonusActionHealingProcedureExecutionSchema = Schema.Union([
+  Schema.Struct({
+    kind: selfBonusActionHealingKind,
+    dice: Schema.Finite,
+    dieSize: Schema.Finite,
+    abilityHealing: Schema.optionalKey(Schema.Never),
+    flatBase: Schema.Finite,
+    flatPerLevel: Schema.Finite,
+    startingAtLevel: Schema.Finite,
+    className: Schema.Literals(CLASS_NAMES),
+    classLevel: ClassLevel,
+  }),
+  Schema.Struct({
+    kind: selfBonusActionHealingKind,
+    dice: Schema.Literal(1),
+    dieSize: Schema.Literals([
+      MARTIAL_ARTS_BASE_DIE_SIZE,
+      ...MARTIAL_ARTS_DIE_TIERS.map(({ dieSize }) => dieSize),
+    ]),
+    abilityHealing: Schema.Struct({
+      ability: Schema.Literal("wis"),
+      minimum: Schema.Literal(1),
+    }),
+    flatBase: Schema.optionalKey(Schema.Never),
+    flatPerLevel: Schema.optionalKey(Schema.Never),
+    startingAtLevel: Schema.optionalKey(Schema.Never),
+    className: Schema.optionalKey(Schema.Never),
+    classLevel: Schema.optionalKey(Schema.Never),
+  }),
+]);
 
 export const BonusActionHealingMovementRiderProcedureExecutionSchema =
   Schema.Struct({
@@ -928,15 +967,23 @@ const AttackDamageReductionZeroDamageRedirectProcedureExecutionSchema =
 const AttackDamageReductionProcedureExecutionFields = {
   kind: Schema.Literal("attackDamageReduction"),
   requiresVisibleAttacker: Schema.optionalKey(Schema.Literal(true)),
-  damageIncludes: Schema.optionalKey(Schema.Array(DamageTypeSchema)),
+  damageFilter: Schema.optionalKey(Schema.Never),
+} as const;
+
+const AttackDamageReductionRollProcedureExecutionSchema = Schema.Struct({
+  kind: Schema.Literal("dicePlusAbilityModifierPlusClassLevel"),
+  dieSize: Schema.Literal(10),
+  ability: Schema.Literal("dex"),
+});
+
+const ListedAttackDamageReductionFields = {
+  ...AttackDamageReductionProcedureExecutionFields,
   reduction: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("halfDamage") }),
-    Schema.Struct({
-      kind: Schema.Literal("dicePlusAbilityModifierPlusClassLevel"),
-      dieSize: Schema.Literal(10),
-      ability: Schema.Literal("dex"),
-    }),
+    AttackDamageReductionRollProcedureExecutionSchema,
   ]),
+  damageIncludes: Schema.optionalKey(Schema.Array(DamageTypeSchema)),
+  acceptsAnyDamageType: Schema.optionalKey(Schema.Never),
 } as const;
 
 const ReactionRollOrDamageReductionModifierProcedureExecutionSchema =
@@ -959,9 +1006,20 @@ const ReactionRollOrDamageReductionModifierProcedureExecutionSchema =
       requiresVisibleCreature: Schema.Literal(true),
       reduction: ResourceDieReductionProcedureExecutionSchema,
     }),
-    Schema.Struct(AttackDamageReductionProcedureExecutionFields),
+    Schema.Struct({
+      ...ListedAttackDamageReductionFields,
+      zeroDamageRedirect: Schema.optionalKey(Schema.Never),
+    }),
+    Schema.Struct({
+      ...ListedAttackDamageReductionFields,
+      zeroDamageRedirect:
+        AttackDamageReductionZeroDamageRedirectProcedureExecutionSchema,
+    }),
     Schema.Struct({
       ...AttackDamageReductionProcedureExecutionFields,
+      reduction: AttackDamageReductionRollProcedureExecutionSchema,
+      damageIncludes: Schema.NonEmptyArray(DamageTypeSchema),
+      acceptsAnyDamageType: Schema.Literal(true),
       zeroDamageRedirect:
         AttackDamageReductionZeroDamageRedirectProcedureExecutionSchema,
     }),
@@ -1402,6 +1460,11 @@ export const PaladinSacredWeaponProcedureExecutionSchema = Schema.Struct({
 
 export const UnitSupportProcedureExecutionSchema = Schema.Union([
   LiteralUnitSupportProcedureExecutionSchema,
+  Schema.Struct({
+    kind: Schema.Literal("markedDamageSecondaryTarget"),
+    markSpellProcedureRefs: Schema.NonEmptyArray(BattleProcedureExecutionRef),
+    secondaryRangeFeet: Schema.Literal(30),
+  }),
   Schema.Struct({
     kind: Schema.Literal("passiveInitiativeRollMode"),
     initiative: Schema.Struct({

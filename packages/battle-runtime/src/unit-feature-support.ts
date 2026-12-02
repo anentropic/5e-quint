@@ -3,7 +3,7 @@
 import type { AttackRollDefenseSelection as SharedAttackRollDefenseSelection } from "@dnd/shared/game-facts";
 // RAW-COVERAGE: runtime-owner RAW-QCORE9-UNIT-FEATURE-PROFILES-001
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bonus-action-healing-movement-rider
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.acrobatic-movement unit-feature.action-surge-resource unit-feature.alternate-action-cost unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-die-floor unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.d20-test-feature-die unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.failed-save-reaction-reroll unit-feature.failed-saving-throw-reroll unit-feature.fighter-tactical-master unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.ongoing-feature-fly-speed-grant unit-feature.ongoing-feature-size-change unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.remarkable-athlete unit-feature.retaliation-reaction-attack unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-slow unit-feature.weapon-mastery-topple unit-feature.zero-hit-point-replacement
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.ongoing-feature-fly-speed-grant unit-feature.ongoing-feature-size-change unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.d20-test-feature-die unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement unit-feature.failed-save-reaction-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike-option-grant
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
@@ -1167,6 +1167,7 @@ export type BattleTacticalMasterReplacementSupportProfile = {
   readonly replacementProperties: typeof TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES;
 };
 export type BattleUnitSupportProfile =
+  | "selfRestorationAtTurnEnd"
   | BattleAlternateActionCostSupportProfile
   | BattleBonusActionDelegatedStandardActionsSupportProfile
   | BattleMonkFocusBattleOptionsSupportProfile
@@ -1460,6 +1461,15 @@ function initiativeAndActivationProfilesForUnit(
       );
 }
 
+function selfRestorationSupportProfiles(
+  unit: BattleUnitSupportProfilesInput["unit"],
+): readonly ["selfRestorationAtTurnEnd"] | readonly [] {
+  return unit.kind === "class_feature" &&
+    unit.mechanics.family === "self_restoration"
+    ? ["selfRestorationAtTurnEnd"]
+    : [];
+}
+
 function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
   inputWithHuntersPreyAdmission: BattleUnitSupportProfilesInputWithHuntersPreyAdmission,
 ): Result.Result<
@@ -1475,6 +1485,7 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
   const supportProfiles = [
     ...markedCreatureDisclosureSupportProfiles(input.unit),
     ...combatTurnStartHeroicInspirationSupportProfiles(input.unit),
+    ...selfRestorationSupportProfiles(input.unit),
   ];
 
   const bonusActionStandardActionSupport =
@@ -2290,41 +2301,25 @@ export type ReactionRollOrDamageReductionProfile =
       readonly requiresVisibleCreature: true;
       readonly reduction: ReactionReductionResourceDie;
     }
-  | {
+  | ({
       readonly kind: "attackDamageReduction";
       readonly requiresVisibleAttacker?: true;
-      readonly damageIncludes?: readonly DamageType[];
-      readonly reduction:
-        | { readonly kind: "halfDamage" }
-        | {
-            readonly kind: "dicePlusAbilityModifierPlusClassLevel";
-            readonly dieSize: 10;
-            readonly ability: "dex";
-          };
-      readonly zeroDamageRedirect?: {
-        readonly spends: ReactionReductionResourceSpend;
-        readonly save: {
-          readonly ability: "dex";
-          readonly dc: {
-            readonly kind: "abilityPlusProficiency";
-            readonly base: 8;
-            readonly ability: "wis";
-          };
-        };
-        readonly damage: {
-          readonly dice: {
-            readonly dice: 2;
-            readonly dieSize: DamageDieSize;
-          };
-          readonly ability: "dex";
-          readonly damageType: "sameTypeDealtByAttack";
-        };
-        readonly targetGate: {
-          readonly melee: "visibleWithin5Feet";
-          readonly ranged: "visibleWithin60FeetWithoutTotalCover";
-        };
-      };
-    }
+    } & (
+      | {
+          readonly damageIncludes?: readonly DamageType[];
+          readonly acceptsAnyDamageType?: never;
+          readonly reduction:
+            | { readonly kind: "halfDamage" }
+            | AttackDamageReductionRollProfile;
+          readonly zeroDamageRedirect?: AttackDamageReductionRedirectProfile;
+        }
+      | {
+          readonly damageIncludes: ReadonlyNonEmptyArray<DamageType>;
+          readonly acceptsAnyDamageType: true;
+          readonly reduction: AttackDamageReductionRollProfile;
+          readonly zeroDamageRedirect: AttackDamageReductionRedirectProfile;
+        }
+    ))
   | {
       readonly kind: "fallDamageReduction";
       readonly reduction: {
@@ -2332,6 +2327,35 @@ export type ReactionRollOrDamageReductionProfile =
         readonly multiplier: 5;
       };
     };
+
+type AttackDamageReductionRollProfile = {
+  readonly kind: "dicePlusAbilityModifierPlusClassLevel";
+  readonly dieSize: 10;
+  readonly ability: "dex";
+};
+type AttackDamageReductionRedirectProfile = {
+  readonly spends: ReactionReductionResourceSpend;
+  readonly save: {
+    readonly ability: "dex";
+    readonly dc: {
+      readonly kind: "abilityPlusProficiency";
+      readonly base: 8;
+      readonly ability: "wis";
+    };
+  };
+  readonly damage: {
+    readonly dice: {
+      readonly dice: 2;
+      readonly dieSize: DamageDieSize;
+    };
+    readonly ability: "dex";
+    readonly damageType: "sameTypeDealtByAttack";
+  };
+  readonly targetGate: {
+    readonly melee: "visibleWithin5Feet";
+    readonly ranged: "visibleWithin60FeetWithoutTotalCover";
+  };
+};
 
 type AuthoredAttackDamageReductionZeroDamageRedirect = {
   readonly spends: {
@@ -2574,16 +2598,28 @@ export type SupportedUnitFeatureFacts =
       readonly kind: "extraActionGrant";
       readonly restriction: ActionRestriction;
     }
-  | {
+  | ({
       readonly kind: "selfBonusActionHealing";
-      readonly dice: number;
-      readonly dieSize: number;
-      readonly flatBase: number;
-      readonly flatPerLevel: number;
-      readonly startingAtLevel: number;
-      readonly className: ClassName;
-      readonly classLevel: ClassLevel;
-    }
+    } & (
+      | {
+          readonly abilityHealing?: never;
+          readonly dice: number;
+          readonly dieSize: number;
+          readonly flatBase: number;
+          readonly flatPerLevel: number;
+          readonly startingAtLevel: number;
+          readonly className: ClassName;
+          readonly classLevel: ClassLevel;
+        }
+      | {
+          readonly dice: 1;
+          readonly dieSize: MartialArtsDieSize;
+          readonly abilityHealing: {
+            readonly ability: "wis";
+            readonly minimum: 1;
+          };
+        }
+    ))
   | {
       readonly kind: "ongoingFeature";
       readonly activationTrigger: "bonusAction" | "firstAttackRoll";
@@ -5897,6 +5933,24 @@ function fixedDiceDeltaValue(delta: DiceDelta): number | null {
   return delta.sign === "-" ? -value : value;
 }
 
+function attackDamageReductionEligibility(
+  trigger: {
+    readonly damageIncludes?: ReadonlyNonEmptyArray<DamageType>;
+    readonly anyDamageTypeAtClassLevel?: number;
+  },
+  classLevel: ClassLevel,
+) {
+  const { damageIncludes, anyDamageTypeAtClassLevel } = trigger;
+  if (damageIncludes === undefined) return {};
+  if (
+    anyDamageTypeAtClassLevel !== undefined &&
+    classLevel >= anyDamageTypeAtClassLevel
+  ) {
+    return { damageIncludes, acceptsAnyDamageType: true as const };
+  }
+  return { damageIncludes };
+}
+
 function reactionRollOrDamageReductionMechanicsProjection(
   unit: AuthoredUnitSource,
   classLevel: ClassLevel,
@@ -6000,9 +6054,7 @@ function reactionRollOrDamageReductionMechanicsProjection(
         return [
           {
             kind: "attackDamageReduction",
-            ...("damageIncludes" in modifier.trigger
-              ? { damageIncludes: modifier.trigger.damageIncludes }
-              : {}),
+            ...attackDamageReductionEligibility(modifier.trigger, classLevel),
             reduction: {
               kind: "dicePlusAbilityModifierPlusClassLevel",
               dieSize: 10,
@@ -7934,13 +7986,28 @@ function parseSelfBonusActionHealingUnitFeatureProfile(
     return null;
   }
   /* v8 ignore stop -- @preserve */
-  const classLevel = findCharacterClassLevel(classLevels, unit.className);
+  const classLevel = acquiredSelfBonusActionHealingClassLevel(
+    unit,
+    classLevels,
+  );
   /* v8 ignore start -- @preserve -- Unsupported character/profile pairing: admission requires the owning class level at or above the feature's acquisition level. */
-  if (classLevel === undefined || classLevel < unit.acquiredAtLevel) {
+  if (classLevel === undefined) {
     return null;
   }
   /* v8 ignore stop -- @preserve */
   const mechanics = unit.mechanics;
+  if (mechanics.family === "martial_arts_self_healing") {
+    return {
+      kind: "selfBonusActionHealing",
+      unit,
+      dice: 1,
+      dieSize: martialArtsSrdDieSizeAtClassLevel(classLevel),
+      abilityHealing: {
+        ability: mechanics.healing.amount.ability,
+        minimum: mechanics.healing.amount.minimum,
+      },
+    };
+  }
   /* v8 ignore start -- @preserve -- Unsupported structured input: self Bonus Action healing owns one activation, use-count, reset-cadence, and direct-phase shape. The admitted healing projection remains measured below. */
   if (
     mechanics.family !== "activation" ||
@@ -7988,6 +8055,25 @@ function parseSelfBonusActionHealingUnitFeatureProfile(
     className: unit.className,
     classLevel,
   };
+}
+
+function acquiredSelfBonusActionHealingClassLevel(
+  unit: Extract<AuthoredUnitSource, { readonly kind: "class_feature" }>,
+  classLevels: readonly CharacterBattleClassLevel[],
+): ClassLevel | undefined {
+  if (
+    unit.mechanics.family === "martial_arts_self_healing" &&
+    unit.className !== "monk"
+  ) {
+    return undefined;
+  }
+  const classLevel = findCharacterClassLevel(classLevels, unit.className);
+  /* v8 ignore start -- @preserve -- Unsupported character/profile pairing: admission requires the owning class level at or above the feature's acquisition level. */
+  if (classLevel === undefined || classLevel < unit.acquiredAtLevel) {
+    return undefined;
+  }
+  /* v8 ignore stop -- @preserve */
+  return classLevel;
 }
 
 function parseOngoingFeatureUnitFeatureProfile(

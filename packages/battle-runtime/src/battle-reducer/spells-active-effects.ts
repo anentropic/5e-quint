@@ -138,6 +138,8 @@ import {
 } from "./magic-suppression-ongoing-effect.ts";
 import {
   COMPELLED_GROVEL_CONDITION,
+  CREATURE_REVEAL_EMISSION_FACTS,
+  CREATURE_REVEAL_EMISSION_RADIUS_FEET,
   PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION,
   PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
   PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
@@ -162,7 +164,10 @@ import {
   persistentAreaTraitRadiusFeet,
 } from "./persistent-spell-area-binding.ts";
 import { spellProcedureBoundToActiveEffect } from "./spell-active-effect-binding.ts";
-import { spellProcedureBoundToOccurrenceSource } from "./spell-active-effect-binding.ts";
+import {
+  spellAttackRidersIncludeCreatureRevealPair,
+  spellProcedureBoundToOccurrenceSource,
+} from "./spell-active-effect-binding.ts";
 import {
   endOfNextTurnExpiration,
   END_OF_NEXT_TURN_DURING_TURN,
@@ -340,7 +345,7 @@ export function fallingCreatureMitigationLandingCleanupForCombatant(
   };
 }
 
-export function applySpellActiveEffects(
+export function applyCreatureSpellAttackHitEffects(
   state: BattleState,
   actorId: CombatantId,
   targetId: CombatantId,
@@ -394,7 +399,11 @@ export function applySpellActiveEffects(
   })();
   const riderApplication = invocation.postDamageRiders
     .filter(isSpellActiveEffectPostDamageRider)
-    .reduce(
+    .reduce<
+      typeof laterDamageApplication & {
+        readonly revealEffectRef: BattleEffectExecutionRef | undefined;
+      }
+    >(
       (application, rider) => {
         const effects = application.effects;
         const replacedEffects = effects.filter((effect) =>
@@ -416,6 +425,10 @@ export function applySpellActiveEffects(
         return {
           state: applied.state,
           target: applied.target,
+          revealEffectRef:
+            applied.effect.kind === "invisibleBenefitDenied"
+              ? applied.effect.effectRef
+              : application.revealEffectRef,
           effects: [
             ...effects.filter((effect) => !replacedEffects.includes(effect)),
             applied.effect,
@@ -425,19 +438,26 @@ export function applySpellActiveEffects(
       {
         ...laterDamageApplication,
         effects: laterDamageApplication.effects,
+        revealEffectRef: undefined,
       },
     );
 
-  return {
-    ...riderApplication.state,
-    combatants: new Map(riderApplication.state.combatants).set(
-      targetId,
-      battleCreatureWithSpellActiveEffects(
-        riderApplication.target,
-        riderApplication.effects,
+  return applySpellLightEmitterEffects(
+    {
+      ...riderApplication.state,
+      combatants: new Map(riderApplication.state.combatants).set(
+        targetId,
+        battleCreatureWithSpellActiveEffects(
+          riderApplication.target,
+          riderApplication.effects,
+        ),
       ),
-    ),
-  };
+    },
+    actorId,
+    { kind: "combatant", combatantId: targetId },
+    invocation,
+    riderApplication.revealEffectRef,
+  );
 }
 
 export function battleLightEmitters(
@@ -552,6 +572,12 @@ export function battleLightEmitters(
 function projectStoredLightEmitter(
   emitter: BattleStoredLightEmitter,
 ): BattleLightEmitter {
+  if (emitter.kind === "spellLightEmitter") {
+    const { effectRef, revealEffectRef, ...projection } = emitter;
+    void effectRef;
+    void revealEffectRef;
+    return projection;
+  }
   const { effectRef, ...projection } = emitter;
   void effectRef;
   return projection;
@@ -1288,6 +1314,7 @@ export function applySpellLightEmitterEffects(
     BattleExecutableSpellInvocation,
     { readonly procedure: "heldLightHurl" | "spellAttackDamage" }
   >,
+  revealEffectRef?: BattleEffectExecutionRef,
 ): BattleState {
   if (invocation.procedure !== "spellAttackDamage") {
     return state;
@@ -1311,6 +1338,7 @@ export function applySpellLightEmitterEffects(
         attachment,
         invocation,
         rider,
+        revealEffectRef,
       ),
     });
     return {
@@ -1336,10 +1364,13 @@ export function applySpellLightEmitterEffects(
 }
 
 export function expireBattleLightEmitters(
-  emitters: readonly BattleStoredLightEmitter[],
+  state: BattleState,
   shouldExpire: (emitter: BattleStoredLightEmitter) => boolean,
-): readonly BattleStoredLightEmitter[] {
-  return emitters.filter((emitter) => !shouldExpire(emitter));
+): BattleState {
+  const lightEmitters = state.lightEmitters.filter(
+    (emitter) => !shouldExpire(emitter),
+  );
+  return { ...state, lightEmitters };
 }
 
 export function tickDurationBattleLightEmitters(
@@ -1349,7 +1380,10 @@ export function tickDurationBattleLightEmitters(
     if (emitter.kind === "objectInvisibleRevealLightEmitter") {
       return [emitter];
     }
-    if (emitter.expiresAt.kind !== "duration") {
+    if (
+      emitter.revealEffectRef !== undefined ||
+      emitter.expiresAt.kind !== "duration"
+    ) {
       return [emitter];
     }
     const remainingTicks = Number(emitter.expiresAt.durationTicks) - 1;
@@ -1518,6 +1552,7 @@ function lightEmitterFromPostDamageRider(
     { readonly procedure: "spellAttackDamage" }
   >,
   rider: SpellLightEmissionPostDamageRider,
+  revealEffectRef: BattleEffectExecutionRef | undefined,
 ): BattleStoredLightEmitterTemplate {
   const expiresAt = activeEffectExpirationForPostDamageRider(
     state,
@@ -1529,29 +1564,41 @@ function lightEmitterFromPostDamageRider(
     sourceProcedureRef: invocation.sourceProcedureRef,
     sourceCombatantId: actorId,
   };
-  return attachment.kind === "object" &&
+  if (
     rider.emission.kind === "dim" &&
-    Number(rider.emission.radiusFeet) === 10 &&
+    Number(rider.emission.radiusFeet) ===
+      CREATURE_REVEAL_EMISSION_RADIUS_FEET &&
     expiresAt.kind === "endOfTurn" &&
-    invocation.postDamageRiders.some(
-      (postDamageRider) => postDamageRider.kind === "invisibleBenefitDenied",
-    )
-    ? {
+    spellAttackRidersIncludeCreatureRevealPair(invocation.postDamageRiders)
+  ) {
+    if (attachment.kind === "object") {
+      return {
+        ...base,
         kind: "objectInvisibleRevealLightEmitter",
-        sourceProcedureRef: invocation.sourceProcedureRef,
-        sourceCombatantId: actorId,
         objectId: attachment.objectId,
         emission: rider.emission,
         expiresAt,
-      }
-    : {
+      };
+    }
+    if (revealEffectRef !== undefined) {
+      return {
         ...base,
         kind: "spellLightEmitter",
         attachment,
-        emission: rider.emission,
-        opaqueCoverInteraction: { kind: "doesNotBlockEmission" },
+        ...CREATURE_REVEAL_EMISSION_FACTS,
         expiresAt,
+        revealEffectRef,
       };
+    }
+  }
+  return {
+    ...base,
+    kind: "spellLightEmitter",
+    attachment,
+    emission: rider.emission,
+    opaqueCoverInteraction: { kind: "doesNotBlockEmission" },
+    expiresAt,
+  };
 }
 
 function isSpellActiveEffectPostDamageRider(

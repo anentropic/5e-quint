@@ -42,6 +42,8 @@ import {
   isSpellDamageReductionRollFill,
 } from "./damage-helpers.ts";
 import {
+  ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DAMAGE_TYPE_HOLE_ID,
+  ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DECISION_HOLE_ID,
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DAMAGE_HOLE_ID,
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_SAVE_HOLE_ID,
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_TARGET_HOLE_ID,
@@ -81,6 +83,15 @@ function isBrutalStrikeForcefulBlowMovementFill(
   fill: Extract<BattleFill, { readonly kind: "movement" }>,
 ): fill is BattleBrutalStrikeForcefulBlowMovementFill {
   return fill.value.brutalStrikeForcefulBlow !== undefined;
+}
+
+export function attackDamageReductionRedirectDamageTypeValue(
+  fillSet: Pick<
+    Extract<AttackFillSet, { readonly tag: "ok" }>,
+    "attackDamageReductionRedirectDamageType"
+  >,
+) {
+  return fillSet.attackDamageReductionRedirectDamageType?.value;
 }
 
 export function selectedAttackFillSet(
@@ -124,6 +135,8 @@ export function selectedAttackFillSet(
     duplicateHitInterceptionRoll,
     spellDamageReductionRoll,
     sourceDamageRollPenaltyRolls,
+    attackDamageReductionRedirectDamageType,
+    attackDamageReductionRedirectDecision,
     attackDamageReductionRedirectTarget,
     attackDamageReductionRedirectSave,
     attackDamageReductionRedirectDamage,
@@ -228,6 +241,8 @@ export function selectedAttackFillSet(
     duplicateHitInterceptionRoll,
     spellDamageReductionRoll,
     sourceDamageRollPenaltyRolls,
+    attackDamageReductionRedirectDamageType,
+    attackDamageReductionRedirectDecision,
     attackDamageReductionRedirectTarget,
     attackDamageReductionRedirectSave,
     attackDamageReductionRedirectDamage,
@@ -349,6 +364,8 @@ function createSelectedAttackFillContext(): SelectedAttackFillContext {
     duplicateHitInterceptionRoll: undefined,
     spellDamageReductionRoll: undefined,
     sourceDamageRollPenaltyRolls: [],
+    attackDamageReductionRedirectDamageType: undefined,
+    attackDamageReductionRedirectDecision: undefined,
     attackDamageReductionRedirectTarget: undefined,
     attackDamageReductionRedirectSave: undefined,
     attackDamageReductionRedirectDamage: undefined,
@@ -627,6 +644,19 @@ function processUnitFeatureDecisionFill(
   fill: Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>,
   context: SelectedAttackFillContext,
 ): SelectedAttackFillProcessingResult {
+  if (
+    fill.holeId ===
+    ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DECISION_HOLE_ID
+  ) {
+    return rememberSelectedAttackFill(
+      context.attackDamageReductionRedirectDecision,
+      fill,
+      "Attack damage reduction redirect decision was filled twice.",
+      (value) => {
+        context.attackDamageReductionRedirectDecision = value;
+      },
+    );
+  }
   const first = processUnitFeatureDecisionGroupA(fill, context);
   return first === undefined
     ? processUnitFeatureDecisionGroupB(fill, context)
@@ -1303,6 +1333,19 @@ function processDamageTypeChoiceFill(
   fill: Extract<BattleFill, { readonly kind: "damageTypeChoice" }>,
   context: SelectedAttackFillContext,
 ): SelectedAttackFillProcessingResult {
+  if (
+    fill.holeId ===
+    ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DAMAGE_TYPE_HOLE_ID
+  ) {
+    return rememberSelectedAttackFill(
+      context.attackDamageReductionRedirectDamageType,
+      fill,
+      "Attack damage reduction redirect damage type was filled twice.",
+      (value) => {
+        context.attackDamageReductionRedirectDamageType = value;
+      },
+    );
+  }
   if (fill.holeId !== FRENZY_DAMAGE_TYPE_HOLE_ID) {
     return selectedAttackFillError(
       "Damage type choice fill uses an unexpected Attack hole.",
