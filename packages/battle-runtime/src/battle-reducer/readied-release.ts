@@ -28,17 +28,14 @@ import {
 import { breakBattleConcentration } from "./damage-apply.ts";
 import {
   currentInterruptCheckpoint,
-  interruptCheckpointFrame,
   maybeOpenInterruptWindow,
 } from "./interrupt-execution.ts";
-import { copyInterruptCheckpointIdentity } from "./interrupt-checkpoint-identity.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
+import { interruptedProcedureSubject } from "./subject-continuation-phase.ts";
 import type { CombatantId } from "../identity.ts";
 import type {
   BattleResolutionInput,
   BattleResolutionInputForSubject,
-  BattleInterruptCheckpoint,
-  BattleInterruptedProcedure,
   BattleResolutionResult,
   BattleState,
   BattleTurnResources,
@@ -230,7 +227,6 @@ export function resolveReleaseReadiedSpellCommand(
     { kind: "readiedSpell", invocation },
   );
   const releasedHoles = pendingReadiedSpellRelease(released, {
-    castSubject: releaseSubject,
     releaseSubject: input.subject,
     casterId,
   });
@@ -262,14 +258,14 @@ function stateWithoutReadiedSpell(
 
 /**
  * A release still pending: its own holes replay the release. A Reaction
- * window its damage opened resumes the release instead of the cast it ran;
- * the spell has taken effect by then, so Ready no longer holds it, and once
- * the window closes the release completes the Reaction that released it.
+ * window its damage opened resumes the release (the cast threads the release
+ * as its resume subject); the spell has taken effect by then, so Ready no
+ * longer holds it, and once the window closes the release completes the
+ * Reaction that released it.
  */
 function pendingReadiedSpellRelease(
   released: BattleResolutionResult,
   release: {
-    readonly castSubject: BattleSubject;
     readonly releaseSubject: BattleSubject;
     readonly casterId: CombatantId;
   },
@@ -284,66 +280,31 @@ function pendingReadiedSpellRelease(
       },
     };
   }
-  const checkpoint = afterDamageCheckpointResumingCast(
-    released.state,
-    release.castSubject,
-  );
-  if (checkpoint === undefined) return released;
-  const resumingRelease: AfterDamageCheckpoint = {
-    ...checkpoint.frame,
-    continuation: {
-      ...checkpoint.continuation,
-      subject: release.releaseSubject,
-    },
-  };
-  copyInterruptCheckpointIdentity(checkpoint.frame, resumingRelease);
-  const state = stateWithoutReadiedSpell(
-    {
-      ...released.state,
-      interruptStack: [
-        ...released.state.interruptStack.slice(0, -1),
-        interruptCheckpointFrame(resumingRelease),
-      ],
-    },
-    release.casterId,
-  );
+  if (!resumesReleaseAfterEffect(released.state, release.releaseSubject)) {
+    return released;
+  }
+  const state = stateWithoutReadiedSpell(released.state, release.casterId);
   return { ...released, state, snapshot: snapshotBattle(state) };
 }
 
-type AfterDamageCheckpoint = Extract<
-  BattleInterruptCheckpoint,
-  { readonly trigger: "afterDamage" }
->;
-
-/** The after-damage Reaction checkpoint on top, when it resumes the cast. */
-function afterDamageCheckpointResumingCast(
+/**
+ * The window on top resumes the release once the spell has taken effect,
+ * rather than replaying it.
+ */
+function resumesReleaseAfterEffect(
   state: BattleState,
-  castSubject: BattleSubject,
-):
-  | {
-      readonly frame: AfterDamageCheckpoint;
-      readonly continuation: Extract<
-        BattleInterruptedProcedure,
-        {
-          readonly kind:
-            | "afterDamageSequence"
-            | "movementThenAfterDamageSequence";
-        }
-      >;
-    }
-  | undefined {
-  const top = state.interruptStack.at(-1);
-  if (
-    top?.kind !== "interruptCheckpoint" ||
-    top.frame.trigger !== "afterDamage"
-  )
-    return undefined;
-  const continuation = top.frame.continuation;
-  return (continuation.kind === "afterDamageSequence" ||
-    continuation.kind === "movementThenAfterDamageSequence") &&
-    sameBattleSubject(continuation.subject, castSubject)
-    ? { frame: top.frame, continuation }
-    : undefined;
+  releaseSubject: BattleSubject,
+): boolean {
+  const checkpoint = currentInterruptCheckpoint(state);
+  return (
+    checkpoint !== null &&
+    checkpoint.trigger !== "attackDamage" &&
+    checkpoint.continuation.kind !== "replay" &&
+    sameBattleSubject(
+      interruptedProcedureSubject(checkpoint.continuation),
+      releaseSubject,
+    )
+  );
 }
 
 export function resolveReleaseReadiedMovementCommand(

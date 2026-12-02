@@ -5,6 +5,7 @@ import { spellCastingTimeResourceForSpellCast } from "./spells-resolve-resources
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HEAT_METAL_OBJECT_CONTACT_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.ANTIMAGIC_FIELD_MAGICAL_EFFECT_INTERDICTION
 
+import type { BattleSubject } from "../battle-subjects.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
 import {
   nonEmptyArrayProperty,
@@ -43,7 +44,10 @@ import {
   maybeOpenInterruptWindow,
   openAfterDamageSequenceInterruptWindow,
 } from "./interrupt-execution.ts";
-import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  spellReplayContinuation,
+  spellResumeSubject,
+} from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import {
@@ -263,7 +267,7 @@ export function resolveObjectContactDamageSpellAct(input: {
     }
     return finishObjectContactDamageResolution({
       state: damageResolution.state,
-      subject: input.input.subject,
+      resumeSubject: spellResumeSubject(input.input),
       events: damageResolution.events,
       droppedObjects: damageResolution.droppedObjects,
       ...optionalProperty(
@@ -307,7 +311,7 @@ export function resolveObjectContactDamageSpellAct(input: {
   });
   return finishObjectContactDamageResolution({
     state: effected,
-    subject: input.input.subject,
+    resumeSubject: spellResumeSubject(input.input),
     events: damageResolution.events,
     droppedObjects: damageResolution.droppedObjects,
     ...optionalProperty(
@@ -404,7 +408,7 @@ export function resolveObjectContactDamageRepeatSpellAct(input: {
   /* v8 ignore stop -- @preserve */
   return finishObjectContactDamageResolution({
     state: { ...damageResolution.state, currentTurnResources: spent.success },
-    subject: input.input.subject,
+    resumeSubject: spellResumeSubject(input.input),
     events: damageResolution.events,
     droppedObjects: damageResolution.droppedObjects,
     ...optionalProperty(
@@ -1491,9 +1495,7 @@ function applyObjectContactDamageActiveEffect(input: {
 
 function finishObjectContactDamageResolution(input: {
   readonly state: BattleState;
-  readonly subject:
-    | ActionSpellBattleResolutionInput["subject"]
-    | BonusActionSpellBattleResolutionInput["subject"];
+  readonly resumeSubject: BattleSubject;
   readonly events: readonly BattleAfterDamageEvent[];
   readonly droppedObjects: readonly BattleDroppedObjectOutcome[];
   readonly handledInterruptTrigger?: BattleInterruptTrigger;
@@ -1501,7 +1503,7 @@ function finishObjectContactDamageResolution(input: {
   if (input.events.length > 0) {
     const afterDamageReactionWindow = openAfterDamageSequenceInterruptWindow({
       state: input.state,
-      subject: input.subject,
+      subject: input.resumeSubject,
       events: input.events,
       objectDamages: [],
       objectIgnitions: [],

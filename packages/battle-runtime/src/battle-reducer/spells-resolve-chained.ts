@@ -40,7 +40,10 @@ import {
   maybeOpenInterruptWindow,
   openAfterDamageSequenceInterruptWindow,
 } from "./interrupt-execution.ts";
-import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  spellReplayContinuation,
+  spellResumeSubject,
+} from "./spell-reaction-continuation.ts";
 import { spellInvocationCastLevel } from "./spells-effective-level.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import { spellAttackRerollUnsupportedIssue } from "./spell-reroll-issues.ts";
@@ -1056,7 +1059,7 @@ export function resolveCompletedChainedSpell(input: {
   if (input.input.spendsCastResources === false) {
     return openAfterDamageSequenceInterruptWindow({
       state: input.state,
-      subject: input.input.input.subject,
+      subject: spellResumeSubject(input.input.input),
       events: input.afterDamageEvents,
       objectDamages: [],
       objectIgnitions: [],
@@ -1080,7 +1083,7 @@ export function resolveCompletedChainedSpell(input: {
   }
   return openAfterDamageSequenceInterruptWindow({
     state: spentResources.state,
-    subject: input.input.input.subject,
+    subject: spellResumeSubject(input.input.input),
     events: input.afterDamageEvents,
     objectDamages: [],
     objectIgnitions: [],
