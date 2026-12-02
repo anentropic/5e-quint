@@ -1251,7 +1251,7 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
           ownerId: spellTargetId,
           effect: {
             kind: "condition" as const,
-            conditions: ["charmed", "incapacitated"] as const,
+            conditions: ["charmed"] as const,
             end: {
               kind: "shake" as const,
               shakerReach: "physicalReach" as const,
@@ -1259,7 +1259,7 @@ describe("QMBT14 deterministic Hypnotic Pattern control admission", () => {
             },
             turnStartDamage: null,
             turnRestriction: null,
-            speed: { kind: "zero" as const },
+            speed: { kind: "zeroWhileCharmed" as const },
             sourceProcedureRef: unrelatedSource,
             sourceCombatantId: unrelatedCasterId,
             expiresAt: {

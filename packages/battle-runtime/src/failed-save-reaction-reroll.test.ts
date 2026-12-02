@@ -40,22 +40,33 @@ import {
   type BattleRolledOutcomeD20TestRerollDecisions,
   type BattleFailedSaveReactionReroll,
   type BattleInterruptProcedureChoice,
+  type BattleGrantedFailedSaveReactionReroll,
   type BattleHole,
 } from "./battle-state-execution.ts";
 import {
+  checkpointAfterFailedSaveReactionReroll,
+  failedSaveReactionRerollChoices,
+  failedSaveReactionRerollIssue,
+  failedSaveReactionRerollRollKey,
   failedSaveReactionRerollRollMode,
+  grantedFailedSaveReactionRerollForRoll,
+  rerollableFailedSaveHoleId,
   FAILED_SAVE_REACTION_REROLL_MODE_MESSAGE,
+  FAILED_SAVE_REACTION_REROLL_RESPONDER_MESSAGE,
   FAILED_SAVE_REACTION_REROLL_WITHOUT_GRANT_MESSAGE,
 } from "./battle-reducer/failed-save-reaction-reroll.ts";
 import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
+import { battleMechanicalFrontier } from "./battle-mechanical-frontier.ts";
 import { battleInterruptDecisionFillSchema } from "./battle-reducer/battle-codecs.ts";
 import { HEROIC_INSPIRATION_REROLL_UNAVAILABLE_MESSAGE } from "./battle-reducer/heroic-inspiration-reroll.ts";
 import type { BattleEffectExecutionRef } from "./identity.ts";
 import {
   charmPersonUnitId,
   commandUnitId,
+  unitMechanicsVariant,
   viciousMockeryUnitId,
 } from "./unit-profile-admission-catalog.test-support.ts";
+import { battleFailedSavingThrowRerollReactionSupportForUnit } from "./unit-feature-support.ts";
 import {
   requireHole,
   requireResultHole,
@@ -339,6 +350,39 @@ describe("Countercharm: a Reaction rerolls a failed save against Charmed or Frig
         },
       ],
     });
+  });
+
+  test("the mechanical frontier keeps the new roll's option without its label", () => {
+    const save = charmPersonSave();
+    const interrupted = save.resolve(save.state, {
+      succeeded: false,
+      d20TestRoll: charmedRoll,
+    });
+    const asked = requireNeedsHoles(takeCountercharm(interrupted));
+    const frontier = battleMechanicalFrontier({
+      result: asked.frontier,
+      acceptedFills: [],
+    });
+    if (
+      Result.isFailure(frontier) ||
+      frontier.success.kind !== "ordinaryHoles"
+    ) {
+      throw new Error("Expected an ordinary mechanical frontier.");
+    }
+    const hole = frontier.success.holes.find(
+      (candidate) => candidate.kind === "savingThrowOutcome",
+    );
+
+    expect(hole).toMatchObject({
+      failedSaveReactionRerolls: [
+        { effectKind: FAILED_SAVE_REACTION_REROLL_EFFECT_KIND },
+      ],
+    });
+    expect(
+      hole !== undefined && "failedSaveReactionRerolls" in hole
+        ? hole.failedSaveReactionRerolls?.[0]
+        : undefined,
+    ).not.toHaveProperty("label");
   });
 
   test("a new roll that succeeds stands: the Bard is not Charmed", () => {
@@ -1214,5 +1258,174 @@ describe("Countercharm on a repeat save at the end of a turn", () => {
       expect.objectContaining({ frightened: true }),
     );
     expect(resolved.state.initiative).not.toEqual(bardTurn.initiative);
+  });
+});
+
+describe("Countercharm's window offers each failed save's Reaction once", () => {
+  function windowAfterFailedSave(bard: CountercharmBard = "target") {
+    const save = charmPersonSave(bard);
+    const interrupted = requireNeedsHoles(
+      save.resolve(save.state, { succeeded: false, d20TestRoll: charmedRoll }),
+    );
+    const frame = currentInterruptCheckpoint(interrupted.state);
+    if (frame?.trigger !== "saveFailed")
+      throw new Error("Expected the save-failed window.");
+    const continuation = frame.continuation;
+    if (continuation.kind !== "replay")
+      throw new Error("Expected the window over a replay.");
+    const choice = countercharmChoice(interrupted);
+    const grant: BattleGrantedFailedSaveReactionReroll = {
+      rollerId: spellTargetId,
+      holeId: save.saveHole.holeId,
+      responderId: choice.responderId,
+      procedureRef: choice.reroll.procedureRef,
+      rollMode: "advantage",
+    };
+    const withGrant = (granted: BattleGrantedFailedSaveReactionReroll) => ({
+      ...frame,
+      continuation: {
+        ...continuation,
+        grantedFailedSaveReactionRerolls: [granted] as const,
+      },
+    });
+    return {
+      state: interrupted.state,
+      frame,
+      continuation,
+      choice,
+      grant,
+      withGrant,
+    };
+  }
+
+  test("a creature whose save didn't fail has no save to reroll", () => {
+    const window = windowAfterFailedSave();
+
+    expect(
+      rerollableFailedSaveHoleId(
+        window.frame,
+        window.continuation,
+        spellCasterId,
+      ),
+    ).toBeUndefined();
+    expect(
+      checkpointAfterFailedSaveReactionReroll({
+        state: window.state,
+        frame: window.frame,
+        responderId: window.choice.responderId,
+        selection: { ...window.choice.reroll, rollerId: spellCasterId },
+      }),
+    ).toBeUndefined();
+  });
+
+  test("a save a Reaction already rerolls is not offered again", () => {
+    const window = windowAfterFailedSave();
+    const granted = window.withGrant(window.grant);
+
+    expect(
+      rerollableFailedSaveHoleId(granted, granted.continuation, spellTargetId),
+    ).toBeUndefined();
+    expect(failedSaveReactionRerollChoices(window.state, granted)).toEqual([]);
+  });
+
+  test("another creature's granted reroll leaves this save offered, and both grants are kept", () => {
+    const window = windowAfterFailedSave();
+    const otherGrant = { ...window.grant, rollerId: spellCasterId };
+    const granted = window.withGrant(otherGrant);
+
+    expect(
+      rerollableFailedSaveHoleId(granted, granted.continuation, spellTargetId),
+    ).toBe(window.grant.holeId);
+    const after = checkpointAfterFailedSaveReactionReroll({
+      state: window.state,
+      frame: granted,
+      responderId: window.choice.responderId,
+      selection: window.choice.reroll,
+    });
+    expect(
+      after?.continuation.kind === "replay"
+        ? after.continuation.grantedFailedSaveReactionRerolls
+        : undefined,
+    ).toEqual([otherGrant, window.grant]);
+  });
+
+  test("a procedure other than the Reaction reroll is not taken as it", () => {
+    const window = windowAfterFailedSave("caster");
+    const responder = window.state.combatants.get(window.choice.responderId);
+    const otherBinding =
+      responder?.origin.kind === "character"
+        ? responder.origin.execution.procedureBindings.find(
+            (binding) =>
+              binding.procedureRef !== window.choice.reroll.procedureRef,
+          )
+        : undefined;
+    if (otherBinding === undefined)
+      throw new Error("Expected the Bard to have another procedure.");
+
+    expect(
+      checkpointAfterFailedSaveReactionReroll({
+        state: window.state,
+        frame: window.frame,
+        responderId: window.choice.responderId,
+        selection: {
+          ...window.choice.reroll,
+          procedureRef: otherBinding.procedureRef,
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  test("the new roll has no grant of its own, and names the creature that took the Reaction", () => {
+    const window = windowAfterFailedSave();
+
+    expect(
+      grantedFailedSaveReactionRerollForRoll(
+        window.state,
+        { kind: "oneStep" },
+        failedSaveReactionRerollRollKey(window.grant),
+      ),
+    ).toBeUndefined();
+    expect(
+      failedSaveReactionRerollIssue({
+        grant: window.grant,
+        reroll: newRoll({
+          responderId: spellCasterId,
+          succeeded: true,
+          d20TestRoll: multiple(18, 3, "advantage"),
+        }),
+        saveRollMode: "advantage",
+      }),
+    ).toBe(FAILED_SAVE_REACTION_REROLL_RESPONDER_MESSAGE);
+  });
+});
+
+describe("Countercharm's Unit profile admission", () => {
+  test("a same-family near miss whose new roll may be ignored is unsupported", () => {
+    const unit = unitLibrary.requireUnit(countercharmUnitId);
+    if (
+      unit.kind !== "class_feature" ||
+      unit.mechanics.family !== "failed_saving_throw_reroll_reaction"
+    ) {
+      throw new Error("Expected Countercharm mechanics.");
+    }
+    const nearMiss = unitMechanicsVariant(unit, {
+      id: "synthetic_countercharm_optional_new_roll",
+      mechanics: {
+        ...unit.mechanics,
+        reroll: { ...unit.mechanics.reroll, mustUseNewRoll: false },
+      },
+    });
+
+    expect(battleFailedSavingThrowRerollReactionSupportForUnit(nearMiss)).toBe(
+      "unsupported",
+    );
+    expect(
+      Result.isFailure(
+        battleUnitRefWithSupportProfiles({
+          unitRef: { unitId: nearMiss.id },
+          unit: nearMiss,
+        }),
+      ),
+    ).toBe(true);
   });
 });
