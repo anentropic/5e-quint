@@ -9135,7 +9135,7 @@
             "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
             "runtime": "battle",
             "status": "covered",
-            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
           },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -9158,7 +9158,7 @@
             "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
             "runtime": "battle",
             "status": "covered",
-            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
           },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -9196,7 +9196,7 @@
             "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
             "runtime": "battle",
             "status": "covered",
-            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
           },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -9218,7 +9218,7 @@
             "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
             "runtime": "battle",
             "status": "covered",
-            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
           },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -11501,6 +11501,12 @@
         "joinStatus": "covered",
         "obligations": [
           {
+            "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+          },
+          {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
             "runtime": "battle",
             "status": "covered",
@@ -11516,6 +11522,12 @@
       {
         "joinStatus": "covered",
         "obligations": [
+          {
+            "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+          },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
             "runtime": "battle",
@@ -12326,7 +12338,7 @@
             "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
             "runtime": "battle",
             "status": "covered",
-            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
           },
           {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -15915,7 +15927,7 @@
                   "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
                 },
                 {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -15949,7 +15961,7 @@
                   "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
                 },
                 {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -15978,7 +15990,7 @@
                   "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
                 },
                 {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -16006,7 +16018,7 @@
                   "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
                   "runtime": "battle",
                   "status": "covered",
-                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a use-or-decline decision when its owner \"can\" use it, and just happens otherwise"
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
                 },
                 {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
@@ -16234,6 +16246,12 @@
               "joinStatus": "covered",
               "obligations": [
                 {
+                  "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+                },
+                {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                   "runtime": "battle",
                   "status": "covered",
@@ -16285,6 +16303,12 @@
             {
               "joinStatus": "covered",
               "obligations": [
+                {
+                  "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+                },
                 {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                   "runtime": "battle",
