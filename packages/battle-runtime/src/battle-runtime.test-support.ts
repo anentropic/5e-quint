@@ -1719,7 +1719,14 @@ export function fighterTurnWithReadiedRayAndHealer(
   });
 }
 
-export function fighterTurnWithReadiedAcidAndSecondReadiedRay(): BattleState {
+/**
+ * The Fighter's turn, with the Wizard holding a readied Acid Splash for the
+ * Fighter's hit and the Second Wizard a readied Ray of Frost for
+ * `rayTrigger` (by default a failed save).
+ */
+export function fighterTurnWithReadiedAcidAndSecondReadiedRay(
+  rayTrigger: BattleReadiedSpellTrigger = "saveFailed",
+): BattleState {
   const session = startBattleSessionRight({
     battleId: battleId("battle-nested-readied-reactions"),
     combatants: [
@@ -1765,7 +1772,7 @@ export function fighterTurnWithReadiedAcidAndSecondReadiedRay(): BattleState {
         secondWizardId,
         cantripSpellInvocationRef("ray_of_frost", "spellAttackDamage"),
       ),
-      trigger: "saveFailed",
+      trigger: rayTrigger,
     }),
   ).state;
   return requireResolved(

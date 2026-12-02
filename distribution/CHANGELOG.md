@@ -2,6 +2,12 @@
 
 ## 0.2.0 — unreleased
 
+- A readied spell released as a Reaction whose damage opens a Reaction window
+  (for example another creature's readied spell triggered by that damage) no
+  longer stalls a pending transaction: the window now resumes the release, not
+  the spell's cast. Ready no longer holds the released spell once its damage
+  is dealt, and the Reaction that released it completes when the window
+  closes.
 - Weapon Mastery properties are now Triggered Uses, asked at the point of the
   attack where they fire. Push, Topple and Slow, whose text says "you can", are
   each offered with a new `triggeredUseDecision` hole (choices `use` and

@@ -28,13 +28,19 @@ import {
 import { breakBattleConcentration } from "./damage-apply.ts";
 import {
   currentInterruptCheckpoint,
+  interruptCheckpointFrame,
   maybeOpenInterruptWindow,
 } from "./interrupt-execution.ts";
+import { copyInterruptCheckpointIdentity } from "./interrupt-checkpoint-identity.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
+import type { CombatantId } from "../identity.ts";
 import type {
   BattleResolutionInput,
   BattleResolutionInputForSubject,
+  BattleInterruptCheckpoint,
+  BattleInterruptedProcedure,
   BattleResolutionResult,
+  BattleState,
   BattleTurnResources,
 } from "../battle-state-execution.ts";
 import { MOVEMENT_HOLE_ID } from "./battle-runtime-protocol.ts";
@@ -223,19 +229,18 @@ export function resolveReleaseReadiedSpellCommand(
     },
     { kind: "readiedSpell", invocation },
   );
-  const releasedHoles = replayReadiedSpellHoles(released, input.subject);
+  const releasedHoles = pendingReadiedSpellRelease(released, {
+    castSubject: releaseSubject,
+    releaseSubject: input.subject,
+    casterId,
+  });
   if (releasedHoles !== undefined) {
     return releasedHoles;
   }
   if (released.tag !== "resolved") {
     return released;
   }
-  const readiedSpells = new Map(released.state.readiedSpells);
-  readiedSpells.delete(casterId);
-  const withoutReadied = breakBattleConcentration(
-    { ...released.state, readiedSpells },
-    casterId,
-  );
+  const withoutReadied = stateWithoutReadiedSpell(released.state, casterId);
   return {
     tag: "resolved",
     state: withoutReadied,
@@ -245,21 +250,100 @@ export function resolveReleaseReadiedSpellCommand(
   };
 }
 
-function replayReadiedSpellHoles(
-  result: BattleResolutionResult,
-  subject: BattleSubject,
+/** The released spell is spent: Ready no longer holds it or its Concentration. */
+function stateWithoutReadiedSpell(
+  state: BattleState,
+  casterId: CombatantId,
+): BattleState {
+  const readiedSpells = new Map(state.readiedSpells);
+  readiedSpells.delete(casterId);
+  return breakBattleConcentration({ ...state, readiedSpells }, casterId);
+}
+
+/**
+ * A release still pending: its own holes replay the release. A Reaction
+ * window its damage opened resumes the release instead of the cast it ran;
+ * the spell has taken effect by then, so Ready no longer holds it, and once
+ * the window closes the release completes the Reaction that released it.
+ */
+function pendingReadiedSpellRelease(
+  released: BattleResolutionResult,
+  release: {
+    readonly castSubject: BattleSubject;
+    readonly releaseSubject: BattleSubject;
+    readonly casterId: CombatantId;
+  },
 ): BattleResolutionResult | undefined {
-  if (result.tag !== "needsHoles") return undefined;
-  return {
-    ...result,
-    frontier:
-      result.frontier.kind === "holes"
-        ? {
-            ...result.frontier,
-            replaySubject: battleSubjectForReplay(subject),
-          }
-        : result.frontier,
+  if (released.tag !== "needsHoles") return undefined;
+  if (released.frontier.kind === "holes") {
+    return {
+      ...released,
+      frontier: {
+        ...released.frontier,
+        replaySubject: battleSubjectForReplay(release.releaseSubject),
+      },
+    };
+  }
+  const checkpoint = afterDamageCheckpointResumingCast(
+    released.state,
+    release.castSubject,
+  );
+  if (checkpoint === undefined) return released;
+  const resumingRelease: AfterDamageCheckpoint = {
+    ...checkpoint.frame,
+    continuation: {
+      ...checkpoint.continuation,
+      subject: release.releaseSubject,
+    },
   };
+  copyInterruptCheckpointIdentity(checkpoint.frame, resumingRelease);
+  const state = stateWithoutReadiedSpell(
+    {
+      ...released.state,
+      interruptStack: [
+        ...released.state.interruptStack.slice(0, -1),
+        interruptCheckpointFrame(resumingRelease),
+      ],
+    },
+    release.casterId,
+  );
+  return { ...released, state, snapshot: snapshotBattle(state) };
+}
+
+type AfterDamageCheckpoint = Extract<
+  BattleInterruptCheckpoint,
+  { readonly trigger: "afterDamage" }
+>;
+
+/** The after-damage Reaction checkpoint on top, when it resumes the cast. */
+function afterDamageCheckpointResumingCast(
+  state: BattleState,
+  castSubject: BattleSubject,
+):
+  | {
+      readonly frame: AfterDamageCheckpoint;
+      readonly continuation: Extract<
+        BattleInterruptedProcedure,
+        {
+          readonly kind:
+            | "afterDamageSequence"
+            | "movementThenAfterDamageSequence";
+        }
+      >;
+    }
+  | undefined {
+  const top = state.interruptStack.at(-1);
+  if (
+    top?.kind !== "interruptCheckpoint" ||
+    top.frame.trigger !== "afterDamage"
+  )
+    return undefined;
+  const continuation = top.frame.continuation;
+  return (continuation.kind === "afterDamageSequence" ||
+    continuation.kind === "movementThenAfterDamageSequence") &&
+    sameBattleSubject(continuation.subject, castSubject)
+    ? { frame: top.frame, continuation }
+    : undefined;
 }
 
 export function resolveReleaseReadiedMovementCommand(

@@ -1430,6 +1430,134 @@ describe("battle runtime transaction completion unwind", () => {
     expect(declined.resolution.envelope.frontier.kind).toBe("acts");
   });
 
+  test("a released readied spell's damage opens a Reaction window that resumes the release", () => {
+    const state = fighterTurnWithReadiedAcidAndSecondReadiedRay("afterDamage");
+    const session = battleRuntimeSessionForTest({
+      state,
+      context: battleRuntimeContextForStateForTest(state),
+    });
+    const subject = fighterAttackSubject(state);
+    const target = attackInitialTargetHole(state, subject);
+    const attackRoll = attackRollHoleAfterTarget(state, target, subject);
+    const outer = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session,
+        transaction: null,
+        operation: {
+          kind: "ordinarySubject",
+          subject,
+          fills: [
+            targetFill(target, goblinId),
+            attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
+          ],
+        },
+      }),
+      "outer attack-hit interrupt",
+    );
+    const releaseChoice = requireInterruptFrontier(
+      outer.frontier,
+      "outer attack-hit interrupt",
+    ).choices.find(
+      (choice) =>
+        choice.kind === "nestedProcedure" &&
+        choice.subject.command === "releaseReadiedSpell",
+    );
+    if (
+      releaseChoice?.kind !== "nestedProcedure" ||
+      releaseChoice.subject.command !== "releaseReadiedSpell"
+    ) {
+      throw new Error("Expected a readied-spell release choice.");
+    }
+    const released = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: outer.resolution.session,
+        transaction: outer.transaction,
+        operation: {
+          kind: "interruptDecision",
+          fill: interruptDecisionFill(requireHole(outer, "interruptDecision"), {
+            kind: "resolve",
+            responderId: wizardId,
+            choice: {
+              kind: "releaseReadiedSpell",
+              procedureRef: releaseChoice.subject.procedureRef,
+              fills: [],
+            },
+          }),
+        },
+      }),
+      "readied-spell release",
+    );
+    const saveFill = savingThrowOutcomeFill(
+      requireHole(released, "savingThrowOutcome"),
+      [{ targetId: goblinId, succeeded: false, withoutRoll: true as const }],
+    );
+    const damage = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: released.resolution.session,
+        transaction: released.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: transactionSubject(released),
+          fills: [saveFill],
+        },
+      }),
+      "readied-spell damage",
+    );
+    const window = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: damage.resolution.session,
+        transaction: damage.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: transactionSubject(damage),
+          fills: [
+            damageRollFillWithGroups(requireHole(damage, "rolledDice"), [[4]]),
+          ],
+        },
+      }),
+      "Reaction window after the readied spell's damage",
+    );
+    // The Second Wizard may release Ray of Frost in reaction to the damage.
+    // The window resumes the release, and the Acid Splash is spent.
+    expect(
+      requireInterruptFrontier(
+        window.frontier,
+        "Reaction window after the readied spell's damage",
+      ).choices.some(
+        (choice) =>
+          choice.kind === "nestedProcedure" &&
+          choice.subject.command === "releaseReadiedSpell" &&
+          choice.subject.readiedSpellCasterId === secondWizardId,
+      ),
+    ).toBe(true);
+    const windowState = window.resolution.session.state;
+    const checkpoint = windowState.interruptStack.at(-1);
+    expect(checkpoint).toMatchObject({
+      kind: "interruptCheckpoint",
+      frame: {
+        trigger: "afterDamage",
+        continuation: { subject: releaseChoice.subject },
+      },
+    });
+    expect(windowState.readiedSpells.has(wizardId)).toBe(false);
+    expect(windowState.combatants.get(goblinId)?.hp).toBe(
+      (state.combatants.get(goblinId)?.hp ?? 0) - 4,
+    );
+
+    const resumed = requireNeedsHoles(
+      settledByDeclining(window, secondWizardId),
+      "resumed outer attack",
+    );
+    expect(transactionSubject(resumed)).toEqual(subject);
+    requireHole(resumed, "rolledDice");
+    expect(
+      resumed.resolution.session.state.readiedSpells.has(secondWizardId),
+    ).toBe(true);
+    expect(resumed.resolution.session.state.readiedSpells.has(wizardId)).toBe(
+      false,
+    );
+  });
+
   test("retries rejected nested damage without rerolling the resumed outer attack", () => {
     const state = fighterTurnWithReadiedAcidAndSecondReadiedRay();
     const session = battleRuntimeSessionForTest({
