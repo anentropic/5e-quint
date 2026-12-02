@@ -14,10 +14,11 @@ import {
   type BattleFill,
   type BattleHoleId,
   type BattleRolledDiceFill,
-  type BattleBrutalStrikeForcefulBlowMovementFill,
   type BattleState,
   type BattleTargetSpatialFact,
   type BattleTriggeredUseDecisionFill,
+  TRIGGERED_USE_FOLLOW_UP_FILL_KINDS,
+  type TriggeredUseFollowUpFill,
 } from "../battle-state-execution.ts";
 import {
   isTriggeredUseHoleId,
@@ -28,7 +29,6 @@ import {
   ATTACK_ROLL_HOLE_ID,
   ATTACK_TARGET_HOLE_ID,
   FRENZY_DAMAGE_TYPE_HOLE_ID,
-  GRAPPLE_OUTCOME_HOLE_ID,
   type AttackFillSet,
   type SelectedAttackFillSet,
 } from "./battle-runtime-protocol.ts";
@@ -48,9 +48,6 @@ import {
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_SAVE_HOLE_ID,
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_TARGET_HOLE_ID,
   BRUTAL_STRIKE_DECISION_HOLE_ID,
-  BRUTAL_STRIKE_EFFECT_DECISION_HOLE_ID,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_ID,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_ID,
   TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_ID,
   REMARKABLE_ATHLETE_CRITICAL_HIT_MOVEMENT_DECISION_HOLE_ID,
   REMARKABLE_ATHLETE_CRITICAL_HIT_MOVEMENT_HOLE_ID,
@@ -64,26 +61,15 @@ import {
   HUNTERS_PREY_HORDE_BREAKER_DAMAGE_HOLE_ID,
   HUNTERS_PREY_HORDE_BREAKER_DECISION_HOLE_ID,
   HUNTERS_PREY_HORDE_BREAKER_TARGET_HOLE_ID,
-  GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_ID,
-  OPEN_HAND_TECHNIQUE_DECISION_HOLE_ID,
-  OPEN_HAND_TECHNIQUE_SAVE_HOLE_ID,
   CUNNING_STRIKE_MOVEMENT_HOLE_ID,
   CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
   CUNNING_STRIKE_SAVE_HOLE_ID,
   CUNNING_STRIKE_TOOL_POSSESSION_HOLE_ID,
-  STUNNING_STRIKE_DECISION_HOLE_ID,
-  STUNNING_STRIKE_SAVE_HOLE_ID,
 } from "./domain-constants.ts";
 import { isSaveGatedConditionWithRepeatDamageRepeatSaveFill } from "./staged-condition-repeat-save.ts";
 import { isDuplicateHitInterceptionDuplicateRollFill } from "./duplicate-hit-interception.ts";
 import { DamageRelationshipDecisionsByHole } from "./damage-relationship-decisions.ts";
 import { ongoingFeatureEnemyRelationshipDecisionRequired } from "./attack-roll.ts";
-
-function isBrutalStrikeForcefulBlowMovementFill(
-  fill: Extract<BattleFill, { readonly kind: "movement" }>,
-): fill is BattleBrutalStrikeForcefulBlowMovementFill {
-  return fill.value.brutalStrikeForcefulBlow !== undefined;
-}
 
 export function attackDamageReductionRedirectDamageTypeValue(
   fillSet: Pick<
@@ -142,13 +128,6 @@ export function selectedAttackFillSet(
     attackDamageReductionRedirectDamage,
     tacticalMasterReplacementDecision,
     brutalStrikeDecision,
-    brutalStrikeEffectDecision,
-    brutalStrikeForcefulBlowMovementDecision,
-    brutalStrikeForcefulBlowMovement,
-    openHandTechniqueDecision,
-    openHandTechniqueSavingThrow,
-    stunningStrikeDecision,
-    stunningStrikeSavingThrow,
     cunningStrikeSavingThrow,
     cunningStrikeMovement,
     cunningStrikeToolPossession,
@@ -166,10 +145,8 @@ export function selectedAttackFillSet(
     huntersPreyHordeBreakerTarget,
     huntersPreyHordeBreakerAttackRoll,
     huntersPreyHordeBreakerDamageRoll,
-    grapplerPunchAndGrabDecision,
-    grapplerPunchAndGrabOutcome,
     triggeredUseDecisions,
-    triggeredUseSavingThrows,
+    triggeredUseFollowUps,
   } = context;
 
   if (objectTarget !== undefined) {
@@ -248,13 +225,6 @@ export function selectedAttackFillSet(
     attackDamageReductionRedirectDamage,
     tacticalMasterReplacementDecision,
     brutalStrikeDecision,
-    brutalStrikeEffectDecision,
-    brutalStrikeForcefulBlowMovementDecision,
-    brutalStrikeForcefulBlowMovement,
-    openHandTechniqueDecision,
-    openHandTechniqueSavingThrow,
-    stunningStrikeDecision,
-    stunningStrikeSavingThrow,
     cunningStrikeSavingThrow,
     cunningStrikeMovement,
     cunningStrikeToolPossession,
@@ -275,11 +245,9 @@ export function selectedAttackFillSet(
     huntersPreyHordeBreakerDamageRoll,
     huntersPreyHordeBreakerDamageDisposition,
     huntersPreyHordeBreakerDamageDispositionFilled,
-    grapplerPunchAndGrabDecision,
-    grapplerPunchAndGrabOutcome,
     triggeredUseFills: {
       decisions: triggeredUseDecisions,
-      savingThrows: triggeredUseSavingThrows,
+      followUps: triggeredUseFollowUps,
     },
   };
 }
@@ -322,10 +290,7 @@ type SelectedAttackFillContext = SelectedAttackCreatureFillContext & {
   >[];
   sourceDamageRollPenaltyRolls: BattleRolledDiceFill[];
   triggeredUseDecisions: BattleTriggeredUseDecisionFill[];
-  triggeredUseSavingThrows: Extract<
-    BattleFill,
-    { readonly kind: "savingThrowOutcome" }
-  >[];
+  triggeredUseFollowUps: TriggeredUseFollowUpFill[];
   weaponMasteryCleaveTarget: BattleAttackTargetChoiceFill | undefined;
   huntersPreyHordeBreakerTarget: BattleAttackTargetChoiceFill | undefined;
   concentrationSavingThrowHoleIdsBeforeCleave: Set<string>;
@@ -371,13 +336,6 @@ function createSelectedAttackFillContext(): SelectedAttackFillContext {
     attackDamageReductionRedirectDamage: undefined,
     tacticalMasterReplacementDecision: undefined,
     brutalStrikeDecision: undefined,
-    brutalStrikeEffectDecision: undefined,
-    brutalStrikeForcefulBlowMovementDecision: undefined,
-    brutalStrikeForcefulBlowMovement: undefined,
-    openHandTechniqueDecision: undefined,
-    openHandTechniqueSavingThrow: undefined,
-    stunningStrikeDecision: undefined,
-    stunningStrikeSavingThrow: undefined,
     cunningStrikeSavingThrow: undefined,
     cunningStrikeMovement: undefined,
     cunningStrikeToolPossession: undefined,
@@ -395,10 +353,8 @@ function createSelectedAttackFillContext(): SelectedAttackFillContext {
     huntersPreyHordeBreakerTarget: undefined,
     huntersPreyHordeBreakerAttackRoll: undefined,
     huntersPreyHordeBreakerDamageRoll: undefined,
-    grapplerPunchAndGrabDecision: undefined,
-    grapplerPunchAndGrabOutcome: undefined,
     triggeredUseDecisions: [],
-    triggeredUseSavingThrows: [],
+    triggeredUseFollowUps: [],
   };
 }
 
@@ -541,6 +497,24 @@ function isSelectedAttackUnsupportedFill(
   return !isSelectedAttackSupportedFill(fill);
 }
 
+const TRIGGERED_USE_FOLLOW_UP_FILL_KIND_SET: ReadonlySet<BattleFill["kind"]> =
+  new Set(TRIGGERED_USE_FOLLOW_UP_FILL_KINDS);
+
+function hasTriggeredUseFollowUpKind(
+  fill: BattleFill,
+): fill is TriggeredUseFollowUpFill {
+  return TRIGGERED_USE_FOLLOW_UP_FILL_KIND_SET.has(fill.kind);
+}
+
+/** The fill, if it is a follow-up a chosen use asked for: its hole is keyed by the use. */
+function triggeredUseFollowUpFillOf(
+  fill: BattleFill,
+): TriggeredUseFollowUpFill | null {
+  return hasTriggeredUseFollowUpKind(fill) && isTriggeredUseHoleId(fill.holeId)
+    ? fill
+    : null;
+}
+
 function processSelectedAttackSupportedFill(input: {
   readonly fill: SelectedAttackSupportedFill;
   readonly attackerId: CombatantId;
@@ -549,6 +523,14 @@ function processSelectedAttackSupportedFill(input: {
   readonly attackRollRelationshipFactsAllowed: boolean;
 }): SelectedAttackFillProcessingResult {
   const { fill, context } = input;
+  const followUp = triggeredUseFollowUpFillOf(fill);
+  if (followUp !== null) {
+    return rememberTriggeredUseFill(
+      context.triggeredUseFollowUps,
+      followUp,
+      "A triggered use's follow-up was filled twice.",
+    );
+  }
   return Match.value(fill).pipe(
     Match.when({ kind: "damageRelationshipDecisions" }, () => null),
     Match.when({ kind: "targetingSaveInterdictionOutcome" }, () => null),
@@ -609,8 +591,10 @@ function processSelectedAttackSupportedFill(input: {
     Match.when({ kind: "cunningStrikeEndTurnCoverFacts" }, (value) =>
       processCunningStrikeEndTurnCoverFill(value, context),
     ),
-    Match.when({ kind: "grappleOutcome" }, (value) =>
-      processGrappleOutcomeFill(value, context),
+    Match.when({ kind: "grappleOutcome" }, () =>
+      selectedAttackFillError(
+        "Grapple outcome fill uses an unexpected Attack hole.",
+      ),
     ),
     Match.exhaustive,
   );
@@ -667,26 +651,6 @@ function processUnitFeatureDecisionGroupA(
   fill: Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>,
   context: SelectedAttackFillContext,
 ): SelectedAttackFillProcessingResult {
-  if (fill.holeId === BRUTAL_STRIKE_EFFECT_DECISION_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.brutalStrikeEffectDecision,
-      fill,
-      "Brutal Strike effect decision was filled twice.",
-      (value) => {
-        context.brutalStrikeEffectDecision = value;
-      },
-    );
-  }
-  if (fill.holeId === BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.brutalStrikeForcefulBlowMovementDecision,
-      fill,
-      "Brutal Strike Forceful Blow movement decision was filled twice.",
-      (value) => {
-        context.brutalStrikeForcefulBlowMovementDecision = value;
-      },
-    );
-  }
   if (
     fill.holeId === REMARKABLE_ATHLETE_CRITICAL_HIT_MOVEMENT_DECISION_HOLE_ID
   ) {
@@ -717,16 +681,6 @@ function processUnitFeatureDecisionGroupA(
       "Hunter's Prey Horde Breaker decision was filled twice.",
       (value) => {
         context.huntersPreyHordeBreakerDecision = value;
-      },
-    );
-  }
-  if (fill.holeId === GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.grapplerPunchAndGrabDecision,
-      fill,
-      "Grappler Punch and Grab decision was filled twice.",
-      (value) => {
-        context.grapplerPunchAndGrabDecision = value;
       },
     );
   }
@@ -767,26 +721,6 @@ function processUnitFeatureDecisionGroupB(
       },
     );
   }
-  if (fill.holeId === OPEN_HAND_TECHNIQUE_DECISION_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.openHandTechniqueDecision,
-      fill,
-      "Open Hand Technique decision was filled twice.",
-      (value) => {
-        context.openHandTechniqueDecision = value;
-      },
-    );
-  }
-  if (fill.holeId === STUNNING_STRIKE_DECISION_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.stunningStrikeDecision,
-      fill,
-      "Stunning Strike decision was filled twice.",
-      (value) => {
-        context.stunningStrikeDecision = value;
-      },
-    );
-  }
   return selectedAttackFillError(
     "Unit feature decision fill uses an unexpected Attack hole.",
   );
@@ -796,9 +730,6 @@ function processMovementFill(
   fill: Extract<BattleFill, { readonly kind: "movement" }>,
   context: SelectedAttackFillContext,
 ): SelectedAttackFillProcessingResult {
-  if (fill.holeId === BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_ID) {
-    return processBrutalStrikeForcefulBlowMovementFill(fill, context);
-  }
   if (fill.holeId === REMARKABLE_ATHLETE_CRITICAL_HIT_MOVEMENT_HOLE_ID) {
     return processRemarkableAthleteCriticalHitMovementFill(fill, context);
   }
@@ -815,26 +746,6 @@ function processMovementFill(
   return selectedAttackFillError(
     "Movement fill uses an unexpected Attack hole.",
   );
-}
-
-function processBrutalStrikeForcefulBlowMovementFill(
-  fill:
-    | BattleBrutalStrikeForcefulBlowMovementFill
-    | Extract<BattleFill, { readonly kind: "movement" }>,
-  context: SelectedAttackFillContext,
-): SelectedAttackFillProcessingResult {
-  if (context.brutalStrikeForcefulBlowMovement !== undefined) {
-    return selectedAttackFillError(
-      "Brutal Strike Forceful Blow movement was filled twice.",
-    );
-  }
-  if (!isBrutalStrikeForcefulBlowMovementFill(fill)) {
-    return selectedAttackFillError(
-      "Brutal Strike Forceful Blow movement requires the straight-toward-target fact.",
-    );
-  }
-  context.brutalStrikeForcefulBlowMovement = fill;
-  return null;
 }
 
 function processRemarkableAthleteCriticalHitMovementFill(
@@ -1129,33 +1040,6 @@ function processSavingThrowOutcomeFill(
       },
     );
   }
-  if (isTriggeredUseHoleId(fill.holeId)) {
-    return rememberTriggeredUseFill(
-      context.triggeredUseSavingThrows,
-      fill,
-      "A triggered use's saving throw was filled twice.",
-    );
-  }
-  if (fill.holeId === OPEN_HAND_TECHNIQUE_SAVE_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.openHandTechniqueSavingThrow,
-      fill,
-      "Open Hand Technique Saving Throw was filled twice.",
-      (value) => {
-        context.openHandTechniqueSavingThrow = value;
-      },
-    );
-  }
-  if (fill.holeId === STUNNING_STRIKE_SAVE_HOLE_ID) {
-    return rememberSelectedAttackFill(
-      context.stunningStrikeSavingThrow,
-      fill,
-      "Stunning Strike Saving Throw was filled twice.",
-      (value) => {
-        context.stunningStrikeSavingThrow = value;
-      },
-    );
-  }
   if (fill.holeId === CUNNING_STRIKE_SAVE_HOLE_ID) {
     return rememberSelectedAttackFill(
       context.cunningStrikeSavingThrow,
@@ -1398,25 +1282,6 @@ function processCunningStrikeEndTurnCoverFill(
     "Cunning Strike end-turn cover facts were filled twice.",
     (value) => {
       context.cunningStrikeEndTurnCover = value;
-    },
-  );
-}
-
-function processGrappleOutcomeFill(
-  fill: Extract<BattleFill, { readonly kind: "grappleOutcome" }>,
-  context: SelectedAttackFillContext,
-): SelectedAttackFillProcessingResult {
-  if (fill.holeId !== GRAPPLE_OUTCOME_HOLE_ID) {
-    return selectedAttackFillError(
-      "Grapple outcome fill uses an unexpected Attack hole.",
-    );
-  }
-  return rememberSelectedAttackFill(
-    context.grapplerPunchAndGrabOutcome,
-    fill,
-    "Grappler Punch and Grab outcome was filled twice.",
-    (value) => {
-      context.grapplerPunchAndGrabOutcome = value;
     },
   );
 }

@@ -5,12 +5,11 @@ import type {
   BattleAttackOutcomePoint,
   BattleCreatureState,
   BattleHoleId,
-  BattleShovePushOutcome,
   BattleState,
   BattleTargetSpatialFact,
-  BattleOrdinaryHole,
   TriggeredUseFills,
 } from "../battle-state-execution.ts";
+import { USE_OR_DECLINE_CHOICES } from "../battle-state-execution.ts";
 import {
   applyWeaponMasteryPushOnHit,
   applyWeaponMasterySapOnHit,
@@ -21,11 +20,16 @@ import {
 } from "./attack-roll.ts";
 import { CREATURE_ATTACK_TARGET } from "./statblock-attacks.ts";
 import {
-  triggeredUseDecision,
+  offeredTriggeredUse,
+  resolveTriggeredUsesAtPoint,
+  withCombatantAtPoint,
+  triggeredUseEntry,
   triggeredUseFillsAtPointIssue,
-  triggeredUseFollowUpHoleKeys,
+  triggeredUseFollowUp,
+  triggeredUseFollowUpFill,
   type OfferedTriggeredUse,
-  type TriggeredUseDecisionOutcome,
+  type TriggeredUseBodyResult,
+  type TriggeredUseEntry,
 } from "./triggered-use-stage.ts";
 import { weaponMasteryToppleSavingThrowHole } from "./weapon-mastery-topple-hole.ts";
 import {
@@ -40,12 +44,13 @@ import {
  * The Weapon Mastery properties as triggered uses (SRD 5.2.1 equipment.md,
  * Mastery Properties). Push, Topple and Slow say "you can", so each is offered
  * with a decision; Sap just happens. A weapon has one mastery property, so at
- * most one of them is offered at a point.
+ * most one of them is offered at a point. The hit uses run on the attack's
+ * hit-point stage (attack-hit-uses.ts) with the class features offered there.
  */
 
 const TOPPLE_SAVE_STEP = "save";
 
-type WeaponMasteryUseInput = {
+export type WeaponMasteryUseInput = {
   readonly state: BattleState;
   readonly attacker: BattleCreatureState;
   readonly target: BattleCreatureState;
@@ -57,11 +62,7 @@ type WeaponMasteryUseInput = {
 
 export type WeaponMasteryUsesResult<Applied> =
   | ({ readonly tag: "ok"; readonly state: BattleState } & Applied)
-  | {
-      readonly tag: "needsHoles";
-      readonly holes: readonly [BattleOrdinaryHole];
-    }
-  | { readonly tag: "invalid"; readonly message: string };
+  | Exclude<TriggeredUseBodyResult, { readonly tag: "ok" }>;
 
 /** The decision label for a mastery property's use: "Use" and its name. */
 function weaponMasteryUseLabel(
@@ -73,7 +74,9 @@ function weaponMasteryUseLabel(
 }
 
 /** An offered mastery use, with the attack its mastery was selected for. */
-type OfferedWeaponMasteryUse = OfferedTriggeredUse & {
+type OfferedWeaponMasteryUse = OfferedTriggeredUse<
+  typeof USE_OR_DECLINE_CHOICES
+> & {
   readonly selection: NonNullable<
     ReturnType<typeof selectedWeaponMasteryProperty>
   >;
@@ -96,181 +99,130 @@ function offeredWeaponMasteryUse(
   return selection === null
     ? null
     : {
-        useRef: selection.procedureRef,
-        actorId: input.attacker.combatantId,
-        label: weaponMasteryUseLabel(supportProfile),
+        ...offeredTriggeredUse({
+          useRef: selection.procedureRef,
+          actorId: input.attacker.combatantId,
+          label: weaponMasteryUseLabel(supportProfile),
+        }),
         selection,
       };
 }
 
 /**
- * Push, Topple and Sap when the attack hits a creature. On a miss nothing is
- * offered, so a decision or save for this point is invalid. Push is offered
+ * Push and Topple, offered when the attack hits a creature. Push is offered
  * only against a creature it can move: one that is Large or smaller.
  */
-export function resolveWeaponMasteryHitUses(
+export function weaponMasteryHitUseEntries(
   input: WeaponMasteryUseInput & {
-    readonly hit: boolean;
     readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
   },
-): WeaponMasteryUsesResult<{
-  readonly shovePushes: readonly BattleShovePushOutcome[];
-}> {
-  const point = {
-    attackRollHoleId: input.attackRollHoleId,
-    outcome: "attackHit",
-  } as const satisfies BattleAttackOutcomePoint;
-  const { push, topple } = offeredHitUses(input, point);
-  const offered = [push, topple].flatMap((use) => (use === null ? [] : [use]));
-  const toppleChoice = toppleSaveChoice(input, point, topple);
-  const issue = triggeredUseFillsAtPointIssue(
-    input.fills,
+  point: BattleAttackOutcomePoint,
+): readonly TriggeredUseEntry[] {
+  const push = weaponMasteryPushCanMoveTarget(input.state, input.target)
+    ? offeredWeaponMasteryUse(input, WEAPON_MASTERY_PUSH_SUPPORT_PROFILE, point)
+    : null;
+  const topple = offeredWeaponMasteryUse(
+    input,
+    WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE,
     point,
-    offered,
-    toppleChoice.tag === "use" ? [toppleChoice.saveHole.holeId] : [],
   );
-  if (issue !== null) return { tag: "invalid", message: issue };
-  const pushed = resolvePushUse(input, point, push);
-  if (pushed.tag !== "ok") return pushed;
-  const toppled = resolveToppleUse(
-    { ...input, state: pushed.state },
-    toppleChoice,
-  );
-  if (toppled.tag !== "ok") return toppled;
-  return {
+  return [
+    ...(push === null
+      ? []
+      : [
+          triggeredUseEntry(push, () => ({
+            followUps: [],
+            run: (state) =>
+              withParticipantsAtPoint(state, input, (attacker, target) =>
+                applyWeaponMasteryPushOnHit({
+                  state,
+                  attacker,
+                  target,
+                  attack: input.attack,
+                  grantedBy: input.grantedBy,
+                  targetSpatialFacts: input.targetSpatialFacts,
+                }),
+              ),
+          })),
+        ]),
+    ...(topple === null ? [] : [toppleUseEntry(input, point, topple)]),
+  ];
+}
+
+/** Sap, which just happens when the attack hits a creature. */
+export function weaponMasterySapOnHit(
+  input: WeaponMasteryUseInput,
+): TriggeredUseBodyResult {
+  return withParticipantsAtPoint(input.state, input, (attacker, target) => ({
     tag: "ok",
-    state: input.hit
-      ? sapOnHit({ ...input, state: toppled.state })
-      : toppled.state,
-    shovePushes: pushed.shovePushes,
-  };
+    state: applyWeaponMasterySapOnHit({
+      state: input.state,
+      attacker,
+      target,
+      attack: input.attack,
+      grantedBy: input.grantedBy,
+    }),
+    shovePushes: [],
+  }));
 }
 
-/** The hit uses offered with a decision: Push and Topple. */
-function offeredHitUses(
-  input: Parameters<typeof resolveWeaponMasteryHitUses>[0],
-  point: BattleAttackOutcomePoint,
-): {
-  readonly push: OfferedWeaponMasteryUse | null;
-  readonly topple: OfferedWeaponMasteryUse | null;
-} {
-  if (!input.hit) return { push: null, topple: null };
-  return {
-    push: weaponMasteryPushCanMoveTarget(input.state, input.target)
-      ? offeredWeaponMasteryUse(
-          input,
-          WEAPON_MASTERY_PUSH_SUPPORT_PROFILE,
-          point,
-        )
-      : null,
-    topple: offeredWeaponMasteryUse(
-      input,
-      WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE,
-      point,
+/** A step on the attacker and target as the uses before it left them. */
+function withParticipantsAtPoint(
+  state: BattleState,
+  input: Pick<WeaponMasteryUseInput, "attacker" | "target">,
+  step: (
+    attacker: BattleCreatureState,
+    target: BattleCreatureState,
+  ) => TriggeredUseBodyResult,
+): TriggeredUseBodyResult {
+  return withCombatantAtPoint(state, input.attacker.combatantId, (attacker) =>
+    withCombatantAtPoint(state, input.target.combatantId, (target) =>
+      step(attacker, target),
     ),
-  };
-}
-
-/** Sap, which just happens on a hit. */
-function sapOnHit(input: WeaponMasteryUseInput): BattleState {
-  return applyWeaponMasterySapOnHit({
-    state: input.state,
-    attacker: participantAfterHitUses(input.state, input.attacker),
-    target: participantAfterHitUses(input.state, input.target),
-    attack: input.attack,
-    grantedBy: input.grantedBy,
-  });
-}
-
-function resolvePushUse(
-  input: Parameters<typeof resolveWeaponMasteryHitUses>[0],
-  point: BattleAttackOutcomePoint,
-  push: OfferedTriggeredUse | null,
-): WeaponMasteryUsesResult<{
-  readonly shovePushes: readonly BattleShovePushOutcome[];
-}> {
-  if (push === null) {
-    return { tag: "ok", state: input.state, shovePushes: [] };
-  }
-  const decision = triggeredUseDecision(input.fills.decisions, point, push);
-  if (decision.tag === "needsDecision") {
-    return { tag: "needsHoles", holes: [decision.hole] };
-  }
-  if (decision.tag === "declined") {
-    return { tag: "ok", state: input.state, shovePushes: [] };
-  }
-  return applyWeaponMasteryPushOnHit({
-    state: input.state,
-    attacker: participantAfterHitUses(input.state, input.attacker),
-    target: participantAfterHitUses(input.state, input.target),
-    attack: input.attack,
-    grantedBy: input.grantedBy,
-    targetSpatialFacts: input.targetSpatialFacts,
-  });
-}
-
-/** What the owner chose for an offered Topple: its save hole when used. */
-type ToppleSaveChoice =
-  | Extract<TriggeredUseDecisionOutcome, { readonly tag: "needsDecision" }>
-  | {
-      readonly tag: "use";
-      readonly topple: OfferedWeaponMasteryUse;
-      readonly saveHole: ReturnType<typeof triggeredUseFollowUpHoleKeys>;
-    }
-  | { readonly tag: "none" };
-
-function toppleSaveChoice(
-  input: Parameters<typeof resolveWeaponMasteryHitUses>[0],
-  point: BattleAttackOutcomePoint,
-  topple: OfferedWeaponMasteryUse | null,
-): ToppleSaveChoice {
-  if (topple === null) return { tag: "none" };
-  const decision = triggeredUseDecision(input.fills.decisions, point, topple);
-  if (decision.tag === "needsDecision") return decision;
-  return decision.tag === "use"
-    ? {
-        tag: "use",
-        topple,
-        saveHole: triggeredUseFollowUpHoleKeys(
-          point,
-          topple.useRef,
-          TOPPLE_SAVE_STEP,
-        ),
-      }
-    : { tag: "none" };
-}
-
-function resolveToppleUse(
-  input: Parameters<typeof resolveWeaponMasteryHitUses>[0],
-  choice: ToppleSaveChoice,
-): WeaponMasteryUsesResult<object> {
-  if (choice.tag === "needsDecision") {
-    return { tag: "needsHoles", holes: [choice.hole] };
-  }
-  if (choice.tag === "none") return { tag: "ok", state: input.state };
-  const save = input.fills.savingThrows.find(
-    (fill) => fill.holeId === choice.saveHole.holeId,
   );
-  if (save !== undefined) {
-    return applyWeaponMasteryToppleSavingThrow(
-      input.state,
-      input.attacker.combatantId,
-      input.target.combatantId,
-      save,
-    );
-  }
-  return {
-    tag: "needsHoles",
-    holes: [
-      weaponMasteryToppleSavingThrowHole({
-        hole: choice.saveHole,
-        state: input.state,
-        attacker: participantAfterHitUses(input.state, input.attacker),
-        target: participantAfterHitUses(input.state, input.target),
-        attack: choice.topple.selection.attack,
-      }),
-    ],
-  };
+}
+
+/** Topple: a chosen use asks for the target's Constitution save. */
+function toppleUseEntry(
+  input: WeaponMasteryUseInput,
+  point: BattleAttackOutcomePoint,
+  topple: OfferedWeaponMasteryUse,
+): TriggeredUseEntry {
+  const saveHole = triggeredUseFollowUp(
+    point,
+    topple.useRef,
+    TOPPLE_SAVE_STEP,
+    "savingThrowOutcome",
+  );
+  return triggeredUseEntry(topple, () => ({
+    followUps: [saveHole],
+    run: (state) => {
+      const save = triggeredUseFollowUpFill(input.fills, saveHole);
+      if (save === undefined) {
+        return withParticipantsAtPoint(state, input, (attacker, target) => ({
+          tag: "needsHoles",
+          holes: [
+            weaponMasteryToppleSavingThrowHole({
+              hole: saveHole,
+              state,
+              attacker,
+              target,
+              attack: topple.selection.attack,
+            }),
+          ],
+        }));
+      }
+      const toppled = applyWeaponMasteryToppleSavingThrow(
+        state,
+        input.attacker.combatantId,
+        input.target.combatantId,
+        save,
+      );
+      return toppled.tag === "ok"
+        ? { tag: "ok", state: toppled.state, shovePushes: [] }
+        : toppled;
+    },
+  }));
 }
 
 /**
@@ -285,35 +237,32 @@ export function resolveWeaponMasteryDamageDealtUses(
     outcome: "attackDamageDealt",
   } as const satisfies BattleAttackOutcomePoint;
   const offered = offeredDamageDealtUse(input, point);
-  const issue = triggeredUseFillsAtPointIssue(
-    input.fills,
+  const result = resolveTriggeredUsesAtPoint({
+    state: input.state,
+    fills: input.fills,
     point,
-    offered === null ? [] : [offered.use],
-    [],
-  );
-  if (issue !== null) return { tag: "invalid", message: issue };
-  if (offered === null) return { tag: "ok", state: input.state };
-  const decision = triggeredUseDecision(
-    input.fills.decisions,
-    point,
-    offered.use,
-  );
-  if (decision.tag === "needsDecision") {
-    return { tag: "needsHoles", holes: [decision.hole] };
-  }
-  return decision.tag === "declined"
-    ? { tag: "ok", state: input.state }
-    : {
-        tag: "ok",
-        state: applyWeaponMasterySlowAfterDamage({
-          state: input.state,
-          attacker: offered.attacker,
-          target: offered.target,
-          attack: input.attack,
-          grantedBy: input.grantedBy,
-          damageAmount: input.damageAmount,
-        }),
-      };
+    entries:
+      offered === null
+        ? []
+        : [
+            triggeredUseEntry(offered.use, () => ({
+              followUps: [],
+              run: (state) => ({
+                tag: "ok",
+                state: applyWeaponMasterySlowAfterDamage({
+                  state,
+                  attacker: offered.attacker,
+                  target: offered.target,
+                  attack: input.attack,
+                  grantedBy: input.grantedBy,
+                  damageAmount: input.damageAmount,
+                }),
+                shovePushes: [],
+              }),
+            })),
+          ],
+  });
+  return result.tag === "ok" ? { tag: "ok", state: result.state } : result;
 }
 
 /** The use offered at the damage-dealt point, with the participants it acts on. */
@@ -321,7 +270,7 @@ function offeredDamageDealtUse(
   input: WeaponMasteryUseInput & { readonly damageAmount: number },
   point: BattleAttackOutcomePoint,
 ): {
-  readonly use: OfferedTriggeredUse;
+  readonly use: OfferedWeaponMasteryUse;
   readonly attacker: BattleCreatureState;
   readonly target: BattleCreatureState;
 } | null {
@@ -373,18 +322,4 @@ export function weaponMasteryDamageDealtUsesWithoutDamageIssue(
     [],
     [],
   );
-}
-
-/** A participant as the hit uses left it: they keep both in the battle. */
-export function participantAfterHitUses(
-  state: BattleState,
-  participant: BattleCreatureState,
-): BattleCreatureState {
-  const current = state.combatants.get(participant.combatantId);
-  /* v8 ignore start -- @preserve -- Internal invariant: the hit uses before damage keep the attacker and target in the battle. */
-  if (current === undefined) {
-    throw new Error("Hit uses must keep the attacker and target.");
-  }
-  /* v8 ignore stop -- @preserve */
-  return current;
 }

@@ -26,7 +26,6 @@ import type {
   BattleAttackDamageDisposition,
   BattleAttackRollRelationshipFact,
   BattleAttackRollResult,
-  BattleBrutalStrikeForcefulBlowMovementFill,
   BattleFill,
   BattleRolledDiceFill,
   BattleTargetSpatialFact,
@@ -269,27 +268,6 @@ export type AttackFillSet =
       readonly brutalStrikeDecision:
         | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
         | undefined;
-      readonly brutalStrikeEffectDecision:
-        | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
-        | undefined;
-      readonly brutalStrikeForcefulBlowMovementDecision:
-        | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
-        | undefined;
-      readonly brutalStrikeForcefulBlowMovement:
-        | BattleBrutalStrikeForcefulBlowMovementFill
-        | undefined;
-      readonly openHandTechniqueDecision:
-        | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
-        | undefined;
-      readonly openHandTechniqueSavingThrow:
-        | Extract<BattleFill, { readonly kind: "savingThrowOutcome" }>
-        | undefined;
-      readonly stunningStrikeDecision:
-        | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
-        | undefined;
-      readonly stunningStrikeSavingThrow:
-        | Extract<BattleFill, { readonly kind: "savingThrowOutcome" }>
-        | undefined;
       readonly cunningStrikeSavingThrow:
         | Extract<BattleFill, { readonly kind: "savingThrowOutcome" }>
         | undefined;
@@ -343,12 +321,6 @@ export type AttackFillSet =
         | undefined;
       readonly huntersPreyHordeBreakerDamageDisposition: BattleAttackDamageDisposition;
       readonly huntersPreyHordeBreakerDamageDispositionFilled: boolean;
-      readonly grapplerPunchAndGrabDecision:
-        | Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>
-        | undefined;
-      readonly grapplerPunchAndGrabOutcome:
-        | Extract<BattleFill, { readonly kind: "grappleOutcome" }>
-        | undefined;
     }
   | { readonly tag: "invalid"; readonly message: string };
 export type SelectedAttackFillSet = AttackFillSet | OrdinaryObjectAttackFillSet;

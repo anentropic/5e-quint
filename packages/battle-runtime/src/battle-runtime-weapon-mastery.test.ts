@@ -8,7 +8,7 @@ import {
 } from "./battle-state-execution.ts";
 import {
   triggeredUseDecisionHoleId,
-  triggeredUseFollowUpHoleKeys,
+  triggeredUseFollowUp,
 } from "./battle-reducer/triggered-use-stage.ts";
 import { HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID } from "./battle-reducer/domain-constants.ts";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
@@ -912,6 +912,24 @@ describe("battle runtime: Weapon Mastery", () => {
     expect(
       declined.state.combatants.get(goblinId)?.activeEffects,
     ).not.toContainEqual(expect.objectContaining({ kind: "speedModifier" }));
+    // Slow offers use and decline, not an Open Hand Technique effect.
+    expect(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          target,
+          replacement,
+          roll,
+          damage,
+          triggeredUseDecisionFill(slowDecision, "pushAwayOnFailedSave"),
+        ],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      message:
+        "A triggered use decision must choose one of the choices its hole offers.",
+    });
     const hit = requireResolved(
       resolveBattleSubject({
         state,
@@ -1224,8 +1242,12 @@ describe("battle runtime: Weapon Mastery", () => {
     requireResolved(resolveBattleSubject({ state, subject, fills: hitFills }));
     const toppleSaveAt = (point: BattleAttackOutcomePoint) => ({
       ...failedSave,
-      holeId: triggeredUseFollowUpHoleKeys(point, decision.useRef, "save")
-        .holeId,
+      holeId: triggeredUseFollowUp(
+        point,
+        decision.useRef,
+        "save",
+        "savingThrowOutcome",
+      ).holeId,
     });
     const useToppleAt = (point: BattleAttackOutcomePoint) => ({
       ...useTopple,

@@ -146,11 +146,10 @@ import {
   readiedReleaseFills,
   resolveReadiedReleaseWithWeaponChange,
 } from "./readied-attack-weapon-change.ts";
+import { resolveAttackHitUses } from "./attack-hit-uses.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
 import {
-  participantAfterHitUses,
   resolveWeaponMasteryDamageDealtUses,
-  resolveWeaponMasteryHitUses,
   weaponMasteryDamageDealtUsesWithoutDamageIssue,
 } from "./weapon-mastery-uses.ts";
 import { HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID } from "./domain-constants.ts";
@@ -1155,7 +1154,8 @@ function resolveReactionAttackDamagePath(
 }
 
 /**
- * The reaction attack's uses at its hit point (Push, Topple, Sap), or the
+ * The reaction attack's uses at its hit point (Stunning Strike, Push, Topple,
+ * Sap), or the
  * result that stops it first: their decision or save hole, or a fill they
  * can't take.
  */
@@ -1166,7 +1166,7 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
       readonly afterHitUses: ReactionAttackDamagePathInput;
       readonly shovePushes: readonly BattleShovePushOutcome[];
     } {
-  const hitUses = resolveWeaponMasteryHitUses({
+  const hitUses = resolveAttackHitUses({
     state: input.attackRolledState,
     attacker: input.context.reactor,
     target: input.target,
@@ -1176,6 +1176,10 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     targetSpatialFacts: input.context.targetSpatialFacts,
     fills: input.fillSet.triggeredUseFills,
+    // A reaction attack is no Attack action, and Brutal Strike's roll is
+    // chosen on its owner's turn.
+    brutalStrike: null,
+    attackAction: false,
   });
   if (hitUses.tag === "invalid") {
     return {
@@ -1197,13 +1201,22 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
       ),
     };
   }
+  const target = hitUses.state.combatants.get(input.target.combatantId);
+  /* v8 ignore start -- @preserve -- Internal invariant: no use at the hit removes a creature from the battle. */
+  if (target === undefined) {
+    return {
+      tag: "result",
+      result: invalidResult(
+        input.context.input.state,
+        "invalidFill",
+        "A reaction attack's target left the battle at its hit.",
+      ),
+    };
+  }
+  /* v8 ignore stop -- @preserve */
   return {
     tag: "ok",
-    afterHitUses: {
-      ...input,
-      attackRolledState: hitUses.state,
-      target: participantAfterHitUses(hitUses.state, input.target),
-    },
+    afterHitUses: { ...input, attackRolledState: hitUses.state, target },
     shovePushes: hitUses.shovePushes,
   };
 }

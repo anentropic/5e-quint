@@ -42,7 +42,6 @@ import {
 } from "@dnd/shared-algebras/cover-algebra";
 import { armorClassAgainstAttack } from "./armor-class-collector.ts";
 import { Match } from "effect";
-import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
 
 import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebra";
 import {
@@ -50,16 +49,14 @@ import {
   type AttackGrant,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 
-import {
-  damageAmount as toDamageAmount,
-  movementFeet,
-} from "@dnd/shared/types";
+import { damageAmount as toDamageAmount } from "@dnd/shared/types";
 
 import {
   attackActionOptionForSubject,
   attackDamageDispositionHole,
   attackDamageHole,
   damageDispositionFillValidation,
+  offHandWeaponOrdinaryAttackOption,
 } from "./attack-damage-apply.ts";
 import {
   ATTACK_ROLL_REQUIRED_BEFORE_DAMAGE_MESSAGE,
@@ -102,7 +99,6 @@ import {
 } from "./attack-roll.ts";
 import {
   resolveWeaponMasteryDamageDealtUses,
-  resolveWeaponMasteryHitUses,
   weaponMasteryDamageDealtUsesWithoutDamageIssue,
 } from "./weapon-mastery-uses.ts";
 import {
@@ -177,26 +173,18 @@ import { qualifyAttackTargetFacts } from "./attack-spatial.ts";
 
 import {
   attackTargetHole,
-  grappleOutcomeHole,
   ordinaryAttackTargetHole,
   ordinaryObjectAttackOptionIsSupported,
   revealHidden,
 } from "./hole-helpers.ts";
-import { admitStrengthOrDexteritySaveOutcome } from "./saving-throw-outcome-check.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 
 import {
   attackHitTriggerKind,
   attackKindForDeflectRedirect,
-  attackTargetDistanceFeet,
   attackTargetIsLegal,
-  effectiveMovementSpeed,
-  grappleLinkForTarget,
-  representedMovementSpeedKinds,
 } from "./movement-speed.ts";
-import { applyBattleMovement } from "./battle-movement.ts";
-import { parseBattleMovement } from "./movement-procedures.ts";
 
 import {
   attackDamageReductionRedirectDamageTypeValue,
@@ -204,8 +192,6 @@ import {
   selectedAttackFillSet,
 } from "./attack-fill-set.ts";
 import {
-  GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_ID,
-  GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_INSTANCE,
   WEAPON_MASTERY_CLEAVE_DECISION_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_DISPOSITION_HOLE_ID,
@@ -217,12 +203,6 @@ import {
   HUNTERS_PREY_HORDE_BREAKER_DAMAGE_DISPOSITION_HOLE_INSTANCE,
   BRUTAL_STRIKE_DECISION_HOLE_ID,
   BRUTAL_STRIKE_DECISION_HOLE_INSTANCE,
-  BRUTAL_STRIKE_EFFECT_DECISION_HOLE_ID,
-  BRUTAL_STRIKE_EFFECT_DECISION_HOLE_INSTANCE,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_ID,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_INSTANCE,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_ID,
-  BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_INSTANCE,
 } from "./domain-constants.ts";
 import { invalidResult } from "./result-helpers.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
@@ -232,9 +212,8 @@ import {
   targetChoiceFillAfterAttackRedirectionWardAttackRollReplacement,
 } from "./targeting-save-interdiction.ts";
 import { duplicateHitInterceptionCheck } from "./duplicate-hit-interception.ts";
-import { resolveOpenHandTechniqueAfterHit } from "./open-hand-technique.ts";
 import { resolveRemarkableAthleteCriticalHitMovement } from "./remarkable-athlete-critical-movement.ts";
-import { resolveStunningStrikeAfterHit } from "./stunning-strike.ts";
+import { resolveAttackHitUses } from "./attack-hit-uses.ts";
 import { ongoingFeatureProfileIsRecklessAttackForFrenzy } from "./barbarian-frenzy.ts";
 import {
   cunningStrikeDamageContinuation,
@@ -243,7 +222,10 @@ import {
   resolveCunningStrikeAfterAttackDamage,
 } from "./cunning-strike.ts";
 import { applyStatBlockAttackHitConditionRiders } from "./statblock-attack-hit-condition-riders.ts";
-import { combatantHasGrapplerSupportProfile } from "./grappler-support-profile.ts";
+import type {
+  BrutalStrikeEligibleAttack,
+  BrutalStrikeSelection,
+} from "./brutal-strike-effect.ts";
 
 import {
   attackCanCarryKnockOutChoice,
@@ -261,19 +243,12 @@ import {
   CREATURE_ATTACK_TARGET,
   selectedWeaponDamage,
 } from "./statblock-attacks.ts";
-import { currentActorId } from "./creature-state-leaves.ts";
 import { spendAmmunitionForAcceptedAttackPendingContinuation } from "../battle-ammunition.ts";
 import {
-  BRUTAL_STRIKE_EFFECT_DECISION_CHOICES,
   BRUTAL_STRIKE_ROLL_DECISION_CHOICES,
   BRUTAL_STRIKE_SUPPORT_PROFILE,
-  type BrutalStrikeEffectDecisionChoice,
   type BrutalStrikeRollDecisionChoice,
 } from "../unit-feature-execution-constants.ts";
-import type {
-  BrutalStrikeEffect,
-  BrutalStrikeProfile,
-} from "../procedure-execution/brutal-strike.ts";
 
 import {
   ATTACK_ROLL_HOLE_ID,
@@ -296,9 +271,7 @@ import type {
   AttackDamageRider,
   BattleCreatureState,
   BattleFill,
-  BattleGrappleLink,
   BattleHoleId,
-  BattleMovementHole,
   BattleInterruptedProcedure,
   BattleResolutionResult,
   BattleShovePushOutcome,
@@ -308,10 +281,7 @@ import type {
   BattleUnitFeatureDecisionHole,
   TriggeredUseFills,
 } from "../battle-state-execution.ts";
-import {
-  sameBattleSubject,
-  type BattleMovementSpeedKind,
-} from "../battle-subjects.ts";
+import { sameBattleSubject } from "../battle-subjects.ts";
 import type {
   AttackFillSet,
   OrdinaryObjectAttackFillSet,
@@ -320,7 +290,7 @@ import type {
   BoundSupportedAttackActionOption,
   SupportedAttackActionOption,
 } from "../battle-action-options.ts";
-import { battleTablePositionId, type CombatantId } from "../identity.ts";
+import { type CombatantId } from "../identity.ts";
 import type { BattleProcedureExecutionRef } from "../identity.ts";
 import type { DamageType } from "@dnd/surface/surface/types";
 import { objectDamageOutcomeFromComponents } from "./object-damage.ts";
@@ -328,7 +298,6 @@ import {
   attackRollHitsWithCriticalThreshold,
   attackRollHitIsCritical,
   attackRollIsCriticalHit,
-  applyGrappleSavingThrowOutcome,
   criticalThresholdForAttack,
   needsAttackDamageConcentrationResult,
   spendAttackAction,
@@ -384,41 +353,6 @@ export {
   ATTACK_ROLL_REQUIRED_BEFORE_DAMAGE_MESSAGE,
   ATTACK_TARGET_REQUIRED_BEFORE_ROLL_OR_DAMAGE_MESSAGE,
 } from "./attack-ordering-messages.ts";
-
-type GrapplerPunchAndGrabEligibility = {
-  readonly link: BattleGrappleLink;
-};
-
-function grapplerPunchAndGrabEligibilityForHit(input: {
-  readonly state: BattleState;
-  readonly subject: BattleAttackHostSubject;
-  readonly attackerId: CombatantId;
-  readonly targetId: CombatantId;
-  readonly attack: SupportedAttackActionOption;
-  readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
-}): GrapplerPunchAndGrabEligibility | null {
-  const attacker = input.state.combatants.get(input.attackerId);
-  const supportsPunchAndGrab = combatantHasGrapplerSupportProfile(attacker);
-  if (
-    input.subject.tag !== "action" ||
-    input.subject.action !== "attack" ||
-    currentActorId(input.state) !== input.attackerId ||
-    input.attack.kind !== "unarmedStrike" ||
-    !supportsPunchAndGrab ||
-    input.state.currentTurnResources.grapplerPunchAndGrabUsedThisTurn.includes(
-      input.attackerId,
-    )
-  ) {
-    return null;
-  }
-  const link = grappleLinkForTarget(
-    input.state,
-    input.attackerId,
-    input.targetId,
-    grappleFactsForUnarmedStrikeHit(input),
-  );
-  return link.tag === "ok" ? { link: link.link } : null;
-}
 
 function brutalStrikeDecisionHoleForAttack(
   state: BattleState,
@@ -497,19 +431,6 @@ function recklessAttackIsActiveForBrutalStrike(
   });
 }
 
-/** Brutal Strike's damage is "of the same type dealt by the weapon or Unarmed Strike". */
-type BrutalStrikeEligibleAttack = Extract<
-  SupportedAttackActionOption,
-  { readonly kind: "weapon" | "unarmedStrike" }
->;
-
-type BrutalStrikeSelection = {
-  readonly attackerId: CombatantId;
-  readonly procedureRef: BattleProcedureExecutionRef;
-  readonly profile: BrutalStrikeProfile;
-  readonly attack: BrutalStrikeEligibleAttack;
-};
-
 const byKind = Match.discriminator("kind");
 const byTag = Match.discriminator("tag");
 
@@ -559,43 +480,10 @@ function brutalStrikeSelection(
   return null;
 }
 
-function selectedBrutalStrikeEffect(
-  selection: BrutalStrikeSelection,
-  choice: BrutalStrikeEffectDecisionChoice | null,
-): BrutalStrikeEffect | null {
-  if (choice === null) {
-    return null;
-  }
-  return Match.value(choice).pipe(
-    Match.when("forceful_blow", () => selection.profile.options[0].effect),
-    Match.when("hamstring_blow", () => selection.profile.options[1].effect),
-    Match.when("decline", () => null),
-    Match.exhaustive,
-  );
-}
-
-function brutalStrikeEffectDecisionHole(): BattleUnitFeatureDecisionHole {
-  return {
-    kind: "unitFeatureDecision",
-    holeId: BRUTAL_STRIKE_EFFECT_DECISION_HOLE_ID,
-    holeInstanceKey: BRUTAL_STRIKE_EFFECT_DECISION_HOLE_INSTANCE,
-    label: "Choose a Brutal Strike effect",
-    choices: BRUTAL_STRIKE_EFFECT_DECISION_CHOICES,
-  };
-}
-
 function isBrutalStrikeRollDecisionChoice(
   value: Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>["value"],
 ): value is BrutalStrikeRollDecisionChoice {
   return BRUTAL_STRIKE_ROLL_DECISION_CHOICES.some((choice) => choice === value);
-}
-
-function isBrutalStrikeEffectDecisionChoice(
-  value: Extract<BattleFill, { readonly kind: "unitFeatureDecision" }>["value"],
-): value is BrutalStrikeEffectDecisionChoice {
-  return BRUTAL_STRIKE_EFFECT_DECISION_CHOICES.some(
-    (choice) => choice === value,
-  );
 }
 
 function brutalStrikePendingForSubject(
@@ -665,614 +553,11 @@ function brutalStrikeDamageRider(
   };
 }
 
-function resolveBrutalStrikeAfterDamage(input: {
-  readonly state: BattleState;
-  readonly replayState: BattleState;
-  readonly subject: BattleAttackHostSubject;
-  readonly targetId: CombatantId;
-  readonly selection: BrutalStrikeSelection;
-  readonly choice: BrutalStrikeEffectDecisionChoice | null;
-  readonly fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>;
-}):
-  | {
-      readonly tag: "ok";
-      readonly state: BattleState;
-      readonly shovePushes: readonly BattleShovePushOutcome[];
-    }
-  | {
-      readonly tag: "result";
-      readonly result: Exclude<
-        BattleResolutionResult,
-        { readonly tag: "resolved" }
-      >;
-    } {
-  const effect = selectedBrutalStrikeEffect(input.selection, input.choice);
-  if (effect === null) {
-    /* v8 ignore start -- @preserve -- Malformed attack fill set: Forceful Blow follow-up fills are discovered only for a resolved Forceful Blow. */
-    if (
-      input.fillSet.brutalStrikeForcefulBlowMovementDecision !== undefined ||
-      input.fillSet.brutalStrikeForcefulBlowMovement !== undefined
-    ) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement requires that effect to resolve.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    return { tag: "ok", state: input.state, shovePushes: [] };
-  }
-  return Match.value(effect).pipe(
-    byKind("forcefulBlow", (forceful) => {
-      const movement = resolveBrutalStrikeForcefulBlowMovement({
-        state: input.state,
-        replayState: input.replayState,
-        subject: input.subject,
-        attackerId: input.selection.attackerId,
-        targetId: input.targetId,
-        effect: forceful,
-        fillSet: input.fillSet,
-      });
-      if (movement.tag === "result") return movement;
-      return {
-        tag: "ok" as const,
-        state: movement.state,
-        shovePushes: [
-          {
-            targetId: input.targetId,
-            disposition: {
-              kind: "pushed" as const,
-              distanceFeet: forceful.pushFeet,
-              destinationId: battleTablePositionId(
-                "brutal-strike-forceful-blow-destination",
-              ),
-              provokesOpportunityAttacks: false as const,
-            },
-          },
-        ],
-      };
-    }),
-    byKind("hamstringBlow", (hamstring) => {
-      /* v8 ignore start -- @preserve -- Malformed attack fill set: Hamstring Blow exposes no Forceful Blow movement holes. */
-      if (
-        input.fillSet.brutalStrikeForcefulBlowMovementDecision !== undefined ||
-        input.fillSet.brutalStrikeForcefulBlowMovement !== undefined
-      ) {
-        return {
-          tag: "result" as const,
-          result: invalidResult(
-            input.state,
-            "invalidFill",
-            "Brutal Strike Hamstring Blow cannot accept Forceful Blow movement.",
-          ),
-        };
-      }
-      /* v8 ignore stop -- @preserve */
-      const target = input.state.combatants.get(input.targetId);
-      /* v8 ignore start -- @preserve -- Defensive inconsistent-state guard: attack damage, Cunning Strike, and Weapon Mastery Slow preserve the already-resolved attack target in the combatant map before Brutal Strike is applied. */
-      if (target === undefined) {
-        return { tag: "ok" as const, state: input.state, shovePushes: [] };
-      }
-      /* v8 ignore stop -- @preserve */
-      const retainedActiveEffects = Match.value(hamstring.stacking).pipe(
-        Match.when("mostRecentOnly", () =>
-          target.activeEffects.filter(
-            (activeEffect) =>
-              activeEffect.kind !== "speedModifier" ||
-              activeEffect.overlap.kind !== "mostRecentOnly" ||
-              activeEffect.overlap.feature !== "hamstringBlow",
-          ),
-        ),
-        Match.exhaustive,
-      );
-      const allocation = allocateBattleEffectOccurrenceForCreature({
-        owner: target,
-        effect: {
-          kind: "speedModifier",
-          sourceProcedureRef: input.selection.procedureRef,
-          sourceCombatantId: input.selection.attackerId,
-          change: { kind: "delta", deltaFeet: hamstring.deltaFeet },
-          overlap: Match.value(hamstring.stacking).pipe(
-            Match.when("mostRecentOnly", () => ({
-              kind: "mostRecentOnly" as const,
-              feature: "hamstringBlow" as const,
-            })),
-            Match.exhaustive,
-          ),
-          expiresAt: { kind: "startOfSourceTurn" },
-        },
-      });
-      const activeEffects = [...retainedActiveEffects, allocation.effect];
-      return {
-        tag: "ok" as const,
-        state: {
-          ...input.state,
-          combatants: new Map(input.state.combatants).set(input.targetId, {
-            ...allocation.owner,
-            activeEffects,
-          }),
-        },
-        shovePushes: [],
-      };
-    }),
-    Match.exhaustive,
-  );
-}
-
-type BrutalStrikeForcefulBlowMovementBudget = {
-  readonly movementBudgetFeet: ReturnType<typeof movementFeet>;
-  readonly speedKinds: readonly {
-    readonly kind: BattleMovementSpeedKind;
-    readonly movementBudgetFeet: ReturnType<typeof movementFeet>;
-  }[];
-};
-
-function resolveBrutalStrikeForcefulBlowMovement(input: {
-  readonly state: BattleState;
-  readonly replayState: BattleState;
-  readonly subject: BattleAttackHostSubject;
-  readonly attackerId: CombatantId;
-  readonly targetId: CombatantId;
-  readonly effect: Extract<
-    BrutalStrikeEffect,
-    { readonly kind: "forcefulBlow" }
-  >;
-  readonly fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>;
-}):
-  | { readonly tag: "ok"; readonly state: BattleState }
-  | {
-      readonly tag: "result";
-      readonly result: Exclude<
-        BattleResolutionResult,
-        { readonly tag: "resolved" }
-      >;
-    } {
-  const budget = brutalStrikeForcefulBlowMovementBudget(
-    input.state,
-    input.attackerId,
-    input.effect.selfMovement.distance,
-  );
-  const decision = input.fillSet.brutalStrikeForcefulBlowMovementDecision;
-  const movementFill = input.fillSet.brutalStrikeForcefulBlowMovement;
-  if (Number(budget.movementBudgetFeet) <= 0) {
-    /* v8 ignore start -- @preserve -- Malformed attack fill set: no movement holes are exposed when every represented half-Speed budget is zero. */
-    if (decision !== undefined || movementFill !== undefined) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement is unavailable at Speed 0.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    return { tag: "ok", state: input.state };
-  }
-  if (decision === undefined) {
-    /* v8 ignore start -- @preserve -- Malformed attack fill set: the movement path is discovered only after choosing to move. */
-    if (movementFill !== undefined) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement requires a decision first.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    return {
-      tag: "result",
-      result: needsHolesResult(input.replayState, input.subject, [
-        brutalStrikeForcefulBlowMovementDecisionHole(),
-      ]),
-    };
-  }
-  if (decision.value === "decline") {
-    /* v8 ignore start -- @preserve -- Malformed attack fill set: declining exposes no movement hole. */
-    if (movementFill !== undefined) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Declined Brutal Strike Forceful Blow movement cannot include a path.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    return { tag: "ok", state: input.state };
-  }
-  if (decision.value !== "use") {
-    /* v8 ignore start -- @preserve -- Malformed attack fill set: the follow-up decision has exactly use and decline choices. */
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Brutal Strike Forceful Blow movement decision is invalid.",
-      ),
-    };
-    /* v8 ignore stop -- @preserve */
-  }
-  if (movementFill === undefined) {
-    return {
-      tag: "result",
-      result: needsHolesResult(input.replayState, input.subject, [
-        brutalStrikeForcefulBlowMovementHole(
-          input.attackerId,
-          input.targetId,
-          budget,
-        ),
-      ]),
-    };
-  }
-  const {
-    brutalStrikeForcefulBlow,
-    additionalSpeedSegments,
-    fixedCostMovementReplacement: _fixedCostMovementReplacement,
-    controlledVerticalSuspensionMovement: _controlledVerticalSuspensionMovement,
-    compelledApproach: _compelledApproach,
-    compelledFlee: _compelledFlee,
-    ...firstSegment
-  } = movementFill.value;
-  /* v8 ignore start -- @preserve -- Malformed movement fill: the discovered Forceful Blow hole fixes the selected target before resolution. */
-  if (brutalStrikeForcefulBlow.targetId !== input.targetId) {
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Brutal Strike Forceful Blow movement must remain straight toward the selected target.",
-      ),
-    };
-  }
-  /* v8 ignore stop -- @preserve */
-  const segments = [firstSegment, ...additionalSpeedSegments];
-  let movedState = input.state;
-  let movementCostSoFar = 0;
-  for (const segment of segments) {
-    const speedKindBudget = budget.speedKinds.find(
-      (candidate) => candidate.kind === segment.speedKind,
-    );
-    /* v8 ignore start -- @preserve -- Malformed movement fill: the discovered Forceful Blow hole admits only the actor's represented Speed kinds. */
-    if (speedKindBudget === undefined) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement speed is not represented by this combatant.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    /* v8 ignore start -- @preserve -- Malformed movement fill: the discovered Forceful Blow hole explicitly forbids Opportunity Attacks. */
-    if (segment.provokedOpportunityAttacks.length > 0) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement does not provoke Opportunity Attacks.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    const remainingForSpeed =
-      Number(speedKindBudget.movementBudgetFeet) - movementCostSoFar;
-    /* v8 ignore start -- @preserve -- Malformed movement fill: the discovered per-Speed budgets already subtract prior segments, so an exhausted switched Speed cannot be submitted. */
-    if (remainingForSpeed <= 0) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Brutal Strike Forceful Blow movement exceeds half of the switched Speed after subtracting distance already moved.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    const movement = parseBattleMovement(
-      movedState,
-      input.attackerId,
-      {
-        kind: "movement",
-        holeId: movementFill.holeId,
-        value: segment,
-      },
-      {
-        kind: "budgetedMovement",
-        movementBudgetFeet: movementFeet(remainingForSpeed),
-        spendsTurnMovement: false,
-      },
-    );
-    /* v8 ignore start -- @preserve -- Malformed movement fill: parseBattleMovement rechecks the path geometry and cumulative budget supplied for the discovered Forceful Blow hole. */
-    if (movement.tag === "invalid") {
-      return {
-        tag: "result",
-        result: invalidResult(input.state, "invalidFill", movement.message),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    movementCostSoFar += Number(movement.movement.movementCostFeet);
-    movedState = applyBattleMovement(movedState, movement.movement);
-  }
-  return { tag: "ok", state: movedState };
-}
-
-function brutalStrikeForcefulBlowMovementBudget(
-  state: BattleState,
-  attackerId: CombatantId,
-  distance: Extract<
-    BrutalStrikeEffect,
-    { readonly kind: "forcefulBlow" }
-  >["selfMovement"]["distance"],
-): BrutalStrikeForcefulBlowMovementBudget {
-  const attacker = state.combatants.get(attackerId);
-  /* v8 ignore start -- @preserve -- Defensive internal guard: attack admission and the accepted attack-roll continuation preserve the attacker before Forceful Blow movement is derived. */
-  if (attacker === undefined) {
-    return { movementBudgetFeet: movementFeet(0), speedKinds: [] };
-  }
-  /* v8 ignore stop -- @preserve */
-  const speedKinds = representedMovementSpeedKinds(state, attacker).map(
-    (kind) => ({
-      kind,
-      movementBudgetFeet: Match.value(distance).pipe(
-        Match.when("halfSpeed", () =>
-          movementFeet(
-            Math.floor(
-              Number(effectiveMovementSpeed(state, attacker, kind)) / 2,
-            ),
-          ),
-        ),
-        Match.exhaustive,
-      ),
-    }),
-  );
-  return {
-    movementBudgetFeet: movementFeet(
-      Math.max(
-        0,
-        ...speedKinds.map((speedKind) => Number(speedKind.movementBudgetFeet)),
-      ),
-    ),
-    speedKinds,
-  };
-}
-
-function brutalStrikeForcefulBlowMovementDecisionHole(): BattleUnitFeatureDecisionHole {
-  return {
-    kind: "unitFeatureDecision",
-    holeId: BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_ID,
-    holeInstanceKey:
-      BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_DECISION_HOLE_INSTANCE,
-    label: "Use Forceful Blow follow-up movement",
-    choices: ["use", "decline"],
-  };
-}
-
-function brutalStrikeForcefulBlowMovementHole(
-  actorId: CombatantId,
-  targetId: CombatantId,
-  budget: BrutalStrikeForcefulBlowMovementBudget,
-): Extract<BattleMovementHole, { readonly brutalStrikeForcefulBlow: unknown }> {
-  return {
-    kind: "movement",
-    holeId: BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_ID,
-    holeInstanceKey: BRUTAL_STRIKE_FORCEFUL_BLOW_MOVEMENT_HOLE_INSTANCE,
-    label: "Forceful Blow movement straight toward target",
-    actorId,
-    brutalStrikeForcefulBlow: {
-      kind: "brutalStrikeForcefulBlowStraightTowardTarget",
-      targetId,
-    },
-    movementBudgetFeet: budget.movementBudgetFeet,
-    speedKinds: budget.speedKinds,
-  };
-}
-
 function attackDamageTypeForBrutalStrike(attack: BrutalStrikeEligibleAttack) {
   return Match.value(attack).pipe(
     byKind("weapon", ({ weapon }) => selectedWeaponDamage(weapon).damageType),
     byKind("unarmedStrike", ({ effect }) => effect.damage.damageType),
     Match.exhaustive,
-  );
-}
-
-function grapplerPunchAndGrabDecisionHole(): BattleUnitFeatureDecisionHole {
-  return {
-    kind: "unitFeatureDecision",
-    holeId: GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_ID,
-    holeInstanceKey: GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_INSTANCE,
-    label: "Use Punch and Grab",
-    choices: ["use", "decline"],
-  };
-}
-
-function grappleFactsForUnarmedStrikeHit(input: {
-  readonly attackerId: CombatantId;
-  readonly targetId: CombatantId;
-  readonly attack: SupportedAttackActionOption;
-  readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
-}): readonly BattleTargetSpatialFact[] {
-  if (
-    input.targetSpatialFacts.some(
-      (fact) =>
-        fact.kind === "grappleTargetWithinReach" &&
-        fact.grapplerId === input.attackerId &&
-        fact.targetId === input.targetId,
-    )
-  ) {
-    return input.targetSpatialFacts;
-  }
-  const distanceFeet = attackTargetDistanceFeet(
-    input.targetSpatialFacts,
-    input.attackerId,
-    input.targetId,
-    input.attack,
-  );
-  const constraint = attackTargetConstraint(input.attack);
-  const hasAdmittedMeleeReach =
-    distanceFeet !== null &&
-    constraint.kind === "meleeReach" &&
-    Number(distanceFeet) <= Number(constraint.reachFeet);
-  if (!hasAdmittedMeleeReach) return input.targetSpatialFacts;
-  return [
-    ...input.targetSpatialFacts,
-    {
-      kind: "grappleTargetWithinReach" as const,
-      grapplerId: input.attackerId,
-      targetId: input.targetId,
-    },
-  ];
-}
-
-function resolveGrapplerPunchAndGrabAfterHit(input: {
-  readonly state: BattleState;
-  readonly subject: BattleAttackHostSubject;
-  readonly attackerId: CombatantId;
-  readonly targetId: CombatantId;
-  readonly attack: SupportedAttackActionOption;
-  readonly fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>;
-}):
-  | { readonly tag: "ok"; readonly state: BattleState }
-  | { readonly tag: "result"; readonly result: BattleResolutionResult } {
-  const eligibility = grapplerPunchAndGrabEligibilityForHit({
-    state: input.state,
-    subject: input.subject,
-    attackerId: input.attackerId,
-    targetId: input.targetId,
-    attack: input.attack,
-    targetSpatialFacts: input.fillSet.targetSpatialFacts,
-  });
-  if (eligibility === null) {
-    if (grapplerPunchAndGrabFillIsAbsent(input.fillSet)) {
-      return { tag: "ok", state: input.state };
-    }
-    /* v8 ignore start -- @preserve -- Malformed resolution input: attack discovery emits Punch and Grab fills only for an eligible Attack-action Unarmed Strike hit. */
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Grappler Punch and Grab is only valid after an eligible Unarmed Strike hit.",
-      ),
-    };
-    /* v8 ignore stop -- @preserve */
-  }
-  const decisionHole = grapplerPunchAndGrabDecisionHole();
-  if (input.fillSet.grapplerPunchAndGrabDecision === undefined) {
-    /* v8 ignore start -- @preserve -- Malformed resolution input: the resolver emits the outcome hole only after a decoded decision chooses to use Punch and Grab. */
-    if (input.fillSet.grapplerPunchAndGrabOutcome !== undefined) {
-      return {
-        tag: "result",
-        result: invalidResult(
-          input.state,
-          "invalidFill",
-          "Grappler Punch and Grab outcome requires choosing to use Punch and Grab.",
-        ),
-      };
-    }
-    /* v8 ignore stop -- @preserve */
-    return {
-      tag: "result",
-      result: needsHolesResult(input.state, input.subject, [decisionHole]),
-    };
-  }
-  if (
-    input.fillSet.grapplerPunchAndGrabDecision.holeId !== decisionHole.holeId
-  ) {
-    /* v8 ignore start -- @preserve -- Malformed resolution input: decoded decision fills are bound to the one emitted Punch and Grab decision-hole id. */
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Grappler Punch and Grab decision uses the wrong hole.",
-      ),
-    };
-    /* v8 ignore stop -- @preserve */
-  }
-  if (input.fillSet.grapplerPunchAndGrabDecision.value === "decline") {
-    if (input.fillSet.grapplerPunchAndGrabOutcome === undefined) {
-      return { tag: "ok", state: input.state };
-    }
-    /* v8 ignore start -- @preserve -- Malformed resolution input: declining does not emit an outcome hole, so a decoded outcome fill cannot accompany that decision. */
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Grappler Punch and Grab outcome requires using Punch and Grab.",
-      ),
-    };
-    /* v8 ignore stop -- @preserve */
-  }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: the decoded Punch and Grab decision value is the closed union "use" | "decline". */
-  if (input.fillSet.grapplerPunchAndGrabDecision.value !== "use") {
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.state,
-        "invalidFill",
-        "Grappler Punch and Grab decision must be use or decline.",
-      ),
-    };
-  }
-  /* v8 ignore stop -- @preserve */
-  if (input.fillSet.grapplerPunchAndGrabOutcome === undefined) {
-    return {
-      tag: "result",
-      result: needsHolesResult(input.state, input.subject, [
-        grappleOutcomeHole(input.state, eligibility.link),
-      ]),
-    };
-  }
-  const admission = admitStrengthOrDexteritySaveOutcome({
-    hole: grappleOutcomeHole(input.state, eligibility.link),
-    outcome: input.fillSet.grapplerPunchAndGrabOutcome,
-    relationshipFactsIssue:
-      "Grappler Punch and Grab relationship facts must answer the saving-throw hole request.",
-  });
-  if (Result.isFailure(admission)) {
-    return {
-      tag: "result",
-      result: invalidResult(input.state, "invalidFill", admission.failure),
-    };
-  }
-  const relationshipFacts = admission.success;
-  const usedState = {
-    ...input.state,
-    currentTurnResources: {
-      ...input.state.currentTurnResources,
-      grapplerPunchAndGrabUsedThisTurn: [
-        ...input.state.currentTurnResources.grapplerPunchAndGrabUsedThisTurn,
-        input.attackerId,
-      ],
-    },
-  };
-  return {
-    tag: "ok",
-    state: applyGrappleSavingThrowOutcome({
-      state: usedState,
-      link: eligibility.link,
-      relationshipFacts,
-      outcome: input.fillSet.grapplerPunchAndGrabOutcome.value,
-    }),
-  };
-}
-
-function grapplerPunchAndGrabFillIsAbsent(
-  fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
-): boolean {
-  return (
-    fillSet.grapplerPunchAndGrabDecision === undefined &&
-    fillSet.grapplerPunchAndGrabOutcome === undefined
   );
 }
 
@@ -1799,6 +1084,22 @@ function ordinaryObjectAttackDamage<
     ),
   };
 }
+/**
+ * The attacks whose damage can carry marked secondary damage: an Attack
+ * action attack and the Bonus Action attacks (the Light property attack and
+ * the Martial Arts Bonus Unarmed Strike).
+ */
+function attackSubjectSupportsMarkedDamage(
+  subject: BattleAttackHostSubject,
+): boolean {
+  return (
+    (subject.tag === "action" && subject.action === "attack") ||
+    (subject.tag === "bonusAction" &&
+      (subject.action === "offHandAttack" ||
+        subject.action === "martialArtsUnarmedStrike"))
+  );
+}
+
 export function resolveSelectedAttackProcedure<
   Attack extends BoundSupportedAttackActionOption,
 >(
@@ -1806,12 +1107,11 @@ export function resolveSelectedAttackProcedure<
   selectedAttack: Attack,
   spendSelectedAttackProcedure: SpendAttackProcedure<Attack>,
 ): BattleResolutionResult {
-  const supportsMarkedDamage =
-    input.subject.tag === "action" &&
-    input.subject.action === "attack" &&
+  if (
+    attackSubjectSupportsMarkedDamage(input.subject) &&
     (selectedAttack.kind === "weapon" ||
-      selectedAttack.kind === "unarmedStrike");
-  if (supportsMarkedDamage)
+      selectedAttack.kind === "unarmedStrike")
+  )
     return withMarkedAttackDamage(input, (host, settle) =>
       resolveSelectedAttackBeforeDamage(
         host,
@@ -2132,20 +1432,6 @@ function resolveSelectedAttackBeforeDamage<
     attack,
     grantedBy,
   );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: Forceful Blow movement fills cannot be replayed after support admission has become unavailable. */
-  if (
-    brutalStrikeSupportSelection === null &&
-    (fillSet.brutalStrikeForcefulBlowMovementDecision !== undefined ||
-      fillSet.brutalStrikeForcefulBlowMovement !== undefined)
-  ) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects movement fills without an admitted Brutal Strike selection. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Brutal Strike Forceful Blow movement requires that effect to resolve.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
   const replayedBrutalStrikePending = brutalStrikePendingForSubject(
     input.state,
     input.subject,
@@ -2448,16 +1734,6 @@ function resolveSelectedAttackBeforeDamage<
   }
   /* v8 ignore stop -- @preserve */
   const hit = ordinaryHit || missToHitReplacement !== null;
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (!hit && !grapplerPunchAndGrabFillIsAbsent(fillSet)) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Grappler Punch and Grab is only valid after an eligible Unarmed Strike hit.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
   const attackRollState = battleStateAfterAttackRollAfterRollUses(
     battleStateAfterTargetActionEarlyEndForActor(input.state, attackerId),
     afterRoll.uses,
@@ -2720,37 +1996,6 @@ function resolveSelectedAttackBeforeDamage<
       return reactionWindow;
     }
   }
-  if (!hit || !brutalStrikeSelected) {
-    if (fillSet.brutalStrikeEffectDecision !== undefined) {
-      return invalidResult(
-        input.state,
-        "invalidFill",
-        "A Brutal Strike effect can be chosen only after the selected attack roll hits.",
-      );
-    }
-  } else if (fillSet.brutalStrikeEffectDecision === undefined) {
-    return needsHolesResult(attackRolledState, input.subject, [
-      brutalStrikeEffectDecisionHole(),
-    ]);
-  } else if (
-    !isBrutalStrikeEffectDecisionChoice(
-      fillSet.brutalStrikeEffectDecision.value,
-    )
-  ) {
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Brutal Strike effect choice is not admitted at level 9.",
-    );
-  }
-  const brutalStrikeEffectChoice: BrutalStrikeEffectDecisionChoice | null =
-    fillSet.brutalStrikeEffectDecision !== undefined &&
-    isBrutalStrikeEffectDecisionChoice(
-      fillSet.brutalStrikeEffectDecision.value,
-    ) &&
-    fillSet.brutalStrikeEffectDecision.value !== "decline"
-      ? fillSet.brutalStrikeEffectDecision.value
-      : null;
   const remarkableAthleteMovement = resolveRemarkableAthleteCriticalHitMovement(
     {
       state: attackRolledState,
@@ -2764,98 +2009,14 @@ function resolveSelectedAttackBeforeDamage<
     return remarkableAthleteMovement.result;
   }
   const postRemarkableAthleteMovementState = remarkableAthleteMovement.state;
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (
-    !hit &&
-    (fillSet.stunningStrikeDecision !== undefined ||
-      fillSet.stunningStrikeSavingThrow !== undefined)
-  ) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Stunning Strike is only valid after an eligible attack hit.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  const stunningStrikeApplied = hit
-    ? resolveStunningStrikeAfterHit({
-        state: postRemarkableAthleteMovementState,
-        actorId: attackerId,
-        targetId: target.combatantId,
-        attack,
-        grantedBy,
-        decision: fillSet.stunningStrikeDecision,
-        savingThrow: fillSet.stunningStrikeSavingThrow,
-      })
-    : ({ tag: "ok", state: postRemarkableAthleteMovementState } as const);
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (stunningStrikeApplied.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      stunningStrikeApplied.message,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  if (stunningStrikeApplied.tag === "needsHoles") {
-    return needsHolesResult(postRemarkableAthleteMovementState, input.subject, [
-      ...stunningStrikeApplied.holes,
-    ]);
-  }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (
-    !hit &&
-    (fillSet.openHandTechniqueDecision !== undefined ||
-      fillSet.openHandTechniqueSavingThrow !== undefined)
-  ) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Open Hand Technique is only valid after an eligible attack hit.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  const openHandTechniqueApplied = hit
-    ? resolveOpenHandTechniqueAfterHit({
-        state: stunningStrikeApplied.state,
-        grantedBy,
-        actorId: attackerId,
-        targetId: target.combatantId,
-        attack,
-        decision: fillSet.openHandTechniqueDecision,
-        savingThrow: fillSet.openHandTechniqueSavingThrow,
-      })
-    : ({
-        tag: "ok",
-        state: stunningStrikeApplied.state,
-        shovePushes: [],
-      } as const);
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (openHandTechniqueApplied.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      openHandTechniqueApplied.message,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  if (openHandTechniqueApplied.tag === "needsHoles") {
-    return needsHolesResult(postRemarkableAthleteMovementState, input.subject, [
-      ...openHandTechniqueApplied.holes,
-    ]);
-  }
-  const weaponMasteryHitUses = resolveWeaponMasteryHitUses({
-    state: openHandTechniqueApplied.state,
+  const hitUses = resolveAttackHitUses({
+    state: postRemarkableAthleteMovementState,
     attacker: requireCurrentAttackParticipant(
-      openHandTechniqueApplied.state,
+      postRemarkableAthleteMovementState,
       attacker,
     ),
     target: requireCurrentAttackParticipant(
-      openHandTechniqueApplied.state,
+      postRemarkableAthleteMovementState,
       target,
     ),
     attack,
@@ -2864,29 +2025,22 @@ function resolveSelectedAttackBeforeDamage<
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     targetSpatialFacts: fillSet.targetSpatialFacts,
     fills: fillSet.triggeredUseFills,
+    brutalStrike: brutalStrikeSelected ? brutalStrikeSupportSelection : null,
+    attackAction:
+      input.subject.tag === "action" && input.subject.action === "attack",
   });
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (weaponMasteryHitUses.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      weaponMasteryHitUses.message,
-    );
+  if (hitUses.tag === "invalid") {
+    return invalidResult(input.state, "invalidFill", hitUses.message);
   }
-  /* v8 ignore stop -- @preserve */
-  if (weaponMasteryHitUses.tag === "needsHoles") {
+  if (hitUses.tag === "needsHoles") {
     return needsHolesResult(
-      openHandTechniqueApplied.state,
+      postRemarkableAthleteMovementState,
       input.subject,
-      weaponMasteryHitUses.holes,
+      hitUses.holes,
     );
   }
-  const shovePushes = [
-    ...openHandTechniqueApplied.shovePushes,
-    ...weaponMasteryHitUses.shovePushes,
-  ];
-  const weaponHitAppliedState = weaponMasteryHitUses.state;
+  const shovePushes = hitUses.shovePushes;
+  const weaponHitAppliedState = hitUses.state;
   const hitAppliedState =
     hit && attack.kind === "statBlockAttack"
       ? applyStatBlockAttackHitConditionRiders({
@@ -3032,23 +2186,10 @@ function resolveSelectedAttackBeforeDamage<
         ]);
       }
     }
-    // A Graze miss reaches here with a weapon attack, which Punch and Grab's
-    // Unarmed Strike eligibility already excludes.
-    const grapplerPunchAndGrab = resolveGrapplerPunchAndGrabAfterHit({
-      state: sapRedirectState,
-      subject: input.subject,
-      attackerId,
-      targetId: target.combatantId,
-      attack,
-      fillSet,
-    });
-    if (grapplerPunchAndGrab.tag === "result") {
-      return grapplerPunchAndGrab.result;
-    }
     const primaryConcentrationSavingThrows =
       primaryAttackConcentrationSavingThrows(input.fills);
     const relationshipCheck = damageRelationshipDecisionFillCheck({
-      state: grapplerPunchAndGrab.state,
+      state: sapRedirectState,
       damageEventHoleId: ATTACK_ROLL_HOLE_ID,
       damageSourceId: attackerId,
       targets:
@@ -3066,7 +2207,7 @@ function resolveSelectedAttackBeforeDamage<
     });
     if (relationshipCheck.tag === "needsHoles") {
       return needsHolesResult(
-        grapplerPunchAndGrab.state,
+        sapRedirectState,
         input.subject,
         relationshipCheck.holes,
       );
@@ -3094,7 +2235,7 @@ function resolveSelectedAttackBeforeDamage<
           );
     const concentrationSaveCheck =
       damageLifecycleConcentrationSavingThrowFillCheck({
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         target: spellReduction.target,
         damageAmount: reducedFixedDamageAmount,
         fills: primaryConcentrationSavingThrows,
@@ -3103,7 +2244,7 @@ function resolveSelectedAttackBeforeDamage<
       const pendingConcentrationSave = concentrationSaveCheck.holes[0];
       if (pendingConcentrationSave !== undefined) {
         return needsAttackDamageConcentrationResult({
-          state: grapplerPunchAndGrab.state,
+          state: sapRedirectState,
           subject: input.subject,
           spendAcceptedAttack: (state) =>
             spendAttackProcedure(state, attackerId, attack, {
@@ -3147,7 +2288,7 @@ function resolveSelectedAttackBeforeDamage<
     /* v8 ignore stop -- @preserve */
     const saveGatedConditionWithRepeatSaveCheck =
       damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck({
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         target: spellReduction.target,
         damageAmount: reducedFixedDamageAmount,
         fills: primaryDamageRepeatSaveFills,
@@ -3155,7 +2296,7 @@ function resolveSelectedAttackBeforeDamage<
           saveGatedConditionDamageOccurrenceKeyForHole(ATTACK_ROLL_HOLE_ID),
       });
     if (saveGatedConditionWithRepeatSaveCheck.tag === "needsHoles") {
-      return needsHolesResult(grapplerPunchAndGrab.state, input.subject, [
+      return needsHolesResult(sapRedirectState, input.subject, [
         ...saveGatedConditionWithRepeatSaveCheck.holes,
       ]);
     }
@@ -3171,7 +2312,7 @@ function resolveSelectedAttackBeforeDamage<
     /* v8 ignore stop -- @preserve */
     const fixedDamage = settleDamage(
       {
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         attackerId,
         targetId: target.combatantId,
         damageAmount: toDamageAmount(reducedFixedDamageAmount),
@@ -3203,7 +2344,7 @@ function resolveSelectedAttackBeforeDamage<
       invalidFillState: input.state,
       subject: input.subject,
       state: fixedDamageAppliedState,
-      preDamageState: grapplerPunchAndGrab.state,
+      preDamageState: sapRedirectState,
       attacker,
       target,
       attack,
@@ -3582,21 +2723,10 @@ function resolveSelectedAttackBeforeDamage<
         ]);
       }
     }
-    const grapplerPunchAndGrab = resolveGrapplerPunchAndGrabAfterHit({
-      state: sapRedirectState,
-      subject: input.subject,
-      attackerId,
-      targetId: target.combatantId,
-      attack,
-      fillSet,
-    });
-    if (grapplerPunchAndGrab.tag === "result") {
-      return grapplerPunchAndGrab.result;
-    }
     const primaryConcentrationSavingThrows =
       primaryAttackConcentrationSavingThrows(input.fills);
     const relationshipCheck = damageRelationshipDecisionFillCheck({
-      state: grapplerPunchAndGrab.state,
+      state: sapRedirectState,
       damageEventHoleId: fillSet.damageRoll.holeId,
       damageSourceId: attackerId,
       targets:
@@ -3614,7 +2744,7 @@ function resolveSelectedAttackBeforeDamage<
     });
     if (relationshipCheck.tag === "needsHoles") {
       return needsHolesResult(
-        grapplerPunchAndGrab.state,
+        sapRedirectState,
         input.subject,
         relationshipCheck.holes,
       );
@@ -3630,7 +2760,7 @@ function resolveSelectedAttackBeforeDamage<
     }
     /* v8 ignore stop -- @preserve */
     const attackDamageReactionWindow = maybeOpenInterruptWindow(
-      grapplerPunchAndGrab.state,
+      sapRedirectState,
       {
         trigger: "attackDamage",
         continuation: attackDamageInterruptionFrame({
@@ -3696,7 +2826,7 @@ function resolveSelectedAttackBeforeDamage<
           );
     const concentrationSaveCheck =
       damageLifecycleConcentrationSavingThrowFillCheck({
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         target: spellReduction.target,
         damageAmount: reducedDamageAmount,
         fills: primaryConcentrationSavingThrows,
@@ -3705,7 +2835,7 @@ function resolveSelectedAttackBeforeDamage<
       const pendingConcentrationSave = concentrationSaveCheck.holes[0];
       if (pendingConcentrationSave !== undefined) {
         return needsAttackDamageConcentrationResult({
-          state: grapplerPunchAndGrab.state,
+          state: sapRedirectState,
           subject: input.subject,
           spendAcceptedAttack: (state) =>
             spendAttackProcedure(state, attackerId, attack, {
@@ -3756,7 +2886,7 @@ function resolveSelectedAttackBeforeDamage<
     /* v8 ignore stop -- @preserve */
     const saveGatedConditionWithRepeatSaveCheck =
       damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck({
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         target: spellReduction.target,
         damageAmount: reducedDamageAmount,
         fills: primaryDamageRepeatSaveFills,
@@ -3765,7 +2895,7 @@ function resolveSelectedAttackBeforeDamage<
         ),
       });
     if (saveGatedConditionWithRepeatSaveCheck.tag === "needsHoles") {
-      return needsHolesResult(grapplerPunchAndGrab.state, input.subject, [
+      return needsHolesResult(sapRedirectState, input.subject, [
         ...saveGatedConditionWithRepeatSaveCheck.holes,
       ]);
     }
@@ -3781,7 +2911,7 @@ function resolveSelectedAttackBeforeDamage<
     /* v8 ignore stop -- @preserve */
     const rolledDamage = settleDamage(
       {
-        state: grapplerPunchAndGrab.state,
+        state: sapRedirectState,
         attackerId,
         targetId: target.combatantId,
         damageAmount: toDamageAmount(reducedDamageAmount),
@@ -3818,7 +2948,7 @@ function resolveSelectedAttackBeforeDamage<
       endTurnCover: fillSet.cunningStrikeEndTurnCover,
     });
     if (cunningStrike.tag === "needsHoles") {
-      return needsHolesResult(grapplerPunchAndGrab.state, input.subject, [
+      return needsHolesResult(sapRedirectState, input.subject, [
         ...cunningStrike.holes,
       ]);
     }
@@ -3832,7 +2962,7 @@ function resolveSelectedAttackBeforeDamage<
       invalidFillState: input.state,
       subject: input.subject,
       state: cunningStrike.state,
-      preDamageState: grapplerPunchAndGrab.state,
+      preDamageState: sapRedirectState,
       attacker,
       target,
       attack,
@@ -3842,28 +2972,9 @@ function resolveSelectedAttackBeforeDamage<
     });
     if (damageUses.tag === "result") return damageUses.result;
     const damageWithWeaponMasterySpeedReductionState = damageUses.state;
-    const brutalStrikeApplied =
-      brutalStrikeSupportSelection === null
-        ? ({
-            tag: "ok",
-            state: damageWithWeaponMasterySpeedReductionState,
-            shovePushes: [],
-          } as const)
-        : resolveBrutalStrikeAfterDamage({
-            state: damageWithWeaponMasterySpeedReductionState,
-            replayState: attackRolledState,
-            subject: input.subject,
-            targetId: target.combatantId,
-            selection: brutalStrikeSupportSelection,
-            choice: brutalStrikeEffectChoice,
-            fillSet,
-          });
-    if (brutalStrikeApplied.tag === "result") {
-      return brutalStrikeApplied.result;
-    }
     const spent = spendAttackProcedure(
       battleStateAfterBrutalStrikeAttackCompletion(
-        brutalStrikeApplied.state,
+        damageWithWeaponMasterySpeedReductionState,
         brutalStrikePending,
       ),
       attackerId,
@@ -3899,7 +3010,7 @@ function resolveSelectedAttackBeforeDamage<
           handledInterruptTrigger: input.handledInterruptTrigger,
           attackResolvers: ATTACK_RESOLVERS,
         }),
-        [...shovePushes, ...brutalStrikeApplied.shovePushes],
+        shovePushes,
       );
     const primaryAfterDamageReactionWindow = maybeOpenInterruptWindow(
       spent.state,
@@ -3929,7 +3040,7 @@ function resolveSelectedAttackBeforeDamage<
         fills: attackFollowUpFillsAfterPrimaryDamage(input.fills),
         handledInterruptTrigger: input.handledInterruptTrigger,
       }),
-      [...shovePushes, ...brutalStrikeApplied.shovePushes],
+      shovePushes,
     );
   }
 
@@ -4092,10 +3203,9 @@ function attackPostDuplicateHitInterceptionFillsArePresent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
   return (
-    weaponMasteryFillsArePresent(fillSet) ||
+    triggeredUseOrCleaveFillsArePresent(fillSet) ||
     fillSet.damageRoll !== undefined ||
     fillSet.damageDispositionFilled ||
-    fillSet.brutalStrikeEffectDecision !== undefined ||
     fillSet.spellDamageReductionRoll !== undefined ||
     fillSet.sourceDamageRollPenaltyRolls.length > 0 ||
     [
@@ -4105,27 +3215,20 @@ function attackPostDuplicateHitInterceptionFillsArePresent(
       fillSet.attackDamageReductionRedirectSave,
       fillSet.attackDamageReductionRedirectDamage,
     ].some((fill) => fill !== undefined) ||
-    fillSet.brutalStrikeForcefulBlowMovementDecision !== undefined ||
-    fillSet.brutalStrikeForcefulBlowMovement !== undefined ||
-    fillSet.openHandTechniqueDecision !== undefined ||
-    fillSet.openHandTechniqueSavingThrow !== undefined ||
-    fillSet.stunningStrikeDecision !== undefined ||
-    fillSet.stunningStrikeSavingThrow !== undefined ||
     fillSet.saveGatedConditionWithRepeatDamageRepeatSaves.length > 0 ||
     fillSet.concentrationSavingThrows.length > 0 ||
     fillSet.remarkableAthleteCriticalHitMovementDecision !== undefined ||
     fillSet.remarkableAthleteCriticalHitMovement !== undefined ||
-    !hordeBreakerFillIsAbsent(fillSet) ||
-    fillSet.grapplerPunchAndGrabDecision !== undefined ||
-    fillSet.grapplerPunchAndGrabOutcome !== undefined
+    !hordeBreakerFillIsAbsent(fillSet)
   );
 }
 
 /**
- * Whether any Weapon Mastery fill (Topple, Graze or Cleave) is present. None of
- * them applies once duplicate-hit interception redirects the hit.
+ * Whether any triggered use fill (Stunning Strike, Open Hand Technique, a
+ * Weapon Mastery property) or Cleave fill is present. None of them applies once
+ * duplicate-hit interception redirects the hit.
  */
-function weaponMasteryFillsArePresent(
+function triggeredUseOrCleaveFillsArePresent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
   return (
@@ -4584,11 +3687,44 @@ function resolveAdditionalWeaponAttackDecisionForFamily(
     })),
     Match.exhaustive,
   );
-  return {
-    tag: "use",
-    attack: input.attack,
-    family,
-  };
+  const attack = additionalAttackWithSameWeapon(
+    input.state,
+    input.subject,
+    input.attack,
+  );
+  /* v8 ignore start -- @preserve -- Stale subject: the admitted Light property attack's off-hand weapon option is the one the follow-up replaces. */
+  if (attack === undefined) {
+    return {
+      tag: "result",
+      result: invalidResult(
+        input.state,
+        "staleSubject",
+        messages.requiresWeapon,
+      ),
+    };
+  }
+  /* v8 ignore stop -- @preserve */
+  return { tag: "use", attack, family };
+}
+
+/**
+ * The weapon option of another attack with the same weapon. After a Light
+ * property extra attack it is the off-hand weapon's ordinary option, since
+ * the Light property's rule on the ability modifier is its own attack's.
+ */
+function additionalAttackWithSameWeapon(
+  state: BattleState,
+  subject: BattleAttackHostSubject,
+  attack: Extract<
+    BoundSupportedAttackActionOption,
+    { readonly kind: "weapon" }
+  >,
+):
+  | Extract<BoundSupportedAttackActionOption, { readonly kind: "weapon" }>
+  | undefined {
+  return subject.tag === "bonusAction" && subject.action === "offHandAttack"
+    ? offHandWeaponOrdinaryAttackOption(state, subject.actorId, attack)
+    : attack;
 }
 
 function additionalWeaponAttackActiveFills<
@@ -5479,11 +4615,6 @@ function attackFollowUpFillsAfterPrimaryDamage(
     primaryAttackSourceDamageRollPenaltyRolls(fills);
   return fills.filter(
     (fill) =>
-      !(
-        fill.kind === "unitFeatureDecision" &&
-        fill.holeId === GRAPPLER_PUNCH_AND_GRAB_DECISION_HOLE_ID
-      ) &&
-      fill.kind !== "grappleOutcome" &&
       (fill.kind !== "concentrationSavingThrow" ||
         !primaryConcentrationSavingThrows.includes(fill)) &&
       (fill.kind !== "rolledDice" ||

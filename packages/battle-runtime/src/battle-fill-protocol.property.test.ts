@@ -74,6 +74,7 @@ import {
   targetFill,
   unitLibrary,
   unitFeatureDecisionFill,
+  triggeredUseDecisionFill,
   grappleOutcomeFill,
   grapplerUnitRefs,
   masteryCleaveUnitRefs,
@@ -609,9 +610,9 @@ describe("battle fill protocol boundary owners", () => {
         subject,
         fills: [targetChoice, useDecisionFill, attackRollValue],
       }),
-      "unitFeatureDecision",
+      "triggeredUseDecision",
     );
-    const effectDecline = unitFeatureDecisionFill(effect, "decline");
+    const effectDecline = triggeredUseDecisionFill(effect, "decline");
     expectInvalid(
       resolveBattleSubject({
         state,
@@ -624,30 +625,16 @@ describe("battle fill protocol boundary owners", () => {
           effectDecline,
         ],
       }),
-      "Brutal Strike effect decision was filled twice.",
+      "A triggered use decision was filled twice.",
     );
 
-    const forceful = unitFeatureDecisionFill(effect, "forceful_blow");
-    const damage = requireHole(
-      resolveBattleSubject({
-        state,
-        subject,
-        fills: [targetChoice, useDecisionFill, attackRollValue, forceful],
-      }),
-      "rolledDice",
-    );
-    const damageFill = damageRollFillWithGroups(damage, [[1], [1]]);
+    // Forceful Blow's move is asked at the hit, before the damage.
+    const forceful = triggeredUseDecisionFill(effect, "forceful_blow");
     const movementDecision = requireHole(
       resolveBattleSubject({
         state,
         subject,
-        fills: [
-          targetChoice,
-          useDecisionFill,
-          attackRollValue,
-          forceful,
-          damageFill,
-        ],
+        fills: [targetChoice, useDecisionFill, attackRollValue, forceful],
       }),
       "unitFeatureDecision",
     );
@@ -661,7 +648,6 @@ describe("battle fill protocol boundary owners", () => {
           useDecisionFill,
           attackRollValue,
           forceful,
-          damageFill,
           useMovement,
         ],
       }),
@@ -680,7 +666,6 @@ describe("battle fill protocol boundary owners", () => {
           useDecisionFill,
           attackRollValue,
           forceful,
-          damageFill,
           useMovement,
           malformedMovement,
         ],
@@ -691,6 +676,7 @@ describe("battle fill protocol boundary owners", () => {
       ...malformedMovement,
       value: {
         ...malformedMovement.value,
+        additionalSpeedSegments: [],
         brutalStrikeForcefulBlow: {
           kind: "brutalStrikeForcefulBlowStraightTowardTarget" as const,
           targetId: goblinId,
@@ -706,13 +692,29 @@ describe("battle fill protocol boundary owners", () => {
           useDecisionFill,
           attackRollValue,
           forceful,
-          damageFill,
           unitFeatureDecisionFill(movementDecision, "decline"),
           canonicalMovement,
         ],
       }),
-      "Declined Brutal Strike Forceful Blow movement cannot include a path.",
+      "A fill names a triggered use step the attackHit outcome did not ask for.",
     );
+    expect(
+      requireHole(
+        resolveBattleSubject({
+          state,
+          subject,
+          fills: [
+            targetChoice,
+            useDecisionFill,
+            attackRollValue,
+            forceful,
+            useMovement,
+            canonicalMovement,
+          ],
+        }),
+        "rolledDice",
+      ),
+    ).toMatchObject({ kind: "rolledDice" });
   });
 
   test("canonical Grappler Punch and Grab rejects outcome without use and preserves valid prefix frontier", () => {
@@ -726,7 +728,7 @@ describe("battle fill protocol boundary owners", () => {
     const rollFill = attackRollFill(roll, { total: 17, naturalD20: 12 });
     const decision = requireHole(
       resolveBattleSubject({ state, subject, fills: [targetChoice, rollFill] }),
-      "unitFeatureDecision",
+      "triggeredUseDecision",
     );
     const outcome = requireHole(
       resolveBattleSubject({
@@ -735,7 +737,7 @@ describe("battle fill protocol boundary owners", () => {
         fills: [
           targetChoice,
           rollFill,
-          unitFeatureDecisionFill(decision, "use"),
+          triggeredUseDecisionFill(decision, "use"),
         ],
       }),
       "grappleOutcome",
@@ -746,13 +748,13 @@ describe("battle fill protocol boundary owners", () => {
         subject,
         fills: [targetChoice, rollFill, grappleOutcomeFill(outcome, false)],
       }),
-      "Grappler Punch and Grab outcome requires choosing to use Punch and Grab.",
+      "A fill names a triggered use step the attackHit outcome did not ask for.",
     );
     assertFrontier(
       state,
       subject,
       [targetChoice, rollFill],
-      ["unitFeatureDecision"],
+      ["triggeredUseDecision"],
     );
     expect(
       requireResolved(
@@ -762,7 +764,7 @@ describe("battle fill protocol boundary owners", () => {
           fills: [
             targetChoice,
             rollFill,
-            unitFeatureDecisionFill(decision, "decline"),
+            triggeredUseDecisionFill(decision, "decline"),
           ],
         }),
       ).state.grapples,
