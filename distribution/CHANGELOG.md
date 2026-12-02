@@ -8,7 +8,8 @@
   longer stalls a pending transaction: the window now resumes the release, not
   the spell's cast. Ready no longer holds the released spell once its damage
   is dealt, and the Reaction that released it completes when the window
-  closes.
+  closes. The same holds for a touch spell a familiar delivers: the window its
+  damage opens resumes the delivery.
 - A released readied Dissonant Whispers no longer deals its damage twice: the
   question for the target's forced movement is now asked from the state the
   spell resolved from, as the spell's other questions are.
