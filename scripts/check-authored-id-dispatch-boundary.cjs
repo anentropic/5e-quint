@@ -646,7 +646,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     ),
   ),
   ...[
-    "Light Property Bonus Action Attack",
     "movable-light manifestation placement does not match this spell act.",
     "movable-light manifestation placement must use the selected spell act placement hole.",
     "movable-light manifestation placement was filled twice.",
@@ -2846,9 +2845,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "e1e784dfb6701cb19417222a1c49c75b2a7d4725b70ff1751f0595d41a75edc7",
-  siteCount: 1773,
-  violationCount: 1903,
+  sha256: "771fe9476b91ab4552efcfdd3874efaf1910600f9b13bc465b5c0a0bd36d5dca",
+  siteCount: 1772,
+  violationCount: 1902,
 };
 
 function escapeForRegExp(text) {

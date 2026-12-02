@@ -425,7 +425,6 @@
         "packages/battle-runtime/src/unit-feature-support.ts",
         "packages/battle-runtime/src/battle-state-execution.ts",
         "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts",
-        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
         "packages/battle-runtime/src/battle-reducer/battle-discovery.ts",
         "packages/character-battle-runtime/src/battle-character-build-projection.ts",
         "packages/battle-runtime/src/battle-reducer/movement-speed.ts"
@@ -1059,7 +1058,6 @@
         "packages/battle-runtime/src/battle-reducer/creature-state.ts",
         "packages/battle-runtime/src/battle-reducer/d20-test-natural-one-reroll.ts",
         "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
         "packages/battle-runtime/src/battle-reducer/attack-resolution.ts",
         "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
         "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
@@ -5248,7 +5246,6 @@
         "packages/battle-runtime/src/battle-state-execution.ts",
         "packages/battle-runtime/src/battle-reducer/attack-fill-set.ts",
         "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
         "packages/battle-runtime/src/battle-reducer/battle-codecs.ts",
         "packages/battle-runtime/src/battle-reducer/battle-runtime-protocol.ts",
         "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
@@ -5840,6 +5837,10 @@
         },
         {
           "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-bonus-action-attack-uses.test.ts"
+        },
+        {
+          "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts"
         },
         {
@@ -6317,7 +6318,6 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/unit-feature-support.ts",
         "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
         "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts",
         "packages/battle-runtime/src/battle-reducer/cunning-strike.ts",
         "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
@@ -6354,7 +6354,6 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/unit-feature-support.ts",
         "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
         "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts",
         "packages/battle-runtime/src/battle-reducer/cunning-strike.ts",
         "packages/battle-runtime/src/battle-reducer/dispatcher.ts"
@@ -29088,7 +29087,6 @@
             "packages/battle-runtime/src/unit-feature-support.ts",
             "packages/battle-runtime/src/battle-state-execution.ts",
             "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts",
-            "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
             "packages/battle-runtime/src/battle-reducer/battle-discovery.ts",
             "packages/character-battle-runtime/src/battle-character-build-projection.ts",
             "packages/battle-runtime/src/battle-reducer/movement-speed.ts"
@@ -30219,6 +30217,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-runtime-stunning-strike.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-bonus-action-attack-uses.test.ts"
             },
             {
               "kind": "runtime-test",
@@ -31733,7 +31735,6 @@
           "runtimeOwners": [
             "packages/battle-runtime/src/unit-feature-support.ts",
             "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-            "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
             "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts",
             "packages/battle-runtime/src/battle-reducer/cunning-strike.ts",
             "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
@@ -31811,7 +31812,6 @@
           "runtimeOwners": [
             "packages/battle-runtime/src/unit-feature-support.ts",
             "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-            "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
             "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts",
             "packages/battle-runtime/src/battle-reducer/cunning-strike.ts",
             "packages/battle-runtime/src/battle-reducer/dispatcher.ts"
@@ -38496,7 +38496,6 @@
             "packages/battle-runtime/src/battle-reducer/creature-state.ts",
             "packages/battle-runtime/src/battle-reducer/d20-test-natural-one-reroll.ts",
             "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-            "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
             "packages/battle-runtime/src/battle-reducer/attack-resolution.ts",
             "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
             "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
@@ -49506,7 +49505,6 @@
             "packages/battle-runtime/src/battle-state-execution.ts",
             "packages/battle-runtime/src/battle-reducer/attack-fill-set.ts",
             "packages/battle-runtime/src/battle-reducer/attack-main.ts",
-            "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
             "packages/battle-runtime/src/battle-reducer/battle-codecs.ts",
             "packages/battle-runtime/src/battle-reducer/battle-runtime-protocol.ts",
             "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
