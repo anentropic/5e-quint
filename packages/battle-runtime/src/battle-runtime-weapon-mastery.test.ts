@@ -1,5 +1,6 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.ATTACK.OUTCOME_TRIGGER BATTLE.ATTACK_OUTCOME.TRIGGERED_USE
 import { withDerivedConditions } from "./condition-ledger.test-support.ts";
+import { battleActSpellPresentation } from "./battle-act-composition.ts";
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import { HEROIC_INSPIRATION_AVAILABLE } from "@dnd/shared/game-facts";
 import {
@@ -45,6 +46,9 @@ import {
   resolveLongswordHit,
   resolveLongswordMiss,
   findHole,
+  discoverBattleActs,
+  rageResource,
+  battleProcedureExecutionRefForSpellHoleForTest,
   requireHole,
   targetFill,
   attackTargetFill,
@@ -122,7 +126,10 @@ import {
 } from "./battle-reducer/attack-roll.ts";
 import { CLEAVE_SECOND_TARGET_FACT_QUESTION } from "./procedure-admission/follow-up-attack.ts";
 import { attackActionOptionForSubject } from "./battle-reducer/attack-damage-apply.ts";
-import { resolveHuntersPreyHordeBreakerContinuation } from "./battle-reducer/attack-main.ts";
+import {
+  resolveHuntersPreyHordeBreakerContinuation,
+  resolveWeaponMasteryCleaveContinuation,
+} from "./battle-reducer/attack-main.ts";
 import {
   battleUnitRefWithSupportProfiles,
   speciesHalflingLuckUnitId,
@@ -2424,6 +2431,280 @@ describe("battle runtime: Weapon Mastery", () => {
     expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(7));
   });
 
+  test("Weapon Mastery Cleave's attack carries a marked damage rider on the second target", () => {
+    const session = startBattleSessionRight({
+      battleId: battleId("battle-weapon-mastery-cleave-marked-target"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          characterUnitRefs: masteryCleaveUnitRefs(),
+          weaponMasteries: greataxeWeaponMasterySelections(),
+          attack: testGreataxeAttack(),
+          spellcasting: {
+            ...wizardSpellcasting({
+              preparedSpells: [spellRecord("hunters_mark")],
+            }),
+            spellcastingSource: {
+              tag: "classSpellcasting",
+              className: "ranger",
+              abilityModifier: 3,
+            },
+          },
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+        statBlockCreatureInit({
+          combatantId: skeletonId,
+          statBlockName: "Marked Target",
+          initiative: 9,
+        }),
+      ],
+    });
+    const markAct = discoverBattleActs(session).find(
+      (candidate) =>
+        candidate.subject.tag === "bonusActionSpell" &&
+        battleActSpellPresentation(candidate)?.invocation.spellId ===
+          "hunters_mark",
+    );
+    if (markAct === undefined) {
+      throw new Error("Expected Hunter's Mark Bonus Action spell act.");
+    }
+    const markTarget = findHole(markAct.initialHoles, "targetChoice");
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: markAct.subject,
+        fills: [
+          targetFill(markTarget, skeletonId, [
+            {
+              kind: "spellTarget",
+              casterId: fighterId,
+              targetId: skeletonId,
+              sourceProcedureRef:
+                battleProcedureExecutionRefForSpellHoleForTest(markTarget),
+            },
+          ]),
+        ],
+      }),
+    );
+    const subject = fighterAttackSubject(state, "Greataxe");
+    const cleaveDamage = cleaveDamageHoleAfterPrimaryHit(state, subject);
+    expect(cleaveDamage.hole).toMatchObject({
+      spellMarkedDamageRiders: [
+        expect.objectContaining({ targetCombatantId: skeletonId }),
+      ],
+    });
+    const resolved = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          ...cleaveDamage.fills,
+          damageRollFillWithGroups(cleaveDamage.hole, [[1], [1]]),
+        ],
+      }),
+    );
+    // The greataxe's die, no positive Strength modifier, and the mark's die.
+    expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(8));
+  });
+
+  test("Weapon Mastery Cleave's damage roll shows the Rage Damage it deals", () => {
+    const session = startBattleSessionRight({
+      battleId: battleId("battle-weapon-mastery-cleave-rage-damage"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          classLevels: [{ className: "barbarian", level: 9 }],
+          resources: [rageResource()],
+          characterUnitRefs: masteryCleaveUnitRefs(),
+          weaponMasteries: greataxeWeaponMasterySelections(),
+          attack: testGreataxeAttack(),
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+        characterSeed({
+          combatantId: skeletonId,
+          displayName: "Second Target",
+          initiative: 9,
+          currentHp: 40,
+          maxHp: 40,
+          attack: null,
+        }),
+      ],
+    });
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: {
+          tag: "unitFeature",
+          actorId: fighterId,
+          procedureRef: requireCharacterUnitProcedureRefForTest(
+            session,
+            fighterId,
+            "barbarian_rage",
+          ),
+        },
+        fills: [],
+      }),
+    );
+    const subject = fighterAttackSubject(state, "Greataxe");
+    const cleaveDamage = cleaveDamageHoleAfterPrimaryHit(state, subject);
+    // Rage Damage (+3 at Barbarian level 9) is not an ability modifier, so
+    // Cleave keeps it.
+    expect(cleaveDamage.hole).toMatchObject({
+      label: "Cleave damage (1d12+3-slashing)",
+    });
+    const resolved = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [...cleaveDamage.fills, damageRollFill(cleaveDamage.hole, 1)],
+      }),
+    );
+    expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(36));
+  });
+
+  test("Weapon Mastery Cleave's attack offers an attack damage rider on the second target", () => {
+    const session = startBattleSessionRight({
+      battleId: battleId("battle-weapon-mastery-cleave-colossus-slayer"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          classLevels: [{ className: "ranger", level: 3 }],
+          characterUnitRefs: [
+            ...masteryCleaveUnitRefs(),
+            huntersPreyUnitRef("colossusSlayer"),
+          ],
+          weaponMasteries: greataxeWeaponMasterySelections(),
+          attack: testGreataxeAttack(),
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+        characterSeed({
+          combatantId: skeletonId,
+          displayName: "Wounded Second Target",
+          initiative: 9,
+          currentHp: 30,
+          maxHp: 40,
+          attack: null,
+        }),
+      ],
+    });
+    const { state } = session;
+    const subject = fighterAttackSubject(state, "Greataxe");
+    const cleaveDamage = cleaveDamageHoleAfterPrimaryHit(state, subject);
+    // Colossus Slayer is offered on Cleave's hit, since the second target is
+    // missing Hit Points.
+    expect(cleaveDamage.hole).toMatchObject({
+      attackDamageRiders: [
+        {
+          attackerId: fighterId,
+          optional: true,
+          damage: { dice: 1, dieSize: 8, damageType: "slashing" },
+        },
+      ],
+    });
+    const rider =
+      "attackDamageRiders" in cleaveDamage.hole
+        ? cleaveDamage.hole.attackDamageRiders?.[0]
+        : undefined;
+    if (rider === undefined) throw new Error("Expected Colossus Slayer.");
+    const resolved = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          ...cleaveDamage.fills,
+          damageRollFillWithGroups(
+            cleaveDamage.hole,
+            [[1], [2]],
+            [rider.procedureRef],
+          ),
+        ],
+      }),
+    );
+    expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(27));
+    expect(
+      resolved.state.currentTurnResources.attackDamageRidersUsedThisTurn,
+    ).toEqual([expect.objectContaining({ procedureRef: rider.procedureRef })]);
+  });
+
+  test("Weapon Mastery Cleave's attack opens the second target's attack-hit Reaction window", () => {
+    const state = startBattleRight({
+      battleId: battleId("battle-weapon-mastery-cleave-attack-hit-reaction"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          characterUnitRefs: masteryCleaveUnitRefs(),
+          weaponMasteries: greataxeWeaponMasterySelections(),
+          attack: testGreataxeAttack(),
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+        characterSeed({
+          combatantId: skeletonId,
+          displayName: "Cleave Reaction Target",
+          initiative: 9,
+          classLevels: [{ className: "rogue", level: 5 }],
+          attack: null,
+          unitFeatures: [
+            characterBattleFeatureInitForTest(uncannyDodgeUnit(), [
+              { className: "rogue", level: classLevel(5) },
+            ]),
+          ],
+          characterUnitRefs: [reactionModifierUnitRef("rogue_uncanny_dodge")],
+        }),
+      ],
+    });
+    const subject = fighterAttackSubject(state, "Greataxe");
+    const awaitingAttackHit = cleaveDamageHoleAfterPrimaryHitOrWindow(
+      state,
+      subject,
+    );
+    expect(awaitingAttackHit.result).toMatchObject({
+      tag: "needsHoles",
+      frontier: {
+        kind: "interruptDecision",
+        decisionHole: { kind: "interruptDecision", trigger: "attackHit" },
+      },
+    });
+    if (awaitingAttackHit.result.tag !== "needsHoles") {
+      throw new Error("Expected Cleave's attack-hit Reaction window.");
+    }
+    const attackHitInterrupt = requireHole(
+      awaitingAttackHit.result,
+      "interruptDecision",
+    );
+    const afterAttackHit = resolveBattleInterrupt({
+      state: awaitingAttackHit.result.state,
+      fill: interruptDecisionFill(attackHitInterrupt, {
+        kind: "decline",
+        responderId: skeletonId,
+      }),
+    });
+    if (afterAttackHit.tag !== "needsHoles") {
+      throw new Error("Expected Cleave's damage after the Reaction window.");
+    }
+    const cleaveDamage = requireHole(afterAttackHit, "rolledDice");
+    expect(cleaveDamage).toMatchObject({
+      label: "Cleave damage (1d12-slashing)",
+    });
+    const attack = attackActionOptionForSubject(state, subject);
+    if (attack === undefined) throw new Error("Expected the Greataxe attack.");
+    const resolved = requireResolved(
+      resolveWeaponMasteryCleaveContinuation({
+        state: afterAttackHit.state,
+        subject,
+        firstTargetId: goblinId,
+        attack,
+        fills: [
+          ...awaitingAttackHit.fills,
+          damageRollFillWithGroups(cleaveDamage, [[1]]),
+        ],
+        handledInterruptTrigger: "attackHit",
+      }),
+    );
+    expect(resolved.state.combatants.get(skeletonId)?.hp).toBeLessThan(
+      state.combatants.get(skeletonId)?.hp ?? 0,
+    );
+  });
+
   test("Weapon Mastery Cleave second-hit damage requests Concentration before applying damage", () => {
     const baseState = startBattleRight({
       battleId: battleId("battle-weapon-mastery-cleave-concentration"),
@@ -3258,6 +3539,13 @@ describe("battle runtime: Weapon Mastery", () => {
       const answered: BattleSubject = opportunity?.subject ?? attack;
       const answer = (...fills: readonly BattleFill[]) =>
         settle({ kind: "ordinarySubject", subject: answered, fills });
+      // An answer the battle refuses leaves the session as it was.
+      const refused = (...fills: readonly BattleFill[]) =>
+        settleBattleRuntimeTransaction({
+          session,
+          transaction,
+          operation: { kind: "ordinarySubject", subject: answered, fills },
+        });
       const decline = (result: ReturnType<typeof settle>) => {
         const frontier = pendingFrontier(result);
         if (frontier.kind !== "interruptDecision") {
@@ -3275,6 +3563,7 @@ describe("battle runtime: Weapon Mastery", () => {
       return {
         subject: attack,
         answer,
+        refused,
         decline,
         state: () => session.state,
         session: () => session,
@@ -3364,6 +3653,17 @@ describe("battle runtime: Weapon Mastery", () => {
       expect(decision).toMatchObject({
         label: "Use Topple",
         actorId: fighterId,
+      });
+      expect(
+        table.refused(
+          triggeredUseDecisionFill(decision, "use"),
+          triggeredUseDecisionFill(decision, "decline"),
+        ),
+      ).toMatchObject({
+        tag: "invalid",
+        resolution: {
+          message: "A triggered use decision was filled twice.",
+        },
       });
       // The session's own frontier asks the same question.
       expect(
@@ -4605,3 +4905,93 @@ describe("battle runtime: Weapon Mastery", () => {
     });
   });
 });
+
+/**
+ * Cleave's damage roll hole after the first attack hits the goblin and Cleave
+ * hits the skeleton, with the fills that reach it.
+ */
+function cleaveDamageHoleAfterPrimaryHit(
+  state: BattleState,
+  subject: ReturnType<typeof fighterAttackSubject>,
+): {
+  readonly hole: Extract<BattleHole, { readonly kind: "rolledDice" }>;
+  readonly fills: readonly BattleFill[];
+} {
+  const { result, fills } = cleaveDamageHoleAfterPrimaryHitOrWindow(
+    state,
+    subject,
+  );
+  return { hole: requireHole(result, "rolledDice"), fills };
+}
+
+/** What Cleave's hit asks for next: its damage, or a Reaction to the hit. */
+function cleaveDamageHoleAfterPrimaryHitOrWindow(
+  state: BattleState,
+  subject: ReturnType<typeof fighterAttackSubject>,
+): {
+  readonly result: ReturnType<typeof resolveBattleSubject>;
+  readonly fills: readonly BattleFill[];
+} {
+  const primaryTarget = attackInitialTargetHole(state, subject);
+  const primaryRoll = attackRollHoleAfterTarget(
+    state,
+    primaryTarget,
+    subject,
+    goblinId,
+  );
+  const hit = { total: 15, naturalD20: 10 } as const;
+  const primaryFills = [
+    attackTargetFill(
+      primaryTarget,
+      fighterId,
+      goblinId,
+      attackExecutionSelectionForSubjectForTest(subject),
+    ),
+    attackRollFill(primaryRoll, hit),
+    damageRollFill(
+      attackDamageHoleAfterHit(
+        state,
+        primaryTarget,
+        primaryRoll,
+        hit,
+        subject,
+        goblinId,
+      ),
+      1,
+    ),
+  ];
+  const decision = requireHole(
+    resolveBattleSubject({ state, subject, fills: primaryFills }),
+    "unitFeatureDecision",
+  );
+  const used = [...primaryFills, unitFeatureDecisionFill(decision, "use")];
+  const target = requireHole(
+    resolveBattleSubject({ state, subject, fills: used }),
+    "targetChoice",
+  );
+  const targeted = [
+    ...used,
+    targetFill(target, skeletonId, [
+      attackTargetSpatialFact(
+        fighterId,
+        skeletonId,
+        attackExecutionSelectionForSubjectForTest(subject),
+      ),
+      {
+        kind: "cleaveSecondTargetWithin5FeetOfFirstTarget" as const,
+        attackerId: fighterId,
+        firstTargetId: goblinId,
+        secondTargetId: skeletonId,
+      },
+    ]),
+  ];
+  const cleaveRoll = requireHole(
+    resolveBattleSubject({ state, subject, fills: targeted }),
+    "attackRoll",
+  );
+  const rolled = [...targeted, attackRollFill(cleaveRoll, hit)];
+  return {
+    result: resolveBattleSubject({ state, subject, fills: rolled }),
+    fills: rolled,
+  };
+}
