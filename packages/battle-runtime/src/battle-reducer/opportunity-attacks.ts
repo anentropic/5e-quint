@@ -153,8 +153,10 @@ import {
 } from "./weapon-mastery-uses.ts";
 import { HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID } from "./domain-constants.ts";
 import {
+  resolveTriggeredUsesAfterAttackDamage,
   triggeredUseFillsArePresent,
   triggeredUseFillsNameAttack,
+  type TriggeredUsesAfterAttackDamage,
 } from "./triggered-use-stage.ts";
 
 const byReactionAttackDamagePathKind = Match.discriminator("kind");
@@ -1083,6 +1085,11 @@ type ReactionAttackDamagePathInput = {
   >;
 };
 
+/** A reaction attack past its hit point, with the uses its order put after the damage. */
+type ReactionAttackAfterHitInput = ReactionAttackDamagePathInput & {
+  readonly afterDamage: TriggeredUsesAfterAttackDamage;
+};
+
 function resolveReactionAttackDamagePath(
   input: ReactionAttackDamagePathInput,
 ): BattleResolutionResult {
@@ -1105,6 +1112,7 @@ function resolveReactionAttackDamagePath(
       resolveWeaponMasteryGraze({
         state: afterHitUses.attackRolledState,
         attacker: input.context.reactor,
+        targetId: input.context.target.combatantId,
         attack: input.attack,
         grantedBy: attackGrantForHostSubject(input.context.input.subject),
         hit: input.hit,
@@ -1149,7 +1157,7 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
   | {
       readonly tag: "ok";
-      readonly afterHitUses: ReactionAttackDamagePathInput;
+      readonly afterHitUses: ReactionAttackAfterHitInput;
       readonly shovePushes: readonly BattleShovePushOutcome[];
     } {
   const hitUses = resolveAttackHitUses({
@@ -1203,7 +1211,12 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
   /* v8 ignore stop -- @preserve */
   return {
     tag: "ok",
-    afterHitUses: { ...input, attackRolledState: hitUses.state, target },
+    afterHitUses: {
+      ...input,
+      attackRolledState: hitUses.state,
+      target,
+      afterDamage: hitUses.afterDamage,
+    },
     shovePushes: hitUses.shovePushes,
   };
 }
@@ -1221,7 +1234,7 @@ function withReactionAttackShovePushes(
 }
 
 function resolveReactionAttackGrazeDamage(
-  input: ReactionAttackDamagePathInput,
+  input: ReactionAttackAfterHitInput,
   damageByTypeBeforeTargetAdjustments: Extract<
     BattleAttackDamageEvent,
     { readonly kind: "aggregateDamage" }
@@ -1238,12 +1251,13 @@ function resolveReactionAttackGrazeDamage(
     effectiveAttackRoll: input.effectiveAttackRoll,
     critical: false,
     pendingAttackDamageReductions: input.pendingAttackDamageReductions,
+    afterDamage: input.afterDamage,
     path: { kind: "fixed", damageByTypeBeforeTargetAdjustments },
   });
 }
 
 function resolveReactionAttackHitDamagePath(
-  input: ReactionAttackDamagePathInput,
+  input: ReactionAttackAfterHitInput,
 ): BattleResolutionResult {
   const fixedDamageAmount =
     input.spellMarkedDamageRiders.length > 0 ||
@@ -1268,7 +1282,7 @@ function resolveReactionAttackHitDamagePath(
 }
 
 function resolveReactionAttackMiss(
-  input: ReactionAttackDamagePathInput,
+  input: ReactionAttackAfterHitInput,
 ): BattleResolutionResult {
   const { context, attackRolledState } = input;
   const { input: resolutionInput, fillSet } = context;
@@ -1303,7 +1317,7 @@ function resolveReactionAttackMiss(
 }
 
 function resolveReactionAttackFixedDamage(
-  input: ReactionAttackDamagePathInput,
+  input: ReactionAttackAfterHitInput,
 ): BattleResolutionResult {
   const { context, attackRolledState } = input;
   const { input: resolutionInput, fillSet } = context;
@@ -1339,6 +1353,7 @@ function resolveReactionAttackFixedDamage(
     effectiveAttackRoll: input.effectiveAttackRoll,
     critical: input.critical,
     pendingAttackDamageReductions: input.pendingAttackDamageReductions,
+    afterDamage: input.afterDamage,
     path: {
       kind: "fixed",
       damageByTypeBeforeTargetAdjustments:
@@ -1348,7 +1363,7 @@ function resolveReactionAttackFixedDamage(
 }
 
 function resolveReactionAttackMissingDamage(
-  input: ReactionAttackDamagePathInput,
+  input: ReactionAttackAfterHitInput,
 ): BattleResolutionResult {
   const { context, attackRolledState } = input;
   const { input: resolutionInput, fillSet } = context;
@@ -1385,7 +1400,7 @@ type ReactionAttackDamageRoll = NonNullable<
 >;
 
 function resolveReactionAttackRolledDamage(
-  input: ReactionAttackDamagePathInput & {
+  input: ReactionAttackAfterHitInput & {
     readonly damageRoll: ReactionAttackDamageRoll;
   },
 ): BattleResolutionResult {
@@ -1483,6 +1498,7 @@ function resolveReactionAttackRolledDamage(
     effectiveAttackRoll: input.effectiveAttackRoll,
     critical: input.critical,
     pendingAttackDamageReductions: input.pendingAttackDamageReductions,
+    afterDamage: input.afterDamage,
     path: {
       kind: "rolled",
       damageRollByType: damageAmountByTypeMapEntries(
@@ -1508,6 +1524,7 @@ function resolveReactionAttackDamageTransaction(input: {
   readonly effectiveAttackRoll: BattleAttackRollResult;
   readonly critical: boolean;
   readonly pendingAttackDamageReductions: readonly BattlePendingAttackDamageReduction[];
+  readonly afterDamage: TriggeredUsesAfterAttackDamage;
   readonly path: ReactionAttackDamagePath;
 }): BattleResolutionResult {
   const {
@@ -1856,11 +1873,14 @@ function resolveReactionAttackDamageTransaction(input: {
     return afterDamageReactionWindow;
   }
 
-  return {
-    tag: "resolved",
-    state: damageDealtUses.state,
-    snapshot: snapshotBattle(damageDealtUses.state),
-  };
+  return withReactionAttackShovePushes(
+    {
+      tag: "resolved",
+      state: damageDealtUses.state,
+      snapshot: snapshotBattle(damageDealtUses.state),
+    },
+    damageDealtUses.shovePushes,
+  );
 }
 
 /**
@@ -1876,7 +1896,11 @@ function reactionAttackDamageDealtUses(
   },
 ):
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
-  | { readonly tag: "ok"; readonly state: BattleState } {
+  | {
+      readonly tag: "ok";
+      readonly state: BattleState;
+      readonly shovePushes: readonly BattleShovePushOutcome[];
+    } {
   const { afterDamagePath } = input;
   if (afterDamagePath.tag === "needsHoles") {
     return {
@@ -1900,8 +1924,33 @@ function reactionAttackDamageDealtUses(
     };
   }
   /* v8 ignore stop -- @preserve */
-  const uses = resolveWeaponMasteryDamageDealtUses({
+  const hitUses = resolveTriggeredUsesAfterAttackDamage({
     state: afterDamagePath.state,
+    fills: input.fillSet.triggeredUseFills,
+    afterDamage: input.afterDamage,
+  });
+  if (hitUses.tag === "needsHoles") {
+    return {
+      tag: "result",
+      result: needsHolesResult(
+        input.preConsumptionState,
+        input.resolutionInput.subject,
+        hitUses.holes,
+      ),
+    };
+  }
+  if (hitUses.tag === "invalid") {
+    return {
+      tag: "result",
+      result: invalidResult(
+        input.resolutionInput.state,
+        "invalidFill",
+        hitUses.message,
+      ),
+    };
+  }
+  const uses = resolveWeaponMasteryDamageDealtUses({
+    state: hitUses.state,
     attacker: input.attacker,
     target: input.target,
     attack: input.attack,
@@ -1930,7 +1979,9 @@ function reactionAttackDamageDealtUses(
       ),
     };
   }
-  return uses;
+  return uses.tag === "ok"
+    ? { tag: "ok", state: uses.state, shovePushes: hitUses.shovePushes }
+    : uses;
 }
 
 function reactionAttackDistanceFacts(
