@@ -8039,7 +8039,7 @@
   "generatedBy": "scripts/unit-profile-coverage-check.cjs",
   "groups": [
     {
-      "count": 195,
+      "count": 196,
       "description": "An executable Unit profile exists for this strict accounting scope.",
       "status": "supported-profile",
       "unitIds": [
@@ -8064,6 +8064,7 @@
         "bard_ability_score_improvement_l4",
         "bard_bardic_inspiration",
         "bard_bonus_proficiencies",
+        "bard_countercharm",
         "bard_cutting_words",
         "bard_expertise",
         "bard_font_of_inspiration",
@@ -8404,8 +8405,8 @@
       "numerator": 954,
       "percent": "100%",
       "rowsByStatus": {
-        "accepted": 543,
-        "accepted-no-battle-effect": 411
+        "accepted": 544,
+        "accepted-no-battle-effect": 410
       }
     },
     "rulesKernelCoveredProfileJoin": {
@@ -8429,13 +8430,13 @@
       "percent": "100%"
     },
     "strictRuntimeProfileSupport": {
-      "denominator": 310,
-      "numerator": 195,
-      "percent": "62.9%"
+      "denominator": 311,
+      "numerator": 196,
+      "percent": "63%"
     },
     "strictTargetClosure": {
-      "denominator": 310,
-      "numerator": 310,
+      "denominator": 311,
+      "numerator": 311,
       "percent": "100%"
     }
   },
@@ -8509,49 +8510,6 @@
           }
         ],
         "unitId": "barbarian_mindless_rage"
-      },
-      {
-        "inventoryAccounting": [
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "future class-feature triggered-Reaction save-failure reroll owner plus condition-application and range-witness owners",
-              "reason": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-              "source": "unit-claim",
-              "state": "recorded"
-            },
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "concept": "Bard Countercharm",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "levelBand": "level-7",
-            "nextAction": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-            "rowId": "srd521:classes:level-7:class-feature-grant:bard_countercharm",
-            "rowKind": "class-feature-grant",
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "reason": "The SRD row has level-7 class-feature pressure, but no Unit matrix row exists yet.",
-        "sourceRows": [
-          {
-            "battleReadinessStatus": "accepted-no-battle-effect",
-            "catalogAdmissionState": "not-installed",
-            "category": "class feature",
-            "concept": "Bard Countercharm",
-            "finalDisposition": "catalog-only/dead-for-now",
-            "id": "srd521:classes:level-7:class-feature-grant:bard_countercharm",
-            "levelBand": "level-7",
-            "nextAction": "A future owner must consume a selected Countercharm source fact, observe an in-flight failed Saving Throw event, verify that the failed save's source effect applies the Charmed or Frightened condition, verify the triggering creature is the Bard or is within 30 feet through caller/table range witnesses, open an optional Reaction window for the Bard, spend the Bard's existing Reaction resource on commit, and reroll the same Saving Throw with Advantage while preserving the ordinary save outcome pipeline. The closure must not model Countercharm as a passive save bonus, preemptively grant Advantage to all Charmed/Frightened saves, copy spell or condition state into Bard-local storage, create a second Reaction ledger, or dispatch on Bard, Countercharm, Charmed/Frightened source spell, or condition authored identity.",
-            "rowKind": "class-feature-grant",
-            "source": {
-              "lineEnd": 917,
-              "lineStart": 914,
-              "path": ".references/srd-5.2.1/classes.md"
-            },
-            "unitProfileDisposition": "unsupported-profile"
-          }
-        ],
-        "unitId": "bard_countercharm"
       },
       {
         "inventoryAccounting": [
@@ -20001,18 +19959,18 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 221,
-      "numerator": 221,
+      "denominator": 222,
+      "numerator": 222,
       "percent": "100%"
     },
     "readyRowsByStatus": {
       "not-applicable": 23,
-      "witness-present": 198
+      "witness-present": 199
     },
     "rowsByStatus": {
       "not-applicable": 23,
       "not-required": 89,
-      "witness-present": 198
+      "witness-present": 199
     }
   },
   "sourceArtifacts": {
@@ -20605,8 +20563,8 @@
         "group": "level-scoped-class-feature-grants",
         "label": "SRD class feature grants through level 8",
         "metrics": {
-          "denominator": 95,
-          "numerator": 95,
+          "denominator": 96,
+          "numerator": 96,
           "percent": "100%"
         },
         "rows": [
@@ -20762,6 +20720,15 @@
             "sourceRecordPath": "packages/surface/content/bard_font_of_inspiration.json",
             "status": "installed",
             "unitId": "bard_font_of_inspiration"
+          },
+          {
+            "kind": "class_feature",
+            "ownerUnitId": "class_bard",
+            "ready": true,
+            "relation": "class.featureGrants.level-7",
+            "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
+            "status": "installed",
+            "unitId": "bard_countercharm"
           },
           {
             "kind": "class_feature",
@@ -21467,7 +21434,7 @@
           }
         ],
         "rowsByStatus": {
-          "installed": 95
+          "installed": 96
         }
       },
       {
@@ -21658,8 +21625,8 @@
       }
     ],
     "metrics": {
-      "denominator": 161,
-      "numerator": 161,
+      "denominator": 162,
+      "numerator": 162,
       "percent": "100%"
     },
     "openBlockerCount": 0
@@ -21669,7 +21636,7 @@
     "candidateUnitIdsBeforeExclusions": 354,
     "groupsByClaimTag": {
       "profile-subset-supported": 26,
-      "supported-profile": 195,
+      "supported-profile": 196,
       "unsupported-profile": 89
     },
     "groupsByStatus": {
@@ -21679,9 +21646,9 @@
       "closed-later-level-only": 1,
       "closed-outside-battle-runtime-boundary": 38,
       "closed-runtime-detached-table-adjudication": 59,
-      "supported-profile": 195
+      "supported-profile": 196
     },
     "nonSupportedFrontier": 115,
-    "strictDenominator": 310
+    "strictDenominator": 311
   }
 }
