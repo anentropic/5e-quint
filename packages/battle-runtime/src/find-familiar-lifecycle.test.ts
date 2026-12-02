@@ -14,6 +14,10 @@ import {
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SRDINV84I5 find_familiar
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
 import {
+  settleBattleRuntimeTransaction,
+  type BattleRuntimeTransactionResult,
+} from "./battle-runtime-transaction.ts";
+import {
   spawnedCompanionCurrentHitPoints,
   spawnedCompanionIdentityIssue,
   presentSpawnedCompanionHitPoints,
@@ -179,6 +183,7 @@ const healingWordSpell = requireSpellRecord("healing_word");
 const counterspellSpell = requireSpellRecord("counterspell");
 const shockingGraspSpell = requireSpellRecord("shocking_grasp");
 const shieldSpell = requireSpellRecord("shield");
+const hellishRebukeSpell = requireSpellRecord("hellish_rebuke");
 const druidWildShapeUnit = unitCatalog.requireUnit("druid_wild_shape");
 const familiarEligibility: SpawnedCompanionFormEligibility =
   requireSpawnedCompanionEligibility(
@@ -374,6 +379,8 @@ function startFixtureBattle(
 function startSpellcasterFixtureBattle(
   input: {
     readonly enemyCanCounterspell?: boolean;
+    /** The target is unhurt and can answer damage with Hellish Rebuke. */
+    readonly enemyCanHellishRebuke?: boolean;
     readonly casterSpellProfile?: "druidTouchSpells" | "wizardShockingGrasp";
   } = {},
 ): BattleRuntimeSession {
@@ -415,8 +422,29 @@ function startSpellcasterFixtureBattle(
         combatantId: enemyId,
         displayName: "Target",
         initiative: 10,
-        currentHp: 1,
+        currentHp: input.enemyCanHellishRebuke === true ? 12 : 1,
         maxHp: 12,
+        ...(input.enemyCanHellishRebuke !== true
+          ? {}
+          : {
+              className: "warlock",
+              spellcasting: {
+                spellcastingSource: {
+                  tag: "classSpellcasting",
+                  className: "warlock",
+                  abilityModifier: abilityModifier(3),
+                },
+                proficiencyBonus: proficiencyBonus(2),
+                canCastSpells: true,
+                cantrips: [],
+                preparedSpells: [hellishRebukeSpell],
+                featurePreparedSpells: [],
+                spellAccesses: [],
+                spellbookRitualSpellAccesses: [],
+                invocationSpellAccesses: [],
+                spellSlots: [{ spellLevel: 1, count: 1 }],
+              },
+            }),
         ...(input.enemyCanCounterspell !== true
           ? {}
           : {
@@ -3676,6 +3704,142 @@ describe("Find Familiar lifecycle", () => {
       false,
     );
     expect(Number(completed.state.combatants.get(enemyId)?.hp)).toBe(1);
+  });
+
+  test("a familiar-delivered touch spell's damage opens a Reaction window that resumes the delivery", () => {
+    const session = startSpellcasterFixtureBattle({
+      enemyCanHellishRebuke: true,
+      casterSpellProfile: "wizardShockingGrasp",
+    });
+    const cast = castCatFamiliar(session);
+    expect(cast.tag).toBe("resolved");
+    if (cast.tag !== "resolved") return;
+    const runtimeSession = battleRuntimeSessionForTest({
+      ...session,
+      state: cast.state,
+    });
+    const act = discoverBattleActs(runtimeSession).find(
+      (candidate) =>
+        candidate.subject.tag === "spawnedCompanionTouchSpellProxy" &&
+        battleActSpellPresentation(candidate)?.invocation.spellId ===
+          "shocking_grasp",
+    );
+    if (act?.subject.tag !== "spawnedCompanionTouchSpellProxy") {
+      throw new Error("Expected a familiar touch delivery act.");
+    }
+    const connectionFill = spawnedCompanionConnectionFill(
+      requireHole(act.initialHoles, "spawnedCompanionConnection"),
+    );
+    const targetHole = requireHole(act.initialHoles, "targetChoice");
+    const targetFill = {
+      kind: "targetChoice" as const,
+      holeId: targetHole.holeId,
+      value: enemyId,
+      spatialFacts: [
+        {
+          kind: "spawnedCompanionTouchSpellTarget" as const,
+          ownerId: casterId,
+          familiarId,
+          targetId: enemyId,
+          sourceProcedureRef: act.subject.procedureRef,
+        },
+        {
+          kind: "reactionSpellDamagerVisibleWithinRange" as const,
+          reactorId: enemyId,
+          damageSourceId: casterId,
+          sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
+            runtimeSession,
+            enemyId,
+            spellSlotInvocationRef("hellish_rebuke", 1, "saveGatedDamage"),
+          ),
+          rangeFeet: movementFeet(60),
+        },
+      ],
+    };
+    const step = (
+      from: BattleRuntimeTransactionResult | null,
+      operation: Parameters<
+        typeof settleBattleRuntimeTransaction
+      >[0]["operation"],
+    ): Extract<
+      BattleRuntimeTransactionResult,
+      { readonly tag: "needsHoles" }
+    > => {
+      const result = settleBattleRuntimeTransaction({
+        session:
+          from?.tag === "needsHoles" ? from.resolution.session : runtimeSession,
+        transaction: from?.tag === "needsHoles" ? from.transaction : null,
+        operation,
+      });
+      if (result.tag !== "needsHoles") {
+        throw new Error(`Expected a pending delivery, got ${result.tag}.`);
+      }
+      return result;
+    };
+    const transactionHole = <Kind extends BattleHole["kind"]>(
+      result: Extract<
+        BattleRuntimeTransactionResult,
+        { readonly tag: "needsHoles" }
+      >,
+      kind: Kind,
+    ): Extract<BattleHole, { readonly kind: Kind }> => {
+      const frontier = result.resolution.envelope.frontier;
+      return requireHole(
+        frontier.kind === "interruptDecision"
+          ? [frontier.decisionHole]
+          : frontier.holes,
+        kind,
+      );
+    };
+    const attack = step(null, {
+      kind: "ordinarySubject",
+      subject: act.subject,
+      fills: [connectionFill, targetFill],
+    });
+    const damage = step(attack, {
+      kind: "ordinarySubject",
+      subject: act.subject,
+      fills: [
+        attackRollFill(transactionHole(attack, "attackRoll"), {
+          total: 20,
+          naturalD20: 15,
+        }),
+      ],
+    });
+    const window = step(damage, {
+      kind: "ordinarySubject",
+      subject: act.subject,
+      fills: [damageRollFill(transactionHole(damage, "rolledDice"), [5])],
+    });
+    // The Target may answer the damage with Hellish Rebuke. The window
+    // resumes the delivery, which the transaction is resolving.
+    const windowState = window.resolution.session.state;
+    expect(windowState.interruptStack.at(-1)).toMatchObject({
+      kind: "interruptCheckpoint",
+      frame: {
+        trigger: "afterDamage",
+        continuation: { subject: act.subject },
+      },
+    });
+    expect(windowState.combatants.get(enemyId)?.hp).toBe(7);
+
+    const declined = settleBattleRuntimeTransaction({
+      session: window.resolution.session,
+      transaction: window.transaction,
+      operation: {
+        kind: "interruptDecision",
+        fill: interruptDecisionFill(
+          transactionHole(window, "interruptDecision"),
+          { kind: "decline", responderId: enemyId },
+        ),
+      },
+    });
+    expect(declined.tag).toBe("settled");
+    if (declined.tag !== "settled") return;
+    expect(declined.session.state.combatants.get(enemyId)?.hp).toBe(7);
+    expect(
+      declined.session.state.combatants.get(familiarId)?.reactionAvailable,
+    ).toBe(false);
   });
 
   test("rejects Touch delivery before admitted familiar lifecycle execution", () => {

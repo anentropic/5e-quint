@@ -79,12 +79,26 @@ import {
   statBlockCreatureInit,
   targetFill,
   attackExecutionSelectionForSubjectForTest,
+  characterAttackSubjectForTest,
+  requireCharacterSpellProcedureRefForTest,
+  resolveReadySpellForTest,
   wizardId,
   unitLibrary,
 } from "./battle-runtime.test-support.ts";
+import {
+  dissonantWhispersUnitId,
+  spellCasterId,
+  spellTargetId,
+  thunderwaveSecondTargetId,
+} from "./unit-profile-admission-catalog.test-support.ts";
+import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
+import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
+import { spellTargetFill } from "./unit-profile-admission-spell-fill.test-support.ts";
+import { spellSlotInvocationRef } from "./unit-profile-admission.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
   HEROIC_INSPIRATION_REROLL_EFFECT_KIND,
+  type BattleFill,
   type BattleHole,
   type BattleState,
 } from "./battle-state-execution.ts";
@@ -1428,6 +1442,302 @@ describe("battle runtime transaction completion unwind", () => {
     );
     expect(declined.resolution.session.state.interruptStack).toEqual([]);
     expect(declined.resolution.envelope.frontier.kind).toBe("acts");
+  });
+
+  test("a released readied spell's damage opens a Reaction window that resumes the release", () => {
+    const state = fighterTurnWithReadiedAcidAndSecondReadiedRay("afterDamage");
+    const session = battleRuntimeSessionForTest({
+      state,
+      context: battleRuntimeContextForStateForTest(state),
+    });
+    const subject = fighterAttackSubject(state);
+    const target = attackInitialTargetHole(state, subject);
+    const attackRoll = attackRollHoleAfterTarget(state, target, subject);
+    const outer = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session,
+        transaction: null,
+        operation: {
+          kind: "ordinarySubject",
+          subject,
+          fills: [
+            targetFill(target, goblinId),
+            attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
+          ],
+        },
+      }),
+      "outer attack-hit interrupt",
+    );
+    const releaseChoice = requireInterruptFrontier(
+      outer.frontier,
+      "outer attack-hit interrupt",
+    ).choices.find(
+      (choice) =>
+        choice.kind === "nestedProcedure" &&
+        choice.subject.command === "releaseReadiedSpell",
+    );
+    if (
+      releaseChoice?.kind !== "nestedProcedure" ||
+      releaseChoice.subject.command !== "releaseReadiedSpell"
+    ) {
+      throw new Error("Expected a readied-spell release choice.");
+    }
+    const released = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: outer.resolution.session,
+        transaction: outer.transaction,
+        operation: {
+          kind: "interruptDecision",
+          fill: interruptDecisionFill(requireHole(outer, "interruptDecision"), {
+            kind: "resolve",
+            responderId: wizardId,
+            choice: {
+              kind: "releaseReadiedSpell",
+              procedureRef: releaseChoice.subject.procedureRef,
+              fills: [],
+            },
+          }),
+        },
+      }),
+      "readied-spell release",
+    );
+    const saveFill = savingThrowOutcomeFill(
+      requireHole(released, "savingThrowOutcome"),
+      [{ targetId: goblinId, succeeded: false, withoutRoll: true as const }],
+    );
+    const damage = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: released.resolution.session,
+        transaction: released.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: transactionSubject(released),
+          fills: [saveFill],
+        },
+      }),
+      "readied-spell damage",
+    );
+    const window = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: damage.resolution.session,
+        transaction: damage.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: transactionSubject(damage),
+          fills: [
+            damageRollFillWithGroups(requireHole(damage, "rolledDice"), [[4]]),
+          ],
+        },
+      }),
+      "Reaction window after the readied spell's damage",
+    );
+    // The Second Wizard may release Ray of Frost in reaction to the damage.
+    // The window resumes the release, and the Acid Splash is spent.
+    expect(
+      requireInterruptFrontier(
+        window.frontier,
+        "Reaction window after the readied spell's damage",
+      ).choices.some(
+        (choice) =>
+          choice.kind === "nestedProcedure" &&
+          choice.subject.command === "releaseReadiedSpell" &&
+          choice.subject.readiedSpellCasterId === secondWizardId,
+      ),
+    ).toBe(true);
+    const windowState = window.resolution.session.state;
+    const checkpoint = windowState.interruptStack.at(-1);
+    expect(checkpoint).toMatchObject({
+      kind: "interruptCheckpoint",
+      frame: {
+        trigger: "afterDamage",
+        continuation: { subject: releaseChoice.subject },
+      },
+    });
+    expect(windowState.readiedSpells.has(wizardId)).toBe(false);
+    expect(windowState.combatants.get(goblinId)?.hp).toBe(
+      (state.combatants.get(goblinId)?.hp ?? 0) - 4,
+    );
+
+    const resumed = requireNeedsHoles(
+      settledByDeclining(window, secondWizardId),
+      "resumed outer attack",
+    );
+    expect(transactionSubject(resumed)).toEqual(subject);
+    requireHole(resumed, "rolledDice");
+    expect(
+      resumed.resolution.session.state.readiedSpells.has(secondWizardId),
+    ).toBe(true);
+    expect(resumed.resolution.session.state.readiedSpells.has(wizardId)).toBe(
+      false,
+    );
+  });
+
+  test("a released readied spell's forced movement opens an Opportunity Attack that resumes the release", () => {
+    const readyingSession = spellBattle({
+      preparedSpells: [spellRecord(dissonantWhispersUnitId)],
+      targetHp: 30,
+      targetMaxHp: 30,
+      extraTargetIds: [thunderwaveSecondTargetId],
+    });
+    const readied = requireResolved(
+      resolveReadySpellForTest({
+        state: readyingSession.state,
+        actorId: spellCasterId,
+        procedureRef: requireCharacterSpellProcedureRefForTest(
+          readyingSession,
+          spellCasterId,
+          spellSlotInvocationRef(dissonantWhispersUnitId, 1, "saveGatedDamage"),
+        ),
+        trigger: "attackHit",
+      }),
+    ).state;
+    const state = requireResolved(
+      endTurn({ state: readied, actorId: spellCasterId }),
+    ).state;
+    const session = battleRuntimeSessionForTest({
+      state,
+      context: battleRuntimeContextForStateForTest(state),
+    });
+    const subject = characterAttackSubjectForTest(
+      state,
+      spellTargetId,
+      "Unarmed Strike",
+    );
+    const target = attackInitialTargetHole(state, subject);
+    const attackRoll = attackRollHoleAfterTarget(state, target, subject);
+    const outer = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session,
+        transaction: null,
+        operation: {
+          kind: "ordinarySubject",
+          subject,
+          fills: [
+            targetFill(target, thunderwaveSecondTargetId),
+            attackRollFill(attackRoll, { total: 25, naturalD20: 15 }),
+          ],
+        },
+      }),
+      "outer attack-hit interrupt",
+    );
+    const releaseChoice = requireInterruptFrontier(
+      outer.frontier,
+      "outer attack-hit interrupt",
+    ).choices.find(
+      (choice) =>
+        choice.kind === "nestedProcedure" &&
+        choice.subject.command === "releaseReadiedSpell",
+    );
+    if (
+      releaseChoice?.kind !== "nestedProcedure" ||
+      releaseChoice.subject.command !== "releaseReadiedSpell"
+    ) {
+      throw new Error("Expected a readied-spell release choice.");
+    }
+    const released = requireNeedsHoles(
+      settleBattleRuntimeTransaction({
+        session: outer.resolution.session,
+        transaction: outer.transaction,
+        operation: {
+          kind: "interruptDecision",
+          fill: interruptDecisionFill(requireHole(outer, "interruptDecision"), {
+            kind: "resolve",
+            responderId: spellCasterId,
+            choice: {
+              kind: "releaseReadiedSpell",
+              procedureRef: releaseChoice.subject.procedureRef,
+              fills: [],
+            },
+          }),
+        },
+      }),
+      "readied-spell release",
+    );
+    const step = (
+      from: NeedsHolesTransactionResult,
+      fills: readonly BattleFill[],
+      label: string,
+    ) =>
+      requireNeedsHoles(
+        settleBattleRuntimeTransaction({
+          session: from.resolution.session,
+          transaction: from.transaction,
+          operation: {
+            kind: "ordinarySubject",
+            subject: transactionSubject(from),
+            fills,
+          },
+        }),
+        label,
+      );
+    const targeted = step(
+      released,
+      [
+        spellTargetFill(
+          requireHole(released, "targetChoice"),
+          dissonantWhispersUnitId,
+          spellCasterId,
+          spellTargetId,
+        ),
+      ],
+      "readied-spell save",
+    );
+    const saved = step(
+      targeted,
+      [
+        savingThrowOutcomeFill(requireHole(targeted, "savingThrowOutcome"), [
+          { targetId: spellTargetId, succeeded: false, withoutRoll: true },
+        ]),
+      ],
+      "readied-spell damage",
+    );
+    const damaged = step(
+      saved,
+      [damageRollFillWithGroups(requireHole(saved, "rolledDice"), [[3, 4, 5]])],
+      "readied-spell forced movement",
+    );
+    const window = step(
+      damaged,
+      [
+        movementWithOpportunityAttack(
+          requireHole(damaged, "movement"),
+          thunderwaveSecondTargetId,
+          characterAttackSubjectForTest(
+            state,
+            thunderwaveSecondTargetId,
+            "Unarmed Strike",
+          ),
+        ),
+      ],
+      "Opportunity Attack after the forced movement",
+    );
+    // The movement the spell forces provokes an Opportunity Attack. Its
+    // window resumes the release, and Dissonant Whispers is spent.
+    const windowState = window.resolution.session.state;
+    expect(currentInterruptCheckpoint(windowState)).toMatchObject({
+      trigger: "opportunityAttack",
+      continuation: {
+        kind: "movementThenAfterDamageSequence",
+        subject: releaseChoice.subject,
+      },
+    });
+    expect(windowState.readiedSpells.has(spellCasterId)).toBe(false);
+    expect(windowState.combatants.get(spellTargetId)?.hp).toBe(18);
+
+    // Once the Opportunity Attack is declined, the release completes and the
+    // attack that triggered it deals its damage, once each.
+    const settled = settledByDeclining(window, thunderwaveSecondTargetId);
+    if (settled.tag !== "settled") {
+      throw new Error(
+        `Expected the outer attack to settle, got ${settled.tag}.`,
+      );
+    }
+    const settledState = settled.session.state;
+    expect(settledState.combatants.get(spellTargetId)?.hp).toBe(18);
+    expect(
+      settledState.combatants.get(thunderwaveSecondTargetId)?.hp,
+    ).toBeLessThan(state.combatants.get(thunderwaveSecondTargetId)?.hp ?? 0);
+    expect(settledState.readiedSpells.has(spellCasterId)).toBe(false);
   });
 
   test("retries rejected nested damage without rerolling the resumed outer attack", () => {
