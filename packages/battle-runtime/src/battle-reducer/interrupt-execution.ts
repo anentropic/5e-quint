@@ -7,7 +7,9 @@ import { needsHolesResult } from "./needs-holes-result.ts";
 import {
   DURABLE_CONTINUATION_CHECKPOINT_BOUNDARY,
   type BattleAfterDamageSequence,
+  type BattleAttackHitUsesAfterDamage,
   type BattleMarkedSecondaryAfterPrimaryFrame,
+  type BattlePrimaryAttackFollowUp,
 } from "../battle-state-execution.ts";
 import { isReadiedWeaponChangeActionSubject } from "../battle-subjects.ts";
 import {
@@ -113,10 +115,7 @@ import type {
   BattleResolutionResult,
   BattleState,
 } from "../battle-state-execution.ts";
-import {
-  resolveAttackFollowUpContinuations,
-  type BattleAttackResolvers,
-} from "./attack-resolvers.ts";
+import type { BattleAttackResolvers } from "./attack-resolvers.ts";
 
 export function openBattleInterruptWindow(input: {
   readonly state: BattleState;
@@ -229,6 +228,7 @@ type AfterDamageSequenceContinuation =
       readonly firstTargetId: CombatantId;
       readonly attack: BoundSupportedAttackActionOption;
       readonly fills: readonly BattleFill[];
+      readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
       readonly attackResolvers: BattleAttackResolvers;
     };
 
@@ -270,6 +270,26 @@ export function openAfterDamageSequenceInterruptWindow(input: {
   });
 }
 
+/**
+ * The primary attack's work left once a Reaction to its damage has had its
+ * turn: no damage is left to react to, only the work itself.
+ */
+export function primaryAttackAfterDamageWork(
+  work: BattlePrimaryAttackFollowUp,
+): Extract<
+  BattleInterruptedProcedure,
+  { readonly kind: "afterDamageSequenceWithPrimaryAttackFollowUp" }
+> {
+  return {
+    kind: "afterDamageSequenceWithPrimaryAttackFollowUp",
+    ...work,
+    events: [],
+    objectDamages: [],
+    objectIgnitions: [],
+    droppedObjects: [],
+  };
+}
+
 export function openPrimaryAttackAfterDamageSequenceInterruptWindow(input: {
   readonly state: BattleState;
   readonly subject: BattleAttackHostSubject;
@@ -283,6 +303,8 @@ export function openPrimaryAttackAfterDamageSequenceInterruptWindow(input: {
   readonly droppedObjects: readonly BattleDroppedObjectOutcome[];
   readonly handledInterruptTrigger: BattleInterruptTrigger | undefined;
   readonly attackResolvers: BattleAttackResolvers;
+  /** What the attack's hit left for once a Reaction to its damage has had its turn. */
+  readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
 }): BattleResolutionResult {
   const continuation = {
     kind: "primaryAttackFollowUp" as const,
@@ -290,6 +312,7 @@ export function openPrimaryAttackAfterDamageSequenceInterruptWindow(input: {
     firstTargetId: input.firstTargetId,
     attack: input.attack,
     fills: input.fills,
+    ...optionalProperty("hitUsesAfterDamage", input.hitUsesAfterDamage),
     attackResolvers: input.attackResolvers,
   };
   return openAfterDamageSequenceInterruptWindowInternal({
@@ -335,12 +358,18 @@ function openAfterDamageSequenceInterruptWindowInternal(
       byAfterDamageSequenceContinuationKind(
         "primaryAttackFollowUp",
         (continuation) =>
-          resolveAttackFollowUpContinuations(continuation.attackResolvers, {
+          continuation.attackResolvers.resolvePrimaryAttackFollowUp({
             state: input.state,
-            subject: continuation.subject,
-            firstTargetId: continuation.firstTargetId,
-            attack: continuation.attack,
-            fills: continuation.fills,
+            work: {
+              subject: continuation.subject,
+              firstTargetId: continuation.firstTargetId,
+              attack: continuation.attack,
+              fills: continuation.fills,
+              ...optionalProperty(
+                "hitUsesAfterDamage",
+                continuation.hitUsesAfterDamage,
+              ),
+            },
             handledInterruptTrigger:
               input.handledInterruptTrigger === "afterDamage"
                 ? undefined
@@ -396,6 +425,10 @@ function retainedAfterDamageSequence(
         firstTargetId: continuation.firstTargetId,
         attack: continuation.attack,
         fills: continuation.fills,
+        ...optionalProperty(
+          "hitUsesAfterDamage",
+          continuation.hitUsesAfterDamage,
+        ),
         events,
         ...optionalProperty(
           "deferredMarkedSecondary",
