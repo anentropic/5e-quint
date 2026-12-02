@@ -737,19 +737,15 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     };
   }
   if (input.partFill.damageRoll === undefined) {
-    return needsHolesResult(
-      postAttackHitUsesState,
-      input.input.subject,
-      [
-        spellAttackSequencePartDamageHole(
-          input.actorId,
-          input.invocation,
-          input.partIndex,
-          critical,
-          spellMarkedDamageRiders,
-        ),
-      ],
-    );
+    return needsHolesResult(postAttackHitUsesState, input.input.subject, [
+      spellAttackSequencePartDamageHole(
+        input.actorId,
+        input.invocation,
+        input.partIndex,
+        critical,
+        spellMarkedDamageRiders,
+      ),
+    ]);
   }
   const damageValidation = validateSpellAttackSequencePartDamageFill(
     input.partFill.damageRoll,
@@ -1262,18 +1258,14 @@ function resolveSpellAttackSequenceObjectPart(input: {
     };
   }
   if (input.partFill.damageRoll === undefined) {
-    return needsHolesResult(
-      postAttackHitUsesState,
-      input.input.subject,
-      [
-        spellAttackSequencePartDamageHole(
-          input.actorId,
-          input.invocation,
-          input.partIndex,
-          critical,
-        ),
-      ],
-    );
+    return needsHolesResult(postAttackHitUsesState, input.input.subject, [
+      spellAttackSequencePartDamageHole(
+        input.actorId,
+        input.invocation,
+        input.partIndex,
+        critical,
+      ),
+    ]);
   }
   const damageValidation = validateSpellAttackSequencePartDamageFill(
     input.partFill.damageRoll,
