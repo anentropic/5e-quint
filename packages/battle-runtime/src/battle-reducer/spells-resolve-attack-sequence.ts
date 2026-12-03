@@ -1,5 +1,5 @@
 import { fromNullishOr } from "effect/Array";
-import { Result } from "effect";
+import { Match, Result } from "effect";
 import { armorClassBehindCover } from "@dnd/shared-algebras/cover-algebra";
 import type { BattleCreatureState } from "../battle-state-execution.ts";
 import { prepareAttackRollInput } from "./attack-roll-admission.ts";
@@ -593,6 +593,21 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
+  const resolveHitUses = (state: typeof attackRolledState) =>
+    resolveAnyAttackHitUsesForSubject({
+      state,
+      beforeDuplicateDestroyed: attackRolledState,
+      subject: input.input.subject,
+      invalidFillState: attackRolledState,
+      actorId: input.actorId,
+      attackRollHoleId: spellAttackSequencePartAttackRollHoleId(
+        input.invocation,
+        input.partIndex,
+      ),
+      hit,
+      criticalHit: critical,
+      fills: input.fillSet.triggeredUseFills,
+    });
   if (hit) {
     const duplicateInterceptionAttacker = attackRolledState.combatants.get(
       input.actorId,
@@ -643,13 +658,17 @@ function resolveSpellAttackSequenceCreaturePart(input: {
         );
       }
       /* v8 ignore stop -- @preserve */
-      return {
-        tag: "resolved",
-        state: duplicateInterceptionCheck.state,
-        objectDamages: [],
-        afterDamageEvents: [],
-        usedExtraFillHoleIds: [],
-      };
+      return Match.value(resolveHitUses(duplicateInterceptionCheck.state)).pipe(
+        Match.when({ tag: "result" }, ({ result }) => result),
+        Match.when({ tag: "ok" }, ({ state }) => ({
+          tag: "resolved" as const,
+          state,
+          objectDamages: [],
+          afterDamageEvents: [],
+          usedExtraFillHoleIds: [],
+        })),
+        Match.exhaustive,
+      );
     }
   }
   const spellMarkedDamageRiders = hit
@@ -702,19 +721,7 @@ function resolveSpellAttackSequenceCreaturePart(input: {
       return reactionWindow;
     }
   }
-  const hitUses = resolveAnyAttackHitUsesForSubject({
-    state: attackRolledState,
-    subject: input.input.subject,
-    invalidFillState: attackRolledState,
-    actorId: input.actorId,
-    attackRollHoleId: spellAttackSequencePartAttackRollHoleId(
-      input.invocation,
-      input.partIndex,
-    ),
-    hit: hit,
-    criticalHit: critical,
-    fills: input.fillSet.triggeredUseFills,
-  });
+  const hitUses = resolveHitUses(attackRolledState);
   if (hitUses.tag === "result") return hitUses.result;
   const postAttackHitUsesState = hitUses.state;
   /* v8 ignore start -- @preserve -- Malformed resolution input: a missed sequence attack emits no damage-roll hole. */

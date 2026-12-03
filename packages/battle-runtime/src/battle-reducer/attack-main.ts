@@ -103,8 +103,8 @@ import {
 } from "./weapon-mastery-uses.ts";
 import {
   resolveTriggeredUsesAfterAttackDamage,
-  triggeredUseFillsArePresent,
   triggeredUseFillsNameAttack,
+  triggeredUseFillsOutsidePoint,
   type TriggeredUsesAfterAttackDamage,
 } from "./triggered-use-stage.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
@@ -1848,14 +1848,31 @@ function resolveSelectedAttackBeforeDamage<
         );
       }
       /* v8 ignore stop -- @preserve */
-      return spendAttackProcedure(
-        battleStateAfterBrutalStrikeAttackCompletion(
-          duplicateInterceptionCheck.state,
-          brutalStrikePending,
+      const hitUses = resolveAnyAttackHitUsesForSubject({
+        state: duplicateInterceptionCheck.state,
+        beforeDuplicateDestroyed: attackRolledState,
+        subject: input.subject,
+        invalidFillState: input.state,
+        actorId: attackerId,
+        attackRollHoleId: ATTACK_ROLL_HOLE_ID,
+        hit,
+        criticalHit: critical,
+        fills: fillSet.triggeredUseFills,
+      });
+      return Match.value(hitUses).pipe(
+        Match.when({ tag: "result" }, ({ result }) => result),
+        Match.when({ tag: "ok" }, ({ state }) =>
+          spendAttackProcedure(
+            battleStateAfterBrutalStrikeAttackCompletion(
+              state,
+              brutalStrikePending,
+            ),
+            attackerId,
+            attack,
+            { kind: "acceptedAttack" },
+          ),
         ),
-        attackerId,
-        attack,
-        { kind: "acceptedAttack" },
+        Match.exhaustive,
       );
     }
   }
@@ -3446,37 +3463,27 @@ function withOpenHandTechniqueShovePushes(
 function attackPostDuplicateHitInterceptionFillsArePresent(
   fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
 ): boolean {
-  return (
-    triggeredUseOrCleaveFillsArePresent(fillSet) ||
-    fillSet.damageRoll !== undefined ||
-    fillSet.damageDispositionFilled ||
-    fillSet.spellDamageReductionRoll !== undefined ||
-    fillSet.sourceDamageRollPenaltyRolls.length > 0 ||
+  return [
+    triggeredUseFillsOutsidePoint(fillSet.triggeredUseFills, {
+      attackRollHoleId: ATTACK_ROLL_HOLE_ID,
+      outcome: "attackHit",
+    }),
+    !cleaveFillIsAbsent(fillSet),
+    fillSet.damageRoll !== undefined,
+    fillSet.damageDispositionFilled,
+    fillSet.spellDamageReductionRoll !== undefined,
+    fillSet.sourceDamageRollPenaltyRolls.length > 0,
     [
       fillSet.attackDamageReductionRedirectDamageType,
       fillSet.attackDamageReductionRedirectDecision,
       fillSet.attackDamageReductionRedirectTarget,
       fillSet.attackDamageReductionRedirectSave,
       fillSet.attackDamageReductionRedirectDamage,
-    ].some((fill) => fill !== undefined) ||
-    fillSet.saveGatedConditionWithRepeatDamageRepeatSaves.length > 0 ||
-    fillSet.concentrationSavingThrows.length > 0 ||
-    !hordeBreakerFillIsAbsent(fillSet)
-  );
-}
-
-/**
- * Whether any triggered use fill (Stunning Strike, Open Hand Technique, a
- * Weapon Mastery property) or Cleave fill is present. None of them applies once
- * duplicate-hit interception redirects the hit.
- */
-function triggeredUseOrCleaveFillsArePresent(
-  fillSet: Extract<AttackFillSet, { readonly tag: "ok" }>,
-): boolean {
-  return (
-    triggeredUseFillsArePresent(fillSet.triggeredUseFills) ||
-    !cleaveFillIsAbsent(fillSet)
-  );
+    ].some((fill) => fill !== undefined),
+    fillSet.saveGatedConditionWithRepeatDamageRepeatSaves.length > 0,
+    fillSet.concentrationSavingThrows.length > 0,
+    !hordeBreakerFillIsAbsent(fillSet),
+  ].some(Boolean);
 }
 
 export function resolveWeaponMasteryCleaveContinuation(input: {
