@@ -174,12 +174,14 @@ describe("attack-roll reducer boundaries", () => {
       followUpAttackDamageHole("weaponMasteryCleave", request),
     ).toMatchObject({
       label: "Cleave damage (1d12+3-slashing)",
+      rollerId: fighterId,
       attackDamageDieFloorChoiceProcedureRefs: [damageDieFloorProcedureRef],
     });
     expect(
       followUpAttackDamageHole("huntersPreyHordeBreaker", request),
     ).toMatchObject({
       label: "Horde Breaker damage (1d12+3-slashing)",
+      rollerId: fighterId,
       attackDamageDieFloorChoiceProcedureRefs: [damageDieFloorProcedureRef],
     });
   });
