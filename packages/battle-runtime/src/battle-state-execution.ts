@@ -882,6 +882,12 @@ export type BattleAttackDamageInterruptionContinuationFacts = {
 export type BattleAttackDamageInterruptionContinuation =
   | (BattleAttackDamageInterruptionContinuationFacts & {
       readonly kind: "damageOnly";
+      /**
+       * The hit's work still to come after this damage, when it is a
+       * follow-up attack's damage: the things ordered after the follow-up
+       * attack.
+       */
+      readonly primaryAttackFollowUp?: BattlePrimaryAttackFollowUp;
     })
   | (BattleAttackDamageInterruptionContinuationFacts & {
       readonly kind: "primaryAttackDamage";
@@ -1029,7 +1035,19 @@ export type BattleAttackHitAfterDamage = {
 /** The hit's work for after its damage, once the damage it dealt is known. */
 export type BattleAttackHitUsesAfterDamage = BattleAttackHitAfterDamage & {
   readonly damageAmount: DamageAmount;
+  readonly resumeAfter: BattleHitOrderResumePoint;
 };
+
+/**
+ * Where a weapon attack's hit's order resumes: right after the damage, or
+ * after a follow-up attack ordered after it, once that attack has been made.
+ */
+export type BattleHitOrderResumePoint =
+  | { readonly kind: "attackDamage" }
+  | {
+      readonly kind: "followUpAttack";
+      readonly useRef: BattleProcedureExecutionRef;
+    };
 
 export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
   (
@@ -1105,6 +1123,8 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly firstTargetId: CombatantId;
         readonly attack: BoundSupportedAttackActionOption;
         readonly fills: readonly BattleFill[];
+        /** The hit's work still to come once the follow-up attack is made. */
+        readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
       }
     | {
         readonly kind: "huntersPreyHordeBreaker";
@@ -1112,6 +1132,8 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly firstTargetId: CombatantId;
         readonly attack: BoundSupportedAttackActionOption;
         readonly fills: readonly BattleFill[];
+        /** The hit's work still to come once the follow-up attack is made. */
+        readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
       }
     | {
         readonly kind: "movement";

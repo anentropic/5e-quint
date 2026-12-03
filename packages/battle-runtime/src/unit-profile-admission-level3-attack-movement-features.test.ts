@@ -16,6 +16,7 @@ import {
   fighterRemarkableAthleteUnitId,
   fighterSecondWindUnitId,
   huntersPreyUnsupportedDamageDieUnit,
+  huntersPreyUnsupportedFollowUpAttackUnit,
   monkOpenHandTechniqueUnitId,
   paladinSacredWeaponUnitId,
   produceFlameUnitId,
@@ -321,14 +322,16 @@ const huntersPreyNearbyDifferentTargetSameWeaponAttackSupport = {
       filter: { anyOf: [{ attackSource: "weapon", turn: "attackersTurn" }] },
     },
     usageLimit: "oncePerTurn",
-    extraAttack: {
+    followUpAttack: {
       weapon: "sameWeapon",
+      attackRange: "any",
       target: {
-        kind: "differentCreatureNearOriginalTarget",
-        withinFeetOfOriginalTarget: movementFeet(5),
-        withinWeaponRange: true,
+        kind: "differentCreatureNearFirstTarget",
+        withinFeetOfFirstTarget: movementFeet(5),
+        alsoWithin: "weaponRange",
         notAttackedThisTurn: true,
       },
+      damageAbilityModifier: "added",
     },
   },
 } as const;
@@ -1865,6 +1868,13 @@ describe("L13UG-A18 level-3 attack and movement feature admission", () => {
         },
       }),
     ).toThrow();
+  });
+
+  test("Hunter's Prey readers reject a Horde Breaker target its host fact does not answer", () => {
+    const unsupportedHuntersPrey = huntersPreyUnsupportedFollowUpAttackUnit();
+    expect(battleHuntersPreySupportForUnit(unsupportedHuntersPrey)).toBe(
+      "unsupported",
+    );
   });
 
   test("Hunter's Prey readers reject an unsupported damage die", () => {
