@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Cleave and Horde Breaker now share one Surface shape for their extra
+  attack, `follow_up_attack`: another attack with the same weapon, its
+  `attackRange` (`melee` or `any`), its `target` (a different creature within
+  `withinFeetOfFirstTarget` feet of the first target, `alsoWithin` your reach
+  or the weapon's range, and whether it must not have been attacked this
+  turn) and its `damageAbilityModifier` (`added`, or `negative_only`). It
+  replaces Cleave's `grant_weapon_attack` effect (with its `secondaryTarget`
+  and `onHit`) and Horde Breaker's `extraAttack`. The runtime reads the
+  damage rule from the record instead of from which mastery it is.
+
 - A Reaction attack (an Opportunity Attack, a Readied attack or a
   Retaliation attack) now names the reacting creature as its attacker
   throughout its damage. A Reaction that answers that damage and needs to see
@@ -18,17 +28,20 @@
   attack's damage"). Its fill lists each of them once in `effects`. A weapon
   hit with one offered use asks for this order too; a hit with none, or
   another point with one use, asks for none, and an order there, or one naming
-  another hole of the point, is invalid (ASSUMPTIONS.md A88).
+  another hole of the point, is invalid (ASSUMPTIONS.md A88). Manually
+  migrate saved continuations that contain the former `triggeredUseOrder`
+  hole or fill.
 
   Each use's `triggeredUseDecision` is then asked when its turn in that order
   comes, and a chosen use runs in full, its follow-ups included, before the
   next is asked; previously every decision at the point was asked first and
   the uses ran in a fixed order. Uses ordered before the damage run before it
   is dealt. A Reaction to the damage (for example Hellish Rebuke) is offered
-  right after it is dealt (A90); the uses ordered after the damage come next,
-  then Slow, then Cleave and Horde Breaker, also when the damage paused the
-  attack for a Concentration save or a Reaction to the damage being taken. A
-  use ordered after the damage is skipped when its owner or target is dead.
+  right after it is dealt (A90). The effects ordered after the damage then
+  resolve in order, including any Cleave and Horde Breaker attacks, followed
+  by Slow on the original attack. The order is preserved across pauses for
+  Concentration saves and Reactions to the damage. A use ordered after the
+  damage is skipped when its owner or target is dead.
   Brutal Strike's extra die stays in the damage roll.
 
   When a use ordered before Punch and Grab or Push moved or pushed the
@@ -52,9 +65,9 @@
   use. Spell attack rolls (single, sequence parts, chained steps, released
   and object-target spells) and Cleave's attack now have an Outcome Point at
   their hit, where Remarkable Athlete is offered and where a triggered use
-  fill naming another point is invalid. On a weapon attack it comes first in
-  the hit's order. The fixed Remarkable Athlete decision and movement hole
-  ids, and their attack and spell fill slots, go: Remarkable Athlete's
+  fill naming another point is invalid. On a weapon attack it takes its
+  chosen place in the hit's order. The fixed Remarkable Athlete decision and
+  movement hole ids, and their attack and spell fill slots, go: Remarkable Athlete's
   decision is no longer a `unitFeatureDecision`. Saved battles and
   continuations that hold a Remarkable Athlete decision or movement must be
   migrated by hand.
