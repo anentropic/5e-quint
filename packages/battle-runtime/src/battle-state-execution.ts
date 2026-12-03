@@ -893,6 +893,8 @@ export type BattleAttackDamageInterruptionContinuation =
        */
       readonly attack: BoundSupportedAttackActionOption;
       readonly fills: readonly BattleFill[];
+      /** The hit's work for once the damage is dealt. */
+      readonly hitAfterDamage: BattleAttackHitAfterDamage;
     });
 export type BattleAttackDamageInterruptionFrame = {
   readonly kind: "attackDamage";
@@ -1007,6 +1009,28 @@ export type BattleSucceededAbilityCheck = {
   readonly dc: DifficultyClass;
 };
 
+/**
+ * What a weapon attack's hit leaves for once its damage is dealt, when the
+ * attack waits before that work (ASSUMPTIONS.md A88, A90): the uses its hit's
+ * order put after the damage, then its damage-dealt point (Slow). The uses are
+ * rebuilt from the attack's fills on the battle as it then stands; these are
+ * the facts of the hit they read that the battle no longer shows.
+ */
+export type BattleAttackHitAfterDamage = {
+  readonly criticalHit: boolean;
+  /** Whether the attacker chose Brutal Strike for the attack's roll. */
+  readonly brutalStrikeChosen: boolean;
+  /** The table's facts where the creatures stood at the hit. */
+  readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
+  /** The creatures the uses ordered before the damage moved or pushed. */
+  readonly relocatedCreatureIds: readonly CombatantId[];
+};
+
+/** The hit's work for after its damage, once the damage it dealt is known. */
+export type BattleAttackHitUsesAfterDamage = BattleAttackHitAfterDamage & {
+  readonly damageAmount: DamageAmount;
+};
+
 export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
   (
     | {
@@ -1068,6 +1092,7 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly firstTargetId: CombatantId;
         readonly attack: BoundSupportedAttackActionOption;
         readonly fills: readonly BattleFill[];
+        readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
         readonly deferredMarkedSecondary?: BattleDeferredMarkedSecondaryDamage;
         readonly events: readonly BattleAfterDamageEvent[];
         readonly objectDamages: readonly BattleObjectDamageOutcome[];
@@ -1570,7 +1595,8 @@ export type BattleInterruptFrame =
   | BattleAttackDamageContinuationRepeatSaveFrame
   | BattleAttackDamageContinuationMarkedSecondaryFrame
   | BattleAttackDamageContinuationCunningStrikeFrame
-  | BattleMarkedSecondaryAfterPrimaryFrame;
+  | BattleMarkedSecondaryAfterPrimaryFrame
+  | BattlePrimaryAttackFollowUpFrame;
 export type BattleInterruptCheckpointFrame = Extract<
   BattleInterruptFrame,
   { readonly kind: "interruptCheckpoint" }
@@ -1697,6 +1723,26 @@ export type BattleAfterDamageSequence = Extract<
       | "afterDamageSequenceWithPrimaryAttackFollowUp";
   }
 >;
+/**
+ * The primary attack's work after its damage (the hit's uses for after the
+ * damage, Slow, Cleave and Horde Breaker) while it asks a question, once a
+ * Reaction to that damage has had its turn. The work resumes from the battle
+ * as it stood when it began, with the answers accepted so far, so answering
+ * never replays the spent attack.
+ */
+export type BattlePrimaryAttackFollowUpFrame = {
+  readonly kind: "primaryAttackFollowUp";
+  readonly continuation: BattlePrimaryAttackFollowUp;
+  readonly handledInterruptTrigger?: BattleInterruptTrigger;
+};
+/** The primary attack's work after its damage, once its damage is dealt. */
+export type BattlePrimaryAttackFollowUp = {
+  readonly subject: BattleAttackHostSubject;
+  readonly firstTargetId: CombatantId;
+  readonly attack: BoundSupportedAttackActionOption;
+  readonly fills: readonly BattleFill[];
+  readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
+};
 export type BattleMarkedSecondaryAfterPrimaryFrame = {
   readonly kind: "markedSecondaryAfterPrimary";
   readonly continuation: BattleAfterDamageSequence & {
@@ -7845,30 +7891,45 @@ export type BattleTriggeredUseDecisionHole = {
   readonly point: BattleAttackOutcomePoint;
   readonly choices: TriggeredUseDecisionChoices;
 };
-/** One use offered at a point, as the point's order hole lists it. */
-export type BattleTriggeredUseOrderOption = {
-  readonly useRef: BattleProcedureExecutionRef;
-  /** The creature whose use it is. */
-  readonly actorId: CombatantId;
-  readonly label: string;
-};
 /**
- * Two or more uses offered at one point of an attack happen at the same time,
- * so the creature whose turn it is orders them (Simultaneous Effects), even
- * when the attack is made on that creature's turn by someone else.
+ * One thing that happens at a point, as the point's order hole lists it: a
+ * use its trigger offered there, or, at a weapon attack's hit, the attack's
+ * own damage (ASSUMPTIONS.md A88).
  */
-export type BattleTriggeredUseOrderHole = {
+export type BattleSimultaneousEffectOrderOption =
+  | {
+      readonly kind: "triggeredUse";
+      readonly useRef: BattleProcedureExecutionRef;
+      /** The creature whose use it is. */
+      readonly actorId: CombatantId;
+      readonly label: string;
+    }
+  | { readonly kind: "attackDamage"; readonly label: string };
+/** One thing that happens at a point, as an order fill names it. */
+export type BattleSimultaneousEffectRef =
+  | {
+      readonly kind: "triggeredUse";
+      readonly useRef: BattleProcedureExecutionRef;
+    }
+  | { readonly kind: "attackDamage" };
+/**
+ * Two or more things that happen at one point of an attack (the uses offered
+ * there, and at a weapon attack's hit its damage) happen at the same time, so
+ * the creature whose turn it is orders them (Simultaneous Effects), even when
+ * the attack is made on that creature's turn by someone else.
+ */
+export type BattleSimultaneousEffectOrderHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
-  readonly kind: "triggeredUseOrder";
+  readonly kind: "simultaneousEffectOrder";
   readonly label: string;
   /** The creature whose turn it is, who orders. */
   readonly actorId: CombatantId;
   readonly point: BattleAttackOutcomePoint;
-  readonly uses: readonly [
-    BattleTriggeredUseOrderOption,
-    BattleTriggeredUseOrderOption,
-    ...BattleTriggeredUseOrderOption[],
+  readonly effects: readonly [
+    BattleSimultaneousEffectOrderOption,
+    BattleSimultaneousEffectOrderOption,
+    ...BattleSimultaneousEffectOrderOption[],
   ];
 };
 export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
@@ -8273,7 +8334,7 @@ export type BattleHole =
   | BattleTemporaryHitPointChoiceHole
   | BattleTurnStartHeroicInspirationChoiceHole
   | BattleTriggeredUseDecisionHole
-  | BattleTriggeredUseOrderHole
+  | BattleSimultaneousEffectOrderHole
   | BattlePersistentAreaSourceTurnTranslationHole
   | BattleMovementHole
   | BattleControlledVerticalSuspensionAltitudeChangeHole
@@ -8474,15 +8535,15 @@ export type BattleTriggeredUseDecisionFill = {
   readonly holeId: BattleHoleId;
   readonly value: TriggeredUseChoice;
 };
-/** The order the turn's creature gives the uses offered at one point. */
-export type BattleTriggeredUseOrderFill = {
-  readonly kind: "triggeredUseOrder";
+/** The order the turn's creature gives the things that happen at one point. */
+export type BattleSimultaneousEffectOrderFill = {
+  readonly kind: "simultaneousEffectOrder";
   readonly holeId: BattleHoleId;
   readonly value: {
-    readonly useRefs: readonly [
-      BattleProcedureExecutionRef,
-      BattleProcedureExecutionRef,
-      ...BattleProcedureExecutionRef[],
+    readonly effects: readonly [
+      BattleSimultaneousEffectRef,
+      BattleSimultaneousEffectRef,
+      ...BattleSimultaneousEffectRef[],
     ];
   };
 };
@@ -8510,7 +8571,7 @@ export type TriggeredUseFollowUpFill = Extract<
  * point's uses, decisions, and the follow-ups chosen uses ask for.
  */
 export type TriggeredUseFills = {
-  readonly orders: readonly BattleTriggeredUseOrderFill[];
+  readonly orders: readonly BattleSimultaneousEffectOrderFill[];
   readonly decisions: readonly BattleTriggeredUseDecisionFill[];
   readonly followUps: readonly TriggeredUseFollowUpFill[];
 };
@@ -8533,7 +8594,7 @@ export type BattleFill =
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
   | BattleTriggeredUseDecisionFill
-  | BattleTriggeredUseOrderFill
+  | BattleSimultaneousEffectOrderFill
   | {
       readonly kind: "readyDeclaration";
       readonly holeId: BattleHoleId;
