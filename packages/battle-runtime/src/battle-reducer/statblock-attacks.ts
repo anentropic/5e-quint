@@ -74,6 +74,8 @@ import {
 } from "../battle-state-execution.ts";
 import { type AttackDamageDieFloorChoiceFill } from "./attack-damage-die-floor-choice.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
+import { spellAttackRange } from "../procedure-execution/spell-attack-kind.ts";
+import type { SpellAttackKind } from "../active-effect/execution-vocabulary.ts";
 import {
   isCharacterBattleCreatureState,
   ongoingFeatureProfileForSourceKey,
@@ -223,6 +225,28 @@ export function attackOutcomeFactsForAttack(
     ),
     target,
     attackAbility: attackRollAbility(attack),
+    turn: attackTurn(state, attackerId),
+  };
+}
+
+/**
+ * The facts of a spell's attack on a creature (Fire Bolt's) that an Attack
+ * Outcome Trigger's filter reads. It is made with neither a weapon nor an
+ * Unarmed Strike, so it matches no source facet and no weapon category, usage
+ * or properties facet; its roll uses the spellcasting ability, and the spell
+ * granted it.
+ */
+export function spellAttackOutcomeFacts(
+  state: BattleState,
+  attackerId: CombatantId,
+  attackKind: SpellAttackKind,
+): Extract<AttackOutcomeFacts, { readonly attackSource: "spellAttack" }> {
+  return {
+    attackSource: "spellAttack",
+    grantedBy: "spell",
+    attackRange: spellAttackRange(attackKind),
+    target: CREATURE_ATTACK_TARGET,
+    attackAbility: "spellcasting",
     turn: attackTurn(state, attackerId),
   };
 }
