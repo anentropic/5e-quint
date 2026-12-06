@@ -19,6 +19,7 @@ import {
   type BrutalStrikeSelection,
 } from "./brutal-strike-effect.ts";
 import { openHandTechniqueHitUseEntry } from "./open-hand-technique.ts";
+import { ATTACK_DAMAGE_USE_LABEL } from "./attack-damage-use-label.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { punchAndGrabHitUseEntry } from "./punch-and-grab.ts";
 import { remarkableAthleteHitUseEntry } from "./remarkable-athlete-critical-movement.ts";
@@ -60,21 +61,32 @@ export type AttackHitUsesInput = WeaponMasteryUseInput & {
 };
 
 /**
- * The damage riders a weapon attack's hit offers (ASSUMPTIONS.md A88): each
- * one that just happens joins the damage, and each one its owner "can" deal
- * (Sneak Attack) is a use that joins the damage, decided when the damage's
- * turn comes.
+ * What a weapon attack's hit offers to join its damage (ASSUMPTIONS.md A88):
+ * each damage rider that just happens joins it, and each one its owner "can"
+ * deal (Sneak Attack) is a use that joins it, as is each weapon damage dice
+ * roll choice (Savage Attacker's "you can roll the weapon's damage dice
+ * twice"). Those uses are decided when the damage's turn comes.
  */
-type AttackHitDamageRiders = {
+type AttackHitDamageUseOffers = {
   readonly damageRiders: readonly AttackDamageRider[];
+  readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
 };
 
-/** The label of the use a hit offers for an optional damage rider. */
-export const ATTACK_DAMAGE_USE_LABEL = "Add extra damage dice to this hit";
+/** What the damage of a weapon attack's hit gets from its damage uses. */
+type AttackHitDamageUsesTaken = {
+  /**
+   * The damage riders the damage gets: each one that just happens, and each
+   * one its owner took.
+   */
+  readonly damageRiders: readonly AttackDamageRider[];
+  /** The weapon damage dice roll choices their owners took. */
+  readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
+};
 
 /**
- * A damage rider its owner can deal, as a use that joins the attack's damage.
- * Its dice join the damage roll.
+ * A use that joins the attack's damage: an optional damage rider, whose dice
+ * join the damage roll, or a weapon damage dice roll choice, which the damage
+ * roll's fill then makes.
  */
 function offeredAttackDamageUse(
   useRef: BattleProcedureExecutionRef,
@@ -90,7 +102,7 @@ function offeredAttackDamageUse(
 }
 
 /** The damage riders a hit offers that their owners can deal, as uses. */
-function offeredAttackDamageUses(
+function offeredAttackDamageRiderUses(
   damageRiders: readonly AttackDamageRider[],
   targetId: CombatantId,
 ): readonly OfferedTriggeredUse[] {
@@ -101,7 +113,21 @@ function offeredAttackDamageUses(
     );
 }
 
-/** The riders the damage gets: each that just happens, and each one taken. */
+/** The things a hit offers to join its damage that its attacker can take, as uses. */
+function offeredAttackDamageUses(
+  offers: AttackHitDamageUseOffers,
+  attackerId: CombatantId,
+  targetId: CombatantId,
+): readonly OfferedTriggeredUse[] {
+  return [
+    ...offeredAttackDamageRiderUses(offers.damageRiders, targetId),
+    ...offers.weaponDamageDiceRollChoices.map((procedureRef) =>
+      offeredAttackDamageUse(procedureRef, attackerId, targetId),
+    ),
+  ];
+}
+
+/** The damage riders the damage gets: each that just happens, and each one taken. */
 function damageRidersTaken(
   damageRiders: readonly AttackDamageRider[],
   chosenDamageUses: readonly BattleProcedureExecutionRef[],
@@ -109,6 +135,19 @@ function damageRidersTaken(
   return damageRiders.filter(
     (rider) => !rider.optional || chosenDamageUses.includes(rider.procedureRef),
   );
+}
+
+/** What the damage gets: each rider that just happens, and each use taken. */
+function attackDamageUsesTaken(
+  offers: AttackHitDamageUseOffers,
+  chosenDamageUses: readonly BattleProcedureExecutionRef[],
+): AttackHitDamageUsesTaken {
+  return {
+    damageRiders: damageRidersTaken(offers.damageRiders, chosenDamageUses),
+    weaponDamageDiceRollChoices: offers.weaponDamageDiceRollChoices.filter(
+      (procedureRef) => chosenDamageUses.includes(procedureRef),
+    ),
+  };
 }
 
 /**
@@ -124,16 +163,12 @@ function damageRidersTaken(
  * follow-up for this point is invalid.
  */
 export function resolveAttackHitUses(
-  input: AttackHitUsesInput & AttackHitDamageRiders,
+  input: AttackHitUsesInput & AttackHitDamageUseOffers,
 ):
-  | (Extract<TriggeredUseBodyResult, { readonly tag: "ok" }> & {
-      readonly afterDamage: TriggeredUsesAfterAttackDamage;
-      /**
-       * The damage riders the damage gets: each one that just happens, and
-       * each one its owner took.
-       */
-      readonly damageRiders: readonly AttackDamageRider[];
-    })
+  | (Extract<TriggeredUseBodyResult, { readonly tag: "ok" }> &
+      AttackHitDamageUsesTaken & {
+        readonly afterDamage: TriggeredUsesAfterAttackDamage;
+      })
   | Exclude<TriggeredUseBodyResult, { readonly tag: "ok" }> {
   const point = attackHitPoint(input.attackRollHoleId);
   if (!input.hit) {
@@ -147,6 +182,7 @@ export function resolveAttackHitUses(
       ? {
           ...missed,
           damageRiders: [],
+          weaponDamageDiceRollChoices: [],
           afterDamage: {
             point,
             entries: [],
@@ -162,16 +198,25 @@ export function resolveAttackHitUses(
     point,
     entries: attackHitUseEntries(input, point),
     damageUses: offeredAttackDamageUses(
-      input.damageRiders,
+      input,
+      input.attacker.combatantId,
       input.target.combatantId,
     ),
   });
   if (result.tag !== "ok") return result;
   const { chosenDamageUses, ...uses } = result;
-  const damageRiders = damageRidersTaken(input.damageRiders, chosenDamageUses);
+  const taken = attackDamageUsesTaken(input, chosenDamageUses);
+  /* v8 ignore start -- @preserve -- Two weapon damage dice roll choices taken at one hit: no admitted content binds two, and the damage roll fill carries only one, so the second use is refused where it is decided. */
+  if (taken.weaponDamageDiceRollChoices.length > 1) {
+    return {
+      tag: "invalid",
+      message: "A hit can take only one weapon damage dice roll choice.",
+    };
+  }
+  /* v8 ignore stop -- @preserve */
   const sapped = weaponMasterySapOnHit({ ...input, state: uses.state });
   return sapped.tag === "ok"
-    ? { ...uses, damageRiders, state: sapped.state }
+    ? { ...uses, ...taken, state: sapped.state }
     : sapped;
 }
 
@@ -360,7 +405,9 @@ export function resolveAnyAttackHitUses(
  */
 export function resolveFollowUpAttackHitUsesForSubject(
   input: SubjectAttackHitUseInput &
-    AttackHitDamageRiders & { readonly targetId: CombatantId },
+    Pick<AttackHitDamageUseOffers, "damageRiders"> & {
+      readonly targetId: CombatantId;
+    },
 ):
   | {
       readonly tag: "ok";
@@ -378,7 +425,7 @@ export function resolveFollowUpAttackHitUsesForSubject(
     point,
     entries: input.hit ? anyAttackHitUseEntries(input, point) : [],
     damageUses: input.hit
-      ? offeredAttackDamageUses(input.damageRiders, input.targetId)
+      ? offeredAttackDamageRiderUses(input.damageRiders, input.targetId)
       : [],
   });
   if (uses.tag !== "ok") return subjectAttackHitUseQuestion(input, uses);

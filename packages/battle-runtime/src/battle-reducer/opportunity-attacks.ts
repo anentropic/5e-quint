@@ -11,6 +11,7 @@ import { thrownWeaponLandingIssue } from "./thrown-weapon-attack.ts";
 // Opportunity attack resolution owns the movement-triggered Reaction procedure.
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_GRAZE
+// KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK_OUTCOME.TRIGGERED_USE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-ray-of-enfeeblement-damage-penalty
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
@@ -91,7 +92,7 @@ import {
 } from "./interrupt-execution.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import { attackTargetHole, revealHidden } from "./hole-helpers.ts";
-import type { CombatantId } from "../identity.ts";
+import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import {
   cunningStrikeDamageContinuation,
@@ -1102,10 +1103,14 @@ type ReactionAttackDamagePathInput = {
  */
 type ReactionAttackAfterHitInput = Omit<
   ReactionAttackDamagePathInput,
-  "eligibleDamageRiders" | "hiddenBeforeAttack"
+  | "eligibleDamageRiders"
+  | "eligibleDamageDiceChoiceUnitIds"
+  | "hiddenBeforeAttack"
 > & {
   readonly afterDamage: TriggeredUsesAfterAttackDamage;
   readonly hitDamageRiders: readonly AttackDamageRider[];
+  /** The weapon damage dice roll choices taken at the hit. */
+  readonly hitWeaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
   readonly cunningStrikeDamageOptions: ReturnType<
     typeof eligibleCunningStrikeContexts
   >;
@@ -1199,6 +1204,7 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
     // A Reaction attack has no Cleave or Horde Breaker after it.
     followUpAttacks: [],
     damageRiders: input.eligibleDamageRiders,
+    weaponDamageDiceRollChoices: input.eligibleDamageDiceChoiceUnitIds,
   });
   if (hitUses.tag === "invalid") {
     return {
@@ -1241,6 +1247,7 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
       target,
       afterDamage: hitUses.afterDamage,
       hitDamageRiders: hitUses.damageRiders,
+      hitWeaponDamageDiceRollChoices: hitUses.weaponDamageDiceRollChoices,
       cunningStrikeDamageOptions: eligibleCunningStrikeContexts({
         state: input.attackRolledState,
         attackerId: input.context.input.subject.reactorId,
@@ -1423,7 +1430,7 @@ function resolveReactionAttackMissingDamage(
         attackRolledState.combatants.get(context.input.subject.reactorId),
         input.attack,
       ),
-      input.eligibleDamageDiceChoiceUnitIds,
+      input.hitWeaponDamageDiceRollChoices,
       input.eligibleDamageDieFloorChoiceUnitIds,
       cunningStrikeDamageRollOptions(input.cunningStrikeDamageOptions),
     ),
@@ -1454,7 +1461,7 @@ function resolveReactionAttackRolledDamage(
       attackRolledState.combatants.get(context.input.subject.reactorId),
       input.attack,
     ),
-    input.eligibleDamageDiceChoiceUnitIds,
+    input.hitWeaponDamageDiceRollChoices,
     input.eligibleDamageDieFloorChoiceUnitIds,
     input.cunningStrikeDamageOptions,
   );

@@ -1,4 +1,5 @@
-// KERNEL-COVERAGE: parity-witness BATTLE.ATTACK.OUTCOME_TRIGGER
+// KERNEL-COVERAGE: parity-witness BATTLE.ATTACK.OUTCOME_TRIGGER BATTLE.ATTACK_OUTCOME.TRIGGERED_USE
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.weapon-damage-dice-roll-choice
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection QMBT31 feat_savage_attacker
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection QMBT21 mycelium_step
@@ -165,6 +166,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(session, roll),
         ],
       }),
       "rolledDice",
@@ -193,6 +195,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(session, roll),
           damageRollFillWithGroups(damage, [[2]], {
             procedureRef,
             selection: "first",
@@ -215,6 +218,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(session, roll),
           damageRollFillWithGroups(damage, [[8]], {
             procedureRef,
             selection: "second",
@@ -246,6 +250,115 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
     });
   });
 
+  test("savage attacker is a use the hit offers, decided before the damage roll", () => {
+    const session = savageAttackerBattle({
+      attack: zeroAbilityWeaponAttack("weapon_longsword"),
+    });
+    const state = session.state;
+    const subject = weaponAttackSubject(session, "Longsword");
+    const procedureRef = requireCharacterUnitProcedureRefForTest(
+      session,
+      spellCasterId,
+      savageAttackerUnitId,
+    );
+    const target = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: [] }),
+      "targetChoice",
+    );
+    const roll = requireResultHole(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [attackTargetFill(target, spellCasterId, spellTargetId)],
+      }),
+      "attackRoll",
+    );
+    const hitFills = [
+      attackTargetFill(target, spellCasterId, spellTargetId),
+      attackRollFill(roll, { total: 15, naturalD20: 10 }),
+    ];
+    expect(
+      requireResultHole(
+        resolveBattleSubject({ state, subject, fills: hitFills }),
+        "triggeredUseDecision",
+      ),
+    ).toMatchObject({
+      useRef: procedureRef,
+      actorId: spellCasterId,
+      point: { attackRollHoleId: roll.holeId, outcome: "attackHit" },
+      choices: ["use", "decline"],
+    });
+    const choice = {
+      procedureRef,
+      selection: "second",
+      candidates: [
+        { results: [DieRollResult(2)] },
+        { results: [DieRollResult(8)] },
+      ],
+    } as const;
+
+    // Declined, the damage roll offers no choice and refuses one.
+    const declinedFills = [
+      ...hitFills,
+      attackDamageUseDecisionFill(roll.holeId, procedureRef, "decline"),
+    ];
+    const declinedDamage = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: declinedFills }),
+      "rolledDice",
+    );
+    expect(declinedDamage).not.toHaveProperty(
+      "weaponDamageDiceRollChoiceProcedureRefs",
+    );
+    expect(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          ...declinedFills,
+          damageRollFillWithGroups(declinedDamage, [[8]], choice),
+        ],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message:
+        "A weapon damage dice roll choice needs its use taken at the hit.",
+    });
+    const declined = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          ...declinedFills,
+          damageRollFillWithGroups(declinedDamage, [[8]]),
+        ],
+      }),
+    );
+    expect(
+      declined.state.currentTurnResources
+        .weaponDamageDiceRollChoicesUsedThisTurn,
+    ).toEqual([]);
+
+    // Taken, the damage roll needs the two rolls and the roll chosen.
+    const takenFills = [...hitFills, takeSavageAttacker(session, roll)];
+    const takenDamage = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: takenFills }),
+      "rolledDice",
+    );
+    expect(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [...takenFills, damageRollFillWithGroups(takenDamage, [[8]])],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message:
+        "A weapon damage dice roll choice taken at the hit needs its two rolls and the roll chosen.",
+    });
+  });
+
   test("rejects a weapon dice roll choice from a procedure the damage hole did not offer", () => {
     const session = savageAttackerBattle({
       attack: zeroAbilityWeaponAttack("weapon_longsword"),
@@ -271,6 +384,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(session, roll),
         ],
       }),
       "rolledDice",
@@ -283,6 +397,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(session, roll),
           damageRollFillWithGroups(damage, [[8]], {
             procedureRef: battleProcedureExecutionRefForTest(
               "foreign-savage-attacker-procedure",
@@ -299,7 +414,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
       tag: "invalid",
       reason: "invalidFill",
       message:
-        "Weapon damage dice roll choice is not eligible for this attack.",
+        "A weapon damage dice roll choice needs its use taken at the hit.",
     });
   });
 
@@ -328,6 +443,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 20, naturalD20: 20 }),
+          takeSavageAttacker(session, roll),
         ],
       }),
       "rolledDice",
@@ -350,6 +466,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
       fills: [
         attackTargetFill(target, spellCasterId, spellTargetId),
         attackRollFill(roll, { total: 20, naturalD20: 20 }),
+        takeSavageAttacker(session, roll),
         damageRollFillWithGroups(damage, [[2, 3]], {
           procedureRef: requireCharacterUnitProcedureRefForTest(
             session,
@@ -428,6 +545,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
           rogueSneakAttackUnitId,
         ),
       ),
+      takeSavageAttacker(session, roll),
     ];
     const damage = requireResultHole(
       resolveBattleSubject({ state, subject, fills: hitFills }),
@@ -555,6 +673,7 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
         fills: [
           attackTargetFill(target, spellCasterId, spellTargetId),
           attackRollFill(roll, { total: 15, naturalD20: 10 }),
+          takeSavageAttacker(weaponSession, roll),
         ],
       }),
       "rolledDice",
@@ -742,4 +861,19 @@ function withSavageAttackerTrigger(
       },
     }),
   };
+}
+
+/** The fill that takes Savage Attacker at the hit of the attack roll `roll`. */
+function takeSavageAttacker(
+  session: Parameters<typeof requireCharacterUnitProcedureRefForTest>[0],
+  roll: Parameters<typeof attackRollFill>[0],
+): ReturnType<typeof attackDamageUseDecisionFill> {
+  return attackDamageUseDecisionFill(
+    roll.holeId,
+    requireCharacterUnitProcedureRefForTest(
+      session,
+      spellCasterId,
+      savageAttackerUnitId,
+    ),
+  );
 }
