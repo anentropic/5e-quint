@@ -94,6 +94,10 @@ import {
   resolveAttackDamageAbilityModifierChoice,
   type ResolvedAttackDamageAbilityModifierChoice,
 } from "./attack-damage-ability-modifier-choice.ts";
+import {
+  attackDamageDieFloorChoiceDiceIssue,
+  type AttackDamageGroupOperation,
+} from "./attack-damage-die-floor-choice.ts";
 
 import { extendSavingThrowOngoingFeatures } from "./attack-roll.ts";
 
@@ -2204,6 +2208,14 @@ export function validateAttackDamageFill(
   const attackDamageDieFloorChoiceIssue = validateAttackDamageDieFloorChoice(
     fill,
     eligibleAttackDamageDieFloorChoiceProcedureRefs,
+    attackDamageComponents(
+      attack,
+      critical,
+      attackRoll,
+      attackDamageRiders,
+      spellWeaponDamageRiders,
+      spellMarkedDamageRiders,
+    ),
   );
   if (attackDamageDieFloorChoiceIssue !== null) {
     return Result.fail(attackDamageDieFloorChoiceIssue);
@@ -2318,6 +2330,7 @@ export function validateAttackDamageAbilityModifierChoice(
 export function validateAttackDamageDieFloorChoice(
   fill: BattleRolledDiceFill,
   eligibleProcedureRefs: readonly BattleProcedureExecutionRef[],
+  components: readonly AttackDamageGroupOperation[],
 ): string | null {
   const selectedChoice = selectedAttackDamageDieFloorChoice(
     eligibleProcedureRefs,
@@ -2335,7 +2348,13 @@ export function validateAttackDamageDieFloorChoice(
   ) {
     return "Attack damage die floor choice is required for this attack.";
   }
-  return null;
+  return selectedChoice === null
+    ? null
+    : attackDamageDieFloorChoiceDiceIssue(
+        selectedChoice,
+        fill.value,
+        components,
+      );
 }
 
 export function validateRolledDiceForWeaponAttack(
