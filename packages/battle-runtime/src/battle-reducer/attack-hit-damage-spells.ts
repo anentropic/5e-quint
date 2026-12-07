@@ -8,8 +8,6 @@
 // casting (Counterspell's) opens there, and the hit's order goes on once it
 // closes, with the spell's damage joining the attack's unless it was
 // countered.
-import { attackOutcomeTriggerFires } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
-import type { AttackOutcomeFacts } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import { Match } from "effect";
 import type {
   AttackSpellDamageAddition,
@@ -21,26 +19,17 @@ import type {
   BattleSpellCastReactionFact,
   BattleState,
 } from "../battle-state-execution.ts";
-import {
-  characterSpellProcedure,
-  type BattleSpellProcedureExecution,
-} from "../character-execution-queries.ts";
+import type { BattleSpellProcedureExecution } from "../character-execution-queries.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
-import { attackHitBonusActionSpellCaster } from "./attack-hit-bonus-action-spell-caster.ts";
-import { isCharacterBattleCreatureState } from "./creature-state-execution.ts";
 import {
-  maybeOpenPostCastReadySpellCastWindow,
-  maybeOpenSpellCastInterruptWindowWithTriggeredSpellChoices,
-} from "./interrupt-execution.ts";
+  attackHitBonusActionSpellInvocation,
+  attackHitBonusActionSpellUses,
+  attackHitSpellCastReactionFactsAsked,
+  openAttackHitPostCastWindow,
+  openAttackHitSpellCastWindow,
+  type AttackHitSpellCasting,
+} from "./attack-hit-bonus-action-spell-caster.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
-import {
-  attackHitSpellCastReactionFactsHole,
-  spellCastInterruptFrame,
-} from "./spell-cast-interrupt-frame.ts";
-import {
-  spellCastCanTriggerSpellCastInterruption,
-  spellCastInterruptionReactionCapableReactors,
-} from "./spell-cast-interruption-reaction-discovery.ts";
 import {
   isAttackHitDamageSpellInvocation,
   type AttackHitDamageSpellProcedure,
@@ -53,11 +42,6 @@ import {
   resolveAfterHitDamageAndIllumination,
   resolveAfterHitTimedDamageAndSave,
 } from "./spell-procedure-profiles/attack-hit-damage-spell-casts.ts";
-import {
-  spellActTurnResourceAvailable,
-  spellHasAvailableSpend,
-} from "./spell-turn-resources.ts";
-import { executableSpellProceduresForActor } from "./executable-spell-procedures.ts";
 
 /** A spell cast as a weapon attack hits whose damage joins the attack's. */
 export type AttackHitDamageSpellInvocation = Extract<
@@ -67,41 +51,12 @@ export type AttackHitDamageSpellInvocation = Extract<
 
 /**
  * The spells whose damage joins the attack's that the attacker can cast as
- * this weapon attack hits: its own attack on its turn, made with something
- * other than a Bonus Action (whose Bonus Action is already taken), while it
- * can take actions, has its Bonus Action and the spell's resource, and is
- * outside magic suppression, with the spell's trigger firing for this attack.
+ * this weapon attack hits ({@link attackHitBonusActionSpellUses}).
  */
-export function attackHitDamageSpellUses(input: {
-  readonly state: BattleState;
-  readonly subject: BattleAttackHostSubject;
-  readonly attackerId: CombatantId;
-  readonly attackOutcomeFacts: AttackOutcomeFacts;
-}): readonly BattleProcedureExecutionRef[] {
-  const { state, attackerId } = input;
-  const attacker = attackHitBonusActionSpellCaster({
-    state,
-    attackerId,
-    attackMadeWithBonusAction: input.subject.tag === "bonusAction",
-  });
-  if (attacker === null) return [];
-  return executableSpellProceduresForActor(state, attacker).flatMap(
-    (invocation) =>
-      isAttackHitDamageSpellInvocation(invocation) &&
-      attackOutcomeTriggerFires(
-        invocation.trigger,
-        "attackHit",
-        input.attackOutcomeFacts,
-      ) &&
-      spellHasAvailableSpend(attacker, invocation) &&
-      spellActTurnResourceAvailable(
-        state.currentTurnResources,
-        attackerId,
-        invocation,
-      )
-        ? [invocation.sourceProcedureRef]
-        : [],
-  );
+export function attackHitDamageSpellUses(
+  input: Parameters<typeof attackHitBonusActionSpellUses>[0],
+): readonly BattleProcedureExecutionRef[] {
+  return attackHitBonusActionSpellUses(input, isAttackHitDamageSpellInvocation);
 }
 
 /** The spell a use at the hit that joins its damage casts, if `useRef` is one. */
@@ -110,17 +65,12 @@ export function attackHitDamageSpellInvocation(
   casterId: CombatantId,
   useRef: BattleProcedureExecutionRef,
 ): AttackHitDamageSpellInvocation | null {
-  const caster = state.combatants.get(casterId);
-  if (!isCharacterBattleCreatureState(caster)) return null;
-  const invocation = characterSpellProcedure(
-    caster.origin.execution,
+  return attackHitBonusActionSpellInvocation(
+    state,
+    casterId,
     useRef,
-    caster,
+    isAttackHitDamageSpellInvocation,
   );
-  return invocation !== undefined &&
-    isAttackHitDamageSpellInvocation(invocation)
-    ? invocation
-    : null;
 }
 
 /** The damage a spell cast at the hit adds to the attack's. */
@@ -253,15 +203,12 @@ function castAttackHitDamageSpellAtHit(
 ): AttackHitDamageSpellCast {
   const cast = castAttackHitDamageSpell(input);
   if (cast.tag !== "resolved") return { tag: "result", result: cast };
-  const afterCastWindow = maybeOpenPostCastReadySpellCastWindow({
-    state: input.stateForWindow(cast.state),
-    subject: input.subject,
-    casterId: input.casterId,
-    sourceProcedureRef: input.invocation.sourceProcedureRef,
-    spellProcedure: input.invocation.procedure,
-    targetIds: [input.target.combatantId],
-    continuation: input.continuationAt("cast"),
-  });
+  const afterCastWindow = openAttackHitPostCastWindow(
+    input.stateForWindow(cast.state),
+    input.subject,
+    attackHitDamageSpellCasting(input),
+    input.continuationAt("cast"),
+  );
   return afterCastWindow === null
     ? {
         tag: "cast",
@@ -282,33 +229,25 @@ function castAttackHitDamageSpellAtHit(
 function attackHitDamageSpellCastWindow(
   input: Parameters<typeof attackHitDamageSpellCastAt>[0],
 ): BattleResolutionResult | null {
-  const castingCanBeInterrupted = spellCastCanTriggerSpellCastInterruption({
-    casterId: input.casterId,
-    invocation: input.invocation,
-    reactors: spellCastInterruptionReactionCapableReactors(input.state),
-  });
-  if (castingCanBeInterrupted && input.reactionFacts === undefined) {
-    return needsHolesResult(input.state, input.subject, [
-      attackHitSpellCastReactionFactsHole({
-        casterId: input.casterId,
-        invocation: input.invocation,
-      }),
-    ]);
+  const casting = attackHitDamageSpellCasting(input);
+  const factsHole = attackHitSpellCastReactionFactsAsked(input.state, casting);
+  if (factsHole !== null) {
+    return needsHolesResult(input.state, input.subject, [factsHole]);
   }
-  return maybeOpenSpellCastInterruptWindowWithTriggeredSpellChoices(
+  return openAttackHitSpellCastWindow(
     input.stateForWindow(input.state),
-    {
-      ...spellCastInterruptFrame({
-        casterId: input.casterId,
-        invocation: input.invocation,
-        targetIds: [input.target.combatantId],
-        reactionSpellTargetFacts: input.reactionFacts ?? [],
-        castingResource: { kind: "bonusAction" },
-        continuation: input.continuationAt("castWindowClosed"),
-      }),
-    },
-    // Each casting's window is its own, even on the replay after an earlier
-    // step's window.
-    undefined,
+    casting,
+    input.continuationAt("castWindowClosed"),
   );
+}
+
+function attackHitDamageSpellCasting(
+  input: Parameters<typeof attackHitDamageSpellCastAt>[0],
+): AttackHitSpellCasting {
+  return {
+    casterId: input.casterId,
+    targetId: input.target.combatantId,
+    invocation: input.invocation,
+    reactionFacts: input.reactionFacts,
+  };
 }

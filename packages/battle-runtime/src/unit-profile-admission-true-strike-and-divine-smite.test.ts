@@ -10,6 +10,7 @@ import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-suppo
 import {
   battleFrontierInterruptDecisionForState,
   requireCharacterSpellProcedureRefForTest,
+  withAttackHitEffectSpellUse,
 } from "./battle-runtime.test-support.ts";
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
 import { Result } from "effect";
@@ -22,10 +23,12 @@ import {
 import {
   ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
   SPELL_CAST_REACTION_FACTS_HOLE_ID,
+  type BattleSubject,
 } from "./index.ts";
 import { characterAttackSubjectForTest } from "./battle-runtime.test-support.ts";
 import {
   divineSmiteUnitId,
+  ensnaringStrikeUnitId,
   searingSmiteUnitId,
   shiningSmiteUnitId,
   monkMartialArtsUnitId,
@@ -61,7 +64,11 @@ import {
   testVexShortswordAttack,
   vexShortswordMasteries,
 } from "./battle-runtime.test-support.ts";
-import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
+import {
+  counterspellSeesCasterFact,
+  counterspellTargetSpellcasting,
+  spellBattle,
+} from "./unit-profile-admission-spell-battle.test-support.ts";
 import { spellAct } from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
   decodeSpellRecordForTest,
@@ -79,7 +86,6 @@ import {
   discoverBattleActs,
   endTurn,
   Hp,
-  movementFeet,
   proficiencyBonus,
   resolveBattleInterrupt,
   resolveBattleSubject,
@@ -853,45 +859,6 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       }),
     );
   });
-  /** The target's spellcasting: a wizard with Counterspell and its slot. */
-  function counterspellSpellcasting() {
-    return {
-      spellcastingSource: {
-        tag: "classSpellcasting",
-        className: "wizard",
-        abilityModifier: abilityModifier(3),
-      },
-      proficiencyBonus: proficiencyBonus(2),
-      canCastSpells: true,
-      cantrips: [],
-      preparedSpells: [spellRecord("counterspell")],
-      featurePreparedSpells: [],
-      spellAccesses: [],
-      spellbookRitualSpellAccesses: [],
-      invocationSpellAccesses: [],
-      spellSlots: [{ spellLevel: 3, count: 1 }],
-    } satisfies Parameters<typeof spellBattle>[0]["targetSpellcasting"];
-  }
-
-  /** The table's fact that the target sees the caster cast, for Counterspell. */
-  function counterspellSeesCaster(state: ReturnType<typeof spellBattle>) {
-    return {
-      kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
-      reactorId: spellTargetId,
-      casterId: spellCasterId,
-      sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
-        battleRuntimeSessionForTest(state),
-        spellTargetId,
-        spellSlotInvocationRef(
-          "counterspell",
-          3,
-          "spellCastInterruptionReaction",
-        ),
-      ),
-      rangeFeet: movementFeet(60),
-    } as const;
-  }
-
   /**
    * The Paladin's Longsword hit taking Divine Smite, with the target able to
    * cast Counterspell: the result the smite's decision gives, and the fills
@@ -905,7 +872,7 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       preparedSpells: [spellRecord(spellId)],
       spellSlots: [{ spellLevel, count: 1 }],
       attack: zeroAbilityWeaponAttack("weapon_longsword"),
-      targetSpellcasting: counterspellSpellcasting(),
+      targetSpellcasting: counterspellTargetSpellcasting(),
     });
     const hit = smiteBattleHit({ state, weapon: "Longsword" });
     const smiteFills = [...hit.fills, attackDamageSpellUseFill(hit.afterHit)];
@@ -919,7 +886,7 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       {
         kind: "targetSpatialFacts",
         holeId: ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
-        spatialFacts: [counterspellSeesCaster(state)],
+        spatialFacts: [counterspellSeesCasterFact(state)],
       },
     ];
     return { state, hit, asksFacts, windowFills };
@@ -1014,15 +981,18 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
   }
 
   /**
-   * The window a smite's casting opened at `step` of its hit's order, saved
-   * and restored: a saved replay restores, and one naming a spell its attack's
-   * fills did not take, or one its hit never offered, is refused.
+   * The window a spell's casting at the hit opened at `step` of its hit's
+   * order, saved and restored: a saved replay restores, and one naming a
+   * spell its attack's fills did not take, or one its hit never offered (in
+   * `offeredAs`, a smite's damage spell uses by default), or a spell cast on
+   * the creature hit that its order puts after the damage, is refused.
    */
   function expectSavedSmiteWindowRestore(input: {
     readonly session: ReturnType<typeof battleRuntimeSessionForTest>;
-    readonly subject: ReturnType<typeof smiteBattleHit>["subject"];
+    readonly subject: BattleSubject;
     readonly fills: readonly BattleFill[];
     readonly step: "castWindowClosed" | "cast";
+    readonly offeredAs?: "damageSpellUses" | "hitEffectSpellUses";
   }): void {
     const window = settleBattleRuntimeTransaction({
       session: input.session,
@@ -1047,11 +1017,35 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       ),
     ).toBe(true);
 
-    const corruptions = [
-      (progress: BattleAttackHitOrderProgress) =>
+    type Corruption = (
+      progress: BattleAttackHitOrderProgress,
+      fills: readonly BattleFill[],
+    ) => void;
+    const corruptions: Corruption[] = [
+      (progress) =>
         Reflect.set(progress.resumeAfter, "useRef", "not-a-spell-it-took"),
-      (progress: BattleAttackHitOrderProgress) =>
-        Reflect.set(progress.hit, "damageSpellUses", []),
+      (progress) =>
+        Reflect.set(progress.hit, input.offeredAs ?? "damageSpellUses", []),
+      // A spell cast on the creature hit comes before the damage in the
+      // order when its casting's window opens before the damage.
+      ...(input.offeredAs === "hitEffectSpellUses"
+        ? [
+            (
+              _progress: BattleAttackHitOrderProgress,
+              fills: readonly BattleFill[],
+            ) => {
+              for (const fill of fills) {
+                if (fill.kind === "simultaneousEffectOrder") {
+                  Reflect.set(
+                    fill.value,
+                    "effects",
+                    [...fill.value.effects].reverse(),
+                  );
+                }
+              }
+            },
+          ]
+        : []),
     ];
     for (const corrupt of corruptions) {
       const corrupted = structuredClone(saved.success);
@@ -1072,7 +1066,7 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       if (progress === undefined) {
         throw new Error("Expected the saved hit's order progress.");
       }
-      corrupt(progress);
+      corrupt(progress, replay?.kind === "replay" ? replay.fills : []);
       expect(restoreBattleRuntimeContinuation(corrupted)).toEqual(
         Result.fail(
           "Saved hit's order progress does not belong to its attack's fills.",
@@ -1088,6 +1082,34 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       subject: hit.subject,
       fills: windowFills,
       step: "castWindowClosed",
+    });
+  });
+
+  test("restoring a saved window on ensnaring_strike's casting refuses hit order progress for a spell its attack did not offer and take", () => {
+    const state = spellBattle({
+      preparedSpells: [spellRecord(ensnaringStrikeUnitId)],
+      attack: zeroAbilityWeaponAttack("weapon_longsword"),
+      targetSpellcasting: counterspellTargetSpellcasting(),
+    });
+    const hit = smiteBattleHit({ state, weapon: "Longsword" });
+    const ensnaring = withAttackHitEffectSpellUse({
+      state: hit.battle,
+      subject: hit.subject,
+      fills: hit.fills,
+    });
+    expectSavedSmiteWindowRestore({
+      session: battleRuntimeSessionForTest(state),
+      subject: hit.subject,
+      fills: [
+        ...ensnaring.fills,
+        {
+          kind: "targetSpatialFacts",
+          holeId: ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
+          spatialFacts: [counterspellSeesCasterFact(state)],
+        },
+      ],
+      step: "castWindowClosed",
+      offeredAs: "hitEffectSpellUses",
     });
   });
 
@@ -1179,7 +1201,7 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
       casterWeaponProficiencies: [
         { kind: "weapon_category", category: "martial" },
       ],
-      targetSpellcasting: counterspellSpellcasting(),
+      targetSpellcasting: counterspellTargetSpellcasting(),
     });
     const act = spellAct({ session: state, spellId: trueStrikeUnitId });
     const damageType = requireHole(act.initialHoles, "damageTypeChoice");
@@ -1259,7 +1281,7 @@ describe("SRDINV31 deterministic True Strike and Divine Smite admission", () => 
         {
           kind: "targetSpatialFacts",
           holeId: ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
-          spatialFacts: [counterspellSeesCaster(state)],
+          spatialFacts: [counterspellSeesCasterFact(state)],
         },
       ],
     });
