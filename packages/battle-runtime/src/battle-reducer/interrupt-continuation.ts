@@ -64,11 +64,16 @@ import {
   damageLifecycleConcentrationSavingThrowHoles,
   resolveSaveGatedConditionDamageRepeatSave,
 } from "./damage-apply.ts";
-import { resolveCunningStrikeAfterAttackDamage } from "./cunning-strike.ts";
+import {
+  cunningStrikeFailedSave,
+  resolveCunningStrikeAfterAttackDamage,
+} from "./cunning-strike.ts";
 import {
   attackDamageContinuationConcentrationFrame,
   attackDamageContinuationRepeatSaveFrame,
   openAfterDamageSequenceInterruptWindow,
+  maybeOpenSaveFailedAtPrimaryAttackDamageWindow,
+  type SaveFailedAtDamage,
   openPrimaryAttackAfterDamageSequenceInterruptWindow,
   resumeMarkedSecondaryAfterPrimary,
 } from "./interrupt-execution.ts";
@@ -904,6 +909,7 @@ function resolveAttackDamageContinuationCunningStrike(input: {
       state: input.state,
       frame: input.frame,
       attackResolvers: input.attackResolvers,
+      saveFailedAtDamage: null,
     });
   }
   const stateWithoutCurrentFrame =
@@ -983,6 +989,7 @@ function resolveAttackDamageContinuationCunningStrike(input: {
     state: resolved.state,
     frame: input.frame,
     attackResolvers: input.attackResolvers,
+    saveFailedAtDamage: cunningStrikeFailedSave(resolved),
   });
 }
 
@@ -990,6 +997,12 @@ function openAttackDamageAfterDamageSequence(input: {
   readonly state: BattleState;
   readonly frame: BattleAttackDamageContinuationCunningStrikeFrame;
   readonly attackResolvers: BattleAttackResolvers;
+  /**
+   * The save failed at the damage by Cunning Strike's effect, if one was. Its
+   * window opens at a primary attack's damage only, not at a Reaction
+   * attack's (ASSUMPTIONS.md A90).
+   */
+  readonly saveFailedAtDamage: SaveFailedAtDamage | null;
 }): BattleResolutionResult {
   const continuation = input.frame.continuation;
   const common = {
@@ -1006,8 +1019,8 @@ function openAttackDamageAfterDamageSequence(input: {
     handledInterruptTrigger: input.frame.handledInterruptTrigger,
   } as const;
   return Match.value(continuation.continuation).pipe(
-    byAttackDamageContinuationKind("primaryAttackDamage", (primary) =>
-      openPrimaryAttackAfterDamageSequenceInterruptWindow({
+    byAttackDamageContinuationKind("primaryAttackDamage", (primary) => {
+      const sequence = {
         ...common,
         firstTargetId: continuation.target.combatantId,
         attack: primary.attack,
@@ -1022,10 +1035,18 @@ function openAttackDamageAfterDamageSequence(input: {
         hitUsesAfterDamage: {
           ...primary.hitAfterDamage,
           damageAmount: input.frame.afterDamageEvent.damageAmount,
-          resumeAfter: { kind: "attackDamage" },
+          resumeAfter: { kind: "attackDamage" as const },
         },
-      }),
-    ),
+      };
+      return (
+        (input.saveFailedAtDamage === null
+          ? null
+          : maybeOpenSaveFailedAtPrimaryAttackDamageWindow({
+              ...sequence,
+              failedSave: input.saveFailedAtDamage,
+            })) ?? openPrimaryAttackAfterDamageSequenceInterruptWindow(sequence)
+      );
+    }),
     byAttackDamageContinuationKind(
       "damageOnly",
       ({ primaryAttackFollowUp, shovePushesBeforeDamage, hordeBreakerHit }) => {

@@ -2,6 +2,15 @@
 
 ## 0.2.0 — unreleased
 
+- A creature failing the saving throw of a Cunning Strike effect (Poison or
+  Trip) at a weapon attack's hit now opens a `saveFailed` Reaction window, so a spell
+  Readied for a failed save can be released there (ASSUMPTIONS.md A90). The
+  effect "occurs immediately after the attack's damage is dealt", so the
+  window opens right after it, before a Reaction to the damage and the hit's
+  uses after the damage, which come once it closes. Its continuation is the
+  damage's `afterDamageSequenceWithPrimaryAttackFollowUp`. As with the other
+  uses at a hit, a Reaction attack's Cunning Strike opens none.
+
 - Ensnaring Strike (cast with a "Bonus Action, which you take immediately
   after hitting a creature") is now a use at a weapon attack's hit that acts
   on the creature hit, ordered with the hit's other things (ASSUMPTIONS.md
