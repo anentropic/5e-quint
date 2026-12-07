@@ -196,6 +196,7 @@ import {
 import {
   maybeOpenInterruptWindow,
   maybeOpenSaveFailedAtPrimaryAttackDamageWindow,
+  type SaveFailedAtDamage,
   openPrimaryAttackAfterDamageSequenceInterruptWindow,
   primaryAttackAfterDamageWork,
 } from "./interrupt-execution.ts";
@@ -279,7 +280,6 @@ import {
   cunningStrikeOptionAtHit,
   cunningStrikeFailedSave,
   resolveCunningStrikeAfterAttackDamage,
-  type CunningStrikeFailedSave,
 } from "./cunning-strike.ts";
 import { applyStatBlockAttackHitConditionRiders } from "./statblock-attack-hit-condition-riders.ts";
 import type {
@@ -3893,7 +3893,7 @@ function resolvePrimaryAttackAfterDamage(input: {
    * The save failed at the damage, by the effect that occurs immediately
    * after the damage is dealt (Cunning Strike's), if one was.
    */
-  readonly saveFailedAtDamage: CunningStrikeFailedSave | null;
+  readonly saveFailedAtDamage: SaveFailedAtDamage | null;
   /** The pushes of the uses before the damage. */
   readonly shovePushes: readonly BattleShovePushOutcome[];
   readonly usesAfterDamage: Omit<

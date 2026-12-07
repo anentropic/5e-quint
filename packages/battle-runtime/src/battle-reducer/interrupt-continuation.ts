@@ -29,7 +29,6 @@ import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
 import type { CombatantId } from "../identity.ts";
 import type {
   BattleAfterDamageEvent,
-  BattleAttackHostSubject,
   BattleAttackDamageContinuationConcentrationFrame,
   BattleAttackDamageContinuationRepeatSaveFrame,
   BattleAttackDamageContinuationCunningStrikeFrame,
@@ -68,13 +67,13 @@ import {
 import {
   cunningStrikeFailedSave,
   resolveCunningStrikeAfterAttackDamage,
-  type CunningStrikeFailedSave,
 } from "./cunning-strike.ts";
 import {
   attackDamageContinuationConcentrationFrame,
   attackDamageContinuationRepeatSaveFrame,
   openAfterDamageSequenceInterruptWindow,
   maybeOpenSaveFailedAtPrimaryAttackDamageWindow,
+  type SaveFailedAtDamage,
   openPrimaryAttackAfterDamageSequenceInterruptWindow,
   resumeMarkedSecondaryAfterPrimary,
 } from "./interrupt-execution.ts";
@@ -994,27 +993,16 @@ function resolveAttackDamageContinuationCunningStrike(input: {
   });
 }
 
-/**
- * Whether the attack is a Reaction attack (an Opportunity Attack, a readied
- * or a retaliation attack): the attack host's runtime commands are exactly
- * those. A step of such an attack's hit opens no Reaction window of its own
- * (ASSUMPTIONS.md A90).
- */
-function reactionAttackParticipant(
-  participant: BattleAttackHostSubject,
-): boolean {
-  return participant.tag === "runtimeCommand";
-}
-
 function openAttackDamageAfterDamageSequence(input: {
   readonly state: BattleState;
   readonly frame: BattleAttackDamageContinuationCunningStrikeFrame;
   readonly attackResolvers: BattleAttackResolvers;
   /**
    * The save failed at the damage by Cunning Strike's effect, if one was. Its
-   * window opens at a primary attack's damage only (ASSUMPTIONS.md A90).
+   * window opens at a primary attack's damage only, not at a Reaction
+   * attack's (ASSUMPTIONS.md A90).
    */
-  readonly saveFailedAtDamage: CunningStrikeFailedSave | null;
+  readonly saveFailedAtDamage: SaveFailedAtDamage | null;
 }): BattleResolutionResult {
   const continuation = input.frame.continuation;
   const common = {
@@ -1051,8 +1039,7 @@ function openAttackDamageAfterDamageSequence(input: {
         },
       };
       return (
-        (input.saveFailedAtDamage === null ||
-        reactionAttackParticipant(continuation.participant)
+        (input.saveFailedAtDamage === null
           ? null
           : maybeOpenSaveFailedAtPrimaryAttackDamageWindow({
               ...sequence,
