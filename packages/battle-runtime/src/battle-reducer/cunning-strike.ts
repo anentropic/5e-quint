@@ -35,7 +35,8 @@ import type {
   BattleToolPossessionFactsHole,
   BattleUnitFeatureSavingThrowOutcomeHole,
 } from "../battle-state-execution.ts";
-import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
+import type { CombatantId } from "../identity.ts";
+import type { SaveFailedAtDamage } from "./interrupt-execution.ts";
 import type {
   CunningStrikeEquipmentGatedConditionSaveEffect,
   CunningStrikeHideInvisibleEndSuppressionEffect,
@@ -103,22 +104,12 @@ type CunningStrikeAfterDamageFills = {
     | undefined;
 };
 
-/**
- * A Cunning Strike effect's save its target failed: the trigger of a Reaction
- * to a failed save (ASSUMPTIONS.md A90).
- */
-export type CunningStrikeFailedSave = {
-  readonly targetId: CombatantId;
-  /** The Cunning Strike procedure whose effect asked the save. */
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-};
-
 export type CunningStrikeAfterDamageResult =
   | { readonly tag: "ok"; readonly state: BattleState }
   | {
       readonly tag: "saveFailed";
       readonly state: BattleState;
-      readonly failedSave: CunningStrikeFailedSave;
+      readonly failedSave: SaveFailedAtDamage;
     }
   | {
       readonly tag: "needsHoles";
@@ -137,8 +128,20 @@ export function cunningStrikeFailedSave(
     CunningStrikeAfterDamageResult,
     { readonly tag: "ok" | "saveFailed" }
   >,
-): CunningStrikeFailedSave | null {
+): SaveFailedAtDamage | null {
   return result.tag === "saveFailed" ? result.failedSave : null;
+}
+
+/**
+ * The result at a Reaction attack, where a step of the hit opens no Reaction
+ * window of its own (ASSUMPTIONS.md A90): a failed save is simply done.
+ */
+export function cunningStrikeAfterDamageAtReactionAttack(
+  result: CunningStrikeAfterDamageResult,
+): Exclude<CunningStrikeAfterDamageResult, { readonly tag: "saveFailed" }> {
+  return result.tag === "saveFailed"
+    ? { tag: "ok", state: result.state }
+    : result;
 }
 
 export function eligibleCunningStrikeContexts(input: {

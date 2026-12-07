@@ -314,21 +314,30 @@ export function openPrimaryAttackAfterDamageSequenceInterruptWindow(
 }
 
 /**
+ * A save failed by an effect that occurs immediately after an attack's damage
+ * is dealt (Cunning Strike's): the trigger of a Reaction to a failed save.
+ */
+export type SaveFailedAtDamage = {
+  readonly targetId: CombatantId;
+  /** The procedure whose effect asked the save. */
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+};
+
+/**
  * The Reaction window of a save failed at a primary attack's damage: the save
  * of an effect that occurs immediately after the damage is dealt (Cunning
  * Strike's). It opens before a Reaction to the damage (ASSUMPTIONS.md A90),
  * and its continuation is the damage's after-damage sequence, so the Reaction
  * to the damage and the hit's work after the damage come once it closes. Null
- * when no creature can react to the failed save.
+ * when no creature can react to the failed save, or when the attack is a
+ * Reaction attack, whose hit's steps open no window of their own (A90).
  */
 export function maybeOpenSaveFailedAtPrimaryAttackDamageWindow(
   input: PrimaryAttackAfterDamageSequenceInput & {
-    readonly failedSave: {
-      readonly targetId: CombatantId;
-      readonly sourceProcedureRef: BattleProcedureExecutionRef;
-    };
+    readonly failedSave: SaveFailedAtDamage;
   },
 ): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
+  if (reactionAttackSubject(input.subject)) return null;
   const sequence = primaryAttackAfterDamageSequenceWindowInput(input);
   return maybeOpenInterruptWindow(
     input.state,
@@ -342,6 +351,15 @@ export function maybeOpenSaveFailedAtPrimaryAttackDamageWindow(
     // trigger was a failed save too.
     undefined,
   );
+}
+
+/**
+ * Whether the attack is a Reaction attack (an Opportunity Attack, a readied
+ * or a retaliation attack): the attack host's runtime commands are exactly
+ * those.
+ */
+function reactionAttackSubject(subject: BattleAttackHostSubject): boolean {
+  return subject.tag === "runtimeCommand";
 }
 
 function openAfterDamageSequenceInterruptWindowInternal(

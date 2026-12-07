@@ -1514,6 +1514,90 @@ describe("battle runtime: a failed Cunning Strike save opens a saveFailed window
     expect(goblinProne(resolved.state)).toBe(true);
   });
 
+  test("Poison's failed save opens the window once the Poisoner's Kit is shown", () => {
+    const window = cunningStrikeDamageWindow("poison", {
+      withRayReadiedForFailedSave: true,
+    });
+    const kit = requireHole(
+      resolveBattleSubject({
+        state: window.state,
+        subject: window.subject,
+        fills: window.damageAppliedFills,
+      }),
+      "toolPossessionFacts",
+    );
+    const withKit = [
+      ...window.damageAppliedFills,
+      toolPossessionFactsFill(kit, ["poisoners_kit"]),
+    ];
+    const save = requireHole(
+      resolveBattleSubject({
+        state: window.state,
+        subject: window.subject,
+        fills: withKit,
+      }),
+      "savingThrowOutcome",
+    );
+    const failed = resolveBattleSubject({
+      state: window.state,
+      subject: window.subject,
+      fills: [...withKit, goblinSaveFill(save, false)],
+    });
+    expect(failed).toMatchObject({
+      tag: "needsHoles",
+      frontier: { kind: "interruptDecision", trigger: "saveFailed" },
+    });
+    if (failed.tag !== "needsHoles") {
+      throw new Error(`Expected a saveFailed window, got ${failed.tag}.`);
+    }
+    const goblin = failed.state.combatants.get(goblinId);
+    expect(
+      goblin !== undefined &&
+        hasCondition(combatantConditions(goblin), "poisoned"),
+    ).toBe(true);
+  });
+
+  test("Trip's failed save at an Opportunity Attack opens no window after a Reaction to its damage roll either", () => {
+    const window = cunningStrikeOpportunityAttackDamageWindow("trip", {
+      withRayReadiedForFailedSave: true,
+      withDamageCuttingWordsBard: true,
+    });
+    const damageWindow = resolveBattleSubject({
+      state: window.state,
+      subject: window.subject,
+      fills: window.damageAppliedFills,
+    });
+    expect(damageWindow).toMatchObject({
+      tag: "needsHoles",
+      frontier: { kind: "interruptDecision", trigger: "attackDamage" },
+    });
+    if (damageWindow.tag !== "needsHoles") {
+      throw new Error(
+        `Expected the attackDamage window, got ${damageWindow.tag}.`,
+      );
+    }
+    const declined = resolveBattleInterrupt({
+      state: damageWindow.state,
+      fill: interruptDecisionFill(
+        battleFrontierInterruptDecisionForState(damageWindow.state)!
+          .decisionHole,
+        { kind: "decline", responderId: cuttingWordsBardId },
+      ),
+    });
+    const save = requireHole(declined, "savingThrowOutcome");
+    if (declined.tag !== "needsHoles") {
+      throw new Error(`Expected Trip's save, got ${declined.tag}.`);
+    }
+    const resolved = requireResolved(
+      resolveBattleSubject({
+        state: declined.state,
+        subject: window.subject,
+        fills: [...window.damageAppliedFills, goblinSaveFill(save, false)],
+      }),
+    );
+    expect(goblinProne(resolved.state)).toBe(true);
+  });
+
   test("Trip's successful save opens no window", () => {
     const window = cunningStrikeDamageWindow("trip", {
       withRayReadiedForFailedSave: true,
