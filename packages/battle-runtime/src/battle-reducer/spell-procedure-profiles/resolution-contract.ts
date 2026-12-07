@@ -31,6 +31,7 @@ import type {
   CombatantId,
 } from "../../identity.ts";
 import type { ChainedSpellFillSet } from "../spells-resolve-chained.ts";
+import type { AttackHitDamageSpellProcedure } from "../spell-interrupt-procedure-kinds.ts";
 import type { SpellFillSet } from "../spells-resolve-fill-set.ts";
 import type { WeaponAttackOverrideFillInput } from "../weapon-attack-override-fill-input.ts";
 import type {
@@ -53,14 +54,16 @@ type AttackHitBonusActionSpellCommandSubject = Extract<
     readonly command: "castAttackHitBonusActionSpell";
   }
 >;
-type AttackHitDamageReplayFrame =
-  import("../../battle-state-execution.ts").BattleAttackHitReplayCheckpoint;
-type AttackHitDamageResolutionInput =
-  BattleResolutionInputForSubject<AttackHitBonusActionSpellCommandSubject> & {
-    readonly frame: AttackHitDamageReplayFrame;
-    readonly target: BattleCreatureState;
-    readonly handledInterruptTrigger?: BattleInterruptTrigger;
-  };
+/**
+ * A spell whose damage joins a weapon attack's (a smite), cast at the hit
+ * whose order took it once the Reaction window on its casting closed without
+ * countering it.
+ */
+type AttackHitDamageSpellCastResolutionInput = {
+  readonly state: BattleState;
+  readonly casterId: CombatantId;
+  readonly target: BattleCreatureState;
+};
 type AttackHitSaveGatedConditionResolutionInput =
   BattleResolutionInputForSubject<AttackHitBonusActionSpellCommandSubject> & {
     readonly target: BattleCreatureState;
@@ -153,11 +156,8 @@ export type SpellProcedureResolutionInput<P extends BattleSpellProcedureKey> =
           | "triggeredArmorDefense"
           | "fallingCreatureMitigationReaction"
       ? TriggeredReactionSpellResolutionInput
-      : P extends
-            | "afterHitDamage"
-            | "afterHitDamageAndIllumination"
-            | "afterHitTimedDamageAndSave"
-        ? AttackHitDamageResolutionInput
+      : P extends AttackHitDamageSpellProcedure
+        ? AttackHitDamageSpellCastResolutionInput
         : P extends "afterHitSaveGatedCondition"
           ? AttackHitSaveGatedConditionResolutionInput
           : P extends "grantedAlternateActionCost"
@@ -179,11 +179,13 @@ export type SpellProcedureResolutionInput<P extends BattleSpellProcedureKey> =
 export type SpellProcedureResolutionFillSet<P extends BattleSpellProcedureKey> =
   P extends "afterHitSaveGatedCondition"
     ? readonly BattleFill[]
-    : P extends "weaponAttackOverride"
-      ? WeaponAttackOverrideFillInput
-      : P extends "chainedSpellAttackDamage"
-        ? ChainedSpellFillSet
-        : OkSpellFillSet;
+    : P extends AttackHitDamageSpellProcedure
+      ? null
+      : P extends "weaponAttackOverride"
+        ? WeaponAttackOverrideFillInput
+        : P extends "chainedSpellAttackDamage"
+          ? ChainedSpellFillSet
+          : OkSpellFillSet;
 
 type OrdinarySpellProcedureExecutionResolution<
   P extends BattleSpellProcedureKey,
