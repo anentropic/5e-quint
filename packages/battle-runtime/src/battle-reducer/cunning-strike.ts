@@ -35,7 +35,7 @@ import type {
   BattleToolPossessionFactsHole,
   BattleUnitFeatureSavingThrowOutcomeHole,
 } from "../battle-state-execution.ts";
-import type { CombatantId } from "../identity.ts";
+import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import type {
   CunningStrikeEquipmentGatedConditionSaveEffect,
   CunningStrikeHideInvisibleEndSuppressionEffect,
@@ -103,8 +103,23 @@ type CunningStrikeAfterDamageFills = {
     | undefined;
 };
 
+/**
+ * A Cunning Strike effect's save its target failed: the trigger of a Reaction
+ * to a failed save (ASSUMPTIONS.md A90).
+ */
+export type CunningStrikeFailedSave = {
+  readonly targetId: CombatantId;
+  /** The Cunning Strike procedure whose effect asked the save. */
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+};
+
 export type CunningStrikeAfterDamageResult =
   | { readonly tag: "ok"; readonly state: BattleState }
+  | {
+      readonly tag: "saveFailed";
+      readonly state: BattleState;
+      readonly failedSave: CunningStrikeFailedSave;
+    }
   | {
       readonly tag: "needsHoles";
       readonly holes: ReadonlyNonEmptyArray<
@@ -115,6 +130,16 @@ export type CunningStrikeAfterDamageResult =
       >;
     }
   | { readonly tag: "invalid"; readonly message: string };
+
+/** The save an effect's target failed, if the effect asked one and it failed. */
+export function cunningStrikeFailedSave(
+  result: Extract<
+    CunningStrikeAfterDamageResult,
+    { readonly tag: "ok" | "saveFailed" }
+  >,
+): CunningStrikeFailedSave | null {
+  return result.tag === "saveFailed" ? result.failedSave : null;
+}
 
 export function eligibleCunningStrikeContexts(input: {
   readonly state: BattleState;
@@ -630,13 +655,17 @@ function resolveCunningStrikeSavingThrow(
     [context.targetId],
     relationshipFacts,
   );
-  return {
-    tag: "ok",
-    state:
-      savingThrowOutcomesThatStand(fill.value).outcomes[0]?.succeeded === true
-        ? savingThrowState
-        : applyFailure(savingThrowState),
-  };
+  return savingThrowOutcomesThatStand(fill.value).outcomes[0]?.succeeded ===
+    true
+    ? { tag: "ok", state: savingThrowState }
+    : {
+        tag: "saveFailed",
+        state: applyFailure(savingThrowState),
+        failedSave: {
+          targetId: context.targetId,
+          sourceProcedureRef: context.procedureRef,
+        },
+      };
 }
 
 function resolveCunningStrikeSizeGatedConditionSave(

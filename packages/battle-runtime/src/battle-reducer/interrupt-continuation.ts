@@ -29,6 +29,7 @@ import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
 import type { CombatantId } from "../identity.ts";
 import type {
   BattleAfterDamageEvent,
+  BattleAttackHostSubject,
   BattleAttackDamageContinuationConcentrationFrame,
   BattleAttackDamageContinuationRepeatSaveFrame,
   BattleAttackDamageContinuationCunningStrikeFrame,
@@ -64,11 +65,16 @@ import {
   damageLifecycleConcentrationSavingThrowHoles,
   resolveSaveGatedConditionDamageRepeatSave,
 } from "./damage-apply.ts";
-import { resolveCunningStrikeAfterAttackDamage } from "./cunning-strike.ts";
+import {
+  cunningStrikeFailedSave,
+  resolveCunningStrikeAfterAttackDamage,
+  type CunningStrikeFailedSave,
+} from "./cunning-strike.ts";
 import {
   attackDamageContinuationConcentrationFrame,
   attackDamageContinuationRepeatSaveFrame,
   openAfterDamageSequenceInterruptWindow,
+  maybeOpenSaveFailedAtPrimaryAttackDamageWindow,
   openPrimaryAttackAfterDamageSequenceInterruptWindow,
   resumeMarkedSecondaryAfterPrimary,
 } from "./interrupt-execution.ts";
@@ -904,6 +910,7 @@ function resolveAttackDamageContinuationCunningStrike(input: {
       state: input.state,
       frame: input.frame,
       attackResolvers: input.attackResolvers,
+      saveFailedAtDamage: null,
     });
   }
   const stateWithoutCurrentFrame =
@@ -983,13 +990,31 @@ function resolveAttackDamageContinuationCunningStrike(input: {
     state: resolved.state,
     frame: input.frame,
     attackResolvers: input.attackResolvers,
+    saveFailedAtDamage: cunningStrikeFailedSave(resolved),
   });
+}
+
+/**
+ * Whether the attack is a Reaction attack (an Opportunity Attack, a readied
+ * or a retaliation attack): the attack host's runtime commands are exactly
+ * those. A step of such an attack's hit opens no Reaction window of its own
+ * (ASSUMPTIONS.md A90).
+ */
+function reactionAttackParticipant(
+  participant: BattleAttackHostSubject,
+): boolean {
+  return participant.tag === "runtimeCommand";
 }
 
 function openAttackDamageAfterDamageSequence(input: {
   readonly state: BattleState;
   readonly frame: BattleAttackDamageContinuationCunningStrikeFrame;
   readonly attackResolvers: BattleAttackResolvers;
+  /**
+   * The save failed at the damage by Cunning Strike's effect, if one was. Its
+   * window opens at a primary attack's damage only (ASSUMPTIONS.md A90).
+   */
+  readonly saveFailedAtDamage: CunningStrikeFailedSave | null;
 }): BattleResolutionResult {
   const continuation = input.frame.continuation;
   const common = {
@@ -1006,8 +1031,8 @@ function openAttackDamageAfterDamageSequence(input: {
     handledInterruptTrigger: input.frame.handledInterruptTrigger,
   } as const;
   return Match.value(continuation.continuation).pipe(
-    byAttackDamageContinuationKind("primaryAttackDamage", (primary) =>
-      openPrimaryAttackAfterDamageSequenceInterruptWindow({
+    byAttackDamageContinuationKind("primaryAttackDamage", (primary) => {
+      const sequence = {
         ...common,
         firstTargetId: continuation.target.combatantId,
         attack: primary.attack,
@@ -1022,10 +1047,19 @@ function openAttackDamageAfterDamageSequence(input: {
         hitUsesAfterDamage: {
           ...primary.hitAfterDamage,
           damageAmount: input.frame.afterDamageEvent.damageAmount,
-          resumeAfter: { kind: "attackDamage" },
+          resumeAfter: { kind: "attackDamage" as const },
         },
-      }),
-    ),
+      };
+      return (
+        (input.saveFailedAtDamage === null ||
+        reactionAttackParticipant(continuation.participant)
+          ? null
+          : maybeOpenSaveFailedAtPrimaryAttackDamageWindow({
+              ...sequence,
+              failedSave: input.saveFailedAtDamage,
+            })) ?? openPrimaryAttackAfterDamageSequenceInterruptWindow(sequence)
+      );
+    }),
     byAttackDamageContinuationKind(
       "damageOnly",
       ({ primaryAttackFollowUp, shovePushesBeforeDamage, hordeBreakerHit }) => {

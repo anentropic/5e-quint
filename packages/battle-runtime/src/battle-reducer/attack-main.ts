@@ -195,6 +195,7 @@ import {
 } from "./attack-resolvers.ts";
 import {
   maybeOpenInterruptWindow,
+  maybeOpenSaveFailedAtPrimaryAttackDamageWindow,
   openPrimaryAttackAfterDamageSequenceInterruptWindow,
   primaryAttackAfterDamageWork,
 } from "./interrupt-execution.ts";
@@ -276,7 +277,9 @@ import { ongoingFeatureProfileIsRecklessAttackForFrenzy } from "./barbarian-fren
 import {
   cunningStrikeDamageContinuation,
   cunningStrikeOptionAtHit,
+  cunningStrikeFailedSave,
   resolveCunningStrikeAfterAttackDamage,
+  type CunningStrikeFailedSave,
 } from "./cunning-strike.ts";
 import { applyStatBlockAttackHitConditionRiders } from "./statblock-attack-hit-condition-riders.ts";
 import type {
@@ -3129,6 +3132,7 @@ function resolveSelectedAttackBeforeDamage<
         }),
       },
       deferredMarkedSecondary: fixedDamage.deferredMarkedSecondary,
+      saveFailedAtDamage: null,
       shovePushes,
       usesAfterDamage: {
         invalidFillState: input.state,
@@ -3756,6 +3760,7 @@ function resolveSelectedAttackBeforeDamage<
         }),
       },
       deferredMarkedSecondary: rolledDamage.deferredMarkedSecondary,
+      saveFailedAtDamage: cunningStrikeFailedSave(cunningStrike),
       shovePushes,
       usesAfterDamage: {
         invalidFillState: input.state,
@@ -3884,6 +3889,11 @@ function resolvePrimaryAttackAfterDamage(input: {
   readonly deferredMarkedSecondary: Parameters<
     typeof openPrimaryAttackAfterDamageSequenceInterruptWindow
   >[0]["deferredMarkedSecondary"];
+  /**
+   * The save failed at the damage, by the effect that occurs immediately
+   * after the damage is dealt (Cunning Strike's), if one was.
+   */
+  readonly saveFailedAtDamage: CunningStrikeFailedSave | null;
   /** The pushes of the uses before the damage. */
   readonly shovePushes: readonly BattleShovePushOutcome[];
   readonly usesAfterDamage: Omit<
@@ -3913,23 +3923,37 @@ function resolvePrimaryAttackAfterDamage(input: {
     hitEffectSpellUses: input.hitEffectSpellUses,
   });
   const followUpFills = attackFollowUpFillsAfterPrimaryDamage(input.fills);
+  const afterDamageSequence = {
+    state,
+    subject: input.subject,
+    firstTargetId: input.firstTargetId,
+    attack: input.attack,
+    fills: followUpFills,
+    events: [input.event],
+    ...optionalProperty(
+      "deferredMarkedSecondary",
+      input.deferredMarkedSecondary,
+    ),
+    objectDamages: [],
+    objectIgnitions: [],
+    droppedObjects: [],
+    handledInterruptTrigger: input.handledInterruptTrigger,
+    attackResolvers: ATTACK_RESOLVERS,
+    ...nonEmptyArrayProperty("shovePushesBeforeDamage", input.shovePushes),
+    ...optionalProperty("hitUsesAfterDamage", hitUsesAfterDamage),
+  };
+  const saveFailedWindow =
+    input.saveFailedAtDamage === null
+      ? null
+      : maybeOpenSaveFailedAtPrimaryAttackDamageWindow({
+          ...afterDamageSequence,
+          failedSave: input.saveFailedAtDamage,
+        });
+  if (saveFailedWindow !== null) return saveFailedWindow;
   if (input.deferredMarkedSecondary !== undefined)
-    return openPrimaryAttackAfterDamageSequenceInterruptWindow({
-      state,
-      subject: input.subject,
-      firstTargetId: input.firstTargetId,
-      attack: input.attack,
-      fills: followUpFills,
-      events: [input.event],
-      deferredMarkedSecondary: input.deferredMarkedSecondary,
-      objectDamages: [],
-      objectIgnitions: [],
-      droppedObjects: [],
-      handledInterruptTrigger: input.handledInterruptTrigger,
-      attackResolvers: ATTACK_RESOLVERS,
-      ...nonEmptyArrayProperty("shovePushesBeforeDamage", input.shovePushes),
-      ...optionalProperty("hitUsesAfterDamage", hitUsesAfterDamage),
-    });
+    return openPrimaryAttackAfterDamageSequenceInterruptWindow(
+      afterDamageSequence,
+    );
   const reactionWindow = maybeOpenInterruptWindow(
     state,
     {
