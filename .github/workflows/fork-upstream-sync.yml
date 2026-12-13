@@ -39,6 +39,10 @@ jobs:
       - name: Sync
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          # The script adds an `upstream` remote, and gh prefers a remote of that
+          # name, so without this its issue and pull request commands target
+          # dearlordylord/5e-quint, which the token can't write to.
+          GH_REPO: ${{ github.repository }}
           SYNC_AUTO_MERGE: ${{ vars.SYNC_AUTO_MERGE }}
         run: |
           git config user.name "github-actions[bot]"
