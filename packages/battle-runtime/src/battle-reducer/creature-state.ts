@@ -1,3 +1,7 @@
+import {
+  heldConsumableHealingIssue,
+  initializeHeldConsumableHealing,
+} from "../held-consumable-healing.ts";
 import { combatantConditions } from "../active-effect/condition-ledger.ts";
 import {
   heldItemChargePoolInitIssue,
@@ -81,9 +85,9 @@ import {
   characterBattleMetamagicState,
   admitCharacterBattleResources,
   admitCharacterBattleResourceProcedures,
+  admitCharacterBattleResourceInit,
   characterBattleResourceInitFromAdmissionInput,
   characterBattleSpellbookRitualSpellAccessInitIssue,
-  characterBattleResourceInitIssue,
   characterSpellcastingStateInitIssue,
   characterSpellcastingExecutionState,
   characterSpellcastingState,
@@ -93,6 +97,7 @@ import {
   type CharacterBattleFeatureInit,
   type CharacterBattleResourceInit,
   type CharacterBattleResourceAdmissionInput,
+  type AdmittedCharacterBattleResourceInit,
   type CharacterBattleResourceOwnership,
   type CharacterBattleSpellcastingStateInit,
 } from "../character-battle-resources.ts";
@@ -100,10 +105,7 @@ import type {
   BattleStatBlockPresentationSource,
   CharacterBattleRuntimeContext,
 } from "../battle-runtime-context.ts";
-import {
-  characterBattleLevel,
-  type CharacterBattleClassLevels,
-} from "../character-class-level.ts";
+import { type CharacterBattleClassLevels } from "../character-class-level.ts";
 import type { BattleDruidWildShapeKnownFormRuntime } from "../druid-wild-shape-known-form-runtime.ts";
 import {
   boundUnitFeatureProcedureFactsFromProfile,
@@ -666,14 +668,10 @@ export function battleCreatureStateAdmissionFromInit(
       classLevels,
       spellAccessUnits,
     );
-    const initIssues = [
-      characterResourceInitIssue(
-        creatureInit,
-        resourceAdmissionInputs,
-        classLevels,
-      ),
-    ].flatMap((issue) =>
-      issue !== null && Result.isFailure(issue) ? [issue.failure] : [],
+    const resourceInitAdmission = characterResourceInitAdmission(
+      creatureInit,
+      resourceAdmissionInputs,
+      classLevels,
     );
     const initInvariantIssues = [
       ...characterBattleInitInvariantIssues(input.combatantId, creatureInit),
@@ -686,26 +684,24 @@ export function battleCreatureStateAdmissionFromInit(
         ),
       ),
     ];
-    const initIssuesWithSupportProfile = initIssues.map((issue) => ({
-      tag: "battleUnitSupportProfileIssue" as const,
-      message: battleStateInitIssueMessage(issue),
-    }));
+    const initAdmission = characterResourceInvariantAdmission(
+      resourceInitAdmission,
+      initInvariantIssues,
+    );
     if (spellcastingAdmission.tag === "invalid") {
       return {
         tag: "invalid",
         issues: [
           ...spellcastingAdmission.issues,
-          ...initIssuesWithSupportProfile,
-          ...initInvariantIssues,
+          ...Result.match(initAdmission, {
+            onFailure: (issues) => issues,
+            onSuccess: () => [],
+          }),
         ],
       };
     }
-    const allInitIssues = [
-      ...initIssuesWithSupportProfile,
-      ...initInvariantIssues,
-    ];
-    if (isNonEmptyReadonlyArray(allInitIssues)) {
-      return { tag: "invalid", issues: allInitIssues };
+    if (Result.isFailure(initAdmission)) {
+      return { tag: "invalid", issues: initAdmission.failure };
     }
     const explicitUnitFeatureProcedures = (creatureInit.unitFeatures ?? []).map(
       boundUnitFeatureProcedureFactsFromProfile,
@@ -744,8 +740,7 @@ export function battleCreatureStateAdmissionFromInit(
       };
     }
     const resourceAdmission = admitCharacterBattleResources(
-      resourceAdmissionInputs,
-      classLevels,
+      initAdmission.success,
       execution.success.execution.scopeRef,
     );
     const resources = resourceAdmission.states;
@@ -788,6 +783,10 @@ export function battleCreatureStateAdmissionFromInit(
         ...optionalProperty(
           "heldItemChargePool",
           initializeAdmittedHeldItemChargePool(creatureInit.heldItemChargePool),
+        ),
+        ...optionalProperty(
+          "heldConsumableHealing",
+          initializeHeldConsumableHealing(creatureInit.heldConsumableHealing),
         ),
         unarmoredArmorClassBases:
           creatureInit.unarmoredArmorClassBases ??
@@ -1222,8 +1221,16 @@ function characterBattleHeldItemHandIssues(
     heldItem,
     creatureInit.heldItemChargePool,
   );
-  if (poolIssue !== null)
-    return [{ tag: "battleStateInitIssue", message: poolIssue }];
+  const itemIssue =
+    poolIssue ??
+    heldConsumableHealingIssue(
+      heldItem,
+      creatureInit.heldItemChargePool,
+      creatureInit.heldConsumableHealing,
+      "initial",
+    );
+  if (itemIssue !== null)
+    return [{ tag: "battleStateInitIssue", message: itemIssue }];
   if (heldItem === undefined) return [];
   return loadoutHandUse(creatureInit.armorClass, heldItem.hand) === "free"
     ? []
@@ -1363,16 +1370,53 @@ export function positiveHpUnconsciousInitIssue(
   return null;
 }
 
-export function characterResourceInitIssue(
+function characterResourceInvariantAdmission(
+  admission: Result.Result<
+    readonly AdmittedCharacterBattleResourceInit[],
+    BattleStateInitLeafIssue
+  >,
+  invariantIssues: readonly BattleStateInitLeafIssue[],
+): Result.Result<
+  readonly AdmittedCharacterBattleResourceInit[],
+  ReadonlyNonEmptyArray<
+    BattleUnitSupportProfileIssue | BattleStateInitLeafIssue
+  >
+> {
+  return Result.match(admission, {
+    onFailure: (issue) =>
+      Result.fail<
+        ReadonlyNonEmptyArray<
+          BattleUnitSupportProfileIssue | BattleStateInitLeafIssue
+        >
+      >([
+        {
+          tag: "battleUnitSupportProfileIssue",
+          message: battleStateInitIssueMessage(issue),
+        },
+        ...invariantIssues,
+      ]),
+    onSuccess: (admitted) =>
+      isNonEmptyReadonlyArray(invariantIssues)
+        ? Result.fail(invariantIssues)
+        : Result.succeed(admitted),
+  });
+}
+
+function characterResourceInitAdmission(
   creatureInit: CharacterBattleCreatureInit,
   resources: readonly CharacterBattleResourceAdmissionInput[],
   classLevels: CharacterBattleClassLevels,
-): Result.Result<never, BattleStateInitLeafIssue> | null {
+): Result.Result<
+  readonly AdmittedCharacterBattleResourceInit[],
+  BattleStateInitLeafIssue
+> {
+  const admitted: AdmittedCharacterBattleResourceInit[] = [];
   for (const resource of resources) {
-    const issue = characterBattleResourceInitIssue(resource, classLevels);
-    if (issue !== null) {
-      return battleStateInitIssue(issue);
+    const admission = admitCharacterBattleResourceInit(resource, classLevels);
+    if (Result.isFailure(admission)) {
+      return battleStateInitIssue(admission.failure);
     }
+    admitted.push(admission.success);
   }
   const metamagicIssue = characterBattleMetamagicInitIssue({
     metamagic: creatureInit.metamagic,
@@ -1381,7 +1425,7 @@ export function characterResourceInitIssue(
   if (metamagicIssue !== null) {
     return battleStateInitIssue(metamagicIssue);
   }
-  return null;
+  return Result.succeed(admitted);
 }
 
 /* v8 ignore start -- @preserve -- Malformed character initialization: admitted Druid Wild Shape state has at most one owning resource and threads only forms accepted by that resource profile. */
@@ -1516,7 +1560,7 @@ function characterSpellcastingInitAdmission(
     creatureInit.characterUnitRefs.flatMap(({ unit }) =>
       "name" in unit && "provenance" in unit ? [unit] : [],
     ),
-    Number(characterBattleLevel(classLevels)),
+    classLevels,
   );
   if (spellcastingStateIssue !== null) {
     return {

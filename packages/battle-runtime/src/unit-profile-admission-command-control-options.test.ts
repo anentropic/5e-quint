@@ -1,4 +1,3 @@
-import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
 import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
@@ -871,7 +870,7 @@ describe("QMBT14 deterministic Command control option admission", () => {
       [],
     );
   });
-  test("command Grovel delegated End Turn keeps one committed state and snapshot until its save resolves", () => {
+  test("command Grovel keeps a coherent continuation snapshot and rejects duplicate End Turn saves", () => {
     const spell = spellRecord(commandUnitId);
     const session = spellBattle({
       preparedSpells: [spell],
@@ -1035,84 +1034,69 @@ describe("QMBT14 deterministic Command control option admission", () => {
     });
   });
 
-  test.each([
-    { option: "grovel", appliedConditions: ["prone"] },
-    { option: "halt", appliedConditions: [] },
-  ] as const)(
-    "a failed Command $option save opens the target's readied-spell Reaction naming $appliedConditions",
-    ({ option, appliedConditions }) => {
-      const spell = spellRecord(commandUnitId);
-      const session = spellBattleWithTargetReadiedRay({
-        preparedSpells: [spell],
-        spellSlots: [{ spellLevel: 1, count: 1 }],
-        casterClassLevels: [{ className: "bard", level: 1 }],
-      });
-      const act = spellAct({
-        session,
-        spellId: commandUnitId,
-        slotLevel: 1,
-      });
-      const targetHole = requireHole(act.initialHoles, "spellTargetList");
-      const commandOption = requireHole(
-        act.initialHoles,
-        "compelledBehaviorOptionChoice",
-      );
-      const targetFill = spellTargetListFill(
-        targetHole,
-        spellCasterId,
-        commandUnitId,
-        [spellTargetId],
-      );
-      const optionFill: Extract<
-        BattleFill,
-        { readonly kind: "compelledBehaviorOptionChoice" }
-      > = {
-        kind: "compelledBehaviorOptionChoice",
-        holeId: commandOption.holeId,
-        value: option,
-      };
-      const needsSave = resolveBattleSubject({
-        state: session.state,
-        subject: act.subject,
-        fills: [targetFill, optionFill],
-      });
-      const savingThrow = requireResultHole(needsSave, "savingThrowOutcome");
-      const awaitingReaction = resolveBattleSubject({
-        state: session.state,
-        subject: act.subject,
-        fills: [
-          targetFill,
-          optionFill,
-          savingThrowOutcomeFill(savingThrow, [
-            {
-              targetId: spellTargetId,
-              succeeded: false,
-              withoutRoll: true as const,
-            },
-          ]),
-        ],
-      });
-      if (awaitingReaction.tag !== "needsHoles") {
-        throw new Error("Expected the failed-save Reaction window.");
-      }
-      expect(currentInterruptCheckpoint(awaitingReaction.state)).toMatchObject({
-        trigger: "saveFailed",
-        failedTargetIds: [spellTargetId],
-        appliedConditions,
-      });
-      const declined =
-        declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
-      expect(
-        requireCombatant(declined.state, spellTargetId).activeEffects,
-      ).toEqual([
-        expect.objectContaining({
-          kind: "compelledNextTurnBehavior",
-          option,
-          sourceCombatantId: spellCasterId,
-        }),
-      ]);
-    },
-  );
+  test("a failed Command save opens the target's readied-spell Reaction", () => {
+    const spell = spellRecord(commandUnitId);
+    const session = spellBattleWithTargetReadiedRay({
+      preparedSpells: [spell],
+      spellSlots: [{ spellLevel: 1, count: 1 }],
+      casterClassLevels: [{ className: "bard", level: 1 }],
+    });
+    const act = spellAct({
+      session,
+      spellId: commandUnitId,
+      slotLevel: 1,
+    });
+    const targetHole = requireHole(act.initialHoles, "spellTargetList");
+    const commandOption = requireHole(
+      act.initialHoles,
+      "compelledBehaviorOptionChoice",
+    );
+    const targetFill = spellTargetListFill(
+      targetHole,
+      spellCasterId,
+      commandUnitId,
+      [spellTargetId],
+    );
+    const optionFill: Extract<
+      BattleFill,
+      { readonly kind: "compelledBehaviorOptionChoice" }
+    > = {
+      kind: "compelledBehaviorOptionChoice",
+      holeId: commandOption.holeId,
+      value: "grovel",
+    };
+    const needsSave = resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [targetFill, optionFill],
+    });
+    const savingThrow = requireResultHole(needsSave, "savingThrowOutcome");
+    const awaitingReaction = resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [
+        targetFill,
+        optionFill,
+        savingThrowOutcomeFill(savingThrow, [
+          {
+            targetId: spellTargetId,
+            succeeded: false,
+            withoutRoll: true as const,
+          },
+        ]),
+      ],
+    });
+    const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
+    expect(
+      requireCombatant(declined.state, spellTargetId).activeEffects,
+    ).toEqual([
+      expect.objectContaining({
+        kind: "compelledNextTurnBehavior",
+        option: "grovel",
+        sourceCombatantId: spellCasterId,
+      }),
+    ]);
+  });
 
   test("command Halt suppresses target turn Movement, Action, and Bonus Action until end turn", () => {
     const spell = spellRecord(commandUnitId);
@@ -1614,22 +1598,89 @@ describe("QMBT14 deterministic Command control option admission", () => {
       expect(awaitingEndTurnSave.snapshot).toEqual(
         snapshotBattle(awaitingEndTurnSave.state),
       );
-      if (heldKind === "ownedItem") {
-        const beforeDrop = battleRuntimeSessionForTest({
-          state: committedWithSave,
-          context: session.context,
-        });
-        const pendingDrop = settleBattleRuntimeTransaction({
-          session: beforeDrop,
-          transaction: null,
-          operation: {
-            kind: "ordinarySubject",
-            subject: dropSubject,
-            fills: dropFills,
+      const beforeDrop = battleRuntimeSessionForTest({
+        state: committedWithSave,
+        context: session.context,
+      });
+      const pendingDrop = settleBattleRuntimeTransaction({
+        session: beforeDrop,
+        transaction: null,
+        operation: {
+          kind: "ordinarySubject",
+          subject: dropSubject,
+          fills: dropFills,
+        },
+      });
+      if (pendingDrop.tag !== "needsHoles")
+        throw new Error("Expected the pending Command Drop transaction.");
+      expect(pendingDrop.resolution.envelope.checkpoint).toEqual(
+        snapshotBattle(beforeDrop.state),
+      );
+      expect(pendingDrop.resolution.session.state).toEqual(beforeDrop.state);
+      expect(pendingDrop.resolution).not.toHaveProperty("droppedObjects");
+      if (pendingDrop.resolution.envelope.frontier.kind !== "holes") {
+        throw new Error("Expected the public Drop saving-throw frontier.");
+      }
+      const duplicateSave = savingThrowOutcomeFill(
+        requireHole(
+          pendingDrop.resolution.envelope.frontier.holes,
+          "savingThrowOutcome",
+        ),
+        [
+          {
+            targetId: spellTargetId,
+            succeeded: true,
+            withoutRoll: true as const,
           },
-        });
-        if (pendingDrop.tag !== "needsHoles")
-          throw new Error("Expected the pending Command Drop transaction.");
+        ],
+      );
+      const rejectedNestedFill = settleBattleRuntimeTransaction({
+        session: pendingDrop.resolution.session,
+        transaction: pendingDrop.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: dropSubject,
+          fills: [duplicateSave, duplicateSave],
+        },
+      });
+      expect(rejectedNestedFill).toMatchObject({
+        tag: "invalid",
+        resolution: {
+          reason: "invalidFill",
+          message: "End Turn received duplicate Saving Throw outcome fills.",
+        },
+      });
+      if (rejectedNestedFill.tag !== "invalid") {
+        throw new Error("Expected the rejected duplicate End Turn answer.");
+      }
+      expect(rejectedNestedFill.resolution.envelope).toStrictEqual(
+        pendingDrop.resolution.envelope,
+      );
+      const retriedDrop = settleBattleRuntimeTransaction({
+        session: rejectedNestedFill.resolution.session,
+        transaction: rejectedNestedFill.transaction,
+        operation: {
+          kind: "ordinarySubject",
+          subject: dropSubject,
+          fills: [duplicateSave],
+        },
+      });
+      expect(retriedDrop).toMatchObject({
+        tag: "settled",
+        resolution: {
+          droppedObjects: [
+            { kind: "objectDropped", actorId: spellTargetId, objectId },
+          ],
+          envelope: { frontier: { kind: "acts" } },
+        },
+      });
+      if (retriedDrop.tag !== "settled") {
+        throw new Error(
+          "Expected the corrected End Turn answer to settle Drop.",
+        );
+      }
+      expect(retriedDrop.resolution.droppedObjects).toHaveLength(1);
+      if (heldKind === "ownedItem") {
         const pending = retainBattleRuntimeContinuation(
           pendingDrop.resolution.session,
           pendingDrop.transaction,

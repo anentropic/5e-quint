@@ -43,6 +43,7 @@ import {
   traceActivatedAbility,
   traceMagicItemSpawnedCreature,
   traceSharedChargePoolMagicItem,
+  traceConsumableHealingMagicItem,
   traceTriggeredReactionAbility,
 } from "./tracer-activated-abilities.ts";
 
@@ -89,15 +90,15 @@ export function tracePassiveOrActivated(
       return tracePassiveMechanics(m, nodes, edges, ids);
     case "activation":
       return traceActivatedAbility(m, nodes, edges, ids);
-    /* v8 ignore start -- @preserve -- class-feature mechanics are decoder-narrowed to the supported families above */
-    default: {
-      const _exhaustive: never = m;
-      throw new Error(
-        `unhandled mechanics family: ${String((_exhaustive as { family: string }).family)}`,
-      );
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- class-feature mechanics are decoder-narrowed to the supported families above */
+  {
+    const _exhaustive: never = m;
+    throw new Error(
+      `unhandled mechanics family: ${String((_exhaustive as { family: string }).family)}`,
+    );
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function traceTriggeredReplacementMechanics(
@@ -144,20 +145,29 @@ export function traceMagicItemMechanics(
   edges: TraceEdge[],
   ids: IdGen,
 ): TraceNodeId[] {
-  switch (m.family) {
-    case "passive":
-    case "activation":
-      return [tracePassiveOrActivated(m, nodes, edges, ids)];
-    case "on_hit_trigger":
-      return [traceOnHitTriggerMechanics(m, nodes, edges, ids)];
-    case "spawned_creature":
-      return [traceMagicItemSpawnedCreature(m, nodes, edges, ids)];
-    case "triggered_reaction":
-      return [traceTriggeredReactionAbility(m, nodes, edges, ids)];
-    case "shared_charge_pool":
-      return traceSharedChargePoolMagicItem(m, nodes, edges, ids);
-    case "composite":
-      return m.parts.map((part) => {
+  return Match.value(m).pipe(
+    Match.whenOr(
+      { family: "passive" },
+      { family: "activation" },
+      (mechanics) => [tracePassiveOrActivated(mechanics, nodes, edges, ids)],
+    ),
+    Match.when({ family: "on_hit_trigger" }, (mechanics) => [
+      traceOnHitTriggerMechanics(mechanics, nodes, edges, ids),
+    ]),
+    Match.when({ family: "spawned_creature" }, (mechanics) => [
+      traceMagicItemSpawnedCreature(mechanics, nodes, edges, ids),
+    ]),
+    Match.when({ family: "triggered_reaction" }, (mechanics) => [
+      traceTriggeredReactionAbility(mechanics, nodes, edges, ids),
+    ]),
+    Match.when({ family: "consumable_healing" }, (mechanics) => [
+      traceConsumableHealingMagicItem(mechanics, nodes, edges, ids),
+    ]),
+    Match.when({ family: "shared_charge_pool" }, (mechanics) =>
+      traceSharedChargePoolMagicItem(mechanics, nodes, edges, ids),
+    ),
+    Match.when({ family: "composite" }, ({ parts }) =>
+      parts.map((part) => {
         switch (part.family) {
           case "passive":
           case "activation":
@@ -168,25 +178,19 @@ export function traceMagicItemMechanics(
             return traceMagicItemSpawnedCreature(part, nodes, edges, ids);
           case "triggered_reaction":
             return traceTriggeredReactionAbility(part, nodes, edges, ids);
-          /* v8 ignore start -- @preserve -- magic-item component mechanics are decoder-narrowed to the handled families */
-          default: {
-            const _exhaustive: never = part;
-            throw new Error(
-              `unhandled magic-item component family: ${String((_exhaustive as { family: string }).family)}`,
-            );
-          }
-          /* v8 ignore stop -- @preserve */
         }
-      });
-    /* v8 ignore start -- @preserve -- magic-item mechanics are decoder-narrowed to the handled families above */
-    default: {
-      const _exhaustive: never = m;
-      throw new Error(
-        `unhandled magic-item mechanics family: ${String((_exhaustive as { family: string }).family)}`,
-      );
-    }
-    /* v8 ignore stop -- @preserve */
-  }
+        /* v8 ignore start -- @preserve -- magic-item component mechanics are decoder-narrowed to the handled families */
+        {
+          const _exhaustive: never = part;
+          throw new Error(
+            `unhandled magic-item component family: ${String((_exhaustive as { family: string }).family)}`,
+          );
+        }
+        /* v8 ignore stop -- @preserve */
+      }),
+    ),
+    Match.exhaustive,
+  );
 }
 
 // ============================================================
@@ -757,13 +761,13 @@ export function describeMagicItemAttunementRestriction(
       return "spellcaster";
     case "class_list":
       return restriction.classes.join(", ");
-    /* v8 ignore start -- @preserve -- AttunementRestriction is a decoded tagged union exhausted above */
-    default: {
-      const _exhaustive: never = restriction;
-      return _exhaustive;
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- AttunementRestriction is a decoded tagged union exhausted above */
+  {
+    const _exhaustive: never = restriction;
+    return _exhaustive;
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function traceItemDestruction(
@@ -811,11 +815,11 @@ export function traceItemDestruction(
       edges.push({ from: rootId, to: destId, relation: "lifecycle" });
       return;
     }
-    /* v8 ignore start -- @preserve -- item destruction policy is a decoded tagged union exhausted above */
-    default: {
-      const _: never = d;
-      throw new Error(`unhandled item destruction policy: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- item destruction policy is a decoded tagged union exhausted above */
+  {
+    const _: never = d;
+    throw new Error(`unhandled item destruction policy: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }

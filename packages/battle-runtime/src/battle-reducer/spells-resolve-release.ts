@@ -1,3 +1,4 @@
+import { spellDamageApplication } from "./spells-damage-fills.ts";
 import { prepareAttackRollInput } from "./attack-roll-admission.ts";
 import { spellCastingTimeResourceForSpellCast } from "./spells-resolve-resources.ts";
 import { ATTACK_ROLL_HOLE_ID } from "./battle-runtime-protocol.ts";
@@ -13,7 +14,6 @@ import {
   spendAction,
   spendActivationResource,
 } from "@dnd/shared-algebras/action-economy-algebra";
-import { damageAmount as toDamageAmount } from "@dnd/shared/types";
 import {
   attackRollHits,
   attackRollResultIsValid,
@@ -68,7 +68,7 @@ import {
   damageLifecycleConcentrationSavingThrowHoles,
 } from "./damage-apply.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
-import { damageRelationshipDecisionFillCheck } from "./damage-relationship-decisions.ts";
+import { resolveDamageRelationshipApplication } from "./damage-relationship-decisions.ts";
 import {
   activeMarkedDamageRiders,
   applyAvailableSourceDamageRollPenalty,
@@ -78,7 +78,7 @@ import {
   unexpectedSourceDamageRollPenaltyRoll,
 } from "./damage-helpers.ts";
 import {
-  attackRollAfterRollDecisions,
+  spellAttackRollAfterRollDecisions,
   attackRollHoleAskedAfterRoll,
   battleStateAfterAttackRollAfterRollUses,
 } from "./attack-roll-after-roll-decisions.ts";
@@ -93,7 +93,6 @@ import { expendSpellSlot } from "./spell-effects.ts";
 import {
   releaseSpellCreatedHeldObjectState,
   applyCreatureSpellAttackHitEffects,
-  applySpellDamage,
   spellAttackRollHole,
   spellObjectTargetHole,
   spellDamageByTypeForTarget,
@@ -1212,7 +1211,7 @@ function prepareTargetedSpellAttackRoll(
     input.target,
     input.targetCover,
   );
-  const afterRoll = attackRollAfterRollDecisions({
+  const afterRoll = spellAttackRollAfterRollDecisions({
     state: input.input.state,
     subject: input.input.subject,
     attackerId: input.input.subject.actorId,
@@ -1277,7 +1276,7 @@ function prepareTargetedSpellAttackRoll(
         ),
         input.input.subject.actorId,
         input.target.combatantId,
-        null,
+        afterRoll.activation,
         input.fillSet.targetRelationshipFacts,
         attackRollHitAfterMissToHitReplacement(
           ordinaryHit,
@@ -1447,7 +1446,6 @@ function resolveTargetedSpellAttackHitDamageOutcome(
     tag: "result",
     result: needsHolesResult(input.input.state, input.input.subject, [
       spellDamageHole(
-        input.input.subject.actorId,
         input.invocation,
         input.critical,
         input.spellMarkedDamageRiders,
@@ -1564,7 +1562,7 @@ function prepareTargetedSpellDamage(
     return {
       tag: "result",
       result: needsHolesResult(input.input.state, input.input.subject, [
-        spellDamageHole(input.input.subject.actorId, input.invocation),
+        spellDamageHole(input.invocation),
       ]),
     };
   }
@@ -1746,11 +1744,6 @@ type TargetedSpellDamageDispositionPreparation =
       readonly damageDisposition: ReturnType<typeof damageDispositionForTarget>;
     };
 
-type TargetedSpellRelationshipDecisions = Extract<
-  ReturnType<typeof damageRelationshipDecisionFillCheck>,
-  { readonly tag: "ok" }
->["decisions"];
-
 type TargetedSpellDamageResolvedLifecycleInput =
   TargetedSpellDamageAmountInput & {
     readonly critical: boolean;
@@ -1764,7 +1757,6 @@ type TargetedSpellDamageResolvedLifecycleInput =
     readonly concentrationLifecycleFills: TargetedSpellReleaseFillSet["concentrationSavingThrows"];
     readonly damageDisposition: ReturnType<typeof damageDispositionForTarget>;
     readonly stagedConditionLifecycleFills: TargetedSpellReleaseFillSet["saveGatedConditionWithRepeatDamageRepeatSaves"];
-    readonly relationshipDecisions: TargetedSpellRelationshipDecisions;
     readonly invocation: TargetedSpellReleaseInvocation;
   };
 
@@ -1919,62 +1911,6 @@ function resolveTargetedSpellDamageDisposition(
   };
 }
 
-function resolveTargetedSpellDamageRelationship(
-  input: TargetedSpellDamageAmountInput & {
-    readonly damageDisposition: ReturnType<typeof damageDispositionForTarget>;
-  },
-):
-  | { readonly tag: "result"; readonly result: BattleResolutionResult }
-  | {
-      readonly tag: "ready";
-      readonly relationshipDecisions: TargetedSpellRelationshipDecisions;
-    } {
-  const relationshipCheck = damageRelationshipDecisionFillCheck({
-    state: input.releaseDamageBaseState,
-    damageEventHoleId: input.damageRoll.holeId,
-    damageSourceId: input.input.subject.actorId,
-    targets:
-      input.spellDamageAmount <= 0
-        ? []
-        : [
-            {
-              targetId: input.target.combatantId,
-              damageAmount: toDamageAmount(input.spellDamageAmount),
-              damageDisposition: input.damageDisposition,
-            },
-          ],
-    spatialFacts: input.fillSet.targetSpatialFacts,
-    decisionsByRelationshipHole: input.fillSet.damageRelationshipDecisions,
-  });
-  if (relationshipCheck.tag === "needsHoles") {
-    return {
-      tag: "result",
-      result: needsHolesResult(
-        input.input.state,
-        input.input.subject,
-        relationshipCheck.holes,
-      ),
-    };
-  }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (relationshipCheck.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return {
-      tag: "result",
-      result: invalidResult(
-        input.input.state,
-        "invalidFill",
-        relationshipCheck.message,
-      ),
-    };
-  }
-  /* v8 ignore stop -- @preserve */
-  return {
-    tag: "ready",
-    relationshipDecisions: relationshipCheck.decisions,
-  };
-}
-
 function resolveTargetedSpellDamageLifecycle(
   lifecycleInput: TargetedSpellDamageLifecycleInput,
 ): BattleResolutionResult {
@@ -2017,13 +1953,6 @@ function resolveTargetedSpellDamageLifecycle(
   if (stagedConditionPreparation.tag === "result") {
     return stagedConditionPreparation.result;
   }
-  const relationshipPreparation = resolveTargetedSpellDamageRelationship({
-    ...damageAmountInput,
-    damageDisposition: dispositionPreparation.damageDisposition,
-  });
-  if (relationshipPreparation.tag === "result") {
-    return relationshipPreparation.result;
-  }
   return applyTargetedSpellDamageLifecycle({
     ...damageAmountInput,
     invocation,
@@ -2036,14 +1965,13 @@ function resolveTargetedSpellDamageLifecycle(
     damageDisposition: dispositionPreparation.damageDisposition,
     stagedConditionLifecycleFills:
       stagedConditionPreparation.stagedConditionLifecycleFills,
-    relationshipDecisions: relationshipPreparation.relationshipDecisions,
   });
 }
 
 function applyTargetedSpellDamageLifecycle(
   input: TargetedSpellDamageResolvedLifecycleInput,
 ): BattleResolutionResult {
-  const damaged = applySpellDamage(
+  const application = spellDamageApplication(
     input.releaseDamageBaseState,
     input.target.combatantId,
     input.invocation,
@@ -2065,9 +1993,25 @@ function applyTargetedSpellDamageLifecycle(
       },
       damageSourceId: input.input.subject.actorId,
       spatialFacts: input.fillSet.targetSpatialFacts,
-      ...optionalProperty("relationshipDecisions", input.relationshipDecisions),
     },
   );
+  const damage =
+    application === undefined
+      ? undefined
+      : resolveDamageRelationshipApplication({
+          application,
+          damageEventHoleId: input.damageRoll.holeId,
+          fills: input.input.fills,
+        });
+  if (damage?.tag === "needsHoles")
+    return needsHolesResult(
+      input.input.state,
+      input.input.subject,
+      damage.holes,
+    );
+  if (damage?.tag === "invalid")
+    return invalidResult(input.input.state, "invalidFill", damage.message);
+  const damaged = damage?.state ?? input.releaseDamageBaseState;
   const effected = applyCreatureSpellAttackHitEffects(
     damaged,
     input.input.subject.actorId,

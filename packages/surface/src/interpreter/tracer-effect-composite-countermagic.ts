@@ -35,10 +35,7 @@ export type CompositeAndCountermagicEffectAtom = Extract<
       | "water_breathing"
       | "detect"
       | "magical_identity_mask"
-      | "locate_kind"
-      | "object_location_sense"
       | "block_divination_targeting_and_scrying_perception"
-      | "divination_omen"
       | "planar_entity_answers"
       | "assign_courier_task"
       | "negate_triggering_spell"
@@ -191,6 +188,95 @@ function describeTransformTargetExtras(effect: TransformTargetEffect): string {
   ]
     .filter((s): s is string => s !== null)
     .join("\n");
+}
+
+export function traceLocationSenseEffectAtom(
+  effect: Extract<
+    AreaDirectEffectAtom,
+    {
+      readonly kind:
+        | "locate_kind"
+        | "object_location_sense"
+        | "creature_location_sense";
+    }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): TraceNodeId {
+  const details = Match.value(effect).pipe(
+    Match.when({ kind: "locate_kind" }, (location) => [
+      `subjects: ${location.subjectKinds.join(", ")}`,
+      `${location.match} within ${location.maxDistanceFeet} ft`,
+      location.result,
+    ]),
+    Match.when({ kind: "object_location_sense" }, (location) => [
+      `specific known object seen within ${location.searchModes.specificKnownObject.seenUpCloseWithinFeet} ft`,
+      `nearest ${location.searchModes.nearestObjectKind} within ${location.maxDistanceFeet} ft`,
+      location.result,
+      `blocked_by: ${location.blockedBy}`,
+    ]),
+    Match.when({ kind: "creature_location_sense" }, (location) => [
+      location.searchModes.specificKnownCreature,
+      `nearest creature kind seen within ${location.searchModes.nearestCreatureKind.seenUpCloseWithinFeet} ft (${location.searchModes.nearestCreatureKind.frequency})`,
+      `range: ${location.maxDistanceFeet} ft`,
+      `location: ${location.result.location}`,
+      `movement: ${location.result.movement}`,
+      `excludes: ${location.excludes}`,
+      `blocked_by: ${location.blockedBy}`,
+    ]),
+    Match.exhaustive,
+  );
+  const id = ids("eff");
+  nodes.push({
+    id,
+    category: "effect",
+    atomKind: effect.kind,
+    label: [effect.kind, ...details].join("\n"),
+  });
+  return id;
+}
+
+export function traceDivinationTableAnswerEffectAtom(
+  effect: Extract<
+    AreaDirectEffectAtom,
+    { readonly kind: "divination_omen" | "divination_question_answer" }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): TraceNodeId {
+  const details = Match.value(effect).pipe(
+    Match.when({ kind: "divination_omen" }, (omen) => {
+      const table = omen.adjudication.table;
+      return [
+        `subject: ${omen.subject.kind} within ${omen.subject.plannedWithinMinutes} minutes`,
+        `adjudication: ${omen.adjudication.kind}`,
+        `omens: ${table.good}=good, ${table.bad}=bad, ${table.goodAndBad}=good_and_bad, ${table.neitherGoodNorBad}=neither_good_nor_bad`,
+      ];
+    }),
+    Match.when({ kind: "divination_question_answer" }, (divination) => [
+      `questions: ${divination.questionCount}`,
+      `subject: ${divination.subject.kind} within ${divination.subject.occursWithinDays} days`,
+      `answer: ${divination.answer.kind}`,
+      `example forms: ${divination.answer.exampleForms.join(", ")}`,
+    ]),
+    Match.exhaustive,
+  );
+  const { noAnswerChance, resetBy } = effect.repeatCasting;
+  const id = ids("eff");
+  nodes.push({
+    id,
+    category: "effect",
+    atomKind: effect.kind,
+    label: [
+      effect.kind,
+      `source: ${effect.source}`,
+      ...details,
+      `changed circumstances: ${effect.changedCircumstances}`,
+      `repeat casting: ${noAnswerChance.percent}% ${noAnswerChance.kind} until ${resetBy}`,
+      `repeat result: ${noAnswerChance.result}`,
+    ].join("\n"),
+  });
+  return id;
 }
 
 export function traceCompositeAndCountermagicEffectAtom(
@@ -349,9 +435,8 @@ export function traceCompositeAndCountermagicEffectAtom(
         }
         return id;
       }
-      default:
-        return traceEffectAtom(eff, nodes, ids, edges);
     }
+    return traceEffectAtom(eff, nodes, ids, edges);
   }
 
   function traceCurseOperation(
@@ -566,34 +651,6 @@ export function traceCompositeAndCountermagicEffectAtom(
       });
       return id;
     }
-    case "locate_kind": {
-      const id = ids("eff");
-      nodes.push({
-        id,
-        category: "effect",
-        atomKind: "locate_kind",
-        label:
-          `locate_kind\nsubjects: ${e.subjectKinds.join(", ")}\n` +
-          `${e.match} within ${e.maxDistanceFeet} ft\n${e.result}`,
-      });
-      return id;
-    }
-    case "object_location_sense": {
-      const id = ids("eff");
-      nodes.push({
-        id,
-        category: "effect",
-        atomKind: "object_location_sense",
-        label: [
-          "object_location_sense",
-          `specific known object seen within ${e.searchModes.specificKnownObject.seenUpCloseWithinFeet} ft`,
-          `nearest ${e.searchModes.nearestObjectKind} within ${e.maxDistanceFeet} ft`,
-          e.result,
-          `blocked_by: ${e.blockedBy}`,
-        ].join("\n"),
-      });
-      return id;
-    }
     case "block_divination_targeting_and_scrying_perception": {
       const id = ids("eff");
       nodes.push({
@@ -604,26 +661,6 @@ export function traceCompositeAndCountermagicEffectAtom(
           "block_divination_targeting_and_scrying_perception",
           "targeting: Divination spells",
           "perception: magical scrying sensors",
-        ].join("\n"),
-      });
-      return id;
-    }
-    case "divination_omen": {
-      const id = ids("eff");
-      const table = e.adjudication.table;
-      nodes.push({
-        id,
-        category: "effect",
-        atomKind: "divination_omen",
-        label: [
-          "divination_omen",
-          `source: ${e.source}`,
-          `subject: ${e.subject.kind} within ${e.subject.plannedWithinMinutes} minutes`,
-          `adjudication: ${e.adjudication.kind}`,
-          `omens: ${table.good}=good, ${table.bad}=bad, ${table.goodAndBad}=good_and_bad, ${table.neitherGoodNorBad}=neither_good_nor_bad`,
-          `changed circumstances: ${e.changedCircumstances}`,
-          `repeat casting: ${e.repeatCasting.noAnswerChance.percent}% ${e.repeatCasting.noAnswerChance.kind} until ${e.repeatCasting.resetBy}`,
-          `repeat result: ${e.repeatCasting.noAnswerChance.result}`,
         ].join("\n"),
       });
       return id;
@@ -728,13 +765,13 @@ export function traceCompositeAndCountermagicEffectAtom(
       });
       return id;
     }
-    /* v8 ignore start -- @preserve -- this effect subset is decoder-narrowed to the handled tags */
-    default: {
-      const _exhaustive: never = e;
-      throw new Error(
-        `unhandled composite or countermagic effect atom: ${String(_exhaustive)}`,
-      );
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- this effect subset is decoder-narrowed to the handled tags */
+  {
+    const _exhaustive: never = e;
+    throw new Error(
+      `unhandled composite or countermagic effect atom: ${String(_exhaustive)}`,
+    );
+  }
+  /* v8 ignore stop -- @preserve */
 }

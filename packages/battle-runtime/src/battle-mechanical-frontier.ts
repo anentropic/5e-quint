@@ -14,7 +14,6 @@ import type {
   BattleCheckOrSaveAddedDieHoleOptions,
   BattleD20TestAddedDieHoleOptions,
   BattleSavingThrowRerollHoleOptions,
-  BattleFailedSaveReactionRerollHoleOptions,
   BattleHole,
   BattleInputFrontier,
   BattleInterruptProcedureChoice,
@@ -224,6 +223,8 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       compelledDropPosition: (value) =>
         projectHoleWithoutPresentationLabel(value),
+      consumableHealingRecipient: (value) =>
+        projectHoleWithoutPresentationLabel(value),
       weaponDropPosition: (value) => projectHoleWithoutPresentationLabel(value),
       helpAttackAllyDecision: (value) =>
         projectHoleWithoutPresentationLabel(value),
@@ -290,12 +291,17 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       simultaneousEffectOrder: (value) =>
         projectMechanicalSimultaneousEffectOrderHole(value),
+      cunningStrikeOption: (value) =>
+        projectHoleWithoutPresentationLabel(value),
       turnStartHeroicInspirationChoice: (value) =>
         projectHoleWithoutPresentationLabel(value),
       toolPossessionFacts: (value) =>
         projectHoleWithoutPresentationLabel(value),
       turnConstraintSomaticSpellFailureOutcome: (value) =>
         projectHoleWithoutPresentationLabel(value),
+      heroicInspirationDamageDieDecision: projectHoleWithoutPresentationLabel,
+      heroicInspirationDamageDieReplacement:
+        projectHoleWithoutPresentationLabel,
       unitFeatureDecision: (value) =>
         projectHoleWithoutPresentationLabel(value),
       weaponAttackDamageEnhancementTargetItem: (value) =>
@@ -393,26 +399,15 @@ function mechanicalBardicInspirationDieOptions(
 function mechanicalD20TestFeatureDieOptions(
   options: BattleCheckOrSaveAddedDieHoleOptions,
 ) {
-  return options.d20TestFeatureDice === undefined
-    ? {}
-    : {
-        d20TestFeatureDice: [
-          projectNestedPresentationLabel(options.d20TestFeatureDice[0]),
-        ] as const,
-      };
-}
-
-/** A saving throw outcome hole's failed save reaction reroll option, without its label. */
-function mechanicalFailedSaveReactionRerollOptions(
-  options: BattleFailedSaveReactionRerollHoleOptions,
-) {
-  return options.failedSaveReactionRerolls === undefined
-    ? {}
-    : {
-        failedSaveReactionRerolls: [
-          projectNestedPresentationLabel(options.failedSaveReactionRerolls[0]),
-        ] as const,
-      };
+  const dice = options.d20TestFeatureDice;
+  if (dice === undefined) return {};
+  const [first, ...rest] = dice;
+  return {
+    d20TestFeatureDice: [
+      projectNestedPresentationLabel(first),
+      ...rest.map(projectNestedPresentationLabel),
+    ] as const,
+  };
 }
 
 /** A saving throw hole's failed saving throw reroll option, without its label. */
@@ -518,27 +513,15 @@ function projectMechanicalRolledDiceHole(
           attack: projectMechanicalAttackActionOption(withoutLabel.attack),
         }
       : withoutLabel;
-  const withHeroicInspiration =
-    "heroicInspirationRerolls" in mechanical &&
-    mechanical.heroicInspirationRerolls !== undefined
-      ? {
-          ...mechanical,
-          heroicInspirationRerolls: [
-            projectNestedPresentationLabel(
-              mechanical.heroicInspirationRerolls[0],
-            ),
-          ] as const,
-        }
-      : mechanical;
   if ("spellDamageRerolls" in hole && hole.spellDamageRerolls !== undefined) {
     return {
-      ...withHeroicInspiration,
+      ...mechanical,
       spellDamageRerolls: hole.spellDamageRerolls.map(
         projectNestedPresentationLabel,
       ),
     };
   }
-  return withHeroicInspiration;
+  return mechanical;
 }
 
 /** An order hole without its labels, its own and each listed effect's. */
@@ -589,9 +572,6 @@ function projectMechanicalSavingThrowHole(
     ...withoutLabel,
     ...mechanicalFailedSavingThrowRerollOptions(hole),
     ...mechanicalBardicInspirationDieOptions(hole),
-    ...("failedSaveReactionRerolls" in hole
-      ? mechanicalFailedSaveReactionRerollOptions(hole)
-      : {}),
     ...mechanicalD20TestFeatureDieOptions(hole),
   };
   if (
@@ -615,8 +595,6 @@ function projectMechanicalInterruptChoice(
     Match.discriminatorsExhaustive("kind")({
       nestedProcedure: (value) => projectChoiceWithMechanicalHoles(value),
       reactionModifier: (value) => projectChoiceWithMechanicalHoles(value),
-      // No initial holes to project.
-      failedSaveReactionReroll: (value) => value,
     }),
   );
 }

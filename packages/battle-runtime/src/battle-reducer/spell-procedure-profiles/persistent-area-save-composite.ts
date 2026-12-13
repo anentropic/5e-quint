@@ -1,4 +1,3 @@
-import { PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION } from "../domain-constants.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 
 import type {
@@ -252,7 +251,7 @@ function persistentAreaSaveCompositeOperationRole(
     Match.when("on_creature_starts_turn_in_area", () => "startTurn" as const),
     Match.whenOr(
       "on_effect_starts",
-      "on_caster_attack_hit",
+      "attack_outcome",
       "on_caster_deals_damage_to_attachment",
       "on_attached_hit_by_attack_roll",
       "on_attached_turn_start",
@@ -806,8 +805,7 @@ function isPersistentAreaSaveCompositeSaveGate(
   const appliesProne = effect.onFail.effects.some(
     (failedEffect) =>
       failedEffect.kind === "apply_condition" &&
-      failedEffect.condition ===
-        PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION,
+      failedEffect.condition === "prone",
   );
   const breaksConcentration = effect.onFail.effects.some(
     (failedEffect) => failedEffect.kind === "break_concentration",

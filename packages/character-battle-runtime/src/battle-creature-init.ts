@@ -7,6 +7,7 @@ import {
   wildShapeKnownFormsIssueMessage,
   characterBattleResourceMaxPointsForExecutionFacts,
   characterBattleResourceMaxUsesForExecutionFacts,
+  classFeatureSpellFreeCastGrantsForUnit,
   projectDruidWildShapeAtClassLevels,
   resourceFeatureExecutionFacts,
   parseCharacterBattleClassLevels,
@@ -38,6 +39,8 @@ import {
   characterBuildHitPoints,
   characterBuildProficiencies,
   ownedItemChargePoolDefinition,
+  ownedConsumableHealingDefinition,
+  ownedConsumableIsIntact,
   characterBuildSorcererFontOfMagicFacts,
   characterBuildSorcererMetamagicFacts,
   characterBuildSpeciesLineageTraitProjection,
@@ -45,12 +48,14 @@ import {
   computeTotalLevel,
   progressionClassLevels,
   type CharacterBuildProjection,
+  type CharacterBuildOwnedItemInstance,
   type CharacterBuildDruidWildShapeFacts,
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import {
   characterSheetSpeciesTraitSpellFreeCastResources,
   type CharacterSheet,
   type CharacterSheetArmorClassBaseChoice,
+  type CharacterSheetDruidCircleLand,
   type CharacterSheetResourceExpenditure,
 } from "@dnd/character-sheet-runtime/battle-init-protocol";
 import {
@@ -69,7 +74,6 @@ import type {
   WeaponProficiency,
 } from "@dnd/surface/surface/types";
 import type { StatBlockRecord } from "@dnd/surface/surface/stat-block-types";
-import { supportedClassFeatureSpellFreeCastGrantsForUnit } from "@dnd/surface/surface/types";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog-core";
 import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import { Array as EffectArray, Equal, Match, Option, Result } from "effect";
@@ -128,6 +132,7 @@ export type CharacterBuildCreatureInput = {
   readonly zeroHpLifecycle?: CharacterZeroHpLifecycleInit;
   readonly spellSlots?: readonly CharacterBattleSpellSlotState[];
   readonly bookOfShadowsPresence?: CharacterBattleBookOfShadowsPresence;
+  readonly druidCircleLand?: CharacterSheetDruidCircleLand;
   readonly resourceExpenditures: readonly CharacterSheetResourceExpenditure[];
   readonly heroicInspiration?: CharacterBattleCreatureInit["heroicInspiration"];
   readonly exhaustionLevel?: CharacterBattleCreatureInit["exhaustionLevel"];
@@ -170,6 +175,7 @@ export type CharacterSheetBattleInitInput = Omit<
   | "zeroHpLifecycle"
   | "spellSlots"
   | "bookOfShadowsPresence"
+  | "druidCircleLand"
   | "resourceExpenditures"
   | "heroicInspiration"
   | "exhaustionLevel"
@@ -336,22 +342,25 @@ function characterWeaponAndSupportAdmission(input: {
   });
 }
 
-function heldItemChargePoolInitFromBuild(
+function heldItemExecutionInitFromBuild(
   input: Pick<CharacterBuildCreatureInput, "build"> & {
     readonly unitLibrary: UnitCatalog;
   },
   held: CharacterBattleCreatureInit["selectedLoadout"]["heldItem"],
 ): Result.Result<
-  Pick<CharacterBattleCreatureInit, "heldItemChargePool">,
+  Pick<
+    CharacterBattleCreatureInit,
+    "heldItemChargePool" | "heldConsumableHealing"
+  >,
   BattleCreatureInitIssue
 > {
   if (held === undefined) return Result.succeed({});
 
   const owned = input.build.equipment.owned.find(
-    (item) =>
+    (item): item is CharacterBuildOwnedItemInstance =>
       item.kind === "itemInstance" && item.instanceId === held.instanceId,
   );
-  if (owned?.kind !== "itemInstance") {
+  if (owned === undefined) {
     return battleCreatureInitIssue(
       `Held item instance ${held.instanceId} is not owned.`,
     );
@@ -359,6 +368,14 @@ function heldItemChargePoolInitFromBuild(
   const definition = input.unitLibrary.getUnit(owned.definitionId);
   if (Option.isNone(definition)) {
     return battleCreatureInitIssue(`Unknown Unit: ${owned.definitionId}.`);
+  }
+  const consumable = ownedConsumableHealingDefinition(definition.value);
+  if (consumable !== undefined) {
+    if (!ownedConsumableIsIntact(owned))
+      return battleCreatureInitIssue(
+        `Held consumable ${held.instanceId} must be intact and has no dawn recharge.`,
+      );
+    return Result.succeed({ heldConsumableHealing: consumable });
   }
   const admitted = ownedItemChargePoolDefinition(definition.value);
   if (
@@ -517,7 +534,7 @@ export function battleCreatureInitFromCharacterBuild(
       build: input.build,
       unitLibrary: input.unitLibrary,
     });
-    const heldItemPoolInit = yield* heldItemChargePoolInitFromBuild(
+    const heldItemExecutionInit = yield* heldItemExecutionInitFromBuild(
       input,
       selectedLoadout.heldItem,
     );
@@ -553,17 +570,7 @@ export function battleCreatureInitFromCharacterBuild(
     const castsSpells = yield* characterBattleBuildCastsSpells(input);
     const spellcasting = !castsSpells
       ? undefined
-      : yield* characterSpellcasting({
-          build: input.build,
-          unitLibrary: input.unitLibrary,
-          ...(input.bookOfShadowsPresence === undefined
-            ? {}
-            : { bookOfShadowsPresence: input.bookOfShadowsPresence }),
-          ...(input.spellSlots === undefined
-            ? {}
-            : { spellSlots: input.spellSlots }),
-          resourceExpenditures: input.resourceExpenditures,
-        });
+      : yield* characterSpellcasting(input);
     const unarmedStrike = yield* characterBaseUnarmedStrikeActionOption(
       input.build,
       input.unitLibrary,
@@ -617,7 +624,7 @@ export function battleCreatureInitFromCharacterBuild(
           ? {}
           : { zeroHpLifecycle: input.zeroHpLifecycle }),
         selectedLoadout,
-        ...heldItemPoolInit,
+        ...heldItemExecutionInit,
         weaponMasteries: weaponMasteries.success,
         invocationFeatures: characterInvocationFeatures(input.build),
         attack: weaponAttackOptions.attack,
@@ -1248,14 +1255,14 @@ function characterBattlePersistedUsesRemaining(
     );
   }
 
-  const freeCastGrants = supportedClassFeatureSpellFreeCastGrantsForUnit(unit);
+  const freeCastGrants = classFeatureSpellFreeCastGrantsForUnit(unit);
   if (freeCastGrants !== null) {
     return persistedSpellAccessFreeCastUsesRemaining({
       unit,
       resource: battleResource,
       classLevels,
       resourceExpenditures,
-      spellId: freeCastGrants.profile.spellId,
+      spellId: freeCastGrants.freeCastGrant.spellId,
     });
   }
   const useCountExpenditure = resourceExpenditures.find(
@@ -1265,15 +1272,13 @@ function characterBattlePersistedUsesRemaining(
   if (useCountExpenditure === undefined) {
     return Result.succeed(undefined);
   }
-  const resource =
-    "resource" in unit.mechanics ? unit.mechanics.resource : undefined;
-  if (resource?.kind !== "use_count") {
+  if (battleResource.kind !== "use_count") {
     return Result.succeed(undefined);
   }
   const capAbilityModifier =
-    resource.cap.kind === "ability_modifier"
+    battleResource.cap.kind === "ability_modifier"
       ? abilityModifier(
-          scoreModifier(build.abilityScores[resource.cap.ability]),
+          scoreModifier(build.abilityScores[battleResource.cap.ability]),
         )
       : undefined;
   const maxUses = characterBattleResourceMaxUsesForExecutionFacts({

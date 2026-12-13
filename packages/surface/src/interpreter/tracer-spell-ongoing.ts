@@ -13,6 +13,7 @@ import { Match } from "effect";
 import type { TraceEdge, TraceNode, TraceNodeId } from "./tracer-model.ts";
 import {
   describeAbilityCheck,
+  describeAttackOutcomeTrigger,
   describeDc,
   describeDiceAmount,
   describeOngoingPredicate,
@@ -405,13 +406,13 @@ export function traceOngoingTrigger(
       edges.push({ from: procId, to: winId, relation: "opens_window" });
       return { hostId: winId, hostRelation: "grants" };
     }
-    case "on_caster_attack_hit": {
+    case "attack_outcome": {
       const winId = ids("win");
       nodes.push({
         id: winId,
         category: "window",
         atomKind: "on_hit_window",
-        label: "on_hit_window\n(caster hits attachment)",
+        label: `on_hit_window\n${describeAttackOutcomeTrigger(trigger)}`,
       });
       edges.push({ from: procId, to: winId, relation: "opens_window" });
       return { hostId: winId, hostRelation: "grants" };
@@ -770,13 +771,13 @@ export function traceOngoingTrigger(
       edges.push({ from: procId, to: winId, relation: "opens_window" });
       return { hostId: winId, hostRelation: "grants" };
     }
-    /* v8 ignore start -- @preserve -- OngoingTrigger is a decoded tagged union exhausted above */
-    default: {
-      const _: never = trigger;
-      throw new Error(`unhandled ongoing trigger: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- OngoingTrigger is a decoded tagged union exhausted above */
+  {
+    const _: never = trigger;
+    throw new Error(`unhandled ongoing trigger: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function describeOngoingTurnWindow(
@@ -792,13 +793,13 @@ export function describeOngoingTurnWindow(
       return `effect turn ${turnWindow.turn}`;
     case "effect_turn_range":
       return `effect turns ${turnWindow.from}-${turnWindow.to}`;
-    /* v8 ignore start -- @preserve -- the decoded ongoing turn-window union is exhausted above */
-    default: {
-      const _: never = turnWindow;
-      throw new Error(`unhandled ongoing turn window: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- the decoded ongoing turn-window union is exhausted above */
+  {
+    const _: never = turnWindow;
+    throw new Error(`unhandled ongoing turn window: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function traceOngoingOpEffect(

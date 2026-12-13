@@ -1,12 +1,23 @@
 import {
+  creationChoiceOptionId,
   decodeStoredCharacterBuild,
+  finalizeCharacterDraft,
   retainCharacterBuild,
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import {
   characterSheetId,
   retainCharacterSheetState,
 } from "@dnd/character-sheet-runtime";
-import { Hp } from "@dnd/shared/types";
+import {
+  completeSupportedProgressionDraft,
+  testProgression,
+  testUnitChoiceSourceKey,
+} from "@dnd/character-creation-runtime/test-support";
+import { unitId } from "@dnd/shared/game-facts";
+import { Hp, classLevel, proficiencyBonus } from "@dnd/shared/types";
+import assert from "node:assert/strict";
+import { spellRecord } from "../../battle-runtime/src/battle-runtime.test-support.ts";
+import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spell-battle.test-support.ts";
 import { ownedChargedItemFixture } from "../../character-creation-runtime/src/owned-charged-item.test-support.ts";
 import { buildFor } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
 import { generatedDiceSeed } from "./dice-sampling-service.ts";
@@ -36,6 +47,7 @@ import {
   decodeContinuationGraph,
   encodeContinuationGraph,
 } from "./continuation-graph.ts";
+import { parseCanonicalContinuation } from "./continuation-validation.ts";
 import { parseContinuationDescriptors } from "./continuation-type-descriptor.ts";
 import { handleToolCall } from "./server.ts";
 
@@ -157,6 +169,85 @@ describe("continuation storage integrity", () => {
     });
   });
 
+  test("reopens the earned Blessed Healer Battle procedure", () => {
+    const seed = generatedDiceSeed();
+    const root = createMcpPlaySessionRoot(undefined, undefined, seed);
+    const { unitLibrary, statBlockCatalog } = root;
+    const cleric = unitId("class_cleric");
+    const draft = completeSupportedProgressionDraft({
+      draftId: "draft:blessed-healer-continuation",
+      unitLibrary,
+      progression: testProgression(unitLibrary, cleric, 6),
+      preferredOptionIdsBySource: {
+        [testUnitChoiceSourceKey(cleric, "class_subclass_choice")]: [
+          creationChoiceOptionId("subclass_cleric_life_domain"),
+        ],
+      },
+    });
+    const finalized = finalizeCharacterDraft({ draft, unitLibrary });
+    if (finalized.tag !== "ready") {
+      throw new Error(
+        `Expected level-six Life Domain Cleric, got ${finalized.tag}.`,
+      );
+    }
+    const sheet = value(
+      availableCharacterSession({
+        characterId: characterSheetId("character:blessed-healer-continuation"),
+        build: finalized.build,
+        currentHp: Hp(1),
+        tempHp: Hp(0),
+        hitPointMaximumReduction: Hp(0),
+        conditions: [],
+        companion: { tag: "none" },
+        unitLibrary,
+        statBlockCatalog,
+      }),
+    );
+    root.sessionStore.characters.set(sheet);
+    const actorId = combatantId("blessed-healer-cleric");
+    const started = handleToolCall(root, "start_battle", {
+      battleId: "blessed-healer-continuation",
+      initiativeMode: "direct",
+      companionAdmissions: [],
+      initialCombatants: [
+        {
+          kind: "characterSession",
+          characterId: sheet.characterId,
+          combatantId: actorId,
+          initiative: 20,
+          ammunitionStocks: [],
+        },
+      ],
+    });
+    expect("isError" in started && started.isError).not.toBe(true);
+    const saved = value(encodePlaySessionContinuation(root));
+    const wire = value(
+      parseContinuationGraph(JSON.parse(JSON.stringify(saved))),
+    );
+    const restored = value(decodePlaySessionContinuation(root, seed, wire));
+    for (const playSession of [root, restored]) {
+      const battle = playSession.sessionStore.battleSession;
+      const actor = battle?.state.combatants.get(actorId);
+      if (actor?.origin.kind !== "character") {
+        throw new Error(
+          "Expected the active Cleric in the Battle continuation.",
+        );
+      }
+      const owner = battle?.context.characters
+        .get(actorId)
+        ?.unitProcedureOwnership.find(
+          ({ unitId: source }) => source === unitId("cleric_blessed_healer"),
+        );
+      expect(owner).toBeDefined();
+      const binding = actor.origin.execution.procedureBindings.find(
+        ({ procedureRef }) => procedureRef === owner?.procedureRef,
+      );
+      expect(binding?.procedure).toMatchObject({
+        execution: { kind: "spellSlotHealingCasterRecovery", flatHealing: 2 },
+      });
+    }
+  });
+
   test("rejects Character Session occupancy that contradicts the retained Battle", () => {
     const seed = generatedDiceSeed();
     const root = createMcpPlaySessionRoot(undefined, undefined, seed);
@@ -210,6 +301,99 @@ describe("continuation storage integrity", () => {
         _tag: "Failure",
         failure: expect.stringContaining("ownership is contradictory"),
       });
+    }
+  });
+
+  test("validates reanimation counts in retained spell presentation", () => {
+    const root = createMcpPlaySessionRoot();
+    const spell = spellRecord("animate_dead");
+    const mechanics = spell.mechanics;
+    assert(mechanics.family === "reanimated_creature");
+    const battle = spellBattle({
+      preparedSpells: [spell],
+      casterClassLevels: [{ className: "wizard", level: classLevel(5) }],
+      casterProficiencyBonus: proficiencyBonus(3),
+      spellSlots: [
+        { spellLevel: 1, count: 4 },
+        { spellLevel: 2, count: 3 },
+        { spellLevel: 3, count: 2 },
+      ],
+    });
+    const continuation = value(retainPlaySessionContinuation(root));
+    const retained = value(retainBattleRuntimeContinuation(battle, null));
+    const saved = {
+      ...continuation,
+      battle: { tag: "activeBattle", battle: retained, selectionId: null },
+    };
+    const reopen = (entry: unknown) => {
+      const graph = value(encodeContinuationGraph(root, entry));
+      const parsed = value(
+        parseContinuationGraph(JSON.parse(JSON.stringify(graph))),
+      );
+      return parseCanonicalContinuation(
+        value(decodeContinuationGraph(root, parsed)),
+      );
+    };
+
+    const reopened = value(reopen(saved));
+    assert(reopened.battle.tag === "activeBattle");
+    const preparedSpells = reopened.battle.battle.sessions.flatMap((session) =>
+      Array.from(session.characters.values()).flatMap(
+        ({ spellcastingPresentationSource }) =>
+          spellcastingPresentationSource?.preparedSpells ?? [],
+      ),
+    );
+    expect(preparedSpells.map(({ spell }) => spell.mechanics)).toContainEqual(
+      spell.mechanics,
+    );
+
+    const malformed = (count: number) => ({
+      ...saved,
+      battle: {
+        ...saved.battle,
+        battle: {
+          ...retained,
+          sessions: retained.sessions.map((session) => ({
+            ...session,
+            characters: new Map<ReturnType<typeof combatantId>, unknown>(
+              Array.from(session.characters, ([id, character]) => {
+                const presentation = character.spellcastingPresentationSource;
+                if (presentation === undefined) return [id, character] as const;
+                return [
+                  id,
+                  {
+                    ...character,
+                    spellcastingPresentationSource: {
+                      ...presentation,
+                      preparedSpells: presentation.preparedSpells.map(
+                        (entry) => ({
+                          ...entry,
+                          spell: {
+                            ...spell,
+                            mechanics: {
+                              ...mechanics,
+                              menu: mechanics.menu.map((row) => ({
+                                ...row,
+                                options: row.options.map((option) => ({
+                                  ...option,
+                                  count,
+                                })),
+                              })),
+                            },
+                          },
+                        }),
+                      ),
+                    },
+                  },
+                ] as const;
+              }),
+            ),
+          })),
+        },
+      },
+    });
+    for (const count of [-1, 0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(Result.isFailure(reopen(malformed(count)))).toBe(true);
     }
   });
 

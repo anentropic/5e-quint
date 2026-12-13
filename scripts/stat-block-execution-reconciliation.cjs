@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 const prettier = require("prettier");
 const { validateRawCoverageOwnerClaims } = require("./raw-coverage-check.cjs");
@@ -57,6 +58,8 @@ const pressureDispositionKinds = new Set([
   "missingOwner",
   "textOnly",
   "tableOwned",
+  "initializationOwned",
+  "tableWorldContinuation",
   "malformed",
 ]);
 
@@ -298,7 +301,23 @@ for (const definition of missingOwnerDefinitions.filter((entry) =>
   formallyCoveredFamilyIds.add(definition.id);
 }
 
+const armorClassIncludedFamily = {
+  id: "stat-block.spell-invocation.armor-class-included",
+  title: "Stat Block spell effect already included in Armor Class",
+  state: "initializationOwned",
+  issueNumber: 436,
+};
+
+const createdSubstanceContinuationFamily = {
+  id: "stat-block.spell-invocation.created-substance-substitution",
+  title: "Stat Block created-substance substitution continuation",
+  state: "tableWorldContinuation",
+  issueNumber: 431,
+};
+
 const closedFamilyDefinitions = [
+  createdSubstanceContinuationFamily,
+  armorClassIncludedFamily,
   {
     id: "stat-block.text-only.procedure",
     title: "Text-only Stat Block procedure presentation",
@@ -376,6 +395,30 @@ function proposalMembership(pressure) {
 }
 
 function closedFamilyId(occurrence) {
+  if (occurrence.disposition.kind === "tableWorldContinuation") {
+    if (
+      occurrence.kind !== "spellReference" ||
+      occurrence.disposition.continuation?.ordinal !== 1 ||
+      occurrence.disposition.continuation?.delta?.kind !==
+        "created_substance_substitution"
+    ) {
+      fail(
+        `Unknown Stat Block table/world continuation for ${occurrence.rowId}.`,
+      );
+    }
+    return createdSubstanceContinuationFamily.id;
+  }
+  if (occurrence.disposition.kind === "initializationOwned") {
+    if (
+      occurrence.kind !== "spellReference" ||
+      occurrence.disposition.effect !== "armorClassAlreadyIncludesEffect"
+    ) {
+      fail(
+        `Unknown Stat Block initialization evidence for ${occurrence.rowId}.`,
+      );
+    }
+    return armorClassIncludedFamily.id;
+  }
   if (occurrence.disposition.kind === "malformed") {
     return "stat-block.malformed";
   }
@@ -527,9 +570,20 @@ function buildReconciliation(pressure, requirePopulatedFamilies = true) {
     const restricted = families.find(
       (family) => family.id === "stat-block.spell-invocation.restricted",
     );
-    if (selfOnly.occurrenceCount !== 1 || restricted.occurrenceCount !== 22)
+    const armorClassIncluded = families.find(
+      (family) => family.id === armorClassIncludedFamily.id,
+    );
+    const createdSubstance = families.find(
+      (family) => family.id === createdSubstanceContinuationFamily.id,
+    );
+    if (
+      selfOnly.occurrenceCount !== 1 ||
+      armorClassIncluded.occurrenceCount !== 2 ||
+      createdSubstance.occurrenceCount !== 1 ||
+      restricted.occurrenceCount !== 19
+    )
       fail(
-        "Restricted invocation partition must remain 1 self-only at-will condition and 22 typed unsupported.",
+        "Restricted invocation partition must contain 1 self-only at-will condition, 2 initialization-owned effects, 1 table/world continuation and 19 typed unsupported.",
       );
     const limited = families.find(
       (family) => family.id === "stat-block.spellcasting.limited-group",
@@ -1003,6 +1057,25 @@ function assertCurrent(filePath, expected) {
   }
 }
 
+function reportDigest(report) {
+  return `${createHash("sha256").update(report).digest("hex")}\n`;
+}
+
+function writeArtifacts(directory, inventory, report) {
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, "inventory.json"), inventory);
+  fs.writeFileSync(path.join(directory, "REPORT.sha256"), reportDigest(report));
+  const rendered = path.join(directory, "REPORT.md");
+  if (fs.existsSync(rendered)) fs.writeFileSync(rendered, report);
+}
+
+function assertArtifacts(directory, inventory, report) {
+  assertCurrent(path.join(directory, "inventory.json"), inventory);
+  assertCurrent(path.join(directory, "REPORT.sha256"), reportDigest(report));
+  const rendered = path.join(directory, "REPORT.md");
+  if (fs.existsSync(rendered)) assertCurrent(rendered, report);
+}
+
 async function formatArtifact(contents, filePath) {
   const configuration = await prettier.resolveConfig(filePath);
   return prettier.format(contents, { ...configuration, filepath: filePath });
@@ -1054,6 +1127,8 @@ async function runSelfTest() {
       missingOwner: 1,
       textOnly: 1,
       tableOwned: 0,
+      initializationOwned: 0,
+      tableWorldContinuation: 0,
       malformed: 0,
     },
     occurrences,
@@ -1373,18 +1448,47 @@ async function runSelfTest() {
     renderReport(realReconciliation),
     reportPath,
   );
-  assertCurrent(inventoryPath, expectedInventory);
-  assertCurrent(reportPath, expectedReport);
+  assertArtifacts(outputDirectory, expectedInventory, expectedReport);
 
   const staleFixtureDirectory = fs.mkdtempSync(
     path.join(root, ".stat-block-reconciliation-self-test-"),
   );
   try {
-    const stalePath = path.join(staleFixtureDirectory, "inventory.json");
-    fs.writeFileSync(stalePath, "{}\n");
+    const fixtureInventory = path.join(staleFixtureDirectory, "inventory.json");
+    const fixtureDigest = path.join(staleFixtureDirectory, "REPORT.sha256");
+    const fixtureReport = path.join(staleFixtureDirectory, "REPORT.md");
+    const check = () =>
+      assertArtifacts(staleFixtureDirectory, expectedInventory, expectedReport);
+    writeArtifacts(staleFixtureDirectory, expectedInventory, expectedReport);
+    if (
+      JSON.stringify(fs.readdirSync(staleFixtureDirectory).sort()) !==
+      JSON.stringify(["REPORT.sha256", "inventory.json"])
+    ) {
+      fail(
+        "Default writer must retain JSON and exact report digest without Markdown.",
+      );
+    }
+    check();
+    fs.writeFileSync(fixtureInventory, "{}\n");
+    assertThrowsWith("stale inventory", check, "is stale");
+    fs.writeFileSync(fixtureInventory, expectedInventory);
+    fs.unlinkSync(fixtureDigest);
+    assertThrowsWith("missing report digest", check, "is stale");
+    fs.writeFileSync(fixtureDigest, "stale\n");
+    assertThrowsWith("stale report digest", check, "is stale");
+    fs.writeFileSync(fixtureDigest, reportDigest(expectedReport));
+    fs.writeFileSync(fixtureReport, "stale\n");
+    assertThrowsWith("stale optional Markdown", check, "is stale");
+    writeArtifacts(staleFixtureDirectory, expectedInventory, expectedReport);
+    check();
     assertThrowsWith(
-      "stale artifact bytes",
-      () => assertCurrent(stalePath, expectedInventory),
+      "changed rendered bytes",
+      () =>
+        assertArtifacts(
+          staleFixtureDirectory,
+          expectedInventory,
+          expectedReport + "changed",
+        ),
       "is stale",
     );
   } finally {
@@ -1406,13 +1510,14 @@ async function main() {
     inventoryPath,
   );
   const report = await formatArtifact(renderReport(reconciliation), reportPath);
+  if (process.argv.includes("--render-report")) {
+    process.stdout.write(report);
+    return;
+  }
   if (write) {
-    fs.mkdirSync(outputDirectory, { recursive: true });
-    fs.writeFileSync(inventoryPath, inventory);
-    fs.writeFileSync(reportPath, report);
+    writeArtifacts(outputDirectory, inventory, report);
   } else {
-    assertCurrent(inventoryPath, inventory);
-    assertCurrent(reportPath, report);
+    assertArtifacts(outputDirectory, inventory, report);
   }
   console.log(
     `Stat Block execution reconciliation current: ${reconciliation.assignments.length} rows across ${reconciliation.families.length} families.`,

@@ -1216,6 +1216,12 @@ describe("character creation hole discovery", () => {
         "weapon_flail",
         "weapon_greataxe",
         "weapon_quarterstaff",
+        "weapon_greatclub",
+        "weapon_trident",
+        "weapon_war_pick",
+        "weapon_battleaxe",
+        "weapon_warhammer",
+        "weapon_javelin",
       ]),
     );
     if (weaponMasteryHole === undefined) {
@@ -1223,6 +1229,24 @@ describe("character creation hole discovery", () => {
     }
     expect(supportedHoleOptionIds(weaponMasteryHole)).toEqual(
       expect.arrayContaining(["weapon_greataxe", "weapon_quarterstaff"]),
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_greatclub",
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_trident",
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_war_pick",
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_battleaxe",
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_warhammer",
+    );
+    expect(supportedHoleOptionIds(weaponMasteryHole)).not.toContain(
+      "weapon_javelin",
     );
     expect(
       holeById(
@@ -2206,12 +2230,18 @@ describe("character creation hole discovery", () => {
       kind: "choice",
       cardinality: { tag: "between", min: 1, max: 3 },
       options: [
+        { optionId: "armor_hide_armor" },
+        {
+          optionId: "weapon_light_crossbow",
+          unitRef: { unitId: "weapon_light_crossbow" },
+        },
         { optionId: "armor_chain_mail" },
         { optionId: "weapon_longsword" },
         { optionId: "weapon_dagger" },
         { optionId: "weapon_quarterstaff" },
         { optionId: "weapon_flail" },
         { optionId: "equipment_shield" },
+        { optionId: "weapon_javelin" },
       ],
     });
     expect(
@@ -2950,6 +2980,7 @@ describe("character creation batch fill", () => {
 
   test("accepts a legal batch atomically, increments revision, and rederives holes", () => {
     const draft = createTestDraft("draft:batch-accepted");
+    const before = structuredClone(draft);
     const result = fillCreationHoles({
       draft,
       unitLibrary,
@@ -2962,6 +2993,7 @@ describe("character creation batch fill", () => {
       return;
     }
 
+    expect(draft).toEqual(before);
     expect(draft.revision).toBe(0);
     expect(result.draft.revision).toBe(1);
     expect(result.draft.selections).toMatchObject({
@@ -3119,6 +3151,92 @@ describe("character creation batch fill", () => {
       issues: [{ tag: "illegalFill", code: "invalidChoice", fillIndex: 0 }],
     });
   });
+
+  test.each([
+    {
+      code: "invalidChoice",
+      fill: choiceFill("cc:draft:draft.species", "background_soldier"),
+    },
+    {
+      code: "unknownHole",
+      fill: choiceFill(
+        testUnitHoleId("class_fighter", "equipment_purchase"),
+        "armor_chain_mail",
+      ),
+    },
+    {
+      code: "duplicateFill",
+      fill: choiceFill("cc:draft:draft.background", "background_soldier"),
+    },
+    {
+      code: "wrongFillKind",
+      fill: choiceFill("cc:draft:draft.abilityScoreGeneration", "species_orc"),
+    },
+    {
+      code: "tooFewChoices",
+      fill: choiceFill("cc:draft:draft.languages"),
+    },
+    {
+      code: "tooManyChoices",
+      fill: choiceFill(
+        "cc:draft:draft.languages",
+        "Dwarvish",
+        "Elvish",
+        "Goblin",
+      ),
+    },
+    {
+      code: "unsupportedChoice",
+      fill: choiceFill("cc:draft:draft.alignment", "neutral_good"),
+    },
+  ])(
+    "preserves the entire draft when a later fill fails with $code",
+    ({ code, fill }) => {
+      const draft = createTestDraft(`draft:atomic-rejection:${code}`);
+      const before = structuredClone(draft);
+      const supportProfile =
+        code === "unsupportedChoice"
+          ? narrowPhaseOneSupportProfile
+          : CHARACTER_CREATION_SUPPORT_PROFILE;
+      const originalFinalization = finalizeCharacterDraft({
+        draft,
+        unitLibrary,
+        supportProfile,
+      });
+      const result = fillCreationHoles({
+        draft,
+        unitLibrary,
+        supportProfile,
+        expectedRevision: draft.revision,
+        fills: [
+          choiceFill("cc:draft:draft.background", "background_soldier"),
+          fill,
+        ],
+      });
+
+      expect(result.tag).toBe("rejected");
+      expect(draft).toEqual(before);
+      expect(result.draft).toEqual(before);
+      expect(result.finalization).toEqual(originalFinalization);
+      expect(result.holes).toEqual(
+        originalFinalization.tag === "incomplete"
+          ? originalFinalization.holes
+          : [],
+      );
+      if (result.tag === "rejected") {
+        expect(result.issues).toEqual([
+          expect.objectContaining({ code, fillIndex: 1 }),
+        ]);
+      }
+      expect(
+        finalizeCharacterDraft({
+          draft,
+          unitLibrary,
+          supportProfile,
+        }),
+      ).toEqual(originalFinalization);
+    },
+  );
 
   test("accepts a surfaced class item-bundle option id", () => {
     const draft = createTestDraft("draft:batch-fighter-item-equipment");
@@ -3355,11 +3473,15 @@ describe("character creation batch fill", () => {
 
   test("rejects stale revisions while still reporting diagnosable fill issues", () => {
     const draft = createTestDraft("draft:batch-stale");
+    const before = structuredClone(draft);
     const result = fillCreationHoles({
       draft,
       unitLibrary,
       expectedRevision: draftRevision(draft.revision + 1),
-      fills: [choiceFill("cc:draft:draft.background", "species_orc")],
+      fills: [
+        choiceFill("cc:draft:draft.species", "species_orc"),
+        choiceFill("cc:draft:draft.background", "species_orc"),
+      ],
     });
 
     expect(result.tag).toBe("rejected");
@@ -3367,7 +3489,11 @@ describe("character creation batch fill", () => {
       return;
     }
 
-    expect(result.draft).toBe(draft);
+    expect(draft).toEqual(before);
+    expect(result.draft).toEqual(before);
+    expect(result.finalization).toEqual(
+      finalizeCharacterDraft({ draft: before, unitLibrary }),
+    );
     expect(result.issues.map((issue) => issue.code)).toEqual([
       "staleRevision",
       "invalidChoice",
@@ -10684,6 +10810,69 @@ describe("character creation finalization", () => {
     expect(result.build.equipment.startingEquipmentCurrencyRemainderCp).toBe(
       10480,
     );
+  });
+
+  test.each([
+    { classId: "class_fighter", coinOption: "option_c", startingGp: 205 },
+    { classId: "class_paladin", coinOption: "option_b", startingGp: 200 },
+  ] as const)(
+    "buys and equips one Javelin for $classId at 50 CP",
+    ({ classId, coinOption, startingGp }) => {
+      const classUnitId = authoredUnitId(classId);
+      const draft = completeSupportedProgressionDraft({
+        draftId: `draft:${classId}-javelin-purchase`,
+        unitLibrary,
+        progression: testProgression(unitLibrary, classUnitId, 1),
+        preferredOptionIdsBySource: {
+          [testUnitChoiceSourceKey(classUnitId, "class_equipment_choice")]: [
+            creationChoiceOptionId(coinOption),
+          ],
+          [testUnitChoiceSourceKey(classUnitId, "equipment_purchase")]: [
+            creationChoiceOptionId("weapon_javelin"),
+          ],
+        },
+        fixtureOptionIds: manifestFixtureOptionIds,
+      });
+      const result = finalizeCharacterDraft({ draft, unitLibrary });
+
+      expect(result.tag, JSON.stringify(result)).toBe("ready");
+      if (result.tag !== "ready") return;
+      const javelinId = testCharacterEquipmentItemId("main", "weapon_javelin");
+      expect(result.build.equipment).toEqual({
+        startingEquipmentCurrencyRemainderCp: startingGp * 100 - 50,
+        owned: [{ kind: "catalogItem", itemId: javelinId, quantity: 1 }],
+        loadout: { weapon: { itemId: javelinId, grip: "one_handed" } },
+      });
+    },
+  );
+
+  test("offers no Javelin purchase on the Wizard coin route", () => {
+    const holes = discoverCreationHoles({
+      draft: draftWithSelections({
+        progression: testProgression(
+          unitLibrary,
+          authoredUnitId("class_wizard"),
+          1,
+        ),
+        background: authoredUnitId("background_soldier"),
+        choices: [
+          selectedChoice("class_wizard", "class_equipment_choice", "option_b"),
+          selectedChoice(
+            "background_soldier",
+            "background_equipment_choice",
+            "option_b",
+          ),
+        ],
+      }),
+      unitLibrary,
+    });
+
+    const purchase = holeById(
+      holes,
+      testUnitHoleId("class_wizard", "equipment_purchase"),
+    );
+    expect(optionIds(purchase)).toContain("weapon_dagger");
+    expect(optionIds(purchase)).not.toContain("weapon_javelin");
   });
 
   test("converts a two-decimal GP catalog price to exact CP", () => {

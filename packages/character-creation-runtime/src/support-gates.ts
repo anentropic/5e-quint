@@ -198,7 +198,7 @@ const SINGLE_CLASS_LEVEL_FRONTIERS = [
   },
   {
     classUnitId: authoredUnitId(SRD_RANGER_CLASS_UNIT_ID),
-    throughClassLevel: characterClassLevel(10),
+    throughClassLevel: characterClassLevel(13),
   },
   {
     classUnitId: authoredUnitId(SRD_ROGUE_CLASS_UNIT_ID),
@@ -214,7 +214,7 @@ const SINGLE_CLASS_LEVEL_FRONTIERS = [
   },
   {
     classUnitId: authoredUnitId(WIDTH_CLASS_WIZARD_UNIT_ID),
-    throughClassLevel: characterClassLevel(8),
+    throughClassLevel: characterClassLevel(9),
   },
 ] as const satisfies ProgressionCapabilities["singleClassLevelFrontiers"];
 
@@ -440,6 +440,14 @@ export const CHARACTER_CREATION_SUPPORT_PROFILE = {
     {
       slot: LOADOUT_WEAPON_SLOT,
       unitId: authoredUnitId(PHASE1_WEAPON_QUARTERSTAFF_UNIT_ID),
+      optionId: PHASE1_LOADOUT_WEAPON_OPTION_ID,
+      label: "Wielded one-handed",
+      buildSlot: "weapon",
+      grip: "one_handed",
+    },
+    {
+      slot: LOADOUT_WEAPON_SLOT,
+      unitId: authoredUnitId("weapon_javelin"),
       optionId: PHASE1_LOADOUT_WEAPON_OPTION_ID,
       label: "Wielded one-handed",
       buildSlot: "weapon",

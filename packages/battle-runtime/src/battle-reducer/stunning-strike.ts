@@ -11,7 +11,7 @@ import {
   type AttackGrant,
 } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import {
-  attackOutcomeFactsForCharacterAttack,
+  attackOutcomeFactsForAttack,
   CREATURE_ATTACK_TARGET,
 } from "./statblock-attacks.ts";
 import { difficultyClass } from "@dnd/shared/types";
@@ -40,6 +40,7 @@ import type {
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { SPEED_HALVED_RATIO } from "./domain-constants.ts";
 import {
+  afterFailedSave,
   offeredTriggeredUse,
   triggeredUseEntry,
   withCombatantAtPoint,
@@ -187,14 +188,19 @@ function applyStunningStrikeSavingThrow(
   }
   /* v8 ignore stop -- @preserve */
   const succeeded = outcomes[0].succeeded;
-  return withCombatantAtPoint(savingThrowState, hit.targetId, (target) => ({
-    tag: "ok",
-    state: succeeded
-      ? applyStunningStrikeSuccess(savingThrowState, hit, target)
-      : applyStunningStrikeFailure(savingThrowState, hit, target),
-    shovePushes: [],
-    movedCreatureIds: [],
-  }));
+  const applied = withCombatantAtPoint(
+    savingThrowState,
+    hit.targetId,
+    (target) => ({
+      tag: "ok",
+      state: succeeded
+        ? applyStunningStrikeSuccess(savingThrowState, hit, target)
+        : applyStunningStrikeFailure(savingThrowState, hit, target),
+      shovePushes: [],
+      movedCreatureIds: [],
+    }),
+  );
+  return succeeded ? applied : afterFailedSave(applied, hit.targetId);
 }
 
 type StunningStrikeSaveHoleKeys = TriggeredUseFollowUp<"savingThrowOutcome">;
@@ -380,7 +386,7 @@ function stunningStrikeRiderOffered(
     attackOutcomeTriggerFires(
       selected.execution.stunningStrike.trigger,
       "attackHit",
-      attackOutcomeFactsForCharacterAttack(
+      attackOutcomeFactsForAttack(
         input.state,
         input.actorId,
         input.attack,

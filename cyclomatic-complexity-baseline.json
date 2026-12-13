@@ -17,7 +17,7 @@
     },
     "packages/battle-runtime/src/battle-act-composition.ts": {
       "module/binding:directSpellProcedurePresentationText": 13,
-      "module/binding:intrinsicActPresentation": 17,
+      "module/binding:intrinsicActPresentation": 16,
       "module/binding:intrinsicActPresentationText": 10,
       "module/binding:intrinsicSubjectPresentation": 14,
       "module/binding:procedurePresentationJoin": 21
@@ -32,7 +32,6 @@
       "module/binding:resolveReplaceSelfTransformationModeCommand": 12
     },
     "packages/battle-runtime/src/battle-reducer/after-hit-spell-routes.ts": {
-      "module/binding:afterHitSpellRouteForInterrupt": 19,
       "module/binding:afterHitSpellTurnBoundaryRouteForResolution": 11
     },
     "packages/battle-runtime/src/battle-reducer/api-lifecycle.ts": {
@@ -41,22 +40,18 @@
       "module/binding:battleInitializationLeafIssueFromStateIssue": 10
     },
     "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts": {
-      "module/binding:attackDamageHole": 12,
+      "module/binding:attackDamageHole": 11,
       "module/binding:martialArtsLoadoutEligible": 10,
       "module/binding:offHandAttackActionOptionsForActor": 12,
       "module/binding:weaponAttackWithActiveSacredWeapon": 13
     },
     "packages/battle-runtime/src/battle-reducer/attack-damage-redirect.ts": {
       "module/binding:attackDamageReductionZeroDamageRedirectSelection": 11,
-      "module/binding:resolveAttackDamageReductionZeroDamageRedirectAfterReduction": 18
-    },
-    "packages/battle-runtime/src/battle-reducer/attack-hit-bonus-action-spell-procedures.ts": {
-      "module/binding:resolveCastAttackHitBonusActionSpellCommand": 33
+      "module/binding:resolveAttackDamageReductionZeroDamageRedirectAfterReduction": 17
     },
     "packages/battle-runtime/src/battle-reducer/attack-main.ts": {
       "module/binding:brutalStrikeSelection": 10,
-      "module/binding:resolveAdditionalWeaponAttackDamage": 9,
-      "module/binding:resolveSelectedAttackBeforeDamage": 181
+      "module/binding:resolveSelectedAttackBeforeDamage": 148
     },
     "packages/battle-runtime/src/battle-reducer/attack-resolution.ts": {
       "module/binding:classFeatureExtraAttackForActor": 10,
@@ -68,17 +63,17 @@
       "module/binding:resolveShakeAwakeFromHitPointBudgetCondition": 9,
       "module/binding:resolveShakeAwakeFromSaveGatedAreaControl": 9,
       "module/binding:resolveShove": 13,
-      "module/binding:spendAttackAction": 11,
+      "module/binding:spendAttackAction": 10,
       "module/binding:spendAttackTurnResources": 10,
-      "module/binding:validateAttackDamageFill": 15,
-      "module/binding:validateRolledDiceForWeaponAttack": 10
+      "module/binding:validateAttackDamageFill": 11,
+      "module/binding:validateRolledDiceForWeaponAttack": 11
     },
     "packages/battle-runtime/src/battle-reducer/attack-roll-mode-collector.ts": {
       "module/binding:activeEffectGrantsAttackRollMode": 9,
       "module/binding:activeEffectGrantsAttackRollMode/call:target?.activeEffects.some:argument-0": 17
     },
     "packages/battle-runtime/src/battle-reducer/attack-roll.ts": {
-      "module/binding:attackRollOngoingFeatureActivationProfile": 13
+      "module/binding:attackRollOngoingFeatureActivationProfile": 12
     },
     "packages/battle-runtime/src/battle-reducer/attack-routes.ts": {
       "module/binding:battleActionRouteForResolution": 11,
@@ -96,7 +91,7 @@
       "module/binding:characterEffectiveLoadoutFromOrigin": 9
     },
     "packages/battle-runtime/src/battle-reducer/combatant-lifecycle-routes.ts": {
-      "module/binding:concentrationRouteForResolution": 22,
+      "module/binding:concentrationRouteForResolution": 21,
       "module/binding:zeroHitPointConcentrationTeardown": 9
     },
     "packages/battle-runtime/src/battle-reducer/combatant-removal.ts": {
@@ -129,7 +124,6 @@
       "module/binding:resolveCunningStrikePostDamageMovement": 9
     },
     "packages/battle-runtime/src/battle-reducer/damage-apply.ts": {
-      "module/binding:applyBattleHitPointDamage": 21,
       "module/binding:applyHpDamage": 16,
       "module/binding:concentrationBrokenEffectFrom": 10
     },
@@ -140,7 +134,7 @@
       "module/binding:damageRelationshipQuestions": 13
     },
     "packages/battle-runtime/src/battle-reducer/dispatcher.ts": {
-      "module/binding:resolveBattleSubjectAfterD20TestRerolls/call:iife:argument--1": 66
+      "module/binding:resolveBattleSubjectAfterD20TestRerolls/call:iife:argument--1": 65
     },
     "packages/battle-runtime/src/battle-reducer/effect-lifecycle-routes.ts": {
       "module/binding:rollModifierRouteForResolution": 16,
@@ -173,8 +167,6 @@
       "module/binding:resumeInterruptedProcedure": 14
     },
     "packages/battle-runtime/src/battle-reducer/interrupt-execution.ts": {
-      "module/binding:attackHitBonusActionSpellReactionChoices": 10,
-      "module/binding:attackHitBonusActionSpellReactionChoices/call:executableSpellProceduresForActor(state, actor).flatMap:argument-0": 10,
       "module/binding:retaliationReactionAttackChoices": 9,
       "module/binding:stateForOpeningInterruptCheckpoint": 9
     },
@@ -185,7 +177,7 @@
       "module/binding:interruptStackResumeDiscoveryRouteForResolution": 9
     },
     "packages/battle-runtime/src/battle-reducer/magic-suppression-action-interdiction.ts": {
-      "module/binding:magicSuppressionSubjectInterdiction": 13
+      "module/binding:magicSuppressionSubjectInterdiction": 11
     },
     "packages/battle-runtime/src/battle-reducer/marked-damage-routes.ts": {
       "module/binding:markedDamageRiderRouteForResolution": 12
@@ -209,7 +201,7 @@
       "module/binding:monkFocusResourceForActor": 11
     },
     "packages/battle-runtime/src/battle-reducer/monk-focus.ts": {
-      "module/binding:heightenedPatientDefenseTemporaryHitPointsRollRequest": 14,
+      "module/binding:heightenedPatientDefenseTemporaryHitPointsRollRequest": 12,
       "module/binding:heightenedStepOfTheWindCarryRequestForInput": 14,
       "module/binding:resolveMonkFocusOption": 11
     },
@@ -232,7 +224,7 @@
       "module/binding:resolveOpenHandTechniqueSaveChoice": 11
     },
     "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts": {
-      "module/binding:resolveReactionAttackDamageTransaction": 18
+      "module/binding:resolveReactionAttackDamageTransaction": 17
     },
     "packages/battle-runtime/src/battle-reducer/passive-projection-routes.ts": {
       "module/binding:passiveProjectionRouteForDiscoveredAct": 10,
@@ -335,7 +327,6 @@
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/ongoing-spell-end.ts": {
       "module/binding:ongoingSpellEndUnrelatedFill": 32,
-      "module/binding:ongoingSpellTargetChoices": 9,
       "module/binding:resolveOngoingSpellEndSpellAct": 11
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/persistent-area-save-composite.ts": {
@@ -346,9 +337,6 @@
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/persistent-armor-effect.ts": {
       "module/binding:resolvePersistentArmorEffect": 13
-    },
-    "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/scalar-buff.ts": {
-      "module/binding:resolveScalarBuff": 9
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/source-turn-translation-persistent-area-save-damage.ts": {
       "module/binding:translatingPersistentAreaSaveGateDamageAmount": 15
@@ -398,35 +386,35 @@
       "module/binding:resolveDirectionalPersistentAreaSpellAct": 31
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-burst.ts": {
-      "module/binding:resolveAttackBurstSaveDamageSpellAct": 119
+      "module/binding:resolveAttackBurstSaveDamageSpellAct": 113
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-sequence.ts": {
       "module/binding:resolveSpellAttackSequenceAct": 20,
       "module/binding:resolveSpellAttackSequenceCreaturePart": 62,
-      "module/binding:resolveSpellAttackSequenceObjectPart": 20
+      "module/binding:resolveSpellAttackSequenceObjectPart": 19
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts": {
-      "module/binding:chainedSpellFillSet": 37,
+      "module/binding:chainedSpellFillSet": 36,
       "module/binding:chainedSpellStepIndexForFill": 9,
       "module/binding:resolveChainedSpellAttackDamageAct": 62
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-fill-set.ts": {
       "module/binding:spellAttackSequencePartIndexForHole": 12,
-      "module/binding:spellFillSet": 232,
+      "module/binding:spellFillSet": 231,
       "module/binding:spellFillSetSavingThrowTargeting": 19
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-object-contact-damage.ts": {
       "module/binding:applyObjectContactPenalties": 9,
       "module/binding:objectContactDamageUnrelatedFillsMessage": 28,
-      "module/binding:resolveObjectContactDamage": 47,
+      "module/binding:resolveObjectContactDamage": 46,
       "module/binding:resolveObjectContactDamageSpellAct": 13,
       "module/binding:validateObjectContactTargets": 15
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-object-target.ts": {
-      "module/binding:resolveObjectTargetSpellAttackCore": 34
+      "module/binding:resolveObjectTargetSpellAttackCore": 33
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-prepared-slot.ts": {
-      "module/binding:resolvePreparedSlotSpellAct": 45
+      "module/binding:resolvePreparedSlotSpellAct": 44
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-release.ts": {
       "module/binding:movableLightFillSetHasUnrelatedFills": 22,
@@ -441,7 +429,7 @@
       "module/binding:resolveSaveGateAttackRollAdvantageSpellAct": 12,
       "module/binding:resolveSaveGateConditionImmunitySpellAct": 14,
       "module/binding:resolveSaveGateConditionSpellAct": 24,
-      "module/binding:resolveSaveGateDamageSpellAct": 76,
+      "module/binding:resolveSaveGateDamageSpellAct": 75,
       "module/binding:resolveSaveGatedConditionWithRepeatSpellAct": 14,
       "module/binding:resolveSavingThrowOutcomes": 60,
       "module/binding:saveMetamagicSelectionState": 31,
@@ -455,7 +443,7 @@
     "packages/battle-runtime/src/battle-reducer/spells-resolve.ts": {
       "module/binding:resolveBonusActionDashSpellAct": 11,
       "module/binding:resolveBonusActionSpellAct": 26,
-      "module/binding:resolveSpellActInternal": 167,
+      "module/binding:resolveSpellActInternal": 161,
       "module/binding:resolveSpellActInternal/call:iife:argument--1": 40
     },
     "packages/battle-runtime/src/battle-reducer/spells-targeting.ts": {
@@ -466,9 +454,7 @@
     },
     "packages/battle-runtime/src/battle-reducer/statblock-attacks.ts": {
       "module/binding:attackRollMissToHitReplacementForProcedure": 9,
-      "module/binding:eligibleAttackDamageRiders/call:attacker.origin.execution.procedureBindings.flatMap:argument-0": 10,
-      "module/binding:passiveRangedAttackRollBonus": 12,
-      "module/binding:selectedAttackDamageTypeForProfile": 9
+      "module/binding:passiveRangedAttackRollBonus": 12
     },
     "packages/battle-runtime/src/battle-reducer/triggered-reaction-spell-procedures.ts": {
       "module/binding:resolveCastTriggeredReactionSpellCommand": 26,
@@ -489,7 +475,7 @@
       "module/binding:resolveDruidWildShapeUnitFeature": 15,
       "module/binding:resolveMagicActionAreaSaveDamageHealingUnitFeature": 13,
       "module/binding:resolveMagicActionHealingPoolUnitFeature": 9,
-      "module/binding:resolveMagicActionSaveGatedConditionUnitFeature": 9,
+      "module/binding:resolveMagicActionSaveGatedConditionUnitFeature": 10,
       "module/binding:resolveUnitFeature": 15,
       "module/binding:resolveUnitFeatureHeldWeaponActivation": 10,
       "module/binding:validateAttackActionAreaSaveDamageReplacementSavingThrows": 14,
@@ -560,7 +546,6 @@
       "module/binding:attackActionAreaSaveDamageReplacementProfileForUnit": 22,
       "module/binding:attackActionAttackCountScalingProfileForUnit": 10,
       "module/binding:attackDamageDieFloorProfileForUnit": 10,
-      "module/binding:attackDamageRiderMechanicsProjection": 19,
       "module/binding:bardicInspirationReactionReduction": 10,
       "module/binding:battleDruidWildCompanionSpellCastSupportForUnit": 10,
       "module/binding:battleRetaliationReactionAttackSupportForUnit": 25,
@@ -608,8 +593,8 @@
       "module/binding:featurePreparedSpellAccess": 11
     },
     "packages/character-battle-runtime/src/battle-creature-init.ts": {
-      "module/binding:battleCreatureInitFromCharacterBuild/call:Result.gen:argument-0": 30,
-      "module/binding:characterBattlePersistedUsesRemaining": 15
+      "module/binding:battleCreatureInitFromCharacterBuild/call:Result.gen:argument-0": 28,
+      "module/binding:characterBattlePersistedUsesRemaining": 13
     },
     "packages/character-battle-runtime/src/battle-support-profiles.ts": {
       "module/binding:characterBattleWeaponMasterySelections": 9
@@ -686,9 +671,6 @@
       "module/binding:parseStoredRetainedCompanionManifestation": 10,
       "module/binding:retainedCompanionCreationSource": 18
     },
-    "packages/character-sheet-runtime/src/contact-patron.ts": {
-      "module/binding:castContactPatron": 10
-    },
     "packages/character-sheet-runtime/src/creation-spell.ts": {
       "module/binding:creationInvocationFromSpell": 12,
       "module/binding:isCreationCreateObjectEffect": 11
@@ -721,7 +703,6 @@
     },
     "packages/character-sheet-runtime/src/healing-rest-benefit.ts": {
       "module/binding:applyCharacterSheetSpellRestBenefit": 9,
-      "module/binding:arcaneRecoverySpellSlotRefund": 11,
       "module/binding:characterSheetSpellRestBenefitEffects": 18,
       "module/binding:characterSheetSpellRestBenefitProfile": 19,
       "module/binding:characterSheetSpellSlotSpendSource": 13,
@@ -767,7 +748,7 @@
       "module/binding:seemingTargetIssue": 11
     },
     "packages/character-sheet-runtime/src/sheet-lifecycle.ts": {
-      "module/binding:parseStoredRestFeatureUses": 19,
+      "module/binding:parseStoredRestFeatureUses": 18,
       "module/binding:rebuildCharacterSheet": 24,
       "module/binding:restFeatureUseStateMatchesBuild": 15,
       "module/binding:spentHitDiceFromInput": 11
@@ -842,8 +823,7 @@
       "module/binding:get5etoolsUrl": 18
     },
     "packages/surface/src/interpreter/tracer-activated-abilities.ts": {
-      "module/binding:traceActivationCost": 11,
-      "module/binding:traceResetCadence": 15
+      "module/binding:traceActivationCost": 11
     },
     "packages/surface/src/interpreter/tracer-activation.ts": {
       "module/binding:tracePhase": 26
@@ -858,7 +838,7 @@
       "module/binding:traceAttachmentAndAreaEffectAtom": 82
     },
     "packages/surface/src/interpreter/tracer-effect-composite-countermagic.ts": {
-      "module/binding:traceCompositeAndCountermagicEffectAtom": 37,
+      "module/binding:traceCompositeAndCountermagicEffectAtom": 34,
       "module/binding:traceCompositeAndCountermagicEffectAtom/binding:traceDetachedOngoingChoiceEffect": 24
     },
     "packages/surface/src/interpreter/tracer-effect-objects-barriers.ts": {
@@ -889,7 +869,7 @@
       "module/binding:describeDiceAmount": 12,
       "module/binding:describeDurationEndTrigger": 13,
       "module/binding:describeExpr": 11,
-      "module/binding:describeObjectFilter": 14,
+      "module/binding:describeObjectFilter": 11,
       "module/binding:describeOngoingPredicate": 10,
       "module/binding:describeReactionTrigger": 16,
       "module/binding:describeTargetSelection": 25

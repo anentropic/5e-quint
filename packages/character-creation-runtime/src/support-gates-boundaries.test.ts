@@ -55,11 +55,11 @@ const DEFAULT_CLASS_FRONTIERS = [
   ["class_fighter", 8],
   ["class_monk", 10],
   ["class_paladin", 8],
-  ["class_ranger", 10],
+  ["class_ranger", 13],
   ["class_rogue", 10],
   ["class_sorcerer", 8],
   ["class_warlock", 8],
-  ["class_wizard", 8],
+  ["class_wizard", 9],
 ] as const;
 const supportedProgressions = supportedCharacterProgressions(
   CHARACTER_CREATION_SUPPORT_PROFILE,

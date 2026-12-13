@@ -193,11 +193,32 @@ const projectionRolledDiceWithSpellDamageRerolls = {
   ...projectionHole("rolledDice", {
     holeInstanceKey: `${projectionBase.holeInstanceKey}-rolledDice-with-rerolls`,
     holeId: `${projectionBase.holeId}-rolledDice-with-rerolls`,
-    rollerId: projectionResponderId,
     critical: false,
     sourceProcedureRef: projectionProcedureRef,
   }),
   spellDamageRerolls: projectionSpellDamageRerolls,
+};
+
+const temporaryHitPointChoiceAmounts = {
+  sourceCombatantId: "projection-source",
+  sourceProcedureRef: projectionProcedureRef,
+  existingTemporaryHitPoints: 2,
+  grantedTemporaryHitPoints: 5,
+} as const;
+const turnStartTemporaryHitPointProvenance = {
+  effectRef: projectionEffectRef,
+  sourceTurn: { actorId: "projection-actor", round: 1 },
+  occurrenceId: "projection-occurrence",
+} as const;
+const turnStartTemporaryHitPointChoice = {
+  ...temporaryHitPointChoiceAmounts,
+  ...turnStartTemporaryHitPointProvenance,
+};
+const spellTemporaryHitPointChoice = {
+  ...temporaryHitPointChoiceAmounts,
+  holeInstanceKey: `${projectionBase.holeInstanceKey}-spell-temporary-hit-point-choice`,
+  holeId: `${projectionBase.holeId}-spell-temporary-hit-point-choice`,
+  recipientId: "projection-recipient",
 };
 
 const projectionHoles = [
@@ -256,6 +277,17 @@ const projectionHoles = [
   projectionHole("conditionChoice", {
     sourceProcedureRef: projectionProcedureRef,
     choices: ["blinded"],
+  }),
+  projectionHole("cunningStrikeOption", {
+    actorId: "projection-actor",
+    options: [
+      {
+        procedureRef: projectionProcedureRef,
+        optionId: "trip",
+        sourceDamageRiderProcedureRef: projectionProcedureRef,
+        dieCost: { dice: 1, dieSize: 6 },
+      },
+    ],
   }),
   projectionHole("cunningStrikeEndTurnCoverFacts", {
     actorId: "projection-actor",
@@ -570,15 +602,8 @@ const projectionHoles = [
     maximumActiveOneMinuteEffects: 3,
     requiresTableSpellEffectCount: true,
   }),
-  projectionHole("temporaryHitPointChoice", {
-    sourceCombatantId: "projection-source",
-    sourceProcedureRef: projectionProcedureRef,
-    effectRef: projectionEffectRef,
-    sourceTurn: { actorId: "projection-actor", round: 1 },
-    occurrenceId: "projection-occurrence",
-    existingTemporaryHitPoints: 2,
-    grantedTemporaryHitPoints: 5,
-  }),
+  projectionHole("temporaryHitPointChoice", turnStartTemporaryHitPointChoice),
+  projectionHole("temporaryHitPointChoice", spellTemporaryHitPointChoice),
   projectionHole("simultaneousEffectOrder", {
     actorId: "projection-actor",
     point: { attackRollHoleId: "projection-attack-roll", outcome: "attackHit" },
@@ -788,6 +813,31 @@ describe("battle mechanical frontier", () => {
     });
 
     expect(Result.isFailure(decoded)).toBe(true);
+  });
+
+  test("rejects mixed temporary Hit Point provenance in either hole codec", () => {
+    const { label, ...mechanicalBase } = projectionBase;
+    const decodeLabeled = Schema.decodeUnknownResult(BattleHoleSchema);
+    const decodeMechanical = Schema.decodeUnknownResult(
+      BattleMechanicalOrdinaryHoleSchema,
+    );
+    for (const fields of [
+      {
+        ...turnStartTemporaryHitPointChoice,
+        recipientId: spellTemporaryHitPointChoice.recipientId,
+      },
+      ...Object.entries(turnStartTemporaryHitPointProvenance).map(
+        ([key, value]) => ({ ...spellTemporaryHitPointChoice, [key]: value }),
+      ),
+    ]) {
+      const hole = {
+        ...mechanicalBase,
+        kind: "temporaryHitPointChoice",
+        ...fields,
+      };
+      expect(Result.isFailure(decodeLabeled({ ...hole, label }))).toBe(true);
+      expect(Result.isFailure(decodeMechanical(hole))).toBe(true);
+    }
   });
 
   test("keeps ordinary and interrupt hole schemas structurally exclusive", () => {

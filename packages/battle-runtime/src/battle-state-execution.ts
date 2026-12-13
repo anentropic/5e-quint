@@ -1,3 +1,5 @@
+import type { DamageDiePosition } from "./battle-reducer/heroic-inspiration-damage-die.ts";
+import type { HeldConsumableHealing } from "./held-consumable-healing.ts";
 import type { HeldItemChargePool } from "./held-item-charge-pool.ts";
 import type { BattleDeferredMarkedSecondaryDamage } from "./battle-reducer/marked-secondary-damage.ts";
 import type { BoundSupportedAttackActionOption } from "./battle-action-options.ts";
@@ -160,7 +162,11 @@ import type {
   CoverBenefit,
   SaveCoverBenefit,
 } from "@dnd/shared-algebras/cover-algebra";
-import type { AttackOutcomeEvent } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import type {
+  AttackOutcomeEvent,
+  AttackOutcomeFacts,
+  AttackOutcomeTrigger,
+} from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type { DeathSaveRuntimeState } from "@dnd/shared-algebras/death-saves-algebra";
 import type { ElapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import type { InitiativeStack } from "@dnd/shared-algebras/initiative-algebra";
@@ -171,6 +177,7 @@ import type {
 import { validateRolledDiceForDiceExpr } from "@dnd/shared-algebras/runtime-dice-algebra";
 import type { BattleDamageRelationshipQuestionId } from "./battle-reducer/damage-relationship-question-id.ts";
 import {
+  type ATTACK_ROLL_FEATURE_ACTIVATION_MODES,
   type AttackRollMode,
   type AttackRollResult,
   type D20TestRoll,
@@ -201,6 +208,7 @@ import {
   type DamageDieSize,
   type EquipmentHand,
   type ReadonlyNonEmptyArray,
+  type Index,
   type ResourceCount,
   type Round as RoundType,
   type PositiveInteger as PositiveIntegerType,
@@ -293,7 +301,6 @@ import type {
   UnitId,
 } from "@dnd/shared/game-facts";
 import type { SpellAdmissionIdentity } from "./procedure-execution/spell-combining-key.ts";
-import type { D20TestAddedDieOfferWindow } from "./unit-feature-execution-constants.ts";
 import type {
   BattleExhaustionLevel,
   ExhaustionD20TestPenalty,
@@ -876,12 +883,19 @@ export type BattleAttackDamageInterruptionContinuationFacts = {
   readonly damageDisposition: BattleAttackDamageDisposition;
   readonly attackDamageRiders: readonly AttackDamageRider[];
   readonly relationshipDecisions?: BattleDamageRelationshipDecisions;
+  readonly damageRelationships?: {
+    readonly damageEventHoleId: BattleHoleId;
+    readonly fills: readonly BattleFill[];
+  };
   readonly weaponDamageDiceRollChoice?: WeaponDamageDiceRollChoiceFill;
   readonly cunningStrike?: BattleCunningStrikeDamageContinuation;
 };
 export type BattleAttackDamageInterruptionContinuation =
   | (BattleAttackDamageInterruptionContinuationFacts & {
       readonly kind: "damageOnly";
+      readonly hordeBreakerHit?: BattleHordeBreakerHit;
+      readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
+      readonly vexProcedureRef?: BattleProcedureExecutionRef;
       /**
        * The hit's work still to come after this damage, when it is a
        * follow-up attack's damage: the things ordered after the follow-up
@@ -901,6 +915,7 @@ export type BattleAttackDamageInterruptionContinuation =
       readonly fills: readonly BattleFill[];
       /** The hit's work for once the damage is dealt. */
       readonly hitAfterDamage: BattleAttackHitAfterDamage;
+      readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
     });
 export type BattleAttackDamageInterruptionFrame = {
   readonly kind: "attackDamage";
@@ -1030,6 +1045,17 @@ export type BattleAttackHitAfterDamage = {
   readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
   /** The creatures the uses ordered before the damage moved or pushed. */
   readonly relocatedCreatureIds: readonly CombatantId[];
+  /**
+   * The uses the hit offered to join its damage (Sneak Attack's dice), whose
+   * decisions stay among the hit's fills.
+   */
+  readonly damageUseRefs: readonly BattleProcedureExecutionRef[];
+  /**
+   * The spells the hit offered to cast on the creature it hit (Ensnaring
+   * Strike), each a use among the hit's things, whose decisions stay among
+   * the hit's fills.
+   */
+  readonly hitEffectSpellUses: readonly BattleProcedureExecutionRef[];
 };
 
 /** The hit's work for after its damage, once the damage it dealt is known. */
@@ -1039,15 +1065,116 @@ export type BattleAttackHitUsesAfterDamage = BattleAttackHitAfterDamage & {
 };
 
 /**
- * Where a weapon attack's hit's order resumes: right after the damage, or
- * after a follow-up attack ordered after it, once that attack has been made.
+ * Where a weapon attack's hit's order resumes: right after the damage, right
+ * after a use whose step opened a Reaction window (ASSUMPTIONS.md A90), in
+ * the casting of a spell a use ordered after the damage casts, or after a
+ * follow-up attack ordered after the damage, once that attack has been made.
  */
 export type BattleHitOrderResumePoint =
   | { readonly kind: "attackDamage" }
   | {
+      readonly kind: "triggeredUse";
+      readonly useRef: BattleProcedureExecutionRef;
+    }
+  | BattleHitSpellCastResumePoint
+  | {
       readonly kind: "followUpAttack";
       readonly useRef: BattleProcedureExecutionRef;
     };
+
+/**
+ * A weapon attack's roll as it settled, read once from the battle when the
+ * roll is resolved: the roll, Critical Hit, and what a hit offers its damage
+ * (nothing on a miss).
+ */
+export type BattleAttackRollRecord = {
+  readonly attackRoll: BattleAttackRollResult;
+  readonly criticalHit: boolean;
+  /** Where the attacker was hidden before the attack revealed it. */
+  readonly hiddenBeforeAttack: BattleHiddenState | null;
+  /** The damage riders the hit offers, each that just happens and each its owner can deal. */
+  readonly damageRiders: readonly AttackDamageRider[];
+  readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
+  readonly damageDieFloorChoices: readonly BattleProcedureExecutionRef[];
+  readonly spellWeaponDamageRiders: readonly SpellAttackDamageComponent[];
+  readonly spellMarkedDamageRiders: readonly SpellMarkedDamageRider[];
+  /**
+   * The spells the attacker can cast as the attack hits whose damage joins
+   * the attack's (Divine Smite), each a use decided when the damage's turn
+   * comes.
+   */
+  readonly damageSpellUses: readonly BattleProcedureExecutionRef[];
+  /**
+   * The spells the attacker can cast as the attack hits that act on the
+   * creature hit (Ensnaring Strike), each a use ordered with the hit's other
+   * things.
+   */
+  readonly hitEffectSpellUses: readonly BattleProcedureExecutionRef[];
+};
+
+/**
+ * A weapon attack's hit as its attack roll settled it. Each step of the hit's
+ * order acts on the battle (a Stunned target, a spent use, an effect on the
+ * next attack roll), so once the order has begun the hit is read from here,
+ * not from the battle again.
+ */
+export type BattleAttackHitRecord = BattleAttackRollRecord & {
+  readonly hit: true;
+};
+
+/**
+ * The steps of a use's casting of a spell at a weapon attack's hit where the
+ * hit's order can stop for a Reaction window: the window on the casting
+ * (Counterspell's) closed with the spell still to take effect, the spell
+ * countered there, or the spell cast and the window after it closed.
+ */
+export const BATTLE_HIT_SPELL_CAST_STEPS = [
+  "castWindowClosed",
+  "countered",
+  "cast",
+] as const;
+
+/** A step of a use's casting of a spell at a weapon attack's hit. */
+export type BattleHitSpellCastStep =
+  (typeof BATTLE_HIT_SPELL_CAST_STEPS)[number];
+
+/**
+ * Where a weapon attack's hit's order resumes in the casting of a spell that
+ * a use at the hit casts: a smite whose damage joins the attack's, or a spell
+ * that acts on the creature hit (Ensnaring Strike).
+ */
+export type BattleHitSpellCastResumePoint = {
+  readonly kind: "spellCastUse";
+  readonly useRef: BattleProcedureExecutionRef;
+  readonly step: BattleHitSpellCastStep;
+};
+
+/**
+ * How far a weapon attack's hit's order had gone before the damage when a
+ * step of it opened a Reaction window: the replay once the window closes
+ * takes the hit from `hit`, keeps what the steps before did, and goes on with
+ * the step after `resumeAfter`.
+ */
+export type BattleAttackHitOrderProgress = {
+  readonly hit: BattleAttackHitRecord;
+  readonly resumeAfter:
+    | Extract<BattleHitOrderResumePoint, { readonly kind: "triggeredUse" }>
+    | BattleHitSpellCastResumePoint;
+  /** The pushes of the steps already taken. */
+  readonly shovePushes: readonly BattleShovePushOutcome[];
+  /** The creatures the steps already taken moved or pushed. */
+  readonly relocatedCreatureIds: readonly CombatantId[];
+};
+
+/** Progress already applied to the retained BattleState before a spell attack hit window. */
+export type BattleSpellAttackSequenceProgress = {
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly partIndex: Index;
+  readonly hitWindowHandled: boolean;
+  readonly objectDamages: readonly BattleObjectDamageOutcome[];
+  readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
+  readonly completedDamageLifecycleFillHoleIds: readonly BattleFill["holeId"][];
+};
 
 export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
   (
@@ -1058,10 +1185,11 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly parentPosition?: never;
         readonly glyphStoredSpellReleaseReplay?: never;
         readonly attackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
-        readonly attackDamageAdditions?: ReadonlyNonEmptyArray<AttackSpellDamageAddition>;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
         readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
         readonly siphoningSpellCastCommitCheckpoint?: BattleSiphoningSpellCastCommitCheckpoint;
+        readonly spellAttackSequenceProgress?: BattleSpellAttackSequenceProgress;
+        readonly attackHitOrderProgress?: BattleAttackHitOrderProgress;
       }
     | {
         readonly kind: "replay";
@@ -1070,10 +1198,11 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly parentPosition: BattleStartTurnOccurrenceSequenceCheckpoint;
         readonly glyphStoredSpellReleaseReplay?: never;
         readonly attackDamageReductions?: never;
-        readonly attackDamageAdditions?: never;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
         readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: never;
         readonly siphoningSpellCastCommitCheckpoint?: never;
+        readonly spellAttackSequenceProgress?: never;
+        readonly attackHitOrderProgress?: never;
       }
     | {
         readonly kind: "replay";
@@ -1085,10 +1214,11 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly parentPosition?: never;
         readonly glyphStoredSpellReleaseReplay: GlyphStoredSpellReleaseReplayContext;
         readonly attackDamageReductions?: never;
-        readonly attackDamageAdditions?: never;
         readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
         readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: never;
         readonly siphoningSpellCastCommitCheckpoint?: never;
+        readonly spellAttackSequenceProgress?: never;
+        readonly attackHitOrderProgress?: never;
       }
     | {
         readonly kind: "resolved";
@@ -1097,6 +1227,7 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
       }
     | {
         readonly kind: "afterDamageSequence";
+        readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
         readonly subject: BattleSubject;
         readonly deferredMarkedSecondary?: BattleDeferredMarkedSecondaryDamage;
         readonly events: readonly BattleAfterDamageEvent[];
@@ -1110,6 +1241,8 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly firstTargetId: CombatantId;
         readonly attack: BoundSupportedAttackActionOption;
         readonly fills: readonly BattleFill[];
+        readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
+        readonly hordeBreakerDamage?: BattleHordeBreakerDamage;
         readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
         readonly deferredMarkedSecondary?: BattleDeferredMarkedSecondaryDamage;
         readonly events: readonly BattleAfterDamageEvent[];
@@ -1119,6 +1252,7 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
       }
     | {
         readonly kind: "weaponMasteryCleave";
+        readonly primaryHitAfterHordeBreaker?: BattlePrimaryHitAfterHordeBreaker;
         readonly subject: BattleAttackHostSubject;
         readonly firstTargetId: CombatantId;
         readonly attack: BoundSupportedAttackActionOption;
@@ -1133,6 +1267,8 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly attack: BoundSupportedAttackActionOption;
         readonly fills: readonly BattleFill[];
         /** The hit's work still to come once the follow-up attack is made. */
+        readonly hordeBreakerDamage?: BattleHordeBreakerDamage;
+        readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
         readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
       }
     | {
@@ -1252,11 +1388,6 @@ export type AttackDamageReductionZeroDamageRedirectAvailableOffer = {
   readonly redirect: AttackDamageReductionZeroDamageRedirectOffer;
 };
 export type BattleAttackKindForRedirect = "melee" | "ranged";
-export type BattleAttackHitTriggerKind =
-  | "meleeWeapon"
-  | "rangedWeapon"
-  | "unarmedStrike"
-  | "otherAttack";
 export type AttackDamageReductionRedirectTargetGate = NonNullable<
   Extract<
     Extract<
@@ -1362,34 +1493,7 @@ export type BattleInterruptProcedureChoice =
       readonly responderId: CombatantId;
       readonly modifier: BattleReactionModifierChoice;
       readonly initialHoles: readonly BattleHole[];
-    }
-  | {
-      readonly kind: "failedSaveReactionReroll";
-      readonly responderId: CombatantId;
-      readonly reroll: BattleFailedSaveReactionRerollChoice;
-      /** None: the new roll is asked on the save's own hole when the save replays. */
-      readonly initialHoles: readonly [];
     };
-
-/**
- * A Reaction that causes a creature's failed saving throw to be rerolled
- * (Countercharm): the creature, and where it has to be.
- */
-export type BattleFailedSaveReactionRerollChoice = {
-  readonly procedureRef: BattleProcedureExecutionRef;
-  /** The creature whose failed saving throw is rerolled. */
-  readonly rollerId: CombatantId;
-  readonly rollerPosition: BattleFailedSaveReactionRerollRollerPosition;
-};
-
-/**
- * Where the creature whose save is rerolled is: the responder itself, or
- * another creature within the range, which the table rules on the board.
- * Selecting a choice that names a range states the table's ruling.
- */
-export type BattleFailedSaveReactionRerollRollerPosition =
-  | { readonly kind: "responder" }
-  | { readonly kind: "withinRange"; readonly rangeFeet: MovementFeet };
 
 type BattleInterruptChoiceResponderInput =
   | {
@@ -1398,10 +1502,6 @@ type BattleInterruptChoiceResponderInput =
     }
   | {
       readonly kind: "reactionModifier";
-      readonly responderId: CombatantId;
-    }
-  | {
-      readonly kind: "failedSaveReactionReroll";
       readonly responderId: CombatantId;
     };
 
@@ -1418,13 +1518,11 @@ export function interruptChoiceResponderId(
             releaseReadiedAction: (value) => value.reactorId,
             releaseReadiedAttack: (value) => value.reactorId,
             castTriggeredReactionSpell: (value) => value.reactorId,
-            castAttackHitBonusActionSpell: (value) => value.casterId,
             opportunityAttack: (value) => value.reactorId,
             retaliationAttack: (value) => value.reactorId,
           }),
         ),
       reactionModifier: ({ responderId }) => responderId,
-      failedSaveReactionReroll: ({ responderId }) => responderId,
     }),
   );
 }
@@ -1458,10 +1556,6 @@ export type BattleInterruptProcedureSelection = {
       readonly procedureRef: BattleProcedureExecutionRef;
     }
   | {
-      readonly kind: "castAttackHitBonusActionSpell";
-      readonly procedureRef: BattleProcedureExecutionRef;
-    }
-  | {
       readonly kind: "opportunityAttack";
       readonly selection: BattleOpportunityAttackSelection;
     }
@@ -1474,11 +1568,6 @@ export type BattleInterruptProcedureSelection = {
       readonly procedureRef: BattleProcedureExecutionRef;
       readonly modifierKind: BattleReactionModifierChoice["kind"];
     }
-  | ({
-      readonly kind: "failedSaveReactionReroll";
-      /** None: the new roll is asked on the save's own hole when it replays. */
-      readonly fills: readonly [];
-    } & BattleFailedSaveReactionRerollChoice)
 );
 type BattleActiveInterruptProcedure = {
   readonly responderId: CombatantId;
@@ -1487,7 +1576,6 @@ type BattleActiveInterruptProcedure = {
   readonly handledInterruptOccurrence?: BattleHandledInterruptOccurrence;
   readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
   readonly pendingAttackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
-  readonly pendingAttackDamageAdditions?: ReadonlyNonEmptyArray<AttackSpellDamageAddition>;
 };
 type BattleInterruptCheckpointBase = {
   readonly eligibleResponders: readonly CombatantId[];
@@ -1507,9 +1595,10 @@ export type BattleInterruptCheckpoint =
       readonly attackRollDependentFillHoleIds: readonly BattleHoleId[];
       readonly attackerId: CombatantId;
       readonly targetId: CombatantId;
-      readonly attackRoll: AttackRollResult;
+      readonly attackRoll: BattleAttackRollResult;
       readonly attackKind: BattleAttackKindForRedirect;
-      readonly attackHitTriggerKind: BattleAttackHitTriggerKind;
+      /** The facts of the attack that hit, which after-hit triggers read. */
+      readonly attackOutcomeFacts: AttackOutcomeFacts;
       readonly damageTypes: readonly DamageType[];
     })
   | (BattleInterruptCheckpointBase & {
@@ -1544,7 +1633,12 @@ export type BattleInterruptCheckpoint =
       readonly targetIds: readonly CombatantId[];
       readonly reactionSpellTargetFacts: readonly BattleSpellCastReactionFact[];
     })
-  | (BattleInterruptCheckpointWithContinuationBase & BattleSaveFailedOccurrence)
+  | (BattleInterruptCheckpointWithContinuationBase & {
+      readonly trigger: "saveFailed";
+      readonly targetId: CombatantId;
+      readonly sourceProcedureRef?: BattleProcedureExecutionRef;
+      readonly effectRef?: BattleEffectExecutionRef;
+    })
   | (BattleInterruptCheckpointWithContinuationBase & {
       readonly trigger: "afterDamage";
       readonly damageSourceId: CombatantId;
@@ -1615,10 +1709,11 @@ export type BattleInterruptFrame =
   | BattleReplayContinuationFrame
   | BattleAttackDamageContinuationConcentrationFrame
   | BattleAttackDamageContinuationRepeatSaveFrame
-  | BattleAttackDamageContinuationMarkedSecondaryFrame
+  | BattleAttackDamageContinuationConsequencesFrame
   | BattleAttackDamageContinuationCunningStrikeFrame
   | BattleMarkedSecondaryAfterPrimaryFrame
-  | BattlePrimaryAttackFollowUpFrame;
+  | BattlePrimaryAttackFollowUpFrame
+  | BattleFollowUpAttackFrame;
 export type BattleInterruptCheckpointFrame = Extract<
   BattleInterruptFrame,
   { readonly kind: "interruptCheckpoint" }
@@ -1663,30 +1758,13 @@ export type BattleAbilityCheckSucceededContinuation = Extract<
     readonly glyphStoredSpellReleaseReplay?: never;
   }
 >;
-/**
- * The saving throws one effect's resolution leaves failed. Each failed creature
- * is a trigger for a Reaction that answers a failed save.
- */
-export type BattleSaveFailedOccurrence = {
-  readonly trigger: "saveFailed";
-  readonly failedTargetIds: ReadonlyNonEmptyArray<CombatantId>;
-  /**
-   * The conditions the effect applies to a creature that fails this save, from
-   * the effect's own shape. Empty when the failure applies no condition.
-   */
-  readonly appliedConditions: readonly Condition[];
-  /**
-   * The saving throw holes this failure is, when the interrupted subject also
-   * holds a failed target's saves against other effects (the repeat saves at
-   * the end of a turn). Absent when every failed save the subject holds for
-   * a failed target is against this effect.
-   */
-  readonly failedSaveHoleIds?: ReadonlyNonEmptyArray<BattleHoleId>;
-  readonly sourceProcedureRef?: BattleProcedureExecutionRef;
-  readonly effectRef?: BattleEffectExecutionRef;
-};
 export type BattleHandledInterruptOccurrence =
-  | BattleSaveFailedOccurrence
+  | {
+      readonly trigger: "saveFailed";
+      readonly targetId: CombatantId;
+      readonly sourceProcedureRef?: BattleProcedureExecutionRef;
+      readonly effectRef?: BattleEffectExecutionRef;
+    }
   | {
       readonly trigger: "attackHit";
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
@@ -1724,7 +1802,9 @@ export type BattleAttackDamageContinuationRepeatSaveFrame = {
   readonly continuation: BattleAttackDamageContinuationWithoutConcentration;
   readonly handledInterruptTrigger: BattleInterruptTrigger;
 };
-export type BattleAttackDamageContinuationMarkedSecondaryFrame = {
+// Keep the retained checkpoint tag compatible; this frame owns both marked
+// secondary damage and damage relationship/Temporary HP receipt answers.
+export type BattleAttackDamageContinuationConsequencesFrame = {
   readonly kind: "attackDamageContinuationMarkedSecondary";
   readonly continuation: BattleAttackDamageContinuationWithoutConcentration;
   readonly acceptedFills: readonly BattleFill[];
@@ -1757,13 +1837,50 @@ export type BattlePrimaryAttackFollowUpFrame = {
   readonly continuation: BattlePrimaryAttackFollowUp;
   readonly handledInterruptTrigger?: BattleInterruptTrigger;
 };
+/**
+ * Cleave's or Horde Breaker's attack while it asks a question, once a Reaction
+ * window in that attack (`handledInterruptTrigger`) has had its turn. The
+ * attack resumes from the battle as it stood when it resumed, with the answers
+ * accepted so far, so answering never replays the spent attack that set it
+ * off.
+ */
+export type BattleFollowUpAttackFrame = {
+  readonly kind: "followUpAttack";
+  readonly continuation: Extract<
+    BattleInterruptedProcedure,
+    { readonly kind: "weaponMasteryCleave" | "huntersPreyHordeBreaker" }
+  >;
+  readonly handledInterruptTrigger: BattleInterruptTrigger;
+};
+/** The admitted additional weapon attack, before its actual damage is known. */
+export type BattleHordeBreakerHit = {
+  readonly attack: BoundSupportedAttackActionOption;
+  readonly targetId: CombatantId;
+  readonly attackRollHoleId: BattleHoleId;
+  readonly hitAfterDamage: BattleAttackHitAfterDamage;
+  readonly parent: BattlePrimaryAttackFollowUp;
+};
+
+export type BattleHordeBreakerDamage = Omit<BattleHordeBreakerHit, "parent"> & {
+  readonly damageAmount: DamageAmount;
+};
+
 /** The primary attack's work after its damage, once its damage is dealt. */
 export type BattlePrimaryAttackFollowUp = {
   readonly subject: BattleAttackHostSubject;
   readonly firstTargetId: CombatantId;
   readonly attack: BoundSupportedAttackActionOption;
   readonly fills: readonly BattleFill[];
+  readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
+  readonly hordeBreakerDamage?: BattleHordeBreakerDamage;
   readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
+};
+/** The primary hit's remaining work when Horde Breaker opens a Cleave attack. */
+export type BattlePrimaryHitAfterHordeBreaker = Omit<
+  BattlePrimaryAttackFollowUp,
+  "hordeBreakerDamage"
+> & {
+  readonly hitUsesAfterDamage: BattleAttackHitUsesAfterDamage;
 };
 export type BattleMarkedSecondaryAfterPrimaryFrame = {
   readonly kind: "markedSecondaryAfterPrimary";
@@ -2584,7 +2701,7 @@ export type BattleDamageRelationshipQuestion =
   BattleDamageRelationshipQuestionFacts & {
     readonly questionId: BattleDamageRelationshipQuestionId;
   };
-export type BattleDamageRelationshipDecision =
+export type BattleDamageRelationshipDecisionFacts =
   | (Extract<
       BattleDamageRelationshipQuestionFacts,
       { readonly kind: "targetDamagedByCasterOrAlly" }
@@ -2593,6 +2710,25 @@ export type BattleDamageRelationshipDecision =
       BattleDamageRelationshipQuestionFacts,
       { readonly kind: "enemyZeroHitPointTemporaryHitPoints" }
     > & { readonly targetIsEnemy: boolean });
+export type BattleDamageRelationshipDecision =
+  | Extract<
+      BattleDamageRelationshipDecisionFacts,
+      { readonly kind: "targetDamagedByCasterOrAlly" }
+    >
+  | (Extract<
+      BattleDamageRelationshipDecisionFacts,
+      { readonly kind: "enemyZeroHitPointTemporaryHitPoints" }
+    > &
+      (
+        | { readonly targetIsEnemy: false }
+        | {
+            readonly targetIsEnemy: true;
+            readonly temporaryHitPointReceipt: {
+              readonly tag: "settled";
+              readonly choice: BattleTemporaryHitPointChoice;
+            };
+          }
+      ));
 export type BattleDamageRelationshipDecisions = readonly [
   BattleDamageRelationshipDecision,
   ...BattleDamageRelationshipDecision[],
@@ -3402,6 +3538,8 @@ export type WeaponAttackDamageEnhancementSpellInvocation =
   CanonicalAuthoredSpellInvocation<WeaponAttackDamageEnhancementSpellInvocationShape>;
 type AfterHitDamageSpellInvocationShape = PreparedLeveledSpellSource & {
   readonly procedure: "afterHitDamage";
+  /** The hit this spell is cast after: its event and the attacks it fires for. */
+  readonly trigger: AttackOutcomeTrigger;
   readonly spell: BattleSpellAdmissionSource;
   readonly actionCost: "magicAction" | "bonusAction";
   readonly damage: {
@@ -3420,6 +3558,8 @@ type AfterHitSaveGatedConditionSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
   readonly procedure: "afterHitSaveGatedCondition";
+  /** The hit this spell is cast after: its event and the attacks it fires for. */
+  readonly trigger: AttackOutcomeTrigger;
   readonly spell: BattleSpellAdmissionSource;
   readonly actionCost: "magicAction" | "bonusAction";
   readonly ability: Ability;
@@ -3436,6 +3576,8 @@ type AfterHitTimedDamageAndSaveSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
   readonly procedure: "afterHitTimedDamageAndSave";
+  /** The hit this spell is cast after: its event and the attacks it fires for. */
+  readonly trigger: AttackOutcomeTrigger;
   readonly spell: BattleSpellAdmissionSource;
   readonly actionCost: "magicAction" | "bonusAction";
   readonly immediateDamage: {
@@ -3455,6 +3597,8 @@ type AfterHitDamageAndIlluminationSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
   readonly procedure: "afterHitDamageAndIllumination";
+  /** The hit this spell is cast after: its event and the attacks it fires for. */
+  readonly trigger: AttackOutcomeTrigger;
   readonly spell: BattleSpellAdmissionSource;
   readonly actionCost: "magicAction" | "bonusAction";
   readonly damage: {
@@ -4589,12 +4733,6 @@ export type PendingAttackRollMissToHitReplacementContext = {
 export type BattleD20TestRollKey = {
   readonly rollerId: CombatantId;
   readonly holeId: HoleId;
-  /**
-   * Present on the new roll a failed save reaction reroll gave the roller
-   * (`BattleFailedSaveReactionReroll`), which is a roll of its own; absent on
-   * the roll the hole asked for.
-   */
-  readonly attempt?: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
 };
 
 type PendingAttackRollMissToHitReplacementSelection = {
@@ -4866,6 +5004,7 @@ type BattleCreatureStateCommon = {
         readonly weaponProficiencies: readonly WeaponProficiency[];
         readonly selectedLoadout: CharacterBattleLoadoutRef;
         readonly heldItemChargePool?: HeldItemChargePool;
+        readonly heldConsumableHealing?: HeldConsumableHealing;
         readonly unarmoredArmorClassBases: CharacterBattleUnarmoredArmorClassBases;
         readonly invocationFeatures: readonly CharacterBattleInvocationFeature[];
         readonly speed: BattleWalkSpeed;
@@ -4935,17 +5074,9 @@ export type BattleExpendedBardicInspirationDie = BattleD20TestRollKey & {
 
 /** A roll that took its roller's D20 Test feature die. */
 export type BattleTakenD20TestFeatureDie = BattleD20TestRollKey & {
-  readonly dieSize: DamageDieSize;
-  /**
-   * Whether the roll spent a use: always, but for a feature that refunds a
-   * test that still fails with every added die.
-   */
+  readonly procedureRef: BattleProcedureExecutionRef;
+  /** Refunded checks also retain the procedure to preserve the decision on replay. */
   readonly useSpent: boolean;
-  /**
-   * The rolls the feature that added the die is offered on, which a decline
-   * on another roll of the subject is checked against once the use is gone.
-   */
-  readonly offeredOn: D20TestAddedDieOfferWindow;
 };
 
 /** Accepted roll and attack outcomes owned by a subject while its resolution can replay. */
@@ -4957,6 +5088,13 @@ export type BattleAcceptedSubjectReplayEvidence = {
    * Reaction window, whether a reactor took it or every reactor declined.
    */
   readonly acceptedAbilityCheckSuccessWindows?: ReadonlyNonEmptyArray<BattleHoleId>;
+  /** The accepted physical damage die replacement owned by this subject. */
+  readonly acceptedHeroicInspirationDamageReroll?: {
+    readonly rollerId: CombatantId;
+    readonly damageHoleId: BattleHoleId;
+    readonly position: DamageDiePosition;
+    readonly replacement: DieRollResult;
+  };
   /** The rolls of this subject that spent their roller's Heroic Inspiration. */
   readonly acceptedHeroicInspirationRerolls?: ReadonlyNonEmptyArray<BattleD20TestRollKey>;
   /** The rolls of this subject that spent a use of a failed saving throw reroll. */
@@ -4967,16 +5105,11 @@ export type BattleAcceptedSubjectReplayEvidence = {
    */
   readonly acceptedBardicInspirationDice?: ReadonlyNonEmptyArray<BattleExpendedBardicInspirationDie>;
   /**
-   * The rolls of this subject that took a D20 Test feature die: the
-   * die it added, and whether it spent a use. A roll whose feature refunded
-   * it is recorded too, so a replay finds the die decided on it.
+   * The feature procedures that added a die to each roll of this subject.
+   * A refunded use is recorded too, so replay keeps the same choice.
    */
   readonly acceptedD20TestFeatureDice?: ReadonlyNonEmptyArray<BattleTakenD20TestFeatureDie>;
-  /**
-   * The failed saving throws of this subject that a Reaction caused to be
-   * rerolled: the replay asks each one's new roll.
-   */
-  readonly grantedFailedSaveReactionRerolls?: ReadonlyNonEmptyArray<BattleGrantedFailedSaveReactionReroll>;
+  readonly acceptedOrdinaryObjectAttackRoll?: BattleAcceptedOrdinaryObjectAttackRoll;
   readonly acceptedAttackAmmunitionSpend?: BattleAcceptedAttackAmmunitionSpend;
   readonly acceptedThrownWeaponRelease?: BattleAcceptedThrownWeaponRelease;
 };
@@ -4992,6 +5125,15 @@ export type BattleSubjectResolutionPhase =
         { readonly kind: "movement" }
       >["movement"];
     });
+
+export type BattleAcceptedOrdinaryObjectAttackRoll = {
+  readonly target: Extract<
+    BattleTargetSpatialFact,
+    { kind: "attackObjectTarget" }
+  >;
+  readonly roll: BattleAttackRollResult;
+  readonly effectiveRoll: BattleAttackRollResult;
+};
 
 export type BattleAcceptedAttackAmmunitionSpend = {
   readonly actorId: CombatantId;
@@ -5527,17 +5669,6 @@ export type BattleSavingThrowRerollHoleOptions =
     ];
   };
 /**
- * The new roll a saving throw outcome hole asks, on a replay, of a failed
- * save that a Reaction caused to be rerolled. While it is present, the hole's
- * other after-roll options are offered on the new roll: answer them in the
- * outcome's `failedSaveReactionReroll.newRoll`.
- */
-export type BattleFailedSaveReactionRerollHoleOptions = {
-  readonly failedSaveReactionRerolls?: readonly [
-    BattleFailedSaveReactionRerollOption,
-  ];
-};
-/**
  * The dice a D20 Test hole offers to add to a test that stands failed, once
  * its rerolls are decided (ASSUMPTIONS.md A68).
  */
@@ -5551,7 +5682,7 @@ export type BattleD20TestAddedDieHoleOptions = {
  */
 export type BattleCheckOrSaveAddedDieHoleOptions =
   BattleD20TestAddedDieHoleOptions & {
-    readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+    readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
   };
 /**
  * What a saving throw hole offers its roller after the roll: its rerolls,
@@ -6039,7 +6170,7 @@ export type BattleAttackRollHole = Extract<
 } & BattleD20TestAddedDieHoleOptions;
 export type AttackRollFeatureActivation = {
   readonly procedureRef: BattleProcedureExecutionRef;
-  readonly rollMode: AttackRollMode;
+  readonly rollMode: (typeof ATTACK_ROLL_FEATURE_ACTIVATION_MODES)[number];
 };
 export type AttackRollMissToHitReplacement = {
   readonly procedureRef: BattleProcedureExecutionRef;
@@ -6237,52 +6368,6 @@ export type BattleBardicInspirationDieOption = {
   readonly rollerId: CombatantId;
   readonly dieSize: DamageDieSize;
 };
-export const FAILED_SAVE_REACTION_REROLL_EFFECT_KIND =
-  "failed_save_reaction_reroll";
-/**
- * A failed saving throw that a creature's Reaction caused to be rerolled
- * (Countercharm), kept on the interrupted subject so that its replay asks the
- * new roll.
- */
-export type BattleGrantedFailedSaveReactionReroll = Pick<
-  BattleD20TestRollKey,
-  "rollerId" | "holeId"
-> & {
-  /** The creature that took the Reaction. */
-  readonly responderId: CombatantId;
-  readonly procedureRef: BattleProcedureExecutionRef;
-  /** The roll mode the Reaction gives the new roll. */
-  readonly rollMode: Extract<AttackRollMode, "advantage">;
-};
-/**
- * The new roll a Reaction caused a failed saving throw to take, offered on
- * the replay's saving throw hole once the save stands failed after its
- * roller's own decisions.
- */
-export type BattleFailedSaveReactionRerollOption = {
-  readonly effectKind: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
-  readonly label: string;
-  /** The creature whose failed saving throw is rerolled. */
-  readonly rollerId: CombatantId;
-  /** The creature that took the Reaction. */
-  readonly responderId: CombatantId;
-  /**
-   * The new roll's mode: the Reaction's Advantage with the save's own
-   * Advantage and Disadvantage, which cancel as usual.
-   */
-  readonly rollMode: AttackRollMode;
-};
-/**
- * The new roll of a failed saving throw that a Reaction caused to be
- * rerolled: a roll of its own, with its own after-roll decisions, that stands
- * in place of the failed one.
- */
-export type BattleFailedSaveReactionReroll = {
-  readonly effectKind: typeof FAILED_SAVE_REACTION_REROLL_EFFECT_KIND;
-  /** The creature that took the Reaction. */
-  readonly responderId: CombatantId;
-  readonly newRoll: BattleD20TestRolledOutcome;
-};
 export const D20_TEST_FEATURE_DIE_EFFECT_KIND = "d20_test_feature_die";
 /**
  * A die the roller's own feature adds to its ability check or saving throw,
@@ -6295,6 +6380,8 @@ export type BattleD20TestFeatureDieOption = {
   /** The creature whose test it adds to. */
   readonly rollerId: CombatantId;
   readonly dieSize: DamageDieSize;
+  readonly procedureRef: BattleProcedureExecutionRef;
+  readonly refundSpendOnStillFailed: boolean;
 };
 /**
  * A decision on one die a source may add to a D20 Test with a total (an
@@ -6327,10 +6414,15 @@ export type BattleD20TestOutcomeAddedDieDecision<EffectKind extends string> =
       readonly dieRoll: DieRollResult;
       readonly succeeded: boolean;
     };
+type BattleD20TestFeatureDieDecision<Decision> = Decision & {
+  readonly procedureRef: BattleProcedureExecutionRef;
+};
 /** One source's decision on a die added to an ability check, named by its effect kind. */
 export type BattleAbilityCheckAddedDieDecision =
   | BattleD20TestAddedDieDecision<typeof BARDIC_INSPIRATION_DIE_EFFECT_KIND>
-  | BattleD20TestAddedDieDecision<typeof D20_TEST_FEATURE_DIE_EFFECT_KIND>;
+  | BattleD20TestFeatureDieDecision<
+      BattleD20TestAddedDieDecision<typeof D20_TEST_FEATURE_DIE_EFFECT_KIND>
+    >;
 /**
  * An ability check's added-die decisions in the order the roller made them,
  * each on the check as the decisions before it left it (ASSUMPTIONS.md A68).
@@ -6344,8 +6436,10 @@ export type BattleRolledOutcomeAddedDieDecision =
   | BattleD20TestOutcomeAddedDieDecision<
       typeof BARDIC_INSPIRATION_DIE_EFFECT_KIND
     >
-  | BattleD20TestOutcomeAddedDieDecision<
-      typeof D20_TEST_FEATURE_DIE_EFFECT_KIND
+  | BattleD20TestFeatureDieDecision<
+      BattleD20TestOutcomeAddedDieDecision<
+        typeof D20_TEST_FEATURE_DIE_EFFECT_KIND
+      >
     >;
 /** A rolled outcome's added-die decisions in the order the roller made them. */
 export type BattleRolledOutcomeAddedDieDecisions = readonly [
@@ -6407,7 +6501,9 @@ export type BattleDeathSavingThrowD20TestRerollDecisions = readonly [
  */
 export type BattleDeathSavingThrowAddedDieDecision =
   | BattleD20TestAddedDieDecision<typeof BARDIC_INSPIRATION_DIE_EFFECT_KIND>
-  | BattleD20TestAddedDieDecision<typeof D20_TEST_FEATURE_DIE_EFFECT_KIND>;
+  | BattleD20TestFeatureDieDecision<
+      BattleD20TestAddedDieDecision<typeof D20_TEST_FEATURE_DIE_EFFECT_KIND>
+    >;
 /** A Death Saving Throw's added-die decisions in the order the roller made them. */
 export type BattleDeathSavingThrowAddedDieDecisions = readonly [
   BattleDeathSavingThrowAddedDieDecision,
@@ -6453,6 +6549,7 @@ export type BattleSpellAttackRollHole = Extract<
   readonly rollMode?: AttackRollMode;
   /** The roll modifier effects that reach this roll, when any does. */
   readonly d20RollModifiers?: ReadonlyNonEmptyArray<BattleD20RollModifierTerm>;
+  readonly ongoingFeatureActivations?: ReadonlyNonEmptyArray<AttackRollFeatureActivation>;
   readonly missToHitReplacements?: ReadonlyNonEmptyArray<AttackRollMissToHitReplacement>;
   readonly spellAttackRerolls?: readonly BattleSpellAttackRerollOption[];
   readonly d20TestNaturalOneRerolls?: readonly BattleD20TestNaturalOneRerollOption[];
@@ -6472,47 +6569,55 @@ export type BattleCunningStrikeOption = BattleCunningStrikeOptionSelection & {
   };
 };
 /**
- * What a rolled-dice hole states about whose dice it asks for: the roller,
- * any creature, and, once the dice are rolled and the roller is a player
- * character who has Heroic Inspiration, the option to reroll one (A74). A
- * hole without these fields asks for dice nobody may reroll this way yet.
+ * The Cunning Strike effect a creature adds to the Sneak Attack it took at a
+ * hit, asked before the damage roll since the effect's die cost is removed
+ * before rolling (SRD 5.2.1 "Level 5: Cunning Strike").
  */
-export type BattleRolledDiceHeroicInspirationHoleFields = {
-  /** The creature that rolls the dice: the attacker, the caster or the healer. */
-  readonly rollerId: CombatantId;
-  readonly heroicInspirationRerolls?: readonly [
-    BattleHeroicInspirationRerollOption,
-  ];
+export type BattleCunningStrikeOptionHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "cunningStrikeOption";
+  readonly label: string;
+  /** The creature whose Sneak Attack it is, who decides. */
+  readonly actorId: CombatantId;
+  readonly options: ReadonlyNonEmptyArray<BattleCunningStrikeOption>;
+};
+/** The Cunning Strike effect added, or none. */
+export type BattleCunningStrikeOptionChoice =
+  | { readonly kind: "decline" }
+  | {
+      readonly kind: "use";
+      readonly option: BattleCunningStrikeOptionSelection;
+    };
+export type BattleCunningStrikeOptionFill = {
+  readonly kind: "cunningStrikeOption";
+  readonly holeId: BattleHoleId;
+  readonly value: BattleCunningStrikeOptionChoice;
 };
 export type BattleDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> &
-  BattleRolledDiceHeroicInspirationHoleFields & {
-    readonly attack: SupportedAttackActionOption;
-    readonly critical: boolean;
-    readonly damageDice:
-      | {
-          readonly kind: "fixed";
-          readonly groups: readonly Pick<DiceExpr, "dice" | "dieSize">[];
-        }
-      | { readonly kind: "selectionDependent" };
-    readonly attackDamageRiders?: readonly AttackDamageRider[];
-    readonly spellWeaponDamageRiders?: readonly SpellAttackDamageComponent[];
-    readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
-    readonly cunningStrikeOptions?: readonly BattleCunningStrikeOption[];
-    readonly weaponDamageDiceRollChoiceProcedureRefs?: readonly BattleProcedureExecutionRef[];
-    readonly attackDamageDieFloorChoiceProcedureRefs?: AttackDamageDieFloorChoiceProcedureRefs;
-    readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoice;
+> & {
+  readonly attack: SupportedAttackActionOption;
+  readonly critical: boolean;
+  /** The dice to roll, group by group as the fill's `value` gives them. */
+  readonly damageDice: {
+    readonly groups: readonly Pick<DiceExpr, "dice" | "dieSize">[];
   };
+  readonly attackDamageRiders?: readonly AttackDamageRider[];
+  readonly spellWeaponDamageRiders?: readonly SpellAttackDamageComponent[];
+  readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
+  readonly weaponDamageDiceRollChoiceProcedureRefs?: readonly BattleProcedureExecutionRef[];
+  readonly attackDamageDieFloorChoiceProcedureRefs?: AttackDamageDieFloorChoiceProcedureRefs;
+  readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoice;
+};
 type BattleSpellDamageRollContext = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> &
-  BattleRolledDiceHeroicInspirationHoleFields & {
-    readonly sourceProcedureRef: BattleProcedureExecutionRef;
-    readonly critical: boolean;
-  };
+> & {
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly critical: boolean;
+};
 export type BattleSpellDamageRollHole = BattleSpellDamageRollContext & {
   readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
   readonly spellDamageRerolls?: readonly BattleSpellDamageRerollOption[];
@@ -7134,10 +7239,7 @@ export type BattleProtectionRelevantEffectSavingThrowOutcomeHole = {
 export type BattleSpellHealingRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
-> &
-  BattleRolledDiceHeroicInspirationHoleFields & {
-    readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  };
+> & { readonly sourceProcedureRef: BattleProcedureExecutionRef };
 export type BattleSpellSkillChoiceHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7277,17 +7379,11 @@ export type BattleRolledSavingThrowOutcome = BattleD20TestRolledOutcome & {
    * and the runtime checks the degree against the hole.
    */
   readonly cover?: BonusCoverType;
-  /**
-   * The new roll a Reaction caused this failed save to take. Its outcome
-   * stands in place of this one's.
-   */
-  readonly failedSaveReactionReroll?: BattleFailedSaveReactionReroll;
 };
 export type BattleSavingThrowWithoutRollOutcome =
   BattleD20TestWithoutRollOutcome & {
     readonly targetId: CombatantId;
     readonly cover?: never;
-    readonly failedSaveReactionReroll?: never;
   };
 export type BattleSavingThrowOutcome =
   | BattleRolledSavingThrowOutcome
@@ -7502,10 +7598,7 @@ export type BattleSpellSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly failedSaveReactionRerolls?: readonly [
-    BattleFailedSaveReactionRerollOption,
-  ];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 } & (
   | {
@@ -7545,10 +7638,7 @@ export type BattleGrantedAreaSaveDamageActionSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly failedSaveReactionRerolls?: readonly [
-    BattleFailedSaveReactionRerollOption,
-  ];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 };
 export type BattleGlyphExplosiveRuneSavingThrowOutcomeHole = {
@@ -7576,10 +7666,7 @@ export type BattleGlyphExplosiveRuneSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly failedSaveReactionRerolls?: readonly [
-    BattleFailedSaveReactionRerollOption,
-  ];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
 };
 export type BattleUnitFeatureSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7600,10 +7687,7 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly failedSaveReactionRerolls?: readonly [
-    BattleFailedSaveReactionRerollOption,
-  ];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
   readonly relationshipFactRequest?: BattleSavingThrowRelationshipFactRequest;
 } & (
   | {
@@ -7639,6 +7723,30 @@ export const BONUS_ACTION_HEALING_MOVEMENT_ORDER_CHOICES = [
 ] as const;
 export type BonusActionHealingMovementOrder =
   (typeof BONUS_ACTION_HEALING_MOVEMENT_ORDER_CHOICES)[number];
+
+export type BattleHeroicInspirationDamageDieDecisionHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly label: string;
+  readonly kind: "heroicInspirationDamageDieDecision";
+  readonly dice: ReadonlyNonEmptyArray<
+    DamageDiePosition & {
+      readonly dieSize: number;
+      readonly face: DieRollResult;
+    }
+  >;
+};
+export type BattleHeroicInspirationDamageDieReplacementHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly label: string;
+  readonly kind: "heroicInspirationDamageDieReplacement";
+  readonly position: DamageDiePosition;
+  readonly dieSize: number;
+};
+export type BattleHeroicInspirationDamageDieDecision =
+  | { readonly kind: "keep" }
+  | { readonly kind: "reroll"; readonly position: DamageDiePosition };
 
 export type BattleUnitFeatureDecisionHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7695,7 +7803,7 @@ export type BattleDeathSavingThrowHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
 };
 export type BattleStatBlockRechargeRollHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7728,7 +7836,7 @@ export type BattleConcentrationSavingThrowHole = {
     BattleFailedSavingThrowRerollOption,
   ];
   readonly bardicInspirationDice?: readonly [BattleBardicInspirationDieOption];
-  readonly d20TestFeatureDice?: readonly [BattleD20TestFeatureDieOption];
+  readonly d20TestFeatureDice?: ReadonlyNonEmptyArray<BattleD20TestFeatureDieOption>;
 };
 export type BattleInterruptDecisionHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7816,6 +7924,15 @@ export const BATTLE_TEMPORARY_HIT_POINT_CHOICES = [
 ] as const;
 export type BattleTemporaryHitPointChoice =
   (typeof BATTLE_TEMPORARY_HIT_POINT_CHOICES)[number];
+export type BattleConsumableHealingRecipientHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "consumableHealingRecipient";
+  readonly label: string;
+  readonly actorId: CombatantId;
+  readonly choices: readonly CombatantId[];
+  readonly administerRangeFeet: MovementFeet;
+};
 export type BattleTemporaryHitPointChoiceHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -7823,15 +7940,25 @@ export type BattleTemporaryHitPointChoiceHole = {
   readonly label: string;
   readonly sourceCombatantId: CombatantId;
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly effectRef: BattleEffectExecutionRef;
-  readonly sourceTurn: {
-    readonly actorId: CombatantId;
-    readonly round: RoundType;
-  };
-  readonly occurrenceId: BattleStartTurnOccurrenceOption["occurrenceId"];
   readonly existingTemporaryHitPoints: Hp;
   readonly grantedTemporaryHitPoints: Hp;
-};
+} & (
+  | {
+      readonly recipientId: CombatantId;
+      readonly effectRef?: never;
+      readonly sourceTurn?: never;
+      readonly occurrenceId?: never;
+    }
+  | {
+      readonly recipientId?: never;
+      readonly effectRef: BattleEffectExecutionRef;
+      readonly sourceTurn: {
+        readonly actorId: CombatantId;
+        readonly round: RoundType;
+      };
+      readonly occurrenceId: BattleStartTurnOccurrenceOption["occurrenceId"];
+    }
+);
 export const BATTLE_TURN_START_HEROIC_INSPIRATION_CHOICES = [
   "giveHeroicInspiration",
   "decline",
@@ -8345,6 +8472,8 @@ export type BattleHole =
   | BattleUnitFeatureSavingThrowOutcomeHole
   | BattleUnitFeatureRollHole
   | BattleUnitFeatureDecisionHole
+  | BattleHeroicInspirationDamageDieDecisionHole
+  | BattleHeroicInspirationDamageDieReplacementHole
   | BattleHitPointHealingPoolDistributionHole
   | BattleDeathSavingThrowHole
   | BattleStatBlockRechargeRollHole
@@ -8353,10 +8482,12 @@ export type BattleHole =
   | BattleEndTurnOccurrenceOrderHole
   | BattleSelfRestorationChoiceHole
   | BattleStartTurnOccurrenceOrderHole
+  | BattleConsumableHealingRecipientHole
   | BattleTemporaryHitPointChoiceHole
   | BattleTurnStartHeroicInspirationChoiceHole
   | BattleTriggeredUseDecisionHole
   | BattleSimultaneousEffectOrderHole
+  | BattleCunningStrikeOptionHole
   | BattlePersistentAreaSourceTurnTranslationHole
   | BattleMovementHole
   | BattleControlledVerticalSuspensionAltitudeChangeHole
@@ -8383,44 +8514,11 @@ export type BattleRolledDiceFill = {
   readonly kind: "rolledDice";
   readonly holeId: BattleHoleId;
   readonly value: readonly [RolledDiceGroup, ...RolledDiceGroup[]];
-  readonly selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[];
-  readonly cunningStrikeOption?: BattleCunningStrikeOptionSelection;
   readonly weaponDamageDiceRollChoice?: WeaponDamageDiceRollChoiceFill;
   readonly attackDamageDieFloorChoice?: AttackDamageDieFloorChoiceFill;
   readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoiceFill;
   readonly spellDamageReroll?: BattleSpellDamageRerollDecision;
-  readonly heroicInspirationReroll?: BattleRolledDiceHeroicInspirationRerollDecision;
 };
-/**
- * Where a die Heroic Inspiration rerolled stands in a rolled-dice fill: in
- * one of the fill's groups, in one of Savage Attacker's two rolls, or among
- * the dice Empowered Spell rerolled.
- */
-export type BattleRolledDieRef =
-  | { readonly source: "rolledDiceGroup"; readonly groupIndex: number }
-  | {
-      readonly source: "weaponDamageDiceRollCandidate";
-      readonly candidate: WeaponDamageDiceRollChoiceFill["selection"];
-    }
-  | { readonly source: "spellDamageReroll" };
-/**
- * A roller's Heroic Inspiration decision on a rolled-dice fill. The fill
- * reports each die as it stands, so a reroll names the die, the face it
- * showed and the face that replaced it, which the fill reports there
- * (ASSUMPTIONS.md A74).
- */
-export type BattleRolledDiceHeroicInspirationRerollDecision =
-  | {
-      readonly kind: "decline";
-      readonly effectKind: typeof HEROIC_INSPIRATION_REROLL_EFFECT_KIND;
-    }
-  | {
-      readonly kind: "rerollRolledDie";
-      readonly effectKind: typeof HEROIC_INSPIRATION_REROLL_EFFECT_KIND;
-      readonly rolledDie: BattleRolledDieRef;
-      readonly original: DieRollResult;
-      readonly replacement: DieRollResult;
-    };
 export const ATTACK_DAMAGE_DIE_FLOOR_CHOICE_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE =
   "Attack damage die floor choices are not available for this damage-roll owner.";
 export function attackDamageDieFloorChoiceUnsupportedIssue(
@@ -8457,21 +8555,8 @@ export function validateRolledDiceFillForDiceExpr(
   if (attackDamageAbilityModifierChoiceIssue !== null) {
     return attackDamageAbilityModifierChoiceIssue;
   }
-  const cunningStrikeSelectionIssue = cunningStrikeOptionUnsupportedIssue(fill);
-  if (cunningStrikeSelectionIssue !== null) {
-    return cunningStrikeSelectionIssue;
-  }
   const validation = validateRolledDiceForDiceExpr(fill.value, expr);
   return validation === null ? null : validation.reason;
-}
-export const CUNNING_STRIKE_OPTION_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE =
-  "Cunning Strike options are not available for this damage-roll owner.";
-export function cunningStrikeOptionUnsupportedIssue(
-  damageRoll: BattleRolledDiceFill,
-): string | null {
-  return damageRoll.cunningStrikeOption === undefined
-    ? null
-    : CUNNING_STRIKE_OPTION_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE;
 }
 export type SpellDamageReductionRoll = {
   readonly effectRef: BattleEffectExecutionRef;
@@ -8540,6 +8625,20 @@ export type BattleStartTurnOccurrenceOrderFill = {
       import("./identity.ts").BattleStartTurnOccurrenceId,
       ...import("./identity.ts").BattleStartTurnOccurrenceId[],
     ];
+  };
+};
+export type BattleConsumableHealingRecipientFill = {
+  readonly kind: "consumableHealingRecipient";
+  readonly holeId: BattleHoleId;
+  readonly value: {
+    readonly recipient:
+      | { readonly kind: "drink" }
+      | {
+          readonly kind: "administer";
+          readonly targetId: CombatantId;
+          readonly distanceFeet: MovementFeet;
+        };
+    readonly swallowed: true;
   };
 };
 export type BattleTemporaryHitPointChoiceFill = {
@@ -8613,10 +8712,12 @@ export type BattleFill =
       readonly holeId: BattleHoleId;
       readonly value: FlySpeedGrantEndFallWitness;
     }
+  | BattleConsumableHealingRecipientFill
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
   | BattleTriggeredUseDecisionFill
   | BattleSimultaneousEffectOrderFill
+  | BattleCunningStrikeOptionFill
   | {
       readonly kind: "readyDeclaration";
       readonly holeId: BattleHoleId;
@@ -8713,6 +8814,16 @@ export type BattleFill =
       readonly kind: "movableLightPlacement";
       readonly holeId: BattleHoleId;
       readonly value: BattleMovableLightPlacementValue;
+    }
+  | {
+      readonly kind: "heroicInspirationDamageDieDecision";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleHeroicInspirationDamageDieDecision;
+    }
+  | {
+      readonly kind: "heroicInspirationDamageDieReplacement";
+      readonly holeId: BattleHoleId;
+      readonly value: DieRollResult;
     }
   | {
       readonly kind: "unitFeatureDecision";
@@ -9201,18 +9312,20 @@ export type BattleInterruptRouteOptions =
       readonly handledInterruptOccurrence?: never;
       readonly replayParentPosition?: never;
       readonly pendingAttackDamageReductions?: never;
-      readonly pendingAttackDamageAdditions?: never;
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: never;
       readonly siphoningSpellCastCommitCheckpoint?: never;
+      readonly spellAttackSequenceProgress?: never;
+      readonly attackHitOrderProgress?: never;
     }
   | (BattleHandledInterruptRouteProjection & {
       readonly replayingInterruptedProcedure: true;
       readonly replayParentPosition?: BattleStartTurnOccurrenceSequenceCheckpoint;
       readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
       readonly pendingAttackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
-      readonly pendingAttackDamageAdditions?: ReadonlyNonEmptyArray<AttackSpellDamageAddition>;
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
       readonly siphoningSpellCastCommitCheckpoint?: BattleSiphoningSpellCastCommitCheckpoint;
+      readonly spellAttackSequenceProgress?: BattleSpellAttackSequenceProgress;
+      readonly attackHitOrderProgress?: BattleAttackHitOrderProgress;
     });
 export type BattleInterruptConsumerOptions =
   | {
@@ -9220,18 +9333,20 @@ export type BattleInterruptConsumerOptions =
       readonly handledInterruptTrigger?: BattleInterruptTrigger;
       readonly replayParentPosition?: never;
       readonly pendingAttackDamageReductions?: never;
-      readonly pendingAttackDamageAdditions?: never;
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: never;
       readonly siphoningSpellCastCommitCheckpoint?: never;
+      readonly spellAttackSequenceProgress?: never;
+      readonly attackHitOrderProgress?: never;
     }
   | {
       readonly replayingInterruptedProcedure: true;
       readonly handledInterruptTrigger: BattleInterruptTrigger;
       readonly replayParentPosition?: BattleStartTurnOccurrenceSequenceCheckpoint;
       readonly pendingAttackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
-      readonly pendingAttackDamageAdditions?: ReadonlyNonEmptyArray<AttackSpellDamageAddition>;
       readonly spatialMeleeSpellAttackProxyCommitCheckpoint?: BattleSpatialMeleeSpellAttackProxyCommitCheckpoint;
       readonly siphoningSpellCastCommitCheckpoint?: BattleSiphoningSpellCastCommitCheckpoint;
+      readonly spellAttackSequenceProgress?: BattleSpellAttackSequenceProgress;
+      readonly attackHitOrderProgress?: BattleAttackHitOrderProgress;
     };
 export type AttackBattleResolutionInput = BattleResolutionInputForSubject<
   Extract<BattleSubject, { readonly tag: "action"; readonly action: "attack" }>
@@ -9339,9 +9454,7 @@ export type BonusActionDashSpellBattleResolutionInput =
   };
 export type UnitFeatureBattleResolutionInput = BattleResolutionInputForSubject<
   Extract<BattleSubject, { readonly tag: "unitFeature" }>
-> & {
-  readonly handledInterruptTrigger?: BattleInterruptTrigger;
-};
+>;
 export type UnitFeatureHeldWeaponActivationBattleResolutionInput =
   BattleResolutionInputForSubject<
     Extract<BattleSubject, { readonly tag: "unitFeatureHeldWeaponActivation" }>
@@ -9406,11 +9519,12 @@ export type BattleOrdinaryHoleFrontier<
   Holes extends ReadonlyNonEmptyArray<BattleOrdinaryHole> =
     ReadonlyNonEmptyArray<BattleOrdinaryHole>,
   Subject extends BattleSubject = BattleSubject,
+  Procedure extends BattlePendingProcedure = BattlePendingProcedure,
 > = {
   readonly kind: "holes";
   readonly replaySubject: Subject;
   readonly holes: Holes;
-  readonly pendingProcedure: BattlePendingProcedure;
+  readonly pendingProcedure: Procedure;
 };
 
 export type BattleInputFrontier =
@@ -9446,6 +9560,7 @@ export type BattleResolutionResult =
       readonly snapshot: BattleSnapshot;
       /** Set when this result advances the runtime's durable checkpoint. */
       readonly checkpointBoundary?: BattleResolutionCheckpointBoundary;
+      readonly spellAttackSequenceProgress?: BattleSpellAttackSequenceProgress;
       readonly markedSecondaryOutcome?: BattleMarkedSecondaryOutcome;
       readonly routeEvents?: BattleReducerRouteEvents;
     }
@@ -9461,11 +9576,12 @@ export type BattleOrdinaryNeedsHolesResult<
   Holes extends ReadonlyNonEmptyArray<BattleOrdinaryHole> =
     ReadonlyNonEmptyArray<BattleOrdinaryHole>,
   Subject extends BattleSubject = BattleSubject,
+  Procedure extends BattlePendingProcedure = BattlePendingProcedure,
 > = Omit<
   Extract<BattleResolutionResult, { readonly tag: "needsHoles" }>,
   "frontier"
 > & {
-  readonly frontier: BattleOrdinaryHoleFrontier<Holes, Subject>;
+  readonly frontier: BattleOrdinaryHoleFrontier<Holes, Subject, Procedure>;
 };
 
 /** A procedure outcome that cannot request additional execution input. */

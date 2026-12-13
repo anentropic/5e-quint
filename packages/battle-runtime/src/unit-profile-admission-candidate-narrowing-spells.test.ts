@@ -324,12 +324,9 @@ describe("QMBT15 Spell Unit admission candidate narrowing", () => {
     expect(
       validateSpellDamageFill(
         damageRollFillWithGroups(
-          spellDamageHole(
-            spellCasterId,
-            selectedSorcerousBurstInvocation,
-            false,
-            [markedDamageRider],
-          ),
+          spellDamageHole(selectedSorcerousBurstInvocation, false, [
+            markedDamageRider,
+          ]),
           [[8, 3, 4], [2]],
         ),
         selectedSorcerousBurstInvocation,
@@ -340,14 +337,10 @@ describe("QMBT15 Spell Unit admission candidate narrowing", () => {
     expect(
       validateSpellDamageFill(
         damageRollFillWithGroups(
-          spellDamageHole(
-            spellCasterId,
-            selectedSorcerousBurstInvocation,
-            false,
-            [markedDamageRider],
-          ),
+          spellDamageHole(selectedSorcerousBurstInvocation, false, [
+            markedDamageRider,
+          ]),
           [[8, 3, 4], [2]],
-          undefined,
           undefined,
           undefined,
           {

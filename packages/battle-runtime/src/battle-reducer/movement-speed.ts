@@ -31,7 +31,6 @@ import {
   type SupportedAttackActionOption,
 } from "../battle-action-options.ts";
 import {
-  type BattleAttackHitTriggerKind,
   type BattleAttackKindForRedirect,
   type BattleCreatureState,
   type BattleGrappleHoldRejection,
@@ -406,23 +405,6 @@ export function attackKindForDeflectRedirect(
     : "ranged";
 }
 
-/**
- * The kind of attack a hit came from, for triggers that name a weapon
- * category ("a Melee weapon"). A weapon's category comes from the weapon, so a
- * thrown Melee weapon still hits as a Melee weapon (SRD 5.2.1 "Thrown").
- */
-export function attackHitTriggerKind(
-  attack: SupportedAttackActionOption,
-): BattleAttackHitTriggerKind {
-  if (attack.kind === "weapon") {
-    return attack.weapon.usage === "melee" ? "meleeWeapon" : "rangedWeapon";
-  }
-  return attack.kind === "unarmedStrike" &&
-    attackTargetConstraint(attack).kind === "meleeReach"
-    ? "unarmedStrike"
-    : "otherAttack";
-}
-
 /** Whether the table's facts put the target within the grappler's reach. */
 export function hasGrappleReachFact(
   facts: readonly BattleTargetSpatialFact[],
@@ -543,7 +525,9 @@ export function grappleHoldForTarget(
       message: "Grapple requires a free hand.",
     };
   }
-  if (conditionApplicationPreventedByConditionImmunity(target, "grappled")) {
+  if (
+    conditionApplicationPreventedByConditionImmunity(state, target, "grappled")
+  ) {
     return {
       tag: "rejected",
       rejection: "targetImmune",

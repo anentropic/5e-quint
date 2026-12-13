@@ -19,7 +19,6 @@ import phantasmalForceInput from "../../content/phantasmal_force.json";
 import shieldOfFaithInput from "../../content/shield_of_faith.json";
 import spikeGrowthInput from "../../content/spike_growth.json";
 import conjureAnimalsInput from "../../content/conjure_animals.json";
-import countercharmInput from "../../content/bard_countercharm.json";
 import sorcererFontOfMagicInput from "../../content/sorcerer_font_of_magic.json";
 import sorcererMetamagicInput from "../../content/sorcerer_metamagic.json";
 import magicalCunningInput from "../../content/warlock_magical_cunning.json";
@@ -284,6 +283,7 @@ const requiredFirstVerticalUnitIds = [
   "charm_person",
   "command",
   "dissonant_whispers",
+  "divination",
   "darkness",
   "darkvision",
   "enhance_ability",
@@ -299,18 +299,29 @@ const requiredFirstVerticalUnitIds = [
   "levitate",
   "lightning_bolt",
   "locate_animals_or_plants",
+  "locate_creature",
+  "stone_shape",
   "locate_object",
   "hellish_rebuke",
   "hold_person",
   "invisibility",
   "rope_trick",
   "armor_chain_mail",
+  "armor_ring_mail",
+  "armor_splint_armor",
+  "armor_plate",
   "armor_chain_shirt",
+  "armor_hide_armor",
+  "armor_scale_mail",
+  "armor_padded_armor",
+  "armor_half_plate_armor",
   "armor_leather",
   "equipment_shield",
   "weapon_dagger",
   "weapon_greataxe",
+  "weapon_light_crossbow",
   "weapon_longsword",
+  "weapon_sickle",
   "weapon_spear",
   "weapon_flail",
   "weapon_shortbow",
@@ -762,39 +773,6 @@ describe("SRD Unit catalog boundary", () => {
     expect(
       Result.isFailure(decodeUnitRecordResult(missingSuccessfulOutcome)),
     ).toBe(true);
-  });
-
-  test("installs Countercharm as the Bard's level 7 failed-save reroll Reaction", () => {
-    const decoded = decodeUnitRecordSync(countercharmInput);
-    const result = buildUnitCatalog({ collections: [srdUnitCollection] });
-
-    expect(result.tag).toBe("ok");
-    if (result.tag !== "ok") return;
-    expect(result.catalog.requireUnit("bard_countercharm")).toEqual(decoded);
-    expect(decoded).toEqual({
-      id: "bard_countercharm",
-      kind: "class_feature",
-      name: "Countercharm",
-      className: "bard",
-      acquiredAtLevel: 7,
-      provenance: { kind: "srd-5.2.1", section: "classes.md:914-916" },
-      mechanics: {
-        family: "failed_saving_throw_reroll_reaction",
-        activationCost: { kind: "reaction" },
-        trigger: {
-          kind: "creature_fails_saving_throw",
-          creatures: "self_or_creature_within_range",
-          rangeFeet: 30,
-          againstEffectApplyingAnyOf: ["charmed", "frightened"],
-        },
-        reroll: { mustUseNewRoll: true, rollMode: "advantage" },
-      },
-    });
-    expect(result.catalog.requireUnit("class_bard")).toMatchObject({
-      featureGrants: expect.arrayContaining([
-        { level: 7, unitId: "bard_countercharm" },
-      ]),
-    });
   });
 
   test("keeps Shield of Faith's creature target and Armor Class bonus explicit", () => {
@@ -1696,8 +1674,18 @@ describe("SRD Unit catalog boundary", () => {
         castingTime: {
           kind: "bonus_action",
           trigger: {
-            kind: "after_hit_with",
-            attack: "melee_weapon_or_unarmed_strike",
+            kind: "attack_outcome",
+            on: "attack_hit",
+            filter: {
+              anyOf: [
+                {
+                  attackSource: "weapon",
+                  weaponUsage: "melee",
+                  target: "creature",
+                },
+                { attackSource: "unarmed_strike", target: "creature" },
+              ],
+            },
           },
         },
         range: { kind: "self" },
@@ -2360,6 +2348,44 @@ describe("SRD Unit catalog boundary", () => {
     ).toBe(true);
   });
 
+  test("publishes Stone Shape as an instantaneous touch spell with one stone subject", () => {
+    const result = buildUnitCatalog({ collections: [srdUnitCollection] });
+
+    expect(result.tag).toBe("ok");
+    if (result.tag !== "ok") return;
+    const stoneShape = result.catalog.requireUnit("stone_shape");
+
+    expect(stoneShape).toMatchObject({
+      kind: "spell",
+      name: "Stone Shape",
+      provenance: { kind: "srd-5.2.1", section: "spells.md#Stone Shape" },
+      mechanics: {
+        family: "activation",
+        level: 4,
+        school: "transmutation",
+        castingTime: { kind: "action" },
+        range: { kind: "touch" },
+        components: { v: true, s: true, m: "soft clay" },
+        duration: { kind: "instantaneous" },
+        phases: [
+          {
+            kind: "direct",
+            attachment: {
+              kind: "hole",
+              value: {
+                kind: "target",
+                selection: { mode: "one", targetKinds: ["object", "location"] },
+              },
+            },
+          },
+        ],
+      },
+    });
+    expect(publishedRulesExcerpt(stoneShape.id)).toContain(
+      "The object you create can have up to two hinges and a latch",
+    );
+  });
+
   test("decodes Meld into Stone with stone containment, hidden occupancy, and expulsion facts", () => {
     const result = buildUnitCatalog({ collections: [srdUnitCollection] });
 
@@ -2894,7 +2920,7 @@ describe("SRD Unit catalog boundary", () => {
       unitCatalog: result.catalog,
     });
 
-    expect(weaponRoots).toHaveLength(13);
+    expect(weaponRoots).toHaveLength(24);
     expect(
       graph.resolved.map(({ weapon, mastery }) => ({
         weaponUnitId: weapon.id,
@@ -2904,7 +2930,9 @@ describe("SRD Unit catalog boundary", () => {
       { weaponUnitId: "weapon_club", masteryUnitId: "mastery_slow" },
       { weaponUnitId: "weapon_dagger", masteryUnitId: "mastery_nick" },
       { weaponUnitId: "weapon_greataxe", masteryUnitId: "mastery_cleave" },
+      { weaponUnitId: "weapon_light_crossbow", masteryUnitId: "mastery_slow" },
       { weaponUnitId: "weapon_longsword", masteryUnitId: "mastery_sap" },
+      { weaponUnitId: "weapon_sickle", masteryUnitId: "mastery_nick" },
       { weaponUnitId: "weapon_spear", masteryUnitId: "mastery_sap" },
       { weaponUnitId: "weapon_flail", masteryUnitId: "mastery_sap" },
       { weaponUnitId: "weapon_shortbow", masteryUnitId: "mastery_vex" },
@@ -2917,6 +2945,15 @@ describe("SRD Unit catalog boundary", () => {
       { weaponUnitId: "weapon_morningstar", masteryUnitId: "mastery_sap" },
       { weaponUnitId: "weapon_whip", masteryUnitId: "mastery_slow" },
       { weaponUnitId: "weapon_sling", masteryUnitId: "mastery_slow" },
+      { weaponUnitId: "weapon_handaxe", masteryUnitId: "mastery_vex" },
+      { weaponUnitId: "weapon_rapier", masteryUnitId: "mastery_vex" },
+      { weaponUnitId: "weapon_javelin", masteryUnitId: "mastery_slow" },
+      { weaponUnitId: "weapon_dart", masteryUnitId: "mastery_vex" },
+      { weaponUnitId: "weapon_greatclub", masteryUnitId: "mastery_push" },
+      { weaponUnitId: "weapon_trident", masteryUnitId: "mastery_topple" },
+      { weaponUnitId: "weapon_war_pick", masteryUnitId: "mastery_sap" },
+      { weaponUnitId: "weapon_battleaxe", masteryUnitId: "mastery_topple" },
+      { weaponUnitId: "weapon_warhammer", masteryUnitId: "mastery_push" },
     ]);
     expect(graph.issues).toEqual([]);
   });
@@ -4183,7 +4220,7 @@ describe("SRD Unit catalog boundary", () => {
       });
       expect(hex.mechanics.operations).toEqual([
         {
-          trigger: { kind: "on_caster_attack_hit" },
+          trigger: { kind: "attack_outcome", on: "attack_hit" },
           effect: {
             kind: "damage",
             damageType: "necrotic",
@@ -5133,6 +5170,38 @@ describe("SRD Unit catalog boundary", () => {
     ]);
     expect(publishedRulesExcerpt(nondetection.id)).toContain(
       "can't be targeted by any Divination spell",
+    );
+  });
+
+  test("publishes Divination as an Action or Ritual that consumes incense", () => {
+    const result = buildUnitCatalog({ collections: [srdUnitCollection] });
+
+    expect(result.tag).toBe("ok");
+    if (result.tag !== "ok") return;
+    const divination = result.catalog.requireUnit("divination");
+
+    expect(divination).toMatchObject({
+      kind: "spell",
+      name: "Divination",
+      provenance: { kind: "srd-5.2.1", section: "spells.md#Divination" },
+      mechanics: {
+        family: "activation",
+        level: 4,
+        school: "divination",
+        castingTime: { kind: "action", ritual: true },
+        range: { kind: "self" },
+        components: {
+          v: true,
+          s: true,
+          m: "incense worth 25+ GP",
+          materialCostGp: 25,
+          materialConsumed: true,
+        },
+        duration: { kind: "instantaneous" },
+      },
+    });
+    expect(publishedRulesExcerpt(divination.id)).toContain(
+      "cumulative 25 percent chance for each casting after the first",
     );
   });
 
@@ -6125,6 +6194,35 @@ describe("SRD Unit catalog boundary", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  test("publishes Locate Creature with its casting requirements and SRD excerpt", () => {
+    const result = buildUnitCatalog({ collections: [srdUnitCollection] });
+
+    expect(result.tag).toBe("ok");
+    if (result.tag !== "ok") return;
+    const locate = result.catalog.requireUnit("locate_creature");
+
+    expect(locate).toMatchObject({
+      kind: "spell",
+      name: "Locate Creature",
+      provenance: { kind: "srd-5.2.1", section: "spells.md#Locate Creature" },
+      mechanics: {
+        family: "activation",
+        level: 4,
+        school: "divination",
+        castingTime: { kind: "action" },
+        range: { kind: "self" },
+        components: { v: true, s: true, m: "fur from a bloodhound" },
+        duration: {
+          kind: "concentration",
+          upTo: { unit: "hour", amount: 1 },
+        },
+      },
+    });
+    expect(publishedRulesExcerpt(locate.id)).toContain(
+      "if any thickness of lead blocks a direct path",
+    );
   });
 
   test("decodes Locate Object as object location and motion disclosure", () => {
@@ -9513,6 +9611,7 @@ describe("SRD Unit catalog boundary", () => {
         trigger: weaponHit,
         effect: addSneakAttackDice,
       },
+      // The retired trigger kind that named Sneak Attack's filter.
       {
         family: "on_hit_trigger",
         optional: true,
@@ -9522,17 +9621,46 @@ describe("SRD Unit catalog boundary", () => {
           eligibility:
             "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
         },
+        usageLimit: { kind: "once_per_turn" },
+        effect: addSneakAttackDice,
+      },
+      // A roll requirement on a mandatory rider.
+      {
+        family: "on_hit_trigger",
+        optional: false,
+        trigger: weaponHit,
+        eligibility:
+          "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
+        usageLimit: { kind: "once_per_turn" },
+        effect: addSneakAttackDice,
+      },
+      // A first-target rider needs its prerequisite and its limit.
+      {
+        family: "on_hit_trigger",
+        optional: false,
+        trigger: weaponHit,
+        prerequisite: "rage_active_and_reckless_attack_used_this_turn",
+        usageLimit: { kind: "once_per_turn" },
+        effect: {
+          kind: "add_attack_damage_dice",
+          damageType: "same_as_attack",
+          dice: { kind: "rage_damage_bonus", dieSize: 6 },
+        },
+      },
+      {
+        family: "on_hit_trigger",
+        optional: true,
+        trigger: weaponHit,
+        eligibility:
+          "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
         effect: sapEffect,
       },
       {
         family: "on_hit_trigger",
         optional: true,
-        trigger: {
-          kind: "hit_with_attack_roll",
-          weaponFilter: "finesse_or_ranged",
-          eligibility:
-            "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
-        },
+        trigger: weaponHit,
+        eligibility:
+          "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
         effect: rerollWeaponDamageDice,
       },
       {
@@ -9576,12 +9704,9 @@ describe("SRD Unit catalog boundary", () => {
       {
         family: "on_hit_trigger",
         optional: true,
-        trigger: {
-          kind: "hit_with_attack_roll",
-          weaponFilter: "finesse_or_ranged",
-          eligibility:
-            "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
-        },
+        trigger: weaponHit,
+        eligibility:
+          "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
         effect: addSneakAttackDice,
       },
       {
@@ -9594,7 +9719,9 @@ describe("SRD Unit catalog boundary", () => {
       {
         family: "on_hit_trigger",
         optional: false,
-        trigger: { ...weaponHit, weaponFilter: "finesse_or_ranged" },
+        trigger: weaponHit,
+        prerequisite: "rage_active_and_reckless_attack_used_this_turn",
+        hitLimit: "first_target_hit_this_turn",
         effect: sapEffect,
       },
       {
@@ -9714,11 +9841,14 @@ describe("SRD Unit catalog boundary", () => {
             family: "on_hit_trigger",
             optional: true,
             trigger: {
-              kind: "hit_with_attack_roll",
-              weaponFilter: "finesse_or_ranged",
-              eligibility:
-                "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
+              kind: "attack_outcome",
+              on: "attack_hit",
+              filter: {
+                anyOf: [{ attackSource: "weapon", target: "creature" }],
+              },
             },
+            eligibility:
+              "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
             usageLimit: { kind: "once_per_turn" },
             effect: addSneakAttackDice,
           },
@@ -9740,11 +9870,14 @@ describe("SRD Unit catalog boundary", () => {
             family: "on_hit_trigger",
             optional: true,
             trigger: {
-              kind: "hit_with_attack_roll",
-              weaponFilter: "finesse_or_ranged",
-              eligibility:
-                "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
+              kind: "attack_outcome",
+              on: "attack_hit",
+              filter: {
+                anyOf: [{ attackSource: "weapon", target: "creature" }],
+              },
             },
+            eligibility:
+              "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
             usageLimit: { kind: "once_per_turn" },
             effect: {
               ...addSneakAttackDice,

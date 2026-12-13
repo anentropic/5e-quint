@@ -39,6 +39,7 @@ import {
 } from "@dnd/shared/elapsed-time";
 import type {
   RestTriggeredHeroicInspirationMechanics,
+  SleeplessTranceMechanics,
   UnitRecord,
 } from "@dnd/surface/surface/types";
 import {
@@ -63,7 +64,7 @@ import {
   fiendishResilienceAfterShortRest,
 } from "./passive-defenses.ts";
 import {
-  completeShortRestArcaneRecoveryBenefitsWithOwner,
+  completeShortRestSpellSlotRecoveryBenefitsWithOwner,
   completeShortRestBenefits,
 } from "./healing-rest-benefit.ts";
 import {
@@ -75,7 +76,7 @@ import {
   CHARACTER_SHEET_LONG_REST_BASE_TICKS,
   CHARACTER_SHEET_LONG_REST_WAIT_TICKS,
   CHARACTER_SHEET_SHORT_REST_TICKS,
-  ARCANE_RECOVERY_REST_FEATURE_TAG,
+  SPELL_SLOT_RECOVERY_REST_FEATURE_TAG,
   CHARACTER_SHEET_HEROIC_INSPIRATION_AVAILABLE,
   MAGICAL_CUNNING_REST_FEATURE_TAG,
   characterSheetIssue,
@@ -89,7 +90,7 @@ import {
   type SheetBuildHistory,
   type CharacterSheetHeroicInspiration,
   type CharacterSheetIssue,
-  type CharacterSheetArcaneRecoveryRestRouteResult,
+  type CharacterSheetSpellSlotRecoveryRestRouteResult,
   type CharacterSheetLongRestCalendarGate,
   type CharacterSheetLongRestCompletion,
   type CharacterSheetLongRestCompletionInput,
@@ -191,7 +192,7 @@ export function completeShortRest<History extends SheetBuildHistory>(
     unitLibrary: input.unitLibrary,
     hpGate: "requiresShortRestStartHp",
     spendHitDice: input.spendHitDice,
-    arcaneRecovery: input.arcaneRecovery,
+    spellSlotRecoveries: input.spellSlotRecoveries,
     sorcerousRestoration: input.sorcerousRestoration,
   });
   if (Result.isFailure(sheet)) return Result.fail(sheet.failure);
@@ -228,21 +229,21 @@ function completeShortRestSelectionBenefits<History extends SheetBuildHistory>(
   });
 }
 
-export function completeShortRestArcaneRecoveryWithRoute<
+export function completeShortRestSpellSlotRecoveryWithRoute<
   History extends SheetBuildHistory,
 >(
   input: CharacterSheetShortRestInput<History> & {
-    readonly arcaneRecovery: NonNullable<
-      CharacterSheetShortRestInput<History>["arcaneRecovery"]
+    readonly spellSlotRecoveries: NonNullable<
+      CharacterSheetShortRestInput<History>["spellSlotRecoveries"]
     >;
   },
-): CharacterSheetArcaneRecoveryRestRouteResult<History> {
-  const result = completeShortRestArcaneRecoveryBenefitsWithOwner({
+): CharacterSheetSpellSlotRecoveryRestRouteResult<History> {
+  const result = completeShortRestSpellSlotRecoveryBenefitsWithOwner({
     sheet: input.completion.startedRest.sheet,
     unitLibrary: input.unitLibrary,
     hpGate: "requiresShortRestStartHp",
     spendHitDice: input.spendHitDice,
-    arcaneRecovery: input.arcaneRecovery,
+    spellSlotRecoveries: input.spellSlotRecoveries,
     sorcerousRestoration: input.sorcerousRestoration,
   });
   if (result.tag === "accepted") {
@@ -256,12 +257,12 @@ export function completeShortRestArcaneRecoveryWithRoute<
       };
     return {
       tag: "accepted",
-      route: "arcaneRecovery",
+      route: "spellSlotRecovery",
       sheet: completed.success,
-      qRoute: [completeArcaneRecoverySpellSlotRestRouteEvent()],
+      qRoute: [completeSpellSlotRecoveryRestRouteEvent()],
     };
   }
-  /* v8 ignore start -- @preserve -- Malformed Short Rest route input failed before an Arcane Recovery route owner could be established. */
+  /* v8 ignore start -- @preserve -- Malformed Short Rest route input failed before a Spell Slot recovery route owner could be established. */
   if (result.owner === undefined) {
     return {
       tag: "rejected",
@@ -273,9 +274,9 @@ export function completeShortRestArcaneRecoveryWithRoute<
   /* v8 ignore stop -- @preserve */
   return {
     tag: "rejected",
-    route: "arcaneRecovery",
+    route: "spellSlotRecovery",
     issue: result.issue,
-    qRoute: [rejectArcaneRecoveryRouteEvent(result.owner)],
+    qRoute: [rejectSpellSlotRecoveryRouteEvent(result.owner)],
   };
 }
 
@@ -317,13 +318,48 @@ export function startLongRest<History extends SheetBuildHistory>(
       "Long Rest requires waiting 16 hours after finishing the previous Long Rest.",
     );
   }
+  const duration = requiredLongRestDuration(input);
+  if (Result.isFailure(duration)) return Result.fail(duration.failure);
   return Result.succeed({
     tag: "longRestStarted",
     sheet: input.sheet,
-    requiredRestTicks: CHARACTER_SHEET_LONG_REST_BASE_TICKS,
+    requiredRestTicks: duration.success,
     nextLongRestStartWaitTicks: CHARACTER_SHEET_LONG_REST_WAIT_TICKS,
     [characterSheetLongRestStartBrand]: true,
   });
+}
+
+function requiredLongRestDuration(
+  input: CharacterSheetLongRestStartInput<SheetBuildHistory>,
+): Result.Result<ElapsedTimeTicks, CharacterSheetIssue> {
+  if (input.method === undefined) {
+    return Result.succeed(CHARACTER_SHEET_LONG_REST_BASE_TICKS);
+  }
+  const trance = findCharacterSheetRestSpeciesTrait({
+    sheet: input.sheet,
+    unitLibrary: input.method.unitLibrary,
+    matches: isSleeplessTranceFeature,
+  });
+  if (Result.isFailure(trance)) return Result.fail(trance.failure);
+  if (Option.isNone(trance.success)) {
+    return characterSheetIssue(
+      "Trancelike meditation requires an earned species trait for that Long Rest method.",
+    );
+  }
+  return Result.succeed(
+    elapsedTimeTicks(
+      trance.success.value.mechanics.longRest.minimumHours *
+        ELAPSED_TIME_TICKS_PER_HOUR,
+    ),
+  );
+}
+
+function isSleeplessTranceFeature(
+  facts: CharacterSheetSpeciesTraitFacts,
+): facts is CharacterSheetSpeciesTraitFacts & {
+  readonly mechanics: SleeplessTranceMechanics;
+} {
+  return facts.mechanics.family === "sleepless_trance";
 }
 
 export function finishLongRest<History extends SheetBuildHistory>(
@@ -487,20 +523,20 @@ function longRestFiendishResilienceIfPresent(
   return fiendishResilience === undefined ? {} : { fiendishResilience };
 }
 
-export function completeLongRestArcaneRecoveryResetWithRoute<
+export function completeLongRestSpellSlotRecoveryResetWithRoute<
   History extends SheetBuildHistory,
 >(
   input: CharacterSheetLongRestInput<History>,
-): CharacterSheetArcaneRecoveryRestRouteResult<History> {
+): CharacterSheetSpellSlotRecoveryRestRouteResult<History> {
   const sheet = input.completion.startedRest.sheet;
-  const resetsArcaneRecovery =
+  const resetsSpellSlotRecovery =
     isCharacterSheetWithSpellSlots(sheet) &&
     sheet.restFeatureUses.some(
-      (use) => use.tag === ARCANE_RECOVERY_REST_FEATURE_TAG,
+      (use) => use.tag === SPELL_SLOT_RECOVERY_REST_FEATURE_TAG,
     );
   const result = completeLongRest(input);
   if (Result.isSuccess(result)) {
-    if (!resetsArcaneRecovery) {
+    if (!resetsSpellSlotRecovery) {
       return {
         tag: "accepted",
         route: "none",
@@ -510,9 +546,9 @@ export function completeLongRestArcaneRecoveryResetWithRoute<
     }
     return {
       tag: "accepted",
-      route: "arcaneRecovery",
+      route: "spellSlotRecovery",
       sheet: result.success,
-      qRoute: [completeArcaneRecoverySpellSlotRestRouteEvent()],
+      qRoute: [completeSpellSlotRecoveryRestRouteEvent()],
     };
   }
   return {
@@ -599,6 +635,22 @@ function characterSheetHasLongRestHeroicInspirationGrant(input: {
   readonly sheet: CharacterSheet<SheetBuildHistory>;
   readonly unitLibrary: UnitCatalog;
 }): Result.Result<boolean, CharacterSheetIssue> {
+  return Result.map(
+    findCharacterSheetRestSpeciesTrait({
+      ...input,
+      matches: isLongRestHeroicInspirationFeature,
+    }),
+    Option.isSome,
+  );
+}
+
+function findCharacterSheetRestSpeciesTrait<
+  Facts extends CharacterSheetSpeciesTraitFacts,
+>(input: {
+  readonly sheet: CharacterSheet<SheetBuildHistory>;
+  readonly unitLibrary: UnitCatalog;
+  readonly matches: (facts: CharacterSheetSpeciesTraitFacts) => facts is Facts;
+}): Result.Result<Option.Option<Facts>, CharacterSheetIssue> {
   const species = getRequiredUnit(input.unitLibrary, input.sheet.build.species);
   /* v8 ignore start -- @preserve -- Malformed build/catalog correlation: the retained species is missing or has unreadable creation facts. */
   if (Result.isFailure(species)) {
@@ -606,7 +658,7 @@ function characterSheetHasLongRestHeroicInspirationGrant(input: {
   }
   const speciesFacts = readSpeciesCreationFacts(species.success);
   if (speciesFacts.tag !== "readable") {
-    return Result.succeed(false);
+    return Result.succeed(Option.none());
   }
   /* v8 ignore stop -- @preserve */
   for (const traitUnitId of Object.values(speciesFacts.value.traits)) {
@@ -618,14 +670,11 @@ function characterSheetHasLongRestHeroicInspirationGrant(input: {
       return Result.fail(trait.failure);
     }
     const projection = projectCharacterSheetSpeciesTrait(trait.success);
-    if (
-      Option.isSome(projection) &&
-      isLongRestHeroicInspirationFeature(projection.value)
-    ) {
-      return Result.succeed(true);
+    if (Option.isSome(projection) && input.matches(projection.value)) {
+      return Result.succeed(Option.some(projection.value));
     }
   }
-  return Result.succeed(false);
+  return Result.succeed(Option.none());
 }
 
 function isLongRestHeroicInspirationFeature(
@@ -639,7 +688,7 @@ function isLongRestHeroicInspirationFeature(
   );
 }
 
-function completeArcaneRecoverySpellSlotRestRouteEvent(): CharacterSheetRouteEvent {
+function completeSpellSlotRecoveryRestRouteEvent(): CharacterSheetRouteEvent {
   return {
     kind: "completeCharacterSheetRest",
     subject: "spellResource",
@@ -678,7 +727,7 @@ function rejectedWeaponMasteryReselectionRoute(): CharacterSheetWeaponMasteryRes
   ];
 }
 
-function rejectArcaneRecoveryRouteEvent(
+function rejectSpellSlotRecoveryRouteEvent(
   owner: "featureResource" | "pactSlot" | "spellSlot",
 ): CharacterSheetRouteEvent {
   return {
@@ -724,7 +773,7 @@ export function interruptLongRest<History extends SheetBuildHistory>(
   ) {
     if (
       input.spendHitDice !== undefined ||
-      input.arcaneRecovery !== undefined ||
+      input.spellSlotRecoveries !== undefined ||
       input.sorcerousRestoration !== undefined
     ) {
       return characterSheetIssue(
@@ -743,7 +792,7 @@ export function interruptLongRest<History extends SheetBuildHistory>(
     unitLibrary: input.unitLibrary,
     hpGate: "requiresShortRestStartHp",
     spendHitDice: input.spendHitDice,
-    arcaneRecovery: input.arcaneRecovery,
+    spellSlotRecoveries: input.spellSlotRecoveries,
     sorcerousRestoration: input.sorcerousRestoration,
   });
   /* v8 ignore next -- @preserve -- Malformed interruption benefit input: Short Rest options are parsed against the retained sheet before the interrupted Long Rest resumes. */

@@ -258,9 +258,7 @@ function intrinsicActPresentation(
     const spellOwnerId =
       subject.command === "releaseReadiedSpell"
         ? subject.readiedSpellCasterId
-        : subject.command === "castTriggeredReactionSpell"
-          ? subject.reactorId
-          : subject.casterId;
+        : subject.reactorId;
     const source = spellPresentationSourceForProcedure(
       state,
       context,
@@ -311,16 +309,12 @@ function isRuntimeInterruptSpellCommandSubject(
   IntrinsicBattleSubject,
   { readonly tag: "runtimeCommand" }
 > & {
-  readonly command:
-    | "releaseReadiedSpell"
-    | "castTriggeredReactionSpell"
-    | "castAttackHitBonusActionSpell";
+  readonly command: "releaseReadiedSpell" | "castTriggeredReactionSpell";
 } {
   return (
     subject.tag === "runtimeCommand" &&
     (subject.command === "releaseReadiedSpell" ||
-      subject.command === "castTriggeredReactionSpell" ||
-      subject.command === "castAttackHitBonusActionSpell")
+      subject.command === "castTriggeredReactionSpell")
   );
 }
 
@@ -796,7 +790,9 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   dropProne: "Drop Prone",
   interactWithObject: "Interact with an Object",
   pickUpHeldWeapon: "Pick Up Weapon",
+  pickUpWeaponToCarry: "Pick Up Weapon to Carry",
   changeWeaponAfterAttack: "Equip or Unequip Weapon",
+  consumeHeldHealingPotion: "Use Held Potion of Healing",
   activateHeldItemCharge: "Activate Held Magic Item",
   changeWeaponGrip: "Change Grip",
   releaseReadiedSpell: "Release Readied Spell",
@@ -805,7 +801,6 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   releaseReadiedAction: "Release Readied Action",
   releaseReadiedAttack: "Release Readied Attack",
   castTriggeredReactionSpell: "Cast Reaction Spell",
-  castAttackHitBonusActionSpell: "Cast Bonus Action Spell",
   releaseGrapple: "Release Grapple",
   opportunityAttack: "Opportunity Attack",
   retaliationAttack: "Retaliation Attack",

@@ -1,30 +1,37 @@
-// KERNEL-COVERAGE: runtime-owner BATTLE.ROLLED_DICE.HEROIC_INSPIRATION_REROLL
 import type {
+  BattleAbilityCheckAddedDieDecision,
   BattleAttackRollResult,
+  BattleCunningStrikeOptionChoice,
   BattleD20RollModifierDiceRoll,
-  BattleD20TestAddedDieDecision,
-  BattleD20TestRolledOutcome,
   BattleD20TestDieRerollDecision,
-  BattleD20TestOutcomeAddedDieDecision,
   BattleD20TestOutcomeRerollDecision,
   BattleD20TestRollRerollDecision,
   BattleFill,
   BattleOpportunityAttackThreat,
   BattleRolledDiceFill,
+  BattleRolledOutcomeAddedDieDecision,
   BattleSavingThrowOutcome,
 } from "../battle-state-execution.ts";
-import type { BattleProcedureExecutionRef } from "../identity.ts";
 import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import { Match } from "effect";
 import { sameMultisetBy } from "../mechanical-equality.ts";
 import { d20TestRollsEqual } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { opportunityAttackThreatEqual } from "./opportunity-attack-equality.ts";
 
+/**
+ * The fill kinds a continuation can compare with a resubmitted answer
+ * ({@link battleContinuationFillEquals}): a replay keeps one of each answer it
+ * already recorded, and a completed start-turn prefix may hold only these.
+ * Every kind a replayed procedure takes before a Reaction window belongs here,
+ * since a host sends only its new answers after the window.
+ */
 export const BATTLE_CONTINUATION_COMPARABLE_FILL_KINDS = [
   "targetChoice",
   "targetSpatialFacts",
   "attackRoll",
   "rolledDice",
+  "heroicInspirationDamageDieDecision",
+  "heroicInspirationDamageDieReplacement",
   "attackDamageDisposition",
   "concentrationSavingThrow",
   "savingThrowOutcome",
@@ -33,12 +40,18 @@ export const BATTLE_CONTINUATION_COMPARABLE_FILL_KINDS = [
   "endTurnOccurrenceOrder",
   "selfRestorationChoice",
   "startTurnOccurrenceOrder",
+  "consumableHealingRecipient",
   "temporaryHitPointChoice",
   "turnStartHeroicInspirationChoice",
   "toolPossessionFacts",
+  "cunningStrikeOption",
   "cunningStrikeEndTurnCoverFacts",
   "deathSavingThrow",
   "statBlockRechargeRoll",
+  "simultaneousEffectOrder",
+  "triggeredUseDecision",
+  "unitFeatureDecision",
+  "grappleOutcome",
 ] as const satisfies ReadonlyArray<BattleFill["kind"]>;
 
 export type BattleContinuationComparableFill = Extract<
@@ -84,20 +97,18 @@ export function battleContinuationFillEquals(
         b.kind === "rolledDice" &&
         left.holeId === b.holeId &&
         rolledDiceGroupsEqual(left.value, b.value) &&
-        attackDamageRiderSelectionsEqual(
-          left.selectedAttackDamageRiderProcedureRefs,
-          b.selectedAttackDamageRiderProcedureRefs,
-        ) &&
-        cunningStrikeOptionSelectionsEqual(
-          left.cunningStrikeOption,
-          b.cunningStrikeOption,
-        ) &&
         spellDamageRerollDecisionsEqual(
           left.spellDamageReroll,
           b.spellDamageReroll,
-        ) &&
-        canonicalStructuralKey(left.heroicInspirationReroll) ===
-          canonicalStructuralKey(b.heroicInspirationReroll),
+        ),
+      heroicInspirationDamageDieDecision: (left) =>
+        b.kind === "heroicInspirationDamageDieDecision" &&
+        left.holeId === b.holeId &&
+        canonicalStructuralKey(left.value) === canonicalStructuralKey(b.value),
+      heroicInspirationDamageDieReplacement: (left) =>
+        b.kind === "heroicInspirationDamageDieReplacement" &&
+        left.holeId === b.holeId &&
+        left.value === b.value,
       attackDamageDisposition: (left) =>
         b.kind === "attackDamageDisposition" &&
         left.holeId === b.holeId &&
@@ -119,7 +130,7 @@ export function battleContinuationFillEquals(
         rerollDecisionListsEqual(
           left.value.d20TestAddedDice,
           b.value.d20TestAddedDice,
-          d20TestOutcomeAddedDieDecisionsEqual,
+          d20TestAddedDieDecisionsEqual,
         ),
       savingThrowOutcome: (left) =>
         b.kind === "savingThrowOutcome" &&
@@ -151,6 +162,10 @@ export function battleContinuationFillEquals(
         b.kind === "startTurnOccurrenceOrder" &&
         left.holeId === b.holeId &&
         arrayValuesEqual(left.value.occurrenceIds, b.value.occurrenceIds),
+      consumableHealingRecipient: (left) =>
+        b.kind === "consumableHealingRecipient" &&
+        left.holeId === b.holeId &&
+        canonicalStructuralKey(left.value) === canonicalStructuralKey(b.value),
       temporaryHitPointChoice: (left) =>
         b.kind === "temporaryHitPointChoice" &&
         left.holeId === b.holeId &&
@@ -163,6 +178,10 @@ export function battleContinuationFillEquals(
         b.kind === "toolPossessionFacts" &&
         left.holeId === b.holeId &&
         arrayValuesEqual(left.value.toolIdsOnPerson, b.value.toolIdsOnPerson),
+      cunningStrikeOption: (left) =>
+        b.kind === "cunningStrikeOption" &&
+        left.holeId === b.holeId &&
+        cunningStrikeOptionChoicesEqual(left.value, b.value),
       cunningStrikeEndTurnCoverFacts: (left) =>
         b.kind === "cunningStrikeEndTurnCoverFacts" &&
         left.holeId === b.holeId &&
@@ -184,6 +203,29 @@ export function battleContinuationFillEquals(
           left.d20TestAddedDice,
           b.d20TestAddedDice,
           d20TestAddedDieDecisionsEqual,
+        ),
+      simultaneousEffectOrder: (left) =>
+        b.kind === "simultaneousEffectOrder" &&
+        left.holeId === b.holeId &&
+        canonicalStructuralKey(left.value) === canonicalStructuralKey(b.value),
+      triggeredUseDecision: (left) =>
+        b.kind === "triggeredUseDecision" &&
+        left.holeId === b.holeId &&
+        left.value === b.value,
+      unitFeatureDecision: (left) =>
+        b.kind === "unitFeatureDecision" &&
+        left.holeId === b.holeId &&
+        canonicalStructuralKey(left.value) === canonicalStructuralKey(b.value),
+      grappleOutcome: (left) =>
+        b.kind === "grappleOutcome" &&
+        left.holeId === b.holeId &&
+        left.value.succeeded === b.value.succeeded &&
+        sameMultisetBy(
+          left.relationshipFacts ?? [],
+          b.relationshipFacts ?? [],
+          (leftFact, rightFact) =>
+            canonicalStructuralKey(leftFact) ===
+            canonicalStructuralKey(rightFact),
         ),
       statBlockRechargeRoll: (left) =>
         b.kind === "statBlockRechargeRoll" &&
@@ -342,7 +384,7 @@ function resubmittedFillAtAcceptedDecisions(
           accepted.kind === "concentrationSavingThrow"
             ? accepted.value.d20TestAddedDice
             : undefined,
-          d20TestOutcomeAddedDieDecisionsEqual,
+          d20TestAddedDieDecisionsEqual,
         );
         return value === null ? null : { ...fill, value };
       },
@@ -352,9 +394,14 @@ function resubmittedFillAtAcceptedDecisions(
             ? accepted.value.outcomes
             : undefined;
         const outcomes = fill.value.outcomes.map((outcome, index) =>
-          savingThrowOutcomeAtAcceptedDecisions(
-            outcome,
-            acceptedOutcomes?.[index],
+          valueAtAcceptedAddedDice(
+            valueAtAcceptedRerolls(
+              outcome,
+              acceptedOutcomes?.[index]?.d20TestRerolls,
+              d20TestOutcomeRerollDecisionsEqual,
+            ),
+            acceptedOutcomes?.[index]?.d20TestAddedDice,
+            d20TestAddedDieDecisionsEqual,
           ),
         );
         return outcomes.includes(null)
@@ -377,52 +424,6 @@ function resubmittedFillAtAcceptedDecisions(
         ),
     }),
   );
-}
-
-/** A rolled outcome with only the accepted after-roll decisions, when the resubmitted ones extend them. */
-function rolledOutcomeAtAcceptedDecisions(
-  value: Pick<
-    BattleD20TestRolledOutcome,
-    "d20TestRerolls" | "d20TestAddedDice"
-  >,
-  accepted:
-    | Pick<BattleD20TestRolledOutcome, "d20TestRerolls" | "d20TestAddedDice">
-    | undefined,
-): object | null {
-  return valueAtAcceptedAddedDice(
-    valueAtAcceptedRerolls(
-      value,
-      accepted?.d20TestRerolls,
-      d20TestOutcomeRerollDecisionsEqual,
-    ),
-    accepted?.d20TestAddedDice,
-    d20TestOutcomeAddedDieDecisionsEqual,
-  );
-}
-
-/**
- * A saving throw outcome with only the accepted after-roll decisions, when
- * the resubmitted ones extend them: its own, then the new roll a Reaction
- * caused it to take, which a resubmission may add, and whose own decisions
- * it may extend.
- */
-function savingThrowOutcomeAtAcceptedDecisions(
-  outcome: BattleSavingThrowOutcome,
-  accepted: BattleSavingThrowOutcome | undefined,
-): object | null {
-  const { failedSaveReactionReroll: reroll, ...withoutReroll } = outcome;
-  const firstRoll = rolledOutcomeAtAcceptedDecisions(withoutReroll, accepted);
-  const acceptedReroll = accepted?.failedSaveReactionReroll;
-  if (firstRoll === null) return null;
-  if (acceptedReroll === undefined) return firstRoll;
-  if (reroll === undefined) return null;
-  const newRoll = rolledOutcomeAtAcceptedDecisions(
-    reroll.newRoll,
-    acceptedReroll.newRoll,
-  );
-  return newRoll === null
-    ? null
-    : { ...firstRoll, failedSaveReactionReroll: { ...reroll, newRoll } };
 }
 
 /**
@@ -582,37 +583,15 @@ function d20TestOutcomeRerollDecisionsEqual<EffectKind extends string>(
   );
 }
 
-function d20TestAddedDieDecisionsEqual<EffectKind extends string>(
-  a: BattleD20TestAddedDieDecision<EffectKind>,
-  b: BattleD20TestAddedDieDecision<EffectKind>,
-): boolean {
-  return Match.value(a).pipe(
-    Match.discriminatorsExhaustive("kind")({
-      decline: (left) =>
-        b.kind === "decline" && left.effectKind === b.effectKind,
-      addDie: (left) =>
-        b.kind === "addDie" &&
-        left.effectKind === b.effectKind &&
-        left.dieRoll === b.dieRoll,
-    }),
-  );
-}
+type ComparableAddedDieDecision =
+  | BattleAbilityCheckAddedDieDecision
+  | BattleRolledOutcomeAddedDieDecision;
 
-function d20TestOutcomeAddedDieDecisionsEqual<EffectKind extends string>(
-  a: BattleD20TestOutcomeAddedDieDecision<EffectKind>,
-  b: BattleD20TestOutcomeAddedDieDecision<EffectKind>,
+function d20TestAddedDieDecisionsEqual(
+  a: ComparableAddedDieDecision,
+  b: ComparableAddedDieDecision,
 ): boolean {
-  return Match.value(a).pipe(
-    Match.discriminatorsExhaustive("kind")({
-      decline: (left) =>
-        b.kind === "decline" && left.effectKind === b.effectKind,
-      addDie: (left) =>
-        b.kind === "addDie" &&
-        left.effectKind === b.effectKind &&
-        left.dieRoll === b.dieRoll &&
-        left.succeeded === b.succeeded,
-    }),
-  );
+  return canonicalStructuralKey(a) === canonicalStructuralKey(b);
 }
 
 function d20TestDieRerollDecisionsEqual<EffectKind extends string>(
@@ -653,16 +632,6 @@ function savingThrowOutcomesEqual(
     a.succeeded === b.succeeded &&
     d20TestRollsEqual(a.d20TestRoll, b.d20TestRoll) &&
     a.withoutRoll === b.withoutRoll &&
-    savingThrowAfterRollDecisionsEqual(a, b)
-  );
-}
-
-/** Whether two saving throws carry the same after-roll decisions: rerolls, added dice and a Reaction's new roll. */
-function savingThrowAfterRollDecisionsEqual(
-  a: BattleSavingThrowOutcome,
-  b: BattleSavingThrowOutcome,
-): boolean {
-  return (
     rerollDecisionListsEqual(
       a.d20TestRerolls,
       b.d20TestRerolls,
@@ -671,10 +640,8 @@ function savingThrowAfterRollDecisionsEqual(
     rerollDecisionListsEqual(
       a.d20TestAddedDice,
       b.d20TestAddedDice,
-      d20TestOutcomeAddedDieDecisionsEqual,
-    ) &&
-    canonicalStructuralKey(a.failedSaveReactionReroll ?? null) ===
-      canonicalStructuralKey(b.failedSaveReactionReroll ?? null)
+      d20TestAddedDieDecisionsEqual,
+    )
   );
 }
 
@@ -773,26 +740,6 @@ function rolledDiceGroupsEqual(
   );
 }
 
-function attackDamageRiderSelectionsEqual(
-  a: readonly BattleProcedureExecutionRef[] | undefined,
-  b: readonly BattleProcedureExecutionRef[] | undefined,
-): boolean {
-  return (
-    (a ?? []).length === (b ?? []).length &&
-    (a ?? []).every((procedureRef, index) => procedureRef === (b ?? [])[index])
-  );
-}
-
-function cunningStrikeOptionSelectionsEqual(
-  a: BattleRolledDiceFill["cunningStrikeOption"],
-  b: BattleRolledDiceFill["cunningStrikeOption"],
-): boolean {
-  if (a === undefined || b === undefined) {
-    return a === b;
-  }
-  return a.procedureRef === b.procedureRef && a.optionId === b.optionId;
-}
-
 function spellDamageRerollDecisionsEqual(
   a: BattleRolledDiceFill["spellDamageReroll"],
   b: BattleRolledDiceFill["spellDamageReroll"],
@@ -809,5 +756,20 @@ function spellDamageRerollDecisionsEqual(
     (left, right) =>
       left.original === right.original &&
       left.replacement === right.replacement,
+  );
+}
+
+function cunningStrikeOptionChoicesEqual(
+  left: BattleCunningStrikeOptionChoice,
+  right: BattleCunningStrikeOptionChoice,
+): boolean {
+  return Match.value(left).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      decline: () => right.kind === "decline",
+      use: ({ option }) =>
+        right.kind === "use" &&
+        option.procedureRef === right.option.procedureRef &&
+        option.optionId === right.option.optionId,
+    }),
   );
 }

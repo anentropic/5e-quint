@@ -28,6 +28,7 @@ import {
   type BattleCreatureState,
   type BattleDamageRelationshipDecisions,
   type BattleFill,
+  type BattleHoleId,
   type BattleResolutionResult,
   type BattleState,
   type BattleSpellCastReactionFact,
@@ -58,13 +59,15 @@ import {
   attackRollModeMatches,
   consumeHelpAttackForAttackRoll,
   recordAttackRollOngoingFeatures,
+  replayingFirstAttackRollOfSequence,
   ongoingFeatureEnemyRelationshipDecisionRequired,
   requiredSpellAttackRollMode,
 } from "./attack-roll.ts";
 import { validateUniqueAttackSightFacts } from "./attack-fill-set.ts";
 import {
   DamageRelationshipDecisionsByHole,
-  damageRelationshipDecisionFillCheck,
+  resolveDamageRelationshipApplication,
+  isEnemyZeroHitPointTemporaryHitPointChoice,
 } from "./damage-relationship-decisions.ts";
 import { armorClassAgainstAttack } from "./armor-class-collector.ts";
 import {
@@ -83,7 +86,7 @@ import {
   sourceDamageRollPenaltyRollForDamageRoll,
 } from "./damage-helpers.ts";
 import {
-  attackRollAfterRollDecisions,
+  spellAttackRollAfterRollDecisions,
   attackRollHoleAskedAfterRoll,
   battleStateAfterAttackRollAfterRollUses,
 } from "./attack-roll-after-roll-decisions.ts";
@@ -122,6 +125,7 @@ import {
   spellTargetAdmission,
 } from "./spells-holes-fills.ts";
 import { spellAttackKindForRedirect } from "../procedure-execution/spell-attack-kind.ts";
+import { spellAttackOutcomeFacts } from "./statblock-attacks.ts";
 import {
   recordAttackRollMissToHitReplacementUsed,
   selectedAttackRollMissToHitReplacement,
@@ -136,9 +140,9 @@ import {
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
 import {
   admitSpellTriggeredUseFill,
-  parseSpellCastReactionFactsFill,
   type SpellCastReactionFact,
 } from "./spells-resolve-fill-set.ts";
+import { parseSpellCastReactionFactsFill } from "./spell-cast-reaction-facts-fill.ts";
 
 type ChainedSpellTargetChoiceFill = Omit<
   BattleAttackTargetChoiceFill,
@@ -188,9 +192,9 @@ export type ChainedSpellFillSet =
     }
   | { readonly tag: "invalid"; readonly message: string };
 
-function matchingHoleIdFills<F extends { readonly holeId: unknown }>(
+function matchingHoleIdFills<F extends { readonly holeId: BattleHoleId }>(
   fills: readonly F[],
-  holes: readonly { readonly holeId: unknown }[],
+  holes: readonly { readonly holeId: BattleHoleId }[],
 ): readonly F[] {
   const holeIds = new Set(holes.map((hole) => String(hole.holeId)));
   return fills.filter((fill) => holeIds.has(String(fill.holeId)));
@@ -278,6 +282,12 @@ export function resolveChainedSpellAttackDamageAct(input: {
   let replayState = input.input.state;
   let targeted: readonly CombatantId[] = [];
   const afterDamageEvents: BattleAfterDamageEvent[] = [];
+  const consumedRelationships = new Set<BattleFill["holeId"]>();
+  const relationships = input.input.fills.filter(
+    (fill) =>
+      fill.kind === "damageRelationshipDecisions" ||
+      isEnemyZeroHitPointTemporaryHitPointChoice(fill),
+  );
   const concentrationHoles: BattleConcentrationSavingThrowHole[] = [];
   const stagedConditionDamageRepeatSaveHoleIds = new Set<string>();
   const damageDispositionHoles: BattleAttackDamageDispositionHole[] = [];
@@ -555,7 +565,11 @@ export function resolveChainedSpellAttackDamageAct(input: {
       target,
       targetAdmission.cover,
     );
-    const afterRoll = attackRollAfterRollDecisions({
+    const afterRoll = spellAttackRollAfterRollDecisions({
+      replayingAcceptedOpeningRoll: replayingFirstAttackRollOfSequence(
+        stepIndex,
+        input.input.handledInterruptTrigger,
+      ),
       state: replayState,
       subject: input.input.subject,
       attackerId: input.actorId,
@@ -619,7 +633,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
           battleStateAfterAttackRollAfterRollUses(replayState, afterRoll.uses),
           input.actorId,
           target.combatantId,
-          null,
+          afterRoll.activation,
           [...(step.target.relationshipFacts ?? [])],
           attackRollHitAfterMissToHitReplacement(
             ordinaryHit,
@@ -688,6 +702,8 @@ export function resolveChainedSpellAttackDamageAct(input: {
       /* v8 ignore stop -- @preserve */
       return resolveCompletedChainedSpell({
         input,
+        relationships,
+        consumedRelationships,
         state: replayState,
         afterDamageEvents,
       });
@@ -728,7 +744,11 @@ export function resolveChainedSpellAttackDamageAct(input: {
         targetId: target.combatantId,
         attackRoll: effectiveAttackRoll,
         attackKind: spellAttackKindForRedirect(input.invocation.attackKind),
-        attackHitTriggerKind: "otherAttack",
+        attackOutcomeFacts: spellAttackOutcomeFacts(
+          replayState,
+          input.actorId,
+          input.invocation.attackKind,
+        ),
         damageTypes: [selectedDamageType],
         continuation: spellReplayContinuation(input.input),
       },
@@ -756,17 +776,16 @@ export function resolveChainedSpellAttackDamageAct(input: {
 
     if (step.damageRoll === undefined) {
       return needsHolesResult(replayState, input.input.subject, [
-        chainedSpellDamageRollHole(
-          input.actorId,
-          input.invocation,
-          selectedDamageType,
-          { stepIndex, critical },
-        ),
+        chainedSpellDamageRollHole(input.invocation, selectedDamageType, {
+          stepIndex,
+          critical,
+        }),
       ]);
     }
     const damageValidation = validateChainedSpellDamageFill(
       step.damageRoll,
       input.invocation,
+      selectedDamageType,
       { stepIndex, critical },
     );
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -922,41 +941,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
       fillSet.damageDispositions,
       target.combatantId,
     );
-    const relationshipCheck = damageRelationshipDecisionFillCheck({
-      state: replayState,
-      damageEventHoleId: step.damageRoll.holeId,
-      damageSourceId: input.actorId,
-      targets:
-        damageAmount <= 0
-          ? []
-          : [
-              {
-                targetId: target.combatantId,
-                damageAmount: toDamageAmount(damageAmount),
-                damageDisposition,
-              },
-            ],
-      spatialFacts: step.target.spatialFacts,
-      decisionsByRelationshipHole: fillSet.damageRelationshipDecisions,
-    });
-    if (relationshipCheck.tag === "needsHoles") {
-      return needsHolesResult(
-        replayState,
-        input.input.subject,
-        relationshipCheck.holes,
-      );
-    }
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (relationshipCheck.tag === "invalid") {
-      /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-      return invalidResult(
-        input.input.state,
-        "invalidFill",
-        relationshipCheck.message,
-      );
-    }
-    /* v8 ignore stop -- @preserve */
-    replayState = applyChainedSpellDamage(
+    const application = chainedSpellDamageApplication(
       replayState,
       target,
       damageAmount,
@@ -973,12 +958,20 @@ export function resolveChainedSpellAttackDamageAct(input: {
         },
         damageSourceId: input.actorId,
         spatialFacts: step.target.spatialFacts,
-        ...optionalProperty(
-          "relationshipDecisions",
-          relationshipCheck.decisions,
-        ),
       },
     );
+    const damage = resolveDamageRelationshipApplication({
+      application,
+      damageEventHoleId: step.damageRoll.holeId,
+      fills: input.input.fills,
+    });
+    if (damage.tag === "needsHoles")
+      return needsHolesResult(replayState, input.input.subject, damage.holes);
+    if (damage.tag === "invalid")
+      return invalidResult(input.input.state, "invalidFill", damage.message);
+    for (const fill of damage.consumedFills)
+      consumedRelationships.add(fill.holeId);
+    replayState = damage.state;
     afterDamageEvents.push({
       damageSourceId: input.actorId,
       damagedId: target.combatantId,
@@ -1027,6 +1020,8 @@ export function resolveChainedSpellAttackDamageAct(input: {
       /* v8 ignore stop -- @preserve */
       return resolveCompletedChainedSpell({
         input,
+        relationships,
+        consumedRelationships,
         state: replayState,
         afterDamageEvents,
       });
@@ -1043,6 +1038,8 @@ export function resolveChainedSpellAttackDamageAct(input: {
 }
 
 export function resolveCompletedChainedSpell(input: {
+  readonly relationships: readonly BattleFill[];
+  readonly consumedRelationships: ReadonlySet<BattleFill["holeId"]>;
   readonly input: {
     readonly input:
       | ActionSpellBattleResolutionInput
@@ -1059,6 +1056,17 @@ export function resolveCompletedChainedSpell(input: {
   readonly state: BattleState;
   readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
 }): BattleResolutionResult {
+  if (
+    input.relationships.some(
+      (fill) => !input.consumedRelationships.has(fill.holeId),
+    )
+  ) {
+    return invalidResult(
+      input.input.input.state,
+      "invalidFill",
+      "Damage relationship or Blessing receipt fill requires its emitted chain damage occurrence.",
+    );
+  }
   if (input.input.spendsCastResources === false) {
     return openAfterDamageSequenceInterruptWindow({
       state: input.state,
@@ -1140,10 +1148,12 @@ export function chainedSpellFillSet(
   let reactionSpellTargetFacts: readonly SpellCastReactionFact[] = [];
   let reactionSpellTargetFactsFilled = false;
 
-  for (const fill of fills) {
-    if (fill.kind === "damageRelationshipDecisions") {
-      continue;
-    }
+  const ordinaryFills = fills.filter(
+    (fill) =>
+      fill.kind !== "damageRelationshipDecisions" &&
+      !isEnemyZeroHitPointTemporaryHitPointChoice(fill),
+  );
+  for (const fill of ordinaryFills) {
     if (fill.kind === "turnConstraintSomaticSpellFailureOutcome") {
       continue;
     }
@@ -1543,12 +1553,13 @@ export function validateChainedSpellDamageFill(
     BattleExecutableSpellInvocation,
     { readonly procedure: "chainedSpellAttackDamage" }
   >,
+  damageType: DamageType,
   step: { readonly stepIndex: number; readonly critical: boolean },
 ): string | null {
   /* v8 ignore start -- @preserve -- Malformed resolution input: discovery emits the damage hole for this exact chained step and critical-hit state. */
   if (
     fill.holeId !==
-    chainedSpellDamageRollHoleId(invocation, step.stepIndex, step.critical)
+    chainedSpellDamageRollHole(invocation, damageType, step).holeId
   ) {
     return step.critical
       ? "Critical hit chained spell damage must use the critical step damage hole."
@@ -1601,7 +1612,25 @@ export function applyChainedSpellDamage(
   critical: boolean,
   context: ChainedSpellDamageContext,
 ): BattleState {
-  return applyBattleHitPointDamage({
+  return applyBattleHitPointDamage(
+    chainedSpellDamageApplication(
+      state,
+      target,
+      damageAmount,
+      critical,
+      context,
+    ),
+  );
+}
+
+function chainedSpellDamageApplication(
+  state: BattleState,
+  target: BattleCreatureState,
+  damageAmount: number,
+  critical: boolean,
+  context: ChainedSpellDamageContext,
+): Parameters<typeof applyBattleHitPointDamage>[0] {
+  return {
     state,
     target,
     damageAmount,
@@ -1615,5 +1644,5 @@ export function applyChainedSpellDamage(
       context.linkedDefenseResistanceDamageShareConcentrationSavingThrows,
     saveGatedConditionDamageRepeatSave:
       context.saveGatedConditionDamageRepeatSave,
-  });
+  };
 }

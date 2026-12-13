@@ -1,8 +1,9 @@
+import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import { AttackOutcomeTriggerExecutionSchema } from "../attack-outcome-codecs.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 import { spellAdmissionActionCost } from "./profile.ts";
 
-import { resolveAfterHitSlotSpellDamageCast } from "../after-hit-spell-resolution.ts";
-import { replaceTargetActiveEffect } from "../active-effect-replacement.ts";
+import { resolveAfterHitTimedDamageAndSave } from "./attack-hit-damage-spell-casts.ts";
 import type {
   BattleSpellExecutionSource,
   SupportedSpellInvocation,
@@ -48,20 +49,13 @@ import type {
   SpellMechanics,
 } from "@dnd/surface/surface/types";
 
-import {
-  type AttackSpellDamageAddition,
-  type BattleActDiscoveryCandidate,
-  type BattleExecutableSpellInvocation,
-  type BattleResolutionResult,
-  type BattleState,
-} from "../../battle-state-execution.ts";
+import { type BattleActDiscoveryCandidate } from "../../battle-state-execution.ts";
 import { CombatantId } from "../../identity.ts";
 import { supportedDamageAmountExpr } from "../spells-execution-facts.ts";
 import { scalarBuffActiveEffectExpiration } from "../spells-profiles-support.ts";
 import type {
   SpellAdmissionContext,
   SpellProcedureDeclaration,
-  SpellProcedureProfileResolveInput,
 } from "./profile.ts";
 
 import type { SpellDefinitionRuleFacts } from "../../procedure-execution/spell-rule-facts.ts";
@@ -103,7 +97,8 @@ import {
   afterHitRequiredFactIssues,
   afterHitSingleOperationCountIssues,
   afterHitSingleTargetAttachmentIssue,
-  afterHitTriggerAttack,
+  afterHitTriggerFiringOnlyFor,
+  MELEE_WEAPON_OR_UNARMED_STRIKE,
   oneMinuteTimedAfterHitIssues,
   type AfterHitMechanicsIssue,
 } from "./after-hit-mechanics-admission.ts";
@@ -113,6 +108,7 @@ type AfterHitTimedDamageAndSaveInvocation = Extract<
   { readonly procedure: "afterHitTimedDamageAndSave" }
 >;
 type AfterHitTimedDamageAndSaveMechanicsFacts = SpellDefinitionRuleFacts & {
+  readonly trigger: AttackOutcomeTrigger;
   readonly immediateDamageAmount: SurfaceDiceAmount;
   readonly turnStartDamageAmount: SurfaceDiceAmount;
   readonly damageType: Extract<DamageType, "fire">;
@@ -139,8 +135,6 @@ const SpellTurnStartDamageAndSaveEffectSchema = Schema.Struct({
   }),
   expiresAt: BattleActiveEffectExpirationSchema,
 });
-type AfterHitTimedDamageAndSaveResolveInput =
-  SpellProcedureProfileResolveInput<AfterHitTimedDamageAndSaveInvocation>;
 
 function admitAfterHitTimedDamageAndSave(
   spell: BattleSpellExecutionSource,
@@ -174,6 +168,7 @@ function admitAfterHitTimedDamageAndSave(
         {
           ...slot.facts,
           procedure: "afterHitTimedDamageAndSave",
+          trigger: facts.trigger,
 
           actionCost: spellAdmissionActionCost(ctx, "bonusAction"),
           immediateDamage: {
@@ -274,6 +269,7 @@ type AfterHitTimedDamageAndSaveCandidate = {
     >;
   };
   readonly operationIndex: number;
+  readonly trigger: AttackOutcomeTrigger;
 };
 type AfterHitTimedDamageAndSaveInitialEffect = NonNullable<
   AfterHitTimedDamageAndSaveCandidate["initialPhase"]["effects"]
@@ -289,11 +285,11 @@ function afterHitTimedDamageAndSaveCandidate(
   source: SpellMechanicsAdmissionSource,
 ): AfterHitTimedDamageAndSaveCandidate | undefined {
   if (source.mechanics.family !== "ongoing_effect") return undefined;
-  if (
-    afterHitTriggerAttack(source.mechanics) !== "melee_weapon_or_unarmed_strike"
-  ) {
-    return undefined;
-  }
+  const trigger = afterHitTriggerFiringOnlyFor(
+    source.mechanics.castingTime,
+    MELEE_WEAPON_OR_UNARMED_STRIKE,
+  );
+  if (trigger === undefined) return undefined;
   const initialPhase = source.mechanics.initialPhase;
   if (initialPhase?.kind !== "direct") return undefined;
   const operationIndex = source.mechanics.operations.findIndex(
@@ -306,6 +302,7 @@ function afterHitTimedDamageAndSaveCandidate(
     initialPhase,
     operation,
     operationIndex,
+    trigger,
   };
 }
 
@@ -514,6 +511,7 @@ function admitAfterHitTimedDamageAndSaveMechanics(
   const facts = {
     ...source.spellDefinitionRuleFacts,
     immediateDamageAmount: immediateDamageProjection.amount,
+    trigger: candidate.trigger,
     turnStartDamageAmount: turnStartDamageProjection.amount,
     damageType: "fire",
     saveAbility: saveGateProjection.ability,
@@ -536,64 +534,13 @@ function discoverAfterHitTimedDamageAndSaveCastAct(): readonly BattleActDiscover
   return [];
 }
 
-function applyAfterHitTimedDamageAndSaveSpellEffect(
-  state: BattleState,
-  targetId: CombatantId,
-  invocation: Extract<
-    BattleExecutableSpellInvocation,
-    { readonly procedure: "afterHitTimedDamageAndSave" }
-  >,
-): BattleState {
-  return replaceTargetActiveEffect(
-    state,
-    targetId,
-    (effect) =>
-      effect.kind === "spellTurnStartDamageAndSave" &&
-      effect.sourceProcedureRef === invocation.sourceProcedureRef &&
-      effect.sourceCombatantId === invocation.activeEffect.sourceCombatantId,
-    {
-      ...invocation.activeEffect,
-      sourceProcedureRef: invocation.sourceProcedureRef,
-    },
-  );
-}
-
-function resolveAfterHitTimedDamageAndSave(
-  input: AfterHitTimedDamageAndSaveResolveInput,
-): BattleResolutionResult {
-  const damageAddition: AttackSpellDamageAddition = {
-    kind: "attackSpellDamageAddition",
-    sourceProcedure: "afterHitTimedDamageAndSave",
-    sourceProcedureRef: input.invocation.sourceProcedureRef,
-    sourceCombatantId: input.input.subject.casterId,
-    damage: {
-      expr: input.invocation.immediateDamage.expr,
-      damageType: input.invocation.immediateDamage.damageType,
-    },
-  };
-  return resolveAfterHitSlotSpellDamageCast({
-    input: input.input,
-    frame: input.input.frame,
-    fillSet: input.fillSet,
-    casterId: input.input.subject.casterId,
-    invocation: input.invocation,
-    targetId: input.input.target.combatantId,
-    damageAddition,
-    applyEffect: (state) =>
-      applyAfterHitTimedDamageAndSaveSpellEffect(
-        state,
-        input.input.target.combatantId,
-        input.invocation,
-      ),
-  });
-}
-
 const AfterHitTimedDamageAndSaveInvocationSchema =
   spellProcedureExecutionSchema(
     Schema.Struct({
       access: LeveledSpellAccessSchema,
       resource: LeveledSpellInvocationResourceSchema,
       procedure: Schema.Literal("afterHitTimedDamageAndSave"),
+      trigger: AttackOutcomeTriggerExecutionSchema,
       spellRuleFacts: SpellRuleExecutionFactsSchema,
       actionCost: Schema.Literal("bonusAction"),
       immediateDamage: Schema.Struct({

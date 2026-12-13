@@ -141,7 +141,7 @@ describe("battle runtime: attack pipeline boundaries", () => {
 
     const holes = [
       attackRollHole(fighter, fighter.origin.attack),
-      attackDamageHole(fighterId, fighter.origin.attack),
+      attackDamageHole(fighter.origin.attack),
     ];
 
     for (const hole of holes) {
@@ -1309,6 +1309,8 @@ describe("battle runtime: attack pipeline boundaries", () => {
     const extraAttack = {
       kind: "action" as const,
       source: "classFeatureExtraAttack" as const,
+      remainingAttacks: 1 as const,
+      firedLoadingWeaponObjectIds: [],
       sourceOwnerId: fighterId,
       sourceProcedureRef: battleProcedureExecutionRefForTest(
         "synthetic-extra-attack",

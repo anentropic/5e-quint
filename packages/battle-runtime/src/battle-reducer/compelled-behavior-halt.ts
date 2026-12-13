@@ -104,8 +104,10 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   // there is none to interact with an object during (SRD 5.2.1 "Your Turn").
   interactWithObject: true,
   pickUpHeldWeapon: true,
+  pickUpWeaponToCarry: true,
   // With no action there is no attack, so no weapon change after one.
   changeWeaponAfterAttack: true,
+  consumeHeldHealingPotion: true,
   activateHeldItemCharge: true,
   // Changing grip is neither a move nor an action (ASSUMPTIONS.md A65).
   changeWeaponGrip: false,
@@ -115,7 +117,6 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   releaseReadiedAction: false,
   releaseReadiedAttack: false,
   castTriggeredReactionSpell: false,
-  castAttackHitBonusActionSpell: false,
   releaseGrapple: false,
   opportunityAttack: false,
   retaliationAttack: false,

@@ -203,7 +203,9 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "dropProne",
   "interactWithObject",
   "pickUpHeldWeapon",
+  "pickUpWeaponToCarry",
   "changeWeaponAfterAttack",
+  "consumeHeldHealingPotion",
   "activateHeldItemCharge",
   "changeWeaponGrip",
   "releaseReadiedSpell",
@@ -212,7 +214,6 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "releaseReadiedAction",
   "releaseReadiedAttack",
   "castTriggeredReactionSpell",
-  "castAttackHitBonusActionSpell",
   "releaseGrapple",
   "opportunityAttack",
   "retaliationAttack",
@@ -802,16 +803,6 @@ const BattleInterruptCastTriggeredReactionSpellSubjectSchema = Schema.Struct({
   procedureRef: BattleProcedureExecutionRef,
 });
 
-const BattleInterruptCastAttackHitBonusActionSpellSubjectSchema = Schema.Struct(
-  {
-    tag: Schema.Literal("runtimeCommand"),
-    actorId: CombatantId,
-    command: Schema.Literal("castAttackHitBonusActionSpell"),
-    casterId: CombatantId,
-    procedureRef: BattleProcedureExecutionRef,
-  },
-);
-
 const BattleInterruptOpportunityAttackSubjectSchema =
   battleInterruptAttackExecutionSelectionWithFields({
     tag: Schema.Literal("runtimeCommand"),
@@ -838,7 +829,6 @@ export const BattleInterruptSubjectSchema = Schema.Union([
   BattleInterruptReleaseReadiedActionSubjectSchema,
   BattleInterruptReleaseReadiedAttackSubjectSchema,
   BattleInterruptCastTriggeredReactionSpellSubjectSchema,
-  BattleInterruptCastAttackHitBonusActionSpellSubjectSchema,
   BattleInterruptOpportunityAttackSubjectSchema,
   BattleInterruptRetaliationAttackSubjectSchema,
 ]);
@@ -863,6 +853,20 @@ const BattlePickUpHeldWeaponSubjectSchema = Schema.Struct({
   tag: Schema.Literal("runtimeCommand"),
   actorId: CombatantId,
   command: Schema.Literal("pickUpHeldWeapon"),
+  objectId: BattleObjectId,
+});
+
+const BattleHeldHealingPotionSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("consumeHeldHealingPotion"),
+  instanceId: OwnedItemInstanceIdSchema,
+});
+
+const BattlePickUpWeaponToCarrySubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("pickUpWeaponToCarry"),
   objectId: BattleObjectId,
 });
 
@@ -966,6 +970,7 @@ export const BattleReadyActionSubjectSchema = Schema.Union([
   }),
   BattleInteractWithObjectSubjectSchema,
   BattlePickUpHeldWeaponSubjectSchema,
+  BattlePickUpWeaponToCarrySubjectSchema,
 ]);
 export type BattleReadyActionSubject =
   typeof BattleReadyActionSubjectSchema.Type;
@@ -1273,7 +1278,9 @@ export const BattleSubjectSchema = Schema.Union([
   }),
   BattleInteractWithObjectSubjectSchema,
   BattlePickUpHeldWeaponSubjectSchema,
+  BattlePickUpWeaponToCarrySubjectSchema,
   BattleChangeWeaponAfterAttackSubjectSchema,
+  BattleHeldHealingPotionSubjectSchema,
   BattleHeldItemChargeActivationSubjectSchema,
   BattleChangeWeaponGripSubjectSchema,
   BattleInterruptReleaseReadiedSpellSubjectSchema,
@@ -1287,7 +1294,6 @@ export const BattleSubjectSchema = Schema.Union([
   BattleInterruptReleaseReadiedActionSubjectSchema,
   BattleInterruptReleaseReadiedAttackSubjectSchema,
   BattleInterruptCastTriggeredReactionSpellSubjectSchema,
-  BattleInterruptCastAttackHitBonusActionSpellSubjectSchema,
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
@@ -1643,7 +1649,9 @@ function battleRuntimeCommandProcedureRefs(
       dropProne: noProcedureExecutionReferences,
       interactWithObject: noProcedureExecutionReferences,
       pickUpHeldWeapon: noProcedureExecutionReferences,
+      pickUpWeaponToCarry: noProcedureExecutionReferences,
       changeWeaponAfterAttack: noProcedureExecutionReferences,
+      consumeHeldHealingPotion: noProcedureExecutionReferences,
       activateHeldItemCharge: noProcedureExecutionReferences,
       changeWeaponGrip: noProcedureExecutionReferences,
       releaseReadiedSpell: (value) => [value.procedureRef],
@@ -1652,7 +1660,6 @@ function battleRuntimeCommandProcedureRefs(
       releaseReadiedAction: noProcedureExecutionReferences,
       releaseReadiedAttack: (value) => [value.procedureRef],
       castTriggeredReactionSpell: (value) => [value.procedureRef],
-      castAttackHitBonusActionSpell: (value) => [value.procedureRef],
       releaseGrapple: noProcedureExecutionReferences,
       opportunityAttack: (value) => [value.procedureRef],
       retaliationAttack: (value) => [value.procedureRef],
@@ -1741,7 +1748,9 @@ export function battleSubjectProcedureRefsBelongToOwners(
         dropProne: (v) => v.actorId,
         interactWithObject: (v) => v.actorId,
         pickUpHeldWeapon: (v) => v.actorId,
+        pickUpWeaponToCarry: (v) => v.actorId,
         changeWeaponAfterAttack: (v) => v.actorId,
+        consumeHeldHealingPotion: (v) => v.actorId,
         activateHeldItemCharge: (v) => v.actorId,
         changeWeaponGrip: (v) => v.actorId,
         releaseReadiedSpell: (v) => v.readiedSpellCasterId,
@@ -1750,7 +1759,6 @@ export function battleSubjectProcedureRefsBelongToOwners(
         releaseReadiedAction: (v) => v.actorId,
         releaseReadiedAttack: (v) => v.reactorId,
         castTriggeredReactionSpell: (v) => v.reactorId,
-        castAttackHitBonusActionSpell: (v) => v.casterId,
         releaseGrapple: (v) => v.actorId,
         opportunityAttack: (v) => v.reactorId,
         retaliationAttack: (v) => v.reactorId,
@@ -1946,7 +1954,9 @@ function battleRuntimeCommandBoundExecutionReferences(
       dropProne: noBoundExecutionReferences,
       interactWithObject: noBoundExecutionReferences,
       pickUpHeldWeapon: noBoundExecutionReferences,
+      pickUpWeaponToCarry: noBoundExecutionReferences,
       changeWeaponAfterAttack: noBoundExecutionReferences,
+      consumeHeldHealingPotion: noBoundExecutionReferences,
       activateHeldItemCharge: noBoundExecutionReferences,
       changeWeaponGrip: noBoundExecutionReferences,
       releaseReadiedSpell: noBoundExecutionReferences,
@@ -1955,7 +1965,6 @@ function battleRuntimeCommandBoundExecutionReferences(
       releaseReadiedAction: noBoundExecutionReferences,
       releaseReadiedAttack: noBoundExecutionReferences,
       castTriggeredReactionSpell: noBoundExecutionReferences,
-      castAttackHitBonusActionSpell: noBoundExecutionReferences,
       releaseGrapple: noBoundExecutionReferences,
       opportunityAttack: noBoundExecutionReferences,
       retaliationAttack: noBoundExecutionReferences,
@@ -2388,6 +2397,16 @@ function battleSubjectKey(subject: BattleSubject): string {
                 command.command,
                 command.instanceId,
                 command.activationId,
+              ]),
+          ),
+          Match.when(
+            { tag: "runtimeCommand", command: "consumeHeldHealingPotion" },
+            (command) =>
+              JSON.stringify([
+                command.tag,
+                command.actorId,
+                command.command,
+                command.instanceId,
               ]),
           ),
           Match.when({ tag: "runtimeCommand" }, (command) =>

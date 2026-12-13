@@ -2,6 +2,165 @@
 
 ## 0.2.0 — unreleased
 
+- MCP tool guidance omits repeated schema and validation instructions while
+  retaining task, ownership and discovery guidance. Accepted arguments and
+  runtime behavior remain unchanged.
+
+- SDK package documentation derives installation requirements, exports and import
+  examples from the package manifest and executable packed-consumer example.
+  MCP client setup derives its package argument and Node requirement from the
+  manifest; documentation links the executable encounter instead of duplicating
+  its numeric results in a dialogue.
+
+- MCP argument errors now report independent invalid fields and array entries
+  together, including malformed creation fills. Error codes and accepted input
+  schemas remain unchanged.
+
+- A hit's order continues after a Reaction incapacitates its attacker, so
+  the damage of the established hit can still be resolved. Starting a smite
+  or Ensnaring Strike later in that order checks the attacker's ability to
+  cast and available resources again, before asking for Counterspell facts
+  or opening a casting window. An Incapacitated attacker cannot start that
+  Bonus Action spell.
+
+- Ensnaring Strike (cast with a "Bonus Action, which you take immediately
+  after hitting a creature") is now a use at a weapon attack's hit that acts
+  on the creature hit, ordered with the hit's other things (ASSUMPTIONS.md
+  A88). It is offered as a `triggeredUseDecision` hole labelled "Cast a spell
+  on the creature this hit struck" and decided when its turn comes. The
+  `castAttackHitBonusActionSpell` interrupt command, its `attackHit` Reaction
+  window choice and the `castAttackHitBonusActionSpell` interrupt selection
+  are removed. Its casting goes like a smite's: the table's facts for the
+  `spellCast` window when a creature could cast Counterspell, that window
+  before the spell takes effect, then the target's Strength save as the use's
+  own `savingThrowOutcome` hole (Advantage for a Large or larger target), the
+  window for a spell Readied for a casting once it is cast, and the
+  `saveFailed` window on a failed save (ASSUMPTIONS.md A90). A countered
+  Ensnaring Strike wastes its Bonus Action and keeps its Spell Slot. One
+  ordered after the attack's damage resumes in its casting from the work
+  after the damage (`hitUsesAfterDamage`, whose hit now records
+  `hitEffectSpellUses`). A hit takes one spell cast with the attacker's one
+  Bonus Action: a smite and Ensnaring Strike both taken at one hit are
+  refused.
+
+- Divine Smite, Searing Smite and Shining Smite (cast with a "Bonus Action,
+  which you take immediately after hitting a target", their damage "from the
+  attack") are now uses at a weapon attack's hit that join its damage, like
+  Sneak Attack (ASSUMPTIONS.md A88). They are offered as `triggeredUseDecision`
+  holes labelled "Use with this hit's damage roll" and decided when the
+  damage's turn comes; they are no longer `castAttackHitBonusActionSpell`
+  choices in the hit's `attackHit` Reaction window. Taking one casts it there: when a creature could cast Counterspell, the
+  attack first asks the table's facts with its own hole,
+  `ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID` (`targetSpatialFacts`, apart
+  from the facts for the casting that made the attack, such as True
+  Strike's), then the `spellCast` window opens before the spell takes effect,
+  and a window for a spell Readied for a casting opens once it is cast
+  (ASSUMPTIONS.md A90). The hit's order resumes in that casting with a new
+  `spellCastUse` resume point on `attackHitOrderProgress`; a countered smite
+  leaves the attack to go on from that point without it, wasting its Bonus
+  Action, keeping its Spell Slot and adding no damage. Two such spells taken
+  at one hit are refused. A True Strike attack offers them too, and now takes
+  the uses at its hit and its own casting's Reaction facts. The replay
+  continuation's `attackDamageAdditions` and the interrupt procedure's
+  `pendingAttackDamageAdditions` are gone, since the smite's damage is decided
+  with the attack's. Restoring a saved Battle refuses a `spellCastUse`
+  progress for a spell its hit did not offer or its replay fills did not take.
+
+- A creature failing the saving throw of a use at a weapon attack's hit
+  (Stunning Strike, Topple, Open Hand Technique, Punch and Grab's grapple) now
+  opens a `saveFailed` Reaction window right after that use, so a spell
+  Readied for a failed save can be released there (ASSUMPTIONS.md A90).
+  Previously only spells opened that window. The hit's order then goes on from
+  the next thing in it, also when that use was ordered before the damage. The
+  replay after such a window keeps the hit as its attack roll settled it (the
+  roll, hit and Critical Hit, and what the hit offers its damage) in a new
+  `attackHitOrderProgress` on the `replay` continuation, with what the uses so
+  far did, and a hit's order can resume after a `triggeredUse`
+  (`BattleHitOrderResumePoint`). Restoring a saved Battle refuses an
+  `attackHitOrderProgress` whose replay fills hold no attack roll or no order
+  listing its use before the damage. A use still ordered before the damage is
+  skipped when the Reaction killed a creature it acts on, and the damage is
+  still dealt. The uses at a Reaction attack's hit (an Opportunity Attack) or a
+  follow-up attack's (Cleave, Horde Breaker) open no such window yet.
+
+- Cunning Strike ("you can add one of the following Cunning Strike effects
+  ... You remove the die before rolling") is now its own question: once a
+  hit's Sneak Attack is taken, a new `cunningStrikeOption` hole asks the rogue
+  for one of the effects it offers, or none, before the damage roll. Answer it
+  with a `cunningStrikeOption` fill whose `value` is `{ kind: "decline" }` or
+  `{ kind: "use", option: { procedureRef, optionId } }`. The damage hole then
+  lists the Sneak Attack less the chosen effect's dice, so its `damageDice`
+  are always fixed: `damageDice` loses `kind` (it is just `groups`), the
+  damage hole loses `cunningStrikeOptions`, and the damage roll fill loses
+  `cunningStrikeOption`. Saved battles and continuations that chose the
+  effect in the damage roll fill must be migrated by hand.
+
+- Great Weapon Fighting ("you can treat any 1 or 2 on a damage die as a 3")
+  is now chosen die by die. `attackDamageDieFloorChoice` replaces its one
+  `selection` with `dice`: one "apply" or "decline" for each rolled die, group
+  by group as the fill's `value` lists them. "apply" is accepted only on a die
+  showing 1 or 2 that adds to the damage (not a die that takes damage away,
+  such as Reduce's), so a roll of [1, 2] can become [3, 2]. Saved battles and
+  continuations with the old shape must be migrated by hand.
+
+- Savage Attacker's "you can roll the weapon's damage dice twice" is now a
+  use the hit offers too, decided with a `triggeredUseDecision` fill when the
+  damage's turn comes. Taken, the damage hole lists it in
+  `weaponDamageDiceRollChoiceProcedureRefs` and the damage roll fill must give
+  `weaponDamageDiceRollChoice` (both rolls and the roll chosen); declined, the
+  hole offers no choice and a fill that makes one is refused. The label of
+  every use that joins a hit's damage is now "Use with this hit's damage
+  roll". Saved battles and continuations that left the choice to the damage
+  roll fill must be migrated by hand.
+
+- An optional damage rider (Sneak Attack, Colossus Slayer) is now a use the
+  hit offers, labelled "Use with this hit's damage roll", instead of a
+  choice in the damage roll fill. It is decided with a `triggeredUseDecision`
+  fill when the damage's turn comes in the hit's order, and the taken riders'
+  dice join the damage roll; mandatory riders still apply on their own. The
+  damage roll fill loses `selectedAttackDamageRiderProcedureRefs`, the damage
+  hole lists only the riders the hit gets, Cunning Strike is offered only
+  when the hit's Sneak Attack is taken, and a hit's after-damage continuation carries the
+  offered uses in `damageUseRefs`. Saved battles and continuations that store
+  the old fill field must be migrated by hand.
+
+- Spells now say when they fire during an attack with an Attack Outcome
+  Trigger too. Divine Smite, Searing Smite and Shining Smite are cast after an
+  `attack_hit` with a Melee weapon or an Unarmed Strike (Shining Smite's on a
+  creature), Ensnaring Strike after an `attack_hit` on a creature with a
+  weapon, Divine Favor's damage comes on an `attack_hit` with a weapon, and
+  Hunter's Mark's and Hex's on any `attack_hit`. This replaces the
+  bonus-action trigger kind `after_hit_with` and its `attack` field, and the
+  ongoing trigger kind `on_caster_attack_hit`. Conjure Minor Elementals' extra
+  damage is an `attack_hit` on a creature. Battle admits the smites, Ensnaring
+  Strike and Divine Favor only for a trigger no broader than the attacks their
+  text names (a narrower one is admitted), and Hunter's Mark and Hex only for
+  one that fires at every hit. The after-hit invocations and Divine Favor's
+  `spellWeaponDamageRider` effect carry the parsed `trigger`, and the spell is
+  offered or its damage added only for a hit that trigger's filter matches. The attack-hit Reaction window's `attackHitTriggerKind` is replaced
+  by the hit's `attackOutcomeFacts`, and an attack's own `attackSource` may
+  also be `spellAttack`, which no filter names. Surface also exports
+  `AttackOutcomeFilter`. Records, saved battles, character executions and
+  continuations that store the old triggers or fields must be migrated by
+  hand.
+
+- Sneak Attack and Frenzy now say when they fire with an Attack Outcome
+  Trigger. Sneak Attack's is `attack_hit` on a creature with a weapon that has
+  the Finesse property or a Ranged weapon; Frenzy's is `attack_hit` with a
+  Strength-based attack on your turn, on any target. This replaces the trigger
+  kind `hit_with_attack_roll` and its `weaponFilter` and `attackFilter`
+  fields. Sneak Attack's `eligibility` and Frenzy's `prerequisite` and
+  `hitLimit` move from the trigger to the mechanics. Battle's
+  `attackDamageRider` support profiles and procedure codec carry the parsed
+  trigger in place of the trigger literals, the Frenzy profile gains
+  `prerequisite` and `hitLimit`, each rider admits only a trigger that fires
+  for the attacks its rule names, and it acts only for an attack its
+  trigger's filter matches. An attack's own `attackSource` may also be
+  `statBlockAttack`, for an attack from a stat block (such as a Wild Shape
+  form's), which no filter names, so Frenzy still applies to it. Saved
+  battles, character executions and continuations that store the old
+  profiles must be migrated by hand.
+
 - Cleave and Horde Breaker now share one Surface shape for their extra
   attack, `follow_up_attack`: another attack with the same weapon, its
   `attackRange` (`melee` or `any`), its `target` (a different creature within

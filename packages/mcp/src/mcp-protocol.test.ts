@@ -1,3 +1,4 @@
+import { createDraft2020JsonSchemaValidator } from "../test-support/json-schema.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
@@ -1178,6 +1179,58 @@ describe("MCP protocol server", () => {
         expect(validateApply(interruptedLongRest).valid).toBe(true);
         expect(operationResult(interruptedLongRest)).toMatchObject({
           result: { tag: "longRestCompleted" },
+        });
+        const trance = await callStructuredTool(client, {
+          name: "apply_character_session_operation",
+          arguments: {
+            playSessionId,
+            characterId: "character:row-trance-elf",
+            operation: {
+              kind: "completeLongRest",
+              timing: { tag: "noPriorLongRest" },
+              method: "trancelikeMeditation",
+              restedTicks: ELAPSED_TIME_TICKS_PER_HOUR * 4,
+            },
+          },
+        });
+        expect(validateApply(trance).valid).toBe(true);
+        expect(operationResult(trance)).toMatchObject({
+          result: {
+            tag: "longRestCompleted",
+            restedTicks: ELAPSED_TIME_TICKS_PER_HOUR * 4,
+          },
+        });
+
+        const resumedTrance = await callStructuredTool(client, {
+          name: "apply_character_session_operation",
+          arguments: {
+            playSessionId,
+            characterId: "character:row-trance-elf",
+            operation: {
+              kind: "interruptLongRest",
+              timing: {
+                tag: "elapsedSinceLastLongRest",
+                elapsedTicks: ELAPSED_TIME_TICKS_PER_HOUR * 16,
+              },
+              method: "trancelikeMeditation",
+              interruptionSegments: [
+                {
+                  cumulativeRestedTicks: ELAPSED_TIME_TICKS_PER_HOUR,
+                  interruption: "rollInitiative",
+                },
+              ],
+              completion: {
+                cumulativeRestedTicks: ELAPSED_TIME_TICKS_PER_HOUR * 5,
+              },
+            },
+          },
+        });
+        expect(validateApply(resumedTrance).valid).toBe(true);
+        expect(operationResult(resumedTrance)).toMatchObject({
+          result: {
+            tag: "longRestCompleted",
+            restedTicks: ELAPSED_TIME_TICKS_PER_HOUR * 5,
+          },
         });
       },
     );
@@ -2695,8 +2748,8 @@ describe("MCP protocol server", () => {
       const classes = arrayField(progressionHole, "classes");
       expect(classes).toEqual(
         expect.arrayContaining([
-          { classUnitId: "class_fighter", label: "Fighter" },
-          { classUnitId: "class_wizard", label: "Wizard" },
+          { classUnitId: "class_fighter", label: "Fighter", hitPointDie: 10 },
+          { classUnitId: "class_wizard", label: "Wizard", hitPointDie: 6 },
         ]),
       );
       const guidance = arrayField(creationResult, "creationInputs").find(
@@ -2705,7 +2758,7 @@ describe("MCP protocol server", () => {
       );
       if (!isJsonObject(guidance))
         throw new Error("Expected progression fill guidance.");
-      const validateFill = new AjvJsonSchemaValidator().getValidator(
+      const validateFill = createDraft2020JsonSchemaValidator().getValidator(
         ajvJsonSchema(guidance.fillSchema),
       );
       const progressionFill = {
@@ -2723,6 +2776,20 @@ describe("MCP protocol server", () => {
       ).toBe(false);
       expect(
         validateFill({ ...progressionFill, hitPointRule: "rolled" }).valid,
+      ).toBe(false);
+
+      const rolledWizardLevel = {
+        classUnitId: "class_wizard",
+        hitPointRule: { tag: "rolledHigherLevelGain", hitDieResult: 6 },
+      };
+      const rolledProgressionFill = {
+        ...progressionFill,
+        classPath: ["class_fighter", rolledWizardLevel],
+      };
+      expect(validateFill(rolledProgressionFill).valid).toBe(true);
+      expect(
+        validateFill({ ...progressionFill, classPath: [rolledWizardLevel] })
+          .valid,
       ).toBe(false);
 
       const unsupported = await callStructuredTool(client, {
@@ -2765,11 +2832,23 @@ describe("MCP protocol server", () => {
           playSessionId,
           draftId,
           expectedRevision: 0,
-          fills: [progressionFill],
+          fills: [rolledProgressionFill],
         },
       });
       expect(progressed).toMatchObject({
-        operation: { result: { storedDraft: { revision: 1 } } },
+        operation: {
+          result: {
+            storedDraft: {
+              revision: 1,
+              selections: {
+                progression: {
+                  startingClass: "class_fighter",
+                  advancements: [rolledWizardLevel],
+                },
+              },
+            },
+          },
+        },
       });
       const discovered = await callStructuredTool(client, {
         name: "get_character_creation_choices",
@@ -3325,6 +3404,17 @@ async function installCharacterRowCoverageSessions(
           characterId: "character:row-interrupted-rest-fighter",
           build: buildFor("fighter", 1),
           currentHp: Hp(10),
+        },
+        {
+          characterId: "character:row-trance-elf",
+          build: finalizedFixtureBuild("fighter", 1, {
+            speciesUnitId: unitId("species_elf"),
+            fixtureOptionIds: ({ choiceKey }) =>
+              choiceKey === "species_trait_proficiency_choice"
+                ? [creationChoiceOptionId("survival")]
+                : undefined,
+          }),
+          currentHp: Hp(4),
         },
         {
           characterId: "character:row-calendar-fighter",

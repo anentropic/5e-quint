@@ -1,4 +1,3 @@
-import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
 import { isSaveGatedConditionWithRepeatEffect } from "./battle-reducer/staged-condition-repeat-save.ts";
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
@@ -713,14 +712,6 @@ describe("QMBT14 deterministic Hideous Laughter effects admission", () => {
           },
         ]),
       ],
-    });
-    if (awaitingReaction.tag !== "needsHoles") {
-      throw new Error("Expected the failed-save Reaction window.");
-    }
-    expect(currentInterruptCheckpoint(awaitingReaction.state)).toMatchObject({
-      trigger: "saveFailed",
-      failedTargetIds: [spellTargetId],
-      appliedConditions: ["prone", "incapacitated"],
     });
 
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);

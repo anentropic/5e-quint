@@ -1,8 +1,9 @@
+import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import { AttackOutcomeTriggerExecutionSchema } from "../attack-outcome-codecs.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 import { supportedDamageAmountExpr } from "../spells-execution-facts.ts";
 import { spellAdmissionActionCost } from "./profile.ts";
-import { resolveAfterHitSlotSpellDamageCast } from "../after-hit-spell-resolution.ts";
-import { replaceTargetActiveEffect } from "../active-effect-replacement.ts";
+import { resolveAfterHitDamageAndIllumination } from "./attack-hit-damage-spell-casts.ts";
 import type {
   BattleSpellExecutionSource,
   SupportedSpellInvocation,
@@ -45,20 +46,13 @@ import type {
 } from "@dnd/surface/surface/types";
 import { Result } from "effect";
 
-import {
-  type AttackSpellDamageAddition,
-  type BattleActDiscoveryCandidate,
-  type BattleExecutableSpellInvocation,
-  type BattleResolutionResult,
-  type BattleState,
-} from "../../battle-state-execution.ts";
+import { type BattleActDiscoveryCandidate } from "../../battle-state-execution.ts";
 import { CombatantId } from "../../identity.ts";
 import { sameStringSet } from "../spells-execution-facts.ts";
 import { illuminationEmissionFactsFromSurface } from "./illumination-emission-facts.ts";
 import type {
   SpellAdmissionContext,
   SpellProcedureDeclaration,
-  SpellProcedureProfileResolveInput,
 } from "./profile.ts";
 import type { SpellDefinitionRuleFacts } from "../../procedure-execution/spell-rule-facts.ts";
 import {
@@ -100,7 +94,8 @@ import {
   afterHitRequiredFactIssues,
   afterHitSemanticOperationIssues,
   afterHitSingleTargetAttachmentIssue,
-  afterHitTriggerAttack,
+  afterHitTriggerFiringOnlyFor,
+  MELEE_WEAPON_OR_UNARMED_STRIKE_ON_A_CREATURE,
   oneMinuteConcentrationAfterHitIssues,
   type AfterHitMechanicsIssue,
 } from "./after-hit-mechanics-admission.ts";
@@ -110,6 +105,7 @@ type AfterHitDamageAndIlluminationInvocation = Extract<
   { readonly procedure: "afterHitDamageAndIllumination" }
 >;
 type AfterHitDamageAndIlluminationMechanicsFacts = SpellDefinitionRuleFacts & {
+  readonly trigger: AttackOutcomeTrigger;
   readonly damageAmount: SurfaceDiceAmount;
   readonly damageType: Extract<DamageType, "radiant">;
   readonly illumination: AfterHitDamageAndIlluminationInvocation["illumination"];
@@ -125,8 +121,6 @@ const AfterHitDamageAndIlluminationEffectSchema = Schema.Struct({
     durationTicks: ElapsedTimeTicksSchema,
   }),
 });
-type AfterHitDamageAndIlluminationResolveInput =
-  SpellProcedureProfileResolveInput<AfterHitDamageAndIlluminationInvocation>;
 
 function admitAfterHitDamageAndIllumination(
   spell: BattleSpellExecutionSource,
@@ -150,6 +144,7 @@ function admitAfterHitDamageAndIllumination(
       {
         ...slot.facts,
         procedure: "afterHitDamageAndIllumination",
+        trigger: facts.trigger,
         actionCost: spellAdmissionActionCost(ctx, "bonusAction"),
         damage: {
           expr: damageExpr,
@@ -242,6 +237,7 @@ type AfterHitIlluminationCandidate = {
     SpellMechanics,
     { readonly family: "ongoing_effect" }
   >["operations"][number]["effect"][];
+  readonly trigger: AttackOutcomeTrigger;
 };
 
 function isAfterHitIlluminationEffect(
@@ -276,11 +272,11 @@ function afterHitIlluminationCandidate(
   source: SpellMechanicsAdmissionSource,
 ): AfterHitIlluminationCandidate | undefined {
   if (source.mechanics.family !== "ongoing_effect") return undefined;
-  if (
-    afterHitTriggerAttack(source.mechanics) !== "melee_weapon_or_unarmed_strike"
-  ) {
-    return undefined;
-  }
+  const trigger = afterHitTriggerFiringOnlyFor(
+    source.mechanics.castingTime,
+    MELEE_WEAPON_OR_UNARMED_STRIKE_ON_A_CREATURE,
+  );
+  if (trigger === undefined) return undefined;
   const initialPhase = source.mechanics.initialPhase;
   if (initialPhase?.kind !== "direct") return undefined;
   const operationEffects = source.mechanics.operations.map(
@@ -289,7 +285,12 @@ function afterHitIlluminationCandidate(
   if (!operationEffects.some(isAfterHitIlluminationSemanticEffect)) {
     return undefined;
   }
-  return { mechanics: source.mechanics, initialPhase, operationEffects };
+  return {
+    mechanics: source.mechanics,
+    initialPhase,
+    operationEffects,
+    trigger,
+  };
 }
 
 function afterHitIlluminationDamageProjection(
@@ -524,6 +525,7 @@ function admitAfterHitDamageAndIlluminationMechanics(
   const facts = {
     ...source.spellDefinitionRuleFacts,
     damageAmount: damageProjection.amount,
+    trigger: candidate.trigger,
     damageType: "radiant",
     illumination: illumination.projection,
   } satisfies AfterHitDamageAndIlluminationMechanicsFacts;
@@ -544,64 +546,13 @@ function discoverAfterHitDamageAndIlluminationCastAct(): readonly BattleActDisco
   return [];
 }
 
-function applyAfterHitDamageAndIlluminationSpellEffect(
-  state: BattleState,
-  targetId: CombatantId,
-  invocation: Extract<
-    BattleExecutableSpellInvocation,
-    { readonly procedure: "afterHitDamageAndIllumination" }
-  >,
-): BattleState {
-  return replaceTargetActiveEffect(
-    state,
-    targetId,
-    (effect) =>
-      effect.kind === "afterHitDamageAndIllumination" &&
-      effect.sourceProcedureRef === invocation.sourceProcedureRef &&
-      effect.sourceCombatantId === invocation.activeEffect.sourceCombatantId,
-    {
-      ...invocation.activeEffect,
-      sourceProcedureRef: invocation.sourceProcedureRef,
-    },
-  );
-}
-
-function resolveAfterHitDamageAndIllumination(
-  input: AfterHitDamageAndIlluminationResolveInput,
-): BattleResolutionResult {
-  const damageAddition: AttackSpellDamageAddition = {
-    kind: "attackSpellDamageAddition",
-    sourceProcedure: "afterHitDamageAndIllumination",
-    sourceProcedureRef: input.invocation.sourceProcedureRef,
-    sourceCombatantId: input.input.subject.casterId,
-    damage: {
-      expr: input.invocation.damage.expr,
-      damageType: input.invocation.damage.damageType,
-    },
-  };
-  return resolveAfterHitSlotSpellDamageCast({
-    input: input.input,
-    frame: input.input.frame,
-    fillSet: input.fillSet,
-    casterId: input.input.subject.casterId,
-    invocation: input.invocation,
-    targetId: input.input.target.combatantId,
-    damageAddition,
-    applyEffect: (state) =>
-      applyAfterHitDamageAndIlluminationSpellEffect(
-        state,
-        input.input.target.combatantId,
-        input.invocation,
-      ),
-  });
-}
-
 const AfterHitDamageAndIlluminationInvocationSchema =
   spellProcedureExecutionSchema(
     Schema.Struct({
       access: LeveledSpellAccessSchema,
       resource: LeveledSpellInvocationResourceSchema,
       procedure: Schema.Literal("afterHitDamageAndIllumination"),
+      trigger: AttackOutcomeTriggerExecutionSchema,
       spellRuleFacts: SpellRuleExecutionFactsSchema,
       actionCost: Schema.Literal("bonusAction"),
       damage: Schema.Struct({

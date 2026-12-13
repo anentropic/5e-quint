@@ -1,5 +1,9 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE
-import { stateForSubjectContinuation } from "./subject-continuation-phase.ts";
+import {
+  acceptedSubjectReplayEvidence,
+  stateForSubjectContinuation,
+  subjectContinuationPhaseFor,
+} from "./subject-continuation-phase.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { Match } from "effect";
 import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
@@ -352,7 +356,7 @@ export function resolveReplayContinuationFromState(
     sameBattleSubject(activeInterrupt.subject, input.continuation.subject)
   ) {
     const pendingState =
-      activeInterruptWithReplayContinuationAttackDamageChanges(
+      activeInterruptWithReplayContinuationAttackDamageReductions(
         result.state,
         input.continuation,
         { ...interruptCheckpoint, activeInterrupt },
@@ -364,14 +368,17 @@ export function resolveReplayContinuationFromState(
       checkpointBoundary: DURABLE_CONTINUATION_CHECKPOINT_BOUNDARY,
     };
   }
+  const questionState = replayQuestionState(input, replayState, result);
+  // The frame's evidence comes from the battle the question waits on.
+  const continuation = replayContinuationAfterSequencePart(input, {
+    ...result,
+    state: questionState,
+  });
   const pendingState = {
-    ...result.state,
+    ...questionState,
     interruptStack: [
-      ...result.state.interruptStack,
-      replayContinuationFrame(
-        input.continuation,
-        input.handledInterruptOccurrence,
-      ),
+      ...questionState.interruptStack,
+      replayContinuationFrame(continuation, input.handledInterruptOccurrence),
     ],
   };
   return {
@@ -379,6 +386,42 @@ export function resolveReplayContinuationFromState(
     state: pendingState,
     snapshot: snapshotBattle(pendingState),
   };
+}
+
+/**
+ * The battle a replay's question waits on. A weapon attack's hit replays its
+ * order from the step a window stopped it at, so the things after that step
+ * run again with each answer (a spell's casting, a use's effect): its question
+ * waits on the battle as the window left it, not with those things done,
+ * which the next answer would otherwise do a second time.
+ */
+function replayQuestionState(
+  input: ReplayContinuationResolutionInput,
+  replayState: BattleState,
+  result: Extract<BattleResolutionResult, { tag: "needsHoles" }>,
+): BattleState {
+  return input.continuation.attackHitOrderProgress === undefined
+    ? result.state
+    : replayState;
+}
+
+function replayContinuationAfterSequencePart(
+  input: ReplayContinuationResolutionInput,
+  result: Extract<BattleResolutionResult, { tag: "needsHoles" }>,
+): ReplayContinuationResolutionInput["continuation"] {
+  const progress = result.spellAttackSequenceProgress;
+  return progress === undefined ||
+    input.continuation.parentPosition !== undefined ||
+    input.continuation.glyphStoredSpellReleaseReplay !== undefined
+    ? input.continuation
+    : {
+        ...input.continuation,
+        ...acceptedSubjectReplayEvidence(
+          subjectContinuationPhaseFor(result.state, input.continuation.subject),
+        ),
+        fills: input.fills,
+        spellAttackSequenceProgress: progress,
+      };
 }
 
 function admitReplayContinuationSubject(
@@ -409,14 +452,18 @@ function replayInterruptRouteOptions(
     replayingInterruptedProcedure: true,
     ...handledInterruptRouteProjection(handledInterruptOccurrence),
     ...optionalProperty("replayParentPosition", continuation.parentPosition),
+    ...optionalProperty(
+      "spellAttackSequenceProgress",
+      continuation.spellAttackSequenceProgress,
+    ),
+    ...optionalProperty(
+      "attackHitOrderProgress",
+      continuation.attackHitOrderProgress,
+    ),
     ...optionalProperty("objectOutcomes", continuation.objectOutcomes),
     ...optionalProperty(
       "pendingAttackDamageReductions",
       continuation.attackDamageReductions,
-    ),
-    ...optionalProperty(
-      "pendingAttackDamageAdditions",
-      continuation.attackDamageAdditions,
     ),
     ...optionalProperty(
       "spatialMeleeSpellAttackProxyCommitCheckpoint",
@@ -538,7 +585,7 @@ type ActiveInterruptCheckpoint = BattleInterruptCheckpoint & {
   >;
 };
 
-function activeInterruptWithReplayContinuationAttackDamageChanges(
+function activeInterruptWithReplayContinuationAttackDamageReductions(
   state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
@@ -546,26 +593,14 @@ function activeInterruptWithReplayContinuationAttackDamageChanges(
   >,
   frame: ActiveInterruptCheckpoint,
 ): BattleState {
-  if (
-    continuation.attackDamageReductions === undefined &&
-    continuation.attackDamageAdditions === undefined
-  ) {
+  if (continuation.attackDamageReductions === undefined) {
     return state;
   }
   const updatedFrame: ActiveInterruptCheckpoint = {
     ...frame,
     activeInterrupt: {
       ...frame.activeInterrupt,
-      ...(continuation.attackDamageReductions === undefined
-        ? {}
-        : {
-            pendingAttackDamageReductions: continuation.attackDamageReductions,
-          }),
-      ...(continuation.attackDamageAdditions === undefined
-        ? {}
-        : {
-            pendingAttackDamageAdditions: continuation.attackDamageAdditions,
-          }),
+      pendingAttackDamageReductions: continuation.attackDamageReductions,
     },
   };
   copyInterruptCheckpointIdentity(frame, updatedFrame);

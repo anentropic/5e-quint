@@ -1,5 +1,4 @@
 {
-  "collectionBoundaryNote": "SRD 5.2.1 is conceptually part of Classic, but stored separately for SRD provenance and distribution policy; the Classic 2024 library is a derived view.",
   "collections": [
     {
       "discovery": {
@@ -41,16 +40,93 @@
     }
   ],
   "generatedBy": "scripts/unit-profile-coverage-check.cjs",
+  "metricDefinitions": [
+    {
+      "key": "collectionInventoryCount",
+      "kind": "count",
+      "label": "Installed collection inventory count"
+    },
+    {
+      "key": "authoredSurfaceUnitCatalogAdmissionCoverage",
+      "kind": "coverage",
+      "label": "Authored Surface Unit catalog admission"
+    },
+    {
+      "key": "authoredSurfaceExecutableCatalogAdmissionCoverage",
+      "kind": "coverage",
+      "label": "Authored Surface executable catalog admission"
+    },
+    {
+      "key": "profileClassificationCoverage",
+      "kind": "coverage",
+      "label": "Installed Unit profile classification coverage"
+    },
+    {
+      "key": "supportedProfileCoverage",
+      "kind": "coverage",
+      "label": "Supported executable Unit coverage"
+    },
+    {
+      "key": "qntProfileModelingCoverage",
+      "kind": "coverage",
+      "label": "QNT profile modeling coverage"
+    },
+    {
+      "key": "qntProofCoverage",
+      "kind": "coverage",
+      "label": "QNT proof coverage"
+    },
+    {
+      "key": "runtimeMappingCoverage",
+      "kind": "coverage",
+      "label": "Runtime mapping coverage"
+    },
+    {
+      "key": "runtimeParityCoverage",
+      "kind": "coverage",
+      "label": "Runtime parity coverage"
+    },
+    {
+      "key": "rulesKernelProfileJoinCoverage",
+      "kind": "coverage",
+      "label": "Rules-kernel profile join coverage"
+    },
+    {
+      "key": "rulesKernelCoveredProfileCoverage",
+      "kind": "coverage",
+      "label": "Rules-kernel covered profile coverage"
+    },
+    {
+      "key": "rulesKernelSupportedUnitCoverage",
+      "kind": "coverage",
+      "label": "Supported Unit rules-kernel chain coverage"
+    },
+    {
+      "key": "deterministicAdmissionProjectionCoverage",
+      "kind": "coverage",
+      "label": "Deterministic admission/projection coverage"
+    },
+    {
+      "key": "selectedIdentityReplayCoverage",
+      "kind": "coverage",
+      "label": "Selected identity replay coverage"
+    },
+    {
+      "key": "classicNonSrdExpressionGate",
+      "kind": "coverage",
+      "label": "Classic non-SRD expression gate"
+    }
+  ],
   "metrics": {
     "authoredSurfaceExecutableCatalogAdmissionCoverage": {
-      "denominator": 559,
-      "numerator": 415,
-      "percent": "74.2%"
+      "denominator": 567,
+      "numerator": 424,
+      "percent": "74.8%"
     },
     "authoredSurfaceUnitCatalogAdmissionCoverage": {
-      "denominator": 647,
-      "numerator": 470,
-      "percent": "72.6%"
+      "denominator": 655,
+      "numerator": 497,
+      "percent": "75.9%"
     },
     "classicNonSrdExpressionGate": {
       "denominator": 1,
@@ -59,186 +135,64 @@
     },
     "collectionInventoryCount": {
       "unit": "Units",
-      "value": 471
+      "value": 498
     },
     "deterministicAdmissionProjectionCoverage": {
-      "denominator": 258,
-      "numerator": 246,
-      "percent": "95.3%"
+      "denominator": 265,
+      "numerator": 253,
+      "percent": "95.5%"
     },
     "profileClassificationCoverage": {
-      "denominator": 471,
-      "numerator": 471,
+      "denominator": 498,
+      "numerator": 498,
       "percent": "100%"
     },
     "qntProfileModelingCoverage": {
-      "denominator": 180,
-      "numerator": 175,
-      "percent": "97.2%"
+      "denominator": 186,
+      "numerator": 181,
+      "percent": "97.3%"
     },
     "qntProofCoverage": {
-      "denominator": 180,
-      "numerator": 170,
-      "percent": "94.4%"
+      "denominator": 186,
+      "numerator": 175,
+      "percent": "94.1%"
     },
     "rulesKernelCoveredProfileCoverage": {
-      "denominator": 226,
-      "numerator": 201,
-      "percent": "88.9%"
+      "denominator": 232,
+      "numerator": 207,
+      "percent": "89.2%"
     },
     "rulesKernelProfileJoinCoverage": {
-      "denominator": 226,
-      "numerator": 224,
+      "denominator": 232,
+      "numerator": 230,
       "percent": "99.1%"
     },
     "rulesKernelSupportedUnitCoverage": {
-      "denominator": 241,
-      "numerator": 198,
-      "percent": "82.2%"
+      "denominator": 249,
+      "numerator": 204,
+      "percent": "81.9%"
     },
     "runtimeMappingCoverage": {
-      "denominator": 180,
-      "numerator": 175,
-      "percent": "97.2%"
+      "denominator": 186,
+      "numerator": 181,
+      "percent": "97.3%"
     },
     "runtimeParityCoverage": {
-      "denominator": 180,
-      "numerator": 175,
-      "percent": "97.2%"
+      "denominator": 186,
+      "numerator": 181,
+      "percent": "97.3%"
     },
     "selectedIdentityReplayCoverage": {
-      "denominator": 220,
-      "numerator": 207,
-      "percent": "94.1%"
+      "denominator": 227,
+      "numerator": 210,
+      "percent": "92.5%"
     },
     "supportedProfileCoverage": {
-      "denominator": 416,
-      "numerator": 258,
-      "percent": "62%"
+      "denominator": 425,
+      "numerator": 265,
+      "percent": "62.4%"
     }
   },
-  "metricSemantics": [
-    {
-      "denominator": "n/a; no independent expected-inventory boundary exists",
-      "key": "collectionInventoryCount",
-      "kind": "count",
-      "label": "Installed collection inventory count",
-      "planningQuestion": "How many Unit records did the checker discover in the configured installed coverage collections?",
-      "value": "installed Unit records discovered from configured collections"
-    },
-    {
-      "denominator": "all authored Surface Unit-shaped records discovered",
-      "key": "authoredSurfaceUnitCatalogAdmissionCoverage",
-      "kind": "coverage",
-      "label": "Authored Surface Unit catalog admission",
-      "numerator": "authored Surface records whose source path is installed",
-      "planningQuestion": "How much authored Surface Unit-shaped content is admitted to an installed Unit collection?"
-    },
-    {
-      "denominator": "authored Surface Unit-shaped records with executable mechanics",
-      "key": "authoredSurfaceExecutableCatalogAdmissionCoverage",
-      "kind": "coverage",
-      "label": "Authored Surface executable catalog admission",
-      "numerator": "authored Surface executable records whose source path is installed",
-      "planningQuestion": "How much authored Surface content with executable mechanics is admitted to an installed Unit collection?"
-    },
-    {
-      "denominator": "installed Unit records discovered from configured collections",
-      "key": "profileClassificationCoverage",
-      "kind": "coverage",
-      "label": "Installed Unit profile classification coverage",
-      "numerator": "installed Unit records with a profile disposition claim",
-      "planningQuestion": "Does every installed Unit have exactly one supported, unsupported, widening, or assumption disposition?"
-    },
-    {
-      "denominator": "installed Units with executable mechanics",
-      "key": "supportedProfileCoverage",
-      "kind": "coverage",
-      "label": "Supported executable Unit coverage",
-      "numerator": "installed Units with supported-profile claims",
-      "planningQuestion": "How much installed executable Unit pressure is mapped to supported mechanics profiles?"
-    },
-    {
-      "denominator": "profile records whose kind requires executable evidence",
-      "key": "qntProfileModelingCoverage",
-      "kind": "coverage",
-      "label": "QNT profile modeling coverage",
-      "numerator": "executable profile records with at least one QNT owner",
-      "planningQuestion": "Do supported rule profiles that require executable semantics have QNT model owners?"
-    },
-    {
-      "denominator": "profile records whose kind requires executable evidence",
-      "key": "qntProofCoverage",
-      "kind": "coverage",
-      "label": "QNT proof coverage",
-      "numerator": "executable profile records with qnt-proof verification owners",
-      "planningQuestion": "Do supported executable profiles have proof evidence?"
-    },
-    {
-      "denominator": "profile records whose kind requires executable evidence",
-      "key": "runtimeMappingCoverage",
-      "kind": "coverage",
-      "label": "Runtime mapping coverage",
-      "numerator": "executable profile records with runtime owners",
-      "planningQuestion": "Do supported executable profiles have production runtime owners?"
-    },
-    {
-      "denominator": "profile records whose kind requires executable evidence",
-      "key": "runtimeParityCoverage",
-      "kind": "coverage",
-      "label": "Runtime parity coverage",
-      "numerator": "executable profile records with focused-mbt or runtime-test verification owners",
-      "planningQuestion": "Do supported executable profiles have focused MBT or runtime-test parity evidence?"
-    },
-    {
-      "denominator": "profile records with rules-kernel profile kinds and either QNT owners or explicit profile-obligation mappings",
-      "key": "rulesKernelProfileJoinCoverage",
-      "kind": "coverage",
-      "label": "Rules-kernel profile join coverage",
-      "numerator": "rules-kernel-applicable profile records with at least one profile-obligation mapping",
-      "planningQuestion": "Do rules-kernel-admitted mechanics profiles point to rules-kernel semantic obligations?"
-    },
-    {
-      "denominator": "profile records with rules-kernel profile kinds and either QNT owners or explicit profile-obligation mappings",
-      "key": "rulesKernelCoveredProfileCoverage",
-      "kind": "coverage",
-      "label": "Rules-kernel covered profile coverage",
-      "numerator": "rules-kernel-applicable profile records whose mapped obligations are all covered",
-      "planningQuestion": "Do rules-kernel-admitted mechanics profiles point to covered rules-kernel obligations?"
-    },
-    {
-      "denominator": "installed Units with supported-profile claims and at least one rules-kernel-applicable profile",
-      "key": "rulesKernelSupportedUnitCoverage",
-      "kind": "coverage",
-      "label": "Supported Unit rules-kernel chain coverage",
-      "numerator": "supported Unit ids whose rules-kernel-applicable profiles all map to covered obligations",
-      "planningQuestion": "Do supported Unit identities have every rules-kernel-admitted profile connected to covered rules-kernel obligations?"
-    },
-    {
-      "denominator": "installed Units with supported-profile claims",
-      "key": "deterministicAdmissionProjectionCoverage",
-      "kind": "coverage",
-      "label": "Deterministic admission/projection coverage",
-      "numerator": "supported Unit ids with deterministic-admission-projection evidence",
-      "planningQuestion": "Which supported Unit identities have deterministic production catalog/support/projection evidence?"
-    },
-    {
-      "denominator": "installed Units with supported-profile claims, excluding whole-claim selected-identity not-applicable dispositions",
-      "key": "selectedIdentityReplayCoverage",
-      "kind": "coverage",
-      "label": "Selected identity replay coverage",
-      "numerator": "supported Unit ids in the replay denominator with selected-identity-replay evidence",
-      "planningQuestion": "Which supported Unit identities have intentionally selected concrete identity replay evidence?"
-    },
-    {
-      "denominator": "installed Classic non-SRD records",
-      "key": "classicNonSrdExpressionGate",
-      "kind": "coverage",
-      "label": "Classic non-SRD expression gate",
-      "numerator": "installed Classic non-SRD records passing validation",
-      "planningQuestion": "Did every installed Classic non-SRD mechanics-only Unit pass the public-expression gate?"
-    }
-  ],
   "profiles": [
     {
       "id": "unit-feature.alternate-action-cost",
@@ -864,7 +818,7 @@
       "id": "unit-feature.passive-ranged-attack-roll-bonus",
       "profileKind": "passive",
       "qntOwners": [
-        "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+        "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core.qnt"
       ],
       "runtimeOwners": [
         "packages/battle-runtime/src/unit-feature-support.ts",
@@ -1219,7 +1173,7 @@
       "id": "unit-feature.weapon-damage-dice-roll-choice",
       "profileKind": "persistent-effect",
       "qntOwners": [
-        "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+        "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
       ],
       "runtimeOwners": [
         "packages/battle-runtime/src/unit-feature-support.ts",
@@ -1234,6 +1188,14 @@
         {
           "kind": "qnt-proof",
           "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-procedure-profiles-inductive.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-savage-attacker-and-mycelium-step.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-opportunity-attack-interrupt-boundaries.test.ts"
         },
         {
           "kind": "focused-mbt",
@@ -1397,6 +1359,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/battle-runtime-weapon-mastery.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-horde-breaker-weapon-mastery.test.ts"
         }
       ]
     },
@@ -1644,15 +1610,19 @@
         "packages/character-sheet-runtime/src/healing-rest-benefit.ts",
         "packages/character-sheet-runtime/src/rests.ts"
       ],
-      "sourceBoundary": "CharacterBuild Wizard progression plus installed Arcane Recovery class-feature Unit; ordinary Spell Slot expenditure state remains separate from Pact Slot recovery",
+      "sourceBoundary": "Earned Surface class-feature recovery facts, owning Character Build class level, and ordinary Spell Slot expenditure state. Pact Magic Spell Slots remain separate.",
       "taskRefs": [
         "SRDINV24"
       ],
-      "title": "Character Sheet applies Short Rest ordinary Spell Slot recovery from Wizard Arcane Recovery and resets that use on Long Rest",
+      "title": "Character Sheet applies feature-owned Short Rest ordinary Spell Slot recovery and resets each use on Long Rest",
       "verificationOwners": [
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-sheet-runtime/src/rests.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
         }
       ]
     },
@@ -3929,6 +3899,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
         }
       ]
     },
@@ -5388,11 +5362,11 @@
         "packages/character-battle-runtime/src/index.ts",
         "packages/character-battle-runtime/src/battle-creature-init.ts"
       ],
-      "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+      "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
       "taskRefs": [
         "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
       ],
-      "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+      "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
       "verificationOwners": [
         {
           "kind": "qnt-proof",
@@ -5405,6 +5379,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
         }
       ]
     },
@@ -5467,6 +5445,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-sheet-runtime/src/druid-features.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
         }
       ]
     },
@@ -5840,6 +5822,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-hit-order-reaction-windows.test.ts"
         },
         {
           "kind": "focused-mbt",
@@ -6996,33 +6982,6 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-sheet-runtime/src/heroic-warrior.test.ts"
-        }
-      ]
-    },
-    {
-      "id": "unit-feature.failed-save-reaction-reroll",
-      "profileKind": "battle-support-admission",
-      "qntOwners": [
-        "packages/shared-algebras/proofs/rule-core/unit-feature-failed-save-reaction-reroll-core.qnt"
-      ],
-      "runtimeOwners": [
-        "packages/battle-runtime/src/unit-feature-support.ts",
-        "packages/battle-runtime/src/character-execution-admission.ts",
-        "packages/battle-runtime/src/battle-reducer/failed-save-reaction-reroll.ts"
-      ],
-      "sourceBoundary": "Battle Unit admission consumes the authored Surface failed-save Reaction reroll shape: the save-failed trigger, the conditions the effect must apply, the range, and the new roll's roll mode. The runtime projects a typed unit feature procedure without authored-identity dispatch and offers the Reaction in the save-failed window to each creature with the feature that can take a Reaction, for each creature whose rolled save stands failed after its own rerolls and added dice, when that creature is the responder or one the table rules within the range and the effect applies a condition the feature answers. Taking it spends the Reaction and asks the save's new roll on the same hole with the feature's roll mode joined to the save's own sources; the new roll is a fresh D20 Test whose roller may use any source the first roll left unspent, its outcome stands, and the save is not rerolled this way again.",
-      "taskRefs": [
-        "U580-COUNTERCHARM"
-      ],
-      "title": "Unit feature takes a Reaction to reroll a failed Saving Throw against an effect applying an answered condition",
-      "verificationOwners": [
-        {
-          "kind": "runtime-test",
-          "ownerPath": "packages/battle-runtime/src/failed-save-reaction-reroll.test.ts"
-        },
-        {
-          "kind": "runtime-test",
-          "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts"
         }
       ]
     },
@@ -8747,19 +8706,197 @@
           "ownerPath": "packages/mcp/src/mcp-level-five-sheet-scenario.test.ts"
         }
       ]
+    },
+    {
+      "id": "unit-feature.marked-secondary-damage",
+      "profileKind": "battle-procedure",
+      "qntOwners": [
+        "packages/battle-runtime/battle-runtime-marked-secondary-damage.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/marked-secondary-damage.ts"
+      ],
+      "sourceBoundary": "A typed class feature links to its named mark spell. Positive damage to a creature with that owned mark can offer the spell's extra damage against one different visible creature within the authored distance of the first target, once per turn.",
+      "taskRefs": [
+        "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE"
+      ],
+      "title": "Apply optional secondary damage from an owned mark",
+      "verificationOwners": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/dragonborn-breath-weapon-runtime.mbt.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "unit-feature.spell-concentration-damage-protection",
+      "profileKind": "battle-procedure",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/character-execution-admission.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+      ],
+      "sourceBoundary": "An acquired class feature references a named spell. Its admitted cast procedures skip the damage-triggered Concentration save while maintaining that spell effect.",
+      "taskRefs": [
+        "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION"
+      ],
+      "title": "Protect Concentration on an owned spell from damage",
+      "verificationOwners": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"
+        },
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle-examples.qnt"
+        }
+      ]
+    },
+    {
+      "id": "magic-item.owned-consumable-healing",
+      "profileKind": "resource",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/held-healing-potion.ts"
+      ],
+      "sourceBoundary": "The Common Potion of Healing is a nonattuned owned consumable. A Battle-selected intact vial funds one Bonus Action healing instance for the actor or another creature within 5 feet. The table supplies swallowing and other-recipient distance. A validated authored healing roll consumes only the selected vial and updates the recipient through the canonical Hit Point recovery transition. Character Sheet settlement removes that Battle-consumed copy.",
+      "taskRefs": [
+        "GH599-OWNED-HEALING-POTION"
+      ],
+      "title": "Owned held healing potion is drunk or administered with a Bonus Action",
+      "verificationOwners": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/healing-potion-sdk-handoff.test.ts"
+        },
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt"
+        }
+      ]
+    },
+    {
+      "id": "unit-feature.spell-slot-healing-caster-recovery",
+      "profileKind": "passive",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/unit-feature-support.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-hit-point-restoration.ts",
+        "packages/character-sheet-runtime/src/healing-rest-benefit.ts"
+      ],
+      "sourceBoundary": "Battle direct restoration and Character Sheet Prayer of Healing settlement consume the actual other-creature Hit Point gain from the spell and the spent Spell Slot level. Each eligible cast offers the caster one recovery through the existing Hit Point transition.",
+      "taskRefs": [
+        "GH572-CLERIC-BLESSED-HEALER-QNT",
+        "GH572-CLERIC-BLESSED-HEALER-RUNTIME"
+      ],
+      "title": "Unit feature restores caster Hit Points after restoring another creature with a Spell Slot",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/blessed-healer.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-sheet-runtime/src/healing-rest-benefit.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "unit-feature.ongoing-feature-condition-immunity",
+      "profileKind": "passive",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/mindless-rage.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/character-execution-admission.ts",
+        "packages/battle-runtime/src/battle-reducer/unit-features.ts",
+        "packages/battle-runtime/src/battle-reducer/ongoing-feature-condition-immunity.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts"
+      ],
+      "sourceBoundary": "Battle binds the earned feature to the character's authored Rage procedure. Rage entry ends Charmed and Frightened contributions and preserves independent siblings. Condition admission checks the same active Rage occurrence.",
+      "taskRefs": [
+        "GH570-BARBARIAN-MINDLESS-RAGE-QNT",
+        "GH570-BARBARIAN-MINDLESS-RAGE-RUNTIME"
+      ],
+      "title": "An earned feature grants condition immunity during its linked Ongoing Feature and ends those conditions on entry",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/mindless-rage-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "unit-feature.weapon-mastery-vex",
+      "profileKind": "persistent-effect",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/weapon-mastery-vex-core.qnt",
+        "packages/battle-runtime/battle-runtime-end-of-turn-rider-expiration.qnt",
+        "packages/battle-runtime/battle-runtime-turn-order.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/weapon-mastery-uses.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-roll.ts",
+        "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts"
+      ],
+      "sourceBoundary": "Battle admits the selected Vex weapon mastery; positive settled weapon damage to the hit creature creates a source-owned mark. The accepted matching creature attack roll spends it, and the shared turn lifecycle expires unspent marks at the end of the source’s next turn.",
+      "taskRefs": [
+        "GH529-WEAPON-MASTERY-VEX"
+      ],
+      "title": "Weapon Mastery Vex grants Advantage on the wielder’s next attack roll against the damaged creature before the end of the wielder’s next turn",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/battle-runtime/battle-runtime-weapon-mastery-vex-tests.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-attack-roll-mode-collector.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-hunters-prey.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-cunning-strike.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-opportunity-and-light-attacks.test.ts"
+        }
+      ]
     }
   ],
   "rulesKernelProfileJoin": {
-    "denominatorRule": "profile records with rules-kernel profile kinds and either QNT owners or explicit profile-obligation mappings; profile-local-semantic-core mappings require every mapped obligation to have a semantic-core QNT owner also named by the profile",
     "metrics": {
       "rulesKernelCoveredProfileCoverage": {
-        "denominator": 226,
-        "numerator": 201,
-        "percent": "88.9%"
+        "denominator": 232,
+        "numerator": 207,
+        "percent": "89.2%"
       },
       "rulesKernelProfileJoinCoverage": {
-        "denominator": 226,
-        "numerator": 224,
+        "denominator": 232,
+        "numerator": 230,
         "percent": "99.1%"
       }
     },
@@ -9125,7 +9262,7 @@
         "profileId": "unit-feature.passive-ranged-attack-roll-bonus",
         "profileKind": "passive",
         "qntOwners": [
-          "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+          "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core.qnt"
         ]
       },
       {
@@ -9299,6 +9436,12 @@
         "joinStatus": "covered",
         "obligations": [
           {
+            "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+          },
+          {
             "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
             "runtime": "battle",
             "status": "covered",
@@ -9308,7 +9451,7 @@
         "profileId": "unit-feature.weapon-damage-dice-roll-choice",
         "profileKind": "persistent-effect",
         "qntOwners": [
-          "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+          "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
         ]
       },
       {
@@ -12719,6 +12862,111 @@
         "qntOwners": [
           "packages/battle-runtime/battle-runtime-siphoning-spell-attack.qnt"
         ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Attributed marked secondary damage pays the feature between the two actual after-damage Reaction windows"
+          }
+        ],
+        "profileId": "unit-feature.marked-secondary-damage",
+        "profileKind": "battle-procedure",
+        "qntOwners": [
+          "packages/battle-runtime/battle-runtime-marked-secondary-damage.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Owned spell Concentration withstands damage with an acquired spell-scoped class feature"
+          }
+        ],
+        "profileId": "unit-feature.spell-concentration-damage-protection",
+        "profileKind": "battle-procedure",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.ITEM.OWNED_CONSUMABLE_HEALING",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Owned common healing potion consumption and Hit Point recovery"
+          }
+        ],
+        "profileId": "magic-item.owned-consumable-healing",
+        "profileKind": "resource",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt",
+          "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.FEATURE.SLOTTED_SPELL_CASTER_RECOVERY",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "A character with Blessed Healer recovers once when a slotted healing spell restores another creature in Battle"
+          },
+          {
+            "obligationId": "SHEET.SPELL_REST_BENEFIT.CASTER_RECOVERY",
+            "runtime": "character-sheet",
+            "status": "covered",
+            "title": "Prayer of Healing triggers Blessed Healer only from actual spell healing of another recipient"
+          }
+        ],
+        "profileId": "unit-feature.spell-slot-healing-caster-recovery",
+        "profileKind": "passive",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Mindless Rage ends Charmed and Frightened on entering its linked Rage and grants immunity during that occurrence"
+          }
+        ],
+        "profileId": "unit-feature.ongoing-feature-condition-immunity",
+        "profileKind": "passive",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/mindless-rage.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.FEATURE.WEAPON_MASTERY_VEX",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Weapon Mastery Vex grants Advantage on the wielder’s next attack roll against the damaged creature before the end of the wielder’s next turn"
+          }
+        ],
+        "profileId": "unit-feature.weapon-mastery-vex",
+        "profileKind": "persistent-effect",
+        "qntOwners": [
+          "packages/battle-runtime/battle-runtime-end-of-turn-rider-expiration.qnt",
+          "packages/battle-runtime/battle-runtime-turn-order.qnt",
+          "packages/shared-algebras/proofs/rule-core/weapon-mastery-vex-core.qnt"
+        ]
       }
     ],
     "sourceArtifacts": {
@@ -12726,12 +12974,11 @@
       "profileObligations": "plans/rules-kernel-coverage/profile-obligations.jsonl"
     },
     "supportedUnitJoin": {
-      "denominatorRule": "supported Unit ids with at least one rules-kernel-applicable profile",
       "metrics": {
         "rulesKernelSupportedUnitCoverage": {
-          "denominator": 241,
-          "numerator": 198,
-          "percent": "82.2%"
+          "denominator": 249,
+          "numerator": 204,
+          "percent": "81.9%"
         }
       },
       "units": [
@@ -13130,6 +13377,28 @@
             }
           ],
           "unitId": "barbarian_instinctive_pounce"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Mindless Rage ends Charmed and Frightened on entering its linked Rage and grants immunity during that occurrence"
+                }
+              ],
+              "profileId": "unit-feature.ongoing-feature-condition-immunity",
+              "profileKind": "passive",
+              "qntOwners": [
+                "packages/shared-algebras/proofs/rule-core/mindless-rage.qnt"
+              ]
+            }
+          ],
+          "unitId": "barbarian_mindless_rage"
         },
         {
           "joinStatus": "mapped-open",
@@ -13808,6 +14077,34 @@
           "unitId": "cleric_ability_score_improvement_l4"
         },
         {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "BATTLE.FEATURE.SLOTTED_SPELL_CASTER_RECOVERY",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "A character with Blessed Healer recovers once when a slotted healing spell restores another creature in Battle"
+                },
+                {
+                  "obligationId": "SHEET.SPELL_REST_BENEFIT.CASTER_RECOVERY",
+                  "runtime": "character-sheet",
+                  "status": "covered",
+                  "title": "Prayer of Healing triggers Blessed Healer only from actual spell healing of another recipient"
+                }
+              ],
+              "profileId": "unit-feature.spell-slot-healing-caster-recovery",
+              "profileKind": "passive",
+              "qntOwners": [
+                "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery.qnt"
+              ]
+            }
+          ],
+          "unitId": "cleric_blessed_healer"
+        },
+        {
           "joinStatus": "mapped-open",
           "profiles": [
             {
@@ -14362,6 +14659,73 @@
               "joinStatus": "mapped-open",
               "obligations": [
                 {
+                  "obligationId": "SHEET.SPELL_ACCESS.CLASS_FEATURE_PREPARED_PROJECTION",
+                  "runtime": "character-sheet",
+                  "status": "covered",
+                  "title": "Character Sheet projects retained class-feature always-prepared Spell Access without duplicating class prepared-spell state"
+                }
+              ],
+              "profileId": "character-sheet.druid-circle-land-spell-access",
+              "profileKind": "character-sheet",
+              "qntOwners": []
+            },
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "SHEET.SPELL_SLOTS_PACT_SLOTS.TRANSITIONS",
+                  "runtime": "character-sheet",
+                  "status": "covered",
+                  "title": "Character Sheet Spell Slot, created Spell Slot, Pact Slot, Arcane Recovery, and Magical Cunning transitions"
+                }
+              ],
+              "profileId": "character-sheet.short-rest-spell-slot-recovery",
+              "profileKind": "character-sheet",
+              "qntOwners": []
+            },
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "SHEET.FEATURE_RESOURCES.TRANSITIONS",
+                  "runtime": "character-sheet",
+                  "status": "covered",
+                  "title": "Character Sheet non-slot feature-resource spend, recovery, reset, conversion, and battle bridge transitions"
+                }
+              ],
+              "profileId": "character-sheet.class-feature-use-count-resource",
+              "profileKind": "character-sheet",
+              "qntOwners": [
+                "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt",
+                "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt"
+              ]
+            },
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Battle source-scoped Magic Initiate and species trait cantrip and prepared casting with independent free-cast and slot cast options"
+                }
+              ],
+              "profileId": "battle.spell-access-source-scoped-casting",
+              "profileKind": "spell-invocation",
+              "qntOwners": [
+                "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
+              ]
+            }
+          ],
+          "unitId": "druid_natural_recovery"
+        },
+        {
+          "joinStatus": "mapped-open",
+          "profiles": [
+            {
+              "joinStatus": "mapped-open",
+              "obligations": [
+                {
                   "obligationId": "CREATION.CLASS_FEATURE_OPTION.PROJECTION",
                   "runtime": "character-creation",
                   "status": "covered",
@@ -14615,7 +14979,7 @@
               "profileId": "unit-feature.passive-ranged-attack-roll-bonus",
               "profileKind": "passive",
               "qntOwners": [
-                "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+                "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core.qnt"
               ]
             }
           ],
@@ -14766,6 +15130,12 @@
               "joinStatus": "covered",
               "obligations": [
                 {
+                  "obligationId": "BATTLE.ATTACK_OUTCOME.TRIGGERED_USE",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Triggered uses: a feature whose Attack Outcome Trigger fires at a point of an attack is offered there with a decision (use or decline, or one of its effects or decline) when its owner \"can\" use it, and just happens otherwise"
+                },
+                {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                   "runtime": "battle",
                   "status": "covered",
@@ -14775,7 +15145,7 @@
               "profileId": "unit-feature.weapon-damage-dice-roll-choice",
               "profileKind": "persistent-effect",
               "qntOwners": [
-                "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+                "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
               ]
             }
           ],
@@ -16402,6 +16772,30 @@
               "joinStatus": "covered",
               "obligations": [
                 {
+                  "obligationId": "BATTLE.FEATURE.WEAPON_MASTERY_VEX",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Weapon Mastery Vex grants Advantage on the wielder’s next attack roll against the damaged creature before the end of the wielder’s next turn"
+                }
+              ],
+              "profileId": "unit-feature.weapon-mastery-vex",
+              "profileKind": "persistent-effect",
+              "qntOwners": [
+                "packages/battle-runtime/battle-runtime-end-of-turn-rider-expiration.qnt",
+                "packages/battle-runtime/battle-runtime-turn-order.qnt",
+                "packages/shared-algebras/proofs/rule-core/weapon-mastery-vex-core.qnt"
+              ]
+            }
+          ],
+          "unitId": "mastery_vex"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
                   "obligationId": "BATTLE.SPELL.MIRROR_IMAGE_HIT_INTERCEPTION",
                   "runtime": "battle",
                   "status": "covered",
@@ -17253,6 +17647,29 @@
               "joinStatus": "covered",
               "obligations": [
                 {
+                  "obligationId": "BATTLE.ITEM.OWNED_CONSUMABLE_HEALING",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Owned common healing potion consumption and Hit Point recovery"
+                }
+              ],
+              "profileId": "magic-item.owned-consumable-healing",
+              "profileKind": "resource",
+              "qntOwners": [
+                "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt",
+                "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core.qnt"
+              ]
+            }
+          ],
+          "unitId": "potion_of_healing"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
                   "obligationId": "BATTLE.SPELL.DAMAGE_SAVE_OR_ATTACK_PROCEDURE",
                   "runtime": "battle",
                   "status": "covered",
@@ -17359,6 +17776,26 @@
             }
           ],
           "unitId": "protection_from_poison"
+        },
+        {
+          "joinStatus": "mapped-open",
+          "profiles": [
+            {
+              "joinStatus": "mapped-open",
+              "obligations": [
+                {
+                  "obligationId": "CREATION.CLASS_FEATURE_FEAT.CHOICE_FINALIZATION",
+                  "runtime": "character-creation",
+                  "status": "covered",
+                  "title": "Character Creation finalizes class-feature feat choices as selected CharacterBuild class-choice refs without owning selected feat behavior"
+                }
+              ],
+              "profileId": "character-creation.class-feature-feat-choice",
+              "profileKind": "character-creation",
+              "qntOwners": []
+            }
+          ],
+          "unitId": "ranger_ability_score_improvement_l12"
         },
         {
           "joinStatus": "mapped-open",
@@ -17585,6 +18022,28 @@
               "joinStatus": "covered",
               "obligations": [
                 {
+                  "obligationId": "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Owned spell Concentration withstands damage with an acquired spell-scoped class feature"
+                }
+              ],
+              "profileId": "unit-feature.spell-concentration-damage-protection",
+              "profileKind": "battle-procedure",
+              "qntOwners": [
+                "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle.qnt"
+              ]
+            }
+          ],
+          "unitId": "ranger_relentless_hunter"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
                   "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                   "runtime": "battle",
                   "status": "covered",
@@ -17599,6 +18058,28 @@
             }
           ],
           "unitId": "ranger_roving"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "Attributed marked secondary damage pays the feature between the two actual after-damage Reaction windows"
+                }
+              ],
+              "profileId": "unit-feature.marked-secondary-damage",
+              "profileKind": "battle-procedure",
+              "qntOwners": [
+                "packages/battle-runtime/battle-runtime-marked-secondary-damage.qnt"
+              ]
+            }
+          ],
+          "unitId": "ranger_superior_hunters_prey"
         },
         {
           "joinStatus": "mapped-open",
@@ -19516,7 +19997,7 @@
       "evidenceTag": "selected-identity-replay"
     },
     "deferredNonApplicableRows": [],
-    "rowCount": 16,
+    "rowCount": 20,
     "rows": [
       {
         "catalogAdmissionStatus": "installed",
@@ -19551,6 +20032,57 @@
           "tag": "supported-profile"
         },
         "unitId": "fighter_two_extra_attacks"
+      },
+      {
+        "catalogAdmissionStatus": "installed",
+        "collectionId": "srd-5.2.1",
+        "kind": "class_feature",
+        "selectedIdentity": {
+          "reason": "The Unit has no selected-identity-replay evidence.",
+          "status": "missing-witness"
+        },
+        "sourceRecordPath": "packages/surface/content/ranger_ability_score_improvement_l12.json",
+        "support": {
+          "profileIds": [
+            "character-creation.class-feature-feat-choice"
+          ],
+          "tag": "supported-profile"
+        },
+        "unitId": "ranger_ability_score_improvement_l12"
+      },
+      {
+        "catalogAdmissionStatus": "installed",
+        "collectionId": "srd-5.2.1",
+        "kind": "class_feature",
+        "selectedIdentity": {
+          "reason": "The Unit has no selected-identity-replay evidence.",
+          "status": "missing-witness"
+        },
+        "sourceRecordPath": "packages/surface/content/ranger_relentless_hunter.json",
+        "support": {
+          "profileIds": [
+            "unit-feature.spell-concentration-damage-protection"
+          ],
+          "tag": "supported-profile"
+        },
+        "unitId": "ranger_relentless_hunter"
+      },
+      {
+        "catalogAdmissionStatus": "installed",
+        "collectionId": "srd-5.2.1",
+        "kind": "class_feature",
+        "selectedIdentity": {
+          "reason": "The Unit has no selected-identity-replay evidence.",
+          "status": "missing-witness"
+        },
+        "sourceRecordPath": "packages/surface/content/ranger_superior_hunters_prey.json",
+        "support": {
+          "profileIds": [
+            "unit-feature.marked-secondary-damage"
+          ],
+          "tag": "supported-profile"
+        },
+        "unitId": "ranger_superior_hunters_prey"
       },
       {
         "catalogAdmissionStatus": "installed",
@@ -19619,6 +20151,23 @@
           "tag": "supported-profile"
         },
         "unitId": "feat_magic_initiate_wizard"
+      },
+      {
+        "catalogAdmissionStatus": "installed",
+        "collectionId": "srd-5.2.1",
+        "kind": "magic_item",
+        "selectedIdentity": {
+          "reason": "The Unit has no selected-identity-replay evidence.",
+          "status": "missing-witness"
+        },
+        "sourceRecordPath": "packages/surface/content/magic_item_potions_of_healing.json",
+        "support": {
+          "profileIds": [
+            "magic-item.owned-consumable-healing"
+          ],
+          "tag": "supported-profile"
+        },
+        "unitId": "potion_of_healing"
       },
       {
         "catalogAdmissionStatus": "installed",
@@ -23881,14 +24430,6 @@
     },
     {
       "claimKind": "completed-runtime-parity",
-      "note": "Focused battle-runtime tests on a Bard 7 with Countercharm cover the offer on the Bard's own failed save against Charm Person, taking the Reaction and the new roll with Advantage, a succeeding and a failing new roll standing, no reopening of the window, the roll mode check, a new roll without a grant, another creature ruled within 30 feet, no offer against an effect applying neither Charmed nor Frightened, an unspent Heroic Inspiration used on the new roll and a spent one staying spent, the new roll's own decisions re-asked with the reroll marker, an empty fills, and the roll mode table. A real-catalog Bard 7 under Charm Person is offered Countercharm and its succeeding new roll with Advantage stands, spending the Reaction; a Bard 6 is not offered it.",
-      "profileIds": [
-        "unit-feature.failed-save-reaction-reroll"
-      ],
-      "taskId": "U580-COUNTERCHARM"
-    },
-    {
-      "claimKind": "completed-runtime-parity",
       "note": "Focused Character Sheet runtime tests cover Dream prepared ordinary level-5 Spell Slot invocation, 1-minute casting time, 8-hour duration, Special range, handful-of-sand Material component proof, same-plane known creature target facts, caster or willing-touched-creature messenger trance facts, conversation table contract, nightmare ten-word limit, Wisdom Saving Throw success/failure branches, failed-save no-rest-benefit contract, 3d6 Psychic damage on waking, and selected identity replay. Actual target sleep state and world location, dream-content delivery, remote conversation transcript, Long Rest state mutation, and target damage application remain table/session-owned facts.",
       "profileIds": [
         "character-sheet.dream-session-invocation",
@@ -24850,6 +25391,91 @@
         "spell.invocation-siphoning-attack-repeat"
       ],
       "taskId": "SUR-009"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "profileIds": [
+        "unit-feature.marked-secondary-damage"
+      ],
+      "taskId": "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "profileIds": [
+        "unit-feature.spell-concentration-damage-protection"
+      ],
+      "taskId": "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "profileIds": [
+        "unit-feature.spell-concentration-damage-protection"
+      ],
+      "taskId": "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "Focused Quint examples exercise eligibility, exact potion consumption, recipient qualification, Hit Point recovery and stale occurrence rejection.",
+      "profileIds": [
+        "magic-item.owned-consumable-healing"
+      ],
+      "taskId": "GH599-OWNED-HEALING-POTION"
+    },
+    {
+      "claimKind": "completed-runtime-parity",
+      "note": "Focused SDK witness exercises both drink and administering paths from an owned published record through Battle transaction, restore and Character Sheet settlement.",
+      "profileIds": [
+        "magic-item.owned-consumable-healing"
+      ],
+      "taskId": "GH599-OWNED-HEALING-POTION"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "The shared Quint examples test the minimum and maximum slot boundary and require both a spent Spell Slot and actual noncaster spell healing.",
+      "profileIds": [
+        "unit-feature.spell-slot-healing-caster-recovery"
+      ],
+      "taskId": "GH572-CLERIC-BLESSED-HEALER-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Battle and Character Sheet tests exercise earned Blessed Healer, slot payment, multi-target restoration, and the Short Rest versus spell healing boundary.",
+      "profileIds": [
+        "unit-feature.spell-slot-healing-caster-recovery"
+      ],
+      "taskId": "GH572-CLERIC-BLESSED-HEALER-RUNTIME"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "The focused Quint run-block examples distinguish Rage entry, sustaining, and expiry for both conditions.",
+      "profileIds": [
+        "unit-feature.ongoing-feature-condition-immunity"
+      ],
+      "taskId": "GH570-BARBARIAN-MINDLESS-RAGE-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "The selected Berserker SDK replay and focused condition tests prove normal cast and Rage routes, suppression, and retention of independent Concentration effects.",
+      "profileIds": [
+        "unit-feature.ongoing-feature-condition-immunity"
+      ],
+      "taskId": "GH570-BARBARIAN-MINDLESS-RAGE-RUNTIME"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "Four verified Quint examples cover positive damage and mastery gating, attacker and target scoping, accepted-roll consumption and re-earning, and expiry after an off-turn attack for sources who waited or already acted.",
+      "profileIds": [
+        "unit-feature.weapon-mastery-vex"
+      ],
+      "taskId": "GH529-WEAPON-MASTERY-VEX"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Focused Battle witnesses cover positive mastered damage, target-scoped Advantage and accepted-roll consumption, saved Cunning Strike and Horde Breaker continuations, and off-turn Opportunity Attack expiry. Deterministic selected-identity replay exercises the published Shortsword mastery, and a focused MCP roundtrip reopens the pending Horde Breaker damage while retaining its earned Vex mark.",
+      "profileIds": [
+        "unit-feature.weapon-mastery-vex"
+      ],
+      "taskId": "GH529-WEAPON-MASTERY-VEX"
     }
   ],
   "unitGroupDenominatorAudit": {
@@ -24865,14 +25491,6 @@
         "supported-profile"
       ],
       "selectedIdentityEvidenceTag": "selected-identity-replay"
-    },
-    "denominatorRules": {
-      "executableUnitDenominator": "installed Unit records in the group whose authored mechanics are executable",
-      "installedUnitDenominator": "installed Unit records in the group; each Unit identity counts once",
-      "profileFactDenominator": "sum of profileIds on supported-profile and profile-subset-supported Unit claims; one Unit can carry multiple profile facts",
-      "selectedIdentityDeferredNonApplicableUnits": "profile-subset-supported Unit identities whose deferred mechanics are outside selected-identity replay, while the supported runtime portion still has no selected-identity replay witness",
-      "selectedIdentityReplayDenominator": "supported-profile and profile-subset-supported Unit identities in the group, excluding whole-claim selected-identity not-applicable dispositions; deferred-portion non-applicable rows remain visible in their own bucket",
-      "selectedIdentityReplayGapUnits": "Unit identities in the selected-identity replay denominator with no replay witness and no whole-claim or deferred-portion selected-identity non-applicable disposition"
     },
     "rows": [
       {
@@ -24904,8 +25522,8 @@
         "unsupportedOrOtherUnits": 1
       },
       {
-        "executableUnitDenominator": 229,
-        "installedUnitDenominator": 229,
+        "executableUnitDenominator": 232,
+        "installedUnitDenominator": 232,
         "kind": "spell",
         "label": "Spell Units",
         "profileFactDenominator": 211,
@@ -24915,20 +25533,20 @@
         "selectedIdentityReplayGapUnits": 0,
         "selectedIdentityReplayWitnessUnits": 149,
         "supportedProfileUnits": 100,
-        "unsupportedOrOtherUnits": 76
+        "unsupportedOrOtherUnits": 79
       },
       {
-        "executableUnitDenominator": 135,
-        "installedUnitDenominator": 135,
+        "executableUnitDenominator": 140,
+        "installedUnitDenominator": 140,
         "kind": "class_feature",
         "label": "Class-feature Units",
-        "profileFactDenominator": 190,
+        "profileFactDenominator": 198,
         "profileSubsetSupportedUnits": 10,
         "selectedIdentityDeferredNonApplicableUnits": 0,
-        "selectedIdentityReplayDenominator": 98,
-        "selectedIdentityReplayGapUnits": 3,
-        "selectedIdentityReplayWitnessUnits": 95,
-        "supportedProfileUnits": 123,
+        "selectedIdentityReplayDenominator": 103,
+        "selectedIdentityReplayGapUnits": 6,
+        "selectedIdentityReplayWitnessUnits": 97,
+        "supportedProfileUnits": 128,
         "unsupportedOrOtherUnits": 2
       }
     ]
@@ -27016,6 +27634,75 @@
       },
       "claim": {
         "profileIds": [
+          "unit-feature.ongoing-feature-condition-immunity"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE9-UNIT-FEATURE-PROFILES-001"
+        ],
+        "supportedMechanics": [
+          "Path of the Berserker grants Mindless Rage at Barbarian level 6.",
+          "Entering the character's Rage ends Charmed and Frightened on that character.",
+          "New Charmed and Frightened condition applications are prevented while that Rage remains active."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "GH570-BARBARIAN-MINDLESS-RAGE"
+        },
+        {
+          "ownerPath": "packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts",
+          "tag": "selected-identity-replay",
+          "taskId": "GH570-BARBARIAN-MINDLESS-RAGE"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "unit-feature.ongoing-feature-condition-immunity",
+          "profileKind": "passive",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/mindless-rage.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/character-execution-admission.ts",
+            "packages/battle-runtime/src/battle-reducer/unit-features.ts",
+            "packages/battle-runtime/src/battle-reducer/ongoing-feature-condition-immunity.ts",
+            "packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts"
+          ],
+          "sourceBoundary": "Battle binds the earned feature to the character's authored Rage procedure. Rage entry ends Charmed and Frightened contributions and preserves independent siblings. Condition admission checks the same active Rage occurrence.",
+          "taskRefs": [
+            "GH570-BARBARIAN-MINDLESS-RAGE-QNT",
+            "GH570-BARBARIAN-MINDLESS-RAGE-RUNTIME"
+          ],
+          "title": "An earned feature grants condition immunity during its linked Ongoing Feature and ends those conditions on entry",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/mindless-rage-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/barbarian_mindless_rage.json",
+      "unitId": "barbarian_mindless_rage"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
           "unit-feature.bonus-action-ongoing-rage"
         ],
         "rawRequirementIds": [
@@ -28013,76 +28700,6 @@
         "status": "installed"
       },
       "claim": {
-        "profileIds": [
-          "unit-feature.failed-save-reaction-reroll"
-        ],
-        "rawRequirementIds": [
-          "RAW-QCORE9-UNIT-FEATURE-PROFILES-001"
-        ],
-        "supportedMechanics": [
-          "Battle Unit admission consumes the authored failed-save Reaction reroll Surface shape without dispatching on Bard Countercharm authored identity",
-          "the save-failed Reaction window offers the Reaction to a Bard with the feature who can take a Reaction, for the Bard's own failed save or another creature's that the table rules within 30 feet, when the effect applies the Charmed or Frightened condition",
-          "the window opens once the rolled save stands failed after its roller's own rerolls and added dice; a save that failed without a roll, or that succeeded, is not offered",
-          "taking the Reaction spends it and asks the save's new roll on the same hole with Advantage joined to the save's own roll mode, so a save rolled with Disadvantage gets a new roll with neither",
-          "the new roll is a fresh D20 Test: a source the first roll left unspent can be used on it and a spent one stays spent, and its own decisions are asked on the save's hole marked as the new roll",
-          "the new roll stands whether it succeeds or fails, and the save is not rerolled this way again by any responder"
-        ],
-        "tag": "supported-profile"
-      },
-      "collectionId": "srd-5.2.1",
-      "evidence": [
-        {
-          "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts",
-          "tag": "selected-identity-replay",
-          "taskId": "U580-COUNTERCHARM"
-        },
-        {
-          "ownerPath": "packages/battle-runtime/src/failed-save-reaction-reroll.test.ts",
-          "tag": "deterministic-admission-projection",
-          "taskId": "U580-COUNTERCHARM"
-        }
-      ],
-      "executableMechanics": true,
-      "kind": "class_feature",
-      "profiles": [
-        {
-          "id": "unit-feature.failed-save-reaction-reroll",
-          "profileKind": "battle-support-admission",
-          "qntOwners": [
-            "packages/shared-algebras/proofs/rule-core/unit-feature-failed-save-reaction-reroll-core.qnt"
-          ],
-          "runtimeOwners": [
-            "packages/battle-runtime/src/unit-feature-support.ts",
-            "packages/battle-runtime/src/character-execution-admission.ts",
-            "packages/battle-runtime/src/battle-reducer/failed-save-reaction-reroll.ts"
-          ],
-          "sourceBoundary": "Battle Unit admission consumes the authored Surface failed-save Reaction reroll shape: the save-failed trigger, the conditions the effect must apply, the range, and the new roll's roll mode. The runtime projects a typed unit feature procedure without authored-identity dispatch and offers the Reaction in the save-failed window to each creature with the feature that can take a Reaction, for each creature whose rolled save stands failed after its own rerolls and added dice, when that creature is the responder or one the table rules within the range and the effect applies a condition the feature answers. Taking it spends the Reaction and asks the save's new roll on the same hole with the feature's roll mode joined to the save's own sources; the new roll is a fresh D20 Test whose roller may use any source the first roll left unspent, its outcome stands, and the save is not rerolled this way again.",
-          "taskRefs": [
-            "U580-COUNTERCHARM"
-          ],
-          "title": "Unit feature takes a Reaction to reroll a failed Saving Throw against an effect applying an answered condition",
-          "verificationOwners": [
-            {
-              "kind": "runtime-test",
-              "ownerPath": "packages/battle-runtime/src/failed-save-reaction-reroll.test.ts"
-            },
-            {
-              "kind": "runtime-test",
-              "ownerPath": "packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts"
-            }
-          ]
-        }
-      ],
-      "sourceRecordPath": "packages/surface/content/bard_countercharm.json",
-      "unitId": "bard_countercharm"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "collectionId": "srd-5.2.1",
-        "status": "installed"
-      },
-      "claim": {
         "battleReadinessClosure": {
           "kind": "character-fact-and-runtime-detached-split",
           "owner": "character-creation.chosen-prepared-spell-access",
@@ -28770,6 +29387,78 @@
       },
       "claim": {
         "profileIds": [
+          "unit-feature.spell-slot-healing-caster-recovery"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE9-UNIT-FEATURE-PROFILES-001"
+        ],
+        "supportedMechanics": [
+          "Life Domain grants Blessed Healer at Cleric level 6.",
+          "A slotted healing spell restores 2 plus the slot level to the caster once when another creature actually regains Hit Points from the spell.",
+          "Prayer of Healing checks the spell recovery after Short Rest benefits."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/blessed-healer-sdk-handoff.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "GH572-CLERIC-BLESSED-HEALER"
+        },
+        {
+          "ownerPath": "packages/character-battle-runtime/src/blessed-healer-sdk-handoff.test.ts",
+          "tag": "selected-identity-replay",
+          "taskId": "GH572-CLERIC-BLESSED-HEALER"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "unit-feature.spell-slot-healing-caster-recovery",
+          "profileKind": "passive",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/unit-feature-support.ts",
+            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-hit-point-restoration.ts",
+            "packages/character-sheet-runtime/src/healing-rest-benefit.ts"
+          ],
+          "sourceBoundary": "Battle direct restoration and Character Sheet Prayer of Healing settlement consume the actual other-creature Hit Point gain from the spell and the spent Spell Slot level. Each eligible cast offers the caster one recovery through the existing Hit Point transition.",
+          "taskRefs": [
+            "GH572-CLERIC-BLESSED-HEALER-QNT",
+            "GH572-CLERIC-BLESSED-HEALER-RUNTIME"
+          ],
+          "title": "Unit feature restores caster Hit Points after restoring another creature with a Spell Slot",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-healing-caster-recovery-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/blessed-healer.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/healing-rest-benefit.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/cleric_blessed_healer.json",
+      "unitId": "cleric_blessed_healer"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
           "character-creation.class-feature-option-projection"
         ],
         "supportedMechanics": [
@@ -29167,6 +29856,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-sheet-runtime/src/druid-features.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -29271,6 +29964,176 @@
       ],
       "sourceRecordPath": "packages/surface/content/druid_lands_aid.json",
       "unitId": "druid_lands_aid"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
+          "character-sheet.druid-circle-land-spell-access",
+          "character-sheet.short-rest-spell-slot-recovery",
+          "character-sheet.class-feature-use-count-resource",
+          "battle.spell-access-source-scoped-casting"
+        ],
+        "supportedMechanics": [
+          "Circle of the Land grants Natural Recovery at Druid level 6.",
+          "All level 1+ spells prepared through the retained Circle Spells land share one no-slot cast that resets on a Long Rest.",
+          "Short Rest recovery refunds expended ordinary Spell Slots up to half Druid level rounded up; slot levels 6 and higher are excluded. This independent use resets on a Long Rest.",
+          "Battle settlement retains the spent cast on the Character Sheet without expending a Spell Slot."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "GH573-DRUID-NATURAL-RECOVERY"
+        },
+        {
+          "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts",
+          "tag": "selected-identity-replay",
+          "taskId": "GH573-DRUID-NATURAL-RECOVERY"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "character-sheet.druid-circle-land-spell-access",
+          "profileKind": "character-sheet",
+          "qntOwners": [],
+          "runtimeOwners": [
+            "packages/character-sheet-runtime/src/druid-features-core.ts"
+          ],
+          "sourceBoundary": "Character Sheet consumes the retained Circle of the Land feature ref from CharacterBuild, the installed Surface Long Rest land-choice spell table, current selected land sheet state, and the Druid spellcasting source and class level. It requires explicit selected-land state, changes that state only through Long Rest choice input, derives prepared Spell Access without storing the resulting spell list, and leaves individual Spell Definition invocation support to spell profiles.",
+          "taskRefs": [
+            "L12G-FOLLOWUP-DRUID-CIRCLE-LAND-SPELL-ACCESS"
+          ],
+          "title": "Character Sheet derives Circle of the Land prepared Spell Access from selected land state",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/druid-features.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "character-sheet.short-rest-spell-slot-recovery",
+          "profileKind": "character-sheet",
+          "qntOwners": [],
+          "runtimeOwners": [
+            "packages/character-sheet-runtime/src/healing-rest-benefit.ts",
+            "packages/character-sheet-runtime/src/rests.ts"
+          ],
+          "sourceBoundary": "Earned Surface class-feature recovery facts, owning Character Build class level, and ordinary Spell Slot expenditure state. Pact Magic Spell Slots remain separate.",
+          "taskRefs": [
+            "SRDINV24"
+          ],
+          "title": "Character Sheet applies feature-owned Short Rest ordinary Spell Slot recovery and resets each use on Long Rest",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/rests.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "character-sheet.class-feature-use-count-resource",
+          "profileKind": "character-sheet",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt",
+            "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/character-sheet-runtime/src/resources.ts",
+            "packages/app/src/components/character-creation/characterCreationRuntime.ts",
+            "packages/mcp/src/session-store.ts",
+            "packages/mcp/src/character-tools.ts",
+            "packages/character-battle-runtime/src/index.ts"
+          ],
+          "sourceBoundary": "CharacterBuild class-feature resources plus installed Surface reset cadence, option metadata, save DC source facts, and known-form roster facts; Character Sheet stores expended use-count state, derives capacity and Short Rest or Long Rest recovery from the feature and class progression, and exposes per-feature projections such as Druid Wild Shape known forms and Monk's Focus save DC without storing duplicate derived state. Wild Shape builds must provide explicit selected known-form identities, and App, MCP, and Character Sheet battle handoff boundaries must pass through or preserve that selected known-form state rather than defaulting from recommendations.",
+          "taskRefs": [
+            "L12G-FOLLOWUP-DRUID-WILD-SHAPE-CHARACTER-FACTS",
+            "L12G-FOLLOWUP-MONK-MONKS-FOCUS-CHARACTER-FACTS"
+          ],
+          "title": "Character Sheet tracks rest-reset class-feature use-count resources",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/resources.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/app/src/components/character-creation/characterCreationRuntime.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/session-store.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "battle.spell-access-source-scoped-casting",
+          "profileKind": "spell-invocation",
+          "qntOwners": [
+            "packages/battle-runtime/battle-runtime-spell-access-casting.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/character-battle-resources.ts",
+            "packages/battle-runtime/src/character-execution-admission.ts",
+            "packages/battle-runtime/src/battle-reducer/spells-profiles.ts",
+            "packages/battle-runtime/src/battle-reducer/spells-resolve-resources.ts",
+            "packages/character-battle-runtime/src/battle-character-build-projection.ts",
+            "packages/character-battle-runtime/src/index.ts",
+            "packages/character-battle-runtime/src/battle-creature-init.ts"
+          ],
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
+          "taskRefs": [
+            "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
+          ],
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/battle-runtime/battle-runtime-spell-access-casting-tests.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-spellcasting-actions-and-slots.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/druid_natural_recovery.json",
+      "unitId": "druid_natural_recovery"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -29588,6 +30451,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         },
@@ -29912,6 +30779,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         },
@@ -30930,6 +31801,10 @@
               "ownerPath": "packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts"
             },
             {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-hit-order-reaction-windows.test.ts"
+            },
+            {
               "kind": "focused-mbt",
               "ownerPath": "packages/battle-runtime/src/stunning-strike-selected-identity.mbt.test.ts"
             }
@@ -31111,6 +31986,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/index.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         },
@@ -31147,6 +32026,61 @@
       ],
       "sourceRecordPath": "packages/surface/content/monk_wholeness_of_body.json",
       "unitId": "monk_wholeness_of_body"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "battleReadinessClosure": {
+          "kind": "selection-grant-container",
+          "owner": "character-creation-runtime class-feature feat choice plus selected feat Unit profiles",
+          "reason": "This class feature grants a feat choice. The selected feat Unit owns its effects."
+        },
+        "profileIds": [
+          "character-creation.class-feature-feat-choice"
+        ],
+        "supportedMechanics": [
+          "Earned Ranger level 12 requires a qualifying feat choice from the authored Ability Score Improvement grant.",
+          "The public typed advancement route records the selected repeatable Ability Score Improvement feat and applies the chosen score increase."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "RANGER-12-ABILITY-SCORE-IMPROVEMENT"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "character-creation.class-feature-feat-choice",
+          "profileKind": "character-creation",
+          "qntOwners": [],
+          "runtimeOwners": [
+            "packages/character-creation-runtime/src/index.ts"
+          ],
+          "sourceBoundary": "Surface class-feature grant_feat records plus Character Draft Unit-backed selections; selected feat execution remains owned by the selected feat Unit profile.",
+          "taskRefs": [
+            "AT-L1-03S"
+          ],
+          "title": "Character Creation finalizes class-feature feat choices as selected build feature refs",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-creation-runtime/src/index.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/ranger_ability_score_improvement_l12.json",
+      "unitId": "ranger_ability_score_improvement_l12"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -34740,15 +35674,19 @@
             "packages/character-sheet-runtime/src/healing-rest-benefit.ts",
             "packages/character-sheet-runtime/src/rests.ts"
           ],
-          "sourceBoundary": "CharacterBuild Wizard progression plus installed Arcane Recovery class-feature Unit; ordinary Spell Slot expenditure state remains separate from Pact Slot recovery",
+          "sourceBoundary": "Earned Surface class-feature recovery facts, owning Character Build class level, and ordinary Spell Slot expenditure state. Pact Magic Spell Slots remain separate.",
           "taskRefs": [
             "SRDINV24"
           ],
-          "title": "Character Sheet applies Short Rest ordinary Spell Slot recovery from Wizard Arcane Recovery and resets that use on Long Rest",
+          "title": "Character Sheet applies feature-owned Short Rest ordinary Spell Slot recovery and resets each use on Long Rest",
           "verificationOwners": [
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-sheet-runtime/src/rests.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -35197,7 +36135,7 @@
           "id": "unit-feature.passive-ranged-attack-roll-bonus",
           "profileKind": "passive",
           "qntOwners": [
-            "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+            "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core.qnt"
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/unit-feature-support.ts",
@@ -35643,11 +36581,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -35660,6 +36598,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -35713,11 +36655,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -35730,6 +36672,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -35783,11 +36729,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -35800,6 +36746,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -35842,7 +36792,7 @@
           "id": "unit-feature.weapon-damage-dice-roll-choice",
           "profileKind": "persistent-effect",
           "qntOwners": [
-            "packages/shared-algebras/proofs/rule-core/unit-feature-attack-rider-core.qnt"
+            "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/unit-feature-support.ts",
@@ -35857,6 +36807,14 @@
             {
               "kind": "qnt-proof",
               "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-procedure-profiles-inductive.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-savage-attacker-and-mycelium-step.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-opportunity-attack-interrupt-boundaries.test.ts"
             },
             {
               "kind": "focused-mbt",
@@ -37190,6 +38148,117 @@
       },
       "claim": {
         "profileIds": [
+          "unit-feature.marked-secondary-damage"
+        ],
+        "supportedMechanics": [
+          "Earned Hunter Ranger level 11 grants the option to apply Hunter's Mark extra damage to a different visible creature within 30 feet of the damaged marked creature, once per turn."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "unit-feature.marked-secondary-damage",
+          "profileKind": "battle-procedure",
+          "qntOwners": [
+            "packages/battle-runtime/battle-runtime-marked-secondary-damage.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/marked-secondary-damage.ts"
+          ],
+          "sourceBoundary": "A typed class feature links to its named mark spell. Positive damage to a creature with that owned mark can offer the spell's extra damage against one different visible creature within the authored distance of the first target, once per turn.",
+          "taskRefs": [
+            "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE"
+          ],
+          "title": "Apply optional secondary damage from an owned mark",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"
+            },
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/battle-runtime/src/dragonborn-breath-weapon-runtime.mbt.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/ranger_superior_hunters_prey.json",
+      "unitId": "ranger_superior_hunters_prey"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
+          "unit-feature.spell-concentration-damage-protection"
+        ],
+        "supportedMechanics": [
+          "Earned Ranger 13 protects Concentration on Hunter's Mark from damage, including damage received after restoring the Battle continuation."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "RANGER-13-RELENTLESS-HUNTER"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "class_feature",
+      "profiles": [
+        {
+          "id": "unit-feature.spell-concentration-damage-protection",
+          "profileKind": "battle-procedure",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/character-execution-admission.ts",
+            "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+          ],
+          "sourceBoundary": "An acquired class feature references a named spell. Its admitted cast procedures skip the damage-triggered Concentration save while maintaining that spell effect.",
+          "taskRefs": [
+            "BATTLE.FEATURE.SPELL_CONCENTRATION_DAMAGE_PROTECTION"
+          ],
+          "title": "Protect Concentration on an owned spell from damage",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"
+            },
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-concentration-source-lifecycle-examples.qnt"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/ranger_relentless_hunter.json",
+      "unitId": "ranger_relentless_hunter"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
           "unit-feature.passive-speed-kind-grants"
         ],
         "rawRequirementIds": [
@@ -37812,6 +38881,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-runtime-weapon-mastery.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-horde-breaker-weapon-mastery.test.ts"
             }
           ]
         }
@@ -37895,20 +38968,72 @@
         "status": "installed"
       },
       "claim": {
-        "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future target-bound next-attack Advantage mastery owner",
-          "reason": "A future owner must gate Vex on an unlocked mastery for a weapon hit that deals damage, grant Advantage only on the wielder's next attack roll against that same creature, consume it on that attack, and expire it at the end of the wielder's next turn without authored-identity dispatch."
-        },
-        "futureProfileOwner": "future target-bound next-attack Advantage mastery owner",
-        "reason": "Vex is authored and installed, but Battle admission rejects its target-bound next-attack Advantage mechanics because no promoted runtime profile owns their creation, consumption, and expiration.",
-        "tag": "unsupported-profile"
+        "profileIds": [
+          "unit-feature.weapon-mastery-vex"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE9-UNIT-FEATURE-PROFILES-001"
+        ],
+        "tag": "supported-profile"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [],
+      "evidence": [
+        {
+          "ownerPath": "packages/battle-runtime/src/weapon-mastery-vex-selected-identity.mbt.test.ts",
+          "tag": "selected-identity-replay",
+          "taskId": "weapon-mastery-vex"
+        },
+        {
+          "ownerPath": "packages/battle-runtime/src/procedure-admission/weapon-mastery.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "GH529-WEAPON-MASTERY-VEX"
+        }
+      ],
       "executableMechanics": true,
       "kind": "mastery",
-      "profiles": [],
+      "profiles": [
+        {
+          "id": "unit-feature.weapon-mastery-vex",
+          "profileKind": "persistent-effect",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/weapon-mastery-vex-core.qnt",
+            "packages/battle-runtime/battle-runtime-end-of-turn-rider-expiration.qnt",
+            "packages/battle-runtime/battle-runtime-turn-order.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/weapon-mastery-uses.ts",
+            "packages/battle-runtime/src/battle-reducer/attack-roll.ts",
+            "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts"
+          ],
+          "sourceBoundary": "Battle admits the selected Vex weapon mastery; positive settled weapon damage to the hit creature creates a source-owned mark. The accepted matching creature attack roll spends it, and the shared turn lifecycle expires unspent marks at the end of the source’s next turn.",
+          "taskRefs": [
+            "GH529-WEAPON-MASTERY-VEX"
+          ],
+          "title": "Weapon Mastery Vex grants Advantage on the wielder’s next attack roll against the damaged creature before the end of the wielder’s next turn",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/battle-runtime/battle-runtime-weapon-mastery-vex-tests.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-attack-roll-mode-collector.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-hunters-prey.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-cunning-strike.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-runtime-opportunity-and-light-attacks.test.ts"
+            }
+          ]
+        }
+      ],
       "sourceRecordPath": "packages/surface/content/mastery_vex.json",
       "unitId": "mastery_vex"
     },
@@ -38200,11 +39325,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -38217,6 +39342,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -39103,11 +40232,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -39120,6 +40249,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -39988,11 +41121,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -40005,6 +41138,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -40077,11 +41214,11 @@
             "packages/character-battle-runtime/src/index.ts",
             "packages/character-battle-runtime/src/battle-creature-init.ts"
           ],
-          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile.",
+          "sourceBoundary": "Character Build and Character Sheet handoff facts provide typed Spell Access sources: a Magic Initiate feat with its selected spells, or a species trait with the cantrips and always-prepared spells the Character Sheet derives from its selected lineage; each carries its chosen spellcasting ability and source-and-spell free-cast resource identity. Battle consumes those facts by shape, admits only the spells and free casts the source grants, admits cantrip no-slot casting and, for a prepared spell, a free cast while one remains or an ordinary Spell Slot of the spell's level or higher, spends one casting action with the selected payment as one transition, preserves class-versus-feat-versus-species source identity and slot/free-cast independence, and settles free-cast expenditure through the existing Character Sheet projection. Target selection, geometry, spell effects, saves, damage, and authored Unit identity remain outside this access-and-payment profile. Circle Spells derive from selected land and Druid level. Eligible prepared spells share the earned Natural Recovery feature pool.",
           "taskRefs": [
             "ISSUE-278-MAGIC-INITIATE-SPELL-ACCESS"
           ],
-          "title": "Battle source-scoped Spell Access casting admits cantrip, ordinary-slot, and free-cast options for feat and species trait sources with atomic action payment",
+          "title": "Battle source-scoped Spell Access offers cantrip, ordinary-slot, and free-cast options with atomic action payment",
           "verificationOwners": [
             {
               "kind": "qnt-proof",
@@ -40094,6 +41231,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/species-lineage-battle.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"
             }
           ]
         }
@@ -44644,10 +45785,10 @@
             "battleReadinessClosure": {
               "kind": "outside-battle-runtime",
               "owner": "broader ongoing Spell Effect occurrence model",
-              "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, and tracked Spiritual Weapon active-effect occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile."
+              "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile."
             },
             "followUpTaskId": "L12G-FOLLOWUP-BROADER-ONGOING-SPELL-EFFECT-DISPEL",
-            "mechanic": "ongoing spell effects not yet represented as tracked ongoing spell occurrences beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, and tracked Spiritual Weapon active-effect occurrences, including other creature-attached active effects, area effects, other object effects, and additional spell-specific dispel exceptions or immunities such as force barriers"
+            "mechanic": "ongoing spell effects not yet represented as tracked ongoing spell occurrences beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences, including other creature-attached active effects, area effects, other object effects, and additional spell-specific dispel exceptions or immunities such as force barriers"
           },
           {
             "battleReadinessClosure": {
@@ -44661,7 +45802,7 @@
         "followUpTasks": [
           {
             "id": "L12G-FOLLOWUP-BROADER-ONGOING-SPELL-EFFECT-DISPEL",
-            "mechanic": "Promote Dispel Magic beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and the Antimagic Field aura no-effect exception by representing broader ongoing Spell Effect occurrences for additional creature-attached active effects, area effects, object effects, and additional spell-specific dispel exceptions or immunities with stable occurrence identity, source spell level, target association, and cleanup semantics.",
+            "mechanic": "Promote Dispel Magic beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, concentrated Haste occurrences, and the Antimagic Field aura no-effect exception by representing broader ongoing Spell Effect occurrences for additional creature-attached active effects, area effects, object effects, and additional spell-specific dispel exceptions or immunities with stable occurrence identity, source spell level, target association, and cleanup semantics.",
             "owner": "battle-runtime Spell Effect occurrence model plus promoted Quint/runtime parity",
             "requiredOutput": "Supported-profile or profile-subset-supported Dispel Magic claim update, deterministic admission/projection evidence, focused runtime tests, and promoted Quint/runtime parity for ending broader generic ongoing Spell Effect occurrences while preserving explicit closures for additional spell-specific exceptions and table-owned target identity/range derivation.",
             "title": "Broader Ongoing Spell Effect Dispel Runtime"
@@ -44685,6 +45826,7 @@
           "same-object multi-owner tracked spellObjectContactDamage occurrences are removed by object target, while magical-effect targeting removes only the selected tracked occurrence by stable occurrence identity",
           "magical-effect targeting ends a tracked Spiritual Weapon active-effect occurrence by stable sourceEffectId identity when its source spell level is at or below the Dispel Magic slot level",
           "higher-level tracked Spiritual Weapon active-effect occurrences require the same spellcasting ability check gate or a higher-level slot",
+          "creature or exact magical-effect targeting ends an eligible concentrated Haste occurrence, applying the same automatic and checked source-level rules and promoting Haste's lethargy through the canonical Concentration teardown",
           "ending the final tracked Concentration active-effect occurrence clears the source caster's Concentration through the shared spell-effect cleanup owner",
           "object-attached Continual Flame cleanup is handled through generic tracked spell-light emitter facts, not a Continual Flame-specific remover registry",
           "magical-effect targeting leaves an active Antimagic Field aura active through a typed no-effect exception matched by stable area identity and source combatant identity"
@@ -44866,6 +46008,29 @@
       ],
       "sourceRecordPath": "packages/surface/content/dissonant_whispers.json",
       "unitId": "dissonant_whispers"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "battleReadinessClosure": {
+          "kind": "outside-runtime-presentation-exploration",
+          "owner": "runtime-detached divination question/answer and repeated-cast chance owner",
+          "reason": "A future owner must model the spell's table-facing question, answer, time horizon, consumed component, Ritual option, and repeated-cast no-answer chance if the product ever executes divination procedures. It must not add battle state for GM knowledge, future events, or repeated casting outside a rest/session owner."
+        },
+        "reason": "Divination is authored and installed as an SRD Surface Spell Definition. The caster asks one question about a specific goal, event, or activity within seven days, and the GM replies truthfully without accounting for changed circumstances. Each casting after the first before a Long Rest adds a cumulative 25 percent chance of getting no answer.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": true,
+      "kind": "spell",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/divination.json",
+      "unitId": "divination"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -48649,6 +49814,29 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/locate_animals_or_plants.json",
       "unitId": "locate_animals_or_plants"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "battleReadinessClosure": {
+          "kind": "outside-runtime-presentation-exploration",
+          "owner": "runtime-detached creature-location sensing and table knowledge owner",
+          "reason": "A future owner must consume familiarity, naming/description, nearest-kind selection, form-change exclusion, distance, direction, movement direction, and lead-blocking facts. Creature location, movement, forms, and hidden knowledge are table/exploration state and must not be stored in battle spell reducers."
+        },
+        "reason": "Locate Creature is authored and installed as an SRD Surface Spell Definition. It senses the direction to a familiar named or described creature or the nearest creature of a kind the caster has seen within 30 feet at least once, and the direction of the creature’s movement when it is moving. The subject must be within 1,000 feet, with no lead on the direct path, and a named or described creature in a different form is excluded.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": true,
+      "kind": "spell",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/locate_creature.json",
+      "unitId": "locate_creature"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -53108,6 +54296,29 @@
         "status": "installed"
       },
       "claim": {
+        "battleReadinessClosure": {
+          "kind": "outside-runtime-presentation-exploration",
+          "owner": "runtime-detached stone object and terrain-shaping owner",
+          "reason": "A future owner must consume stone material identity, object/section size, shape intent, passage/door/hinge/latch outcomes, and mechanical-detail limits. Object geometry and terrain changes belong to table/object owners rather than generic spell reducers."
+        },
+        "reason": "Stone Shape is authored and installed as an SRD Surface Spell Definition. The caster touches a Medium-or-smaller stone object or a stone section at most 5 feet in each dimension and shapes the stone as they choose. A created object can have up to two hinges and a latch. Finer mechanical detail is impossible.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": true,
+      "kind": "spell",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/stone_shape.json",
+      "unitId": "stone_shape"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
         "deferredMechanics": [
           {
             "battleReadinessClosure": {
@@ -56375,6 +57586,60 @@
         "status": "installed"
       },
       "claim": {
+        "reason": "Character Sheet uses this authored armor data for Armor Class. The armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_ring_mail.json",
+      "unitId": "armor_ring_mail"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Character Sheet uses this authored armor data for Armor Class and Battle projects its Strength requirement for movement. The armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_splint_armor.json",
+      "unitId": "armor_splint_armor"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Character Sheet uses this authored armor data for Armor Class and Battle projects its Strength requirement for movement. The armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_plate.json",
+      "unitId": "armor_plate"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
         "reason": "Equipment AC data is authored and consumed by Character Sheet Armor Class projection, but the armor record is not represented as an executable Unit profile row.",
         "tag": "unsupported-profile"
       },
@@ -56385,6 +57650,78 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/armor_chain_shirt.json",
       "unitId": "armor_chain_shirt"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Character Sheet uses this authored armor data for Armor Class. The armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_hide_armor.json",
+      "unitId": "armor_hide_armor"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Character Sheet uses this authored armor data for Armor Class. The armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_scale_mail.json",
+      "unitId": "armor_scale_mail"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Equipment AC data is authored and consumed by Character Sheet Armor Class projection, but the armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_padded_armor.json",
+      "unitId": "armor_padded_armor"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Equipment AC data is authored and consumed by Character Sheet Armor Class projection, but the armor record is not represented as an executable Unit profile row.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "armor",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/armor_half_plate_armor.json",
+      "unitId": "armor_half_plate_armor"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -56501,6 +57838,24 @@
         "status": "installed"
       },
       "claim": {
+        "reason": "Weapon data is runtime input to ordinary attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_light_crossbow.json",
+      "unitId": "weapon_light_crossbow"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
         "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
         "tag": "unsupported-profile"
       },
@@ -56511,6 +57866,24 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_longsword.json",
       "unitId": "weapon_longsword"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to ordinary attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_sickle.json",
+      "unitId": "weapon_sickle"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -56673,6 +58046,78 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_sling.json",
       "unitId": "weapon_sling"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to ordinary attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_handaxe.json",
+      "unitId": "weapon_handaxe"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to ordinary attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_rapier.json",
+      "unitId": "weapon_rapier"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_javelin.json",
+      "unitId": "weapon_javelin"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_dart.json",
+      "unitId": "weapon_dart"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -56869,6 +58314,152 @@
       ],
       "sourceRecordPath": "packages/surface/content/barbarian_instinctive_pounce.json",
       "unitId": "barbarian_instinctive_pounce"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_greatclub.json",
+      "unitId": "weapon_greatclub"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_trident.json",
+      "unitId": "weapon_trident"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_war_pick.json",
+      "unitId": "weapon_war_pick"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_battleaxe.json",
+      "unitId": "weapon_battleaxe"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "reason": "Weapon data is runtime input to attacks, not a standalone Unit execution profile in this matrix.",
+        "tag": "unsupported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": false,
+      "kind": "weapon",
+      "profiles": [],
+      "sourceRecordPath": "packages/surface/content/weapon_warhammer.json",
+      "unitId": "weapon_warhammer"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
+          "magic-item.owned-consumable-healing"
+        ],
+        "supportedMechanics": [
+          "Trusted owned inventory and an active held copy admit one Bonus Action to drink or administer the common potion, immediate 2d4 + 2 healing for the recipient, and removal of the consumed copy when settling the Character Sheet."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [
+        {
+          "ownerPath": "packages/character-battle-runtime/src/healing-potion-sdk-handoff.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "GH599-OWNED-HEALING-POTION"
+        }
+      ],
+      "executableMechanics": true,
+      "kind": "magic_item",
+      "profiles": [
+        {
+          "id": "magic-item.owned-consumable-healing",
+          "profileKind": "resource",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core.qnt",
+            "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/held-healing-potion.ts"
+          ],
+          "sourceBoundary": "The Common Potion of Healing is a nonattuned owned consumable. A Battle-selected intact vial funds one Bonus Action healing instance for the actor or another creature within 5 feet. The table supplies swallowing and other-recipient distance. A validated authored healing roll consumes only the selected vial and updates the recipient through the canonical Hit Point recovery transition. Character Sheet settlement removes that Battle-consumed copy.",
+          "taskRefs": [
+            "GH599-OWNED-HEALING-POTION"
+          ],
+          "title": "Owned held healing potion is drunk or administered with a Bonus Action",
+          "verificationOwners": [
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/healing-potion-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/owned-healing-potion-core-examples.qnt"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/magic_item_potions_of_healing.json",
+      "unitId": "potion_of_healing"
     },
     {
       "catalogAdmission": {
@@ -57072,132 +58663,6 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/armor_breastplate.json",
       "unitId": "armor_breastplate"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_half_plate_armor.json",
-      "unitId": "armor_half_plate_armor"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_hide_armor.json",
-      "unitId": "armor_hide_armor"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_padded_armor.json",
-      "unitId": "armor_padded_armor"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_plate.json",
-      "unitId": "armor_plate"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_ring_mail.json",
-      "unitId": "armor_ring_mail"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_scale_mail.json",
-      "unitId": "armor_scale_mail"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "armor",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/armor_splint_armor.json",
-      "unitId": "armor_splint_armor"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -58842,24 +60307,6 @@
       "executableMechanics": true,
       "kind": "magic_item",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/magic_item_potions_of_healing.json",
-      "unitId": "potion_of_healing"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "intentional-backlog",
-          "planningLane": "future magic item profile intake",
-          "reason": "SRD magic item mechanics are authored, but this QMBT lane is focused on Unit feature and spell admission."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": true,
-      "kind": "magic_item",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/magic_item_quarterstaff_of_the_acrobat.json",
       "unitId": "magic_item_quarterstaff_of_the_acrobat"
     },
@@ -60038,24 +61485,6 @@
       "executableMechanics": false,
       "kind": "weapon",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_battleaxe.json",
-      "unitId": "weapon_battleaxe"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_blowgun.json",
       "unitId": "weapon_blowgun"
     },
@@ -60074,44 +61503,8 @@
       "executableMechanics": false,
       "kind": "weapon",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_dart.json",
-      "unitId": "weapon_dart"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_glaive.json",
       "unitId": "weapon_glaive"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_greatclub.json",
-      "unitId": "weapon_greatclub"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -60182,24 +61575,6 @@
       "executableMechanics": false,
       "kind": "weapon",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_handaxe.json",
-      "unitId": "weapon_handaxe"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_heavy_crossbow.json",
       "unitId": "weapon_heavy_crossbow"
     },
@@ -60218,44 +61593,8 @@
       "executableMechanics": false,
       "kind": "weapon",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_javelin.json",
-      "unitId": "weapon_javelin"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_lance.json",
       "unitId": "weapon_lance"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_light_crossbow.json",
-      "unitId": "weapon_light_crossbow"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -60380,98 +61719,8 @@
       "executableMechanics": false,
       "kind": "weapon",
       "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_rapier.json",
-      "unitId": "weapon_rapier"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
       "sourceRecordPath": "packages/surface/content/weapon_scimitar.json",
       "unitId": "weapon_scimitar"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_sickle.json",
-      "unitId": "weapon_sickle"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_trident.json",
-      "unitId": "weapon_trident"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_war_pick.json",
-      "unitId": "weapon_war_pick"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "non-runtime-authored-data",
-          "planningLane": "no promoted runtime lane",
-          "reason": "Authored SRD data has no mechanics payload, so catalog absence is not promoted runtime execution pressure."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": false,
-      "kind": "weapon",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/weapon_warhammer.json",
-      "unitId": "weapon_warhammer"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,

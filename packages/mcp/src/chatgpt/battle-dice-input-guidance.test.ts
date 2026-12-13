@@ -39,7 +39,7 @@ function validatorFor(hole: BattleHole) {
 describe("current Battle dice input", () => {
   for (const critical of [false, true]) {
     it(`bounds the actual ${critical ? "critical" : "ordinary"} damage request`, () => {
-      const hole = attackDamageHole(fighterId, attack, critical, hit);
+      const hole = attackDamageHole(attack, critical, hit);
       const validate = validatorFor(hole);
       const dice = critical ? [6, 1] : [6];
       const fill = (results: readonly number[]) => ({
@@ -75,7 +75,14 @@ describe("current Battle dice input", () => {
 
   for (const mode of ["normal", "advantage", "disadvantage"] as const) {
     it(`requires the current ${mode} d20 form`, () => {
-      const hole = attackRollHole(undefined, attack, mode);
+      const hole = attackRollHole(undefined, attack, mode, [
+        {
+          procedureRef: battleProcedureExecutionRefForTest(
+            "first-attack-feature",
+          ),
+          rollMode: "normal",
+        },
+      ]);
       const validate = validatorFor(hole);
       const single = { tag: "single", naturalD20: 4 };
       const multiple = { tag: "multiple", first: 4, second: 2, rollMode: mode };
@@ -124,16 +131,13 @@ describe("current Battle dice input", () => {
         rollMode: "advantage",
       },
     } as const;
-    const hole = attackDamageHole(goblinId, action, true, criticalAdvantage);
+    const hole = attackDamageHole(action, true, criticalAdvantage);
     expect(hole.damageDice).toEqual({
-      kind: "fixed",
       groups: [
         { dice: 2, dieSize: 6 },
         { dice: 2, dieSize: 4 },
       ],
     });
-    if (hole.damageDice.kind !== "fixed")
-      throw new Error("Expected fixed groups");
     expect(
       Result.isSuccess(
         Schema.decodeUnknownResult(RollDiceArgsSchema)({
@@ -163,7 +167,7 @@ describe("current Battle dice input", () => {
     ).toBeNull();
   });
 
-  it("does not impose fixed counts on optional damage-rider choices", () => {
+  it("asks a fixed count for a taken optional damage rider's dice", () => {
     const rider = {
       attackerId: fighterId,
       procedureRef: battleProcedureExecutionRefForTest(
@@ -172,34 +176,27 @@ describe("current Battle dice input", () => {
       optional: true,
       damage: { dice: 1, dieSize: 6, damageType: "fire" },
     } as const;
-    const candidateRef = battleProcedureExecutionRefForTest(
-      "synthetic-candidate-rolls",
-    );
-    const hole = attackDamageHole(
-      fighterId,
-      attack,
-      true,
-      hit,
-      [rider],
-      [],
-      [],
-      0,
-      [candidateRef],
-    );
-    expect(hole.damageDice.kind).toBe("selectionDependent");
+    const hole = attackDamageHole(attack, true, hit, [rider]);
+    expect(hole.damageDice).toEqual({
+      groups: [
+        { dice: 2, dieSize: 6 },
+        { dice: 2, dieSize: 6 },
+      ],
+    });
     const validate = validatorFor(hole);
     expect(
       validate({
         kind: "rolledDice",
         holeId: hole.holeId,
-        selectedAttackDamageRiderProcedureRefs: [rider.procedureRef],
-        weaponDamageDiceRollChoice: {
-          procedureRef: candidateRef,
-          selection: "first",
-          candidates: [{ results: [6, 1] }, { results: [2, 2] }],
-        },
         value: [{ results: [6, 1] }, { results: [2, 3] }],
       }).valid,
     ).toBe(true);
+    expect(
+      validate({
+        kind: "rolledDice",
+        holeId: hole.holeId,
+        value: [{ results: [6, 1] }],
+      }).valid,
+    ).toBe(false);
   });
 });

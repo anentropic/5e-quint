@@ -739,7 +739,6 @@ type CombatantReferenceProperty<Value> = Value extends unknown
 
 const BATTLE_SUBJECT_REFERENCE_PROPERTIES = {
   actorId: true,
-  casterId: true,
   companionId: true,
   effectOwnerId: true,
   fallingCreatureId: true,
@@ -835,13 +834,6 @@ function oracleBattleInterruptChoiceIsValid(
         battleProcedureExecutionRefBelongsToCombatant(
           modifier.procedureRef,
           modifierResponderId,
-        ),
-      failedSaveReactionReroll: ({ responderId: rerollResponderId, reroll }) =>
-        rerollResponderId === responderId &&
-        liveCombatantIds.has(reroll.rollerId) &&
-        battleProcedureExecutionRefBelongsToCombatant(
-          reroll.procedureRef,
-          rerollResponderId,
         ),
     }),
   );

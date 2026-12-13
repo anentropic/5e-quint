@@ -1,3 +1,4 @@
+import { resolveHeldHealingPotion } from "./held-healing-potion.ts";
 import { resolveHeldItemChargeActivation } from "./held-item-charge-activation.ts";
 import type { BattleBlindsight } from "../battle-state-execution.ts";
 export { interruptedProcedureSubject } from "./subject-continuation-phase.ts";
@@ -25,7 +26,6 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DRAGONS_BREATH_GRANTED_ACTION
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE BATTLE.SPELL.FEATHER_FALL_MITIGATION_LIFECYCLE BATTLE.SPELL.REACTION_CASTING_TIME BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.AFTER_HIT_DAMAGE_RIDERS
-// KERNEL-COVERAGE: runtime-owner BATTLE.ROLLED_DICE.HEROIC_INSPIRATION_REROLL
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.CONCENTRATION_BREAK_TEARDOWN
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner CHARACTER.LIFECYCLE.LAYER_PROJECTION BATTLE.COMPOSITION.REDUCER_SPINE_CONTRACT BATTLE.COMPOSITION.REDUCER_ROUTE_CONNECTOR
@@ -38,7 +38,6 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 import { Match } from "effect";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
-import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 
 import {
   resolveFallDamageLandingSubject,
@@ -48,7 +47,6 @@ import { currentInterruptFrame, snapshotBattle } from "./battle-snapshot.ts";
 import { withEndedOngoingFeatureFlightFallCleanup } from "./ended-ongoing-feature-flight-fall-cleanup.ts";
 export {
   attackDamageContinuationConcentrationFrame,
-  attackHitBonusActionSpellReactionChoices,
   interruptCheckpointFrame,
   interruptChoices,
   interruptWindowProgress,
@@ -77,6 +75,7 @@ export {
   unofferedEligibleResponders,
 } from "./battle-snapshot.ts";
 import {
+  sameBattleSubject,
   type BattleSubject,
   type BattleSubjectAction,
   type BattleInterruptSubject,
@@ -130,8 +129,7 @@ import {
   resolveCreatureTypeProtectionPossessionAttemptCommand,
   resolveProtectionRelevantEffectSaveCommand,
 } from "./protection-charm-procedures.ts";
-import { resolveCastAttackHitBonusActionSpellCommand } from "./attack-hit-bonus-action-spell-procedures.ts";
-import { resolveRollRerollFills } from "./roll-reroll-fills.ts";
+import { resolveD20TestRerollFills } from "./d20-test-reroll-fills.ts";
 import { invalidResult } from "./result-helpers.ts";
 import { battleReducerRouteForInterrupt } from "./interrupt-route-projection.ts";
 import { battleReducerRouteForResolution } from "./reducer-route.ts";
@@ -252,6 +250,7 @@ type ResolveBattleSubjectInternalOptions = {
   readonly attackResolvers: BattleAttackRouteResolvers;
   readonly interruptRouteOptions: BattleInterruptRouteOptions;
   readonly readiedActionActorId?: CombatantId;
+  readonly settledAttackHitContinuation?: AdmittedReplayContinuationSubject;
 };
 
 type OwnEffectEndingCommandSubject =
@@ -360,6 +359,12 @@ export function resolveAdmittedReplayContinuationSubject(
       executionRegistry,
       attackResolvers,
       interruptRouteOptions: admitted.interruptRouteOptions,
+      ...optionalProperty(
+        "settledAttackHitContinuation",
+        admitted.interruptRouteOptions.attackHitOrderProgress === undefined
+          ? undefined
+          : admitted,
+      ),
     },
   );
 }
@@ -490,45 +495,33 @@ function resolveNormalizedBattleSubject(
     /* v8 ignore stop -- @preserve */
     return resolveBattleSubjectInternal(replayAdmission.input, options);
   }
-  return resolveBattleSubjectThroughRerollFills(input, options);
+  return resolveBattleSubjectThroughD20TestRerolls(input, options);
 }
 
-/**
- * Checks the after-roll decisions on the subject's rolls, in the order they
- * were made, and resolves it from the state after what they spend.
- */
-function resolveBattleSubjectThroughRerollFills(
+/** Fold the subject's after-roll decisions, then resolve it with the state they leave. */
+function resolveBattleSubjectThroughD20TestRerolls(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): BattleResolutionResult {
-  // A subject an interrupt checkpoint holds resolves in the interrupt's
-  // continuation, which replays its fills and checks their decisions there;
-  // a prefix of the fills resolved here would replay past them.
-  if (interruptSubjectRequiresCheckpoint(input, options))
+  if (subjectResumesActiveReplay(input, options)) {
     return resolveBattleSubjectAfterD20TestRerolls(input, options);
-  const rollRerolls = resolveRollRerollFills({
+  }
+  const d20TestRerolls = resolveD20TestRerollFills({
     resolutionInput: input,
     resolvePrefix: (prefixInput) =>
       resolveBattleSubjectAfterD20TestRerolls(prefixInput, options),
     interruptRouteOptions: options.interruptRouteOptions,
   });
-  if (rollRerolls.tag === "settled") {
-    return rollRerolls.result;
+  if (d20TestRerolls.tag === "settled") {
+    return d20TestRerolls.result;
   }
-  const afterRerolls = admittedInputAfterRerollSpends(input, rollRerolls.state);
-  if (afterRerolls.tag === "invalid") return afterRerolls;
-  return resolveBattleSubjectAfterD20TestRerolls(afterRerolls.input, options);
-}
-
-/** The input admitted again for the state after its rolls' reroll costs. */
-function admittedInputAfterRerollSpends(
-  input: AdmittedBattleResolutionInput,
-  state: BattleState,
-):
-  | { readonly tag: "admitted"; readonly input: AdmittedBattleResolutionInput }
-  | Extract<BattleResolutionResult, { readonly tag: "invalid" }> {
-  if (state === input.state) return { tag: "admitted", input };
-  const rerolledAdmission = admitBattleResolutionInput({ ...input, state });
+  if (d20TestRerolls.state === input.state) {
+    return resolveBattleSubjectAfterD20TestRerolls(input, options);
+  }
+  const rerolledAdmission = admitBattleResolutionInput({
+    ...input,
+    state: d20TestRerolls.state,
+  });
   /* v8 ignore start -- @preserve -- Spending a reroll's cost changes only the roller's Heroic Inspiration or resource uses and the subject's accepted rolls; procedure bindings come from the roller's execution, which the spend preserves. */
   if (rerolledAdmission.tag === "staleCharacterProcedure") {
     return invalidResult(
@@ -538,7 +531,10 @@ function admittedInputAfterRerollSpends(
     );
   }
   /* v8 ignore stop -- @preserve */
-  return { tag: "admitted", input: rerolledAdmission.input };
+  return resolveBattleSubjectAfterD20TestRerolls(
+    rerolledAdmission.input,
+    options,
+  );
 }
 
 const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
@@ -548,7 +544,6 @@ const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
   releaseReadiedAction: true,
   releaseReadiedAttack: true,
   castTriggeredReactionSpell: true,
-  castAttackHitBonusActionSpell: true,
   opportunityAttack: true,
   retaliationAttack: true,
 } as const satisfies Record<BattleInterruptSubject["command"], boolean>;
@@ -574,6 +569,21 @@ function interruptSubjectRequiresCheckpoint(
   );
 }
 
+/**
+ * A subject that answers a replay's holes: the replay restores the subject's
+ * own evidence and folds its after-roll decisions itself, so folding them here
+ * too would spend each decision's cost twice.
+ */
+function subjectResumesActiveReplay(
+  input: AdmittedBattleResolutionInput,
+  options: ResolveBattleSubjectInternalOptions,
+): boolean {
+  return (
+    interruptSubjectRequiresCheckpoint(input, options) &&
+    currentInterruptFrame(input.state)?.kind === "replayContinuation"
+  );
+}
+
 function resolvePendingInterruptSubject(input: {
   readonly input: AdmittedBattleResolutionInput;
   readonly options: ResolveBattleSubjectInternalOptions;
@@ -595,7 +605,8 @@ function resolvePendingInterruptSubject(input: {
       ),
     });
     if (activeContinuation.tag === "resolved") {
-      return activeFrame.kind === "primaryAttackFollowUp"
+      return activeFrame.kind === "primaryAttackFollowUp" ||
+        activeFrame.kind === "followUpAttack"
         ? completeResolvedActiveInterruptForSubject(
             activeContinuation.result,
             interruptLifecycleExecution(
@@ -710,12 +721,16 @@ function interruptConsumerRouteOptions(
       handledInterruptTrigger: occurrence.trigger,
       ...replayParentRouteOption,
       ...optionalProperty(
-        "pendingAttackDamageReductions",
-        options.pendingAttackDamageReductions,
+        "spellAttackSequenceProgress",
+        options.spellAttackSequenceProgress,
       ),
       ...optionalProperty(
-        "pendingAttackDamageAdditions",
-        options.pendingAttackDamageAdditions,
+        "attackHitOrderProgress",
+        options.attackHitOrderProgress,
+      ),
+      ...optionalProperty(
+        "pendingAttackDamageReductions",
+        options.pendingAttackDamageReductions,
       ),
       ...optionalProperty(
         "spatialMeleeSpellAttackProxyCommitCheckpoint",
@@ -892,7 +907,7 @@ function battleSubjectObligationAdmissionResult(
       "Pending Stat Block Multiattack dispatches must be resolved, Movement or Drop Prone may be taken between attacks, or the turn must end before other battle subjects.",
     );
   }
-  if (paidSpellCastCheckpointMatchesSubject(input, options)) {
+  if (committedBattleSubjectContinuationMatchesSubject(input, options)) {
     return null;
   }
   if (
@@ -916,7 +931,20 @@ function battleSubjectObligationAdmissionResult(
     : invalidResult(input.state, "staleSubject", actionEligibilityIssue);
 }
 
-function paidSpellCastCheckpointMatchesSubject(
+function settledAttackHitContinuationMatchesSubject(
+  input: AdmittedBattleResolutionInput,
+  options: ResolveBattleSubjectInternalOptions,
+): boolean {
+  return (
+    options.settledAttackHitContinuation !== undefined &&
+    sameBattleSubject(
+      input.subject,
+      options.settledAttackHitContinuation.input.subject,
+    )
+  );
+}
+
+function committedBattleSubjectContinuationMatchesSubject(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): boolean {
@@ -924,7 +952,9 @@ function paidSpellCastCheckpointMatchesSubject(
     spatialMeleeSpellAttackProxyCommitCheckpointMatchesSubject(
       input,
       options,
-    ) || siphoningSpellCastCommitCheckpointMatchesSubject(input, options)
+    ) ||
+    siphoningSpellCastCommitCheckpointMatchesSubject(input, options) ||
+    settledAttackHitContinuationMatchesSubject(input, options)
   );
 }
 
@@ -1022,6 +1052,15 @@ function routeImmediateBattleSubject(
 ) {
   const subject = input.subject;
   if (subject.tag === "runtimeCommand") {
+    if (subject.command === "consumeHeldHealingPotion") {
+      return {
+        kind: "immediate",
+        result: consumeOrCloseLegendaryActionWindow(
+          subject,
+          resolveHeldHealingPotion({ ...input, subject }),
+        ),
+      } as const;
+    }
     if (subject.command === "activateHeldItemCharge") {
       return {
         kind: "immediate",
@@ -1084,7 +1123,7 @@ function resolveBattleSubjectAfterD20TestRerolls(
   if (input.admissionKind !== "general") {
     return consumeOrCloseLegendaryActionWindow(
       input.subject,
-      resolveSpecializedAdmission(input, handledInterruptTrigger),
+      resolveSpecializedAdmission(input),
     );
   }
   const subjectRoute = routeImmediateBattleSubject(input);
@@ -1387,16 +1426,6 @@ function resolveBattleSubjectAfterD20TestRerolls(
           options.executionRegistry,
         );
       }
-      if (subject.command === "castAttackHitBonusActionSpell") {
-        return resolveCastAttackHitBonusActionSpellCommand(
-          {
-            ...input,
-            subject,
-            ...handledInterruptRouteOption,
-          },
-          options.executionRegistry,
-        );
-      }
       if (subject.command === "releaseGrapple") {
         return resolveReleaseGrappleCommand({ ...input, subject });
       }
@@ -1446,15 +1475,9 @@ function resolveSpecializedAdmission(
     AdmittedBattleResolutionInput,
     { readonly admissionKind: "general" }
   >,
-  handledInterruptTrigger: BattleInterruptTrigger | undefined,
 ): BattleResolutionResult {
   return Match.value(input).pipe(
-    Match.when({ admissionKind: "unitFeature" }, (unitFeatureInput) =>
-      resolveUnitFeature({
-        ...unitFeatureInput,
-        ...optionalProperty("handledInterruptTrigger", handledInterruptTrigger),
-      }),
-    ),
+    Match.when({ admissionKind: "unitFeature" }, resolveUnitFeature),
     Match.when(
       { admissionKind: "druidWildShape" },
       resolveDruidWildShapeUnitFeature,

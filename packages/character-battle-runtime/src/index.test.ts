@@ -111,6 +111,7 @@ import {
 } from "@dnd/battle-runtime";
 import { spawnedCompanionFormEligibilityForSpell } from "@dnd/surface/surface/find-familiar-forms";
 import {
+  attackDamageUsesDecided,
   battleResourcePoolExecutionRefForTest,
   simultaneousEffectOrderFillInListedOrder,
   syntheticFinesseWeaponUnitId,
@@ -172,7 +173,10 @@ import {
 } from "@dnd/character-sheet-runtime";
 import { currentArmorClass } from "@dnd/shared-algebras/armor-class-algebra";
 import { EMPTY_CONDITION_STATE } from "@dnd/shared-algebras/conditions-algebra";
-import { elapsedTimeTicks } from "@dnd/shared/elapsed-time";
+import {
+  elapsedTimeTicks,
+  parsePositiveElapsedTimeTicks,
+} from "@dnd/shared/elapsed-time";
 import {
   Hp,
   abilityModifier,
@@ -6824,7 +6828,14 @@ describe("Character Sheet battle handoff", () => {
       context: state.context,
       combatant: requireCombatant(assume.state, combatantId("druid")),
     });
-    expect(Result.isFailure(activeHandoff)).toBe(true);
+    expect(activeHandoff).toMatchObject({
+      _tag: "Failure",
+      failure: {
+        tag: "characterSheetBattleHandoffIssue",
+        handoffReason: "validation",
+        check: "activeDruidWildShape",
+      },
+    });
 
     const dismissableState = restoreBonusAction(assume.state);
     const dismissableSession = battleRuntimeSessionForTest({
@@ -7146,116 +7157,131 @@ describe("Character Sheet battle handoff", () => {
     );
   });
 
-  test("rejects stable battle handoff when the sheet has in-progress Stable recovery time", () => {
-    const sheet = rebuildCharacterSheetFixture({
-      characterId: characterSheetId("character:stable"),
-      build,
-      currentHp: Hp(0),
-      tempHp: Hp(0),
-      unitLibrary,
-      zeroHpLifecycle: {
-        tag: "stable",
-        recovery: {
-          kind: "regains1HpAfter1d4Hours",
-          elapsedBeforeRecoveryRoll: elapsedTimeTicks(1),
-        },
+  test.each([
+    {
+      label: "elapsed time before the recovery roll",
+      recovery: {
+        kind: "regains1HpAfter1d4Hours",
+        elapsedBeforeRecoveryRoll: elapsedTimeTicks(1),
       },
-    });
-    expect(Result.isSuccess(sheet)).toBe(true);
-    if (Result.isFailure(sheet)) return;
-
-    expect(
-      characterSheetBattleInitWithRoute({
-        combatantId: combatantId("stable-init-route"),
-        displayName: "Stable Fighter",
-        sheet: sheet.success,
-        initiative: initiativeScore(10),
-        ammunitionStocks: [],
-        unitLibrary,
-        statBlockCatalog,
-      }),
-    ).toMatchObject({
-      _tag: "Failure",
-      failure: {
-        routeEvents: [
-          {
-            kind: "rejectCharacterBattleHandoff",
-            holes: ["settlementConflict"],
-          },
-        ],
+    },
+    {
+      label: "remaining time after the recovery roll",
+      recovery: {
+        kind: "regains1HpAfter",
+        remaining: expectSuccess(parsePositiveElapsedTimeTicks(1)),
       },
-    });
-    expect(
-      startBattleFromTestRoster({
-        battleId: battleId("battle:stable-init-rejected"),
-        entries: [
-          {
-            kind: "characterSheet",
-            source: {
-              kind: "available",
-              input: {
-                combatantId: combatantId("stable-init-entry"),
-                displayName: "Stable Fighter",
-                sheet: sheet.success,
-                initiative: initiativeScore(10),
-                ammunitionStocks: [],
-                unitLibrary,
-                statBlockCatalog,
-              },
-            },
-          },
-          {
-            kind: "statBlock",
-            source: {
-              kind: "available",
-              input: {
-                combatantId: combatantId("stable-init-entry-skeleton"),
-                unitCatalog: unitLibrary,
-                statBlock: assertStatBlockForTest(
-                  statBlockCatalog,
-                  authoredStatBlockId("stat_block_skeleton"),
-                ),
-                initiative: initiativeScore(5),
-                ammunitionStocks: [battleAmmunitionStock("arrow", 20)],
-                conditions: [],
-              },
-            },
-          },
-        ],
-      }),
-    ).toMatchObject({
-      _tag: "Failure",
-      failure: {
-        message: expect.stringContaining("in-progress Stable recovery time"),
-      },
-    });
-
-    const handoff = settleHandoffBranchToCharacterSheet({
-      sheet: sheet.success,
-      unitLibrary,
-      combatant: handoffBranchCombatant({
-        origin: {
-          kind: "character",
-          characterId: characterId("character:stable"),
-        },
-        hp: Hp(0),
-        maxHp: sheetMaximumHp(sheet.success),
+    },
+  ] as const)(
+    "rejects stable battle handoff carrying $label",
+    ({ recovery }) => {
+      const sheet = rebuildCharacterSheetFixture({
+        characterId: characterSheetId("character:stable"),
+        build,
+        currentHp: Hp(0),
         tempHp: Hp(0),
-        positiveHpUnconscious: null,
+        unitLibrary,
         zeroHpLifecycle: {
-          policy: "usesDeathSavingThrows",
-          deathSaves: { tag: "stable" },
+          tag: "stable",
+          recovery,
         },
-      }),
-    });
+      });
+      expect(Result.isSuccess(sheet)).toBe(true);
+      if (Result.isFailure(sheet)) return;
 
-    expect(handoff).toMatchObject({
-      _tag: "Failure",
-      failure: {
-        message: expect.stringContaining("in-progress Stable recovery time"),
-      },
-    });
-  });
+      expect(
+        characterSheetBattleInitWithRoute({
+          combatantId: combatantId("stable-init-route"),
+          displayName: "Stable Fighter",
+          sheet: sheet.success,
+          initiative: initiativeScore(10),
+          ammunitionStocks: [],
+          unitLibrary,
+          statBlockCatalog,
+        }),
+      ).toMatchObject({
+        _tag: "Failure",
+        failure: {
+          routeEvents: [
+            {
+              kind: "rejectCharacterBattleHandoff",
+              holes: ["settlementConflict"],
+            },
+          ],
+        },
+      });
+      expect(
+        startBattleFromTestRoster({
+          battleId: battleId("battle:stable-init-rejected"),
+          entries: [
+            {
+              kind: "characterSheet",
+              source: {
+                kind: "available",
+                input: {
+                  combatantId: combatantId("stable-init-entry"),
+                  displayName: "Stable Fighter",
+                  sheet: sheet.success,
+                  initiative: initiativeScore(10),
+                  ammunitionStocks: [],
+                  unitLibrary,
+                  statBlockCatalog,
+                },
+              },
+            },
+            {
+              kind: "statBlock",
+              source: {
+                kind: "available",
+                input: {
+                  combatantId: combatantId("stable-init-entry-skeleton"),
+                  unitCatalog: unitLibrary,
+                  statBlock: assertStatBlockForTest(
+                    statBlockCatalog,
+                    authoredStatBlockId("stat_block_skeleton"),
+                  ),
+                  initiative: initiativeScore(5),
+                  ammunitionStocks: [battleAmmunitionStock("arrow", 20)],
+                  conditions: [],
+                },
+              },
+            },
+          ],
+        }),
+      ).toMatchObject({
+        _tag: "Failure",
+        failure: {
+          message: expect.stringContaining("in-progress Stable recovery time"),
+        },
+      });
+
+      const handoff = settleHandoffBranchToCharacterSheet({
+        sheet: sheet.success,
+        unitLibrary,
+        combatant: handoffBranchCombatant({
+          origin: {
+            kind: "character",
+            characterId: characterId("character:stable"),
+          },
+          hp: Hp(0),
+          maxHp: sheetMaximumHp(sheet.success),
+          tempHp: Hp(0),
+          positiveHpUnconscious: null,
+          zeroHpLifecycle: {
+            policy: "usesDeathSavingThrows",
+            deathSaves: { tag: "stable" },
+          },
+        }),
+      });
+
+      expect(handoff).toMatchObject({
+        _tag: "Failure",
+        failure: {
+          message: expect.stringContaining("in-progress Stable recovery time"),
+        },
+      });
+    },
+  );
 
   test("rejects a character handoff carrying the Stat Block zero-HP policy", () => {
     const sheet = expectSuccess(
@@ -7427,7 +7453,10 @@ describe("Character Sheet battle handoff", () => {
         initiative: initiativeScore(10),
         ammunitionStocks: [],
       });
-      expect(init).toMatchObject({ _tag: "Success" });
+      expect(init).toMatchObject({
+        _tag: "Success",
+        success: { creatureInit: { zeroHpLifecycle: battleLifecycle } },
+      });
 
       const settled = settleHandoffBranchToCharacterSheet({
         sheet,
@@ -7449,7 +7478,7 @@ describe("Character Sheet battle handoff", () => {
         success: {
           hitPoints: {
             tag: "zero",
-            lifecycle: { tag: label },
+            lifecycle: sheetLifecycle,
           },
         },
       });
@@ -7618,7 +7647,13 @@ describe("Character Sheet battle handoff", () => {
       spellSlotExpenditures: [
         { spellLevel: spellSlotLevel(1), expended: resourceCount(1) },
       ],
-      restFeatureUses: [{ tag: "arcaneRecovery", usedSinceLongRest: true }],
+      restFeatureUses: [
+        {
+          tag: "spellSlotRecovery",
+          featureUnitId: authoredUnitId("wizard_arcane_recovery"),
+          usedSinceLongRest: true,
+        },
+      ],
     });
     expect(Result.isSuccess(sheet)).toBe(true);
     if (Result.isFailure(sheet)) return;
@@ -7644,7 +7679,11 @@ describe("Character Sheet battle handoff", () => {
       { classUnitId: "class_wizard", spent: 1 },
     ]);
     expect(settled.restFeatureUses).toEqual([
-      { tag: "arcaneRecovery", usedSinceLongRest: true },
+      {
+        tag: "spellSlotRecovery",
+        featureUnitId: authoredUnitId("wizard_arcane_recovery"),
+        usedSinceLongRest: true,
+      },
     ]);
     expect(characterSheetSpellSlots(settled)).toEqual([
       { spellLevel: 1, count: 2, expended: 2 },
@@ -11399,7 +11438,7 @@ describe("Character Build battle projection", () => {
     ).toMatchObject(expectedIssue);
   });
 
-  test("rejects duplicate admitted Wild Shape resource profiles", () => {
+  test("requires Druid progression and exactly one admitted Wild Shape resource profile", () => {
     const wildShape = unitLibrary.requireUnit("druid_wild_shape");
     if (wildShape.kind !== "class_feature") {
       throw new Error("Expected Druid Wild Shape class feature.");
@@ -11417,6 +11456,19 @@ describe("Character Build battle projection", () => {
     );
     if (admission === undefined)
       throw new Error("Expected Wild Shape admission.");
+    expect(
+      characterBattleDruidWildShapeProjection(
+        [admission],
+        parsedClassLevelsForTest("fighter", 1),
+      ),
+    ).toEqual(
+      Result.fail({
+        tag: "battleCreatureInitIssue",
+        reason: "characterBuildProjection",
+        phase: "derivedState",
+        message: "Wild Shape binding requires the canonical Druid class level.",
+      }),
+    );
     expect(
       characterBattleDruidWildShapeProjection(
         [admission, admission],
@@ -11740,6 +11792,30 @@ describe("Character Build battle projection", () => {
     );
 
     expect(spellcasting.invocationSpellAccesses).toEqual([]);
+  });
+
+  test("rejects an Armor of Shadows reference that resolves to a non-Spell Unit", () => {
+    const weapon = srdUnitCollection.units.find(
+      (unit) => unit.id === "weapon_longsword",
+    );
+    if (weapon?.kind !== "weapon") {
+      throw new Error("Expected an SRD weapon for the mismatch fixture.");
+    }
+    const replacement = {
+      ...weapon,
+      id: authoredUnitId("mage_armor"),
+      name: "Synthetic Weapon at Invocation Spell Id",
+    };
+
+    expect(
+      characterSpellcasting({
+        build: armorOfShadowsWarlockBuild(),
+        unitLibrary: unitCatalogReplacingUnit(replacement),
+      }),
+    ).toMatchObject({
+      _tag: "Failure",
+      failure: { message: "Expected spell Unit: mage_armor" },
+    });
   });
 
   test("projects selected Pact of the Chain as no-slot Find Familiar Spell Access", () => {
@@ -12463,26 +12539,19 @@ describe("Character Build battle projection", () => {
       }),
       "attackRoll",
     );
-    const damageRoll = requireHole(
-      resolveBattleSubject({
-        state: state.state,
-        subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-        ],
-      }),
-      "rolledDice",
-    );
+    const { fills: hitFills, damage: damageRoll } = attackDamageUsesDecided({
+      state: state.state,
+      subject,
+      prefixFills: [
+        targetFill(target, targetId, [meleeReachFact]),
+        attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
+      ],
+    });
     const hit = requireResolvedBattleSubject(
       resolveBattleSubject({
         state: state.state,
         subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-          rolledDiceFill(damageRoll, 1),
-        ],
+        fills: [...hitFills, rolledDiceFill(damageRoll, 1)],
       }),
     );
 
@@ -12968,26 +13037,19 @@ describe("Character Build battle projection", () => {
       }),
       "attackRoll",
     );
-    const damageRoll = requireHole(
-      resolveBattleSubject({
-        state: state.state,
-        subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-        ],
-      }),
-      "rolledDice",
-    );
+    const { fills: hitFills, damage: damageRoll } = attackDamageUsesDecided({
+      state: state.state,
+      subject,
+      prefixFills: [
+        targetFill(target, targetId, [meleeReachFact]),
+        attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
+      ],
+    });
     const cleaveDecision = requireHole(
       resolveBattleSubject({
         state: state.state,
         subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-          rolledDiceFill(damageRoll, 1),
-        ],
+        fills: [...hitFills, rolledDiceFill(damageRoll, 1)],
       }),
       "unitFeatureDecision",
     );
@@ -13411,27 +13473,20 @@ describe("Character Build battle projection", () => {
       }),
       "attackRoll",
     );
-    const damageRoll = requireHole(
-      resolveBattleSubject({
-        state: state.state,
-        subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-        ],
-      }),
-      "rolledDice",
-    );
+    const { fills: hitFills, damage: damageRoll } = attackDamageUsesDecided({
+      state: state.state,
+      subject,
+      prefixFills: [
+        targetFill(target, targetId, [meleeReachFact]),
+        attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
+      ],
+    });
     expect(damageRoll.label).toBe("weapon_longsword damage (1d8+3-necrotic)");
     const hit = requireResolvedBattleSubject(
       resolveBattleSubject({
         state: state.state,
         subject,
-        fills: [
-          targetFill(target, targetId, [meleeReachFact]),
-          attackRollFill(attackRoll, { total: 15, naturalD20: 10 }),
-          rolledDiceFill(damageRoll, 1),
-        ],
+        fills: [...hitFills, rolledDiceFill(damageRoll, 1)],
       }),
     );
 
@@ -13547,27 +13602,21 @@ describe("Character Build battle projection", () => {
       }),
       "attackRoll",
     );
-    const offHandDamage = requireHole(
-      resolveBattleSubject({
+    const { fills: offHandHitFills, damage: offHandDamage } =
+      attackDamageUsesDecided({
         state: afterMainAttack,
         subject: offHandSubject,
-        fills: [
+        prefixFills: [
           targetFill(offHandTarget, targetId, [offHandMeleeReachFact]),
           attackRollFill(offHandRoll, { total: 15, naturalD20: 10 }),
         ],
-      }),
-      "rolledDice",
-    );
+      });
     expect(offHandDamage.label).toBe("weapon_club damage (1d4-radiant)");
     const offHandHit = requireResolvedBattleSubject(
       resolveBattleSubject({
         state: afterMainAttack,
         subject: offHandSubject,
-        fills: [
-          targetFill(offHandTarget, targetId, [offHandMeleeReachFact]),
-          attackRollFill(offHandRoll, { total: 15, naturalD20: 10 }),
-          rolledDiceFill(offHandDamage, 4),
-        ],
+        fills: [...offHandHitFills, rolledDiceFill(offHandDamage, 4)],
       }),
     );
     expect(offHandHit.state.combatants.get(targetId)?.hp).toBe(Hp(6));
@@ -14240,37 +14289,36 @@ describe("Character battle runtime boundary coverage", () => {
     }
   });
 
-  test("preserves a zero-hit-point resource with no mechanics resource field", () => {
-    const result = characterBattleResourceInitsFromBuild(
-      monkBuild({ str: 12, dex: 16 }),
-      unitLibrary,
-      [
-        {
-          tag: "useCountResource",
-          unitId: authoredUnitId("orc_relentless_endurance"),
-          expended: resourceCount(0),
-        },
-      ],
-    );
+  test.each([
+    { expended: 0, usesRemaining: 1 },
+    { expended: 1, usesRemaining: 0 },
+  ])(
+    "hydrates Relentless Endurance from admitted use facts after spending $expended",
+    ({ expended, usesRemaining }) => {
+      const unitId = authoredUnitId("orc_relentless_endurance");
+      const unit = unitLibrary.requireUnit(unitId);
+      expect(unit).toHaveProperty("mechanics.family", "triggered_replacement");
+      expect(unit).not.toHaveProperty("mechanics.resource");
 
-    expect(result).toMatchObject({ _tag: "Success" });
-    if (Result.isSuccess(result)) {
-      expect(
-        result.success.find(
-          ({ unit }) => unit.id === authoredUnitId("orc_relentless_endurance"),
+      const resources = expectSuccess(
+        characterBattleResourceInitsFromBuild(
+          monkBuild({ str: 12, dex: 16 }),
+          unitLibrary,
+          [
+            {
+              tag: "useCountResource",
+              unitId,
+              expended: resourceCount(expended),
+            },
+          ],
         ),
-      ).toEqual(
-        expect.objectContaining({
-          unit: expect.objectContaining({ id: "orc_relentless_endurance" }),
-        }),
       );
-      expect(
-        result.success.find(
-          ({ unit }) => unit.id === authoredUnitId("orc_relentless_endurance"),
-        ),
-      ).not.toHaveProperty("usesRemaining");
-    }
-  });
+
+      expect(resources.find(({ unit }) => unit.id === unitId)).toMatchObject({
+        usesRemaining,
+      });
+    },
+  );
 
   test("rejects a battle Spell Slot spend beyond malformed source availability", () => {
     const sheet = requireSheetWithSpellSlots(

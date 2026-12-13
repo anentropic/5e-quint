@@ -1,4 +1,10 @@
+import {
+  attackOutcomeTriggerFires,
+  type AttackGrant,
+  type AttackTargetKind,
+} from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.MARKED_CREATURE_DISCLOSURE
+// KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
 // UNIT-PROFILE-COVERAGE: runtime-owner table-caller.marked-creature-defenses
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.attack-procedure
@@ -69,12 +75,17 @@ import { combatantHasLinkedDefenseResistanceDamageShareResistance } from "./link
 import {
   attackDamageComponents,
   attackDamageModifier,
+  attackOutcomeFactsForAttack,
   attackPotentialDamageTypes,
   eligibleAttackDamageDieFloorProcedureRefsForAttacker,
   selectedAttackDamageDieFloorChoice,
   statBlockAttackDamage,
 } from "./statblock-attacks.ts";
 import type { ResolvedAttackDamageAbilityModifierChoice } from "./attack-damage-ability-modifier-choice.ts";
+import {
+  type AttackDamageDieFloorChoiceFill,
+  attackDamageDieFloorApplied,
+} from "./attack-damage-die-floor-choice.ts";
 import {
   activeCreatureSizeChangeEffect,
   creatureSizeChangeAttackDamageComponent,
@@ -276,7 +287,7 @@ export function attackDamageByType(
           attackRoll,
         )
       : [];
-  const damageDieFloorMinimum = attackDamageDieFloorMinimum(
+  const damageDieFloorChoice = selectedDamageDieFloorChoice(
     attacker,
     attack,
     attackProcedureRef,
@@ -291,8 +302,12 @@ export function attackDamageByType(
       }
       /* v8 ignore stop -- @preserve */
       const diceTotal = group.results.reduce(
-        (groupTotal, dieResult) =>
-          groupTotal + attackDamageDieResult(dieResult, damageDieFloorMinimum),
+        (groupTotal, dieResult, dieIndex) =>
+          groupTotal +
+          attackDamageDieResult(
+            dieResult,
+            attackDamageDieFloorApplied(damageDieFloorChoice, index, dieIndex),
+          ),
         0,
       );
       const modifier =
@@ -318,6 +333,7 @@ export function attackDamageByType(
     if (component === undefined || component.operation !== "subtract") {
       return totals;
     }
+    // A die that takes damage away is not floored (the fill is refused if it says so).
     const diceTotal = group.results.reduce(
       (groupTotal, dieResult) => groupTotal + Number(dieResult),
       0,
@@ -352,13 +368,13 @@ function selectedAttackDamageAbilityModifier(
   );
 }
 
-function attackDamageDieFloorMinimum(
+function selectedDamageDieFloorChoice(
   attacker: BattleCreatureState | undefined,
   attack: SupportedAttackActionOption,
   attackProcedureRef: BattleProcedureExecutionRef,
   choice: BattleRolledDiceFill["attackDamageDieFloorChoice"],
-): typeof ATTACK_DAMAGE_DIE_FLOOR_MINIMUM_RESULT | null {
-  const selectedChoice = selectedAttackDamageDieFloorChoice(
+): AttackDamageDieFloorChoiceFill | null {
+  return selectedAttackDamageDieFloorChoice(
     eligibleAttackDamageDieFloorProcedureRefsForAttacker(
       attacker,
       attack,
@@ -366,18 +382,16 @@ function attackDamageDieFloorMinimum(
     ),
     choice,
   );
-  if (selectedChoice?.selection !== "apply") {
-    return null;
-  }
-  return ATTACK_DAMAGE_DIE_FLOOR_MINIMUM_RESULT;
 }
 
 function attackDamageDieResult(
   dieResult: DieRollResult,
-  floorMinimum: typeof ATTACK_DAMAGE_DIE_FLOOR_MINIMUM_RESULT | null,
+  floorApplied: boolean,
 ): number {
   const result = Number(dieResult);
-  return floorMinimum === null ? result : Math.max(result, floorMinimum);
+  return floorApplied
+    ? Math.max(result, ATTACK_DAMAGE_DIE_FLOOR_MINIMUM_RESULT)
+    : result;
 }
 
 export function damageAmountByTypeEntriesToMap(
@@ -928,20 +942,34 @@ export function ongoingFeatureDamageModifier(
   }, 0);
 }
 
+/**
+ * The extra damage the attacker's active effects add to this hit: each spell
+ * damage rider whose trigger fires for the hit (Divine Favor's "your attacks
+ * with weapons"), and a size change's extra weapon damage.
+ */
 export function activeSpellWeaponDamageRiders(
-  attacker: BattleCreatureState | undefined,
+  state: BattleState,
+  attackerId: CombatantId,
   attack: SupportedAttackActionOption,
+  target: AttackTargetKind,
+  grantedBy: AttackGrant,
 ): readonly SpellAttackDamageComponent[] {
+  const attacker = state.combatants.get(attackerId);
   if (attacker === undefined) {
     return [];
   }
-  const spellWeaponDamageRiders =
-    attack.kind === "weapon"
-      ? attacker.activeEffects.filter(
-          (effect): effect is SpellWeaponDamageRider =>
-            effect.kind === "spellWeaponDamageRider",
-        )
-      : [];
+  const facts = attackOutcomeFactsForAttack(
+    state,
+    attackerId,
+    attack,
+    target,
+    grantedBy,
+  );
+  const spellWeaponDamageRiders = attacker.activeEffects.filter(
+    (effect): effect is SpellWeaponDamageRider =>
+      effect.kind === "spellWeaponDamageRider" &&
+      attackOutcomeTriggerFires(effect.trigger, "attackHit", facts),
+  );
   const sizeChangeEffect =
     attack.kind === "weapon" || attack.kind === "unarmedStrike"
       ? activeCreatureSizeChangeEffect(attacker)

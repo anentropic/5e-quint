@@ -41,11 +41,13 @@ import {
   type TriggeredUseFills,
 } from "../battle-state-execution.ts";
 import {
+  ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
   ATTACK_ROLL_HOLE_ID,
   ATTACK_TARGET_HOLE_ID,
   SPELL_CAST_REACTION_FACTS_HOLE_ID,
 } from "./battle-runtime-protocol.ts";
 import { isTargetListSpellInvocation } from "./spells-invocation-guards.ts";
+import { parseSpellCastReactionFactsFill } from "./spell-cast-reaction-facts-fill.ts";
 import { type SelfTransformationModeKind } from "./domain-constants.ts";
 import type { RuntimeSpellProcedureExecution } from "../character-execution.ts";
 import type {
@@ -65,20 +67,24 @@ import {
 import { validateUniqueAttackSightFacts } from "./attack-fill-set.ts";
 import { isSaveGatedConditionWithRepeatDamageRepeatSaveFill } from "./staged-condition-repeat-save.ts";
 
-import { DamageRelationshipDecisionsByHole } from "./damage-relationship-decisions.ts";
+import {
+  isEnemyZeroHitPointTemporaryHitPointChoice,
+  DamageRelationshipDecisionsByHole,
+  isDamageRelationshipAnswer,
+} from "./damage-relationship-decisions.ts";
 import {
   isDuplicateHitInterceptionDuplicateRollFill,
   duplicateHitInterceptionRollHoleId,
 } from "./duplicate-hit-interception.ts";
 import {
-  spellBurstDamageHoleId,
+  spellBurstDamageHole,
   rollModifierUsesTargetAbilityChoices,
   spellAttackSequencePartAttackRollHoleId,
   spellAttackSequencePartDamageHoleId,
   spellAttackSequencePartObjectTargetHoleId,
   spellAttackSequencePartTargetHoleId,
   compelledBehaviorOptionChoiceHoleId,
-  spellDamageHoleId,
+  spellDamageHole,
   spellDamageTypeChoiceHole,
   spellConditionChoices,
   spellInvocationHasConditionChoice,
@@ -362,11 +368,56 @@ export type SpellFillSet =
       readonly attackBurstDamageRoll:
         | Extract<BattleFill, { readonly kind: "rolledDice" }>
         | undefined;
+      readonly temporaryHitPointChoices: readonly Extract<
+        BattleFill,
+        { readonly kind: "temporaryHitPointChoice" }
+      >[];
       readonly healingRoll:
         | Extract<BattleFill, { readonly kind: "rolledDice" }>
         | undefined;
     }
   | { readonly tag: "invalid"; readonly message: string };
+
+function targetSpatialFactsFromFill(
+  fill: Pick<
+    Extract<BattleFill, { readonly kind: "targetChoice" }>,
+    "spatialFacts"
+  >,
+): readonly BattleTargetSpatialFact[] {
+  return fill.spatialFacts ?? [];
+}
+
+function partitionSpellTemporaryHitPointChoices(
+  fills: readonly BattleFill[],
+  invocation: RuntimeSpellProcedure,
+): {
+  readonly ordinaryFills: readonly BattleFill[];
+  readonly temporaryHitPointChoices: readonly Extract<
+    BattleFill,
+    { readonly kind: "temporaryHitPointChoice" }
+  >[];
+} {
+  if (
+    invocation.procedure !== "scalarBuff" ||
+    invocation.effect.kind !== "temporaryHitPoints"
+  ) {
+    return { ordinaryFills: fills, temporaryHitPointChoices: [] };
+  }
+  const ordinaryFills: BattleFill[] = [];
+  const temporaryHitPointChoices: Extract<
+    BattleFill,
+    { readonly kind: "temporaryHitPointChoice" }
+  >[] = [];
+  for (const fill of fills) {
+    if (
+      fill.kind === "temporaryHitPointChoice" &&
+      !isEnemyZeroHitPointTemporaryHitPointChoice(fill)
+    )
+      temporaryHitPointChoices.push(fill);
+    else ordinaryFills.push(fill);
+  }
+  return { ordinaryFills, temporaryHitPointChoices };
+}
 
 export function spellFillSet(
   fills: readonly BattleFill[],
@@ -521,7 +572,9 @@ export function spellFillSet(
   let healingRoll:
     | Extract<BattleFill, { readonly kind: "rolledDice" }>
     | undefined;
-  for (const fill of fills) {
+  const { ordinaryFills, temporaryHitPointChoices } =
+    partitionSpellTemporaryHitPointChoices(fills, invocation);
+  for (const fill of ordinaryFills) {
     const enemyProximity = qualifySpellAttackFill({
       fill,
       invocation,
@@ -531,7 +584,7 @@ export function spellFillSet(
     });
     if (isSpatialQualificationIssue(enemyProximity)) return enemyProximity;
 
-    if (fill.kind === "damageRelationshipDecisions") {
+    if (isDamageRelationshipAnswer(fill)) {
       continue;
     }
     if (fill.kind === "turnConstraintSomaticSpellFailureOutcome") {
@@ -542,11 +595,12 @@ export function spellFillSet(
       continue;
     }
 
-    const triggeredUse = admitSpellTriggeredUseFill(
-      triggeredUseFills,
+    const triggeredUse = admitSpellAttackOutcomeFill({
+      received: triggeredUseFills,
       fill,
-      triggeredUsePoints,
-    );
+      points: triggeredUsePoints,
+      invocation,
+    });
     if (triggeredUse.tag === "invalid") return triggeredUse;
     if (triggeredUse.tag === "admitted") continue;
 
@@ -578,7 +632,7 @@ export function spellFillSet(
       }
       /* v8 ignore stop -- @preserve */
       targetId = fill.value;
-      targetSpatialFacts = fill.spatialFacts ?? [];
+      targetSpatialFacts = targetSpatialFactsFromFill(fill);
       targetEnemyProximity = enemyProximity;
       targetRelationshipFacts = parsed?.fill.relationshipFacts ?? [];
       const sightFactValidation = attackSightFactValidation(targetSpatialFacts);
@@ -1243,6 +1297,10 @@ export function spellFillSet(
       }
       /* v8 ignore stop -- @preserve */
       savingThrowOutcomes = effectiveSavingThrowOutcomeFill.value;
+      targetSpatialFacts = [
+        ...targetSpatialFacts,
+        ...targetSpatialFactsFromFill(fill),
+      ];
       const parsedRelationshipFacts = parseSavingThrowRelationshipFacts(
         fill.relationshipFacts ?? [],
         actorId,
@@ -1964,9 +2022,15 @@ export function spellFillSet(
       }
       if (invocation.procedure === "attackBurstSaveDamage") {
         const executionInvocation = { ...invocation, sourceProcedureRef };
+        const attackDamageHole = spellDamageHole(executionInvocation, false);
+        const criticalAttackDamageHole = spellDamageHole(
+          executionInvocation,
+          true,
+        );
+        const burstDamageHole = spellBurstDamageHole(executionInvocation);
         if (
-          fill.holeId === spellDamageHoleId(executionInvocation, false, []) ||
-          fill.holeId === spellDamageHoleId(executionInvocation, true, [])
+          fill.holeId === attackDamageHole.holeId ||
+          fill.holeId === criticalAttackDamageHole.holeId
         ) {
           /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
           if (attackBurstDamageRoll !== undefined) {
@@ -1980,7 +2044,7 @@ export function spellFillSet(
           attackBurstDamageRoll = fill;
           continue;
         }
-        if (fill.holeId === spellBurstDamageHoleId(executionInvocation)) {
+        if (fill.holeId === burstDamageHole.holeId) {
           /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
           if (damageRoll !== undefined) {
             /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */
@@ -2168,6 +2232,7 @@ export function spellFillSet(
     sourceDamageRollPenaltyRolls,
     attackBurstDamageRoll,
     healingRoll,
+    temporaryHitPointChoices,
   };
 }
 
@@ -2248,6 +2313,24 @@ export function admitSpellTriggeredUseFill(
   );
 }
 
+/**
+ * Keeps a fill that the spell act's attack asks at its Outcome Points: a
+ * triggered use, or, for a spell that makes a weapon attack (True Strike), the
+ * table's facts for the Reaction window on a spell cast as that attack hits,
+ * which the attack itself takes.
+ */
+function admitSpellAttackOutcomeFill(input: {
+  readonly received: ReceivedTriggeredUseFills;
+  readonly fill: BattleFill;
+  readonly points: readonly BattleAttackOutcomePoint[];
+  readonly invocation: RuntimeSpellProcedure;
+}): ReturnType<typeof admitSpellTriggeredUseFill> {
+  return input.fill.holeId === ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID &&
+    input.invocation.procedure === "spellHostedWeaponAttack"
+    ? { tag: "admitted" }
+    : admitSpellTriggeredUseFill(input.received, input.fill, input.points);
+}
+
 function spellInvocationMakesOneAttackRoll(
   invocation: RuntimeSpellProcedure,
 ): boolean {
@@ -2256,35 +2339,9 @@ function spellInvocationMakesOneAttackRoll(
     invocation.procedure === "heldLightHurl" ||
     invocation.procedure === "spellCreatedHeldObjectAttack" ||
     invocation.procedure === "spatialMeleeSpellAttackProxy" ||
-    invocation.procedure === "attackBurstSaveDamage"
+    invocation.procedure === "attackBurstSaveDamage" ||
+    invocation.procedure === "spellHostedWeaponAttack"
   );
-}
-
-export function parseSpellCastReactionFactsFill(
-  fill: BattleFill,
-):
-  | { readonly tag: "notSpellCastReactionFactsFill" }
-  | { readonly tag: "ok"; readonly facts: readonly SpellCastReactionFact[] }
-  | { readonly tag: "invalid"; readonly message: string } {
-  if (
-    fill.kind !== "targetSpatialFacts" ||
-    fill.holeId !== SPELL_CAST_REACTION_FACTS_HOLE_ID
-  ) {
-    return { tag: "notSpellCastReactionFactsFill" };
-  }
-  return fill.spatialFacts.every(isSpellCastReactionFact)
-    ? { tag: "ok", facts: fill.spatialFacts }
-    : {
-        tag: "invalid",
-        message:
-          "Spell-cast Reaction trigger facts must describe interrupted-caster visibility.",
-      };
-}
-
-function isSpellCastReactionFact(
-  fact: BattleTargetSpatialFact,
-): fact is SpellCastReactionFact {
-  return fact.kind === "spellCastInterruptionTriggerCasterVisibleWithinRange";
 }
 
 function isSpellAttackProximityTargetFill(

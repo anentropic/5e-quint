@@ -29,7 +29,10 @@ import {
   restoreBattleRuntimeContinuation,
   retainBattleRuntimeContinuation,
 } from "./index.ts";
-import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
+import {
+  battleRuntimeSessionWithState,
+  restoreBattleRuntimeSession,
+} from "./battle-runtime-context.ts";
 import { restoreStatBlockExecutionAdmission } from "./stat-block-execution.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { spellTargetListHoleId } from "./battle-reducer/spells-targeting.ts";
@@ -51,6 +54,7 @@ import {
 } from "./identity.ts";
 import { syntheticSpellcastingProcedureEntry } from "./stat-block-spellcasting-procedure.test-support.ts";
 import {
+  selectStatBlockSpellInvocation,
   statBlockSpellProcedureInvocations,
   statBlockSpellProcedure,
 } from "./stat-block-spell-invocation-selection.ts";
@@ -78,6 +82,176 @@ function casterRecord() {
     },
   };
 }
+
+describe("Stat Block created substance continuation", () => {
+  const substitution = {
+    kind: "created_substance_substitution",
+    replaces: "water",
+    substitute: "wine",
+  } as const;
+  const targetLimit = { kind: "target_limit", target: "self" } as const;
+
+  it.each(["Djinni", "Synthetic Mixed Invocation"] as const)(
+    "keeps %s outside Battle casting with precise continuation evidence",
+    (recordName) => {
+      const actorId = combatantId("table-world-caster");
+      const isCanonical = recordName === "Djinni";
+      const sourceSpell = spellRecord("create_food_and_water");
+      const syntheticSpell = {
+        ...sourceSpell,
+        id: unitId("synthetic_table_world_substitution"),
+        name: "Synthetic Provisioning",
+        provenance: {
+          kind: "synthetic-test" as const,
+          section: "created substance continuation",
+        },
+      };
+      const catalog: UnitCatalog = {
+        getUnit: (id) =>
+          id === syntheticSpell.id
+            ? Option.some(syntheticSpell)
+            : unitLibrary.getUnit(id),
+        listUnits: () => [...unitLibrary.listUnits(), syntheticSpell],
+        requireUnit: (id) =>
+          id === syntheticSpell.id
+            ? syntheticSpell
+            : unitLibrary.requireUnit(id),
+      };
+      const base = statBlockRecord();
+      const entry = syntheticSpellcastingProcedureEntry();
+      const syntheticRecord = {
+        ...base,
+        id: statBlockId("stat_block_synthetic_provisioner"),
+        name: "Synthetic Provisioner",
+        provenance: {
+          kind: "synthetic-test" as const,
+          section: "created substance continuation",
+        },
+        statBlock: {
+          ...base.statBlock,
+          actions: [
+            {
+              ...entry,
+              procedure: {
+                ...entry.procedure,
+                groups: [
+                  {
+                    kind: "at_will",
+                    resourceRefs: { kind: "none" },
+                    spells: [
+                      {
+                        spellId: syntheticSpell.id,
+                        restriction: {
+                          authoredExpression: "Synthetic mixed restriction.",
+                          deltas: [targetLimit, substitution, substitution],
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      } as const;
+      const session = Result.getOrThrow(
+        startBattle({
+          battleId: battleId("table-world-spell-continuation"),
+          combatants: [
+            statBlockCreatureInit({
+              combatantId: actorId,
+              statBlock: isCanonical
+                ? assertStatBlockForTest(
+                    statBlockCatalog,
+                    statBlockId("stat_block_djinni"),
+                  )
+                : syntheticRecord,
+              unitCatalog: isCanonical ? unitLibrary : catalog,
+              initiative: 20,
+            }),
+          ],
+        }),
+      );
+      const discovery =
+        discoverBattleActsWithStatBlockProjectionIssues(session);
+      const actor = session.state.combatants.get(actorId);
+      if (!isStatBlockBattleCreatureState(actor))
+        throw new Error("Expected the admitted Stat Block actor");
+      const issues = discovery.statBlockProjectionIssues
+        .find(({ combatantId }) => combatantId === actorId)
+        ?.issues.flatMap(({ source }) =>
+          source.kind === "spellInvocation" ? [source] : [],
+        );
+      expect(issues).toHaveLength(1);
+      const [issue] = issues ?? [];
+      if (issue === undefined)
+        throw new Error("Expected a created substance continuation");
+      const contextlessSession = restoreBattleRuntimeSession({
+        state: session.state,
+        characters: new Map(),
+        statBlocks: new Map(),
+      });
+      expect(
+        discoverBattleActsWithStatBlockProjectionIssues(contextlessSession)
+          .statBlockProjectionIssues,
+      ).toEqual([
+        {
+          combatantId: actorId,
+          issues: [{ tag: "statBlockProjectionIssue", source: issue }],
+        },
+      ]);
+      expect(issue).toMatchObject({
+        nonExecutableReason: "unsupportedRestriction",
+        invocationRef: {
+          groupOrdinal: isCanonical ? 1 : 0,
+          invocationOrdinal: 0,
+        },
+        tableWorldContinuation: {
+          ordinal: isCanonical ? 1 : 2,
+          delta: substitution,
+        },
+        unsupportedDeltas: isCanonical
+          ? []
+          : [
+              { ordinal: 1, delta: targetLimit },
+              { ordinal: 3, delta: substitution },
+            ],
+      });
+      const selection = selectStatBlockSpellInvocation(
+        actor.origin.execution,
+        issue.invocationRef,
+      );
+      expect(selection).toMatchObject({
+        kind: "selected",
+        value: {
+          procedure: {
+            section: "actions",
+            procedureOrdinal: isCanonical ? 5 : 99,
+          },
+          invocation: {
+            dispatch: {
+              kind: "unsupported",
+              reason: "unsupportedRestriction",
+            },
+          },
+        },
+      });
+      expect(
+        discovery.acts.some(
+          ({ presentation }) =>
+            presentation.kind === "spell" &&
+            presentation.invocation.tag === "statBlock" &&
+            presentation.invocation.invocationRef.procedureRef ===
+              issue.invocationRef.procedureRef &&
+            presentation.invocation.invocationRef.groupOrdinal ===
+              issue.invocationRef.groupOrdinal &&
+            presentation.invocation.invocationRef.invocationOrdinal ===
+              issue.invocationRef.invocationOrdinal,
+        ),
+      ).toBe(false);
+    },
+  );
+});
 
 describe("Stat Block invocation production admission", () => {
   it("discovers the Oni’s self-only Invisibility and casts it as a Bonus Action", () => {
@@ -348,6 +522,120 @@ describe("Stat Block invocation production admission", () => {
     expect(hasCondition(combatantConditions(endedCaster), "invisible")).toBe(
       false,
     );
+  });
+
+  it("discovers and casts a synthetic self-only spell on the caster", () => {
+    const spell = {
+      ...spellRecord("invisibility"),
+      id: unitId("synthetic_veil_spell"),
+      name: "Synthetic Veil Spell",
+      provenance: {
+        kind: "synthetic-test" as const,
+        section: "synthetic self-target restriction witness",
+      },
+    };
+    const unitCatalog: UnitCatalog = {
+      getUnit: (id) =>
+        id === spell.id ? Option.some(spell) : unitLibrary.getUnit(id),
+      listUnits: () => [...unitLibrary.listUnits(), spell],
+      requireUnit: (id) =>
+        id === spell.id ? spell : unitLibrary.requireUnit(id),
+    };
+    const template = statBlockRecord();
+    const entry = syntheticSpellcastingProcedureEntry({
+      name: "Synthetic Veil",
+    });
+    const selfCastEntry: typeof entry = {
+      ...entry,
+      procedure: {
+        ...entry.procedure,
+        components: { v: false, s: false, m: false },
+        groups: [
+          {
+            kind: "at_will",
+            resourceRefs: { kind: "none" },
+            spells: [
+              {
+                spellId: spell.id,
+                restriction: {
+                  authoredExpression: "Synthetic target constraint.",
+                  deltas: [{ kind: "target_limit", target: "self" }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const actorId = combatantId("synthetic-veil-warden");
+    const otherId = combatantId("synthetic-bystander");
+    const session = Result.getOrThrow(
+      startBattle({
+        battleId: battleId("synthetic-self-restriction"),
+        combatants: [
+          statBlockCreatureInit({
+            combatantId: actorId,
+            unitCatalog,
+            initiative: 20,
+            statBlock: {
+              ...template,
+              id: statBlockId("stat_block_synthetic_veil_warden"),
+              name: "Synthetic Veil Warden",
+              provenance: spell.provenance,
+              statBlock: {
+                ...template.statBlock,
+                bonusActions: [selfCastEntry],
+              },
+            },
+          }),
+          statBlockCreatureInit({ combatantId: otherId, initiative: 10 }),
+        ],
+      }),
+    );
+    const { acts } = discoverBattleActsWithStatBlockProjectionIssues(session);
+    const cast = acts.find(
+      ({ subject }) =>
+        subject.tag === "bonusActionSpell" && subject.actorId === actorId,
+    );
+    if (cast?.subject.tag !== "bonusActionSpell")
+      throw new Error("Expected the synthetic Bonus Action cast");
+    expect(cast.presentation).toMatchObject({
+      kind: "spell",
+      invocation: {
+        tag: "statBlock",
+        spellId: spell.id,
+        procedure: "directCondition",
+      },
+    });
+    expect(cast.initialHoles).toEqual([]);
+    expect(
+      resolveBattleSubject({
+        state: session.state,
+        subject: cast.subject,
+        fills: [
+          {
+            kind: "spellTargetList",
+            holeId: spellTargetListHoleId({ procedure: "directCondition" }),
+            value: { targetIds: [otherId] },
+            spatialFacts: [],
+          },
+        ],
+      }),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+    const resolved = resolveBattleSubject({
+      state: session.state,
+      subject: cast.subject,
+      fills: [],
+    });
+    if (resolved.tag !== "resolved")
+      throw new Error("Expected the synthetic self-only cast to resolve");
+    const caster = resolved.state.combatants.get(actorId);
+    const other = resolved.state.combatants.get(otherId);
+    if (caster === undefined || other === undefined)
+      throw new Error("Expected both synthetic combatants after the cast");
+    expect(hasCondition(combatantConditions(caster), "invisible")).toBe(true);
+    expect(hasCondition(combatantConditions(other), "invisible")).toBe(false);
+    expect(resolved.snapshot.turn.bonusActionQuotaAvailable).toBe(false);
   });
 
   it("consumes the caller catalog once and retains only executable mechanical facts", () => {

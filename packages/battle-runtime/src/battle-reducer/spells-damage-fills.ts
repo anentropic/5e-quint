@@ -1,3 +1,4 @@
+import { attackRollOngoingFeatureActivations } from "./attack-roll.ts";
 // Spell hole construction, fill validation, and damage application extracted from spells-holes-fills.ts.
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-self-transformation-mode
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-warding-bond-linked-effect
@@ -310,17 +311,14 @@ export function spellAttackRollHole(
   rollMode?: AttackRollMode,
 ): BattleSpellAttackRollHole {
   return {
-    ...spellAttackRollHoleBase(
-      state.combatants.get(attackerId),
-      invocation,
-      rollMode,
-    ),
+    ...spellAttackRollHoleBase(state, attackerId, invocation, rollMode),
     ...attackRollMissToHitReplacementHolePayload(state, attackerId),
   };
 }
 
 export function spellAttackSequencePartAttackRollHole(
-  attacker: BattleCreatureState | undefined,
+  state: BattleState,
+  attackerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -343,7 +341,13 @@ export function spellAttackSequencePartAttackRollHole(
     sourceProcedureRef: invocation.sourceProcedureRef,
     attackBonus: invocation.attackBonus,
     ...optionalProperty("rollMode", rollMode),
-    ...d20RollModifierHoleField(attacker, { kind: "attack_roll" }),
+    ...nonEmptyArrayProperty(
+      "ongoingFeatureActivations",
+      attackRollOngoingFeatureActivations(state, attackerId, "spellAttack"),
+    ),
+    ...d20RollModifierHoleField(state.combatants.get(attackerId), {
+      kind: "attack_roll",
+    }),
   };
 }
 
@@ -370,7 +374,8 @@ function spellAttackSequencePartAttackRollProtocolId(
 }
 
 export function spellObjectAttackRollHole(
-  attacker: BattleCreatureState | undefined,
+  state: BattleState,
+  attackerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -379,11 +384,12 @@ export function spellObjectAttackRollHole(
   >,
   rollMode?: AttackRollMode,
 ): BattleSpellAttackRollHole {
-  return spellAttackRollHoleBase(attacker, invocation, rollMode);
+  return spellAttackRollHoleBase(state, attackerId, invocation, rollMode);
 }
 
 function spellAttackRollHoleBase(
-  attacker: BattleCreatureState | undefined,
+  state: BattleState,
+  attackerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -407,7 +413,13 @@ function spellAttackRollHoleBase(
     sourceProcedureRef: invocation.sourceProcedureRef,
     attackBonus: invocation.attackBonus,
     ...optionalProperty("rollMode", rollMode),
-    ...d20RollModifierHoleField(attacker, { kind: "attack_roll" }),
+    ...nonEmptyArrayProperty(
+      "ongoingFeatureActivations",
+      attackRollOngoingFeatureActivations(state, attackerId, "spellAttack"),
+    ),
+    ...d20RollModifierHoleField(state.combatants.get(attackerId), {
+      kind: "attack_roll",
+    }),
   };
 }
 
@@ -609,6 +621,10 @@ export function chainedSpellAttackRollHole(
     sourceProcedureRef: invocation.sourceProcedureRef,
     attackBonus: invocation.attackBonus,
     ...optionalProperty("rollMode", rollMode),
+    ...nonEmptyArrayProperty(
+      "ongoingFeatureActivations",
+      attackRollOngoingFeatureActivations(state, attackerId, "spellAttack"),
+    ),
     ...d20RollModifierHoleField(state.combatants.get(attackerId), {
       kind: "attack_roll",
     }),
@@ -617,7 +633,6 @@ export function chainedSpellAttackRollHole(
 }
 
 export function chainedSpellDamageRollHole(
-  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -639,14 +654,9 @@ export function chainedSpellDamageRollHole(
   );
   return {
     kind: "rolledDice",
-    holeId: chainedSpellDamageRollHoleId(
-      invocation,
-      step.stepIndex,
-      step.critical,
-    ),
+    holeId: holeId(protocolId),
     holeInstanceKey: holeInstanceKey(protocolId),
     label: `Spell damage ${step.stepIndex + 1} (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical: step.critical,
   };
@@ -815,7 +825,6 @@ export function spellDamageTypes(
 }
 
 export function spellDamageHole(
-  rollerId: CombatantId,
   invocation: RuntimeExecutableDamageSpellProcedure,
   critical = false,
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
@@ -832,7 +841,6 @@ export function spellDamageHole(
       `battle:spell:damage-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell damage (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
@@ -842,7 +850,7 @@ export function spellDamageHole(
   };
 }
 
-export function spellDamageHoleId(
+function spellDamageHoleId(
   invocation: RuntimeDamageSpellProcedure,
   critical: boolean,
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[],
@@ -856,7 +864,6 @@ export function spellDamageHoleId(
 }
 
 export function spellAttackSequencePartDamageHole(
-  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -883,7 +890,6 @@ export function spellAttackSequencePartDamageHole(
     holeId: holeId(protocolId),
     holeInstanceKey: holeInstanceKey(protocolId),
     label: `Spell ${partName} ${partIndex + 1} damage (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
@@ -918,7 +924,6 @@ function spellAttackSequencePartDamageProtocolId(
 }
 
 export function spellBurstDamageHole(
-  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -934,13 +939,12 @@ export function spellBurstDamageHole(
       `battle:spell:burst-damage-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell burst damage (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical: false,
   };
 }
 
-export function spellBurstDamageHoleId(
+function spellBurstDamageHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "attackBurstSaveDamage" }
@@ -953,7 +957,6 @@ export function spellBurstDamageHoleId(
 }
 
 export function spellHealingRollHole(
-  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<
       RuntimeSpellProcedure,
@@ -969,12 +972,11 @@ export function spellHealingRollHole(
       `battle:spell:healing-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell healing (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
   };
 }
 
-export function spellHealingRollHoleId(
+function spellHealingRollHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "directHitPointRestoration" }
@@ -985,7 +987,6 @@ export function spellHealingRollHoleId(
 }
 
 export function spellScalarBuffRollHole(
-  rollerId: CombatantId,
   invocation: BattleExecutableSpellInvocation<
     Extract<RuntimeSpellProcedure, { readonly procedure: "scalarBuff" }>
   >,
@@ -998,12 +999,11 @@ export function spellScalarBuffRollHole(
       `battle:spell:scalar-buff-result:${invocation.procedure}:${expr}`,
     ),
     label: `Spell Temporary Hit Points (${expr})`,
-    rollerId,
     sourceProcedureRef: invocation.sourceProcedureRef,
   };
 }
 
-export function spellScalarBuffRollHoleId(
+function spellScalarBuffRollHoleId(
   invocation: Extract<
     RuntimeSpellProcedure,
     { readonly procedure: "scalarBuff" }

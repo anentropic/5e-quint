@@ -13,6 +13,7 @@ import {
   type CharacterBattleClassLevelInit,
   type CharacterBattleWeaponMasterySelection,
   type CharacterBattleFeaturePreparedSpellInit,
+  type CharacterBattleDruidCircleLandSpellInit,
   type CharacterBattleBookOfShadowsSpellAccessInit,
   type CharacterBattleBookOfShadowsPresence,
   type CharacterBattleInvocationSpellAccessInit,
@@ -39,6 +40,7 @@ import {
 import type { CharacterBuildProficiencies } from "@dnd/character-creation-runtime";
 
 import {
+  ARMOR_OF_SHADOWS_INVOCATION_OPTION,
   characterBuildArmorTraining,
   characterBuildEquipmentLoadoutIssueMessage,
   characterBuildHeldItemLoadoutIssue,
@@ -63,6 +65,8 @@ import {
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import {
   characterSheetArmorClassState,
+  druidCircleLandPreparedSpellAccessForBuild,
+  type CharacterSheetDruidCircleLand,
   characterSheetSelectedArmorStrengthRequirement,
   characterSheetUnarmoredArmorClassBase,
   characterSheetSpellbookRitualAccessesForBuild,
@@ -100,6 +104,7 @@ import type {
   WeaponProficiency,
   WeaponRecord,
 } from "@dnd/surface/surface/types";
+import { unitOwnsCircleSpellRecovery } from "@dnd/surface/surface/types";
 import { spellHasTopLevelRitualTag } from "@dnd/surface/surface/types";
 import {
   allCantripsFromAnyClassSpellList,
@@ -1461,16 +1466,10 @@ type MartialArtsAttackProjection = NonNullable<
 
 const PACT_OF_THE_BLADE_INVOCATION_ID =
   eldritchInvocationId("pact_of_the_blade");
-const ARMOR_OF_SHADOWS_INVOCATION_ID = eldritchInvocationId("armor_of_shadows");
 const PACT_OF_THE_CHAIN_INVOCATION_ID =
   eldritchInvocationId("pact_of_the_chain");
 const PACT_OF_THE_TOME_INVOCATION_ID = eldritchInvocationId("pact_of_the_tome");
 const ELDRITCH_MIND_INVOCATION_ID = eldritchInvocationId("eldritch_mind");
-// Armor of Shadows and Mage Armor are distinct authored records. The canonical
-// invocation explicitly references that spell; this transitional constant
-// preserves the authored cross-reference rather than equating their identities
-// or selecting runtime mechanics. Move ownership to authored data in #219.
-const ARMOR_OF_SHADOWS_SPELL_ID = "mage_armor";
 const PACT_OF_THE_CHAIN_SPELL_ID = "find_familiar";
 const PACT_OF_THE_BLADE_ADDITIONAL_DAMAGE_TYPE_CHOICES = [
   "necrotic",
@@ -1835,6 +1834,7 @@ export function characterSpellcasting(input: {
   readonly build: CharacterBuildProjection;
   readonly unitLibrary: UnitCatalog;
   readonly bookOfShadowsPresence?: CharacterBattleBookOfShadowsPresence;
+  readonly druidCircleLand?: CharacterSheetDruidCircleLand;
   readonly spellSlots?: readonly CharacterBattleSpellSlotState[];
   readonly resourceExpenditures: readonly CharacterSheetResourceExpenditure[];
 }): Result.Result<
@@ -1883,6 +1883,7 @@ export function characterSpellcasting(input: {
     spellcastingSources: spellcasting?.sources ?? [],
     unitLibrary,
     bookOfShadowsPresence: input.bookOfShadowsPresence,
+    druidCircleLand: input.druidCircleLand,
   });
   if (Result.isFailure(additionalSpellAccesses)) {
     return Result.fail(additionalSpellAccesses.failure);
@@ -1917,6 +1918,7 @@ export function characterSpellcasting(input: {
     preparedSpells: spellRecords.success.preparedSpells,
     featurePreparedSpells:
       additionalSpellAccesses.success.featurePreparedSpells,
+    ...additionalSpellAccesses.success.circleSpellcasting,
     spellAccesses: projectedSpellAccesses.success,
     spellbookRitualSpellAccesses:
       additionalSpellAccesses.success.spellbookRitualSpellAccesses,
@@ -2031,11 +2033,16 @@ function characterBattleAdditionalSpellAccesses(input: {
     NonNullable<CharacterBuildProjection["spellcasting"]>["sources"][number]
   >;
   readonly unitLibrary: UnitCatalog;
+  readonly druidCircleLand?: CharacterSheetDruidCircleLand | undefined;
   readonly bookOfShadowsPresence?:
     | CharacterBattleBookOfShadowsPresence
     | undefined;
 }): Result.Result<
   {
+    readonly circleSpellcasting: Pick<
+      NonNullable<CharacterBattleCreatureInit["spellcasting"]>,
+      "druidCircleLandSpells"
+    >;
     readonly featurePreparedSpells: readonly CharacterBattleFeaturePreparedSpellInit[];
     readonly invocationSpellAccesses: readonly CharacterBattleInvocationSpellAccessInit[];
     readonly spellbookRitualSpellAccesses: readonly CharacterBattleSpellbookRitualSpellAccessInit[];
@@ -2043,6 +2050,9 @@ function characterBattleAdditionalSpellAccesses(input: {
   },
   BattleCreatureInitIssue
 > {
+  const circleSpellcasting = circlePreparedSpellAccess(input);
+  if (Result.isFailure(circleSpellcasting))
+    return Result.fail(circleSpellcasting.failure);
   const featurePreparedSpells = featurePreparedSpellAccess({
     build: input.build,
     unitLibrary: input.unitLibrary,
@@ -2077,6 +2087,7 @@ function characterBattleAdditionalSpellAccesses(input: {
     return Result.fail(bookOfShadowsSpellAccesses.failure);
   }
   return Result.succeed({
+    circleSpellcasting: circleSpellcasting.success,
     featurePreparedSpells: featurePreparedSpells.success,
     invocationSpellAccesses: invocationSpellAccesses.success,
     spellbookRitualSpellAccesses: spellbookRitualSpellAccesses.success,
@@ -2509,11 +2520,14 @@ function invocationSpellAccess(input: {
 > {
   const accesses: CharacterBattleInvocationSpellAccessInit[] = [];
   if (
-    hasSelectedEldritchInvocation(input.build, ARMOR_OF_SHADOWS_INVOCATION_ID)
+    hasSelectedEldritchInvocation(
+      input.build,
+      ARMOR_OF_SHADOWS_INVOCATION_OPTION.invocationId,
+    )
   ) {
     const access = invocationSpellAccessForSpell({
       unitLibrary: input.unitLibrary,
-      spellId: authoredUnitId(ARMOR_OF_SHADOWS_SPELL_ID),
+      spellId: ARMOR_OF_SHADOWS_INVOCATION_OPTION.slotFreeSelfCastSpellId,
       tag: "armorOfShadowsMageArmor",
     });
     if (Result.isFailure(access)) {
@@ -2553,6 +2567,58 @@ function invocationSpellAccessForSpell(input: {
     return battleCreatureInitIssue(`Expected spell Unit: ${input.spellId}`);
   }
   return Result.succeed({ tag: input.tag, spell: spell.success });
+}
+
+function circlePreparedSpellAccess(input: {
+  readonly build: CharacterBuildProjection;
+  readonly unitLibrary: UnitCatalog;
+  readonly druidCircleLand?: CharacterSheetDruidCircleLand | undefined;
+}): Result.Result<
+  { readonly druidCircleLandSpells?: CharacterBattleDruidCircleLandSpellInit },
+  BattleCreatureInitIssue
+> {
+  // Build-only callers do not own a retained land choice.
+  if (input.druidCircleLand === undefined) {
+    return buildOwnsCircleSpellRecovery(input)
+      ? battleCreatureInitIssue(
+          "Natural Recovery requires a retained Circle Spells land choice.",
+        )
+      : Result.succeed({});
+  }
+  const access = druidCircleLandPreparedSpellAccessForBuild({
+    build: input.build,
+    circleLand: input.druidCircleLand,
+    unitLibrary: input.unitLibrary,
+  });
+  if (Result.isFailure(access))
+    return battleCreatureInitIssue(access.failure.message);
+  if (access.success === undefined) return Result.succeed({});
+  const { sourceUnitId, land, spellIds } = access.success;
+  const spells: SpellRecord[] = [];
+  for (const spellId of spellIds) {
+    const spell = getRequiredUnit(input.unitLibrary, spellId);
+    if (Result.isFailure(spell))
+      return battleCreatureInitIssue(spell.failure.message);
+    if (spell.success.kind !== "spell") {
+      return battleCreatureInitIssue(`Expected spell Unit: ${spellId}`);
+    }
+    spells.push(spell.success);
+  }
+  return Result.succeed({
+    druidCircleLandSpells: { sourceUnitId, land, spells },
+  });
+}
+
+function buildOwnsCircleSpellRecovery(input: {
+  readonly build: CharacterBuildProjection;
+  readonly unitLibrary: UnitCatalog;
+}): boolean {
+  return characterBuildFeatureUnitIds(input.build, input.unitLibrary).some(
+    (unitId) => {
+      const unit = input.unitLibrary.getUnit(unitId);
+      return Option.isSome(unit) && unitOwnsCircleSpellRecovery(unit.value);
+    },
+  );
 }
 
 function featurePreparedSpellAccess(input: {

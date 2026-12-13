@@ -22,6 +22,14 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         "attackDamageDisposition",
         () => "attackDamageDisposition" as const,
       ),
+      byBattleFillKind(
+        "heroicInspirationDamageDieDecision",
+        () => "heroicInspirationDamageDieDecision" as const,
+      ),
+      byBattleFillKind(
+        "heroicInspirationDamageDieReplacement",
+        () => "heroicInspirationDamageDieReplacement" as const,
+      ),
       byBattleFillKind("attackRoll", () => "attackRoll" as const),
       byBattleFillKind(
         "compelledBehaviorOptionChoice",
@@ -212,6 +220,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         () => "weaponDropPosition" as const,
       ),
       byBattleFillKind(
+        "consumableHealingRecipient",
+        () => "consumableHealingRecipient" as const,
+      ),
+      byBattleFillKind(
         "temporaryHitPointChoice",
         () => "temporaryHitPointChoice" as const,
       ),
@@ -228,6 +240,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
       byBattleFillKind(
         "simultaneousEffectOrder",
         () => "simultaneousEffectOrder" as const,
+      ),
+      byBattleFillKind(
+        "cunningStrikeOption",
+        () => "cunningStrikeOption" as const,
       ),
       byBattleFillKind(
         "unitFeatureDecision",
@@ -412,10 +428,6 @@ function runtimeCommandSubjectKind(
         () => "runtimeReadiedResponse" as const,
       ),
       byCommand("castTriggeredReactionSpell", () => "runtimeReaction" as const),
-      byCommand(
-        "castAttackHitBonusActionSpell",
-        () => "runtimeReaction" as const,
-      ),
       byCommand("releaseGrapple", () => "runtimeLinkRelease" as const),
       byCommand("opportunityAttack", () => "runtimeReaction" as const),
       byCommand(
@@ -547,10 +559,18 @@ function runtimeCommandSubjectKind(
       ),
       byCommand("pickUpHeldWeapon", () => "runtimeObjectInteraction" as const),
       byCommand(
+        "pickUpWeaponToCarry",
+        () => "runtimeObjectInteraction" as const,
+      ),
+      byCommand(
         "changeWeaponAfterAttack",
         () => "runtimeAttackWeaponChange" as const,
       ),
       byCommand("changeWeaponGrip", () => "runtimeWeaponGrip" as const),
+      byCommand(
+        "consumeHeldHealingPotion",
+        () => "runtimeCommandConsumeHeldHealingPotion" as const,
+      ),
       byCommand(
         "activateHeldItemCharge",
         () => "runtimeHeldItemChargeActivation" as const,

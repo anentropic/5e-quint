@@ -1,16 +1,28 @@
+import { attackGrantForHostSubject } from "./statblock-attacks.ts";
+import {
+  stateAfterVexDamage,
+  stateAfterVexWeaponDamage,
+} from "./weapon-mastery-uses.ts";
 import {
   CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
   CUNNING_STRIKE_MOVEMENT_HOLE_ID,
   CUNNING_STRIKE_SAVE_HOLE_ID,
   CUNNING_STRIKE_TOOL_POSSESSION_HOLE_ID,
 } from "./domain-constants.ts";
-import { optionalProperty } from "../optional-property.ts";
+import {
+  nonEmptyArrayProperty,
+  optionalProperty,
+} from "../optional-property.ts";
 import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   belongsToMarkedSecondaryDamage,
   deferredMarkedDamageAnswerOffset,
   settleAttributedAttackDamage,
 } from "./marked-secondary-damage.ts";
+import {
+  resolveDamageRelationshipApplication,
+  damageRelationshipFillBelongsToEvent,
+} from "./damage-relationship-decisions.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
 import { stateForSubjectContinuation } from "./subject-continuation-phase.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
@@ -52,6 +64,8 @@ import {
 } from "./attack-damage-events.ts";
 import {
   applyAttackDamageAmount,
+  attackHitPointDamageApplication,
+  finishAttackDamageApplication,
   concentrationSavingThrowHole,
   damageLifecycleConcentrationSavingThrowHoles,
   resolveSaveGatedConditionDamageRepeatSave,
@@ -105,6 +119,10 @@ export function resumeInterruptedProcedure(
         "deferredMarkedSecondary",
         continuation.deferredMarkedSecondary,
       ),
+      ...optionalProperty(
+        "shovePushesBeforeDamage",
+        continuation.shovePushesBeforeDamage,
+      ),
       objectDamages: continuation.objectDamages,
       objectIgnitions: continuation.objectIgnitions,
       droppedObjects: continuation.droppedObjects,
@@ -121,6 +139,14 @@ export function resumeInterruptedProcedure(
       firstTargetId: continuation.firstTargetId,
       attack: continuation.attack,
       fills: continuation.fills,
+      ...optionalProperty(
+        "hordeBreakerDamage",
+        continuation.hordeBreakerDamage,
+      ),
+      ...optionalProperty(
+        "shovePushesBeforeDamage",
+        continuation.shovePushesBeforeDamage,
+      ),
       events: continuation.events,
       ...optionalProperty(
         "deferredMarkedSecondary",
@@ -142,6 +168,10 @@ export function resumeInterruptedProcedure(
   }
   if (continuation.kind === "weaponMasteryCleave") {
     return attackResolvers.resolveWeaponMasteryCleaveContinuation({
+      ...optionalProperty(
+        "primaryHitAfterHordeBreaker",
+        continuation.primaryHitAfterHordeBreaker,
+      ),
       state,
       subject: continuation.subject,
       firstTargetId: continuation.firstTargetId,
@@ -248,7 +278,7 @@ export function supportsMarkedAttackDamageContinuation(
 }
 
 function resumeAttackDamageInterruptedProcedure(input: {
-  readonly markedDamageFills?: readonly BattleFill[];
+  readonly damageConsequenceFills?: readonly BattleFill[];
   readonly state: BattleState;
   readonly continuation: Extract<
     BattleInterruptedProcedure,
@@ -337,9 +367,53 @@ function resumeAttackDamageInterruptedProcedure(input: {
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
       continuationConcentrationSavingThrows,
     spatialFacts: attackDamageContinuationTargetSpatialFacts(continuation),
-    relationshipDecisions: continuation.continuation.relationshipDecisions,
   };
   return settleResumedAttackDamage(input, application);
+}
+
+function settleUnmarkedResumedAttackDamage(
+  application: Parameters<typeof applyAttackDamageAmount>[0],
+  event: Parameters<
+    typeof resolveDamageRelationshipApplication
+  >[0]["damageEventHoleId"],
+  fills: readonly BattleFill[],
+): ReturnType<typeof settleAttributedAttackDamage> {
+  const damage = attackHitPointDamageApplication(application);
+  if (damage === undefined)
+    return {
+      tag: "invalid",
+      message: "The damaged attack target has left the Battle.",
+    };
+  const related = resolveDamageRelationshipApplication({
+    application: damage,
+    damageEventHoleId: event,
+    fills,
+  });
+  return related.tag === "ok"
+    ? {
+        tag: "settled",
+        state: finishAttackDamageApplication(application, related.state),
+        consumed: 0,
+        consumedRelationships: related.consumedFills,
+      }
+    : related;
+}
+
+function resumedDamageConsequenceAnswers(
+  input: Parameters<typeof resumeAttackDamageInterruptedProcedure>[0],
+) {
+  const pending = input.continuation.continuation.damageRelationships;
+  const event =
+    pending?.damageEventHoleId ??
+    holeId("battle:resumed-primary-attack-damage");
+  const fills =
+    input.damageConsequenceFills ??
+    (pending?.fills ?? []).filter(
+      (fill) =>
+        belongsToMarkedSecondaryDamage(fill) ||
+        damageRelationshipFillBelongsToEvent(fill, event),
+    );
+  return { event, fills };
 }
 
 function settleResumedAttackDamage(
@@ -353,14 +427,10 @@ function settleResumedAttackDamage(
     state,
     continuation,
   );
-  const fills = input.markedDamageFills ?? [];
+  const { event, fills } = resumedDamageConsequenceAnswers(input);
   const damage = supportsMarkedDamage
-    ? settleAttributedAttackDamage(
-        application,
-        holeId("battle:resumed-primary-attack-damage"),
-        fills,
-      )
-    : { tag: "settled" as const, state: applyAttackDamageAmount(application) };
+    ? settleAttributedAttackDamage(application, event, fills)
+    : settleUnmarkedResumedAttackDamage(application, event, fills);
   if (damage.tag === "invalid")
     return invalidResult(state, "invalidFill", damage.message);
   if (damage.tag === "needsHoles") {
@@ -394,7 +464,11 @@ function settleResumedAttackDamage(
     }),
   } satisfies BattleAfterDamageEvent;
   return resolveAttackDamageContinuationCunningStrike({
-    state: damage.state,
+    state: stateAfterResumedVexDamage(
+      damage.state,
+      continuation,
+      afterDamageEvent,
+    ),
     frame: {
       kind: "attackDamageContinuationCunningStrike",
       continuation,
@@ -409,6 +483,35 @@ function settleResumedAttackDamage(
     fills: attackDamageContinuationCunningStrikePrefixFills(continuation),
     attackResolvers,
   });
+}
+
+function stateAfterResumedVexDamage(
+  state: BattleState,
+  continuation: Extract<
+    BattleInterruptedProcedure,
+    { readonly kind: "attackDamage" }
+  >,
+  event: BattleAfterDamageEvent,
+): BattleState {
+  const damage = {
+    state,
+    attackerId: event.damageSourceId,
+    targetId: event.damagedId,
+    damageAmount: Number(event.damageAmount),
+  };
+  return Match.value(continuation.continuation).pipe(
+    byAttackDamageContinuationKind("primaryAttackDamage", ({ attack }) =>
+      stateAfterVexWeaponDamage({
+        ...damage,
+        attack,
+        grantedBy: attackGrantForHostSubject(continuation.participant),
+      }),
+    ),
+    byAttackDamageContinuationKind("damageOnly", ({ vexProcedureRef }) =>
+      stateAfterVexDamage({ ...damage, sourceProcedureRef: vexProcedureRef }),
+    ),
+    Match.exhaustive,
+  );
 }
 
 function resumeMovementContinuation(
@@ -512,7 +615,7 @@ export class InterruptContinuationExecution {
     });
   }
 
-  resumeMarkedSecondary(input: {
+  resumeDamageConsequences(input: {
     readonly state: BattleState;
     readonly frame: Extract<
       BattleInterruptFrame,
@@ -521,17 +624,26 @@ export class InterruptContinuationExecution {
     readonly fills: readonly BattleFill[];
   }): BattleResolutionResult {
     const { frame } = input;
+    const event =
+      frame.continuation.continuation.damageRelationships?.damageEventHoleId ??
+      holeId("battle:resumed-primary-attack-damage");
     if (
-      !supportsMarkedAttackDamageContinuation(
-        input.state,
-        frame.continuation,
-      ) ||
-      input.fills.some((fill) => !belongsToMarkedSecondaryDamage(fill))
+      input.fills.some(
+        (fill) =>
+          !(
+            damageRelationshipFillBelongsToEvent(fill, event) ||
+            (supportsMarkedAttackDamageContinuation(
+              input.state,
+              frame.continuation,
+            ) &&
+              belongsToMarkedSecondaryDamage(fill))
+          ),
+      )
     )
       return invalidResult(
         input.state,
         "invalidFill",
-        "Only marked damage answers belong to this committed attack.",
+        "Only the committed attack's damage consequence answers belong to this continuation.",
       );
     const accumulated = frame.acceptedFills.every((accepted, index) => {
       const submitted = input.fills[index];
@@ -553,7 +665,7 @@ export class InterruptContinuationExecution {
       continuation: frame.continuation,
       handledInterruptTrigger: frame.handledInterruptTrigger,
       attackResolvers: this.attackResolvers,
-      markedDamageFills: fills,
+      damageConsequenceFills: fills,
     });
     return result.tag === "invalid"
       ? invalidResult(input.state, result.reason, result.message)
@@ -608,6 +720,17 @@ export class InterruptContinuationExecution {
     return this.attackResolvers.resumePrimaryAttackFollowUp(input);
   }
 
+  resumeFollowUpAttack(input: {
+    readonly state: BattleState;
+    readonly frame: Extract<
+      BattleInterruptFrame,
+      { readonly kind: "followUpAttack" }
+    >;
+    readonly fills: readonly BattleFill[];
+  }): BattleResolutionResult {
+    return this.attackResolvers.resumeFollowUpAttack(input);
+  }
+
   resolveAttackDamageCunningStrike(
     input: Omit<
       Parameters<typeof resolveAttackDamageContinuationCunningStrike>[0],
@@ -632,6 +755,7 @@ type ActiveInterruptContinuationResolution =
         | { readonly kind: "attackDamageContinuationCunningStrike" }
         | { readonly kind: "markedSecondaryAfterPrimary" }
         | { readonly kind: "primaryAttackFollowUp" }
+        | { readonly kind: "followUpAttack" }
         | { readonly kind: "replayContinuation" }
       >;
     }
@@ -673,7 +797,7 @@ export function resolveActiveInterruptContinuation(input: {
     byInterruptFrameKind("attackDamageContinuationMarkedSecondary", (frame) =>
       activeContinuationResult(
         sameBattleSubject(input.subject, frame.continuation.participant)
-          ? input.execution.resumeMarkedSecondary({
+          ? input.execution.resumeDamageConsequences({
               state: input.state,
               frame,
               fills: input.fills,
@@ -697,6 +821,21 @@ export function resolveActiveInterruptContinuation(input: {
               input.state,
               "staleSubject",
               "The attack's work after its damage must be resolved before other battle subjects.",
+            ),
+      ),
+    ),
+    byInterruptFrameKind("followUpAttack", (frame) =>
+      activeContinuationResult(
+        sameBattleSubject(input.subject, frame.continuation.subject)
+          ? input.execution.resumeFollowUpAttack({
+              state: input.state,
+              frame,
+              fills: input.fills,
+            })
+          : invalidResult(
+              input.state,
+              "staleSubject",
+              "The follow-up attack must be resolved before other battle subjects.",
             ),
       ),
     ),
@@ -928,6 +1067,10 @@ function openAttackDamageAfterDamageSequence(input: {
         firstTargetId: continuation.target.combatantId,
         attack: primary.attack,
         fills: primary.fills,
+        ...optionalProperty(
+          "shovePushesBeforeDamage",
+          primary.shovePushesBeforeDamage,
+        ),
         attackResolvers: input.attackResolvers,
         // The hit's uses after the damage and Slow come once the damage is
         // dealt and a Reaction to it has had its turn (ASSUMPTIONS.md A90).
@@ -938,17 +1081,46 @@ function openAttackDamageAfterDamageSequence(input: {
         },
       }),
     ),
-    byAttackDamageContinuationKind("damageOnly", ({ primaryAttackFollowUp }) =>
-      primaryAttackFollowUp === undefined
-        ? openAfterDamageSequenceInterruptWindow(common)
-        : // A follow-up attack's damage: the hit's things ordered after the
-          // follow-up attack come once a Reaction to its damage has had its
-          // turn.
-          openPrimaryAttackAfterDamageSequenceInterruptWindow({
+    byAttackDamageContinuationKind(
+      "damageOnly",
+      ({ primaryAttackFollowUp, shovePushesBeforeDamage, hordeBreakerHit }) => {
+        if (hordeBreakerHit !== undefined) {
+          const { parent, ...attack } = hordeBreakerHit;
+          return openPrimaryAttackAfterDamageSequenceInterruptWindow({
             ...common,
-            ...primaryAttackFollowUp,
+            ...parent,
+            ...nonEmptyArrayProperty("shovePushesBeforeDamage", [
+              ...(parent.shovePushesBeforeDamage ?? []),
+              ...(shovePushesBeforeDamage ?? []),
+            ]),
+            hordeBreakerDamage: {
+              ...attack,
+              damageAmount: input.frame.afterDamageEvent.damageAmount,
+            },
             attackResolvers: input.attackResolvers,
-          }),
+          });
+        }
+        return primaryAttackFollowUp === undefined
+          ? openAfterDamageSequenceInterruptWindow({
+              ...common,
+              ...optionalProperty(
+                "shovePushesBeforeDamage",
+                shovePushesBeforeDamage,
+              ),
+            })
+          : // A follow-up attack's damage: the hit's things ordered after the
+            // follow-up attack come once a Reaction to its damage has had its
+            // turn.
+            openPrimaryAttackAfterDamageSequenceInterruptWindow({
+              ...common,
+              ...primaryAttackFollowUp,
+              ...nonEmptyArrayProperty("shovePushesBeforeDamage", [
+                ...(primaryAttackFollowUp.shovePushesBeforeDamage ?? []),
+                ...(shovePushesBeforeDamage ?? []),
+              ]),
+              attackResolvers: input.attackResolvers,
+            });
+      },
     ),
     Match.exhaustive,
   );

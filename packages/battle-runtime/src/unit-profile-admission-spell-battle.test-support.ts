@@ -1,7 +1,11 @@
 import { optionalProperty } from "./optional-property.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import { abilityModifier } from "@dnd/shared-algebras/armor-class-algebra";
-import { proficiencyBonus, type ProficiencyBonus } from "@dnd/shared/types";
+import {
+  movementFeet,
+  proficiencyBonus,
+  type ProficiencyBonus,
+} from "@dnd/shared/types";
 import type {
   ClassName,
   SpellRecord,
@@ -18,6 +22,7 @@ import {
   endTurn,
   resolveBattleInterrupt,
   resolveBattleSubject,
+  spellSlotInvocationRef,
   startBattle,
   type CharacterBattleCombatantInit,
   type BattleResolutionResult,
@@ -89,6 +94,8 @@ export function spellBattle(input: {
   readonly extraTargetHp?: number;
   readonly extraTargetMaxHp?: number;
   readonly targetHp?: number;
+  readonly casterHp?: number;
+  readonly casterMaxHp?: number;
   readonly casterConditions?: Parameters<
     typeof characterCreature
   >[0]["conditions"];
@@ -151,6 +158,10 @@ export function spellBattle(input: {
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
   >["characterUnitRefs"];
+  readonly casterWeaponMasteries?: Extract<
+    CharacterBattleCombatantInit["creatureInit"],
+    { readonly kind: "character" }
+  >["weaponMasteries"];
   readonly casterUnitFeatures?: Extract<
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
@@ -182,6 +193,8 @@ export function spellBattle(input: {
         combatantId: casterId,
         displayName: "Spellcaster",
         initiative: 20,
+        ...optionalProperty("currentHp", input.casterHp),
+        ...optionalProperty("maxHp", input.casterMaxHp),
         spellcasting: {
           spellcastingSource: {
             tag: "classSpellcasting",
@@ -211,6 +224,7 @@ export function spellBattle(input: {
           input.casterWeaponProficiencies,
         ),
         ...optionalProperty("characterUnitRefs", input.casterUnitRefs),
+        ...optionalProperty("weaponMasteries", input.casterWeaponMasteries),
         ...optionalProperty("unitFeatures", input.casterUnitFeatures),
         ...optionalProperty("resources", input.casterResources),
         ...optionalProperty("metamagic", input.casterMetamagic),
@@ -317,8 +331,14 @@ export function spellBattleWithTargetRayOfFrost(
   });
 }
 
+/** What the target's Readied Ray of Frost waits for. */
+type ReadyTargetRayOfFrostTrigger = Parameters<
+  typeof resolveReadySpellForTest
+>[0]["trigger"];
+
 export function readyTargetRayOfFrost(
   session: BattleRuntimeSession,
+  trigger: ReadyTargetRayOfFrostTrigger = "saveFailed",
 ): BattleRuntimeSession {
   const readied = resolveReadySpellForTest({
     state: session.state,
@@ -328,7 +348,7 @@ export function readyTargetRayOfFrost(
       spellTargetId,
       cantripSpellInvocationRef(rayOfFrostUnitId, "spellAttackDamage"),
     ),
-    trigger: "saveFailed",
+    trigger,
   });
   if (readied.tag !== "resolved") {
     throw new Error("Expected target to Ready Ray of Frost.");
@@ -342,6 +362,7 @@ export function readyTargetRayOfFrost(
 export function endCasterTurnAndReadyTargetRayOfFrost(input: {
   readonly session: BattleRuntimeSession;
   readonly casterId: Parameters<typeof endTurn>[0]["actorId"];
+  readonly trigger?: ReadyTargetRayOfFrostTrigger;
 }): BattleRuntimeSession {
   const targetTurn = endTurn({
     state: input.session.state,
@@ -355,17 +376,20 @@ export function endCasterTurnAndReadyTargetRayOfFrost(input: {
       ...input.session,
       state: targetTurn.state,
     }),
+    input.trigger,
   );
 }
 
 export function spellBattleWithTargetReadiedRay(
   input: SpellBattleWithTargetRayOfFrostInput = {},
+  trigger?: ReadyTargetRayOfFrostTrigger,
 ): BattleRuntimeSession {
   const session = spellBattleWithTargetRayOfFrost(input);
   const casterId = input.casterId ?? spellCasterId;
   const readied = endCasterTurnAndReadyTargetRayOfFrost({
     session,
     casterId,
+    ...(trigger === undefined ? {} : { trigger }),
   });
   const afterTargetTurn = endTurn({
     state: readied.state,
@@ -470,4 +494,48 @@ export function resolvedAnimalFriendshipState(
     throw new Error("Expected Animal Friendship to resolve.");
   }
   return resolved.state;
+}
+
+/** The target's spellcasting: a wizard with Counterspell and its slot. */
+export function counterspellTargetSpellcasting() {
+  return {
+    spellcastingSource: {
+      tag: "classSpellcasting",
+      className: "wizard",
+      abilityModifier: abilityModifier(3),
+    },
+    proficiencyBonus: proficiencyBonus(2),
+    canCastSpells: true,
+    cantrips: [],
+    preparedSpells: [spellRecord("counterspell")],
+    featurePreparedSpells: [],
+    spellAccesses: [],
+    spellbookRitualSpellAccesses: [],
+    invocationSpellAccesses: [],
+    spellSlots: [{ spellLevel: 3, count: 1 }],
+  } satisfies Parameters<typeof spellBattle>[0]["targetSpellcasting"];
+}
+
+/**
+ * The table's fact that the target sees the caster cast, for the target's
+ * Counterspell ({@link counterspellTargetSpellcasting}).
+ */
+export function counterspellSeesCasterFact(
+  state: ReturnType<typeof spellBattle>,
+) {
+  return {
+    kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+    reactorId: spellTargetId,
+    casterId: spellCasterId,
+    sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
+      battleRuntimeSessionForTest(state),
+      spellTargetId,
+      spellSlotInvocationRef(
+        "counterspell",
+        3,
+        "spellCastInterruptionReaction",
+      ),
+    ),
+    rangeFeet: movementFeet(60),
+  } as const;
 }

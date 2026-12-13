@@ -27,6 +27,7 @@ import {
   ATTACK_ROLL_HOLE_ID,
   ATTACK_TARGET_HOLE_ID,
   FRENZY_DAMAGE_TYPE_HOLE_ID,
+  ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
   type AttackFillSet,
   type SelectedAttackFillSet,
 } from "./battle-runtime-protocol.ts";
@@ -47,6 +48,7 @@ import {
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_TARGET_HOLE_ID,
   BRUTAL_STRIKE_DECISION_HOLE_ID,
   TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_ID,
+  HUNTERS_PREY_HORDE_BREAKER_TACTICAL_MASTER_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_ATTACK_ROLL_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_DISPOSITION_HOLE_ID,
   WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID,
@@ -60,11 +62,19 @@ import {
   CUNNING_STRIKE_MOVEMENT_HOLE_ID,
   CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
   CUNNING_STRIKE_SAVE_HOLE_ID,
+  CUNNING_STRIKE_OPTION_HOLE_ID,
   CUNNING_STRIKE_TOOL_POSSESSION_HOLE_ID,
 } from "./domain-constants.ts";
 import { isSaveGatedConditionWithRepeatDamageRepeatSaveFill } from "./staged-condition-repeat-save.ts";
 import { isDuplicateHitInterceptionDuplicateRollFill } from "./duplicate-hit-interception.ts";
-import { DamageRelationshipDecisionsByHole } from "./damage-relationship-decisions.ts";
+import {
+  isEnemyZeroHitPointTemporaryHitPointChoice,
+  DamageRelationshipDecisionsByHole,
+} from "./damage-relationship-decisions.ts";
+import {
+  ATTACK_HIT_SPELL_CAST_REACTION_FACTS_FILLED_TWICE_MESSAGE,
+  parseSpellCastReactionFactsFill,
+} from "./spell-cast-reaction-facts-fill.ts";
 import { ongoingFeatureEnemyRelationshipDecisionRequired } from "./attack-roll.ts";
 
 export function attackDamageReductionRedirectDamageTypeValue(
@@ -76,11 +86,25 @@ export function attackDamageReductionRedirectDamageTypeValue(
   return fillSet.attackDamageReductionRedirectDamageType?.value;
 }
 
+function hordeBreakerTacticalMasterFillIssue(
+  context: ReturnType<typeof createSelectedAttackFillContext>,
+  options: { readonly hordeBreakerTacticalMasterAllowed: true } | undefined,
+) {
+  return context.hordeBreakerTacticalMasterReplacementDecision !== undefined &&
+    (options?.hordeBreakerTacticalMasterAllowed !== true ||
+      context.objectTarget !== undefined)
+    ? selectedAttackFillError(
+        "Horde Breaker Tactical Master requires a creature attack that can host Horde Breaker.",
+      )
+    : null;
+}
+
 export function selectedAttackFillSet(
   fills: readonly BattleFill[],
   attackerId: CombatantId,
   state: BattleState,
   attackRollRelationshipFactsAllowed = false,
+  options?: { readonly hordeBreakerTacticalMasterAllowed: true },
 ): SelectedAttackFillSet {
   const attackRelationshipDecisionRequired =
     ongoingFeatureEnemyRelationshipDecisionRequired(
@@ -97,6 +121,8 @@ export function selectedAttackFillSet(
     attackRollRelationshipFactsAllowed,
   });
   if (collectionIssue !== null) return collectionIssue;
+  const masteryIssue = hordeBreakerTacticalMasterFillIssue(context, options);
+  if (masteryIssue !== null) return masteryIssue;
 
   const {
     targetId,
@@ -123,7 +149,9 @@ export function selectedAttackFillSet(
     attackDamageReductionRedirectSave,
     attackDamageReductionRedirectDamage,
     tacticalMasterReplacementDecision,
+    hordeBreakerTacticalMasterReplacementDecision,
     brutalStrikeDecision,
+    cunningStrikeOption,
     cunningStrikeSavingThrow,
     cunningStrikeMovement,
     cunningStrikeToolPossession,
@@ -138,6 +166,7 @@ export function selectedAttackFillSet(
     huntersPreyHordeBreakerAttackRoll,
     huntersPreyHordeBreakerDamageRoll,
     triggeredUseFills,
+    hitSpellCastReactionFacts,
   } = context;
 
   if (objectTarget !== undefined) {
@@ -147,6 +176,7 @@ export function selectedAttackFillSet(
           (fill.kind === "objectTargetChoice" &&
             fill.holeId === ATTACK_TARGET_HOLE_ID) ||
           (fill.kind === "attackRoll" && fill.holeId === ATTACK_ROLL_HOLE_ID) ||
+          fill === frenzyDamageTypeChoice ||
           fill === damageRoll
         ),
     );
@@ -163,6 +193,7 @@ export function selectedAttackFillSet(
       tag: "objectTarget",
       target: objectTarget,
       attackRoll,
+      frenzyDamageTypeChoice,
       damageRoll,
     };
   }
@@ -215,7 +246,9 @@ export function selectedAttackFillSet(
     attackDamageReductionRedirectSave,
     attackDamageReductionRedirectDamage,
     tacticalMasterReplacementDecision,
+    hordeBreakerTacticalMasterReplacementDecision,
     brutalStrikeDecision,
+    cunningStrikeOption,
     cunningStrikeSavingThrow,
     cunningStrikeMovement,
     cunningStrikeToolPossession,
@@ -233,6 +266,7 @@ export function selectedAttackFillSet(
     huntersPreyHordeBreakerDamageDisposition,
     huntersPreyHordeBreakerDamageDispositionFilled,
     triggeredUseFills,
+    hitSpellCastReactionFacts,
   };
 }
 
@@ -318,7 +352,9 @@ function createSelectedAttackFillContext(): SelectedAttackFillContext {
     attackDamageReductionRedirectSave: undefined,
     attackDamageReductionRedirectDamage: undefined,
     tacticalMasterReplacementDecision: undefined,
+    hordeBreakerTacticalMasterReplacementDecision: undefined,
     brutalStrikeDecision: undefined,
+    cunningStrikeOption: undefined,
     cunningStrikeSavingThrow: undefined,
     cunningStrikeMovement: undefined,
     cunningStrikeToolPossession: undefined,
@@ -333,6 +369,7 @@ function createSelectedAttackFillContext(): SelectedAttackFillContext {
     huntersPreyHordeBreakerAttackRoll: undefined,
     huntersPreyHordeBreakerDamageRoll: undefined,
     triggeredUseFills: receivedTriggeredUseFills(),
+    hitSpellCastReactionFacts: undefined,
   };
 }
 
@@ -351,25 +388,17 @@ function rememberSelectedAttackFill<T>(
   return null;
 }
 
-/**
- * The Outcome Points an attack offers triggered uses at: each Outcome
- * Point of its attack roll, the miss of a Horde Breaker attack (Graze), and
- * the hit of a Horde Breaker attack or of Cleave's attack (Remarkable
- * Athlete). Those two attacks offer no damage-dealt use.
- */
+/** Outcome points that can carry a triggered-use fill. */
 const ATTACK_OUTCOME_POINTS_WITH_USES: readonly BattleAttackOutcomePoint[] = [
-  ...ATTACK_OUTCOME_POINT_EVENTS.map((outcome) => ({
-    attackRollHoleId: ATTACK_ROLL_HOLE_ID,
-    outcome,
-  })),
-  {
-    attackRollHoleId: HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
-    outcome: "attackMissed",
-  },
-  {
-    attackRollHoleId: HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
-    outcome: "attackHit",
-  },
+  ...[
+    ATTACK_ROLL_HOLE_ID,
+    HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
+  ].flatMap((attackRollHoleId) =>
+    ATTACK_OUTCOME_POINT_EVENTS.map((outcome) => ({
+      attackRollHoleId,
+      outcome,
+    })),
+  ),
   {
     attackRollHoleId: WEAPON_MASTERY_CLEAVE_ATTACK_ROLL_HOLE_ID,
     outcome: "attackHit",
@@ -478,6 +507,7 @@ function processSelectedAttackFill(input: {
 
 const SELECTED_ATTACK_SUPPORTED_FILL_KINDS = [
   "damageRelationshipDecisions",
+  "temporaryHitPointChoice",
   "targetingSaveInterdictionOutcome",
   "unitFeatureDecision",
   "triggeredUseDecision",
@@ -493,6 +523,7 @@ const SELECTED_ATTACK_SUPPORTED_FILL_KINDS = [
   "attackDamageDisposition",
   "damageTypeChoice",
   "toolPossessionFacts",
+  "cunningStrikeOption",
   "cunningStrikeEndTurnCoverFacts",
   "grappleOutcome",
 ] as const satisfies readonly BattleFill["kind"][];
@@ -534,6 +565,15 @@ function processSelectedAttackSupportedFill(input: {
   if (triggeredUse.tag !== "notTriggeredUse") {
     return triggeredUseAdmissionError(triggeredUse);
   }
+  if (fill.kind === "temporaryHitPointChoice") {
+    return isEnemyZeroHitPointTemporaryHitPointChoice(fill)
+      ? null
+      : {
+          tag: "invalid",
+          message:
+            "Attack Temporary Hit Point choices require an emitted Blessing receipt.",
+        };
+  }
   return Match.value(fill).pipe(
     Match.when({ kind: "damageRelationshipDecisions" }, () => null),
     Match.when({ kind: "targetingSaveInterdictionOutcome" }, () => null),
@@ -560,7 +600,9 @@ function processSelectedAttackSupportedFill(input: {
       processObjectTargetChoiceFill(value, context),
     ),
     Match.when({ kind: "targetSpatialFacts" }, (value) =>
-      processTargetSpatialFactsFill(value, context),
+      value.holeId === ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID
+        ? processHitSpellCastReactionFactsFill(value, context)
+        : processTargetSpatialFactsFill(value, context),
     ),
     Match.when({ kind: "attackRoll" }, (value) =>
       processAttackRollFill({
@@ -587,6 +629,9 @@ function processSelectedAttackSupportedFill(input: {
     ),
     Match.when({ kind: "toolPossessionFacts" }, (value) =>
       processToolPossessionFill(value, context),
+    ),
+    Match.when({ kind: "cunningStrikeOption" }, (value) =>
+      processCunningStrikeOptionFill(value, context),
     ),
     Match.when({ kind: "cunningStrikeEndTurnCoverFacts" }, (value) =>
       processCunningStrikeEndTurnCoverFill(value, context),
@@ -685,6 +730,16 @@ function processUnitFeatureDecisionGroupB(
       "Tactical Master replacement decision was filled twice.",
       (value) => {
         context.tacticalMasterReplacementDecision = value;
+      },
+    );
+  }
+  if (fill.holeId === HUNTERS_PREY_HORDE_BREAKER_TACTICAL_MASTER_HOLE_ID) {
+    return rememberSelectedAttackFill(
+      context.hordeBreakerTacticalMasterReplacementDecision,
+      fill,
+      "Horde Breaker Tactical Master replacement decision was filled twice.",
+      (value) => {
+        context.hordeBreakerTacticalMasterReplacementDecision = value;
       },
     );
   }
@@ -900,6 +955,34 @@ function processTargetSpatialFactsFill(
   return spatialFactValidation === null
     ? null
     : selectedAttackFillError(spatialFactValidation);
+}
+
+/** The table's facts for the Reaction window on a spell cast at the hit. */
+function processHitSpellCastReactionFactsFill(
+  fill: Extract<BattleFill, { readonly kind: "targetSpatialFacts" }>,
+  context: SelectedAttackFillContext,
+): SelectedAttackFillProcessingResult {
+  if (context.hitSpellCastReactionFacts !== undefined) {
+    return selectedAttackFillError(
+      ATTACK_HIT_SPELL_CAST_REACTION_FACTS_FILLED_TWICE_MESSAGE,
+    );
+  }
+  const parsed = parseSpellCastReactionFactsFill(
+    fill,
+    ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
+  );
+  return Match.value(parsed).pipe(
+    Match.when({ tag: "ok" }, ({ facts }) => {
+      context.hitSpellCastReactionFacts = facts;
+      return null;
+    }),
+    Match.when({ tag: "invalid" }, ({ message }) =>
+      selectedAttackFillError(message),
+    ),
+    /* v8 ignore next -- @preserve -- Internal invariant: the caller routes only the spell-cast Reaction facts hole here. */
+    Match.when({ tag: "notSpellCastReactionFactsFill" }, () => null),
+    Match.exhaustive,
+  );
 }
 
 function processAdditionalAttackRollFill(
@@ -1211,6 +1294,25 @@ function processToolPossessionFill(
   );
 }
 
+function processCunningStrikeOptionFill(
+  fill: Extract<BattleFill, { readonly kind: "cunningStrikeOption" }>,
+  context: SelectedAttackFillContext,
+): SelectedAttackFillProcessingResult {
+  if (fill.holeId !== CUNNING_STRIKE_OPTION_HOLE_ID) {
+    return selectedAttackFillError(
+      "Cunning Strike option fill uses an unexpected Attack hole.",
+    );
+  }
+  return rememberSelectedAttackFill(
+    context.cunningStrikeOption,
+    fill,
+    "Cunning Strike option was filled twice.",
+    (value) => {
+      context.cunningStrikeOption = value;
+    },
+  );
+}
+
 function processCunningStrikeEndTurnCoverFill(
   fill: Extract<
     BattleFill,
@@ -1238,6 +1340,7 @@ export function attackFillSet(
   attackerId: CombatantId,
   state: BattleState,
   attackRollRelationshipFactsAllowed = false,
+  options?: { readonly hordeBreakerTacticalMasterAllowed: true },
 ): AttackFillSet {
   return Match.value(
     selectedAttackFillSet(
@@ -1245,6 +1348,7 @@ export function attackFillSet(
       attackerId,
       state,
       attackRollRelationshipFactsAllowed,
+      options,
     ),
   ).pipe(
     Match.when({ tag: "ok" }, (fillSet) => fillSet),

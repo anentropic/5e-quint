@@ -1,4 +1,3 @@
-import { isReadonlyArrayNonEmpty } from "effect/Array";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 import type { AdmittedSpellFacts } from "./profile.ts";
 import { optionalProperty } from "../../optional-property.ts";
@@ -1210,15 +1209,13 @@ function turnConstraintBundleReactionWindowResult(
   input: SaveGatedTurnConstraintBundleResolveInput,
   failedTargets: readonly CombatantId[],
 ): BattleResolutionResult | undefined {
-  if (!isReadonlyArrayNonEmpty(failedTargets)) return undefined;
+  if (failedTargets.length === 0) return undefined;
   return (
     maybeOpenInterruptWindow(
       input.input.state,
       {
         trigger: "saveFailed",
-        failedTargetIds: failedTargets,
-        // The failed save constrains the target's turns; it applies no condition.
-        appliedConditions: [],
+        targetId: failedTargets[0]!,
         sourceProcedureRef: input.invocation.sourceProcedureRef,
         continuation: spellReplayContinuation(input.input),
       },

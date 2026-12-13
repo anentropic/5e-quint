@@ -118,17 +118,20 @@ export function battleReducerRouteHolesForResolution(
   );
 }
 
-/** The use decision and order kinds, each routed as itself. */
-const USE_DECISION_ROUTE_KINDS = [
+/** The use decision, order and option kinds, each routed as itself. */
+const SHARED_HOLE_AND_FILL_ROUTE_KINDS = [
   "triggeredUseDecision",
   "simultaneousEffectOrder",
+  "cunningStrikeOption",
   "unitFeatureDecision",
+  "heroicInspirationDamageDieDecision",
+  "heroicInspirationDamageDieReplacement",
 ] as const;
 
-function isUseDecisionRouteKind(
+function isSharedHoleAndFillRouteKind(
   kind: string,
-): kind is (typeof USE_DECISION_ROUTE_KINDS)[number] {
-  return (USE_DECISION_ROUTE_KINDS as readonly string[]).includes(kind);
+): kind is (typeof SHARED_HOLE_AND_FILL_ROUTE_KINDS)[number] {
+  return (SHARED_HOLE_AND_FILL_ROUTE_KINDS as readonly string[]).includes(kind);
 }
 
 export function battleReducerRouteHole(
@@ -162,7 +165,7 @@ export function battleReducerRouteHole(
   if (family === "spellTargetAllocation") return ["spellTargetAllocation"];
   if (family === "spellTargetList") return ["spellTargetList"];
   if (family === "targetChoice") return ["targetChoice"];
-  if (isUseDecisionRouteKind(family)) return [family];
+  if (isSharedHoleAndFillRouteKind(family)) return [family];
   if (family === "wildShapeEquipmentDisposition") {
     return ["wildShapeEquipmentDisposition"];
   }
@@ -198,7 +201,7 @@ export function battleReducerRouteFill(
   if (kind === "spellTargetAllocation") return "spellTargetAllocation";
   if (kind === "spellTargetList") return "spellTargetList";
   if (kind === "targetChoice") return "targetChoice";
-  if (isUseDecisionRouteKind(kind)) return kind;
+  if (isSharedHoleAndFillRouteKind(kind)) return kind;
   if (kind === "wildShapeEquipmentDisposition") {
     return "wildShapeEquipmentDisposition";
   }

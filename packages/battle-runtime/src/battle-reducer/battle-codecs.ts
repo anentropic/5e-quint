@@ -38,10 +38,10 @@ import { registeredSpellProcedureDeclarations } from "./spell-procedure-profiles
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_POSITIVE_EFFECTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
-// KERNEL-COVERAGE: runtime-owner BATTLE.ROLLED_DICE.HEROIC_INSPIRATION_REROLL
 // This module owns Effect Schema values for battle state execution.
 
 import {
+  ATTACK_ROLL_FEATURE_ACTIVATION_MODES,
   ATTACK_ROLL_MODES,
   D20_TEST_MULTIPLE_ROLL_MODES,
   D20_TEST_ROLLED_DIE_KEYS,
@@ -53,6 +53,7 @@ import { COVER_BONUS_BY_DEGREE } from "@dnd/shared-algebras/cover-algebra";
 import { STRENGTH_AND_DEXTERITY_SAVE_FAILING_CONDITIONS } from "@dnd/shared-algebras/conditions-algebra";
 import {
   AttackOnceOrDashDisengageHideUtilizeActionRestrictionSchema,
+  BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS,
   OBJECT_INTERACTION_STATES,
 } from "@dnd/shared-algebras/action-economy-algebra";
 import { RETAINED_COMPANION_PROTOCOL_TAGS } from "@dnd/shared-algebras/companion-protocol-algebra";
@@ -107,7 +108,6 @@ import {
   CUNNING_STRIKE_END_TURN_COVER_DEGREES,
   MONK_FOCUS_BATTLE_OPTIONS_SUPPORT_PROFILE,
   REACTION_ROLL_OR_DAMAGE_REDUCTION_SUPPORT_PROFILE,
-  FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE,
 } from "../unit-feature-support.ts";
 import { Match, Schema, type Brand } from "effect";
 import { SpellExecutionFactsSchema } from "./spell-execution-facts-codec.ts";
@@ -246,7 +246,6 @@ import {
   BARDIC_INSPIRATION_DIE_EFFECT_KIND,
   D20_TEST_FEATURE_DIE_EFFECT_KIND,
   FAILED_SAVING_THROW_REROLL_EFFECT_KIND,
-  FAILED_SAVE_REACTION_REROLL_EFFECT_KIND,
   HEROIC_INSPIRATION_REROLL_EFFECT_KIND,
   D20_TEST_DIE_MINIMUM_DECISION_KINDS,
   D20_TEST_DIE_MINIMUM_EFFECT_KIND,
@@ -315,6 +314,19 @@ const BattleCompanionPlacementSchema = Schema.Union([
 type BattleCompanionPlacementEncoded = Schema.Codec.Encoded<
   typeof BattleCompanionPlacementSchema
 >;
+const DamageDieIndexSchema = Schema.Number.pipe(
+  Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+  Schema.brand("NonNegativeInteger"),
+  Schema.brand("Index"),
+);
+const DamageDiePositionFields = {
+  groupIndex: DamageDieIndexSchema,
+  dieIndex: DamageDieIndexSchema,
+};
+const DamageDiePositionSchema = Schema.Struct(DamageDiePositionFields);
+const DamageDieSidesSchema = Schema.Number.pipe(
+  Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+);
 const HpSchema = Schema.Number.pipe(
   Schema.check(Schema.isInt()),
   Schema.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -364,7 +376,7 @@ type WeaponDamageDiceRollChoiceFillEncoded = {
 };
 type AttackDamageDieFloorChoiceFillEncoded = {
   readonly procedureRef: string;
-  readonly selection: (typeof ATTACK_DAMAGE_DIE_FLOOR_CHOICE_SELECTIONS)[number];
+  readonly dice: readonly (readonly (typeof ATTACK_DAMAGE_DIE_FLOOR_CHOICE_SELECTIONS)[number][])[];
 };
 type AttackDamageAbilityModifierChoiceFillEncoded = {
   readonly procedureRef: string;
@@ -1649,19 +1661,39 @@ const BattleLightEmitterAttachmentSchema = Schema.Union([
   }),
 ]);
 
+const BattleOngoingSpellIlluminationEmitterRefSchema = Schema.Struct({
+  kind: Schema.Literal("spellLightEmitter"),
+  effectRef: BattleEffectExecutionRef,
+});
+const BattleMagicSuppressionActiveEffectKinds = [
+  "spellObjectContactDamage",
+  "spatialMeleeSpellAttackProxy",
+] as const;
+const BattleOngoingSpellActiveEffectRefFields = {
+  kind: Schema.Literal("spellActiveEffect"),
+  effectRef: BattleEffectExecutionRef,
+};
+const BattleMagicSuppressionOngoingSpellEffectRefSchema = Schema.Union([
+  BattleOngoingSpellIlluminationEmitterRefSchema,
+  Schema.Struct({
+    ...BattleOngoingSpellActiveEffectRefFields,
+    activeEffectKind: Schema.Literals(BattleMagicSuppressionActiveEffectKinds),
+  }),
+]);
+const BattleOngoingSpellActiveEffectRefSchema = Schema.Struct({
+  ...BattleOngoingSpellActiveEffectRefFields,
+  activeEffectKind: Schema.Literals([
+    ...BattleMagicSuppressionActiveEffectKinds,
+    "spellEndTargetState",
+  ]),
+});
+const BattleOngoingSpellOccurrenceRefSchema = Schema.Union([
+  BattleOngoingSpellIlluminationEmitterRefSchema,
+  BattleOngoingSpellActiveEffectRefSchema,
+]);
 const BattleOngoingSpellEffectRefSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("spellLightEmitter"),
-    effectRef: BattleEffectExecutionRef,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("spellActiveEffect"),
-    activeEffectKind: Schema.Literals([
-      "spellObjectContactDamage",
-      "spatialMeleeSpellAttackProxy",
-    ]),
-    effectRef: BattleEffectExecutionRef,
-  }),
+  BattleOngoingSpellIlluminationEmitterRefSchema,
+  BattleOngoingSpellActiveEffectRefSchema,
   Schema.Struct({
     kind: Schema.Literal("magicSuppressionEmanation"),
     effectRef: BattleEffectExecutionRef,
@@ -1669,22 +1701,6 @@ const BattleOngoingSpellEffectRefSchema = Schema.Union([
     sourceCombatantId: CombatantId,
   }),
 ]);
-const BattleOngoingSpellOccurrenceRefSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("spellLightEmitter"),
-    effectRef: BattleEffectExecutionRef,
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("spellActiveEffect"),
-    activeEffectKind: Schema.Literals([
-      "spellObjectContactDamage",
-      "spatialMeleeSpellAttackProxy",
-    ]),
-    effectRef: BattleEffectExecutionRef,
-  }),
-]);
-const BattleMagicSuppressionOngoingSpellEffectRefSchema =
-  BattleOngoingSpellOccurrenceRefSchema;
 
 const BattleOngoingSpellCombatantTargetSchema = Schema.Struct({
   kind: Schema.Literal("combatant"),
@@ -1903,33 +1919,6 @@ const D20TestNaturalOneRerollHoleOptionsFields = (() => {
   };
 })();
 
-/** A roller's Heroic Inspiration decision on a rolled-dice fill. */
-const BattleRolledDiceHeroicInspirationRerollDecisionSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("decline"),
-    effectKind: Schema.Literal(HEROIC_INSPIRATION_REROLL_EFFECT_KIND),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("rerollRolledDie"),
-    effectKind: Schema.Literal(HEROIC_INSPIRATION_REROLL_EFFECT_KIND),
-    rolledDie: Schema.Union([
-      Schema.Struct({
-        source: Schema.Literal("rolledDiceGroup"),
-        groupIndex: Schema.Number.pipe(
-          Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
-        ),
-      }),
-      Schema.Struct({
-        source: Schema.Literal("weaponDamageDiceRollCandidate"),
-        candidate: Schema.Literals(D20_TEST_ROLLED_DIE_KEYS),
-      }),
-      Schema.Struct({ source: Schema.Literal("spellDamageReroll") }),
-    ]),
-    original: DieRollResultSchema,
-    replacement: DieRollResultSchema,
-  }),
-]);
-
 const HeroicInspirationRerollHoleOptionsFields = (() => {
   const member = pairedBattleHoleNestedMember({
     effectKind: Schema.Literal(HEROIC_INSPIRATION_REROLL_EFFECT_KIND),
@@ -1986,34 +1975,10 @@ const FailedSavingThrowRerollHoleOptionsFields = (() => {
   };
 })();
 
-const FailedSaveReactionRerollHoleOptionsFields = (() => {
-  const member = pairedBattleHoleNestedMember({
-    effectKind: Schema.Literal(FAILED_SAVE_REACTION_REROLL_EFFECT_KIND),
-    rollerId: CombatantId,
-    responderId: CombatantId,
-    rollMode: Schema.Literals(ATTACK_ROLL_MODES),
-  });
-  return {
-    labeled: {
-      failedSaveReactionRerolls: Schema.optionalKey(
-        Schema.Tuple([member.labeled]),
-      ),
-    },
-    mechanical: {
-      failedSaveReactionRerolls: Schema.optionalKey(
-        Schema.Tuple([member.mechanical]),
-      ),
-    },
-  };
-})();
-
 /** Every reroll a saving throw hole can offer. */
 const SavingThrowRerollHoleOptionsFields = mergeBattleHoleFieldPairs(
-  mergeBattleHoleFieldPairs(
-    D20TestRerollHoleOptionsFields,
-    FailedSavingThrowRerollHoleOptionsFields,
-  ),
-  FailedSaveReactionRerollHoleOptionsFields,
+  D20TestRerollHoleOptionsFields,
+  FailedSavingThrowRerollHoleOptionsFields,
 );
 
 const BardicInspirationDieHoleOptionsFields = (() => {
@@ -2038,14 +2003,20 @@ const D20TestFeatureDieHoleOptionsFields = (() => {
   const member = pairedBattleHoleNestedMember({
     effectKind: Schema.Literal(D20_TEST_FEATURE_DIE_EFFECT_KIND),
     rollerId: CombatantId,
+    procedureRef: BattleProcedureExecutionRef,
+    refundSpendOnStillFailed: Schema.Boolean,
     dieSize: DamageDieSizeSchema,
   });
   return {
     labeled: {
-      d20TestFeatureDice: Schema.optionalKey(Schema.Tuple([member.labeled])),
+      d20TestFeatureDice: Schema.optionalKey(
+        Schema.NonEmptyArray(member.labeled),
+      ),
     },
     mechanical: {
-      d20TestFeatureDice: Schema.optionalKey(Schema.Tuple([member.mechanical])),
+      d20TestFeatureDice: Schema.optionalKey(
+        Schema.NonEmptyArray(member.mechanical),
+      ),
     },
   };
 })();
@@ -2118,11 +2089,11 @@ const AttackRollFeatureActivationFields = (() => {
       procedureRef: BattleProcedureExecutionRef,
       unitId: Schema.optionalKey(Schema.Never),
       label: Schema.optionalKey(Schema.Never),
-      rollMode: Schema.Literals(ATTACK_ROLL_MODES),
+      rollMode: Schema.Literals(ATTACK_ROLL_FEATURE_ACTIVATION_MODES),
     },
     {
       procedureRef: BattleProcedureExecutionRef,
-      rollMode: Schema.Literals(ATTACK_ROLL_MODES),
+      rollMode: Schema.Literals(ATTACK_ROLL_FEATURE_ACTIVATION_MODES),
     },
   );
   return {
@@ -2653,6 +2624,16 @@ const BattleAttackOutcomePointSchema = Schema.Struct({
   outcome: Schema.Literals(ATTACK_OUTCOME_POINT_EVENTS),
 });
 
+const BattleCunningStrikeOptionSchema = Schema.Struct({
+  procedureRef: BattleProcedureExecutionRef,
+  optionId: Schema.Literals(BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS),
+  sourceDamageRiderProcedureRef: BattleProcedureExecutionRef,
+  dieCost: Schema.Struct({
+    dice: Schema.Literal(1),
+    dieSize: Schema.Literal(6),
+  }),
+});
+
 const BattleSimultaneousEffectOrderOptionSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("triggeredUse"),
@@ -2717,129 +2698,177 @@ const SelfRestorationChoiceHoleSchema = Schema.Struct({
   conditions: Schema.NonEmptyArray(SelfRestorationConditionSchema),
 });
 
-const AdditionalStructuralHolePayloadMembers = [
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("startTurnOccurrenceOrder"),
-    actorId: CombatantId,
-    occurrences: Schema.TupleWithRest(
-      Schema.Tuple([
-        BattleStartTurnOccurrenceOptionSchema,
-        BattleStartTurnOccurrenceOptionSchema,
-      ]),
-      [BattleStartTurnOccurrenceOptionSchema],
-    ),
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("temporaryHitPointChoice"),
-    sourceCombatantId: CombatantId,
-    sourceProcedureRef: BattleProcedureExecutionRef,
-    effectRef: BattleEffectExecutionRef,
-    sourceTurn: BattleStartTurnSourceTurnSchema,
-    occurrenceId: BattleStartTurnOccurrenceId,
-    existingTemporaryHitPoints: HpSchema,
-    grantedTemporaryHitPoints: HpSchema,
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("persistentAreaSourceTurnTranslation"),
-    sourceCombatantId: CombatantId,
-    sourceProcedureRef: BattleProcedureExecutionRef,
-    effectRef: BattleEffectExecutionRef,
-    areaId: BattleAreaId,
-    distanceFeet: MovementFeet,
-    directionRequirement: Schema.Literal("awayFromSource"),
-    requiresTableSpatialFact: Schema.Literal(true),
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("turnStartHeroicInspirationChoice"),
-    sourceProcedureRef: BattleProcedureExecutionRef,
-    sourceTurn: BattleStartTurnSourceTurnSchema,
-    occurrenceId: BattleStartTurnOccurrenceId,
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("triggeredUseDecision"),
-    useRef: BattleProcedureExecutionRef,
-    actorId: CombatantId,
-    point: BattleAttackOutcomePointSchema,
-    choices: Schema.Union([
-      Schema.Tuple([
-        Schema.Literal(USE_OR_DECLINE_CHOICES[0]),
-        Schema.Literal(USE_OR_DECLINE_CHOICES[1]),
-      ]),
-      Schema.Tuple([
-        Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[0]),
-        Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[1]),
-        Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[2]),
-        Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[3]),
-      ]),
-      Schema.Tuple([
-        Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[0]),
-        Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[1]),
-        Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[2]),
-      ]),
-    ]),
-  }),
-  Schema.Struct({
-    ...BattleHoleBaseSchema,
-    kind: Schema.Literal("simultaneousEffectOrder"),
-    actorId: CombatantId,
-    point: BattleAttackOutcomePointSchema,
-    effects: Schema.TupleWithRest(
-      Schema.Tuple([
-        BattleSimultaneousEffectOrderOptionSchema,
-        BattleSimultaneousEffectOrderOptionSchema,
-      ]),
-      [BattleSimultaneousEffectOrderOptionSchema],
-    ),
-  }),
-  EndTurnOccurrenceOrderHoleSchema,
-  SelfRestorationChoiceHoleSchema,
-] as const;
+const ConsumableHealingRecipientValueSchema = Schema.Struct({
+  recipient: Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("drink") }),
+    Schema.Struct({
+      kind: Schema.Literal("administer"),
+      targetId: CombatantId,
+      distanceFeet: MovementFeet,
+    }),
+  ]),
+  swallowed: Schema.Literal(true),
+});
 
-const AdditionalStructuralMechanicalHolePayloadMembers = [
-  Schema.Struct({
-    ...BattleHoleBaseFieldsSchema,
-    kind: Schema.Literal("startTurnOccurrenceOrder"),
-    actorId: CombatantId,
-    occurrences: Schema.TupleWithRest(
-      Schema.Tuple([
-        BattleMechanicalStartTurnOccurrenceOptionSchema,
-        BattleMechanicalStartTurnOccurrenceOptionSchema,
+const ConsumableHealingRecipientHoleSchema = Schema.Struct({
+  ...BattleHoleBaseSchema,
+  kind: Schema.Literal("consumableHealingRecipient"),
+  actorId: CombatantId,
+  choices: Schema.Array(CombatantId),
+  administerRangeFeet: MovementFeet,
+});
+
+function pairedBattleHoleSchemaFromLabeled<
+  const Fields extends Schema.Struct.Fields & { readonly label: Schema.Top },
+>(labeled: Schema.Struct<Fields>) {
+  return {
+    labeled,
+    mechanical: mechanicalBattleHoleSchemaFromLabeled(labeled),
+  };
+}
+
+const AdditionalStructuralHolePayloadMembers = [
+  {
+    labeled: Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("startTurnOccurrenceOrder"),
+      actorId: CombatantId,
+      occurrences: Schema.TupleWithRest(
+        Schema.Tuple([
+          BattleStartTurnOccurrenceOptionSchema,
+          BattleStartTurnOccurrenceOptionSchema,
+        ]),
+        [BattleStartTurnOccurrenceOptionSchema],
+      ),
+    }),
+    mechanical: Schema.Struct({
+      ...BattleHoleBaseFieldsSchema,
+      kind: Schema.Literal("startTurnOccurrenceOrder"),
+      actorId: CombatantId,
+      occurrences: Schema.TupleWithRest(
+        Schema.Tuple([
+          BattleMechanicalStartTurnOccurrenceOptionSchema,
+          BattleMechanicalStartTurnOccurrenceOptionSchema,
+        ]),
+        [BattleMechanicalStartTurnOccurrenceOptionSchema],
+      ),
+    }),
+  },
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("temporaryHitPointChoice"),
+      sourceCombatantId: CombatantId,
+      sourceProcedureRef: BattleProcedureExecutionRef,
+      effectRef: BattleEffectExecutionRef,
+      sourceTurn: BattleStartTurnSourceTurnSchema,
+      occurrenceId: BattleStartTurnOccurrenceId,
+      recipientId: Schema.optionalKey(Schema.Never),
+      existingTemporaryHitPoints: HpSchema,
+      grantedTemporaryHitPoints: HpSchema,
+    }),
+  ),
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("temporaryHitPointChoice"),
+      sourceCombatantId: CombatantId,
+      sourceProcedureRef: BattleProcedureExecutionRef,
+      recipientId: CombatantId,
+      effectRef: Schema.optionalKey(Schema.Never),
+      sourceTurn: Schema.optionalKey(Schema.Never),
+      occurrenceId: Schema.optionalKey(Schema.Never),
+      existingTemporaryHitPoints: HpSchema,
+      grantedTemporaryHitPoints: HpSchema,
+    }),
+  ),
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("persistentAreaSourceTurnTranslation"),
+      sourceCombatantId: CombatantId,
+      sourceProcedureRef: BattleProcedureExecutionRef,
+      effectRef: BattleEffectExecutionRef,
+      areaId: BattleAreaId,
+      distanceFeet: MovementFeet,
+      directionRequirement: Schema.Literal("awayFromSource"),
+      requiresTableSpatialFact: Schema.Literal(true),
+    }),
+  ),
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("turnStartHeroicInspirationChoice"),
+      sourceProcedureRef: BattleProcedureExecutionRef,
+      sourceTurn: BattleStartTurnSourceTurnSchema,
+      occurrenceId: BattleStartTurnOccurrenceId,
+    }),
+  ),
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("triggeredUseDecision"),
+      useRef: BattleProcedureExecutionRef,
+      actorId: CombatantId,
+      point: BattleAttackOutcomePointSchema,
+      choices: Schema.Union([
+        Schema.Tuple([
+          Schema.Literal(USE_OR_DECLINE_CHOICES[0]),
+          Schema.Literal(USE_OR_DECLINE_CHOICES[1]),
+        ]),
+        Schema.Tuple([
+          Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[0]),
+          Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[1]),
+          Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[2]),
+          Schema.Literal(OPEN_HAND_TECHNIQUE_DECISION_CHOICES[3]),
+        ]),
+        Schema.Tuple([
+          Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[0]),
+          Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[1]),
+          Schema.Literal(BRUTAL_STRIKE_EFFECT_DECISION_CHOICES[2]),
+        ]),
       ]),
-      [BattleMechanicalStartTurnOccurrenceOptionSchema],
-    ),
-  }),
-  mechanicalBattleHoleSchemaFromLabeled(
-    AdditionalStructuralHolePayloadMembers[1],
+    }),
   ),
-  mechanicalBattleHoleSchemaFromLabeled(
-    AdditionalStructuralHolePayloadMembers[2],
+  {
+    labeled: Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("simultaneousEffectOrder"),
+      actorId: CombatantId,
+      point: BattleAttackOutcomePointSchema,
+      effects: Schema.TupleWithRest(
+        Schema.Tuple([
+          BattleSimultaneousEffectOrderOptionSchema,
+          BattleSimultaneousEffectOrderOptionSchema,
+        ]),
+        [BattleSimultaneousEffectOrderOptionSchema],
+      ),
+    }),
+    mechanical: Schema.Struct({
+      ...BattleHoleBaseFieldsSchema,
+      kind: Schema.Literal("simultaneousEffectOrder"),
+      actorId: CombatantId,
+      point: BattleAttackOutcomePointSchema,
+      effects: Schema.TupleWithRest(
+        Schema.Tuple([
+          BattleMechanicalSimultaneousEffectOrderOptionSchema,
+          BattleMechanicalSimultaneousEffectOrderOptionSchema,
+        ]),
+        [BattleMechanicalSimultaneousEffectOrderOptionSchema],
+      ),
+    }),
+  },
+  pairedBattleHoleSchemaFromLabeled(
+    Schema.Struct({
+      ...BattleHoleBaseSchema,
+      kind: Schema.Literal("cunningStrikeOption"),
+      actorId: CombatantId,
+      options: Schema.NonEmptyArray(BattleCunningStrikeOptionSchema),
+    }),
   ),
-  mechanicalBattleHoleSchemaFromLabeled(
-    AdditionalStructuralHolePayloadMembers[3],
-  ),
-  mechanicalBattleHoleSchemaFromLabeled(
-    AdditionalStructuralHolePayloadMembers[4],
-  ),
-  Schema.Struct({
-    ...BattleHoleBaseFieldsSchema,
-    kind: Schema.Literal("simultaneousEffectOrder"),
-    actorId: CombatantId,
-    point: BattleAttackOutcomePointSchema,
-    effects: Schema.TupleWithRest(
-      Schema.Tuple([
-        BattleMechanicalSimultaneousEffectOrderOptionSchema,
-        BattleMechanicalSimultaneousEffectOrderOptionSchema,
-      ]),
-      [BattleMechanicalSimultaneousEffectOrderOptionSchema],
-    ),
-  }),
-  mechanicalBattleHoleSchemaFromLabeled(EndTurnOccurrenceOrderHoleSchema),
-  mechanicalBattleHoleSchemaFromLabeled(SelfRestorationChoiceHoleSchema),
+  pairedBattleHoleSchemaFromLabeled(EndTurnOccurrenceOrderHoleSchema),
+  pairedBattleHoleSchemaFromLabeled(SelfRestorationChoiceHoleSchema),
+  pairedBattleHoleSchemaFromLabeled(ConsumableHealingRecipientHoleSchema),
 ] as const;
 
 const BattleSpellSaveCoverSchema = Schema.Union([
@@ -3295,7 +3324,10 @@ const BattleHolePayloadMembers = [
       ...BattleD20RollModifierTermsField,
     },
     mergeBattleHoleFieldPairs(
-      AttackRollMissToHitReplacementFields,
+      mergeBattleHoleFieldPairs(
+        AttackRollFeatureActivationFields,
+        AttackRollMissToHitReplacementFields,
+      ),
       mergeBattleHoleFieldPairs(
         SpellAttackRerollHoleOptionsFields,
         mergeBattleHoleFieldPairs(
@@ -3309,21 +3341,16 @@ const BattleHolePayloadMembers = [
     {
       ...BattleHoleBaseFieldsSchema,
       kind: Schema.Literal("rolledDice"),
-      rollerId: CombatantId,
       attack: SupportedAttackActionOptionSchema,
       critical: Schema.Boolean,
-      damageDice: Schema.Union([
-        Schema.Struct({
-          kind: Schema.Literal("fixed"),
-          groups: Schema.Array(
-            Schema.Struct({
-              dice: DiceExprSchema.fields.dice,
-              dieSize: DiceExprSchema.fields.dieSize,
-            }),
-          ),
-        }),
-        Schema.Struct({ kind: Schema.Literal("selectionDependent") }),
-      ]),
+      damageDice: Schema.Struct({
+        groups: Schema.Array(
+          Schema.Struct({
+            dice: DiceExprSchema.fields.dice,
+            dieSize: DiceExprSchema.fields.dieSize,
+          }),
+        ),
+      }),
       attackDamageRiders: Schema.optionalKey(
         Schema.Array(
           Schema.Struct({
@@ -3344,21 +3371,6 @@ const BattleHolePayloadMembers = [
       spellMarkedDamageRiders: Schema.optionalKey(
         Schema.Array(SpellMarkedDamageRiderSchema),
       ),
-      cunningStrikeOptions: Schema.optionalKey(
-        Schema.Array(
-          Schema.Struct({
-            procedureRef: BattleProcedureExecutionRef,
-            optionId: Schema.Literals(
-              BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
-            ),
-            sourceDamageRiderProcedureRef: BattleProcedureExecutionRef,
-            dieCost: Schema.Struct({
-              dice: Schema.Literal(1),
-              dieSize: Schema.Literal(6),
-            }),
-          }),
-        ),
-      ),
       weaponDamageDiceRollChoiceProcedureRefs: Schema.optionalKey(
         Schema.Array(BattleProcedureExecutionRef),
       ),
@@ -3371,17 +3383,13 @@ const BattleHolePayloadMembers = [
         labeled: {},
         mechanical: { attack: MechanicalSupportedAttackActionOptionSchema },
       },
-      mergeBattleHoleFieldPairs(
-        AttackDamageAbilityModifierChoiceHoleFields,
-        HeroicInspirationRerollHoleOptionsFields,
-      ),
+      AttackDamageAbilityModifierChoiceHoleFields,
     ),
   ),
   pairedBattleHoleMemberWithFields(
     {
       ...BattleHoleBaseFieldsSchema,
       kind: Schema.Literal("rolledDice"),
-      rollerId: CombatantId,
       critical: Schema.Boolean,
       sourceProcedureRef: BattleProcedureExecutionRef,
       allocatedDamageDice: Schema.optionalKey(Schema.Never),
@@ -3389,42 +3397,23 @@ const BattleHolePayloadMembers = [
         Schema.Array(SpellMarkedDamageRiderSchema),
       ),
     },
-    mergeBattleHoleFieldPairs(
-      SpellDamageRerollHoleOptionsFields,
-      HeroicInspirationRerollHoleOptionsFields,
-    ),
+    SpellDamageRerollHoleOptionsFields,
   ),
-  pairedBattleHoleMemberWithFields(
-    {
-      ...BattleHoleBaseFieldsSchema,
-      kind: Schema.Literal("rolledDice"),
-      rollerId: CombatantId,
-      critical: Schema.Boolean,
-      sourceProcedureRef: BattleProcedureExecutionRef,
-      allocatedDamageDice: Schema.Struct({
-        groups: Schema.Array(
-          Schema.Struct({
-            targetId: CombatantId,
-            dice: PositiveIntegerSchema,
-            dieSize: PositiveIntegerSchema,
-          }),
-        ),
-      }),
-    },
-    HeroicInspirationRerollHoleOptionsFields,
-  ),
-  // Spell healing and Temporary Hit Points rolls: no critical, so after the
-  // spell damage members.
-  pairedBattleHoleMemberWithFields(
-    {
-      ...BattleHoleBaseFieldsSchema,
-      kind: Schema.Literal("rolledDice"),
-      rollerId: CombatantId,
-      sourceProcedureRef: BattleProcedureExecutionRef,
-      critical: Schema.optionalKey(Schema.Never),
-    },
-    HeroicInspirationRerollHoleOptionsFields,
-  ),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("rolledDice"),
+    critical: Schema.Boolean,
+    sourceProcedureRef: BattleProcedureExecutionRef,
+    allocatedDamageDice: Schema.Struct({
+      groups: Schema.Array(
+        Schema.Struct({
+          targetId: CombatantId,
+          dice: PositiveIntegerSchema,
+          dieSize: PositiveIntegerSchema,
+        }),
+      ),
+    }),
+  }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("rolledDice"),
@@ -4068,6 +4057,23 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("heroicInspirationDamageDieDecision"),
+    dice: Schema.NonEmptyArray(
+      Schema.Struct({
+        ...DamageDiePositionFields,
+        dieSize: DamageDieSidesSchema,
+        face: DieRollResultSchema,
+      }),
+    ),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("heroicInspirationDamageDieReplacement"),
+    position: DamageDiePositionSchema,
+    dieSize: DamageDieSidesSchema,
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("unitFeatureDecision"),
     choices: Schema.Union([
       Schema.Tuple([Schema.Literal("use"), Schema.Literal("decline")]),
@@ -4312,7 +4318,7 @@ const BattleHolePayloadUnionSchema = Schema.Union([
   ...RemainingBattleHolePayloadMembers.map(({ labeled }) => labeled),
   ...GenericSavingThrowHolePayloadMembers,
   DirectionalPersistentAreaDirectionChoiceHolePayloadMember,
-  ...AdditionalStructuralHolePayloadMembers,
+  ...AdditionalStructuralHolePayloadMembers.map(({ labeled }) => labeled),
 ]);
 
 const BattleHolePayloadSchema = exhaustiveBattleHoleSchema(
@@ -4334,7 +4340,7 @@ const BattleOrdinaryHolePayloadUnionSchema = Schema.Union([
   ...RemainingBattleHolePayloadMembers.map(({ labeled }) => labeled),
   ...GenericSavingThrowHolePayloadMembers,
   DirectionalPersistentAreaDirectionChoiceHolePayloadMember,
-  ...AdditionalStructuralHolePayloadMembers,
+  ...AdditionalStructuralHolePayloadMembers.map(({ labeled }) => labeled),
 ]);
 export const BattleOrdinaryHoleSchema: Schema.Codec<
   BattleOrdinaryHole,
@@ -4363,7 +4369,7 @@ const BattleMechanicalOrdinaryHoleCodecSchema = Schema.Union([
   mechanicalBattleHoleSchemaFromLabeled(
     DirectionalPersistentAreaDirectionChoiceHolePayloadMember,
   ),
-  ...AdditionalStructuralMechanicalHolePayloadMembers,
+  ...AdditionalStructuralHolePayloadMembers.map(({ mechanical }) => mechanical),
 ]);
 export const BattleMechanicalOrdinaryHoleSchema: typeof BattleMechanicalOrdinaryHoleCodecSchema =
   BattleMechanicalOrdinaryHoleCodecSchema.annotate({
@@ -4566,17 +4572,39 @@ function battleD20TestOutcomeAddedDieDecisionSchema<
   ]);
 }
 
+const D20TestFeatureDieDecisionFields = {
+  effectKind: Schema.Literal(D20_TEST_FEATURE_DIE_EFFECT_KIND),
+  procedureRef: BattleProcedureExecutionRef,
+} as const;
+const D20TestFeatureDieDeclineSchema = Schema.Struct({
+  ...D20TestFeatureDieDecisionFields,
+  kind: Schema.Literal("decline"),
+});
+const D20TestFeatureDieRollFields = {
+  ...D20TestFeatureDieDecisionFields,
+  kind: Schema.Literal("addDie"),
+  dieRoll: BattleDieRollResultSchema,
+} as const;
+const D20TestFeatureDieDecisionSchema = Schema.Union([
+  D20TestFeatureDieDeclineSchema,
+  Schema.Struct(D20TestFeatureDieRollFields),
+]);
+const D20TestOutcomeFeatureDieDecisionSchema = Schema.Union([
+  D20TestFeatureDieDeclineSchema,
+  Schema.Struct({ ...D20TestFeatureDieRollFields, succeeded: Schema.Boolean }),
+]);
+
 const BattleAbilityCheckAddedDieDecisionsSchema = Schema.NonEmptyArray(
   Schema.Union([
     battleD20TestAddedDieDecisionSchema(BARDIC_INSPIRATION_DIE_EFFECT_KIND),
-    battleD20TestAddedDieDecisionSchema(D20_TEST_FEATURE_DIE_EFFECT_KIND),
+    D20TestFeatureDieDecisionSchema,
   ]),
 );
 
 const BattleDeathSavingThrowAddedDieDecisionsSchema = Schema.NonEmptyArray(
   Schema.Union([
     battleD20TestAddedDieDecisionSchema(BARDIC_INSPIRATION_DIE_EFFECT_KIND),
-    battleD20TestAddedDieDecisionSchema(D20_TEST_FEATURE_DIE_EFFECT_KIND),
+    D20TestFeatureDieDecisionSchema,
   ]),
 );
 
@@ -4589,9 +4617,7 @@ const BattleRolledOutcomeAddedDieDecisionsSchema = Schema.NonEmptyArray(
     battleD20TestOutcomeAddedDieDecisionSchema(
       BARDIC_INSPIRATION_DIE_EFFECT_KIND,
     ),
-    battleD20TestOutcomeAddedDieDecisionSchema(
-      D20_TEST_FEATURE_DIE_EFFECT_KIND,
-    ),
+    D20TestOutcomeFeatureDieDecisionSchema,
   ]),
 );
 
@@ -4630,39 +4656,16 @@ const BattleConcentrationSavingThrowValueSchema = Schema.Union([
   BattleD20TestRolledOutcomeSchema,
   BattleD20TestWithoutRollOutcomeSchema,
 ]);
-const BattleFailedSaveReactionRerollChoiceFields = {
-  procedureRef: BattleProcedureExecutionRef,
-  rollerId: CombatantId,
-  rollerPosition: Schema.Union([
-    Schema.Struct({ kind: Schema.Literal("responder") }),
-    Schema.Struct({
-      kind: Schema.Literal("withinRange"),
-      rangeFeet: MovementFeet,
-    }),
-  ]),
-} as const;
-type BattleFailedSaveReactionRerollChoiceEncoded = Schema.Codec.Encoded<
-  Schema.Struct<typeof BattleFailedSaveReactionRerollChoiceFields>
->;
-const BattleFailedSaveReactionRerollSchema = Schema.Struct({
-  effectKind: Schema.Literal(FAILED_SAVE_REACTION_REROLL_EFFECT_KIND),
-  responderId: CombatantId,
-  newRoll: BattleD20TestRolledOutcomeSchema,
-});
 const BattleSavingThrowOutcomeSchema = Schema.Union([
   Schema.Struct({
     targetId: CombatantId,
     ...BattleD20TestRolledOutcomeFields,
     cover: Schema.optionalKey(Schema.Literals(BONUS_COVER_TYPES)),
-    failedSaveReactionReroll: Schema.optionalKey(
-      BattleFailedSaveReactionRerollSchema,
-    ),
   }),
   Schema.Struct({
     targetId: CombatantId,
     ...BattleD20TestWithoutRollOutcomeFields,
     cover: Schema.optionalKey(Schema.Never),
-    failedSaveReactionReroll: Schema.optionalKey(Schema.Never),
   }),
 ]);
 
@@ -5080,7 +5083,8 @@ type BattleFillEncoded =
                   readonly kind: "spellActiveEffect";
                   readonly activeEffectKind:
                     | "spellObjectContactDamage"
-                    | "spatialMeleeSpellAttackProxy";
+                    | "spatialMeleeSpellAttackProxy"
+                    | "spellEndTargetState";
                   readonly effectRef: string;
                 }
               | {
@@ -5114,7 +5118,8 @@ type BattleFillEncoded =
                     readonly kind: "spellActiveEffect";
                     readonly activeEffectKind:
                       | "spellObjectContactDamage"
-                      | "spatialMeleeSpellAttackProxy";
+                      | "spatialMeleeSpellAttackProxy"
+                      | "spellEndTargetState";
                     readonly effectRef: string;
                   }
                 | {
@@ -5325,6 +5330,11 @@ type BattleFillEncoded =
       };
     }
   | {
+      readonly kind: "consumableHealingRecipient";
+      readonly holeId: string;
+      readonly value: (typeof ConsumableHealingRecipientValueSchema)["Encoded"];
+    }
+  | {
       readonly kind: "temporaryHitPointChoice";
       readonly holeId: string;
       readonly value: (typeof BATTLE_TEMPORARY_HIT_POINT_CHOICES)[number];
@@ -5349,6 +5359,19 @@ type BattleFillEncoded =
           ...EncodedSimultaneousEffectRef[],
         ];
       };
+    }
+  | {
+      readonly kind: "cunningStrikeOption";
+      readonly holeId: string;
+      readonly value:
+        | { readonly kind: "decline" }
+        | {
+            readonly kind: "use";
+            readonly option: {
+              readonly procedureRef: string;
+              readonly optionId: (typeof BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS)[number];
+            };
+          };
     }
   | {
       readonly kind: "persistentAreaSourceTurnTranslation";
@@ -5571,6 +5594,23 @@ type BattleFillEncoded =
           };
     }
   | {
+      readonly kind: "heroicInspirationDamageDieDecision";
+      readonly holeId: string;
+      readonly value:
+        | { readonly kind: "keep" }
+        | {
+            readonly kind: "reroll";
+            readonly position: Schema.Codec.Encoded<
+              typeof DamageDiePositionSchema
+            >;
+          };
+    }
+  | {
+      readonly kind: "heroicInspirationDamageDieReplacement";
+      readonly holeId: string;
+      readonly value: Schema.Codec.Encoded<typeof DieRollResultSchema>;
+    }
+  | {
       readonly kind: "unitFeatureDecision";
       readonly holeId: string;
       readonly value:
@@ -5651,11 +5691,6 @@ type BattleFillEncoded =
   | {
       readonly kind: "rolledDice";
       readonly holeId: string;
-      readonly selectedAttackDamageRiderProcedureRefs?: readonly string[];
-      readonly cunningStrikeOption?: {
-        readonly procedureRef: string;
-        readonly optionId: (typeof BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS)[number];
-      };
       readonly weaponDamageDiceRollChoice?: WeaponDamageDiceRollChoiceFillEncoded;
       readonly attackDamageDieFloorChoice?: AttackDamageDieFloorChoiceFillEncoded;
       readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoiceFillEncoded;
@@ -5800,11 +5835,6 @@ type BattleFillEncoded =
                   readonly fills: readonly BattleFillEncoded[];
                 }
               | {
-                  readonly kind: "castAttackHitBonusActionSpell";
-                  readonly procedureRef: string;
-                  readonly fills: readonly BattleFillEncoded[];
-                }
-              | {
                   readonly kind: "opportunityAttack";
                   readonly selection: BattleInterruptAttackExecutionSelectionEncoded;
                   readonly fills: readonly BattleFillEncoded[];
@@ -5824,11 +5854,7 @@ type BattleFillEncoded =
                     | "attackDamageReduction"
                     | "fallDamageReduction";
                   readonly fills: readonly BattleFillEncoded[];
-                }
-              | ({
-                  readonly kind: "failedSaveReactionReroll";
-                  readonly fills: readonly [];
-                } & BattleFailedSaveReactionRerollChoiceEncoded);
+                };
           };
     }
   | {
@@ -6150,11 +6176,6 @@ export function battleInterruptDecisionFillSchema() {
             fills: Schema.Array(BattleFillSchema),
           }),
           Schema.Struct({
-            kind: Schema.Literal("castAttackHitBonusActionSpell"),
-            procedureRef: BattleProcedureExecutionRef,
-            fills: Schema.Array(BattleFillSchema),
-          }),
-          Schema.Struct({
             kind: Schema.Literal("opportunityAttack"),
             selection: BattleInterruptAttackExecutionSelectionSchema,
             fills: Schema.Array(BattleFillSchema),
@@ -6175,12 +6196,6 @@ export function battleInterruptDecisionFillSchema() {
               "fallDamageReduction",
             ]),
             fills: Schema.Array(BattleFillSchema),
-          }),
-          Schema.Struct({
-            kind: Schema.Literal("failedSaveReactionReroll"),
-            ...BattleFailedSaveReactionRerollChoiceFields,
-            // The new roll is asked on the save's own hole when it replays.
-            fills: Schema.Tuple([]),
           }),
         ]),
       }),
@@ -6698,6 +6713,11 @@ export const BattleFillSchema: Schema.Codec<
       }),
     }),
     Schema.Struct({
+      kind: Schema.Literal("consumableHealingRecipient"),
+      holeId: BattleHoleIdSchema,
+      value: ConsumableHealingRecipientValueSchema,
+    }),
+    Schema.Struct({
       kind: Schema.Literal("temporaryHitPointChoice"),
       holeId: BattleHoleIdSchema,
       value: Schema.Literals(BATTLE_TEMPORARY_HIT_POINT_CHOICES),
@@ -6724,6 +6744,22 @@ export const BattleFillSchema: Schema.Codec<
       kind: Schema.Literal("triggeredUseDecision"),
       holeId: BattleHoleIdSchema,
       value: Schema.Literals(TRIGGERED_USE_CHOICES),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("cunningStrikeOption"),
+      holeId: BattleHoleIdSchema,
+      value: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("decline") }),
+        Schema.Struct({
+          kind: Schema.Literal("use"),
+          option: Schema.Struct({
+            procedureRef: BattleProcedureExecutionRef,
+            optionId: Schema.Literals(
+              BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
+            ),
+          }),
+        }),
+      ]),
     }),
     Schema.Struct({
       kind: Schema.Literal("persistentAreaSourceTurnTranslation"),
@@ -6837,6 +6873,22 @@ export const BattleFillSchema: Schema.Codec<
       value: BattleMovableLightPlacementValueSchema,
     }),
     Schema.Struct({
+      kind: Schema.Literal("heroicInspirationDamageDieDecision"),
+      holeId: BattleHoleIdSchema,
+      value: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("keep") }),
+        Schema.Struct({
+          kind: Schema.Literal("reroll"),
+          position: DamageDiePositionSchema,
+        }),
+      ]),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("heroicInspirationDamageDieReplacement"),
+      holeId: BattleHoleIdSchema,
+      value: DieRollResultSchema,
+    }),
+    Schema.Struct({
       kind: Schema.Literal("unitFeatureDecision"),
       holeId: BattleHoleIdSchema,
       value: Schema.Literals([
@@ -6907,15 +6959,6 @@ export const BattleFillSchema: Schema.Codec<
     Schema.Struct({
       kind: Schema.Literal("rolledDice"),
       holeId: BattleHoleIdSchema,
-      selectedAttackDamageRiderProcedureRefs: Schema.optionalKey(
-        Schema.Array(BattleProcedureExecutionRef),
-      ),
-      cunningStrikeOption: Schema.optionalKey(
-        Schema.Struct({
-          procedureRef: BattleProcedureExecutionRef,
-          optionId: Schema.Literals(BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS),
-        }),
-      ),
       weaponDamageDiceRollChoice: Schema.optionalKey(
         Schema.Struct({
           procedureRef: BattleProcedureExecutionRef,
@@ -6931,7 +6974,9 @@ export const BattleFillSchema: Schema.Codec<
         Schema.Struct({
           procedureRef: BattleProcedureExecutionRef,
           unitId: Schema.optionalKey(Schema.Never),
-          selection: AttackDamageDieFloorChoiceSelectionSchema,
+          dice: Schema.Array(
+            Schema.Array(AttackDamageDieFloorChoiceSelectionSchema),
+          ),
         }),
       ),
       attackDamageAbilityModifierChoice: Schema.optionalKey(
@@ -6953,9 +6998,6 @@ export const BattleFillSchema: Schema.Codec<
             }),
           ),
         }),
-      ),
-      heroicInspirationReroll: Schema.optionalKey(
-        BattleRolledDiceHeroicInspirationRerollDecisionSchema,
       ),
       value: Schema.NonEmptyArray(BattleRolledDiceGroupSchema),
     }),
@@ -7266,6 +7308,10 @@ export const RuntimeActionResourceSchema = Schema.Union([
     sourceProcedureRef: BattleProcedureExecutionRef,
     sourceUnitId: Schema.optionalKey(Schema.Never),
     restriction: BattleActionRestrictionSchema,
+    remainingAttacks: Schema.Literals(BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS),
+    firedLoadingWeaponObjectIds: Schema.Array(BattleObjectId).pipe(
+      Schema.check(Schema.isUnique()),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal("action"),
@@ -8332,7 +8378,7 @@ function characterProcedureBindingsAreValid(
     ) &&
     new Set(procedureBindings.map((binding) => binding.procedureRef)).size ===
       procedureBindings.length &&
-    markedSecondaryDamageSpellBindingsAreValid(procedureBindings) &&
+    spellScopedClassFeatureBindingsAreValid(procedureBindings) &&
     procedureBindings.every((binding) =>
       characterProcedureBindingSourceIsValid(
         binding,
@@ -8342,36 +8388,51 @@ function characterProcedureBindingsAreValid(
   );
 }
 
-function markedSecondaryDamageSpellBindingsAreValid(
+function spellScopedClassFeatureBindingsAreValid(
   bindings: EncodedCharacterBattleCreatureOrigin["execution"]["procedureBindings"],
 ): boolean {
-  const features = bindings.flatMap(({ procedure }) =>
-    procedure.kind === "unitSupportProfile" &&
-    typeof procedure.execution === "object" &&
-    procedure.execution.kind === "markedDamageSecondaryTarget"
-      ? [
-          {
-            source: procedure.source,
-            refs: procedure.execution.markSpellProcedureRefs,
-          },
-        ]
-      : [],
+  const spellRefs = new Set(
+    bindings.flatMap(({ procedure, procedureRef }) =>
+      procedure.kind === "spellInvocation" ||
+      procedure.kind === "unavailableSpellInvocation"
+        ? [procedureRef]
+        : [],
+    ),
   );
-  const [feature, duplicate] = features;
-  if (feature === undefined) return true;
-  return (
-    duplicate === undefined &&
-    feature.source.kind === "intrinsic" &&
-    new Set(feature.refs).size === feature.refs.length &&
-    feature.refs.every((ref) =>
-      bindings.some(
-        (binding) =>
-          binding.procedureRef === ref &&
-          (binding.procedure.kind === "spellInvocation" ||
-            binding.procedure.kind === "unavailableSpellInvocation"),
-      ),
+  const checkedKinds = new Set<
+    "markedDamageSecondaryTarget" | "spellConcentrationDamageProtection"
+  >();
+  return bindings.every(({ procedure }) => {
+    if (
+      procedure.kind !== "unitSupportProfile" ||
+      typeof procedure.execution !== "object"
     )
-  );
+      return true;
+    const { execution, source } = procedure;
+    if (
+      execution.kind !== "markedDamageSecondaryTarget" &&
+      execution.kind !== "spellConcentrationDamageProtection"
+    )
+      return true;
+    const refs = Match.value(execution).pipe(
+      Match.when(
+        { kind: "markedDamageSecondaryTarget" },
+        ({ markSpellProcedureRefs }) => markSpellProcedureRefs,
+      ),
+      Match.when(
+        { kind: "spellConcentrationDamageProtection" },
+        ({ spellProcedureRefs }) => spellProcedureRefs,
+      ),
+      Match.exhaustive,
+    );
+    if (checkedKinds.has(execution.kind)) return false;
+    checkedKinds.add(execution.kind);
+    return (
+      source.kind === "intrinsic" &&
+      new Set(refs).size === refs.length &&
+      refs.every((ref) => spellRefs.has(ref))
+    );
+  });
 }
 
 function characterProcedureBindingSourceIsValid(
@@ -8752,45 +8813,28 @@ const FirstBattleInterruptProcedureChoiceMember =
   BattleInterruptProcedureChoiceMembers[0];
 const BattleInterruptProcedureModifierChoiceMember =
   BattleInterruptProcedureChoiceMembers[1];
-// No initial holes, labeled or mechanical: the new roll is asked on the save's
-// own hole when it replays.
-const BattleInterruptProcedureFailedSaveReactionRerollChoiceStruct =
-  Schema.Struct({
-    kind: Schema.Literal("failedSaveReactionReroll"),
-    responderId: CombatantId,
-    reroll: Schema.Struct(BattleFailedSaveReactionRerollChoiceFields),
-    initialHoles: Schema.Tuple([]),
-  });
-const BattleInterruptProcedureFailedSaveReactionRerollChoiceMember = {
-  labeled: BattleInterruptProcedureFailedSaveReactionRerollChoiceStruct,
-  mechanical: BattleInterruptProcedureFailedSaveReactionRerollChoiceStruct,
-} as const;
 type BattleInterruptProcedureChoiceCodec = Schema.Union<
   readonly [
     (typeof BattleInterruptProcedureChoiceMembers)[0]["labeled"],
     (typeof BattleInterruptProcedureChoiceMembers)[1]["labeled"],
-    (typeof BattleInterruptProcedureFailedSaveReactionRerollChoiceMember)["labeled"],
   ]
 >;
 const BattleInterruptProcedureChoiceUnfilteredSchema: BattleInterruptProcedureChoiceCodec =
   Schema.Union([
     FirstBattleInterruptProcedureChoiceMember.labeled,
     BattleInterruptProcedureModifierChoiceMember.labeled,
-    BattleInterruptProcedureFailedSaveReactionRerollChoiceMember.labeled,
   ]);
 
 type BattleMechanicalInterruptProcedureChoiceCodec = Schema.Union<
   readonly [
     (typeof BattleInterruptProcedureChoiceMembers)[0]["mechanical"],
     (typeof BattleInterruptProcedureChoiceMembers)[1]["mechanical"],
-    (typeof BattleInterruptProcedureFailedSaveReactionRerollChoiceMember)["mechanical"],
   ]
 >;
 const BattleMechanicalInterruptProcedureChoiceUnfilteredSchema: BattleMechanicalInterruptProcedureChoiceCodec =
   Schema.Union([
     FirstBattleInterruptProcedureChoiceMember.mechanical,
     BattleInterruptProcedureModifierChoiceMember.mechanical,
-    BattleInterruptProcedureFailedSaveReactionRerollChoiceMember.mechanical,
   ]);
 export const BattleInterruptProcedureChoiceSchema: typeof BattleInterruptProcedureChoiceUnfilteredSchema =
   BattleInterruptProcedureChoiceUnfilteredSchema;
@@ -8801,8 +8845,6 @@ export const BattleInterruptProcedureChoiceWithSubjectSchema: typeof FirstBattle
   FirstBattleInterruptProcedureChoiceMember.labeled;
 export const BattleInterruptProcedureModifierChoiceSchema: typeof BattleInterruptProcedureModifierChoiceMember.labeled =
   BattleInterruptProcedureModifierChoiceMember.labeled;
-export const BattleInterruptProcedureFailedSaveReactionRerollChoiceSchema: typeof BattleInterruptProcedureFailedSaveReactionRerollChoiceMember.labeled =
-  BattleInterruptProcedureFailedSaveReactionRerollChoiceMember.labeled;
 
 const BattleLightEmitterEndOfTurnExpirationSchema = Schema.Struct({
   kind: Schema.Literal("endOfTurn"),
@@ -9622,10 +9664,6 @@ function serializedBattleHoleExecutionReferences(
           hole.spellMarkedDamageRiders,
           "spellMarkedDamageRider",
         ),
-        ...(hole.cunningStrikeOptions ?? []).flatMap((option) => [
-          bound(option.procedureRef),
-          bound(option.sourceDamageRiderProcedureRef),
-        ]),
         ...(hole.weaponDamageDiceRollChoiceProcedureRefs ?? []).map((ref) =>
           bound(ref),
         ),
@@ -9786,6 +9824,9 @@ function serializedBattleHoleExecutionReferences(
           Match.when({ sourceProcedureRef: Match.any }, (hole) => [
             source(hole.sourceProcedureRef),
             ...d20RollModifierTermReferences(hole.d20RollModifiers),
+            ...(hole.ongoingFeatureActivations ?? []).map((activation) =>
+              bound(activation.procedureRef),
+            ),
             ...(hole.missToHitReplacements ?? []).map((replacement) =>
               bound(replacement.procedureRef),
             ),
@@ -9867,18 +9908,28 @@ function serializedBattleHoleExecutionReferences(
         source(value.sourceProcedureRef, value.sourceTurn.actorId),
       ],
       startTurnOccurrenceOrder: () => [],
+      consumableHealingRecipient: noSerializedExecutionReferences,
       temporaryHitPointChoice: (value) => [
         source(value.sourceProcedureRef, value.sourceCombatantId),
-        boundOccurrence(
-          value.effectRef,
-          activeEffect("turnStartTemporaryHitPoints"),
-          value.sourceTurn.actorId,
-        ),
+        ...(value.effectRef !== undefined
+          ? [
+              boundOccurrence(
+                value.effectRef,
+                activeEffect("turnStartTemporaryHitPoints"),
+                value.sourceTurn.actorId,
+              ),
+            ]
+          : []),
       ],
       turnStartHeroicInspirationChoice: (value) => [
         source(value.sourceProcedureRef, value.sourceTurn.actorId),
       ],
       triggeredUseDecision: (value) => [source(value.useRef, value.actorId)],
+      cunningStrikeOption: (value) =>
+        value.options.flatMap((option) => [
+          owned(option.procedureRef, value.actorId),
+          owned(option.sourceDamageRiderProcedureRef, value.actorId),
+        ]),
       simultaneousEffectOrder: (value) =>
         value.effects.flatMap((effect) =>
           Match.value(effect).pipe(
@@ -9984,6 +10035,8 @@ function serializedBattleHoleExecutionReferences(
           savingThrowBonusReferences(choice.targetBonuses),
         ),
       toolPossessionFacts: noSerializedExecutionReferences,
+      heroicInspirationDamageDieDecision: noSerializedExecutionReferences,
+      heroicInspirationDamageDieReplacement: noSerializedExecutionReferences,
       unitFeatureDecision: noSerializedExecutionReferences,
     }),
   );
@@ -10010,9 +10063,7 @@ type SerializedRuntimeCommandReferencePolicy =
       readonly kind: "spellInvocationOwned";
       readonly ownerId: CombatantId;
       readonly procedureRef: BattleProcedureExecutionRef;
-      readonly executionFactsKind:
-        | "attackHitBonusActionSpell"
-        | "triggeredReactionSpell";
+      readonly executionFactsKind: "triggeredReactionSpell";
     }
   | {
       readonly kind: "readiedAttackOwned";
@@ -10040,14 +10091,6 @@ function serializedRuntimeCommandReferencePolicy(
   ): SerializedRuntimeCommandReferencePolicy => combatantOwned(command.actorId);
   return Match.value(subject).pipe(
     Match.discriminatorsExhaustive("command")({
-      castAttackHitBonusActionSpell: (
-        command,
-      ): SerializedRuntimeCommandReferencePolicy => ({
-        kind: "spellInvocationOwned",
-        ownerId: command.casterId,
-        procedureRef: command.procedureRef,
-        executionFactsKind: "attackHitBonusActionSpell",
-      }),
       castTriggeredReactionSpell: (
         command,
       ): SerializedRuntimeCommandReferencePolicy => ({
@@ -10128,7 +10171,9 @@ function serializedRuntimeCommandReferencePolicy(
       dropProne: actorOwned,
       interactWithObject: actorOwned,
       pickUpHeldWeapon: actorOwned,
+      pickUpWeaponToCarry: actorOwned,
       changeWeaponAfterAttack: actorOwned,
+      consumeHeldHealingPotion: actorOwned,
       activateHeldItemCharge: actorOwned,
       changeWeaponGrip: actorOwned,
       linkedDefenseResistanceDamageShareSeparation: actorOwned,
@@ -10240,22 +10285,6 @@ function serializedReactionModifierProcedureRefIsBound(
   combatantId: CombatantId,
   procedureRef: BattleProcedureExecutionRef,
 ): boolean {
-  return serializedUnitProcedureRefIsBoundAs(
-    combatants,
-    combatantId,
-    procedureRef,
-    REACTION_ROLL_OR_DAMAGE_REDUCTION_SUPPORT_PROFILE,
-  );
-}
-
-function serializedUnitProcedureRefIsBoundAs(
-  combatants: readonly EncodedBattleCreatureSnapshot[],
-  combatantId: CombatantId,
-  procedureRef: BattleProcedureExecutionRef,
-  executionKind:
-    | typeof REACTION_ROLL_OR_DAMAGE_REDUCTION_SUPPORT_PROFILE
-    | typeof FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE,
-): boolean {
   const binding = characterProcedureBinding(
     combatants,
     combatantId,
@@ -10264,7 +10293,8 @@ function serializedUnitProcedureRefIsBoundAs(
   return (
     (binding?.procedure.kind === "unitFeature" ||
       binding?.procedure.kind === "unitSupportProfile") &&
-    serializedUnitProcedureExecutionKind(binding.procedure) === executionKind
+    serializedUnitProcedureExecutionKind(binding.procedure) ===
+      REACTION_ROLL_OR_DAMAGE_REDUCTION_SUPPORT_PROFILE
   );
 }
 
@@ -10485,15 +10515,21 @@ function serializedSpellcastingAbilityCheckTargetMatchesOccurrence(
             ),
         ),
       spellActiveEffect: ({ effectRef, activeEffectKind }) =>
-        target.kind === "object" &&
-        activeEffectKind === "spellObjectContactDamage" &&
         owner.activeEffectOccurrences.some(
           (occurrence) =>
-            occurrence.kind === "activeEffect" &&
             occurrence.effectRef === effectRef &&
             occurrence.activeEffectKind === activeEffectKind &&
-            occurrence.location.kind === "object" &&
-            occurrence.location.objectId === target.objectId,
+            Match.value(target).pipe(
+              Match.discriminatorsExhaustive("kind")({
+                combatant: ({ combatantId }) =>
+                  activeEffectKind === "spellEndTargetState" &&
+                  owner.combatantId === combatantId,
+                object: ({ objectId }) =>
+                  activeEffectKind === "spellObjectContactDamage" &&
+                  occurrence.location.kind === "object" &&
+                  occurrence.location.objectId === objectId,
+              }),
+            ),
         ),
     }),
   );
@@ -11263,13 +11299,6 @@ function serializedInterruptChoiceOwnsBoundProcedure(input: {
           reaction.responderId,
           reaction.modifier.procedureRef,
         ),
-      failedSaveReactionReroll: (reaction) =>
-        serializedUnitProcedureRefIsBoundAs(
-          combatants,
-          reaction.responderId,
-          reaction.reroll.procedureRef,
-          FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE,
-        ),
     }),
   );
 }
@@ -11287,7 +11316,6 @@ function serializedReadiedInterruptChoiceOwnsResponse(
         pendingReadiedActionChoiceOwnsBoundResponse(choice, readiedResponses),
       releaseReadiedAttack: () => true,
       castTriggeredReactionSpell: () => true,
-      castAttackHitBonusActionSpell: () => true,
       opportunityAttack: () => true,
       retaliationAttack: () => true,
     }),
@@ -11868,7 +11896,6 @@ function serializedInterruptChoiceSubject(
       nestedProcedure: ({ subject }) =>
         subject.tag === "runtimeCommand" ? subject : undefined,
       reactionModifier: () => undefined,
-      failedSaveReactionReroll: () => undefined,
     }),
   );
 }
@@ -11924,7 +11951,6 @@ function serializedInterruptChoiceMatchesTrigger(
               trigger === "spellCast" ||
               trigger === "afterDamage" ||
               trigger === "creatureFalls",
-            castAttackHitBonusActionSpell: () => trigger === "attackHit",
             opportunityAttack: () => trigger === "opportunityAttack",
             retaliationAttack: () => trigger === "afterDamage",
           }),
@@ -11941,7 +11967,6 @@ function serializedInterruptChoiceMatchesTrigger(
           Match.when("fallDamageReduction", () => trigger === "creatureFalls"),
           Match.exhaustive,
         ),
-      failedSaveReactionReroll: () => trigger === "saveFailed",
     }),
   );
 }
@@ -11954,7 +11979,6 @@ function serializedInterruptChoiceExpectedProcedureRefs(
       nestedProcedure: ({ subject }) =>
         new Set(battleSubjectProcedureRefs(subject)),
       reactionModifier: ({ modifier }) => new Set([modifier.procedureRef]),
-      failedSaveReactionReroll: ({ reroll }) => new Set([reroll.procedureRef]),
     }),
   );
 }

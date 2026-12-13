@@ -6,7 +6,11 @@ import {
   UnitId,
   type UnitId as UnitIdType,
 } from "@dnd/shared/game-facts";
-import { AbilityScore, DamageDieSizeSchema } from "@dnd/shared/types";
+import {
+  AbilityScore,
+  DamageDieSizeSchema,
+  SPELL_SLOT_LEVELS,
+} from "@dnd/shared/types";
 
 import {
   AbilitySchema,
@@ -48,24 +52,18 @@ import {
   WeaponCategorySchema,
   WeaponDamageSchema,
   WeaponPropertyDetailSchema,
-  WeaponPropertySchema,
   WeaponUsageSchema,
 } from "./schema-base.ts";
 import { ForbiddenValueSchema, exactOptional } from "./schema-helpers.ts";
 import { SELF_RESTORATION_CONDITIONS } from "@dnd/shared/game-facts";
 import { MAGIC_INITIATE_SPELL_LISTS } from "./nonspell-vocabulary.ts";
 import {
-  SURFACE_ATTACK_DAMAGE_DEALT,
-  SURFACE_ATTACK_HIT,
-  SURFACE_ATTACK_MADE,
-  SURFACE_ATTACK_MISSED,
-  SURFACE_ATTACK_RANGES,
-  SURFACE_ATTACK_TARGET_KINDS,
-  SURFACE_ATTACK_TURNS,
-  SURFACE_ATTACK_GRANTS,
-  SURFACE_ATTACK_WEAPON_MASTERIES,
-  SURFACE_CRITICAL_HIT,
-} from "./surface-vocabulary.ts";
+  AttackDamageDealtTriggerSchema,
+  AttackHitTriggerSchema,
+  AttackMadeTriggerSchema,
+  AttackMissedTriggerSchema,
+  CriticalHitTriggerSchema,
+} from "./schema-attack-outcome.ts";
 
 import {
   ActivationPhaseSchema,
@@ -80,85 +78,10 @@ import {
   OngoingPredicateSchema,
   RangeSchema,
   ReactionTriggerSchema,
-  SPELL_SLOT_LEVELS,
   SpellSchoolSchema,
   SpellRecordSchema,
   SpawnedCreatureStatBlockSchema,
 } from "./schema-spell.ts";
-
-const commonAttackOutcomeFacets = {
-  attackRange: exactOptional(Schema.Literals(SURFACE_ATTACK_RANGES)),
-  target: exactOptional(Schema.Literals(SURFACE_ATTACK_TARGET_KINDS)),
-  attackAbility: exactOptional(AbilitySchema),
-  turn: exactOptional(Schema.Literals(SURFACE_ATTACK_TURNS)),
-  grantedBy: exactOptional(Schema.Literals(SURFACE_ATTACK_GRANTS)),
-};
-
-/** Every named facet must hold. An omitted source can match any compatible attack. */
-export const AttackOutcomeFacetsSchema = Schema.Union([
-  Schema.Struct({
-    ...commonAttackOutcomeFacets,
-    attackSource: exactOptional(Schema.Literal("weapon")),
-    weaponMastery: exactOptional(
-      Schema.Literals(SURFACE_ATTACK_WEAPON_MASTERIES),
-    ),
-    weaponCategory: exactOptional(WeaponCategorySchema),
-    weaponUsage: exactOptional(WeaponUsageSchema),
-    weaponProperties: exactOptional(Schema.NonEmptyArray(WeaponPropertySchema)),
-  }).check(Schema.isMinProperties(1)),
-  Schema.Struct({
-    ...commonAttackOutcomeFacets,
-    attackSource: Schema.Literal("unarmed_strike"),
-    weaponMastery: exactOptional(Schema.Literal("none")),
-    weaponCategory: exactOptional(ForbiddenValueSchema),
-    weaponUsage: exactOptional(ForbiddenValueSchema),
-    weaponProperties: exactOptional(ForbiddenValueSchema),
-  }),
-]);
-
-/** Matches an attack when any one of its alternatives does. */
-const AttackOutcomeFilterSchema = Schema.Struct({
-  anyOf: Schema.NonEmptyArray(AttackOutcomeFacetsSchema),
-});
-
-/**
- * When a feature fires during an attack: the event, and the attacks it fires
- * for. Each record pins the event its own text names. A trigger with no filter
- * fires for every attack at its event.
- */
-export const AttackMadeTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_MADE),
-  filter: exactOptional(AttackOutcomeFilterSchema),
-});
-export const AttackHitTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_HIT),
-  filter: exactOptional(AttackOutcomeFilterSchema),
-});
-export const CriticalHitTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_CRITICAL_HIT),
-  filter: exactOptional(AttackOutcomeFilterSchema),
-});
-export const AttackMissedTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_MISSED),
-  filter: exactOptional(AttackOutcomeFilterSchema),
-});
-export const AttackDamageDealtTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("attack_outcome"),
-  on: Schema.Literal(SURFACE_ATTACK_DAMAGE_DEALT),
-  filter: exactOptional(AttackOutcomeFilterSchema),
-});
-/** An Attack Outcome Trigger at any event. */
-export const AttackOutcomeTriggerSchema = Schema.Union([
-  AttackMadeTriggerSchema,
-  AttackHitTriggerSchema,
-  CriticalHitTriggerSchema,
-  AttackMissedTriggerSchema,
-  AttackDamageDealtTriggerSchema,
-]);
 
 const codecMembers = <const Members extends ReadonlyArray<Schema.Top>>(
   ...members: Members
@@ -1346,20 +1269,48 @@ type SpellbookRitualAccessMechanicsCodec = Schema.Struct<
 export const SpellbookRitualAccessMechanicsSchema: SpellbookRitualAccessMechanicsCodec =
   Schema.Struct(spellbookRitualAccessMechanicsFields);
 
-const restSpellSlotRecoveryMechanicsFields = codecFields({
-  family: Schema.Literal("rest_spell_slot_recovery"),
+const restSpellSlotRecoveryFields = {
   recoveryTrigger: Schema.Literal("short_rest"),
   resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
   recoveredSlotLevelCap: Schema.Struct({
     kind: Schema.Literal("half_class_level_rounded_up"),
     maximumSlotLevelExclusive: Schema.Literal(6),
   }),
+};
+const restSpellSlotRecoveryMechanicsFields = codecFields({
+  family: Schema.Literal("rest_spell_slot_recovery"),
+  ...restSpellSlotRecoveryFields,
 });
 type RestSpellSlotRecoveryMechanicsCodec = Schema.Struct<
   typeof restSpellSlotRecoveryMechanicsFields
 >;
 export const RestSpellSlotRecoveryMechanicsSchema: RestSpellSlotRecoveryMechanicsCodec =
   Schema.Struct(restSpellSlotRecoveryMechanicsFields);
+
+const circleSpellRecoveryMechanicsFields = codecFields({
+  family: Schema.Literal("circle_spell_recovery"),
+  ...restSpellSlotRecoveryFields,
+  preparedSpellFreeCast: Schema.Struct({
+    sourceUnitId: surfaceExactDependency(
+      "druid_circle_of_the_land_spells",
+      "unit-reference",
+    ),
+    minimumSpellLevel: Schema.Literal(1),
+    resource: Schema.Struct({
+      kind: Schema.Literal("use_count"),
+      cap: Schema.Struct({
+        kind: Schema.Literal("fixed"),
+        uses: Schema.Literal(1),
+      }),
+    }),
+    resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
+  }),
+});
+type CircleSpellRecoveryMechanicsCodec = Schema.Struct<
+  typeof circleSpellRecoveryMechanicsFields
+>;
+const CircleSpellRecoveryMechanicsSchema: CircleSpellRecoveryMechanicsCodec =
+  Schema.Struct(circleSpellRecoveryMechanicsFields);
 
 const sorcererSorcerousRestorationMechanicsFields = codecFields({
   family: Schema.Literal("sorcery_point_short_rest_recovery"),
@@ -1502,6 +1453,20 @@ type D20TestFeatureDieMechanicsCodec = Schema.Struct<
 export const D20TestFeatureDieMechanicsSchema: D20TestFeatureDieMechanicsCodec =
   Schema.Struct(d20TestFeatureDieMechanicsFields);
 
+const ongoingFeatureConditionImmunityMechanicsFields = codecFields({
+  family: Schema.Literal("ongoing_feature_condition_immunity"),
+  sourceUnitId: surfaceDependency(NonEmptyStringSchema, "unit-reference"),
+  conditions: Schema.Tuple([
+    Schema.Literal("charmed"),
+    Schema.Literal("frightened"),
+  ]),
+});
+type OngoingFeatureConditionImmunityMechanicsCodec = Schema.Struct<
+  typeof ongoingFeatureConditionImmunityMechanicsFields
+>;
+const OngoingFeatureConditionImmunityMechanicsSchema: OngoingFeatureConditionImmunityMechanicsCodec =
+  Schema.Struct(ongoingFeatureConditionImmunityMechanicsFields);
+
 const ongoingFeatureActivationMovementRiderMechanicsFields = codecFields({
   family: Schema.Literal("ongoing_feature_activation_movement_rider"),
   activatesWith: Schema.Struct({
@@ -1613,6 +1578,19 @@ type SpellSlotHealingModifierMechanicsCodec = Schema.Struct<
 >;
 export const SpellSlotHealingModifierMechanicsSchema: SpellSlotHealingModifierMechanicsCodec =
   Schema.Struct(spellSlotHealingModifierMechanicsFields);
+
+const spellSlotHealingCasterRecoveryMechanicsFields = codecFields({
+  family: Schema.Literal("spell_slot_healing_caster_recovery"),
+  amount: Schema.Struct({
+    kind: Schema.Literal("flat_plus_spell_slot_level"),
+    flat: Schema.Literal(2),
+  }),
+});
+type SpellSlotHealingCasterRecoveryMechanicsCodec = Schema.Struct<
+  typeof spellSlotHealingCasterRecoveryMechanicsFields
+>;
+const SpellSlotHealingCasterRecoveryMechanicsSchema: SpellSlotHealingCasterRecoveryMechanicsCodec =
+  Schema.Struct(spellSlotHealingCasterRecoveryMechanicsFields);
 
 const magicActionHealingPoolMechanicsFields = codecFields({
   family: Schema.Literal("magic_action_healing_pool"),
@@ -2056,32 +2034,6 @@ type IndomitableMechanicsCodec = Schema.Struct<
 export const IndomitableMechanicsSchema: IndomitableMechanicsCodec =
   Schema.Struct(indomitableMechanicsFields);
 
-// A Reaction that causes another creature's failed saving throw, or the
-// reactor's own, to be rerolled with a set roll mode. The trigger names the
-// conditions the save's effect must apply and how far the failing creature may
-// be; the reroll's new roll stands.
-const failedSavingThrowRerollReactionMechanicsFields = codecFields({
-  family: Schema.Literal("failed_saving_throw_reroll_reaction"),
-  activationCost: Schema.Struct({
-    kind: Schema.Literal("reaction"),
-  }),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("creature_fails_saving_throw"),
-    creatures: Schema.Literal("self_or_creature_within_range"),
-    rangeFeet: PositiveIntegerSchema,
-    againstEffectApplyingAnyOf: Schema.NonEmptyArray(ConditionSchema),
-  }),
-  reroll: Schema.Struct({
-    mustUseNewRoll: Schema.Literal(true),
-    rollMode: Schema.Literal("advantage"),
-  }),
-});
-type FailedSavingThrowRerollReactionMechanicsCodec = Schema.Struct<
-  typeof failedSavingThrowRerollReactionMechanicsFields
->;
-export const FailedSavingThrowRerollReactionMechanicsSchema: FailedSavingThrowRerollReactionMechanicsCodec =
-  Schema.Struct(failedSavingThrowRerollReactionMechanicsFields);
-
 const tacticalMasterMechanicsFields = codecFields({
   family: Schema.Literal("weapon_mastery_property_replacement"),
   trigger: AttackMadeTriggerSchema,
@@ -2334,6 +2286,13 @@ export const MarkedDamageSecondaryTargetMechanicsSchema = Schema.Struct(
   markedDamageSecondaryTargetMechanicsFields,
 );
 
+export const SpellConcentrationDamageProtectionMechanicsSchema = Schema.Struct(
+  codecFields({
+    family: Schema.Literal("spell_concentration_damage_protection"),
+    spellId: surfaceDependency(NonEmptyStringSchema, "spell-reference"),
+  }),
+);
+
 const markedCreatureDefensesDisclosureMechanicsFields = codecFields({
   family: Schema.Literal("marked_creature_defenses_disclosure"),
   spellId: surfaceDependency(NonEmptyStringSchema, "spell-reference"),
@@ -2583,6 +2542,7 @@ const SavingThrowProficiencyGrantMechanicsSchema = Schema.Struct({
 const classFeatureMechanicsMembers = codecMembers(
   ClassFeatureComponentMechanicsSchema,
   CompositeClassFeatureMechanicsSchema,
+  OngoingFeatureConditionImmunityMechanicsSchema,
   OngoingFeatureActivationMovementRiderMechanicsSchema,
   FeatureChoiceMechanicsSchema,
   ClassFeatureAcquisitionChoiceMechanicsSchema,
@@ -2593,6 +2553,7 @@ const classFeatureMechanicsMembers = codecMembers(
   WeaponMasteryChoiceMechanicsSchema,
   SpellbookRitualAccessMechanicsSchema,
   RestSpellSlotRecoveryMechanicsSchema,
+  CircleSpellRecoveryMechanicsSchema,
   SorcererSorcerousRestorationMechanicsSchema,
   WizardSpellbookLearningMechanicsSchema,
   DruidWildCompanionSpellCastMechanicsSchema,
@@ -2603,6 +2564,7 @@ const classFeatureMechanicsMembers = codecMembers(
   MonkInitiativeFocusRecoveryMechanicsSchema,
   MartialArtsSelfHealingMechanicsSchema,
   SpellSlotHealingModifierMechanicsSchema,
+  SpellSlotHealingCasterRecoveryMechanicsSchema,
   MagicActionHealingPoolMechanicsSchema,
   MagicActionAreaSaveDamageHealingMechanicsSchema,
   EnemyZeroHitPointTemporaryHitPointsMechanicsSchema,
@@ -2613,7 +2575,6 @@ const classFeatureMechanicsMembers = codecMembers(
   CunningStrikeMechanicsSchema,
   BrutalStrikeMechanicsSchema,
   IndomitableMechanicsSchema,
-  FailedSavingThrowRerollReactionMechanicsSchema,
   TacticalMasterMechanicsSchema,
   AbjureFoesMechanicsSchema,
   AcrobaticMovementMechanicsSchema,
@@ -2623,6 +2584,7 @@ const classFeatureMechanicsMembers = codecMembers(
   HuntersPreyMechanicsSchema,
   MarkedCreatureDefensesDisclosureMechanicsSchema,
   MarkedDamageSecondaryTargetMechanicsSchema,
+  SpellConcentrationDamageProtectionMechanicsSchema,
   AttackRollDefenseChoiceMechanicsSchema,
   SteadyAimMechanicsSchema,
   D20TestDieMinimumMechanicsSchema,
@@ -2666,7 +2628,6 @@ const bardClassFeatureMechanicsMembers = codecMembers(
   PreparedSpellListExpansionMechanicsSchema,
   UseCountResourceRecoveryMechanicsSchema,
   ChosenPreparedSpellAccessMechanicsSchema,
-  FailedSavingThrowRerollReactionMechanicsSchema,
 );
 type BardClassFeatureMechanicsCodec = Schema.Union<
   typeof bardClassFeatureMechanicsMembers
@@ -2679,6 +2640,7 @@ export const BardClassFeatureMechanicsSchema: BardClassFeatureMechanicsCodec =
 const clericClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
   SpellSlotHealingModifierMechanicsSchema,
+  SpellSlotHealingCasterRecoveryMechanicsSchema,
   MagicActionHealingPoolMechanicsSchema,
 );
 type ClericClassFeatureMechanicsCodec = Schema.Union<
@@ -2693,6 +2655,7 @@ const druidClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
   DruidWildCompanionSpellCastMechanicsSchema,
   MagicActionAreaSaveDamageHealingMechanicsSchema,
+  CircleSpellRecoveryMechanicsSchema,
 );
 type DruidClassFeatureMechanicsCodec = Schema.Union<
   typeof druidClassFeatureMechanicsMembers
@@ -2721,6 +2684,7 @@ export const WizardClassFeatureMechanicsSchema: WizardClassFeatureMechanicsCodec
 
 const barbarianClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
+  OngoingFeatureConditionImmunityMechanicsSchema,
   BrutalStrikeMechanicsSchema,
 );
 type BarbarianClassFeatureMechanicsCodec = Schema.Union<
@@ -2783,6 +2747,7 @@ const rangerClassFeatureMechanicsMembers = codecMembers(
   HuntersPreyMechanicsSchema,
   MarkedCreatureDefensesDisclosureMechanicsSchema,
   MarkedDamageSecondaryTargetMechanicsSchema,
+  SpellConcentrationDamageProtectionMechanicsSchema,
   AttackRollDefenseChoiceMechanicsSchema,
 );
 type RangerClassFeatureMechanicsCodec = Schema.Union<
@@ -2839,28 +2804,20 @@ export const WarlockClassFeatureMechanicsSchema: WarlockClassFeatureMechanicsCod
   Schema.Union(warlockClassFeatureMechanicsMembers);
 /* v8 ignore stop -- @preserve */
 
-export const SneakAttackDamageRiderTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("hit_with_attack_roll"),
-  weaponFilter: Schema.Literal("finesse_or_ranged"),
-  eligibility: Schema.Literals([
-    "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
-  ]),
-});
+/** Sneak Attack's roll requirement, checked beside its Attack Outcome Trigger. */
+export const AttackDamageRiderRollEligibilitySchema = Schema.Literal(
+  "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
+);
 
-/* v8 ignore next -- @preserve -- this declarative schema factory is initialized during module collection; canonical Frenzy mechanics are decoded by catalog tests */
-export const FrenzyAttackDamageRiderTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("hit_with_attack_roll"),
-  attackFilter: Schema.Literal("strength_based_attack"),
-  prerequisite: Schema.Literals([
-    "rage_active_and_reckless_attack_used_this_turn",
-  ]),
-  hitLimit: Schema.Literal("first_target_hit_this_turn"),
-});
+/** Frenzy's prerequisite, checked beside its Attack Outcome Trigger. */
+export const AttackDamageRiderPrerequisiteSchema = Schema.Literal(
+  "rage_active_and_reckless_attack_used_this_turn",
+);
 
-export const AttackDamageRiderTriggerSchema = Schema.Union([
-  SneakAttackDamageRiderTriggerSchema,
-  FrenzyAttackDamageRiderTriggerSchema,
-]);
+/** Frenzy's limit: only the first target hit on the turn takes the damage. */
+export const AttackDamageRiderHitLimitSchema = Schema.Literal(
+  "first_target_hit_this_turn",
+);
 
 export const ClassLevelDamageDiceSchema = Schema.Struct({
   kind: Schema.Literal("class_level_table"),
@@ -2882,6 +2839,18 @@ export const RageDamageBonusDiceSchema = Schema.Struct({
 export const AddAttackDamageDiceRiderSchema = Schema.Struct({
   kind: Schema.Literal("add_attack_damage_dice"),
   dice: Schema.Union([ClassLevelDamageDiceSchema, RageDamageBonusDiceSchema]),
+  damageType: Schema.Literal("same_as_attack"),
+});
+
+const ClassLevelAttackDamageDiceRiderSchema = Schema.Struct({
+  kind: Schema.Literal("add_attack_damage_dice"),
+  dice: ClassLevelDamageDiceSchema,
+  damageType: Schema.Literal("same_as_attack"),
+});
+
+const RageAttackDamageDiceRiderSchema = Schema.Struct({
+  kind: Schema.Literal("add_attack_damage_dice"),
+  dice: RageDamageBonusDiceSchema,
   damageType: Schema.Literal("same_as_attack"),
 });
 /* v8 ignore stop -- @preserve */
@@ -3121,6 +3090,11 @@ const ReactionRollOrDamageReductionModifiersSchema = Schema.NonEmptyArray(
 const reactionRollOrDamageReductionMechanicsMembers = codecMembers(
   Schema.Struct({
     family: Schema.Literal("reaction_roll_or_damage_reduction"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+    modifiers: ReactionRollOrDamageReductionModifiersSchema,
+  }),
+  Schema.Struct({
+    family: Schema.Literal("reaction_roll_or_damage_reduction"),
     modifiers: ReactionRollOrDamageReductionModifiersSchema,
   }),
   Schema.Struct({
@@ -3264,30 +3238,40 @@ export const MasteryMechanicsSchema: MasteryMechanicsCodec = Schema.Union(
   masteryMechanicsMembers,
 );
 
-export const AttackDamageRiderMechanicsSchema = Schema.Struct({
+/**
+ * Extra attack damage dice whose count comes from a class level table, offered
+ * once per turn on a matching hit that meets the roll requirement (Sneak
+ * Attack).
+ */
+export const ClassLevelAttackDamageRiderMechanicsSchema = Schema.Struct({
   ...OnHitTriggerMechanicsBaseFields,
-  optional: Schema.Boolean,
-  trigger: AttackDamageRiderTriggerSchema,
-  effect: AddAttackDamageDiceRiderSchema,
+  optional: Schema.Literal(true),
+  trigger: AttackHitTriggerSchema,
+  eligibility: AttackDamageRiderRollEligibilitySchema,
+  effect: ClassLevelAttackDamageDiceRiderSchema,
   usageLimit: OncePerTurnUsageLimitSchema,
-}).pipe(
-  Schema.check(
-    Schema.makeFilter(
-      (mechanics) =>
-        (mechanics.optional === true &&
-          "weaponFilter" in mechanics.trigger &&
-          mechanics.effect.dice.kind === "class_level_table") ||
-        (mechanics.optional === false &&
-          "attackFilter" in mechanics.trigger &&
-          mechanics.effect.dice.kind === "rage_damage_bonus"),
-      {
-        /* v8 ignore next 2 -- @preserve -- this annotation formats the diagnostic after a malformed attack rider combines incompatible trigger, optionality, and dice facts */
-        message:
-          "Attack damage riders must use matching optionality, trigger, and dice source.",
-      },
-    ),
-  ),
-);
+});
+
+/**
+ * Extra attack damage dice counted by the Rage Damage bonus, dealt to the
+ * first target a matching hit strikes on the turn once the prerequisite holds
+ * (Frenzy).
+ */
+export const RageAttackDamageRiderMechanicsSchema = Schema.Struct({
+  ...OnHitTriggerMechanicsBaseFields,
+  optional: Schema.Literal(false),
+  trigger: AttackHitTriggerSchema,
+  prerequisite: AttackDamageRiderPrerequisiteSchema,
+  hitLimit: AttackDamageRiderHitLimitSchema,
+  effect: RageAttackDamageDiceRiderSchema,
+  usageLimit: OncePerTurnUsageLimitSchema,
+});
+
+/** An attack damage rider: extra damage dice on a matching hit. */
+export const AttackDamageRiderMechanicsSchema = Schema.Union([
+  ClassLevelAttackDamageRiderMechanicsSchema,
+  RageAttackDamageRiderMechanicsSchema,
+]);
 
 export const WeaponDamageDiceRerollMechanicsSchema = Schema.Struct({
   ...OnHitTriggerMechanicsBaseFields,
@@ -5647,7 +5631,7 @@ export const CompositeMagicItemMechanicsSchema: CompositeMagicItemMechanicsCodec
 const ItemChargeCountSchema = PositiveIntegerSchema.check(
   Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
 );
-const ItemChargeHealingAmountSchema = Schema.Struct({
+const ItemRolledHealingAmountSchema = Schema.Struct({
   kind: Schema.Literal("fixed"),
   expr: Schema.Struct({
     dice: ItemChargeCountSchema,
@@ -5703,7 +5687,7 @@ const ItemChargeActivationSchema = Schema.Struct({
     effects: Schema.NonEmptyArray(
       Schema.Struct({
         ...HealHitPointsEffectSchema.fields,
-        amount: ItemChargeHealingAmountSchema,
+        amount: ItemRolledHealingAmountSchema,
         target: Schema.Literal("self"),
       }),
     ),
@@ -5743,10 +5727,22 @@ export const SharedChargePoolMagicItemMechanicsSchema = Schema.Struct({
   }),
 );
 
+export const ConsumableHealingMagicItemMechanicsSchema = Schema.Struct({
+  family: Schema.Literal("consumable_healing"),
+  activationCost: Schema.Struct({ kind: Schema.Literal("bonus_action") }),
+  recipient: Schema.Struct({
+    kind: Schema.Literal("drink_or_administer"),
+    administerRangeFeet: Schema.Literal(5),
+    requirement: Schema.Literal("swallow"),
+  }),
+  amount: ItemRolledHealingAmountSchema,
+});
+
 const magicItemMechanicsMembers = codecMembers(
   MagicItemComponentMechanicsSchema,
   CompositeMagicItemMechanicsSchema,
   SharedChargePoolMagicItemMechanicsSchema,
+  ConsumableHealingMagicItemMechanicsSchema,
 );
 type MagicItemMechanicsCodec = Schema.Union<typeof magicItemMechanicsMembers>;
 export type MagicItemMechanics = Schema.Schema.Type<MagicItemMechanicsCodec>;

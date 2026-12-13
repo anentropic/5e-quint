@@ -85,7 +85,6 @@ import {
 } from "./stat-block-attack-damage-selection.ts";
 import type { AttackRollResult } from "@dnd/shared-algebras/runtime-hole-algebra";
 import type {
-  AttackDamageRider,
   BattleAttackRollResult,
   BattleFill,
   SpellAttackDamageComponent,
@@ -109,13 +108,11 @@ import {
   recordAttackRollMissToHitReplacementUsed,
   selectedAttackRollMissToHitReplacement,
   passiveRangedAttackRollBonus,
-  selectedAttackDamageRiders,
   statBlockAttackTargetConstraint,
   targetHasAdjacentNonIncapacitatedAlly,
   unarmedStrikeAttackDamage,
   unarmedStrikeDamageDiceExpr,
   weaponAttackDamageExpression,
-  weaponAttackSupportsFinesseOrRanged,
   weaponTargetConstraint,
   weaponDamageComponent,
 } from "./battle-reducer/statblock-attacks.ts";
@@ -703,7 +700,18 @@ describe("battle runtime: attack rolls and damage", () => {
       kind: "attackDamageRider",
       optional: true,
       usageLimit: "oncePerTurn",
-      trigger: "finesseOrRangedAttackWithAdvantageOrAlly",
+      trigger: {
+        on: "attackHit",
+        filter: {
+          anyOf: [
+            {
+              attackSource: "weapon",
+              target: "creature",
+              weaponProperties: ["finesse"],
+            },
+          ],
+        },
+      },
       eligibility:
         "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
       classLevel: classLevel(1),
@@ -763,46 +771,6 @@ describe("battle runtime: attack rolls and damage", () => {
         attacker.origin.attack.procedureRef,
       ),
     ).toHaveLength(1);
-  });
-
-  test("attack rider selection keeps mandatory riders and rejects contradictory choices", () => {
-    const mandatory: AttackDamageRider = {
-      attackerId: goblinId,
-      procedureRef: battleProcedureExecutionRefForTest("mandatory-rider"),
-      optional: false,
-      damage: { dice: 1, dieSize: 6, damageType: "slashing" },
-    };
-    const optional: AttackDamageRider = {
-      attackerId: goblinId,
-      procedureRef: battleProcedureExecutionRefForTest("optional-rider"),
-      optional: true,
-      damage: { dice: 1, dieSize: 4, damageType: "fire" },
-    };
-
-    expect(
-      selectedAttackDamageRiders([mandatory, optional], undefined),
-    ).toEqual([mandatory]);
-    expect(selectedAttackDamageRiders([mandatory, optional], [])).toEqual([
-      mandatory,
-    ]);
-    expect(
-      selectedAttackDamageRiders(
-        [mandatory, optional],
-        [optional.procedureRef],
-      ),
-    ).toEqual([mandatory, optional]);
-    expect(
-      selectedAttackDamageRiders(
-        [mandatory, optional],
-        [optional.procedureRef, optional.procedureRef],
-      ),
-    ).toBeNull();
-    expect(
-      selectedAttackDamageRiders(
-        [mandatory, optional],
-        [battleProcedureExecutionRefForTest("unknown-rider")],
-      ),
-    ).toBeNull();
   });
 
   test("attack-control projections keep attack shapes and reduced-size damage distinct", () => {
@@ -867,10 +835,6 @@ describe("battle runtime: attack rolls and damage", () => {
     expect(attackDamageModifier(scimitar)).toBe(0);
     expect(Number(attackActionBonus(fighter.origin.attack))).toBe(3);
     expect(Number(attackActionBonus(scimitar))).toBe(4);
-    expect(weaponAttackSupportsFinesseOrRanged(fighter.origin.attack)).toBe(
-      false,
-    );
-    expect(weaponAttackSupportsFinesseOrRanged(shortbow)).toBe(false);
     expect(passiveRangedAttackRollBonus(undefined, shortbow)).toBe(0);
 
     expect(statBlockAttackTargetConstraint(scimitar)).toEqual({

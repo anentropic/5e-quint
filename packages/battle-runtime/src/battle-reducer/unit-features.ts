@@ -1,8 +1,12 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.ongoing-feature-condition-immunity
 import {
   battleCreatureWithActiveEffects,
   combatantConditions,
   givesCondition,
 } from "../active-effect/condition-ledger.ts";
+import { conditionsEndedOnOngoingFeatureEntry } from "./ongoing-feature-condition-immunity.ts";
+import { battleAfterEndingConditionContributions } from "./spell-condition-effects-helpers.ts";
 import { combatantAnchoredAreaOriginIs } from "./spell-area-origin.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.ongoing-feature-activation-movement-rider
 import { resolveOngoingFeatureActivationMovement } from "./ongoing-feature-activation-movement.ts";
@@ -84,7 +88,6 @@ import {
   OTHER_MAGICAL_EFFECT_SOURCE,
   magicalEffectTargetsInterdictionMessage,
 } from "./magic-suppression-magical-effect-interdiction.ts";
-import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import {
   openClassFeatureExtraAttackResource,
@@ -107,10 +110,7 @@ import {
   wildShapeActiveEquipmentDispositions,
   wildShapeEquipmentObjectRefs,
 } from "./wild-shape-equipment.ts";
-import {
-  battleStateWithGroundObjects,
-  wildShapeGroundObjectPlacement,
-} from "./battle-object-lifecycle.ts";
+import { battleStateWithWildShapeGroundObjects } from "./battle-object-lifecycle.ts";
 import type {
   ActiveOngoingFeatureOccurrence,
   BattleCreatureState,
@@ -131,6 +131,8 @@ import type {
   CharacterBattleCreatureState,
   UnitFeatureBattleResolutionInput,
 } from "../battle-state-execution.ts";
+import { characterAfterHeroicInspirationSpend } from "./heroic-inspiration-reroll.ts";
+import { resolveSelfHealingRoll } from "./self-healing-heroic-inspiration.ts";
 import type { UnitFeatureRolledDiceFill } from "./battle-runtime-protocol.ts";
 import { validateRolledDiceFillForDiceExpr } from "../battle-state-execution.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
@@ -1035,19 +1037,11 @@ function resolveMagicActionAreaSaveDamageHealingAfterSpend(input: {
   };
 }
 
-/** The caster's spell save DC, once the action's resource still has a use. */
-function magicActionSaveGatedConditionSpellSaveDc(
+function resolveMagicActionSaveGatedConditionUnitFeature(
   input: UnitFeatureBattleResolutionInput,
   actor: CharacterBattleCreatureState,
   unitFeature: MechanicalUnitFeature<"magicActionSaveGatedCondition">,
-):
-  | Extract<BattleResolutionResult, { readonly tag: "invalid" }>
-  | {
-      readonly tag: "ok";
-      readonly spellSaveDc: NonNullable<
-        ReturnType<typeof spellSaveDcForCaster>
-      >;
-    } {
+): BattleResolutionResult {
   const resource = actor.origin.resources.find(
     (candidate) =>
       candidate.resourcePoolRef ===
@@ -1068,45 +1062,6 @@ function magicActionSaveGatedConditionSpellSaveDc(
       "Magic Action condition requires a spell save DC.",
     );
   }
-  return { tag: "ok", spellSaveDc };
-}
-
-/** Opens the failed-save Reaction window before the action spends anything; the replay applies the condition. */
-function magicActionSaveGatedConditionSaveFailedReactionWindow(
-  input: UnitFeatureBattleResolutionInput,
-  unitFeature: MechanicalUnitFeature<"magicActionSaveGatedCondition">,
-  failedTargetIds: readonly CombatantId[],
-): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
-  if (!isReadonlyArrayNonEmpty(failedTargetIds)) return null;
-  return maybeOpenInterruptWindow(
-    input.state,
-    {
-      trigger: "saveFailed",
-      failedTargetIds,
-      appliedConditions: [unitFeature.condition.onFail.condition],
-      sourceProcedureRef: input.subject.procedureRef,
-      continuation: {
-        kind: "replay",
-        subject: input.subject,
-        fills: input.fills,
-      },
-    },
-    input.handledInterruptTrigger,
-  );
-}
-
-function resolveMagicActionSaveGatedConditionUnitFeature(
-  input: UnitFeatureBattleResolutionInput,
-  actor: CharacterBattleCreatureState,
-  unitFeature: MechanicalUnitFeature<"magicActionSaveGatedCondition">,
-): BattleResolutionResult {
-  const spellSaveDcResult = magicActionSaveGatedConditionSpellSaveDc(
-    input,
-    actor,
-    unitFeature,
-  );
-  if (spellSaveDcResult.tag === "invalid") return spellSaveDcResult;
-  const spellSaveDc = spellSaveDcResult.spellSaveDc;
   const fills = magicActionSaveGatedConditionFills(
     input.fills,
     input.subject.procedureRef,
@@ -1176,14 +1131,6 @@ function resolveMagicActionSaveGatedConditionUnitFeature(
       "Magic Action condition is no longer available.",
     );
   }
-  const failedTargetIds = failedSavingThrowTargetIds(validation.outcomes);
-  const saveFailedReactionWindow =
-    magicActionSaveGatedConditionSaveFailedReactionWindow(
-      input,
-      unitFeature,
-      failedTargetIds,
-    );
-  if (saveFailedReactionWindow !== null) return saveFailedReactionWindow;
   const actorAfterResourceSpend: CharacterBattleCreatureState = {
     ...actor,
     origin: {
@@ -1210,6 +1157,7 @@ function resolveMagicActionSaveGatedConditionUnitFeature(
     savingThrowTargetIds,
     relationshipFacts,
   );
+  const failedTargetIds = failedSavingThrowTargetIds(validation.outcomes);
   const stateAfterConditions = applyMagicActionSaveGatedConditionFailures(
     stateAfterSpend,
     actor.combatantId,
@@ -1424,21 +1372,12 @@ export function resolveDruidWildShapeUnitFeature(
     BattleDroppedObjectOutcome["source"],
     { readonly kind: "druidWildShape" }
   >;
-  const placement = battleStateWithGroundObjects(
-    stateWithActiveForm,
-    equipmentDisposition.dispositions.flatMap((disposition) =>
-      disposition.disposition === "falls"
-        ? [
-            wildShapeGroundObjectPlacement({
-              actorId: actor.combatantId,
-              objectId: disposition.item.objectId,
-              positionId: disposition.fallInActorSpace.positionId,
-              source: dropSource,
-            }),
-          ]
-        : [],
-    ),
-  );
+  const placement = battleStateWithWildShapeGroundObjects({
+    state: stateWithActiveForm,
+    actor,
+    dispositions: equipmentDisposition.dispositions,
+    source: dropSource,
+  });
   if (placement.tag === "conflict") {
     return invalidResult(input.state, "staleSubject", placement.message);
   }
@@ -3272,21 +3211,19 @@ export function resolveSelfBonusActionHealingUnitFeature(
   }
   /* v8 ignore stop -- @preserve */
   if (healingRoll.value === undefined) {
-    if (input.fills.length > 0) {
-      return invalidResult(
-        input.state,
-        "invalidFill",
-        unitFeature.abilityHealing === undefined
-          ? "Second Wind healing roll fill does not match its hole."
-          : "Self-healing roll fill does not match its hole.",
-      );
-    }
-    return needsHolesResult(input.state, input.subject, [hole]);
+    return missingSelfHealingRoll(input, unitFeature, hole);
   }
 
-  const healingAmount = selfBonusActionHealingAmount(
+  const roll = resolveSelfHealingRoll(
+    input,
+    actor,
     unitFeature,
     healingRoll.value,
+  );
+  if (roll.tag === "result") return roll.result;
+  const healingAmount = selfBonusActionHealingAmount(
+    unitFeature,
+    roll.roll,
     actor,
   );
   const healedState = {
@@ -3303,7 +3240,7 @@ export function resolveSelfBonusActionHealingUnitFeature(
     subject: input.subject,
     actor,
     resourcePoolRef: resource.resourcePoolRef,
-    fills: input.fills.filter((fill) => fill.holeId !== hole.holeId),
+    fills: roll.remainingFills,
   });
   if (movement.tag === "result") return movement.result;
   return finishSelfBonusActionHealingUnitFeature(
@@ -3312,7 +3249,24 @@ export function resolveSelfBonusActionHealingUnitFeature(
     movement,
     healingAmount,
     spent.success,
+    roll.spendsHeroicInspiration,
   );
+}
+
+function missingSelfHealingRoll(
+  input: UnitFeatureBattleResolutionInput,
+  unitFeature: MechanicalUnitFeature<"selfBonusActionHealing">,
+  hole: BattleUnitFeatureRollHole,
+): BattleResolutionResult {
+  return input.fills.length === 0
+    ? needsHolesResult(input.state, input.subject, [hole])
+    : invalidResult(
+        input.state,
+        "invalidFill",
+        unitFeature.abilityHealing === undefined
+          ? "Second Wind healing roll fill does not match its hole."
+          : "Self-healing roll fill does not match its hole.",
+      );
 }
 
 function finishSelfBonusActionHealingUnitFeature(
@@ -3324,9 +3278,10 @@ function finishSelfBonusActionHealingUnitFeature(
   >,
   healingAmount: number,
   currentTurnResources: BattleState["currentTurnResources"],
+  spendsHeroicInspiration: boolean,
 ): BattleResolutionResult {
   const movedActor = movement.state.combatants.get(input.subject.actorId);
-  if (movedActor?.origin.kind !== "character") {
+  if (!isCharacterBattleCreatureState(movedActor)) {
     return invalidResult(
       input.state,
       "staleSubject",
@@ -3334,11 +3289,14 @@ function finishSelfBonusActionHealingUnitFeature(
     );
   }
 
+  const actor = spendsHeroicInspiration
+    ? characterAfterHeroicInspirationSpend(movedActor)
+    : movedActor;
   const resourcedActor = {
-    ...movedActor,
+    ...actor,
     origin: {
-      ...movedActor.origin,
-      resources: movedActor.origin.resources.map((candidate) =>
+      ...actor.origin,
+      resources: actor.origin.resources.map((candidate) =>
         candidate.resourcePoolRef === resource.resourcePoolRef &&
         resourceHasUsesRemaining(candidate)
           ? spendCharacterResourceUse(candidate)
@@ -3492,13 +3450,21 @@ function activateOngoingFeatureUnitFeature(
     ),
     currentTurnResources,
   };
+  const nextStateAfterConditionEnd =
+    activeOngoingFeature === undefined
+      ? battleAfterEndingConditionContributions(
+          nextStateBeforeConcentration,
+          input.subject.actorId,
+          conditionsEndedOnOngoingFeatureEntry(actor, occurrenceKey),
+        )
+      : nextStateBeforeConcentration;
   const nextState =
     unitFeature.concentrationEffect === "breakAndPrevent"
       ? breakBattleConcentration(
-          nextStateBeforeConcentration,
+          nextStateAfterConditionEnd,
           input.subject.actorId,
         )
-      : nextStateBeforeConcentration;
+      : nextStateAfterConditionEnd;
   return resolveOngoingFeatureActivationMovement({
     input,
     activatedState: nextState,

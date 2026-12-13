@@ -1,4 +1,3 @@
-import { currentInterruptCheckpoint } from "./battle-reducer/battle-snapshot.ts";
 import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
@@ -336,14 +335,6 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
         ]),
       ],
     });
-    if (awaitingReaction.tag !== "needsHoles") {
-      throw new Error("Expected the failed-save Reaction window.");
-    }
-    expect(currentInterruptCheckpoint(awaitingReaction.state)).toMatchObject({
-      trigger: "saveFailed",
-      failedTargetIds: [spellTargetId],
-      appliedConditions: ["prone"],
-    });
 
     const declined = declineTargetReadiedSpellAfterFailedSave(awaitingReaction);
     expect(
@@ -410,13 +401,6 @@ describe("QMBT14 deterministic Grease ground hazard admission", () => {
           trigger: "saveFailed",
         },
       },
-    });
-    if (endTurnReaction.tag !== "needsHoles") {
-      throw new Error("Expected the failed-save Reaction window.");
-    }
-    expect(currentInterruptCheckpoint(endTurnReaction.state)).toMatchObject({
-      failedTargetIds: [spellTargetId],
-      appliedConditions: ["prone"],
     });
     const afterDecline =
       declineTargetReadiedSpellAfterFailedSave(endTurnReaction);

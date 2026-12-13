@@ -282,6 +282,10 @@ export function battleSessionFromSheets(input: {
   readonly battleIdText: string;
   readonly characters: readonly SheetFixture[];
   readonly monsters: readonly AuthoredStatBlockBattleInitInput[];
+  readonly ammunitionStocksByCombatant?: ReadonlyMap<
+    CombatantId,
+    Parameters<typeof characterSheetBattleInit>[0]["ammunitionStocks"]
+  >;
   readonly hidePrerequisites?: Parameters<
     typeof startBattle
   >[0]["hidePrerequisites"];
@@ -293,7 +297,8 @@ export function battleSessionFromSheets(input: {
         combatantId: character.combatantId,
         displayName: character.sheet.characterId,
         initiative: initiativeScore(character.initiative),
-        ammunitionStocks: [],
+        ammunitionStocks:
+          input.ammunitionStocksByCombatant?.get(character.combatantId) ?? [],
         unitLibrary: character.unitLibrary ?? unitLibrary,
         statBlockCatalog,
       }),
@@ -316,6 +321,9 @@ export function characterSheet<History extends FixtureHistory>(input: {
   readonly build: FixtureBuild<History>;
   readonly initiative: number;
   readonly currentHp?: number;
+  readonly heroicInspiration?: Parameters<
+    typeof rebuildCharacterSheet
+  >[0]["heroicInspiration"];
   readonly druidWildShapeKnownFormStatBlockIds?: readonly StatBlockRecord["id"][];
   readonly druidCircleLand?: CharacterSheetDruidCircleLand;
   readonly resourceExpenditures?: readonly CharacterSheetResourceExpenditure[];
@@ -335,6 +343,9 @@ export function characterSheet<History extends FixtureHistory>(input: {
         ...(input.currentHp === undefined
           ? {}
           : { currentHp: Hp(input.currentHp) }),
+        ...(input.heroicInspiration === undefined
+          ? {}
+          : { heroicInspiration: input.heroicInspiration }),
         tempHp: Hp(0),
         conditions: [],
         companion: { tag: "none" },
@@ -435,11 +446,15 @@ export function levelFiveMartialBuild(input: {
   });
 }
 
-export function legalFighterBuild(fighterLevel: 4 | 5): FixtureBuild {
+export function legalFighterBuild(
+  fighterLevel: 4 | 5,
+  equipmentPurchase?: readonly CreationChoiceOptionId[],
+): FixtureBuild {
   const draft = completeCreationDraftWithFill({
     draftId: `draft:l${fighterLevel}-sdk-legal-fighter`,
     unitLibrary,
-    fillForHole: (hole) => fighterCreationFill(hole, fighterLevel),
+    fillForHole: (hole) =>
+      fighterCreationFill(hole, fighterLevel, equipmentPurchase),
   });
   const result = finalizeCharacterDraft({ draft, unitLibrary });
   if (result.tag !== "ready") {
@@ -602,6 +617,7 @@ function fighterCreationProgression(fighterLevel: 4 | 5): CharacterProgression {
 function fighterCreationFill(
   hole: CreationHole,
   fighterLevel: 4 | 5,
+  equipmentPurchase: readonly CreationChoiceOptionId[] | undefined,
 ): CreationFill {
   return Match.value(hole).pipe(
     Match.when(
@@ -638,7 +654,14 @@ function fighterCreationFill(
       { kind: "choice" },
       (hole): Extract<CreationFill, { kind: "choice" }> => {
         const optionIds = hole.options.map((option) => option.optionId);
-        const preference = fighterChoicePreference(hole);
+        const source = hole.source;
+        const preference =
+          equipmentPurchase !== undefined &&
+          source.tag === "unitChoice" &&
+          source.unitId === "class_fighter" &&
+          source.choiceKey === "equipment_purchase"
+            ? { kind: "specific" as const, optionIds: equipmentPurchase }
+            : fighterChoicePreference(hole);
         if (preference === undefined) {
           throw new Error(
             `No level-${fighterLevel} Fighter fixture preference for hole ${hole.holeId}.`,
@@ -1315,6 +1338,7 @@ export function attackTargetFill(
     BattleFill,
     { readonly kind: "targetChoice" }
   >["spatialFacts"] = [],
+  distanceFeet = movementFeet(5),
 ): Extract<BattleFill, { readonly kind: "targetChoice" }> {
   const selection =
     typeof attack === "string" ? hole.attack?.selection : attack;
@@ -1342,7 +1366,7 @@ export function attackTargetFill(
         kind: "attackTargetDistance",
         actorId,
         targetId,
-        distanceFeet: movementFeet(5),
+        distanceFeet,
         ...selection,
       },
       ...extraSpatialFacts,
@@ -1431,13 +1455,6 @@ function testD20TestRoll(value: {
 export function damageRollFillWithGroups(
   hole: Extract<BattleHole, { readonly kind: "rolledDice" }>,
   groups: readonly (readonly number[])[],
-  input: {
-    readonly selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[];
-    readonly cunningStrikeOption?: Extract<
-      BattleFill,
-      { readonly kind: "rolledDice" }
-    >["cunningStrikeOption"];
-  } = {},
 ): Extract<BattleFill, { readonly kind: "rolledDice" }> {
   const [firstGroup, ...restGroups] = groups;
   if (firstGroup === undefined) {
@@ -1450,15 +1467,163 @@ export function damageRollFillWithGroups(
       rolledDiceGroup(firstGroup),
       ...restGroups.map((group) => rolledDiceGroup(group)),
     ],
-    ...(input.selectedAttackDamageRiderProcedureRefs === undefined
-      ? {}
-      : {
-          selectedAttackDamageRiderProcedureRefs:
-            input.selectedAttackDamageRiderProcedureRefs,
-        }),
-    ...(input.cunningStrikeOption === undefined
-      ? {}
-      : { cunningStrikeOption: input.cunningStrikeOption }),
+  };
+}
+
+type TriggeredUseDecisionHole = Extract<
+  BattleHole,
+  { readonly kind: "triggeredUseDecision" }
+>;
+type TriggeredUseDecisionFill = Extract<
+  BattleFill,
+  { readonly kind: "triggeredUseDecision" }
+>;
+type RolledDiceHole = Extract<BattleHole, { readonly kind: "rolledDice" }>;
+type CunningStrikeOptionHole = Extract<
+  BattleHole,
+  { readonly kind: "cunningStrikeOption" }
+>;
+type CunningStrikeOptionChoice = Extract<
+  BattleFill,
+  { readonly kind: "cunningStrikeOption" }
+>["value"];
+
+/**
+ * Decides the uses a hit offers that join its damage roll (Sneak Attack,
+ * Savage Attacker): each use `take` accepts is taken, the rest are declined.
+ * A Cunning Strike question the taken Sneak Attack raises gets
+ * `cunningStrikeOption`'s answer, or is declined. Returns the decision holes,
+ * the Cunning Strike question (`null` when none was asked), the fills through
+ * the decisions, and the damage roll hole the attack then asks for.
+ */
+export function attackDamageUsesDecided(input: {
+  readonly state: BattleState;
+  readonly subject: BattleSubject;
+  readonly prefixFills: readonly BattleFill[];
+  readonly take?: (use: TriggeredUseDecisionHole) => boolean;
+  readonly cunningStrikeOption?: (
+    question: CunningStrikeOptionHole,
+  ) => CunningStrikeOptionChoice;
+}): {
+  readonly uses: readonly TriggeredUseDecisionHole[];
+  readonly decisions: readonly TriggeredUseDecisionFill[];
+  readonly cunningStrikeQuestion: CunningStrikeOptionHole | null;
+  readonly fills: readonly BattleFill[];
+  readonly damage: RolledDiceHole;
+} {
+  const take = input.take ?? (() => false);
+  const uses: TriggeredUseDecisionHole[] = [];
+  const decisions: TriggeredUseDecisionFill[] = [];
+  let cunningStrikeQuestion: CunningStrikeOptionHole | null = null;
+  let fills = input.prefixFills;
+  for (;;) {
+    const result = resolveBattleSubject({
+      state: input.state,
+      subject: input.subject,
+      fills,
+    });
+    const holes =
+      result.tag !== "needsHoles"
+        ? []
+        : result.frontier.kind === "holes"
+          ? result.frontier.holes
+          : [result.frontier.decisionHole];
+    const pending = holes.filter(
+      (hole): hole is TriggeredUseDecisionHole =>
+        hole.kind === "triggeredUseDecision" &&
+        !decisions.some((decision) => decision.holeId === hole.holeId),
+    );
+    const question = holes.find(
+      (hole): hole is CunningStrikeOptionHole =>
+        hole.kind === "cunningStrikeOption",
+    );
+    if (
+      pending.length === 0 &&
+      question !== undefined &&
+      cunningStrikeQuestion === null
+    ) {
+      cunningStrikeQuestion = question;
+      fills = [
+        ...fills,
+        {
+          kind: "cunningStrikeOption",
+          holeId: question.holeId,
+          value: input.cunningStrikeOption?.(question) ?? { kind: "decline" },
+        },
+      ];
+      continue;
+    }
+    if (pending.length === 0) {
+      return {
+        uses,
+        decisions,
+        cunningStrikeQuestion,
+        fills,
+        damage: requireHole(result, "rolledDice"),
+      };
+    }
+    const next = pending.map(
+      (hole): TriggeredUseDecisionFill => ({
+        kind: "triggeredUseDecision",
+        holeId: hole.holeId,
+        value: take(hole) ? "use" : "decline",
+      }),
+    );
+    uses.push(...pending);
+    decisions.push(...next);
+    fills = [...fills, ...next];
+  }
+}
+
+/**
+ * Takes the optional damage rider (Sneak Attack, say) a hit offers as a use,
+ * and declines the hit's other damage uses (Savage Attacker, say): the rider's
+ * decision hole, the decision fills, the Cunning Strike question the rider
+ * raises (answered by `cunningStrikeOption`, or declined), the fills through
+ * them, and the damage roll hole the attack then asks for.
+ */
+export function takenAttackDamageUse(input: {
+  readonly state: BattleState;
+  readonly subject: BattleSubject;
+  readonly prefixFills: readonly BattleFill[];
+  readonly cunningStrikeOption?: (
+    question: CunningStrikeOptionHole,
+  ) => CunningStrikeOptionChoice;
+}): {
+  readonly use: TriggeredUseDecisionHole;
+  readonly decisions: readonly TriggeredUseDecisionFill[];
+  readonly cunningStrikeQuestion: CunningStrikeOptionHole | null;
+  readonly fills: readonly BattleFill[];
+  readonly damage: RolledDiceHole;
+} {
+  const allTaken = attackDamageUsesDecided({
+    state: input.state,
+    subject: input.subject,
+    prefixFills: input.prefixFills,
+    take: () => true,
+  });
+  const riderRefs =
+    "attackDamageRiders" in allTaken.damage
+      ? (allTaken.damage.attackDamageRiders ?? []).map(
+          (rider) => rider.procedureRef,
+        )
+      : [];
+  const riderTaken = attackDamageUsesDecided({
+    ...input,
+    take: (use) => riderRefs.includes(use.useRef),
+  });
+  const [use, ...otherRiders] = riderTaken.uses.filter((candidate) =>
+    riderRefs.includes(candidate.useRef),
+  );
+  if (use === undefined || otherRiders.length > 0) {
+    throw new Error("Expected one optional damage rider offered at the hit.");
+  }
+  return {
+    use,
+    decisions: riderTaken.decisions,
+    cunningStrikeQuestion: riderTaken.cunningStrikeQuestion,
+    fills: riderTaken.fills,
+    damage: riderTaken.damage,
   };
 }
 
@@ -1468,25 +1633,10 @@ export function ordinaryAttackDamageFills(input: {
   readonly prefixFills: readonly BattleFill[];
   readonly damage: Extract<BattleHole, { readonly kind: "rolledDice" }>;
   readonly damageDice: readonly (readonly number[])[];
-  readonly selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[];
-  readonly cunningStrikeOption?: Extract<
-    BattleFill,
-    { readonly kind: "rolledDice" }
-  >["cunningStrikeOption"];
 }): readonly BattleFill[] {
   const throughDamage = [
     ...input.prefixFills,
-    damageRollFillWithGroups(input.damage, input.damageDice, {
-      ...(input.selectedAttackDamageRiderProcedureRefs === undefined
-        ? {}
-        : {
-            selectedAttackDamageRiderProcedureRefs:
-              input.selectedAttackDamageRiderProcedureRefs,
-          }),
-      ...(input.cunningStrikeOption === undefined
-        ? {}
-        : { cunningStrikeOption: input.cunningStrikeOption }),
-    }),
+    damageRollFillWithGroups(input.damage, input.damageDice),
   ];
   const next = resolveBattleSubject({
     state: input.state,

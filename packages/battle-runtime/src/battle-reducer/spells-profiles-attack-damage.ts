@@ -1407,7 +1407,9 @@ function isSpellAttackLaterDamageEffect(
   );
 }
 
-function isConcreteDamageType(value: unknown): value is DamageType {
+function isConcreteDamageType(
+  value: SpellAttackDamageEffect["damageType"],
+): value is DamageType {
   return (
     typeof value === "string" && DAMAGE_TYPES.some((type) => type === value)
   );
@@ -1715,7 +1717,8 @@ export function primaryTargetOriginEmanationTargeting(
     value.kind === "area" &&
     value.origin.kind === "on_primary_target" &&
     value.shape.kind === "emanation" &&
-    value.shape.radiusFeet === SUPPORTED_POINT_SPHERE_SAVE_GATE_RADIUS_FEET
+    value.shape.radiusFeet ===
+      Number(SUPPORTED_POINT_SPHERE_SAVE_GATE_RADIUS_FEET)
   ) {
     return {
       kind: "primaryTargetOriginEmanation",
