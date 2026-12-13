@@ -1,8 +1,14 @@
+import { AttackHitTriggerSchema } from "./schema-attack-outcome.ts";
 import { Effect, Schema, Tuple } from "effect";
 import {
   AbilityScore,
+  CharacterLevel,
+  ClassLevel,
   DamageDieSizeSchema,
+  DistanceFeet,
+  ProficiencyBonus,
   SPELL_SCHOOLS,
+  SpellSlotLevel as CheckedSpellSlotLevel,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
 import {
@@ -10,6 +16,7 @@ import {
   type CreatureTypeProtectionPolicy,
 } from "@dnd/shared/creature-type-protection";
 import {
+  ActionRestrictionSchema,
   ALIGNMENT_MORALITIES,
   ALIGNMENT_ORDERS,
   SPEED_TYPES,
@@ -19,6 +26,7 @@ import {
   type SurfaceCondition,
   type SpeedType,
   type ClassName,
+  type StandardActionKind,
   type StatBlockId as StatBlockIdType,
   type UnitId as UnitIdType,
 } from "@dnd/shared/game-facts";
@@ -67,6 +75,7 @@ import {
   nonEmpty,
 } from "./schema-helpers.ts";
 import {
+  SRD_CHALLENGE_RATINGS,
   type AuthoredStatBlockReactionTrigger,
   type AuthoredStatBlockReactionTriggerEncoded,
   type StandaloneStatBlock,
@@ -190,14 +199,10 @@ const surfaceProjection = <A extends string, I, RD, RE>(
 // Handwritten spell / mechanics surface schema slice built on the shared base
 // vocabulary in schema-base.ts.
 
-export const SPELL_SLOT_LEVELS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9,
-] as const satisfies ReadonlyArray<number>;
-
 export const SpellLevelSchema = Schema.Literals(
   STAT_BLOCK_REACTION_SPELL_LEVELS,
 );
-export const SpellSlotLevelSchema = Schema.Literals(SPELL_SLOT_LEVELS);
+export const SpellSlotLevelSchema = CheckedSpellSlotLevel;
 const PositiveIntegerSchema = Schema.Number.pipe(
   Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
 );
@@ -215,15 +220,6 @@ const BrandedNonNegativeIntegerSchema = Schema.Number.pipe(
 const NonEmptyTrimmedStringSchema = Schema.Trimmed.pipe(
   Schema.check(Schema.isNonEmpty()),
 );
-type StandardActionKind = Schema.Schema.Type<typeof StandardActionKindSchema>;
-
-const ACTION_RESTRICTION_ACTIONS_WITHOUT_ATTACK_LIMIT = [
-  "dash",
-  "disengage",
-  "hide",
-  "utilize",
-] as const satisfies ReadonlyArray<StandardActionKind>;
-
 export const SpellSchoolSchema = Schema.Literals(SPELL_SCHOOLS);
 
 const DETECTION_PROPERTIES = [
@@ -293,6 +289,35 @@ type ObjectLocationSenseSearchModes = Schema.Schema.Type<
   typeof ObjectLocationSenseSearchModesSchema
 >;
 
+const CreatureLocationSenseEffectSchema = Schema.Struct({
+  kind: Schema.Literal("creature_location_sense"),
+  searchModes: Schema.Struct({
+    specificKnownCreature: Schema.Literal(
+      "familiar_named_or_described_creature",
+    ),
+    nearestCreatureKind: Schema.Struct({
+      seenUpCloseWithinFeet: PositiveIntegerSchema,
+      frequency: Schema.Literal("at_least_once"),
+    }),
+  }),
+  maxDistanceFeet: PositiveIntegerSchema,
+  result: Schema.Struct({
+    location: Schema.Literal("direction"),
+    movement: Schema.Literal("direction_when_moving"),
+  }),
+  blockedBy: Schema.Literal("any_thickness_of_lead_direct_path"),
+  excludes: Schema.Literal("named_or_described_creature_in_different_form"),
+});
+
+const DivinationRepeatCastingSchema = Schema.Struct({
+  resetBy: Schema.Literal("long_rest"),
+  noAnswerChance: Schema.Struct({
+    kind: Schema.Literal("cumulative_percent_per_cast_after_first"),
+    percent: Schema.Literal(25),
+    result: Schema.Literal("no_answer"),
+  }),
+});
+
 export const DivinationOmenEffectSchema = Schema.Struct({
   kind: Schema.Literal("divination_omen"),
   source: Schema.Literal("otherworldly_entity"),
@@ -310,14 +335,26 @@ export const DivinationOmenEffectSchema = Schema.Struct({
     }),
   }),
   changedCircumstances: Schema.Literal("not_accounted_for"),
-  repeatCasting: Schema.Struct({
-    resetBy: Schema.Literal("long_rest"),
-    noAnswerChance: Schema.Struct({
-      kind: Schema.Literal("cumulative_percent_per_cast_after_first"),
-      percent: Schema.Literal(25),
-      result: Schema.Literal("no_answer"),
-    }),
+  repeatCasting: DivinationRepeatCastingSchema,
+});
+
+const DivinationQuestionAnswerEffectSchema = Schema.Struct({
+  kind: Schema.Literal("divination_question_answer"),
+  source: Schema.Literal("god_or_gods_servants"),
+  questionCount: Schema.Literal(1),
+  subject: Schema.Struct({
+    kind: Schema.Literal("specific_goal_event_or_activity"),
+    occursWithinDays: Schema.Literal(7),
   }),
+  answer: Schema.Struct({
+    kind: Schema.Literal("gm_truthful_reply"),
+    exampleForms: Schema.Tuple([
+      Schema.Literal("short_phrase"),
+      Schema.Literal("cryptic_rhyme"),
+    ]),
+  }),
+  changedCircumstances: Schema.Literal("not_accounted_for"),
+  repeatCasting: DivinationRepeatCastingSchema,
 });
 
 export const PlanarEntityAnswersEffectSchema = Schema.Struct({
@@ -434,36 +471,122 @@ const SpellCreatedHeldObjectDisappearanceTriggerSchema = Schema.Literals(
   SPELL_CREATED_HELD_OBJECT_DISAPPEARANCE_TRIGGERS,
 );
 
-export const LinearPerLevelNumberSchema = Schema.Struct({
-  kind: Schema.Literal("linear_per_level"),
-  axis: LevelAxisSchema,
-  base: Schema.Finite,
-  perLevel: Schema.Finite,
-  startingAtLevel: Schema.Finite,
-});
+type ScalingValueCodec<Decoded, Encoded, RD, RE> = Schema.ConstraintCodec<
+  Decoded,
+  Encoded,
+  RD,
+  RE
+> & {
+  readonly "~type.optionality": "required";
+  readonly "~encoded.optionality": "required";
+  readonly "~type.mutability": "readonly";
+  readonly "~encoded.mutability": "readonly";
+};
 
-export const ThresholdTierNumberSchema = Schema.Struct({
-  atLevel: Schema.Finite,
-  value: Schema.Finite,
-});
+function levelScalingAxis<Axis extends ScalingAxis>(axis: Axis) {
+  const level = scalingLevelSchemas[axis];
+  return {
+    thresholdTiers: <Decoded, Encoded, RD, RE>(
+      value: ScalingValueCodec<Decoded, Encoded, RD, RE>,
+    ) =>
+      Schema.Struct({
+        kind: Schema.Literal("threshold_tiers"),
+        axis: Schema.Literal(axis),
+        base: value,
+        tiers: nonEmpty(Schema.Struct({ atLevel: level, value })),
+      }),
+    linear: <Base extends Schema.Constraint, Delta extends Schema.Constraint>(
+      base: Base,
+      perLevel: Delta,
+    ) =>
+      Schema.Struct({
+        kind: Schema.Literal("linear_per_level"),
+        axis: Schema.Literal(axis),
+        base,
+        perLevel,
+        startingAtLevel: level,
+      }),
+  };
+}
 
-export const ThresholdTiersNumberSchema = Schema.Struct({
-  kind: Schema.Literal("threshold_tiers"),
-  axis: LevelAxisSchema,
-  base: Schema.Finite,
-  tiers: nonEmpty(ThresholdTierNumberSchema),
-});
-export const TargetCountThresholdTierSchema = Schema.Struct({
-  atLevel: PositiveIntegerSchema,
-  value: PositiveIntegerSchema,
-});
+const scalingLevelSchemas = {
+  proficiency_bonus: ProficiencyBonus,
+  character: CharacterLevel,
+  class: ClassLevel,
+  slot: CheckedSpellSlotLevel,
+  subclass: ClassLevel,
+} satisfies Record<typeof LevelAxisSchema.Type, Schema.Constraint>;
 
-export const TargetCountThresholdTiersSchema = Schema.Struct({
-  kind: Schema.Literal("threshold_tiers"),
-  axis: LevelAxisSchema,
-  base: PositiveIntegerSchema,
-  tiers: nonEmpty(TargetCountThresholdTierSchema),
-});
+type ScalingAxis = keyof typeof scalingLevelSchemas;
+type ScalingLevel<
+  Axis extends ScalingAxis,
+  Side extends "Type" | "Encoded",
+> = (typeof scalingLevelSchemas)[Axis][Side];
+type ThresholdTiers<Value, Side extends "Type" | "Encoded"> = {
+  [Axis in ScalingAxis]: {
+    readonly kind: "threshold_tiers";
+    readonly axis: Axis;
+    readonly base: Value;
+    readonly tiers: ReadonlyNonEmptyArray<{
+      readonly atLevel: ScalingLevel<Axis, Side>;
+      readonly value: Value;
+    }>;
+  };
+}[ScalingAxis];
+type LinearPerLevel<Base, Delta, Side extends "Type" | "Encoded"> = {
+  [Axis in ScalingAxis]: {
+    readonly kind: "linear_per_level";
+    readonly axis: Axis;
+    readonly base: Base;
+    readonly perLevel: Delta;
+    readonly startingAtLevel: ScalingLevel<Axis, Side>;
+  };
+}[ScalingAxis];
+
+const proficiencyScaling = levelScalingAxis("proficiency_bonus");
+const characterScaling = levelScalingAxis("character");
+const classScaling = levelScalingAxis("class");
+const slotScaling = levelScalingAxis("slot");
+const subclassScaling = levelScalingAxis("subclass");
+
+function thresholdTiers<Decoded, Encoded, RD, RE>(
+  value: ScalingValueCodec<Decoded, Encoded, RD, RE>,
+): Schema.Codec<
+  ThresholdTiers<Decoded, "Type">,
+  ThresholdTiers<Encoded, "Encoded">,
+  RD,
+  RE
+> {
+  return Schema.Union([
+    proficiencyScaling.thresholdTiers(value),
+    characterScaling.thresholdTiers(value),
+    classScaling.thresholdTiers(value),
+    slotScaling.thresholdTiers(value),
+    subclassScaling.thresholdTiers(value),
+  ]);
+}
+
+function linearPerLevel<
+  Base extends Schema.Constraint,
+  Delta extends Schema.Constraint,
+>(base: Base, perLevel: Delta) {
+  return Schema.Union([
+    proficiencyScaling.linear(base, perLevel),
+    characterScaling.linear(base, perLevel),
+    classScaling.linear(base, perLevel),
+    slotScaling.linear(base, perLevel),
+    subclassScaling.linear(base, perLevel),
+  ]);
+}
+
+export const LinearPerLevelNumberSchema: Schema.Codec<
+  LinearPerLevel<number, number, "Type">,
+  LinearPerLevel<number, number, "Encoded">
+> = linearPerLevel(Schema.Finite, Schema.Finite);
+export const ChallengeRatingSchema = Schema.Literals(SRD_CHALLENGE_RATINGS);
+export const TargetCountThresholdTiersSchema = thresholdTiers(
+  PositiveIntegerSchema,
+);
 
 export const DiceExprBaseSchema = Schema.Struct({
   dice: Schema.Finite,
@@ -601,32 +724,10 @@ const AlterSelfNaturalWeaponGrowthDamageTypeChoiceSchema = Schema.Struct({
   ]),
 });
 
-export const ActionRestrictionAllowedActionSchema = Schema.Union([
-  Schema.Struct({
-    action: Schema.Literal("attack"),
-    attackLimit: Schema.Struct({
-      kind: Schema.Literal("attack_count"),
-      count: Schema.Literal(1),
-    }),
-  }),
-  Schema.Struct({
-    action: Schema.Literals(ACTION_RESTRICTION_ACTIONS_WITHOUT_ATTACK_LIMIT),
-  }),
-]);
-
-export const ActionRestrictionSchema = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("none"),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("exclude"),
-    actions: nonEmpty(StandardActionKindSchema),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("allow_only"),
-    actions: nonEmpty(ActionRestrictionAllowedActionSchema),
-  }),
-]);
+export {
+  ActionRestrictionAllowedActionSchema,
+  ActionRestrictionSchema,
+} from "@dnd/shared/game-facts";
 
 export const CommandTargetNextTurnOptionsSchema = Schema.Struct({
   approach: Schema.Struct({
@@ -1560,8 +1661,10 @@ type EffectAtom =
       readonly result: "direction_to_location_and_movement";
       readonly blockedBy: "any_thickness_of_lead_direct_path";
     }
+  | Schema.Schema.Type<typeof CreatureLocationSenseEffectSchema>
   | { readonly kind: "block_divination_targeting_and_scrying_perception" }
   | Schema.Schema.Type<typeof DivinationOmenEffectSchema>
+  | Schema.Schema.Type<typeof DivinationQuestionAnswerEffectSchema>
   | Schema.Schema.Type<typeof PlanarEntityAnswersEffectSchema>
   | CourierTaskEffect
   | Schema.Schema.Type<typeof EtherealPhaseEffectSchema>
@@ -1758,6 +1861,10 @@ type EffectAtom =
             readonly kind: "proficiency_bonus";
           };
       readonly resetCadence: "long_rest" | "short_or_long_rest";
+      readonly casterSavingThrow?: {
+        readonly scope: "patron_contact";
+        readonly outcome: "automatic_success";
+      };
       readonly scaling?: {
         readonly axis: "class";
         readonly tiers: ReadonlyNonEmptyArray<{
@@ -1823,6 +1930,7 @@ type EffectAtom =
     }
   | { readonly kind: "block_reanimation" }
   | { readonly kind: "ignite_objects"; readonly filter: ObjectFilter }
+  | Schema.Schema.Type<typeof StoneShapingEffectSchema>
   | {
       readonly kind: "create_object";
       readonly maxSize: Size;
@@ -1907,7 +2015,7 @@ type EffectAtom =
   | { readonly kind: "reveal_save_outcome_to_caster" }
   | {
       readonly kind: "end_overlapping_spell_created_bright_or_dim_light";
-      readonly maxSpellLevel: number;
+      readonly maxSpellLevel: typeof SpellLevelSchema.Type;
     }
   | {
       readonly kind: "area_anchor_or_layering_requirement";
@@ -2262,10 +2370,13 @@ export const ReactionTriggerSchema: Schema.Codec<
     ]),
 ).pipe(Schema.annotate({ identifier: "ReactionTrigger" }));
 
-export const BonusActionTriggerSchema = Schema.Struct({
-  kind: Schema.Literal("after_hit_with"),
-  attack: Schema.Literals(["melee_weapon_or_unarmed_strike", "weapon"]),
-});
+/**
+ * A Bonus Action spell its caster takes immediately after hitting with one of
+ * their attacks, such as Divine Smite's "immediately after hitting a target
+ * with a Melee weapon or an Unarmed Strike": the hit, and the attacks it
+ * fires for.
+ */
+export const BonusActionTriggerSchema = AttackHitTriggerSchema;
 
 export const CastingTimeSchema = Schema.Union([
   Schema.Struct({
@@ -2302,7 +2413,7 @@ export const RangeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("unlimited") }),
   Schema.Struct({
     kind: Schema.Literal("point"),
-    feet: Schema.Union([Schema.Finite, ThresholdTiersNumberSchema]),
+    feet: Schema.Union([DistanceFeet, thresholdTiers(DistanceFeet)]),
   }),
 ]);
 
@@ -2385,7 +2496,7 @@ type Duration =
       readonly kind: "slot_tiered";
       readonly base: DurationBranch;
       readonly tiers: ReadonlyNonEmptyArray<{
-        readonly atSlot: number;
+        readonly atSlot: typeof SpellSlotLevelSchema.Type;
         readonly duration: DurationBranch;
       }>;
     };
@@ -2425,9 +2536,7 @@ export const DurationSchema: Schema.Codec<Duration, unknown, never, never> =
       base: DurationBranchSchema,
       tiers: nonEmpty(
         Schema.Struct({
-          atSlot: Schema.Number.pipe(
-            Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-          ),
+          atSlot: SpellSlotLevelSchema,
           duration: DurationBranchSchema,
         }),
       ),
@@ -2553,6 +2662,13 @@ export const TargetCastingRequirementSchema = Schema.Struct({
 export const TargetSelectionSchema = Schema.Union([
   Schema.Struct({
     mode: Schema.Literal("one"),
+    targetKinds: Schema.Tuple([
+      Schema.Literal("object"),
+      Schema.Literal("location"),
+    ]),
+  }),
+  Schema.Struct({
+    mode: Schema.Literal("one"),
     targetKinds: CreatureOrObjectTargetKindsSchema,
     objectFilter: Schema.suspend(() => ObjectFilterSchema).pipe(
       Schema.annotate({
@@ -2654,58 +2770,90 @@ export const AreaOriginSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("self") }),
 ]);
 
+export const AreaDistanceFeet = DistanceFeet.pipe(
+  Schema.check(Schema.isGreaterThan(0)),
+  Schema.brand("AreaDistanceFeet"),
+);
+const MeasuredAreaFeet = Schema.Finite.pipe(
+  Schema.check(
+    Schema.isGreaterThan(0),
+    Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+  ),
+  Schema.brand("MeasuredAreaFeet"),
+);
+const AreaCountSchema = PositiveIntegerSchema.pipe(
+  Schema.check(Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER)),
+  Schema.brand("AreaShapeCount"),
+);
+const ScaledAreaRadiusSchema: Schema.Codec<
+  LinearPerLevel<
+    typeof AreaDistanceFeet.Type,
+    typeof DistanceFeet.Type,
+    "Type"
+  >,
+  LinearPerLevel<
+    typeof AreaDistanceFeet.Encoded,
+    typeof DistanceFeet.Encoded,
+    "Encoded"
+  >
+> = linearPerLevel(AreaDistanceFeet, DistanceFeet);
+const AreaRadiusSchema = Schema.Union([
+  AreaDistanceFeet,
+  ScaledAreaRadiusSchema,
+]);
+
 export const AreaShapeDescriptorSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("sphere"),
-    radiusFeet: Schema.Union([Schema.Finite, LinearPerLevelNumberSchema]),
+    radiusFeet: Schema.Union([MeasuredAreaFeet, ScaledAreaRadiusSchema]),
   }),
   Schema.Struct({
     kind: Schema.Literal("circle"),
-    radiusFeet: Schema.Union([Schema.Finite, LinearPerLevelNumberSchema]),
+    radiusFeet: AreaRadiusSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("sphere_cluster"),
-    count: Schema.Finite,
-    radiusFeet: Schema.Union([Schema.Finite, LinearPerLevelNumberSchema]),
+    count: AreaCountSchema,
+    radiusFeet: AreaRadiusSchema,
     overlapResolution: Schema.Literal("affect_once"),
   }),
   Schema.Struct({
     kind: Schema.Literal("cone"),
-    lengthFeet: Schema.Finite,
+    lengthFeet: AreaDistanceFeet,
   }),
   Schema.Struct({
     kind: Schema.Literal("cube"),
-    sideFeet: Schema.Finite,
+    sideFeet: AreaDistanceFeet,
   }),
   Schema.Struct({
     kind: Schema.Literal("ground_square"),
-    sideFeet: Schema.Finite,
+    sideFeet: AreaDistanceFeet,
   }),
   Schema.Struct({
     kind: Schema.Literal("cube_cluster"),
-    maxCubes: Schema.Finite,
-    sideFeet: Schema.Finite,
+    maxCubes: AreaCountSchema,
+    sideFeet: AreaDistanceFeet,
     contiguous: optionalExact(Schema.Literal(true)),
   }),
   Schema.Struct({
     kind: Schema.Literal("cylinder"),
-    radiusFeet: Schema.Union([Schema.Finite, LinearPerLevelNumberSchema]),
-    heightFeet: Schema.Finite,
+    radiusFeet: AreaRadiusSchema,
+    heightFeet: AreaDistanceFeet,
   }),
   Schema.Struct({
     kind: Schema.Literal("emanation"),
-    radiusFeet: Schema.Union([Schema.Finite, LinearPerLevelNumberSchema]),
+    radiusFeet: AreaRadiusSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("line"),
-    lengthFeet: Schema.Finite,
-    widthFeet: Schema.Finite,
+    lengthFeet: AreaDistanceFeet,
+    widthFeet: AreaDistanceFeet,
   }),
   Schema.Struct({
     kind: Schema.Literal("wall_volume"),
-    maxLengthFeet: Schema.Finite,
-    maxHeightFeet: Schema.Finite,
-    thicknessFeet: Schema.Finite,
+    maxLengthFeet: AreaDistanceFeet,
+    maxHeightFeet: AreaDistanceFeet,
+    thicknessFeet: MeasuredAreaFeet,
   }),
 ]);
 
@@ -2898,6 +3046,20 @@ export const AttachmentSchema = Schema.Union([
   makeHoleSchema(AttachmentBaseSchema),
 ]);
 
+const StoneShapingEffectSchema = Schema.Struct({
+  kind: Schema.Literal("shape_stone"),
+  subject: Schema.Struct({
+    object: Schema.Struct({ maximumSize: Schema.Literal("medium") }),
+    section: Schema.Struct({ maximumDimensionFeet: Schema.Literal(5) }),
+  }),
+  shape: Schema.Literal("caster_chosen"),
+  createdObject: Schema.Struct({
+    maximumHinges: Schema.Literal(2),
+    maximumLatches: Schema.Literal(1),
+    finerMechanicalDetail: Schema.Literal("impossible"),
+  }),
+});
+
 export const ExtradimensionalSpaceEffectSchema = Schema.Struct({
   kind: Schema.Literal("create_extradimensional_space"),
   anchor: Schema.Struct({
@@ -3025,7 +3187,9 @@ export const OngoingTurnWindowSchema = Schema.Union([
 export const OngoingTriggerSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("passive") }),
   Schema.Struct({ kind: Schema.Literal("on_effect_starts") }),
-  Schema.Struct({ kind: Schema.Literal("on_caster_attack_hit") }),
+  // Each time one of the caster's attacks hits, such as Hunter's Mark's
+  // "whenever you hit it with an attack roll".
+  AttackHitTriggerSchema,
   Schema.Struct({
     kind: Schema.Literal("on_caster_deals_damage_to_attachment"),
     damageSource: nonEmpty(Schema.Literals(["attack_roll", "spell"])),
@@ -3217,7 +3381,7 @@ export const ShapeShiftKnownFormsRosterSourceSchema = Schema.Struct({
     kind: Schema.Literal("long_rest"),
     replacementCount: Schema.Literal(1),
   }),
-  maxChallengeRating: ThresholdTiersNumberSchema,
+  maxChallengeRating: thresholdTiers(ChallengeRatingSchema),
   flySpeed: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("forbidden") }),
     Schema.Struct({
@@ -4171,6 +4335,12 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
             }),
           ]),
           resetCadence: Schema.Literals(["long_rest", "short_or_long_rest"]),
+          casterSavingThrow: optionalExact(
+            Schema.Struct({
+              scope: Schema.Literal("patron_contact"),
+              outcome: Schema.Literal("automatic_success"),
+            }),
+          ),
           scaling: optionalExact(
             Schema.Struct({
               axis: Schema.Literal("class"),
@@ -4315,12 +4485,14 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           result: Schema.Literal("direction_to_location_and_movement"),
           blockedBy: Schema.Literal("any_thickness_of_lead_direct_path"),
         }),
+        CreatureLocationSenseEffectSchema,
         Schema.Struct({
           kind: Schema.Literal(
             "block_divination_targeting_and_scrying_perception",
           ),
         }),
         DivinationOmenEffectSchema,
+        DivinationQuestionAnswerEffectSchema,
         PlanarEntityAnswersEffectSchema,
         CourierTaskEffectSchema,
         EtherealPhaseEffectSchema,
@@ -4475,6 +4647,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("ignite_objects"),
           filter: ObjectFilterSchema,
         }),
+        StoneShapingEffectSchema,
         Schema.Struct({
           kind: Schema.Literal("create_object"),
           maxSize: SizeSchema,
@@ -4580,7 +4753,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal(
             "end_overlapping_spell_created_bright_or_dim_light",
           ),
-          maxSpellLevel: Schema.Finite,
+          maxSpellLevel: SpellLevelSchema,
         }),
         Schema.Struct({
           kind: Schema.Literal("area_anchor_or_layering_requirement"),
@@ -7751,13 +7924,18 @@ export const ReanimationTargetKindSchema = Schema.Literals([
   "corpse_of_small_or_medium_humanoid",
 ]);
 
+export const ReanimationCreatureCount = PositiveIntegerSchema.pipe(
+  Schema.brand("ReanimationCreatureCount"),
+);
+export type ReanimationCreatureCount = typeof ReanimationCreatureCount.Type;
+
 export const ReanimationSlotOptionSchema = Schema.Struct({
   monsterId: surfaceStatBlockDependency(Schema.String, "monster-reference"),
-  count: Schema.Finite,
+  count: ReanimationCreatureCount,
 });
 
 export const ReanimationSlotEntrySchema = Schema.Struct({
-  slotLevel: Schema.Finite,
+  slotLevel: SpellSlotLevelSchema,
   options: nonEmpty(ReanimationSlotOptionSchema),
 });
 

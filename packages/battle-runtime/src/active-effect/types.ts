@@ -1,3 +1,4 @@
+import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 // Active Effect lifecycle model: expiration, early-end, effect bases, and the
 // shared payload vocabulary that battle active effects are built from. This is
 // pure type vocabulary with leaf dependencies only; the BattleActiveEffect union
@@ -769,6 +770,14 @@ export type BattleActiveEffect = (
       readonly mode: AttackRollMode;
       readonly expiresAt: BattleActiveEffectExpiration;
     })
+  | (BattleUnitFeatureEffectBase & {
+      readonly kind: "vexNextAttackRoll";
+      readonly targetId: CombatantId;
+      readonly expiresAt: Extract<
+        BattleActiveEffectExpiration,
+        { readonly kind: "endOfTurn" }
+      >;
+    })
   | ((BattleSpellEffectBase | BattleUnitFeatureEffectBase) & {
       readonly kind: "nextAttackRollAgainstSelf";
       readonly mode: AttackRollMode;
@@ -922,6 +931,8 @@ export type BattleActiveEffect = (
       })
   | (BattleSpellEffectBase & {
       readonly kind: "spellWeaponDamageRider";
+      /** The hits whose damage it adds to. */
+      readonly trigger: AttackOutcomeTrigger;
       readonly damage: {
         readonly expr: DiceExpr;
         readonly damageType: DamageType;
@@ -1074,6 +1085,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "duplicateHitInterception",
   "nextAttackRollAgainstSelf",
   "nextAttackRollBySelf",
+  "vexNextAttackRoll",
   "opportunityAttackDenied",
   "paladinSacredWeapon",
   "possession",

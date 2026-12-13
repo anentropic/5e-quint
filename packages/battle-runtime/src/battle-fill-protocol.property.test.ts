@@ -33,10 +33,8 @@ import {
   validateSpellBurstDamageFill,
   validateSpellHealingFill,
 } from "./battle-reducer/spells-damage-fills.ts";
-import {
-  parseSpellCastReactionFactsFill,
-  spellFillSet,
-} from "./battle-reducer/spells-resolve-fill-set.ts";
+import { spellFillSet } from "./battle-reducer/spells-resolve-fill-set.ts";
+import { parseSpellCastReactionFactsFill } from "./battle-reducer/spell-cast-reaction-facts-fill.ts";
 import { ATTACK_ROLL_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
 import {
@@ -1870,7 +1868,7 @@ describe("battle fill protocol boundary owners", () => {
         procedureRef: battleProcedureExecutionRefForTest(
           "boundary-unsupported-die-floor",
         ),
-        selection: "apply" as const,
+        dice: [["apply" as const]],
       },
     };
     const unsupportedAbilityModifier = {
@@ -1880,15 +1878,6 @@ describe("battle fill protocol boundary owners", () => {
           "boundary-unsupported-ability-modifier",
         ),
         selection: "apply" as const,
-      },
-    };
-    const unsupportedCunningStrike = {
-      ...fill,
-      cunningStrikeOption: {
-        procedureRef: battleProcedureExecutionRefForTest(
-          "boundary-unsupported-cunning-strike",
-        ),
-        optionId: "poison" as const,
       },
     };
     const unsupportedReroll: Extract<
@@ -1959,14 +1948,6 @@ describe("battle fill protocol boundary owners", () => {
       }),
     ).toBe(
       "Attack damage ability modifier choices are not available for this damage-roll owner.",
-    );
-    expect(
-      validateRolledDiceFillForDiceExpr(unsupportedCunningStrike, {
-        dice: 3,
-        dieSize: 6,
-      }),
-    ).toBe(
-      "Cunning Strike options are not available for this damage-roll owner.",
     );
     expect(
       validatePreparedSlotSpellDamageGroups(tooFewGroups, allocation),

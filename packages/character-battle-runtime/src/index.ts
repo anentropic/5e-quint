@@ -1,5 +1,7 @@
 import {
   ownedItemChargePoolDefinition,
+  ownedConsumableHealingDefinition,
+  ownedConsumableIsIntact,
   validateRetainedCharacterEquipment,
   characterBuildEquipmentIssueMessage,
   type CharacterBuildEquipment,
@@ -13,14 +15,12 @@ import {
   combatantKnockedOutUnconscious,
   battleObjectIsOnGround,
   heldItemBattleObjectId,
-  admitResourceFeature,
+  admitCharacterBattleResourceForUnit,
   combatantHasActiveDruidWildShape,
-  classFeatureSpellFreeCastProfileForResource,
+  classFeatureSpellFreeCastGrantsForResource,
   characterBattleResourceIsPointPool,
-  characterBattleResourceForUnit,
   characterBattleResourceMaxPointsForExecutionFacts,
   characterBattleResourceMaxUsesForExecutionFacts,
-  characterBattleResourceSupportedForUnit,
   resourceFeatureExecutionFacts,
   scoreModifier,
   type BattleCreatureState,
@@ -78,6 +78,7 @@ import {
   deathSaveStateSuccesses,
 } from "@dnd/shared-algebras/death-saves-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
+import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import type { UnitRecord } from "@dnd/surface/surface/types";
 import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog";
@@ -408,7 +409,7 @@ function settleHeldItemFromBattle<History extends BattleSheetHistory>(input: {
   readonly unitLibrary: UnitCatalog;
 }): Result.Result<CharacterSheet<History>, CharacterSheetBattleHandoffIssue> {
   const { sheet, combatant, state, unitLibrary } = input;
-  const source = validateCharacterBattleHeldItemChargePool({
+  const source = validateCharacterBattleHeldItem({
     origin: combatant.origin,
     equipment: sheet.build.equipment,
     unitLibrary,
@@ -421,17 +422,14 @@ function settleHeldItemFromBattle<History extends BattleSheetHistory>(input: {
     combatant.origin.execution.scopeRef,
     copy.instanceId,
   );
-  const destroyed = disposition.kind === "destroyed";
-  if (
-    destroyed &&
-    state.objectCustody.get(combatant.combatantId)?.has(objectId)
-  )
+  const removed = heldItemLeavesInventory(disposition);
+  if (removed && state.objectCustody.get(combatant.combatantId)?.has(objectId))
     return characterBattleHandoffValidationIssue(
       "heldItemOwnershipMismatch",
-      "A destroyed held item also has Battle object custody.",
+      heldItemCustodyMismatchMessage(disposition),
     );
   const clearHand =
-    destroyed || battleObjectIsOnGround(state, combatant.combatantId, objectId);
+    removed || battleObjectIsOnGround(state, combatant.combatantId, objectId);
   const { heldItem: _held, ...withoutHeld } = equipment.loadout;
   const updated = {
     ...equipment,
@@ -465,21 +463,44 @@ type HeldItemSettlement = {
     CharacterBuildEquipment["owned"][number],
     { kind: "itemInstance" }
   >;
-  readonly disposition: NonNullable<
-    CharacterBattleCreatureState["origin"]["heldItemChargePool"]
-  >["disposition"];
+  readonly disposition:
+    | NonNullable<
+        CharacterBattleCreatureState["origin"]["heldItemChargePool"]
+      >["disposition"]
+    | NonNullable<
+        CharacterBattleCreatureState["origin"]["heldConsumableHealing"]
+      >["disposition"];
 };
+
+function heldItemCustodyMismatchMessage(
+  disposition: HeldItemSettlement["disposition"],
+): string {
+  return disposition.kind === "consumed"
+    ? "A consumed held item also has Battle object custody."
+    : "A destroyed held item also has Battle object custody.";
+}
+
+function heldItemLeavesInventory({
+  kind,
+}: HeldItemSettlement["disposition"]): boolean {
+  return kind === "destroyed" || kind === "consumed";
+}
 
 function settledOwnedItems(
   owned: CharacterBuildEquipment["owned"],
   copy: HeldItemSettlement["copy"],
   disposition: HeldItemSettlement["disposition"],
 ): CharacterBuildEquipment["owned"] {
-  return disposition.kind === "destroyed"
-    ? owned.filter((item) => item !== copy)
-    : owned.map((item) =>
-        item === copy ? { ...copy, remaining: disposition.remaining } : item,
-      );
+  return Match.value(disposition).pipe(
+    Match.whenOr({ kind: "destroyed" }, { kind: "consumed" }, () =>
+      owned.filter((item) => item !== copy),
+    ),
+    Match.when({ kind: "intact" }, () => owned),
+    Match.when({ kind: "live" }, ({ remaining }) =>
+      owned.map((item) => (item === copy ? { ...copy, remaining } : item)),
+    ),
+    Match.exhaustive,
+  );
 }
 
 function selectedOwnedCopy(
@@ -495,7 +516,7 @@ function selectedOwnedCopy(
     : undefined;
 }
 
-export function validateCharacterBattleHeldItemChargePool(input: {
+export function validateCharacterBattleHeldItem(input: {
   readonly origin: CharacterBattleCreatureState["origin"];
   readonly equipment: CharacterBuildEquipment;
   readonly unitLibrary: UnitCatalog;
@@ -510,25 +531,61 @@ export function validateCharacterBattleHeldItemChargePool(input: {
     battleHeld: held,
   });
   if (Result.isFailure(ownership)) return Result.fail(ownership.failure);
-  const pool = origin.heldItemChargePool;
   const invalid = () =>
     characterBattleHandoffValidationIssue(
       "heldItemOwnershipMismatch",
-      "Battle held item charge pool does not match the opening owned item instance.",
+      origin.heldConsumableHealing === undefined
+        ? "Battle held item charge pool does not match the opening owned item instance."
+        : "Battle held healing consumable does not match the opening owned item instance.",
     );
   if (held === undefined)
-    return pool === undefined ? Result.succeed(undefined) : invalid();
-  if (pool === undefined) return invalid();
+    return origin.heldItemChargePool === undefined &&
+      origin.heldConsumableHealing === undefined
+      ? Result.succeed(undefined)
+      : invalid();
   const copy = selectedOwnedCopy(equipment, held.instanceId);
-  if (
-    copy === undefined ||
-    !heldItemSettlesFromOpeningCopy(copy, pool, unitLibrary)
-  )
-    return invalid();
-  return Result.succeed({ copy, disposition: pool.disposition });
+  if (copy === undefined) return invalid();
+  const disposition = heldItemDispositionFromOpeningCopy(
+    copy,
+    origin,
+    unitLibrary,
+  );
+  return disposition === undefined
+    ? invalid()
+    : Result.succeed({ copy, disposition });
 }
 
-function heldItemSettlesFromOpeningCopy(
+function heldItemDispositionFromOpeningCopy(
+  copy: HeldItemSettlement["copy"],
+  origin: CharacterBattleCreatureState["origin"],
+  unitLibrary: UnitCatalog,
+): HeldItemSettlement["disposition"] | undefined {
+  const { heldItemChargePool, heldConsumableHealing } = origin;
+  if (heldConsumableHealing === undefined)
+    return heldItemChargePool !== undefined &&
+      heldChargePoolSettlesFromOpeningCopy(
+        copy,
+        heldItemChargePool,
+        unitLibrary,
+      )
+      ? heldItemChargePool.disposition
+      : undefined;
+  if (heldItemChargePool !== undefined) return undefined;
+  const { disposition, ...binding } = heldConsumableHealing;
+  const authored = Option.getOrUndefined(
+    Option.map(
+      unitLibrary.getUnit(copy.definitionId),
+      ownedConsumableHealingDefinition,
+    ),
+  );
+  return authored !== undefined &&
+    ownedConsumableIsIntact(copy) &&
+    canonicalStructuralKey(authored) === canonicalStructuralKey(binding)
+    ? disposition
+    : undefined;
+}
+
+function heldChargePoolSettlesFromOpeningCopy(
   copy: HeldItemSettlement["copy"],
   pool: NonNullable<
     CharacterBattleCreatureState["origin"]["heldItemChargePool"]
@@ -1087,14 +1144,12 @@ function classFeatureFreeCastSpellId(
   resource: OwnedCharacterBattleUnitResource,
 ):
   | NonNullable<
-      ReturnType<typeof classFeatureSpellFreeCastProfileForResource>
-    >["spellId"]
+      ReturnType<typeof classFeatureSpellFreeCastGrantsForResource>
+    >["freeCastGrant"]["spellId"]
   | null {
-  const profile = classFeatureSpellFreeCastProfileForResource(
-    resource.ownership,
-  );
-  return profile !== null && !characterBattleResourceIsPointPool(resource.state)
-    ? profile.spellId
+  const grants = classFeatureSpellFreeCastGrantsForResource(resource.ownership);
+  return grants !== null && !characterBattleResourceIsPointPool(resource.state)
+    ? grants.freeCastGrant.spellId
     : null;
 }
 
@@ -1783,7 +1838,9 @@ function characterBattleOwnedUnitResource(input: {
       "battleResourceUnitUnsupported",
       "Battle handoff unit resources must reference supported resource Units.",
     );
-  return Match.value(admitResourceFeature(input.ownership.unit)).pipe(
+  return Match.value(
+    admitCharacterBattleResourceForUnit(input.ownership.unit),
+  ).pipe(
     Match.discriminatorsExhaustive("tag")({
       rejected: unsupported,
       admitted: (admission) =>
@@ -1795,19 +1852,16 @@ function characterBattleOwnedUnitResource(input: {
             procedure: admission.procedure,
           },
         }),
-      notBattleOwned: () =>
-        characterBattleResourceSupportedForUnit(input.ownership.unit)
-          ? Result.succeed({
-              tag: "unitResource" as const,
-              ...input,
-              resourceAdmission: {
-                tag: "battleResource" as const,
-                executionFacts: characterBattleResourceForUnit(
-                  input.ownership.unit,
-                ),
-              },
-            })
-          : unsupported(),
+      battleResource: ({ executionFacts }) =>
+        Result.succeed({
+          tag: "unitResource" as const,
+          ...input,
+          resourceAdmission: {
+            tag: "battleResource" as const,
+            executionFacts,
+          },
+        }),
+      notBattleOwned: unsupported,
     }),
   );
 }
@@ -1821,14 +1875,21 @@ function characterSheetUseCountResourceUnitIdForBattleResource(
   )
     return null;
   const unit = resource.ownership.unit;
-  if (ownsMartialArtsHealingResource(unit)) return unit.id;
+  if (ownsTypedSheetUseCountResource(unit)) return unit.id;
+  if (
+    unit.kind === "class_feature" &&
+    d20TestFeatureDieOwnUse(unit.mechanics) !== undefined
+  ) {
+    return unit.id;
+  }
   return isCharacterSheetUseCountResourceUnitId(unit.id) ? unit.id : null;
 }
 
-function ownsMartialArtsHealingResource(unit: UnitRecord): boolean {
+function ownsTypedSheetUseCountResource(unit: UnitRecord): boolean {
   return (
     unit.kind === "class_feature" &&
-    unit.mechanics.family === "martial_arts_self_healing"
+    (unit.mechanics.family === "martial_arts_self_healing" ||
+      unit.mechanics.family === "circle_spell_recovery")
   );
 }
 

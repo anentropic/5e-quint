@@ -22,6 +22,12 @@ import {
   type CharacterBuildProficiencyChoiceSubject,
 } from "./index.ts";
 
+import { characterBuildResources } from "./finalization.ts";
+import {
+  constitutionModifierOf,
+  testBuildProgression,
+} from "./supported-progression-fill.test-support.ts";
+
 const catalogResult = buildUnitCatalog({ collections: [srdUnitCollection] });
 if (catalogResult.tag !== "ok") {
   throw new Error("The SRD Unit catalog route fixture must compose.");
@@ -112,6 +118,36 @@ describe("characterBuildSelectedReferencesWithRoute", () => {
           },
         ],
       },
+    });
+  });
+
+  test("projects the selected Circle of the Land's Natural Recovery use", () => {
+    const druid = authoredUnitId("class_druid");
+    const build = testBuild({
+      features: [
+        {
+          kind: "selectedClassChoice",
+          selectedFromUnitId: druid,
+          unitId: authoredUnitId("subclass_druid_circle_of_the_land"),
+        },
+      ],
+    });
+    const resources = characterBuildResources(
+      {
+        ...build,
+        progression: testBuildProgression({
+          unitLibrary,
+          classUnitId: druid,
+          classLevel: 6,
+          constitutionModifierAtGain: constitutionModifierOf(build),
+        }),
+      },
+      unitLibrary,
+    );
+
+    expect(resources).toContainEqual({
+      unitId: "druid_natural_recovery",
+      resource: { kind: "use_count", cap: { kind: "fixed", uses: 1 } },
     });
   });
 

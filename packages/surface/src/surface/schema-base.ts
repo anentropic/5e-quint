@@ -5,14 +5,14 @@ import {
   AmmunitionKindSchema,
   CLASS_NAMES as SHARED_CLASS_NAMES,
   CREATURE_TYPES,
-  STANDARD_ACTION_KINDS,
+  StandardActionKindSchema,
   SURFACE_CONDITIONS,
   SURFACE_SKILLS,
   UnitId,
   type ClassName,
   type UnitId as UnitIdType,
 } from "@dnd/shared/game-facts";
-import { DAMAGE_TYPES } from "@dnd/shared/types";
+import { DAMAGE_TYPES, SpellSlotLevel } from "@dnd/shared/types";
 
 import { exactOptional } from "./schema-helpers.ts";
 import {
@@ -494,9 +494,7 @@ export const ContainerStorageProfileSchema = Schema.Struct({
   extradimensional: exactOptional(Schema.Literal(true)),
 });
 
-export const StandardActionKindSchema = Schema.Literals([
-  ...STANDARD_ACTION_KINDS,
-]);
+export { StandardActionKindSchema } from "@dnd/shared/game-facts";
 
 export const AlternateActionCostSchema = Schema.Struct({
   from: Schema.Struct({
@@ -647,9 +645,7 @@ export const DiceDeltaSchema = Schema.Union([
 ]);
 
 export const DurationUpcastTierSchema = Schema.Struct({
-  atSlot: Schema.Number.pipe(
-    Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  ),
+  atSlot: SpellSlotLevel,
   amount: Schema.Number.pipe(
     Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
   ),

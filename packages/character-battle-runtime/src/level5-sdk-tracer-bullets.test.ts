@@ -1,6 +1,10 @@
 import type { FixtureBuild } from "./sdk-integration.test-support.ts";
+import { createHash } from "node:crypto";
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.bonus-action-healing-movement-rider
-import { statBlockId as authoredStatBlockId } from "@dnd/shared/game-facts";
+import {
+  HEROIC_INSPIRATION_AVAILABLE,
+  statBlockId as authoredStatBlockId,
+} from "@dnd/shared/game-facts";
 import { unitId as authoredUnitId } from "@dnd/shared/game-facts";
 import {
   battleActSpellPresentation,
@@ -22,7 +26,13 @@ import {
   discoverBattleActCandidates,
   endTurn,
   resolveBattleInterrupt,
+  resolveBattleRuntimeInterrupt,
+  resolveBattleRuntimeSubject,
   resolveBattleSubject,
+  restoreBattleRuntimeContinuation,
+  retainBattleRuntimeContinuation,
+  settleBattleRuntimeTransaction,
+  type BattleRuntimeTransactionResult,
   snapshotBattle,
   SPELL_CAST_REACTION_FACTS_HOLE_ID,
   type AvailableBattleAct,
@@ -54,10 +64,17 @@ import {
   characterSheetResources,
   completeShortRest,
   rebuildCharacterSheet,
+  setCharacterSheetEquipmentLoadout,
   finishShortRest,
   startShortRest,
 } from "@dnd/character-sheet-runtime";
-import { classUnitIdFromUnitId } from "@dnd/character-creation-runtime";
+import { battleAmmunitionStock } from "@dnd/battle-runtime/consumer-protocol";
+import {
+  characterEquipmentItemId,
+  characterEquipmentItemUnitId,
+  classUnitIdFromUnitId,
+  creationChoiceOptionId,
+} from "@dnd/character-creation-runtime";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import {
@@ -80,6 +97,7 @@ import {
   attackSubject,
   attackTargetFill,
   areaSavingThrowOutcomeFill,
+  attackDamageUsesDecided,
   battleFromSheets,
   battleSessionFromSheets,
   battleProcedureExecutionRefForHole,
@@ -100,6 +118,7 @@ import {
   levelFiveWizardBuild,
   monsterBattleInput,
   ordinaryAttackDamageFills,
+  takenAttackDamageUse,
   requireCharacterCombatant,
   requireCombatant,
   requireHole,
@@ -637,15 +656,19 @@ describe("level 5 SDK tracer bullets", () => {
         });
         const remaining = attacks - resolved;
         expect(snapshotBattle(result.state).turn.actionResources).toEqual(
-          Array.from({ length: remaining }, () =>
-            expect.objectContaining({
-              source: "classFeatureExtraAttack",
-              sourceOwnerId: actorId,
-              ...(winningProcedureRef === undefined
-                ? {}
-                : { sourceProcedureRef: winningProcedureRef }),
-            }),
-          ),
+          remaining === 0
+            ? []
+            : [
+                expect.objectContaining({
+                  source: "classFeatureExtraAttack",
+                  sourceOwnerId: actorId,
+                  remainingAttacks: remaining,
+                  firedLoadingWeaponObjectIds: [],
+                  ...(winningProcedureRef === undefined
+                    ? {}
+                    : { sourceProcedureRef: winningProcedureRef }),
+                }),
+              ],
         );
         session = battleRuntimeSessionForTest({
           state: result.state,
@@ -686,6 +709,18 @@ describe("level 5 SDK tracer bullets", () => {
         ),
       ],
     });
+    const ownership =
+      session.context.characters.get(actorId)?.resourceOwnership;
+    expect(
+      ownership?.filter(
+        (resource) => resource.unit.id === "fighter_second_wind",
+      ),
+    ).toHaveLength(1);
+    expect(
+      ownership?.some(
+        (resource) => resource.unit.id === "fighter_tactical_shift",
+      ),
+    ).toBe(false);
     const act = discoverBattleActs(session).find(
       (candidate) =>
         candidate.subject.tag === "unitFeature" &&
@@ -723,6 +758,169 @@ describe("level 5 SDK tracer bullets", () => {
     );
     expect(movement.movementBudgetFeet).toBe(movementFeet(15));
   });
+
+  test.each([
+    { reroll: "use", expectedHp: 11, heroicInspiration: "none" },
+    { reroll: "decline", expectedHp: 18, heroicInspiration: "available" },
+  ] as const)(
+    "Second Wind Heroic Inspiration $reroll survives retained Tactical Shift",
+    ({ reroll, expectedHp, heroicInspiration }) => {
+      const actorId = combatantId("combatant:second-wind-heroic-inspiration");
+      const session = battleSessionFromSheets({
+        battleIdText: "battle:second-wind-heroic-inspiration",
+        characters: [
+          characterSheet({
+            characterIdText: "character:second-wind-heroic-inspiration",
+            combatantId: actorId,
+            build: levelFiveLegalFighterBuild(),
+            initiative: 20,
+            currentHp: 4,
+            heroicInspiration: HEROIC_INSPIRATION_AVAILABLE,
+          }),
+        ],
+        monsters: [
+          monsterBattleInput(
+            combatantId("combatant:second-wind-heroic-inspiration-opponent"),
+            10,
+            srdStatBlock(authoredStatBlockId("stat_block_skeleton")),
+          ),
+        ],
+      });
+      const act = discoverBattleActs(session).find(
+        (candidate) =>
+          battleActUnitPresentation(candidate)?.unitId ===
+          "fighter_second_wind",
+      );
+      if (act === undefined) throw new Error("Expected Second Wind.");
+      const open = settleBattleRuntimeTransaction({
+        session,
+        transaction: null,
+        operation: { kind: "ordinarySubject", subject: act.subject, fills: [] },
+      });
+      function answer(
+        pending: BattleRuntimeTransactionResult,
+        ...fills: readonly BattleFill[]
+      ): BattleRuntimeTransactionResult {
+        if (pending.tag !== "needsHoles")
+          throw new Error("Expected a pending Second Wind transaction.");
+        return settleBattleRuntimeTransaction({
+          session: pending.resolution.session,
+          transaction: pending.transaction,
+          operation: {
+            kind: "ordinarySubject",
+            subject: actSubject,
+            fills,
+          },
+        });
+      }
+      function issuedHole<K extends BattleHole["kind"]>(
+        pending: BattleRuntimeTransactionResult,
+        kind: K,
+      ): Extract<BattleHole, { readonly kind: K }> {
+        if (
+          pending.tag !== "needsHoles" ||
+          pending.resolution.envelope.frontier.kind !== "holes"
+        ) {
+          throw new Error("Expected Second Wind holes.");
+        }
+        return requireHoleFromList(
+          pending.resolution.envelope.frontier.holes,
+          kind,
+        );
+      }
+      const actSubject = act.subject;
+      const initialRoll = damageRollFillWithGroups(
+        issuedHole(open, "rolledDice"),
+        [[9]],
+      );
+      const offered = answer(open, initialRoll);
+      const decision = issuedHole(offered, "unitFeatureDecision");
+      expect(decision.label).toContain("Heroic Inspiration");
+      const rerollChoice = unitFeatureDecisionFill(decision, reroll);
+      expect(answer(open, rerollChoice, initialRoll).tag).toBe("invalid");
+      expect(answer(offered, initialRoll, rerollChoice).tag).toBe("invalid");
+      const chosen = answer(offered, rerollChoice);
+      function replacementAnswer() {
+        const replacement = damageRollFillWithGroups(
+          issuedHole(chosen, "rolledDice"),
+          [[2]],
+        );
+        return answer(chosen, replacement);
+      }
+      const afterReroll = reroll === "use" ? replacementAnswer() : chosen;
+
+      if (afterReroll.tag !== "needsHoles")
+        throw new Error("Expected the Tactical Shift continuation.");
+      const beforeMovement = afterReroll.resolution.session;
+      expect(requireCharacterCombatant(beforeMovement.state, actorId).hp).toBe(
+        Hp(4),
+      );
+      const kept = requireSuccess(
+        retainBattleRuntimeContinuation(
+          beforeMovement,
+          afterReroll.transaction,
+        ),
+      );
+      const restored = requireSuccess(restoreBattleRuntimeContinuation(kept));
+      const shift = issuedHole(afterReroll, "unitFeatureDecision");
+      expect(shift.label).toBe("Move with Bonus Action healing");
+      const move = unitFeatureDecisionFill(shift, "use");
+      const resume = (...fills: readonly BattleFill[]) =>
+        settleBattleRuntimeTransaction({
+          ...restored,
+          operation: { kind: "ordinarySubject", subject: actSubject, fills },
+        });
+      const alteredOriginal = damageRollFillWithGroups(
+        issuedHole(open, "rolledDice"),
+        [[10]],
+      );
+      expect(resume(alteredOriginal, move).tag).toBe("invalid");
+      const moving = resume(move);
+      const ordered = answer(
+        moving,
+        unitFeatureDecisionFill(
+          issuedHole(moving, "unitFeatureDecision"),
+          "healFirst",
+        ),
+      );
+      const step = issuedHole(ordered, "movement");
+      const settled = answer(
+        ordered,
+        movementFill(step, {
+          path: [
+            {
+              distanceFeet: movementFeet(5),
+              activity: "ordinary",
+              difficultTerrain: "none",
+              movesCloserThroughDirectionalArea: false,
+              draggedGrappledTargetIds: [],
+            },
+          ],
+          provokedOpportunityAttacks: [],
+        }),
+      );
+      if (settled.tag !== "settled")
+        throw new Error("Expected Second Wind settlement.");
+      const healed = requireCharacterCombatant(settled.session.state, actorId);
+      expect(healed.hp).toBe(Hp(expectedHp));
+      expect(healed.origin.heroicInspiration.tag).toBe(heroicInspiration);
+      expect(
+        snapshotBattle(settled.session.state).turn.bonusActionQuotaAvailable,
+      ).toBe(false);
+      const pool = session.context.characters
+        .get(actorId)
+        ?.resourceOwnership.find(
+          (candidate) => candidate.unit.id === "fighter_second_wind",
+        );
+      if (pool === undefined) throw new Error("Expected a Second Wind pool.");
+      const uses = (state: BattleState) =>
+        characterResources(requireCharacterCombatant(state, actorId)).find(
+          (resource) => resource.resourcePoolRef === pool.resourcePoolRef,
+        );
+      expect(uses(beforeMovement.state)).toMatchObject({ usesRemaining: 3 });
+      expect(uses(settled.session.state)).toMatchObject({ usesRemaining: 2 });
+    },
+  );
 
   test("Paladin Extra Attack projects through sheet handoff and opens exactly one added attack slot", () => {
     assertLevelFiveExtraAttackHandoff({
@@ -872,17 +1070,17 @@ describe("level 5 SDK tracer bullets", () => {
 
     expect(save).toMatchObject({ ability: "con", targetIds: [monsterId] });
 
-    const saveFills = [
-      ...hitFills,
-      useStunningStrike,
-      savingThrowOutcomeFill(save, [
-        { targetId: monsterId, succeeded: false, withoutRoll: true },
-      ]),
-    ];
-    const damage = requireHole(
-      resolveBattleSubject({ state, subject, fills: saveFills }),
-      "rolledDice",
-    );
+    const { fills: saveFills, damage } = attackDamageUsesDecided({
+      state,
+      subject,
+      prefixFills: [
+        ...hitFills,
+        useStunningStrike,
+        savingThrowOutcomeFill(save, [
+          { targetId: monsterId, succeeded: false, withoutRoll: true },
+        ]),
+      ],
+    });
     const resolved = requireResolved(
       resolveBattleSubject({
         state,
@@ -1049,53 +1247,54 @@ describe("level 5 SDK tracer bullets", () => {
       "attackRoll",
     );
     const attackRoll = attackRollFill(roll, { total: 18, naturalD20: 13 });
-    const damage = requireHole(
-      resolveBattleSubject({
-        state,
-        subject,
-        fills: [targetSelection, attackRoll],
-      }),
-      "rolledDice",
-    );
+    const { use, cunningStrikeQuestion, fills, damage } = takenAttackDamageUse({
+      state,
+      subject,
+      prefixFills: [targetSelection, attackRoll],
+      cunningStrikeOption: (question) => {
+        const trip = question.options.find(
+          (option) => option.optionId === "trip",
+        );
+        if (trip === undefined) {
+          throw new Error("Expected the Cunning Strike Trip option.");
+        }
+        return {
+          kind: "use",
+          option: { procedureRef: trip.procedureRef, optionId: "trip" },
+        };
+      },
+    });
+    expect(use).toMatchObject({
+      actorId: rogueId,
+      point: { outcome: "attackHit" },
+    });
+    const sneakAttackProcedureRef = use.useRef;
 
-    expect(damage).toMatchObject({
-      attackDamageRiders: expect.arrayContaining([
-        expect.objectContaining({
-          damage: { dice: 3, dieSize: 6, damageType: "piercing" },
-        }),
-      ]),
-      cunningStrikeOptions: expect.arrayContaining([
+    expect(cunningStrikeQuestion).toMatchObject({
+      actorId: rogueId,
+      options: expect.arrayContaining([
         expect.objectContaining({
           optionId: "trip",
+          sourceDamageRiderProcedureRef: sneakAttackProcedureRef,
           dieCost: { dice: 1, dieSize: 6 },
         }),
       ]),
     });
-    if (!("attackDamageRiders" in damage)) {
-      throw new Error("Expected an attack damage roll hole.");
-    }
-    const sneakAttackProcedureRef =
-      damage.attackDamageRiders?.[0]?.procedureRef;
-    const tripOption = damage.cunningStrikeOptions?.find(
-      (option) => option.optionId === "trip",
-    );
-    if (sneakAttackProcedureRef === undefined || tripOption === undefined) {
-      throw new Error(
-        "Expected Cunning Strike mechanical procedure references.",
-      );
-    }
+    // Trip's die is removed before the damage roll: 3d6 Sneak Attack rolls 2d6.
+    expect(damage).toMatchObject({
+      attackDamageRiders: expect.arrayContaining([
+        expect.objectContaining({
+          damage: { dice: 2, dieSize: 6, damageType: "piercing" },
+        }),
+      ]),
+    });
 
     const damageFills = ordinaryAttackDamageFills({
       state,
       subject,
-      prefixFills: [targetSelection, attackRoll],
+      prefixFills: fills,
       damage,
       damageDice: [[4], [6, 5]],
-      selectedAttackDamageRiderProcedureRefs: [sneakAttackProcedureRef],
-      cunningStrikeOption: {
-        procedureRef: tripOption.procedureRef,
-        optionId: "trip",
-      },
     });
     const save = requireHole(
       resolveBattleSubject({ state, subject, fills: damageFills }),
@@ -1130,36 +1329,7 @@ describe("level 5 SDK tracer bullets", () => {
   test("Rogue Uncanny Dodge projects through sheet handoff and halves visible attack-roll damage", () => {
     const scimitarDamageDieRoll = 6;
     const expectedUncannyDodgeDamage = 4;
-    const session = battleSessionFromSheets({
-      battleIdText: "battle:l5-tracer-uncanny-dodge",
-      characters: [
-        characterSheet({
-          characterIdText: "character:l5-tracer-uncanny-dodge",
-          build: levelFiveMartialBuild({
-            classUnitId: authoredUnitId("class_rogue"),
-            weaponUnitId: syntheticFinesseWeaponUnitId,
-            abilityScores: {
-              str: 10,
-              dex: 16,
-              con: 14,
-              int: 10,
-              wis: 10,
-              cha: 10,
-            },
-          }),
-          unitLibrary: syntheticFinesseWeaponUnitLibrary,
-          combatantId: rogueId,
-          initiative: 10,
-        }),
-      ],
-      monsters: [
-        monsterBattleInput(
-          monsterId,
-          20,
-          srdStatBlock(authoredStatBlockId("stat_block_goblin_warrior")),
-        ),
-      ],
-    });
+    const session = uncannyDodgeBattle();
     const state = session.state;
 
     expect(
@@ -1250,6 +1420,19 @@ describe("level 5 SDK tracer bullets", () => {
     expect(rogue.hp).toBe(Hp(Number(beforeHp) - expectedUncannyDodgeDamage));
     expect(rogue.reactionAvailable).toBe(false);
     expect(battleFrontierInterruptDecisionForState(resolved.state)).toBeNull();
+  });
+
+  test("Battle SDK replays seeded attack and Reaction decisions from a fresh battle", () => {
+    const outcomes = [0, 2, 3, 5, 6, 9].map((seed) => {
+      const first = simulateUncannyDodge(seed);
+      expect(simulateUncannyDodge(seed), `seed ${seed}`).toEqual(first);
+      return first;
+    });
+
+    expect(new Set(outcomes.map(({ usedReaction }) => usedReaction))).toEqual(
+      new Set([true, false]),
+    );
+    expect(new Set(outcomes.map(({ damageDie }) => damageDie)).size).toBe(6);
   });
 
   test("Haste casts from a level-5 spellcaster sheet and projects speed, AC, Dexterity save, action, slot, and lethargy behavior", () => {
@@ -2229,6 +2412,152 @@ describe("level 5 SDK tracer bullets", () => {
       );
     }
   });
+
+  test.each([
+    { targetKind: "combatant", recipientDispels: false },
+    { targetKind: "magicalEffect", recipientDispels: false },
+    { targetKind: "combatant", recipientDispels: true },
+  ] as const)(
+    "Dispel Magic ends Haste on its recipient and applies lethargy ($targetKind, recipient dispels: $recipientDispels)",
+    ({ targetKind, recipientDispels }) => {
+      const hasteCasterId = combatantId("combatant:dispel-haste-caster");
+      const dispellerId = combatantId("combatant:dispel-haste-dispeller");
+      const recipientId = recipientDispels
+        ? dispellerId
+        : combatantId("combatant:dispel-haste-recipient");
+      const session = battleSessionFromSheets({
+        battleIdText: "battle:dispel-haste",
+        characters: [
+          characterSheet({
+            characterIdText: "character:dispel-haste-caster",
+            build: levelFiveWizardBuild({
+              preparedSpells: [authoredUnitId(hasteSpellId)],
+            }),
+            combatantId: hasteCasterId,
+            initiative: 20,
+          }),
+          characterSheet({
+            characterIdText: "character:dispel-haste-dispeller",
+            build: levelFiveClericBuild({
+              preparedSpells: [authoredUnitId(dispelMagicSpellId)],
+            }),
+            combatantId: dispellerId,
+            initiative: 15,
+          }),
+          ...(recipientDispels
+            ? []
+            : [
+                characterSheet({
+                  characterIdText: "character:dispel-haste-recipient",
+                  build: levelFiveLegalFighterBuild(),
+                  combatantId: recipientId,
+                  initiative: 10,
+                }),
+              ]),
+        ],
+        monsters: [],
+      });
+      const haste = spellSlotActForProcedure(
+        session,
+        hasteSpellId,
+        hasteCastLevel,
+        "compositeTargetBuffWithAftermath",
+      );
+      const hastened = requireResolved(
+        resolveBattleSubject({
+          state: session.state,
+          subject: haste.subject,
+          fills: [
+            knownWillingSpellTargetFill(
+              requireHoleFromList(haste.initialHoles, "targetChoice"),
+              hasteSpellId,
+              hasteCasterId,
+              recipientId,
+            ),
+          ],
+        }),
+      );
+      expect(
+        requireCharacterCombatant(hastened.state, hasteCasterId).concentration,
+      ).toMatchObject({ sourceProcedureRef: haste.subject.procedureRef });
+      const hasteOccurrence = requireCharacterCombatant(
+        hastened.state,
+        recipientId,
+      ).activeEffects.find((effect) => effect.kind === "spellEndTargetState");
+      expect(hasteOccurrence?.sourceProcedureRef).toBe(
+        haste.subject.procedureRef,
+      );
+      if (hasteOccurrence === undefined)
+        throw new Error("Expected active Haste occurrence");
+      const nextTurn = requireResolved(
+        endTurn({ state: hastened.state, actorId: hasteCasterId }),
+      );
+      const active = battleRuntimeSessionForTest({
+        ...session,
+        state: nextTurn.state,
+      });
+      const dispel = spellSlotActForProcedure(
+        active,
+        dispelMagicSpellId,
+        dispelMagicCastLevel,
+        "ongoingSpellEnd",
+      );
+      const ended = requireResolved(
+        resolveBattleSubject({
+          state: active.state,
+          subject: dispel.subject,
+          fills: [
+            ongoingSpellTargetFill({
+              hole: requireHoleFromList(
+                dispel.initialHoles,
+                "ongoingSpellTargetChoice",
+              ),
+              casterId: dispellerId,
+              target:
+                targetKind === "combatant"
+                  ? { kind: "combatant", combatantId: recipientId }
+                  : {
+                      kind: "magicalEffect",
+                      effect: {
+                        kind: "spellActiveEffect",
+                        activeEffectKind: hasteOccurrence.kind,
+                        effectRef: hasteOccurrence.effectRef,
+                      },
+                    },
+            }),
+          ],
+        }),
+      );
+      expect(
+        requireCharacterCombatant(ended.state, hasteCasterId).concentration,
+      ).toBeNull();
+      const recipient = requireCharacterCombatant(ended.state, recipientId);
+      expect(
+        recipient.activeEffects.some(
+          (effect) =>
+            effect.kind === "spellEndTargetState" ||
+            effect.kind === "spellGrantedActionResource",
+        ),
+      ).toBe(false);
+      expect(combatantConditions(recipient).directIncapacitated).toBe(true);
+      expect(ended.snapshot.combatants).toContainEqual(
+        expect.objectContaining({
+          combatantId: recipientId,
+          movement: expect.objectContaining({ speedFeet: 0 }),
+        }),
+      );
+      expect(
+        requireCharacterCombatant(ended.state, dispellerId).origin.spellcasting
+          ?.spellSlots,
+      ).toContainEqual(
+        expect.objectContaining({
+          spellLevel: dispelMagicCastLevel,
+          expended: 1,
+        }),
+      );
+      expect(ended.snapshot.turn.actionResources).toEqual([]);
+    },
+  );
 
   test("Fireball projects Sorcerer and Wizard access and resolves point-origin Sphere Fire damage with unattended object ignition", () => {
     const fireballCases = [
@@ -4013,6 +4342,154 @@ function counterspellDecision(
   };
 }
 
+function uncannyDodgeBattle() {
+  return battleSessionFromSheets({
+    battleIdText: "battle:l5-tracer-uncanny-dodge",
+    characters: [
+      characterSheet({
+        characterIdText: "character:l5-tracer-uncanny-dodge",
+        build: levelFiveMartialBuild({
+          classUnitId: authoredUnitId("class_rogue"),
+          weaponUnitId: syntheticFinesseWeaponUnitId,
+          abilityScores: {
+            str: 10,
+            dex: 16,
+            con: 14,
+            int: 10,
+            wis: 10,
+            cha: 10,
+          },
+        }),
+        unitLibrary: syntheticFinesseWeaponUnitLibrary,
+        combatantId: rogueId,
+        initiative: 10,
+      }),
+    ],
+    monsters: [
+      monsterBattleInput(
+        monsterId,
+        20,
+        srdStatBlock(authoredStatBlockId("stat_block_goblin_warrior")),
+      ),
+    ],
+  });
+}
+
+function simulateUncannyDodge(seed: number) {
+  const random = createHash("sha256").update(String(seed)).digest();
+  const naturalD20 = 15 + (random.readUInt32LE(0) % 5);
+  const usedReaction = random.readUInt32LE(4) % 2 === 0;
+  const damageDie = 1 + (random.readUInt32LE(8) % 6);
+  const initial = uncannyDodgeBattle();
+  const before = requireCharacterCombatant(initial.state, rogueId).hp;
+  const subject = attackSubject(initial, monsterId, "Scimitar");
+  const trace: unknown[] = [];
+  let session = initial;
+
+  function record(
+    command: object,
+    result: ReturnType<typeof resolveBattleRuntimeSubject>,
+  ) {
+    expect(result.tag, `seed ${seed}`).not.toBe("invalid");
+    const { session: nextSession, ...outcome } = result;
+    session = nextSession;
+    trace.push({ command, outcome, snapshot: snapshotBattle(session.state) });
+    return outcome.envelope.frontier;
+  }
+
+  function submit(fills: readonly BattleFill[]) {
+    return record(
+      { subject, fills },
+      resolveBattleRuntimeSubject({ session, subject, fills }),
+    );
+  }
+
+  const targetFrontier = submit([]);
+  if (targetFrontier.kind !== "holes")
+    throw new Error(`Seed ${seed}: expected target holes.`);
+  const target = attackTargetFill(
+    requireHoleFromList(targetFrontier.holes, "targetChoice"),
+    monsterId,
+    rogueId,
+    subject,
+  );
+  const rollFrontier = submit([target]);
+  if (rollFrontier.kind !== "holes")
+    throw new Error(`Seed ${seed}: expected attack roll holes.`);
+  const roll = attackRollFill(
+    requireHoleFromList(rollFrontier.holes, "attackRoll"),
+    { naturalD20, total: naturalD20 + 5 },
+  );
+  const interrupt = submit([target, roll]);
+  if (interrupt.kind !== "interruptDecision")
+    throw new Error(`Seed ${seed}: expected Reaction frontier.`);
+  const choice = interrupt.choices.find(
+    (candidate) =>
+      candidate.kind === "reactionModifier" &&
+      candidate.modifier.kind === "attackDamageReduction",
+  );
+  if (
+    choice?.kind !== "reactionModifier" ||
+    choice.modifier.kind !== "attackDamageReduction"
+  )
+    throw new Error(`Seed ${seed}: expected a damage reduction Reaction.`);
+  const fill = interruptDecisionFill(
+    interrupt.decisionHole,
+    usedReaction
+      ? {
+          kind: "resolve",
+          responderId: rogueId,
+          choice: {
+            kind: "reactionRollOrDamageReduction",
+            procedureRef: choice.modifier.procedureRef,
+            modifierKind: "attackDamageReduction",
+            fills: [],
+          },
+        }
+      : { kind: "decline", responderId: rogueId },
+  );
+  const damageFrontier = record(
+    { fill },
+    resolveBattleRuntimeInterrupt({ session, fill }),
+  );
+  if (damageFrontier.kind !== "holes")
+    throw new Error(`Seed ${seed}: expected damage holes.`);
+  const damage = requireHoleFromList(damageFrontier.holes, "rolledDice");
+  const damageFills = [
+    target,
+    roll,
+    damageRollFillWithGroups(damage, [[damageDie]]),
+  ];
+  const afterDamage = submit(damageFills);
+  const completed =
+    afterDamage.kind === "holes"
+      ? submit([
+          ...damageFills,
+          {
+            kind: "attackDamageDisposition",
+            holeId: requireHoleFromList(
+              afterDamage.holes,
+              "attackDamageDisposition",
+            ).holeId,
+            value: { kind: "ordinaryDamage" },
+          },
+        ])
+      : afterDamage;
+
+  expect(completed.kind, `seed ${seed}`).toBe("acts");
+  expect(battleFrontierInterruptDecisionForState(session.state)).toBeNull();
+  const rogue = requireCharacterCombatant(session.state, rogueId);
+  const damageTotal = damageDie + 2;
+  expect(rogue.hp).toBe(
+    Hp(
+      Number(before) -
+        (usedReaction ? Math.floor(damageTotal / 2) : damageTotal),
+    ),
+  );
+  expect(rogue.reactionAvailable).toBe(!usedReaction);
+  return { usedReaction, damageDie, trace };
+}
+
 function interruptDecisionFill(
   hole: Extract<BattleHole, { readonly kind: "interruptDecision" }>,
   value: Extract<BattleFill, { readonly kind: "interruptDecision" }>["value"],
@@ -4366,6 +4843,150 @@ function assertLevelFiveExtraAttackHandoff(input: {
 
   expect(snapshotBattle(second.state).turn.actionResources).toEqual([]);
 }
+
+test.each([1, 2])(
+  "an owned SRD Light Crossbow spends one bolt in an Attack action from %i",
+  (boltCount) => {
+    const build = legalFighterBuild(5, [
+      creationChoiceOptionId("armor_chain_mail"),
+      creationChoiceOptionId("weapon_longsword"),
+      creationChoiceOptionId("weapon_light_crossbow"),
+    ]);
+    const crossbowId = characterEquipmentItemId({
+      slot: "main",
+      unitId: requireSuccess(
+        characterEquipmentItemUnitId(authoredUnitId("weapon_light_crossbow")),
+      ),
+    });
+    const loadout = requireSuccess(
+      setCharacterSheetEquipmentLoadout({
+        build,
+        patch: { weapon: { itemId: crossbowId, grip: "two_handed" } },
+        unitLibrary,
+      }),
+    );
+    const actorId = legalExtraAttackFighterId;
+    const session = battleSessionFromSheets({
+      battleIdText: `light-crossbow-${boltCount}`,
+      characters: [
+        characterSheet({
+          characterIdText: "light-crossbow-fighter",
+          combatantId: actorId,
+          build: { ...build, equipment: { ...build.equipment, loadout } },
+          initiative: 20,
+        }),
+      ],
+      monsters: [
+        monsterBattleInput(
+          monsterId,
+          10,
+          srdStatBlock(authoredStatBlockId("stat_block_goblin_warrior")),
+        ),
+      ],
+      ammunitionStocksByCombatant: new Map([
+        [actorId, [battleAmmunitionStock("bolt", boltCount)]],
+      ]),
+    });
+    const { state } = session;
+    const subject = attackSubject(session, actorId, "Light Crossbow");
+    const target = requireHole(
+      resolveBattleSubject({ state, subject, fills: [] }),
+      "targetChoice",
+    );
+    const attack = target.attack;
+    if (attack?.targetConstraint.kind !== "rangedRange") {
+      throw new Error(
+        "Expected the owned Light Crossbow to use ranged targeting.",
+      );
+    }
+    const distance = movementFeet(30);
+    const fills: BattleFill[] = [
+      attackTargetFill(
+        target,
+        actorId,
+        monsterId,
+        attack.selection,
+        [
+          {
+            kind: "rangedAttackEnemyProximity",
+            attackerId: attack.actorId,
+            procedureRef: attack.selection.procedureRef,
+            enemies: [
+              {
+                enemyId: monsterId,
+                distanceFeet: distance,
+                enemyCanSeeAttacker: true,
+              },
+            ],
+          },
+        ],
+        distance,
+      ),
+    ];
+    const afterTarget = resolveBattleSubject({ state, subject, fills });
+    if (
+      afterTarget.tag === "needsHoles" &&
+      afterTarget.frontier.kind === "holes"
+    ) {
+      const decision = afterTarget.frontier.holes.find(
+        (hole) => hole.kind === "unitFeatureDecision",
+      );
+      if (decision !== undefined) {
+        fills.push(unitFeatureDecisionFill(decision, "decline"));
+      }
+    }
+    const rollFrontier = resolveBattleSubject({ state, subject, fills });
+    if (rollFrontier.tag === "invalid") {
+      throw new Error(
+        `Light Crossbow Attack Roll rejected: ${rollFrontier.message}`,
+      );
+    }
+    const roll = requireHole(rollFrontier, "attackRoll");
+    fills.push(attackRollFill(roll, { total: 20, naturalD20: 15 }));
+    const { fills: hitFills, damage } = attackDamageUsesDecided({
+      state,
+      subject,
+      prefixFills: fills,
+    });
+    const pending = resolveBattleSubject({ state, subject, fills: hitFills });
+    expect(pending.tag).toBe("needsHoles");
+    if (pending.tag !== "needsHoles")
+      throw new Error("Expected damage continuation.");
+    const spentStocks = [battleAmmunitionStock("bolt", boltCount - 1)];
+    expect(pending.state.combatants.get(actorId)?.ammunitionStocks).toEqual(
+      spentStocks,
+    );
+
+    const shot = requireResolved(
+      resolveBattleSubject({
+        state: pending.state,
+        subject,
+        fills: [...hitFills, damageRollFillWithGroups(damage, [[4]])],
+      }),
+    );
+    expect(shot.state.combatants.get(actorId)?.ammunitionStocks).toEqual(
+      spentStocks,
+    );
+    expect(
+      resolveBattleSubject({ state: shot.state, subject, fills: [] }).tag,
+    ).toBe("invalid");
+    expect(snapshotBattle(shot.state).turn.actionResources).toContainEqual(
+      expect.objectContaining({
+        source: "classFeatureExtraAttack",
+        remainingAttacks: 1,
+      }),
+    );
+    expect(discoverBattleActCandidates(shot.state)).toContainEqual(
+      expect.objectContaining({
+        subject: expect.objectContaining({
+          actorId,
+          action: "attack",
+          attackDamageType: "bludgeoning",
+        }),
+      }),
+    );
+  },
+);
 
 function resolveWeaponAttackMiss(input: {
   readonly session: BattleRuntimeSession;

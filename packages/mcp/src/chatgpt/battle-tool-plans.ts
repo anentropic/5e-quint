@@ -12,7 +12,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   activate_held_magic_item: {
     family: "battleActions",
     description:
-      "Choose an offered held magic item activation. Use provide_battle_input for the healing roll and any last-charge roll the activation requests.",
+      "Choose an offered held magic item activation. Use provide_battle_input for any recipient, healing roll, or last-charge roll the activation requests.",
   },
   attack: {
     family: "battleActions",
@@ -74,8 +74,6 @@ export const CHATGPT_BATTLE_TOOLS = {
   },
   end_battle: {
     family: "battleLifecycle",
-    description:
-      "Retain the existing end_battle operation and its current input contract.",
   },
   end_turn: {
     family: "battleActions",
@@ -131,7 +129,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   interact_with_object: {
     family: "battleActions",
     description:
-      "Use when the active combatant interacts with an object, including picking up its fallen selected weapon. The table rules whether the object needs an action; the engine charges the free object interaction or the Utilize action.",
+      "Use when the active combatant interacts with an object, including picking up its fallen weapon to carry or picking up its fallen selected weapon into a hand. The table rules whether the object needs an action; the engine charges the free object interaction or the Utilize action.",
   },
   move: {
     family: "battleActions",
@@ -145,8 +143,6 @@ export const CHATGPT_BATTLE_TOOLS = {
   },
   read_battle_state: {
     family: "battleReads",
-    description:
-      "Retain the existing read_battle_state operation and its current input contract.",
   },
   ready_action: {
     family: "battleActions",
@@ -233,19 +229,12 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Use when the table confirms that a prepared action's trigger occurred. Record the trigger and offer the eligible readied response.",
   },
-  reroll_failed_save: {
-    family: "reactions",
-    description:
-      "Use an admitted Reaction procedure to cause a failed saving throw to be rerolled. Then supply the new roll through provide_battle_input.",
-  },
   search: {
     family: "battleActions",
     description: "Take the supported Search action.",
   },
   select_stat_block: {
     family: "battleLifecycle",
-    description:
-      "Retain the existing select_stat_block operation and its current input contract.",
   },
   shake_awake: {
     family: "battleActions",
@@ -263,8 +252,6 @@ export const CHATGPT_BATTLE_TOOLS = {
   },
   start_battle: {
     family: "battleLifecycle",
-    description:
-      "Retain the existing start_battle operation and its current input contract.",
   },
   start_turn: {
     family: "battleActions",

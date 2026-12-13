@@ -1,16 +1,19 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-slot-healing-caster-recovery
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-initiative-roll-mode unit-feature.ongoing-feature-activation-movement-rider
 import type { AttackRollDefenseSelection as SharedAttackRollDefenseSelection } from "@dnd/shared/game-facts";
 // RAW-COVERAGE: runtime-owner RAW-QCORE9-UNIT-FEATURE-PROFILES-001
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bonus-action-healing-movement-rider
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.ongoing-feature-fly-speed-grant unit-feature.ongoing-feature-size-change unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.d20-test-feature-die unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement unit-feature.failed-save-reaction-reroll
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.alternate-action-cost unit-feature.ongoing-feature-fly-speed-grant unit-feature.ongoing-feature-size-change unit-feature.action-surge-resource unit-feature.acrobatic-movement unit-feature.attack-action-area-save-damage-replacement unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-damage-die-floor unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bardic-inspiration-grant unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-delegated-standard-actions unit-feature.bonus-action-ongoing-rage unit-feature.brutal-strike unit-feature.creature-space-movement-permission unit-feature.cunning-strike unit-feature.druid-wild-shape-known-form unit-feature.enemy-zero-hit-point-temporary-hit-points unit-feature.d20-test-feature-die unit-feature.failed-saving-throw-reroll unit-feature.first-attack-roll-reckless-advantage unit-feature.grappler unit-feature.hide-action-obscurement-permission unit-feature.hunters-prey unit-feature.initiative-proficiency-and-swap unit-feature.innate-sorcery-activation unit-feature.light-extra-attack-damage-ability-modifier unit-feature.magic-action-area-save-damage-healing unit-feature.magic-action-healing-pool unit-feature.magic-action-save-gated-condition unit-feature.martial-arts-attack-projection unit-feature.monk-focus-battle-options unit-feature.open-hand-technique unit-feature.paladin-sacred-weapon unit-feature.passive-ability-check-roll-mode unit-feature.passive-armor-class-bonus unit-feature.passive-damage-resistance unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-saving-throw-roll-mode unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.potent-cantrip unit-feature.reaction-roll-or-damage-reduction unit-feature.retaliation-reaction-attack unit-feature.remarkable-athlete unit-feature.rogue-steady-aim unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.spell-slot-healing-modifier unit-feature.stunning-strike unit-feature.weapon-critical-range-19 unit-feature.weapon-damage-dice-roll-choice unit-feature.weapon-mastery-sap unit-feature.weapon-mastery-topple unit-feature.weapon-mastery-cleave unit-feature.weapon-mastery-push unit-feature.weapon-mastery-slow unit-feature.fighter-tactical-master unit-feature.zero-hit-point-replacement
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike-option-grant
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.combat-turn-start-heroic-inspiration
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
+import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import { optionalProperty } from "./optional-property.ts";
-import { Match, Result } from "effect";
+import { Match, Result, Schema } from "effect";
+import { AttackDamageRiderMechanicsSchema } from "@dnd/surface/surface/schema";
 import { sameStringSet } from "./same-string-set.ts";
 import {
   elapsedTimeTicksFromTimeSpanDuration,
@@ -45,6 +48,7 @@ import {
 import type {
   Ability,
   ActivatedAbilityMechanics,
+  AttackDamageRiderMechanics,
   ActionRestriction,
   AreaShapeSpec,
   ClassName,
@@ -178,6 +182,7 @@ import {
   WEAPON_MASTERY_PUSH_SUPPORT_PROFILE,
   WEAPON_MASTERY_SAP_SUPPORT_PROFILE,
   WEAPON_MASTERY_SLOW_SUPPORT_PROFILE,
+  WEAPON_MASTERY_VEX_SUPPORT_PROFILE,
   WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE,
   martialArtsSrdDieSizeAtClassLevel,
   type AlternateActionCostAction,
@@ -223,8 +228,6 @@ export const FAILED_SAVING_THROW_REROLL_SUPPORT_PROFILE =
   "failedSavingThrowReroll";
 export const BARDIC_INSPIRATION_GRANT_SUPPORT_PROFILE =
   "bardicInspirationGrant";
-export const FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE =
-  "failedSavingThrowRerollReaction";
 export {
   DRUID_WILD_SHAPE_KNOWN_FORM_SUPPORT_PROFILE,
   type BattleDruidWildShapeKnownFormSupportProfile,
@@ -238,6 +241,8 @@ export const DRUID_WILD_COMPANION_SPELL_CAST_SUPPORT_PROFILE =
   "druidWildCompanionSpellCast";
 export const SPELL_SLOT_HEALING_MODIFIER_SUPPORT_PROFILE =
   "spellSlotHealingModifier";
+export const SPELL_SLOT_HEALING_CASTER_RECOVERY_SUPPORT_PROFILE =
+  "spellSlotHealingCasterRecovery";
 export const MAGIC_ACTION_HEALING_POOL_SUPPORT_PROFILE =
   "magicActionHealingPool";
 export const MAGIC_ACTION_AREA_SAVE_DAMAGE_HEALING_SUPPORT_PROFILE =
@@ -330,10 +335,11 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   DRUID_WILD_COMPANION_SPELL_CAST_SUPPORT_PROFILE,
   BONUS_ACTION_DASH_TEMPORARY_HIT_POINTS_SUPPORT_PROFILE,
   D20_TEST_FEATURE_DIE_SUPPORT_PROFILE,
+  "ongoingFeatureConditionImmunity",
   FAILED_SAVING_THROW_REROLL_SUPPORT_PROFILE,
-  FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE,
   MONK_FOCUS_BATTLE_OPTIONS_SUPPORT_PROFILE,
   SPELL_SLOT_HEALING_MODIFIER_SUPPORT_PROFILE,
+  SPELL_SLOT_HEALING_CASTER_RECOVERY_SUPPORT_PROFILE,
   MAGIC_ACTION_HEALING_POOL_SUPPORT_PROFILE,
   MAGIC_ACTION_AREA_SAVE_DAMAGE_HEALING_SUPPORT_PROFILE,
   MAGIC_ACTION_SAVE_GATED_CONDITION_SUPPORT_PROFILE,
@@ -357,6 +363,7 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   WEAPON_MASTERY_PUSH_SUPPORT_PROFILE,
   WEAPON_MASTERY_SLOW_SUPPORT_PROFILE,
   WEAPON_MASTERY_GRAZE_SUPPORT_PROFILE,
+  WEAPON_MASTERY_VEX_SUPPORT_PROFILE,
   TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE,
   ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE,
 ] as const;
@@ -533,6 +540,11 @@ export type BattleD20TestFeatureDieSupportProfile = {
   readonly kind: typeof D20_TEST_FEATURE_DIE_SUPPORT_PROFILE;
   readonly d20Test: D20TestFeatureDieProfile;
 };
+export type BattleOngoingFeatureConditionImmunitySupportProfile = {
+  readonly kind: "ongoingFeatureConditionImmunity";
+  readonly sourceUnitId: AuthoredUnitSource["id"];
+  readonly conditions: readonly ["charmed", "frightened"];
+};
 export type BattleOngoingFeatureActivationMovementRiderSupportProfile = {
   readonly kind: "ongoingFeatureActivationMovementRider";
   readonly activatesWith: { readonly resourceUnitId: AuthoredUnitSource["id"] };
@@ -580,6 +592,10 @@ export type SpellSlotHealingModifierProfile = {
 export type BattleSpellSlotHealingModifierSupportProfile = {
   readonly kind: typeof SPELL_SLOT_HEALING_MODIFIER_SUPPORT_PROFILE;
   readonly healingModifier: SpellSlotHealingModifierProfile;
+};
+type BattleSpellSlotHealingCasterRecoverySupportProfile = {
+  readonly kind: typeof SPELL_SLOT_HEALING_CASTER_RECOVERY_SUPPORT_PROFILE;
+  readonly flatHealing: 2;
 };
 export type MagicActionHealingPoolProfile = {
   readonly activationCost: {
@@ -801,26 +817,6 @@ export type RemarkableAthleteProfile = {
 export type BattleRemarkableAthleteSupportProfile = {
   readonly kind: typeof REMARKABLE_ATHLETE_SUPPORT_PROFILE;
   readonly remarkableAthlete: RemarkableAthleteProfile;
-};
-/**
- * A Reaction that has a failed saving throw rerolled: the reactor's own, or a
- * creature's within range, against an effect that applies one of the named
- * conditions. The new roll has the roll mode and stands.
- */
-export type FailedSavingThrowRerollReactionProfile = {
-  readonly trigger: {
-    readonly kind: "selfOrCreatureWithinRangeFailsSavingThrow";
-    readonly rangeFeet: MovementFeet;
-    readonly againstEffectApplyingAnyOf: ReadonlyNonEmptyArray<Condition>;
-  };
-  readonly reroll: {
-    readonly use: "newRoll";
-    readonly rollMode: "advantage";
-  };
-};
-export type BattleFailedSavingThrowRerollReactionSupportProfile = {
-  readonly kind: typeof FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE;
-  readonly reaction: FailedSavingThrowRerollReactionProfile;
 };
 export type OpenHandTechniqueProfile = {
   readonly trigger: AttackOutcomeTrigger;
@@ -1188,17 +1184,18 @@ export type BattleUnitSupportProfile =
   | BattleBonusActionDashTemporaryHitPointsSupportProfile
   | BattleD20TestFeatureDieSupportProfile
   | BattleOngoingFeatureActivationMovementRiderSupportProfile
+  | BattleOngoingFeatureConditionImmunitySupportProfile
   | BattlePassiveInitiativeRollModeSupportProfile
   | BattleBonusActionHealingMovementRiderSupportProfile
   | BattleFailedSavingThrowRerollSupportProfile
   | BattleSpellSlotHealingModifierSupportProfile
+  | BattleSpellSlotHealingCasterRecoverySupportProfile
   | BattleMagicActionHealingPoolSupportProfile
   | BattleMagicActionAreaSaveDamageHealingSupportProfile
   | BattleMagicActionSaveGatedConditionSupportProfile
   | BattleEnemyZeroHitPointTemporaryHitPointsSupportProfile
   | BattleDruidWildShapeKnownFormSupportProfile
   | BattleRemarkableAthleteSupportProfile
-  | BattleFailedSavingThrowRerollReactionSupportProfile
   | BattleOpenHandTechniqueSupportProfile
   | BattleStunningStrikeSupportProfile
   | BattleCunningStrikeSupportProfile
@@ -1238,16 +1235,17 @@ export type BattleUnitSupportProfile =
       | "attackActionAttackCountScaling"
       | "bonusActionDashTemporaryHitPoints"
       | "d20TestFeatureDie"
+      | "ongoingFeatureConditionImmunity"
       | "bonusActionHealingMovementRider"
       | "failedSavingThrowReroll"
       | "spellSlotHealingModifier"
+      | "spellSlotHealingCasterRecovery"
       | "magicActionHealingPool"
       | "magicActionAreaSaveDamageHealing"
       | "magicActionSaveGatedCondition"
       | "enemyZeroHitPointTemporaryHitPoints"
       | "druidWildShapeKnownForm"
       | "remarkableAthlete"
-      | "failedSavingThrowRerollReaction"
       | "openHandTechnique"
       | "stunningStrike"
       | "cunningStrike"
@@ -1368,6 +1366,21 @@ function bonusActionHealingMovementRiderProfilesForUnit(
   ];
 }
 
+function ongoingFeatureConditionImmunitySupportProfiles(
+  unit: BattleUnitSupportSource,
+): readonly BattleOngoingFeatureConditionImmunitySupportProfile[] {
+  return unit.kind === "class_feature" &&
+    unit.mechanics.family === "ongoing_feature_condition_immunity"
+    ? [
+        {
+          kind: "ongoingFeatureConditionImmunity",
+          sourceUnitId: unit.mechanics.sourceUnitId,
+          conditions: unit.mechanics.conditions,
+        },
+      ]
+    : [];
+}
+
 function markedCreatureDisclosureSupportProfiles(
   unit: BattleUnitSupportSource,
 ): BattleUnitSupportProfile[] {
@@ -1484,6 +1497,7 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     ...markedCreatureDisclosureSupportProfiles(input.unit),
     ...combatTurnStartHeroicInspirationSupportProfiles(input.unit),
     ...selfRestorationSupportProfiles(input.unit),
+    ...ongoingFeatureConditionImmunitySupportProfiles(input.unit),
   ];
 
   const bonusActionStandardActionSupport =
@@ -1927,8 +1941,18 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     );
   }
   /* v8 ignore stop -- @preserve */
-  if (spellSlotHealingModifierSupport !== null) {
-    supportProfiles.push(spellSlotHealingModifierSupport);
+  supportProfiles.push(
+    ...presentSupportProfiles(spellSlotHealingModifierSupport),
+  );
+
+  const casterRecovery = spellSlotHealingCasterRecoveryProfileForUnit(
+    input.unit,
+  );
+  if (casterRecovery !== null) {
+    supportProfiles.push({
+      kind: casterRecovery.kind,
+      flatHealing: casterRecovery.flatHealing,
+    });
   }
 
   const magicActionHealingPoolSupport =
@@ -1989,21 +2013,19 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     supportProfiles.push(enemyZeroHitPointTemporaryHitPointsSupport);
   }
 
-  const remarkableAthleteSupport = focusedUnitHookSupportProfiles(
-    battleRemarkableAthleteSupportForUnit(input.unit),
-    `Unsupported battle Remarkable Athlete Unit hook: ${input.unit.id}.`,
+  const remarkableAthleteSupport = battleRemarkableAthleteSupportForUnit(
+    input.unit,
   );
-  if (Result.isFailure(remarkableAthleteSupport))
-    return Result.fail(remarkableAthleteSupport.failure);
-  supportProfiles.push(...remarkableAthleteSupport.success);
-
-  const failedSavingThrowRerollReactionSupport = focusedUnitHookSupportProfiles(
-    battleFailedSavingThrowRerollReactionSupportForUnit(input.unit),
-    `Unsupported battle failed saving throw reroll Reaction Unit hook: ${input.unit.id}.`,
-  );
-  if (Result.isFailure(failedSavingThrowRerollReactionSupport))
-    return Result.fail(failedSavingThrowRerollReactionSupport.failure);
-  supportProfiles.push(...failedSavingThrowRerollReactionSupport.success);
+  /* v8 ignore start -- @preserve -- Each focused hook reader owns malformed-shape conformance; this branch only translates its unsupported sentinel into the aggregate typed issue. */
+  if (remarkableAthleteSupport === "unsupported") {
+    return battleUnitSupportProfileIssue(
+      `Unsupported battle Remarkable Athlete Unit hook: ${input.unit.id}.`,
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  if (remarkableAthleteSupport !== null) {
+    supportProfiles.push(remarkableAthleteSupport);
+  }
 
   const openHandTechniqueSupport = battleOpenHandTechniqueSupportForUnit(
     input.unit,
@@ -2160,7 +2182,8 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
             () =>
               `Unsupported battle Weapon Mastery Graze Unit hook: ${input.unit.id}.`,
           ),
-          Match.when(
+          Match.whenOr(
+            WEAPON_MASTERY_VEX_SUPPORT_PROFILE,
             "unrecognizedWeaponMastery",
             () =>
               `Unsupported battle Weapon Mastery Unit hook: ${input.unit.id}.`,
@@ -2639,7 +2662,7 @@ export type SupportedUnitFeatureFacts =
       readonly kind: "attackDamageRider";
       readonly optional: true;
       readonly usageLimit: "oncePerTurn";
-      readonly trigger: "finesseOrRangedAttackWithAdvantageOrAlly";
+      readonly trigger: AttackOutcomeTrigger;
       readonly eligibility: "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage";
       readonly classLevel: ClassLevel;
       readonly dice: {
@@ -2655,7 +2678,9 @@ export type SupportedUnitFeatureFacts =
       readonly kind: "attackDamageRider";
       readonly optional: false;
       readonly usageLimit: "oncePerTurn";
-      readonly trigger: "rageActiveRecklessStrengthBasedAttackFirstHit";
+      readonly trigger: AttackOutcomeTrigger;
+      readonly prerequisite: "rageActiveAndRecklessAttackUsedThisTurn";
+      readonly hitLimit: "firstTargetHitThisTurn";
       readonly classLevel: ClassLevel;
       readonly dice: {
         readonly kind: "rageDamageBonus";
@@ -2786,6 +2811,7 @@ export type SupportedUnitFeatureFacts =
       readonly kind: "spellSlotHealingModifier";
       readonly healingModifier: SpellSlotHealingModifierProfile;
     }
+  | BattleSpellSlotHealingCasterRecoverySupportProfile
   | {
       readonly kind: "magicActionHealingPool";
       readonly className: ClassName;
@@ -2811,10 +2837,6 @@ export type SupportedUnitFeatureFacts =
   | {
       readonly kind: "remarkableAthlete";
       readonly remarkableAthlete: RemarkableAthleteProfile;
-    }
-  | {
-      readonly kind: "failedSavingThrowRerollReaction";
-      readonly reaction: FailedSavingThrowRerollReactionProfile;
     }
   | {
       readonly kind: "openHandTechnique";
@@ -2892,10 +2914,6 @@ export type BattleMonkFocusBattleOptionsSupport =
   | null;
 export type BattleRemarkableAthleteSupport =
   | BattleRemarkableAthleteSupportProfile
-  | "unsupported"
-  | null;
-export type BattleFailedSavingThrowRerollReactionSupport =
-  | BattleFailedSavingThrowRerollReactionSupportProfile
   | "unsupported"
   | null;
 export type BattleOpenHandTechniqueSupport =
@@ -3021,8 +3039,8 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 function isAlternateActionCostAction(
   action: StandardActionKind,
 ): action is AlternateActionCostAction {
-  return ALTERNATE_ACTION_COST_ACTIONS.includes(
-    action as AlternateActionCostAction,
+  return ALTERNATE_ACTION_COST_ACTIONS.some(
+    (supported) => supported === action,
   );
 }
 
@@ -3056,27 +3074,18 @@ export function battleWeaponOrUnarmedCriticalRange19SupportForUnit(
     : "unsupported";
 }
 
+type AttackDamageRiderProfile = Extract<
+  SupportedUnitFeatureProfile,
+  { readonly kind: "attackDamageRider" }
+>;
+
+/** An attack damage rider's profile without the facts admission adds. */
 type AttackDamageRiderMechanicsProjection =
-  | Omit<
-      Extract<
-        SupportedUnitFeatureProfile,
-        {
-          readonly kind: "attackDamageRider";
-          readonly trigger: "finesseOrRangedAttackWithAdvantageOrAlly";
-        }
-      >,
-      "kind" | "unit" | "usageLimit" | "classLevel"
-    >
-  | Omit<
-      Extract<
-        SupportedUnitFeatureProfile,
-        {
-          readonly kind: "attackDamageRider";
-          readonly trigger: "rageActiveRecklessStrengthBasedAttackFirstHit";
-        }
-      >,
-      "kind" | "unit" | "usageLimit" | "classLevel"
-    >;
+  AttackDamageRiderProfile extends infer Profile
+    ? Profile extends AttackDamageRiderProfile
+      ? Omit<Profile, "kind" | "unit" | "usageLimit" | "classLevel">
+      : never
+    : never;
 
 export function battleAttackDamageRiderSupportForUnit(
   unit: AuthoredUnitSource,
@@ -3092,64 +3101,105 @@ export function battleAttackDamageRiderSupportForUnit(
     : "attackDamageRider";
 }
 
+/**
+ * Sneak Attack deals its extra damage "to one creature you hit with an attack
+ * roll" when "the attack uses a Finesse or a Ranged weapon".
+ */
+const FINESSE_OR_RANGED_WEAPON_HIT_ON_A_CREATURE = [
+  { attackSource: "weapon", target: "creature", weaponProperties: ["finesse"] },
+  { attackSource: "weapon", target: "creature", weaponUsage: "ranged" },
+] as const satisfies ReadonlyNonEmptyArray<AttackOutcomeFacets>;
+
+/**
+ * Frenzy deals its extra damage to "the first target you hit on your turn with
+ * a Strength-based attack".
+ */
+const STRENGTH_BASED_ATTACK_ON_YOUR_TURN = {
+  attackAbility: "str",
+  turn: "attackersTurn",
+} as const satisfies AttackOutcomeFacets;
+
+/**
+ * An attack damage rider admits only a trigger that fires at a hit for the
+ * attacks its rule names, with the rule's own requirement beside it.
+ */
 function attackDamageRiderMechanicsProjection(
   unit: AuthoredUnitSource,
 ): AttackDamageRiderMechanicsProjection | null {
-  if (
-    unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "on_hit_trigger"
-  ) {
-    return null;
-  }
-  const mechanics = unit.mechanics;
-  if (
-    mechanics.trigger.kind !== "hit_with_attack_roll" ||
-    !("usageLimit" in mechanics) ||
-    mechanics.usageLimit.kind !== "once_per_turn" ||
-    mechanics.effect.kind !== "add_attack_damage_dice" ||
-    mechanics.effect.damageType !== "same_as_attack"
-  ) {
-    return null;
-  }
-  if (
-    mechanics.optional === true &&
-    "weaponFilter" in mechanics.trigger &&
-    mechanics.trigger.weaponFilter === "finesse_or_ranged" &&
-    mechanics.trigger.eligibility ===
-      "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage" &&
-    mechanics.effect.dice.kind === "class_level_table"
-  ) {
-    return {
-      optional: true,
-      trigger: "finesseOrRangedAttackWithAdvantageOrAlly",
-      eligibility:
-        "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
-      dice: {
-        kind: "classLevelTable",
-        dieSize: mechanics.effect.dice.dieSize,
-        diceByLevel: mechanics.effect.dice.dice,
-      },
-    };
-  }
-  if (
-    mechanics.optional === false &&
-    "attackFilter" in mechanics.trigger &&
-    mechanics.trigger.attackFilter === "strength_based_attack" &&
-    mechanics.trigger.prerequisite ===
-      "rage_active_and_reckless_attack_used_this_turn" &&
-    mechanics.trigger.hitLimit === "first_target_hit_this_turn" &&
-    mechanics.effect.dice.kind === "rage_damage_bonus"
-  ) {
-    return {
-      optional: false,
-      trigger: "rageActiveRecklessStrengthBasedAttackFirstHit",
-      dice: {
-        kind: "rageDamageBonus",
-        dieSize: mechanics.effect.dice.dieSize,
-      },
-    };
-  }
-  return null;
+  const mechanics = attackDamageRiderMechanics(unit);
+  if (mechanics === null) return null;
+  return Match.value(mechanics).pipe(
+    Match.when({ optional: true }, rollEligibilityAttackDamageRiderProjection),
+    Match.when({ optional: false }, firstTargetAttackDamageRiderProjection),
+    Match.exhaustive,
+  );
+}
+
+/** Once-per-turn extra damage dice of the attack's own type. */
+function attackDamageRiderMechanics(
+  unit: AuthoredUnitSource,
+): AttackDamageRiderMechanics | null {
+  return unit.kind === "class_feature" &&
+    isAttackDamageRiderMechanics(unit.mechanics)
+    ? unit.mechanics
+    : null;
+}
+
+const isAttackDamageRiderMechanics = Schema.is(
+  AttackDamageRiderMechanicsSchema,
+);
+
+/** Sneak Attack's shape: optional, with its roll requirement. */
+function rollEligibilityAttackDamageRiderProjection(
+  mechanics: Extract<AttackDamageRiderMechanics, { readonly optional: true }>,
+): AttackDamageRiderMechanicsProjection | null {
+  const trigger = attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger);
+  const dice = mechanics.effect.dice;
+  return mechanics.eligibility ===
+    "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage" &&
+    dice.kind === "class_level_table" &&
+    attackOutcomeTriggerFiresOnlyForAnyOf(
+      trigger,
+      "attackHit",
+      FINESSE_OR_RANGED_WEAPON_HIT_ON_A_CREATURE,
+    )
+    ? {
+        optional: true,
+        trigger,
+        eligibility:
+          "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
+        dice: {
+          kind: "classLevelTable",
+          dieSize: dice.dieSize,
+          diceByLevel: dice.dice,
+        },
+      }
+    : null;
+}
+
+/** Frenzy's shape: mandatory, with its prerequisite and first-target limit. */
+function firstTargetAttackDamageRiderProjection(
+  mechanics: Extract<AttackDamageRiderMechanics, { readonly optional: false }>,
+): AttackDamageRiderMechanicsProjection | null {
+  const trigger = attackOutcomeTriggerForAuthoredTrigger(mechanics.trigger);
+  const dice = mechanics.effect.dice;
+  return mechanics.prerequisite ===
+    "rage_active_and_reckless_attack_used_this_turn" &&
+    mechanics.hitLimit === "first_target_hit_this_turn" &&
+    dice.kind === "rage_damage_bonus" &&
+    attackOutcomeTriggerFiresOnlyFor(
+      trigger,
+      "attackHit",
+      STRENGTH_BASED_ATTACK_ON_YOUR_TURN,
+    )
+    ? {
+        optional: false,
+        trigger,
+        prerequisite: "rageActiveAndRecklessAttackUsedThisTurn",
+        hitLimit: "firstTargetHitThisTurn",
+        dice: { kind: "rageDamageBonus", dieSize: dice.dieSize },
+      }
+    : null;
 }
 
 export type BattleSaveDamageReplacementSupport =
@@ -3821,23 +3871,6 @@ export function battleRemarkableAthleteSupportForUnit(
       };
 }
 
-export function battleFailedSavingThrowRerollReactionSupportForUnit(
-  unit: AuthoredUnitSource,
-): BattleFailedSavingThrowRerollReactionSupport {
-  if (
-    !hasClassFeatureMechanicsFamily(unit, "failed_saving_throw_reroll_reaction")
-  ) {
-    return null;
-  }
-  const profile = failedSavingThrowRerollReactionProfileForUnit(unit);
-  return profile === null
-    ? "unsupported"
-    : {
-        kind: FAILED_SAVING_THROW_REROLL_REACTION_SUPPORT_PROFILE,
-        reaction: profile.reaction,
-      };
-}
-
 export function battleOpenHandTechniqueSupportForUnit(
   unit: AuthoredUnitSource,
 ): BattleOpenHandTechniqueSupport {
@@ -4442,10 +4475,8 @@ function d20TestFeatureDieSpendsForUnit(
   return Match.value(mechanics.spends).pipe(
     Match.discriminatorsExhaustive("kind")({
       linked_resource_use: ({ resourceUnitId }) => ({ resourceUnitId }),
-      own_use: (ownUse) =>
-        d20TestFeatureDieOwnUseIsSupported(ownUse)
-          ? { resourceUnitId: unitId }
-          : null,
+      own_use: () =>
+        d20TestFeatureDieOwnUse(mechanics) ? { resourceUnitId: unitId } : null,
     }),
   );
 }
@@ -4459,27 +4490,9 @@ export function d20TestFeatureDieOwnUseResource(
       { readonly kind: "own_use" }
     >["resource"]
   | null {
-  if (
-    unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "d20_test_feature_die" ||
-    unit.mechanics.spends.kind !== "own_use" ||
-    !d20TestFeatureDieOwnUseIsSupported(unit.mechanics.spends)
-  ) {
-    return null;
-  }
-  return unit.mechanics.spends.resource;
-}
-
-function d20TestFeatureDieOwnUseIsSupported(
-  ownUse: Extract<
-    D20TestFeatureDieMechanics["spends"],
-    { readonly kind: "own_use" }
-  >,
-): boolean {
-  return (
-    ownUse.resource.cap.kind === "ability_modifier" &&
-    ownUse.resetCadence.kind === "long_rest"
-  );
+  return unit.kind === "class_feature"
+    ? (d20TestFeatureDieOwnUse(unit.mechanics)?.resource ?? null)
+    : null;
 }
 
 export function failedSavingThrowRerollProfileForUnit(
@@ -4497,6 +4510,29 @@ export function failedSavingThrowRerollProfileForUnit(
     })),
     Match.exhaustive,
   );
+}
+
+function spellSlotHealingFeatureProfileForUnit(unit: AuthoredUnitSource) {
+  return (
+    spellSlotHealingModifierProfileForUnit(unit) ??
+    spellSlotHealingCasterRecoveryProfileForUnit(unit)
+  );
+}
+
+function spellSlotHealingCasterRecoveryProfileForUnit(
+  unit: AuthoredUnitSource,
+): Extract<
+  SupportedUnitFeatureProfile,
+  { readonly kind: "spellSlotHealingCasterRecovery" }
+> | null {
+  return unit.kind === "class_feature" &&
+    unit.mechanics.family === "spell_slot_healing_caster_recovery"
+    ? {
+        kind: SPELL_SLOT_HEALING_CASTER_RECOVERY_SUPPORT_PROFILE,
+        unit,
+        flatHealing: unit.mechanics.amount.flat,
+      }
+    : null;
 }
 
 export function spellSlotHealingModifierProfileForUnit(
@@ -6095,22 +6131,28 @@ function bardicInspirationReactionReduction(
 ): ReactionReductionResourceDie | null {
   if (
     unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "reaction_roll_or_damage_reduction" ||
-    !("resource" in unit.mechanics) ||
-    unit.mechanics.resource?.kind !== "use_count" ||
-    unit.mechanics.resource.cap.kind !== "ability_modifier" ||
-    unit.mechanics.resource.cap.ability !== "cha" ||
-    !("resetCadence" in unit.mechanics) ||
-    unit.mechanics.resetCadence.kind !== "long_rest"
+    unit.mechanics.family !== "reaction_roll_or_damage_reduction"
   ) {
     return null;
   }
+  const mechanics = unit.mechanics;
+  const resourceUnitId =
+    "resourceUnitId" in mechanics
+      ? unitId(mechanics.resourceUnitId)
+      : "resource" in mechanics &&
+          mechanics.resource.kind === "use_count" &&
+          mechanics.resource.cap.kind === "ability_modifier" &&
+          mechanics.resource.cap.ability === "cha" &&
+          mechanics.resetCadence.kind === "long_rest"
+        ? unit.id
+        : null;
+  if (resourceUnitId === null) return null;
   return {
     kind: "resourceDie",
     dice: 1,
     dieSize: bardicInspirationSrdDieSizeAtClassLevel(classLevel),
     flatModifier: 0,
-    spends: { resourceUnitId: unit.id, amount: 1 },
+    spends: { resourceUnitId, amount: 1 },
   };
 }
 
@@ -6158,8 +6200,8 @@ export function parseSupportedUnitFeatureProfile(
     zeroHitPointReplacementProfileForUnit(unit) ??
     bonusActionDashTemporaryHitPointsProfileForUnit(unit) ??
     d20TestFeatureDieProfileForUnit(unit) ??
-    failedSavingThrowRerollProfilesForUnit(unit) ??
-    spellSlotHealingModifierProfileForUnit(unit) ??
+    failedSavingThrowRerollProfileForUnit(unit) ??
+    spellSlotHealingFeatureProfileForUnit(unit) ??
     magicActionHealingPoolProfileForUnit(unit) ??
     magicActionAreaSaveDamageHealingProfileForUnit(unit, classLevels) ??
     magicActionSaveGatedConditionProfileForUnit(unit, classLevels) ??
@@ -6224,76 +6266,6 @@ function bonusActionDelegatedStandardActionsProfileForUnit(
         unit,
         actionEconomy: support,
       };
-}
-
-type FailedSavingThrowRerollReactionMechanics = Extract<
-  Extract<AuthoredUnitSource, { readonly kind: "class_feature" }>["mechanics"],
-  { readonly family: "failed_saving_throw_reroll_reaction" }
->;
-
-/** Whether the battle runs this Reaction's shape: a Reaction that rerolls a failed save as a new roll with Advantage. */
-function failedSavingThrowRerollReactionMechanicsSupported(
-  mechanics: FailedSavingThrowRerollReactionMechanics,
-): boolean {
-  return (
-    mechanics.activationCost.kind === "reaction" &&
-    mechanics.trigger.kind === "creature_fails_saving_throw" &&
-    mechanics.trigger.creatures === "self_or_creature_within_range" &&
-    mechanics.reroll.mustUseNewRoll &&
-    mechanics.reroll.rollMode === "advantage"
-  );
-}
-
-/** A Unit feature that rerolls a failed saving throw: by a use of its own, or as a Reaction. */
-function failedSavingThrowRerollProfilesForUnit(
-  unit: AuthoredUnitSource,
-): Extract<
-  SupportedUnitFeatureProfile,
-  {
-    readonly kind:
-      | "failedSavingThrowReroll"
-      | "failedSavingThrowRerollReaction";
-  }
-> | null {
-  return (
-    failedSavingThrowRerollProfileForUnit(unit) ??
-    failedSavingThrowRerollReactionProfileForUnit(unit)
-  );
-}
-
-function failedSavingThrowRerollReactionProfileForUnit(
-  unit: AuthoredUnitSource,
-): Extract<
-  SupportedUnitFeatureProfile,
-  { readonly kind: "failedSavingThrowRerollReaction" }
-> | null {
-  if (
-    unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "failed_saving_throw_reroll_reaction"
-  ) {
-    return null;
-  }
-  const mechanics = unit.mechanics;
-  const [firstCondition, ...otherConditions] =
-    parseBattleConditions(mechanics.trigger.againstEffectApplyingAnyOf) ?? [];
-  if (
-    firstCondition === undefined ||
-    !failedSavingThrowRerollReactionMechanicsSupported(mechanics)
-  ) {
-    return null;
-  }
-  return {
-    kind: "failedSavingThrowRerollReaction",
-    unit,
-    reaction: {
-      trigger: {
-        kind: "selfOrCreatureWithinRangeFailsSavingThrow",
-        rangeFeet: movementFeet(mechanics.trigger.rangeFeet),
-        againstEffectApplyingAnyOf: [firstCondition, ...otherConditions],
-      },
-      reroll: { use: "newRoll", rollMode: "advantage" },
-    },
-  };
 }
 
 function remarkableAthleteProfileForUnit(
@@ -8494,6 +8466,8 @@ function parseAttackDamageRiderUnitFeatureProfile(
     optional: false,
     usageLimit: "oncePerTurn",
     trigger: mechanics.trigger,
+    prerequisite: mechanics.prerequisite,
+    hitLimit: mechanics.hitLimit,
     classLevel,
     dice: mechanics.dice,
   };
@@ -8835,7 +8809,7 @@ function parseOngoingFeatureLifecycle(
 ): OngoingFeatureLifecycleProfile | null {
   return Match.value(lifecycle).pipe(
     Match.when({ kind: "turn_boundary" }, (turnBoundary) => {
-      const earlyEndConditions = parseBattleConditions(
+      const earlyEndConditions = parseOngoingFeatureEarlyEndConditions(
         turnBoundary.earlyEndConditions ?? [],
       );
       const earlyEndArmorCategories = parseOngoingFeatureArmorCategories(
@@ -8857,7 +8831,7 @@ function parseOngoingFeatureLifecycle(
       const maximumDurationRounds = durationToRounds(
         roundExtended.maximumDuration,
       );
-      const earlyEndConditions = parseBattleConditions(
+      const earlyEndConditions = parseOngoingFeatureEarlyEndConditions(
         roundExtended.earlyEndConditions ?? [],
       );
       const earlyEndArmorCategories = parseOngoingFeatureArmorCategories(
@@ -8888,7 +8862,7 @@ function parseOngoingFeatureLifecycle(
     }),
     Match.when({ kind: "fixed_duration" }, (fixedDuration) => {
       const maximumDurationRounds = durationToRounds(fixedDuration.duration);
-      const earlyEndConditions = parseBattleConditions(
+      const earlyEndConditions = parseOngoingFeatureEarlyEndConditions(
         fixedDuration.earlyEndConditions ?? [],
       );
       const earlyEndArmorCategories = parseOngoingFeatureArmorCategories(
@@ -8919,8 +8893,7 @@ function parseOngoingFeatureExtensionTrigger(
   return "enemySavingThrow";
 }
 
-/** The authored conditions as battle conditions, or null when one isn't a battle condition. */
-function parseBattleConditions(
+function parseOngoingFeatureEarlyEndConditions(
   conditions: readonly string[],
 ): readonly Condition[] | null {
   const parsed: Condition[] = [];

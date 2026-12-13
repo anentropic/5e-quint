@@ -2,7 +2,6 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_SAVING_THROW_REROLL
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.DIE_MINIMUM
 // KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_D20_TEST_ADDED_DIE
-// KERNEL-COVERAGE: runtime-owner BATTLE.D20_TEST.FAILED_SAVE_REACTION_REROLL
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 // Checks the after-roll decisions on a subject's rolled D20 Test outcomes
@@ -24,16 +23,13 @@ import {
 import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import type {
   AdmittedBattleResolutionInput,
+  BattleInterruptRouteOptions,
   BattleReactionReductionRangeFactRequest,
   BattleConcentrationSavingThrowHole,
   BattleFill,
   BattleHole,
   BattleOrdinaryHole,
   BattleResolutionResult,
-  BattleD20TestRollKey,
-  BattleFailedSaveReactionReroll,
-  BattleFailedSaveReactionRerollOption,
-  BattleGrantedFailedSaveReactionReroll,
   BattleSavingThrowOutcome,
   BattleState,
 } from "../battle-state-execution.ts";
@@ -66,25 +62,13 @@ import {
   abilityCheckSuccessWindow,
   type StandingAbilityCheck,
 } from "./ability-check-success-window.ts";
-import type {
-  RollRerollFillCheck,
-  RollRerollFillCheckInput,
-  RollRerollPrefixResolver,
-} from "./roll-reroll-fills.ts";
-import type { D20TestSpendScope } from "./d20-test-source-spend.ts";
-import {
-  FAILED_SAVE_REACTION_REROLL_BEFORE_SAVE_STANDS_MESSAGE,
-  FAILED_SAVE_REACTION_REROLL_WITHOUT_GRANT_MESSAGE,
-  failedSaveReactionRerollIssue,
-  failedSaveReactionRerollOption,
-  failedSaveReactionRerollRollKey,
-  grantedFailedSaveReactionRerollForRoll,
-} from "./failed-save-reaction-reroll.ts";
 
 export const D20_TEST_REROLL_ROLLER_REQUIRED_MESSAGE =
   "Concentration Saving Throw after-roll decisions need the discovered hole that names the concentrating creature.";
 
-type D20TestRerollPrefixResolver = RollRerollPrefixResolver;
+type D20TestRerollPrefixResolver = (
+  input: AdmittedBattleResolutionInput,
+) => BattleResolutionResult;
 
 const D20_TEST_REROLL_DECISION_HOLE_KINDS = [
   "abilityCheck",
@@ -109,12 +93,19 @@ function d20TestRerollDecisionHoleAskedAgain(
   if (
     reask.holeKind === "savingThrowOutcome" ||
     reask.holeKind === "concentrationSavingThrow"
-  )
-    return savingThrowHoleAskedAgain(hole, reask.ask);
-  return hole.kind === "abilityCheck" ||
-    hole.kind === "spellcastingAbilityCheck"
-    ? abilityCheckHoleAskedAgain(hole, reask.ask)
-    : undefined;
+  ) {
+    return hole.kind === "savingThrowOutcome" ||
+      hole.kind === "concentrationSavingThrow"
+      ? savingThrowHoleAskedAfterRoll(hole, reask.ask)
+      : undefined;
+  }
+  if (
+    hole.kind !== "abilityCheck" &&
+    hole.kind !== "spellcastingAbilityCheck"
+  ) {
+    return undefined;
+  }
+  return abilityCheckHoleAskedAgain(hole, reask.ask);
 }
 
 function abilityCheckHoleAskedAgain(
@@ -129,40 +120,17 @@ function abilityCheckHoleAskedAgain(
     : abilityCheckHoleAskedAfterRoll(hole, ask);
 }
 
-/** A check that stands successful asks the table to place the reactors who could lower it. */
-type AbilityCheckSuccessReactionRangeAsk = {
-  readonly stage: "reactionReductionRange";
-  readonly requests: ReadonlyNonEmptyArray<BattleReactionReductionRangeFactRequest>;
-};
-
-/** A saving throw hole asked again: for its roller's own decisions, or for a Reaction's new roll. */
-function savingThrowHoleAskedAgain(
-  hole: D20TestRerollDecisionHole,
-  ask: Extract<
-    D20TestAfterRollReask,
-    { readonly holeKind: "savingThrowOutcome" | "concentrationSavingThrow" }
-  >["ask"],
-): BattleOrdinaryHole | undefined {
-  if (ask.stage === "failedSaveReactionReroll")
-    return hole.kind === "savingThrowOutcome"
-      ? {
-          ...(ask.newRollAsk === undefined
-            ? hole
-            : savingThrowHoleAskedAfterRoll(hole, ask.newRollAsk)),
-          failedSaveReactionRerolls: [ask.option],
-        }
-      : undefined;
-  return hole.kind === "savingThrowOutcome" ||
-    hole.kind === "concentrationSavingThrow"
-    ? savingThrowHoleAskedAfterRoll(hole, ask)
-    : undefined;
-}
-
 function isD20TestRerollDecisionHole(
   hole: BattleOrdinaryHole,
 ): hole is D20TestRerollDecisionHole {
   return D20_TEST_REROLL_DECISION_HOLE_KINDS.some((kind) => kind === hole.kind);
 }
+
+/** A check that stands successful asks the table to place the reactors who could lower it. */
+type AbilityCheckSuccessReactionRangeAsk = {
+  readonly stage: "reactionReductionRange";
+  readonly requests: ReadonlyNonEmptyArray<BattleReactionReductionRangeFactRequest>;
+};
 
 /**
  * The hole a roller is asked again, with what its roll kind offers next: a
@@ -178,18 +146,16 @@ type D20TestAfterRollReask =
   | {
       readonly holeKind: "savingThrowOutcome" | "concentrationSavingThrow";
       readonly ask: SavingThrowAfterRollAsk;
-    }
-  | {
-      readonly holeKind: "savingThrowOutcome";
-      readonly ask: {
-        readonly stage: "failedSaveReactionReroll";
-        readonly option: BattleFailedSaveReactionRerollOption;
-        /** The new roll's own after-roll decisions, once it is rolled. */
-        readonly newRollAsk?: SavingThrowAfterRollAsk;
-      };
     };
 
 type D20TestRerollFillValidation =
+  | {
+      readonly tag: "ok";
+      /** The state after every cost the fills' decisions spend. */
+      readonly state: BattleState;
+      /** The fills' ability checks with the totals that stand, in fill order. */
+      readonly abilityChecks: readonly StandingAbilityCheck[];
+    }
   | { readonly tag: "invalid"; readonly message: string }
   | {
       readonly tag: "decisionsRequired";
@@ -486,135 +452,32 @@ function savingThrowOutcomeRollChecks(
   const scope = { kind: "subject", subject } as const;
   const fill = input.fill;
   const hole = savingThrowOutcomeHoleForFill({ ...input, fill });
-  const holeRef = {
-    fillIndex: input.fillIndex,
-    holeId: fill.holeId,
-    holeKind: "savingThrowOutcome",
-  } as const;
-  return fill.value.outcomes.flatMap((outcome): readonly D20TestRollCheck[] => {
-    const saveRollMode = savingThrowOutcomeRollModeForTarget(
-      hole,
-      outcome.targetId,
-    );
+  return fill.value.outcomes.map((outcome) => {
     const rollModeIssue = savingThrowOutcomeRollModeIssue({
       d20TestRoll: outcome.d20TestRoll,
-      requiredRollMode: saveRollMode,
+      requiredRollMode: savingThrowOutcomeRollModeForTarget(
+        hole,
+        outcome.targetId,
+      ),
     });
     /* v8 ignore start -- @preserve -- Malformed resolution input: a saving-throw roll whose mode contradicts the discovered target's D20 Test mode. */
     if (rollModeIssue !== null)
-      return [{ tag: "invalid", message: rollModeIssue }];
+      return { tag: "invalid", message: rollModeIssue };
     /* v8 ignore stop -- @preserve */
-    const roll = { rollerId: outcome.targetId, holeId: fill.holeId };
-    const first = savingThrowAfterRollDecisions({
-      state,
-      scope,
-      roll,
-      outcome,
-    });
-    const grant = grantedFailedSaveReactionRerollForRoll(state, scope, roll);
-    const reroll = outcome.failedSaveReactionReroll;
-    const standsFailed = first.tag === "resolved" && !first.roll.succeeded;
-    if (reroll === undefined && (grant === undefined || !standsFailed))
-      return [savingThrowRollCheck(first, holeRef)];
-    return failedSaveReactionRerollRollChecks({
-      state,
-      scope,
-      roll,
-      first,
-      grant,
-      reroll,
-      saveRollMode,
-      holeRef,
-    });
-  });
-}
-
-/**
- * The checks on a saving throw that a Reaction caused to be rerolled: the
- * first roll, which has to stand failed after its roller's own decisions,
- * then the new roll, asked for until the fill gives it. The new roll is a
- * roll of its own (its own key), decided on from the state after the first
- * roll's decisions spent what they cost, so a source spent on the first roll
- * is spent.
- */
-function failedSaveReactionRerollRollChecks(input: {
-  readonly state: BattleState;
-  readonly scope: D20TestSpendScope;
-  readonly roll: BattleD20TestRollKey;
-  readonly first: ReturnType<
-    typeof savingThrowAfterRollDecisions<BattleSavingThrowOutcome>
-  >;
-  readonly grant: BattleGrantedFailedSaveReactionReroll | undefined;
-  readonly reroll: BattleFailedSaveReactionReroll | undefined;
-  readonly saveRollMode: AttackRollMode | undefined;
-  readonly holeRef: D20TestRollCheckHole & {
-    readonly holeKind: "savingThrowOutcome";
-  };
-}): readonly D20TestRollCheck[] {
-  const { first, grant, reroll } = input;
-  if (grant === undefined)
-    return [
+    return savingThrowRollCheck(
+      savingThrowAfterRollDecisions({
+        state,
+        scope,
+        roll: { rollerId: outcome.targetId, holeId: fill.holeId },
+        outcome,
+      }),
       {
-        tag: "invalid",
-        message: FAILED_SAVE_REACTION_REROLL_WITHOUT_GRANT_MESSAGE,
+        fillIndex: input.fillIndex,
+        holeId: fill.holeId,
+        holeKind: "savingThrowOutcome",
       },
-    ];
-  /* v8 ignore start -- @preserve -- Malformed resolution input: a new roll that comes before the first roll stands failed. */
-  if (first.tag === "invalid")
-    return [savingThrowRollCheck(first, input.holeRef)];
-  if (first.tag !== "resolved" || first.roll.succeeded)
-    return [
-      {
-        tag: "invalid",
-        message: FAILED_SAVE_REACTION_REROLL_BEFORE_SAVE_STANDS_MESSAGE,
-      },
-    ];
-  /* v8 ignore stop -- @preserve */
-  if (reroll === undefined)
-    return [
-      {
-        tag: "decisionsRequired",
-        fillIndex: input.holeRef.fillIndex,
-        holeId: input.holeRef.holeId,
-        reask: {
-          holeKind: "savingThrowOutcome",
-          ask: {
-            stage: "failedSaveReactionReroll",
-            option: failedSaveReactionRerollOption(grant, input.saveRollMode),
-          },
-        },
-      },
-    ];
-  const issue = failedSaveReactionRerollIssue({
-    grant,
-    reroll,
-    saveRollMode: input.saveRollMode,
+    );
   });
-  if (issue !== null) return [{ tag: "invalid", message: issue }];
-  const newRoll = savingThrowAfterRollDecisions({
-    state: battleStateAfterSavingThrowAfterRollUses(input.state, [first.uses]),
-    scope: input.scope,
-    roll: failedSaveReactionRerollRollKey(input.roll),
-    outcome: reroll.newRoll,
-  });
-  return [
-    savingThrowRollCheck(first, input.holeRef),
-    newRoll.tag === "decisionsRequired"
-      ? {
-          tag: "decisionsRequired",
-          fillIndex: input.holeRef.fillIndex,
-          holeId: input.holeRef.holeId,
-          reask: {
-            holeKind: "savingThrowOutcome",
-            ask: {
-              stage: "failedSaveReactionReroll",
-              option: failedSaveReactionRerollOption(grant, input.saveRollMode),
-              newRollAsk: newRoll.ask,
-            },
-          },
-        }
-      : savingThrowRollCheck(newRoll, input.holeRef),
-  ];
 }
 
 function concentrationSavingThrowRollChecks(
@@ -659,110 +522,39 @@ function concentrationSavingThrowRollChecks(
   ];
 }
 
-/**
- * Checks the after-roll decisions on one fill's rolled D20 Test outcome,
- * from the state after the costs the earlier fills' decisions spend.
- * Settles with the hole asked again while a roller has a source to decide
- * on, or with an invalid result; otherwise admits the fill and gives the
- * state after what its decisions spend.
- */
-export function d20TestRerollFillCheck(
-  input: RollRerollFillCheckInput,
-): RollRerollFillCheck {
-  const resolutionInput = { ...input.resolutionInput, state: input.state };
-  const fillUses: D20TestRollCheckUses[] = [];
+function validateD20TestRerollFills(input: {
+  readonly resolutionInput: AdmittedBattleResolutionInput;
+  readonly resolvePrefix: D20TestRerollPrefixResolver;
+}): D20TestRerollFillValidation {
+  // Each fill is checked against the state after the decision costs the
+  // earlier fills spend, so a later roll is not offered a spent source.
+  let resolutionInput = input.resolutionInput;
   const abilityChecks: StandingAbilityCheck[] = [];
-  for (const check of d20TestRollChecksForFill({
-    resolutionInput,
-    resolvePrefix: input.resolvePrefix,
-    fillIndex: input.fillIndex,
-    fill: input.fill,
-  })) {
-    if (check.tag === "decisionsRequired") {
-      return {
-        tag: "settled",
-        result: resolveD20TestRerollDecisionHole({
-          resolutionInput: input.resolutionInput,
-          resolvePrefix: input.resolvePrefix,
-          decision: { ...check, state: input.state },
-        }),
-      };
+  for (const [fillIndex, fill] of input.resolutionInput.fills.entries()) {
+    const fillUses: D20TestRollCheckUses[] = [];
+    for (const check of d20TestRollChecksForFill({
+      resolutionInput,
+      resolvePrefix: input.resolvePrefix,
+      fillIndex,
+      fill,
+    })) {
+      if (check.tag === "decisionsRequired") {
+        return { ...check, state: resolutionInput.state };
+      }
+      if (check.tag !== "admitted") return check;
+      fillUses.push(check.uses);
+      if (check.abilityCheck !== undefined)
+        abilityChecks.push(check.abilityCheck);
     }
-    if (check.tag !== "admitted") {
-      return {
-        tag: "settled",
-        result: invalidResult(
-          input.resolutionInput.state,
-          "invalidFill",
-          check.message,
-        ),
-      };
-    }
-    fillUses.push(check.uses);
-    if (check.abilityCheck !== undefined)
-      abilityChecks.push(check.abilityCheck);
+    resolutionInput = {
+      ...resolutionInput,
+      state: fillUses.reduce(
+        battleStateAfterRollCheckUses,
+        resolutionInput.state,
+      ),
+    };
   }
-  return abilityCheckSuccessFillCheck({
-    input,
-    state: fillUses.reduce(battleStateAfterRollCheckUses, input.state),
-    abilityChecks,
-  });
-}
-
-/**
- * The fill admitted, unless an ability check it holds stands successful and
- * opens its Reaction window, first asks the table to place the reactors who
- * could lower it, or answers those reactors' places wrongly.
- */
-function abilityCheckSuccessFillCheck(input: {
-  readonly input: RollRerollFillCheckInput;
-  /** The state after what the fill's decisions spend. */
-  readonly state: BattleState;
-  readonly abilityChecks: readonly StandingAbilityCheck[];
-}): RollRerollFillCheck {
-  const fillInput = input.input;
-  const window = abilityCheckSuccessWindow({
-    resolutionInput: { ...fillInput.resolutionInput, state: input.state },
-    abilityChecks: input.abilityChecks,
-    interruptRouteOptions: fillInput.interruptRouteOptions,
-  });
-  return Match.value(window).pipe(
-    Match.discriminatorsExhaustive("tag")({
-      none: (): RollRerollFillCheck => ({
-        tag: "admitted",
-        state: input.state,
-      }),
-      windowOpened: ({ result }): RollRerollFillCheck => ({
-        tag: "settled",
-        result,
-      }),
-      invalidRangeFacts: ({ message }): RollRerollFillCheck => ({
-        tag: "settled",
-        result: invalidResult(
-          fillInput.resolutionInput.state,
-          "invalidFill",
-          message,
-        ),
-      }),
-      rangeRequired: ({ check, requests }): RollRerollFillCheck => ({
-        tag: "settled",
-        result: resolveD20TestRerollDecisionHole({
-          resolutionInput: fillInput.resolutionInput,
-          resolvePrefix: fillInput.resolvePrefix,
-          decision: {
-            tag: "decisionsRequired",
-            fillIndex: check.fillIndex,
-            holeId: check.fill.holeId,
-            reask: {
-              holeKind: check.hole.kind,
-              ask: { stage: "reactionReductionRange", requests },
-            },
-            state: check.stateBefore,
-          },
-        }),
-      }),
-    }),
-  );
+  return { tag: "ok", state: resolutionInput.state, abilityChecks };
 }
 
 function resolveD20TestRerollDecisionHole(input: {
@@ -815,4 +607,89 @@ function resolveD20TestRerollDecisionHole(input: {
       holes: [holes[0], ...holes.slice(1)],
     },
   };
+}
+
+/** Where a subject's rolled D20 Test outcomes stand before it resolves. */
+export type D20TestRerollFills =
+  | { readonly tag: "settled"; readonly result: BattleResolutionResult }
+  | {
+      readonly tag: "admitted";
+      /** The input state after the costs of the admitted rolls' decisions. */
+      readonly state: BattleState;
+    };
+
+/**
+ * Checks the after-roll decisions on every rolled D20 Test outcome in the
+ * fills. Settles with the hole asked again while a roller has a source to
+ * decide on, with an ability check's success Reaction window, or with an
+ * invalid result; otherwise admits the fills and gives
+ * the state after what their decisions spend.
+ */
+export function resolveD20TestRerollFills(input: {
+  readonly resolutionInput: AdmittedBattleResolutionInput;
+  readonly resolvePrefix: D20TestRerollPrefixResolver;
+  /** How the subject's owners meet the windows it already handled. */
+  readonly interruptRouteOptions: BattleInterruptRouteOptions;
+}): D20TestRerollFills {
+  const validation = validateD20TestRerollFills(input);
+  if (validation.tag === "invalid") {
+    return {
+      tag: "settled",
+      result: invalidResult(
+        input.resolutionInput.state,
+        "invalidFill",
+        validation.message,
+      ),
+    };
+  }
+  if (validation.tag === "decisionsRequired") {
+    return {
+      tag: "settled",
+      result: resolveD20TestRerollDecisionHole({
+        ...input,
+        decision: validation,
+      }),
+    };
+  }
+  const successWindow = abilityCheckSuccessWindow({
+    resolutionInput: { ...input.resolutionInput, state: validation.state },
+    abilityChecks: validation.abilityChecks,
+    interruptRouteOptions: input.interruptRouteOptions,
+  });
+  return Match.value(successWindow).pipe(
+    Match.discriminatorsExhaustive("tag")({
+      none: (): D20TestRerollFills => ({
+        tag: "admitted",
+        state: validation.state,
+      }),
+      windowOpened: ({ result }): D20TestRerollFills => ({
+        tag: "settled",
+        result,
+      }),
+      invalidRangeFacts: ({ message }): D20TestRerollFills => ({
+        tag: "settled",
+        result: invalidResult(
+          input.resolutionInput.state,
+          "invalidFill",
+          message,
+        ),
+      }),
+      rangeRequired: ({ check, requests }): D20TestRerollFills => ({
+        tag: "settled",
+        result: resolveD20TestRerollDecisionHole({
+          ...input,
+          decision: {
+            tag: "decisionsRequired",
+            fillIndex: check.fillIndex,
+            holeId: check.fill.holeId,
+            reask: {
+              holeKind: check.hole.kind,
+              ask: { stage: "reactionReductionRange", requests },
+            },
+            state: check.stateBefore,
+          },
+        }),
+      }),
+    }),
+  );
 }

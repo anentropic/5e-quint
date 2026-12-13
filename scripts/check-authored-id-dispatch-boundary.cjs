@@ -33,7 +33,7 @@ const ALLOWLIST_PATH_RULES = [
   {
     reason: "catalog-boundary",
     pattern:
-      /^packages\/surface\/src\/surface\/(?:unit-catalog|stat-block-catalog|schema-nonspell|types)\.ts$/,
+      /^packages\/surface\/src\/surface\/(?:unit-catalog|stat-block-catalog|schema-nonspell)\.ts$/,
   },
   {
     reason: "composition-selection-boundary",
@@ -276,8 +276,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "sleep is a creature-state predicate",
   ),
   ...[
-    "AttackHitBonusActionSpellCommandInput",
-    "AttackHitBonusActionSpellCommandSubject",
     "BattleRuntimeCommand",
     "CompelledBehaviorFollowUpCommand",
     "PersistentSpatialSpellProcedureCommand",
@@ -722,7 +720,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "runtimeCommandSubjectKind",
     "resolveControlledVerticalSuspensionAltitudeControlCommand",
     "resolveReplaceSelfTransformationModeCommand",
-    "resolveCastAttackHitBonusActionSpellCommand",
     "resolveReleaseGrappleCommand",
     "resolveExecuteCompelledGrovelCommand",
     "resolveExecuteCompelledDropCommand",
@@ -1831,10 +1828,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
         roles: ["declaration-identifier"],
       },
       { identifier: "dispelLight", roles: ["declaration-identifier"] },
-      {
-        identifier: "dispelLightEffectLevel",
-        roles: ["declaration-identifier"],
-      },
       { identifier: "dispelLightIndex", roles: ["declaration-identifier"] },
       { identifier: "dispelLightOperation", roles: ["declaration-identifier"] },
       { identifier: "dispelLightOrdinal", roles: ["declaration-identifier"] },
@@ -2845,9 +2838,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "319b92b3a150a6731000bcee9f1e074021e4bbdcd3eaa11d2273aec35e6a93cc",
-  siteCount: 1783,
-  violationCount: 1915,
+  sha256: "0b3c3e5137270b24edccd04fd1ca7e194326128662d200c3dea09827b018220d",
+  siteCount: 1771,
+  violationCount: 1909,
 };
 
 function escapeForRegExp(text) {
@@ -6612,6 +6605,31 @@ function runSelfTest() {
     addAuthoredIdentityLiteral(selfTestLiterals, literal);
   }
   const authoredAlternation = buildAuthoredAlternation(selfTestLiterals);
+
+  const surfaceTypesPath = "packages/surface/src/surface/types.ts";
+  assert.equal(classifyPath(surfaceTypesPath, ALLOWLIST_PATH_RULES), null);
+  const surfaceSupportPredicate = `
+    function supportedGrants(unit, profile) {
+      return unit.name === profile.unitName &&
+        unit.provenance.section === profile.provenanceSection;
+    }
+  `;
+  for (const exported of [
+    `export ${surfaceSupportPredicate}`,
+    `${surfaceSupportPredicate}\nexport { supportedGrants as readAuthoredFacts };`,
+  ]) {
+    assert.equal(
+      findViolationsForFile(
+        surfaceTypesPath,
+        exported,
+        authoredAlternation,
+        new Set(),
+        new Map(),
+      ).length,
+      2,
+      "Surface structural readers must reject the former authored-identity support predicate, including aliased exports.",
+    );
+  }
 
   const productionBranch = [
     "export function productionSpellDispatch(invocation) {",

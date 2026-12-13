@@ -118,7 +118,7 @@ export function triggeredReactionSpellChoices(
                     executableInvocation,
                     { metamagicSelections: NO_SAVE_METAMAGIC_SELECTIONS },
                   ),
-                  spellDamageHole(reactorId, executableInvocation),
+                  spellDamageHole(executableInvocation),
                 ]
               : executableInvocation.procedure ===
                     "spellCastInterruptionReaction" &&

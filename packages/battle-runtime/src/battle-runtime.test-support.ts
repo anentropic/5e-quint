@@ -1,3 +1,4 @@
+import type { AttackOutcomeFacts } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import type {
@@ -12,10 +13,16 @@ import type {
   TriggeredUseChoice,
 } from "./battle-state-execution.ts";
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
+import { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
+import { ATTACK_HIT_EFFECT_SPELL_USE_LABEL } from "./battle-reducer/attack-hit-effect-spells.ts";
 import type { WeaponMasteryPropertySupportProfile } from "./unit-feature-execution-constants.ts";
 import type { SpeedModifierFeature } from "./active-effect/speed-modifier.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
+import type {
+  BattlePendingTransaction,
+  BattleRuntimeTransactionResult,
+} from "./battle-runtime-transaction.ts";
 
 import {
   battleStateWithAllocatedEffectForTest,
@@ -1557,6 +1564,10 @@ export function longswordWeaponMasterySelections(): Extract<
   ];
 }
 
+export const vexShortswordMasteries = [
+  { weaponUnitId: parseUnitId("weapon_shortsword") },
+] as const;
+
 export function greataxeWeaponMasterySelections(): Extract<
   CharacterBattleCombatantInit["creatureInit"],
   { readonly kind: "character" }
@@ -2062,7 +2073,8 @@ export function attackRollHoleAfterTarget(
   );
 }
 
-export function attackDamageHoleAfterHit(
+/** The attack's resolution once its target and its hitting roll are given. */
+export function attackResultAfterHit(
   state: BattleState,
   targetHole: BattleHole,
   rollHole: BattleHole,
@@ -2081,7 +2093,7 @@ export function attackDamageHoleAfterHit(
   targetId: CombatantId = targetHole.kind === "targetChoice"
     ? (targetHole.choices[0] ?? goblinId)
     : goblinId,
-): BattleHole {
+): ReturnType<typeof resolveBattleSubject> {
   if (targetHole.kind !== "targetChoice") {
     throw new Error("Expected targetChoice hole.");
   }
@@ -2092,17 +2104,31 @@ export function attackDamageHoleAfterHit(
     hasCondition(combatantConditions(target), "prone")
       ? { ...attackRoll, rollMode: "advantage" as const }
       : attackRoll;
-  return requireHole(
-    resolveBattleSubject({
-      state,
-      subject,
-      fills: [
-        attackTargetFill(targetHole, subject.actorId, targetId),
-        attackRollFill(rollHole, attackRollWithExpectedProneMode),
-      ],
-    }),
-    "rolledDice",
-  );
+  return resolveBattleSubject({
+    state,
+    subject,
+    fills: [
+      attackTargetFill(targetHole, subject.actorId, targetId),
+      attackRollFill(rollHole, attackRollWithExpectedProneMode),
+    ],
+  });
+}
+
+/** The attack's damage roll hole once its target and its hitting roll are given. */
+export function attackDamageHoleAfterHit(
+  ...args: Parameters<typeof attackResultAfterHit>
+): BattleHole {
+  return requireHole(attackResultAfterHit(...args), "rolledDice");
+}
+
+/**
+ * The use a hit offers for an optional damage rider (Sneak Attack, say), once
+ * the attack's target and its hitting roll are given.
+ */
+export function attackDamageUseHoleAfterHit(
+  ...args: Parameters<typeof attackResultAfterHit>
+): Extract<BattleHole, { readonly kind: "triggeredUseDecision" }> {
+  return requireHole(attackResultAfterHit(...args), "triggeredUseDecision");
 }
 
 export function criticalAttackDamageResult(
@@ -2247,6 +2273,13 @@ function battleHoleHasKind<Kind extends BattleHole["kind"]>(kind: Kind) {
   ): hole is Extract<BattleHole, { readonly kind: Kind }> => hole.kind === kind;
 }
 
+export function requireAttackDamageDice(hole: BattleHole) {
+  if (hole.kind !== "rolledDice" || !("damageDice" in hole)) {
+    throw new Error("Expected a weapon attack damage roll.");
+  }
+  return hole.damageDice.groups;
+}
+
 export function requireHole<Kind extends BattleHole["kind"]>(
   result: ReturnType<typeof resolveBattleSubject>,
   kind: Kind,
@@ -2309,6 +2342,36 @@ export function findHole<Kind extends BattleHole["kind"]>(
     throw new Error(`Expected ${kind} hole.`);
   }
   return hole;
+}
+
+/** The question of `kind` a host transaction asks. */
+export function transactionHoleForTest<Kind extends BattleHole["kind"]>(
+  result: BattleRuntimeTransactionResult,
+  kind: Kind,
+): Extract<BattleHole, { readonly kind: Kind }> {
+  if (
+    result.tag !== "needsHoles" ||
+    result.resolution.envelope.frontier.kind !== "holes"
+  ) {
+    throw new Error(`Expected the transaction to ask ${kind}.`);
+  }
+  return findHole(result.resolution.envelope.frontier.holes, kind);
+}
+
+/** The session and transaction a host's next answer to `result` goes to. */
+export function transactionNextAnswerForTest(
+  result: BattleRuntimeTransactionResult,
+): {
+  readonly session: BattleRuntimeSession;
+  readonly transaction: BattlePendingTransaction;
+} {
+  if (result.tag !== "needsHoles") {
+    throw new Error(`Expected a question, got ${result.tag}.`);
+  }
+  return {
+    session: result.resolution.session,
+    transaction: result.transaction,
+  };
 }
 
 function isSpellProcedureSelectorForTest(
@@ -3535,6 +3598,142 @@ export function triggeredUseDecisionFill(
 }
 
 /**
+ * The decision on an optional damage rider (Sneak Attack, say) a hit offers
+ * as a use: taken, its dice join the attack's damage roll.
+ */
+export function attackDamageUseDecisionFill(
+  attackRollHoleId: BattleHoleId,
+  useRef: BattleProcedureExecutionRef,
+  value: TriggeredUseChoice = "use",
+): BattleTriggeredUseDecisionFill {
+  return {
+    kind: "triggeredUseDecision",
+    holeId: triggeredUseDecisionHoleId(
+      { attackRollHoleId, outcome: "attackHit" },
+      useRef,
+    ),
+    value,
+  };
+}
+
+/**
+ * The fills with a decision on each optional damage rider the hit asks about
+ * (Sneak Attack, say): each in `taken` is taken, the rest are declined. Once
+ * they are decided, the attack asks for its damage roll.
+ */
+export function withAttackDamageUseDecisions(
+  input: BattleResolutionInputForTest,
+  taken: readonly BattleProcedureExecutionRef[] = [],
+): {
+  readonly fills: readonly BattleFill[];
+  readonly result: ReturnType<typeof resolveBattleSubjectRuntime>;
+} {
+  const result = resolveBattleSubject(input);
+  const decisions =
+    result.tag === "needsHoles"
+      ? battleResolutionHolesForTest(result).flatMap((hole) =>
+          hole.kind === "triggeredUseDecision" &&
+          hole.label === ATTACK_DAMAGE_USE_LABEL
+            ? [
+                triggeredUseDecisionFill(
+                  hole,
+                  taken.includes(hole.useRef) ? "use" : "decline",
+                ),
+              ]
+            : [],
+        )
+      : [];
+  if (decisions.length === 0) return { fills: input.fills, result };
+  const fills = [...input.fills, ...decisions];
+  return { fills, result: resolveBattleSubject({ ...input, fills }) };
+}
+
+/**
+ * The decision holes of the spells a hit offers to join its damage (Divine
+ * Smite, say), decided when the damage's turn comes: those whose use is one
+ * of the attacker's spells.
+ */
+export function attackDamageSpellUseHoles(
+  result: ReturnType<typeof resolveBattleSubjectRuntime>,
+): readonly Extract<BattleHole, { readonly kind: "triggeredUseDecision" }>[] {
+  if (result.tag !== "needsHoles") return [];
+  return battleResolutionHolesForTest(result).flatMap((hole) => {
+    if (
+      hole.kind !== "triggeredUseDecision" ||
+      hole.label !== ATTACK_DAMAGE_USE_LABEL
+    ) {
+      return [];
+    }
+    const actor = result.state.combatants.get(hole.actorId);
+    const binding = isCharacterBattleCreatureState(actor)
+      ? actor.origin.execution.procedureBindings.find(
+          (candidate) => candidate.procedureRef === hole.useRef,
+        )
+      : undefined;
+    return binding?.procedure.kind === "spellInvocation" ? [hole] : [];
+  });
+}
+
+/** The fill taking the one spell the hit offers to join its damage. */
+export function attackDamageSpellUseFill(
+  result: ReturnType<typeof resolveBattleSubjectRuntime>,
+): BattleTriggeredUseDecisionFill {
+  const [hole, ...others] = attackDamageSpellUseHoles(result);
+  if (hole === undefined || others.length > 0) {
+    throw new Error("Expected one spell offered to join the hit's damage.");
+  }
+  return triggeredUseDecisionFill(hole, "use");
+}
+
+/**
+ * The fills taking the spell a hit offers to cast on the creature it struck
+ * (Ensnaring Strike, say): the hit's order, by label (the use before the
+ * attack's damage when none is given), then the decision to use it when its
+ * turn comes. The result asks for what the casting asks next.
+ */
+export function withAttackHitEffectSpellUse(
+  input: BattleResolutionInputForTest,
+  labels: readonly string[] = [
+    ATTACK_HIT_EFFECT_SPELL_USE_LABEL,
+    "The attack's damage",
+  ],
+): {
+  readonly fills: readonly BattleFill[];
+  readonly result: ReturnType<typeof resolveBattleSubjectRuntime>;
+  readonly useRef: BattleProcedureExecutionRef;
+} {
+  const atHit = resolveBattleSubject(input);
+  const order =
+    atHit.tag === "needsHoles"
+      ? battleResolutionHolesForTest(atHit).find(
+          (hole) => hole.kind === "simultaneousEffectOrder",
+        )
+      : undefined;
+  const ordered =
+    order === undefined
+      ? input.fills
+      : [...input.fills, simultaneousEffectOrderFill(order, labels)];
+  const atUse = resolveBattleSubject({ ...input, fills: ordered });
+  const decision =
+    atUse.tag === "needsHoles"
+      ? battleResolutionHolesForTest(atUse).find(
+          (hole) =>
+            hole.kind === "triggeredUseDecision" &&
+            hole.label === ATTACK_HIT_EFFECT_SPELL_USE_LABEL,
+        )
+      : undefined;
+  if (decision?.kind !== "triggeredUseDecision") {
+    throw new Error("Expected the hit to offer a spell cast on its target.");
+  }
+  const fills = [...ordered, triggeredUseDecisionFill(decision, "use")];
+  return {
+    fills,
+    result: resolveBattleSubject({ ...input, fills }),
+    useRef: decision.useRef,
+  };
+}
+
+/**
  * The order fill for the things at a point, listing them by label in the
  * given order (the hole's own order when none is given). The attack's damage
  * is listed by its label, "The attack's damage".
@@ -4089,7 +4288,6 @@ export function damageRollFill(
   return damageRollFillWithGroups(
     hole,
     [[dieResult]],
-    undefined,
     attackDamageAbilityModifierChoice,
   );
 }
@@ -4097,15 +4295,10 @@ export function damageRollFill(
 export function damageRollFillWithGroups(
   hole: BattleFillableHole,
   groups: readonly (readonly number[])[],
-  selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[],
   attackDamageAbilityModifierChoice?: Extract<
     BattleFill,
     { readonly kind: "rolledDice" }
   >["attackDamageAbilityModifierChoice"],
-  cunningStrikeOption?: Extract<
-    BattleFill,
-    { readonly kind: "rolledDice" }
-  >["cunningStrikeOption"],
 ): Extract<BattleFill, { readonly kind: "rolledDice" }> {
   if (hole.kind !== "rolledDice") {
     throw new Error("Expected rolledDice hole.");
@@ -4113,13 +4306,9 @@ export function damageRollFillWithGroups(
   return {
     kind: "rolledDice",
     holeId: hole.holeId,
-    ...(selectedAttackDamageRiderProcedureRefs === undefined
-      ? {}
-      : { selectedAttackDamageRiderProcedureRefs }),
     ...(attackDamageAbilityModifierChoice === undefined
       ? {}
       : { attackDamageAbilityModifierChoice }),
-    ...(cunningStrikeOption === undefined ? {} : { cunningStrikeOption }),
     value: rolledDiceGroups(groups),
   };
 }
@@ -4657,6 +4846,28 @@ export function testDaggerAttack(): TestCharacterWeaponAttack {
     ...admitCharacterWeaponAttackExecutionWeaponWithSyntheticMastery(
       weapon,
       battleObjectId(`main:${weapon.id}`),
+    ),
+    ability: "str",
+    abilityModifier: battleAbilityModifier(3),
+  };
+}
+
+export function testVexShortswordAttack(): TestCharacterWeaponAttack {
+  const weapon = unitLibrary.requireUnit("weapon_shortsword");
+  if (weapon.kind !== "weapon") {
+    throw new Error("Expected Shortsword weapon Unit.");
+  }
+  const resolution = Result.getOrThrow(
+    resolveWeaponMasteryReference(weapon, unitLibrary),
+  );
+  return {
+    kind: "weapon",
+    ...Result.getOrThrow(
+      admitResolvedCharacterWeaponAttackExecutionWeapon(
+        resolution,
+        battleObjectId(`main:${weapon.id}`),
+        vexShortswordMasteries,
+      ),
     ),
     ability: "str",
     abilityModifier: battleAbilityModifier(3),
@@ -6256,11 +6467,25 @@ function rogueSneakAttackUnit(input?: {
     mechanics: {
       family: "on_hit_trigger",
       trigger: {
-        kind: "hit_with_attack_roll",
-        weaponFilter: "finesse_or_ranged",
-        eligibility:
-          "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
+        kind: "attack_outcome",
+        on: "attack_hit",
+        filter: {
+          anyOf: [
+            {
+              attackSource: "weapon",
+              target: "creature",
+              weaponProperties: ["finesse"],
+            },
+            {
+              attackSource: "weapon",
+              target: "creature",
+              weaponUsage: "ranged",
+            },
+          ],
+        },
       },
+      eligibility:
+        "advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage",
       optional: true,
       usageLimit: { kind: "once_per_turn" },
       effect: {
@@ -7251,3 +7476,15 @@ export function isFeatureSpeedModifierForTest(
     effect.overlap.feature === feature
   );
 }
+
+/** The facts of a Longsword hit on a creature with the Attack action. */
+export const LONGSWORD_HIT_FACTS_FOR_TEST = {
+  attackSource: "weapon",
+  weapon: { category: "martial", usage: "melee", properties: ["versatile"] },
+  weaponMastery: "none",
+  attackRange: "melee",
+  target: "creature",
+  attackAbility: "str",
+  turn: "attackersTurn",
+  grantedBy: "attackAction",
+} as const satisfies AttackOutcomeFacts;

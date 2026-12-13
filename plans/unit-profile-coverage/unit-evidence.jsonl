@@ -589,8 +589,6 @@
 {"unitId":"glyph_of_warding","evidence":{"tag":"deterministic-admission-projection","taskId":"L3-FOLLOWUP-GLYPH-STORED-SELF-TRANSFORMATION-CONCENTRATION","ownerPath":"packages/battle-runtime/src/unit-profile-admission-glyph-of-warding.test.ts"}}
 {"unitId":"glyph_of_warding","evidence":{"tag":"selected-identity-replay","taskId":"L5UG-GATE-04-LEVEL15-SELECTED-IDENTITY-WITNESSES","ownerPath":"packages/battle-runtime/src/level3-spell-selected-identity.mbt.test.ts"}}
 {"unitId":"fighter_indomitable","evidence":{"tag":"deterministic-admission-projection","taskId":"L19D-04-FIGHTER-INDOMITABLE","ownerPath":"packages/battle-runtime/src/unit-profile-admission-class-roll-and-resource-features.test.ts"}}
-{"unitId":"bard_countercharm","evidence":{"tag":"selected-identity-replay","taskId":"U580-COUNTERCHARM","ownerPath":"packages/character-battle-runtime/src/bard-countercharm-sdk-handoff.test.ts"}}
-{"unitId":"bard_countercharm","evidence":{"tag":"deterministic-admission-projection","taskId":"U580-COUNTERCHARM","ownerPath":"packages/battle-runtime/src/failed-save-reaction-reroll.test.ts"}}
 {"unitId":"dream","evidence":{"tag":"deterministic-admission-projection","taskId":"L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION","ownerPath":"packages/character-sheet-runtime/src/dream.test.ts"}}
 {"unitId":"dream","evidence":{"tag":"selected-identity-replay","taskId":"L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION","ownerPath":"packages/character-sheet-runtime/src/dream.test.ts"}}
 {"unitId":"seeming","evidence":{"tag":"deterministic-admission-projection","taskId":"L19E-07-L5-DIVINATION-SOCIAL-EXPLORATION","ownerPath":"packages/character-sheet-runtime/src/seeming.test.ts"}}
@@ -689,3 +687,15 @@
 {"unitId":"monk_self_restoration","evidence":{"tag":"deterministic-admission-projection","taskId":"SRD-029","ownerPath":"packages/character-battle-runtime/src/monk-grants-sdk-handoff.test.ts"}}
 {"unitId":"vampiric_touch","evidence":{"tag":"deterministic-admission-projection","taskId":"SUR-009","ownerPath":"packages/battle-runtime/src/battle-runtime-readied-attack-transaction.test.ts"}}
 {"unitId":"vampiric_touch","evidence":{"tag":"selected-identity-replay","taskId":"SUR-009","ownerPath":"packages/battle-runtime/src/battle-runtime-readied-attack-transaction.test.ts"}}
+{"unitId":"ranger_superior_hunters_prey","evidence":{"tag":"deterministic-admission-projection","taskId":"BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE","ownerPath":"packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"}}
+{"unitId":"ranger_ability_score_improvement_l12","evidence":{"tag":"deterministic-admission-projection","taskId":"RANGER-12-ABILITY-SCORE-IMPROVEMENT","ownerPath":"packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"}}
+{"unitId":"ranger_relentless_hunter","evidence":{"tag":"deterministic-admission-projection","taskId":"RANGER-13-RELENTLESS-HUNTER","ownerPath":"packages/character-battle-runtime/src/ranger-hunter-sdk.test.ts"}}
+{"unitId":"potion_of_healing","evidence":{"tag":"deterministic-admission-projection","taskId":"GH599-OWNED-HEALING-POTION","ownerPath":"packages/character-battle-runtime/src/healing-potion-sdk-handoff.test.ts"}}
+{"unitId":"druid_natural_recovery","evidence":{"tag":"deterministic-admission-projection","taskId":"GH573-DRUID-NATURAL-RECOVERY","ownerPath":"packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"}}
+{"unitId":"druid_natural_recovery","evidence":{"tag":"selected-identity-replay","taskId":"GH573-DRUID-NATURAL-RECOVERY","ownerPath":"packages/character-battle-runtime/src/druid-natural-recovery-sdk-handoff.test.ts"}}
+{"unitId":"cleric_blessed_healer","evidence":{"tag":"deterministic-admission-projection","taskId":"GH572-CLERIC-BLESSED-HEALER","ownerPath":"packages/character-battle-runtime/src/blessed-healer-sdk-handoff.test.ts"}}
+{"unitId":"cleric_blessed_healer","evidence":{"tag":"selected-identity-replay","taskId":"GH572-CLERIC-BLESSED-HEALER","ownerPath":"packages/character-battle-runtime/src/blessed-healer-sdk-handoff.test.ts"}}
+{"unitId":"barbarian_mindless_rage","evidence":{"tag":"deterministic-admission-projection","taskId":"GH570-BARBARIAN-MINDLESS-RAGE","ownerPath":"packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts"}}
+{"unitId":"barbarian_mindless_rage","evidence":{"tag":"selected-identity-replay","taskId":"GH570-BARBARIAN-MINDLESS-RAGE","ownerPath":"packages/character-battle-runtime/src/mindless-rage-sdk-handoff.test.ts"}}
+{"unitId":"mastery_vex","evidence":{"tag":"selected-identity-replay","taskId":"weapon-mastery-vex","ownerPath":"packages/battle-runtime/src/weapon-mastery-vex-selected-identity.mbt.test.ts"}}
+{"unitId":"mastery_vex","evidence":{"tag":"deterministic-admission-projection","taskId":"GH529-WEAPON-MASTERY-VEX","ownerPath":"packages/battle-runtime/src/procedure-admission/weapon-mastery.test.ts"}}

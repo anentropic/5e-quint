@@ -27,7 +27,7 @@ import {
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
 import type { DamageType } from "@dnd/surface/surface/types";
-import { Match, Result } from "effect";
+import { Result } from "effect";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
@@ -65,7 +65,10 @@ import {
   fillsMatchingHoleIds,
 } from "./damage-apply.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHoleTarget } from "./staged-condition-repeat-save.ts";
-import { damageRelationshipDecisionFillCheck } from "./damage-relationship-decisions.ts";
+import {
+  resolveDamageRelationshipSequence,
+  pendingDamageRelationshipResult,
+} from "./damage-relationship-decisions.ts";
 import { deduplicateBattleHolesById } from "./hole-helpers.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult } from "./result-helpers.ts";
@@ -85,7 +88,7 @@ import {
   applyFailedSaveSpellActiveEffects,
   applyFailedSaveSpellConditionEffects,
   applySaveGatedConditionImmunityEffects,
-  applyResolvedSpellDamage,
+  resolvedSpellDamageApplication,
   selectFailedSaveConditionEffect,
   saveGatedAttackRollAdvantageInvocationIsVisibilityGrantingArea,
   saveGateDamageResultForOutcome,
@@ -156,17 +159,8 @@ import {
   type SpellTargeting,
   type BonusActionSpellBattleResolutionInput,
   type SaveDamageResult,
-  type SpellSelectedFailedSaveConditionEffect,
-  type BattleCompelledBehaviorOption,
 } from "../battle-state-execution.ts";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
-import type { Condition } from "@dnd/shared/game-facts";
-import {
-  COMPELLED_GROVEL_CONDITION,
-  PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
-  SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
-  STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
-} from "./domain-constants.ts";
 import { ATTACK_TARGET_HOLE_ID } from "./battle-runtime-protocol.ts";
 import { isTargetListSpellInvocation } from "./spells-invocation-guards.ts";
 import {
@@ -209,17 +203,16 @@ function maybeOpenSpellSaveFailedInterruptWindow(
   input: SaveGatedSpellResolutionInput,
   sourceProcedureRef: BattleProcedureExecutionRef,
   failedTargetIds: readonly CombatantId[],
-  appliedConditions: readonly Condition[],
 ): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
-  if (!isReadonlyArrayNonEmpty(failedTargetIds)) {
+  const triggeringTargetId = failedTargetIds[0];
+  if (triggeringTargetId === undefined) {
     return null;
   }
   return maybeOpenInterruptWindow(
     input.state,
     {
       trigger: "saveFailed",
-      failedTargetIds,
-      appliedConditions,
+      targetId: triggeringTargetId,
       sourceProcedureRef,
       continuation: spellReplayContinuation(input),
     },
@@ -699,7 +692,6 @@ export function resolvePersistentAreaSaveConditionSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    [PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION],
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -778,7 +770,6 @@ function resolveFilledStagedSaveConditionSpellAct(
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -975,7 +966,6 @@ export function resolveSaveGatedConditionWithRepeatSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -1104,8 +1094,6 @@ export function resolveAbilityD20TestRollModeSaveGateSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    // The failed save sets a roll mode and a damage penalty, not a condition.
-    [],
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -1595,9 +1583,6 @@ export function resolveSaveGateDamageSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    saveGatedDamageFailedSaveConditionEffects(input.invocation).map(
-      (effect) => effect.condition,
-    ),
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -1668,7 +1653,7 @@ export function resolveSaveGateDamageSpellAct(input: {
     }
     /* v8 ignore stop -- @preserve */
     return needsHolesResult(input.input.state, input.input.subject, [
-      spellDamageHole(input.actorId, damageInvocation),
+      spellDamageHole(damageInvocation),
     ]);
   }
   const damageRoll = input.fillSet.damageRoll;
@@ -2045,43 +2030,6 @@ export function resolveSaveGateDamageSpellAct(input: {
       ),
     ]),
   );
-  const relationshipCheck = damageRelationshipDecisionFillCheck({
-    state: stateAfterCastConcentrationBreak,
-    damageEventHoleId: damageRoll.holeId,
-    damageSourceId: input.actorId,
-    targets: resolvedTargetDamages.flatMap(({ target, damageAmount }) => {
-      return damageAmount > 0
-        ? [
-            {
-              targetId: target.combatantId,
-              damageAmount: toDamageAmount(damageAmount),
-              damageDisposition: damageDispositionByTargetId.get(
-                target.combatantId,
-              ),
-            },
-          ]
-        : [];
-    }),
-    spatialFacts: input.fillSet.targetSpatialFacts,
-    decisionsByRelationshipHole: input.fillSet.damageRelationshipDecisions,
-  });
-  if (relationshipCheck.tag === "needsHoles") {
-    return needsHolesResult(
-      input.input.state,
-      input.input.subject,
-      relationshipCheck.holes,
-    );
-  }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (relationshipCheck.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered save-gate holes or current spell constraints. */
-    return invalidResult(
-      input.input.state,
-      "invalidFill",
-      relationshipCheck.message,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
   const requireResolvedDamageTarget = (
     state: BattleState,
     targetId: BattleCreatureState["combatantId"],
@@ -2096,66 +2044,79 @@ export function resolveSaveGateDamageSpellAct(input: {
     /* v8 ignore stop -- @preserve */
     return target;
   };
-  const damaged = resolvedTargetDamages.reduce((state, resolvedDamage) => {
-    const targetId = resolvedDamage.target.combatantId;
-    const currentTarget = requireResolvedDamageTarget(state, targetId);
-    const concentrationLifecycleHoles =
-      damageLifecycleConcentrationSavingThrowHoles({
+  const related = resolveDamageRelationshipSequence({
+    state: stateAfterCastConcentrationBreak,
+    items: resolvedTargetDamages,
+    application: (state, resolvedDamage) => {
+      const targetId = resolvedDamage.target.combatantId;
+      const currentTarget = requireResolvedDamageTarget(state, targetId);
+      const concentrationLifecycleHoles =
+        damageLifecycleConcentrationSavingThrowHoles({
+          state,
+          target: currentTarget,
+          damageAmount: resolvedDamage.damageAmount,
+        });
+      const concentrationLifecycleFills = fillsMatchingHoleIds(
+        input.fillSet.concentrationSavingThrows,
+        concentrationLifecycleHoles,
+      );
+      const saveGatedConditionWithRepeatLifecycleHoles =
+        damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles({
+          state,
+          target: currentTarget,
+          damageAmount: resolvedDamage.damageAmount,
+          damageOccurrenceKey:
+            saveGatedConditionDamageOccurrenceKeyForHoleTarget({
+              holeId: damageRoll.holeId,
+              targetId,
+            }),
+        });
+      const saveGatedConditionWithRepeatLifecycleFills = fillsMatchingHoleIds(
+        input.fillSet.saveGatedConditionWithRepeatDamageRepeatSaves,
+        saveGatedConditionWithRepeatLifecycleHoles,
+      );
+
+      return resolvedSpellDamageApplication(
         state,
-        target: currentTarget,
-        damageAmount: resolvedDamage.damageAmount,
-      });
-    const concentrationLifecycleFills = fillsMatchingHoleIds(
-      input.fillSet.concentrationSavingThrows,
-      concentrationLifecycleHoles,
-    );
-    const saveGatedConditionWithRepeatLifecycleHoles =
-      damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles({
-        state,
-        target: currentTarget,
-        damageAmount: resolvedDamage.damageAmount,
-        damageOccurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget(
-          {
-            holeId: damageRoll.holeId,
-            targetId,
-          },
-        ),
-      });
-    const saveGatedConditionWithRepeatLifecycleFills = fillsMatchingHoleIds(
-      input.fillSet.saveGatedConditionWithRepeatDamageRepeatSaves,
-      saveGatedConditionWithRepeatLifecycleHoles,
-    );
-    return applyResolvedSpellDamage(
-      state,
-      {
-        targetId,
-        damageAmount: resolvedDamage.damageAmount,
-        spellDamageReductionConsumption:
-          resolvedDamage.spellDamageReductionConsumption,
-      },
-      false,
-      {
-        concentrationSavingThrow: concentrationSaveByTargetId.get(targetId),
-        linkedDefenseResistanceDamageShareConcentrationSavingThrows:
-          concentrationLifecycleFills,
-        saveGatedConditionDamageRepeatSave: {
-          kind: "repeatSave",
-          fills: saveGatedConditionWithRepeatLifecycleFills,
-          occurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget({
-            holeId: damageRoll.holeId,
-            targetId,
-          }),
+        {
+          targetId,
+          damageAmount: resolvedDamage.damageAmount,
+          spellDamageReductionConsumption:
+            resolvedDamage.spellDamageReductionConsumption,
         },
-        damageDisposition: damageDispositionByTargetId.get(targetId),
-        damageSourceId: input.actorId,
-        spatialFacts: input.fillSet.targetSpatialFacts,
-        ...optionalProperty(
-          "relationshipDecisions",
-          relationshipCheck.decisions,
-        ),
-      },
-    );
-  }, stateAfterCastConcentrationBreak);
+        false,
+        {
+          concentrationSavingThrow: concentrationSaveByTargetId.get(targetId),
+          linkedDefenseResistanceDamageShareConcentrationSavingThrows:
+            concentrationLifecycleFills,
+          saveGatedConditionDamageRepeatSave: {
+            kind: "repeatSave",
+            fills: saveGatedConditionWithRepeatLifecycleFills,
+            occurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget({
+              holeId: damageRoll.holeId,
+              targetId,
+            }),
+          },
+          damageDisposition: damageDispositionByTargetId.get(targetId),
+          damageSourceId: input.actorId,
+          spatialFacts: input.fillSet.targetSpatialFacts,
+        },
+      );
+    },
+    damageEventHoleId: damageRoll.holeId,
+    fills: input.fillSet.damageRelationshipDecisions.receivedFills(),
+    scope: {
+      kind: "targets",
+      targetIds: resolvedTargetDamages.map(({ target }) => target.combatantId),
+    },
+  });
+  if (related.tag !== "ok")
+    return pendingDamageRelationshipResult(related, {
+      errorState: input.input.state,
+      awaitState: input.input.state,
+      subject: input.input.subject,
+    });
+  const damaged = related.state;
   const effected = applyFailedSaveSpellActiveEffects(
     damaged,
     input.actorId,
@@ -2259,46 +2220,20 @@ function applySaveGatedDamageFailedSaveConditionEffects(
   abilityChoice: Extract<SpellFillSet, { readonly tag: "ok" }>["abilityChoice"],
   heightenedSpellTargetId: CombatantId | undefined,
 ): BattleState {
-  return saveGatedDamageFailedSaveConditionEffects(invocation).reduce(
-    (nextState, effect) =>
-      applyFailedSaveSpellConditionEffects(
-        nextState,
-        actorId,
-        failedTargets,
-        invocation,
-        effect,
-        abilityChoice,
-        heightenedSpellTargetId,
-      ),
-    state,
-  );
-}
-
-/** The conditions the chosen compelled behaviour applies to a creature that fails the save. */
-function compelledBehaviorOptionAppliedConditions(
-  option: BattleCompelledBehaviorOption,
-): readonly Condition[] {
-  return Match.value(option).pipe(
-    Match.when("grovel", () => [COMPELLED_GROVEL_CONDITION]),
-    Match.when("approach", () => []),
-    Match.when("drop", () => []),
-    Match.when("flee", () => []),
-    Match.when("halt", () => []),
-    Match.exhaustive,
-  );
-}
-
-/** The condition effects a failed save against save-gated damage applies: only those with no condition choice left open. */
-function saveGatedDamageFailedSaveConditionEffects(
-  invocation: Extract<
-    BattleExecutableSpellInvocation,
-    { readonly procedure: "saveGatedDamage" }
-  >,
-): readonly SpellSelectedFailedSaveConditionEffect[] {
-  return invocation.failedSaveConditionEffects.flatMap((effect) => {
+  return invocation.failedSaveConditionEffects.reduce((nextState, effect) => {
     const selected = selectFailedSaveConditionEffect(effect, null);
-    return selected.tag === "selected" ? [selected.effect] : [];
-  });
+    return selected.tag !== "selected"
+      ? nextState
+      : applyFailedSaveSpellConditionEffects(
+          nextState,
+          actorId,
+          failedTargets,
+          invocation,
+          selected.effect,
+          abilityChoice,
+          heightenedSpellTargetId,
+        );
+  }, state);
 }
 
 function withObjectIgnitions(
@@ -2795,7 +2730,6 @@ export function resolveSaveGateConditionSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    [selectedEffect.effect.condition],
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -2966,8 +2900,6 @@ export function resolveSaveGateConditionImmunitySpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    // The failed save grants condition immunities; it applies no condition.
-    [],
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -3163,9 +3095,6 @@ export function resolveCompelledNextTurnBehaviorSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    compelledBehaviorOptionAppliedConditions(
-      input.fillSet.compelledBehaviorOptionChoice,
-    ),
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
@@ -3308,8 +3237,6 @@ export function resolveSaveGateAttackRollAdvantageSpellAct(input: {
     input.input,
     input.invocation.sourceProcedureRef,
     failedTargets,
-    // The failed save grants Advantage on attack rolls, not a condition.
-    [],
   );
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;

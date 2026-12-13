@@ -90,12 +90,10 @@ module battleRuntimeFeatureBridge {
     rageDamageBonus(barbarianLevel)
 
   pure def battleRuntimeChampionCriticalThreshold(improvedCriticalRange: bool): int =
-    attackCriticalThreshold(
-      if (improvedCriticalRange)
-        ChampionImprovedCriticalThresholdProfile({ attackForm: ChampionWeaponAttack })
-      else
-        StandardAttackCriticalThresholdProfile
-    )
+    attackCriticalThreshold({
+      attackForm: ChampionWeaponAttack,
+      tier: if (improvedCriticalRange) ImprovedCriticalTier else StandardCriticalTier,
+    })
 
   pure def battleRuntimeTacticalMasterEligible(
     fighterLevel: int,
@@ -348,29 +346,9 @@ module battleRuntimeFeatureBridge {
     )
 
   pure def battleRuntimeMartialArtsAttackProjection(
-    unarmored: bool,
-    wieldingShield: bool,
-    attackForm: MartialArtsAttackForm,
-    monkLevel: int,
-    strengthModifier: int,
-    dexterityModifier: int,
-    normalDamageDice: int,
-    normalDamageDieSize: int,
-    proficiencyBonus: int
+    facts: MartialArtsAttackProjectionFacts
   ): MartialArtsAttackProjectionResult =
-    resolveMartialArtsAttackProjection({
-      eligibility: {
-        unarmored: unarmored,
-        wieldingShield: wieldingShield,
-        attackForm: attackForm,
-      },
-      monkLevel: monkLevel,
-      strengthModifier: strengthModifier,
-      dexterityModifier: dexterityModifier,
-      normalDamageDice: normalDamageDice,
-      normalDamageDieSize: normalDamageDieSize,
-      proficiencyBonus: proficiencyBonus,
-    })
+    resolveMartialArtsAttackProjection(facts)
 
   pure def battleRuntimeMartialArtsBonusUnarmedStrikeAdmitted(
     bonusActionAvailable: bool,

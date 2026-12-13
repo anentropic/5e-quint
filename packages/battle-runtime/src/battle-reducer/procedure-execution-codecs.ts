@@ -1,26 +1,14 @@
 import { AttackRollDefenseSelectionSchema } from "@dnd/shared/game-facts";
 import { Schema } from "effect";
 import { ATTACK_ROLL_MODES } from "@dnd/shared-algebras/runtime-hole-algebra";
-import {
-  ATTACK_OUTCOME_EVENTS,
-  ATTACK_RANGES,
-  type AttackOutcomeTrigger,
-  ATTACK_TARGET_KINDS,
-  ATTACK_TURNS,
-  ATTACK_WEAPON_CATEGORIES,
-  ATTACK_WEAPON_MASTERIES,
-  ATTACK_WEAPON_PROPERTIES,
-  ATTACK_GRANTS,
-  ATTACK_WEAPON_USAGES,
-} from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 import {
-  ABILITIES,
   CLASS_NAMES,
   CONDITIONS,
   CREATURE_TYPES,
 } from "@dnd/shared/game-facts";
 import { ClassLevel } from "@dnd/shared/types";
+import { AttackOutcomeTriggerExecutionSchema } from "./attack-outcome-codecs.ts";
 import { ElapsedTimeTicksSchema } from "@dnd/shared/elapsed-time";
 import {
   AbilitySchema,
@@ -30,6 +18,7 @@ import {
   WeaponUsageSchema,
 } from "@dnd/surface/surface/schema";
 import {
+  BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS,
   BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
   DRACONIC_ANCESTRY_DAMAGE_TYPES,
   DRACONIC_ANCESTRY_DAMAGE_TYPE_HOLE_ID,
@@ -75,44 +64,6 @@ export const LiteralUnitSupportProcedureExecutionSchema = Schema.Literals([
   "druidWildCompanionSpellCast",
   "zeroHitPointReplacement",
 ]);
-
-const commonAttackOutcomeFacetFields = {
-  attackRange: Schema.optionalKey(Schema.Literals(ATTACK_RANGES)),
-  target: Schema.optionalKey(Schema.Literals(ATTACK_TARGET_KINDS)),
-  attackAbility: Schema.optionalKey(Schema.Literals(ABILITIES)),
-  turn: Schema.optionalKey(Schema.Literals(ATTACK_TURNS)),
-  grantedBy: Schema.optionalKey(Schema.Literals(ATTACK_GRANTS)),
-};
-
-const AttackOutcomeFacetsExecutionSchema = Schema.Union([
-  Schema.Struct({
-    ...commonAttackOutcomeFacetFields,
-    attackSource: Schema.optionalKey(Schema.Literal("weapon")),
-    weaponMastery: Schema.optionalKey(Schema.Literals(ATTACK_WEAPON_MASTERIES)),
-    weaponCategory: Schema.optionalKey(
-      Schema.Literals(ATTACK_WEAPON_CATEGORIES),
-    ),
-    weaponUsage: Schema.optionalKey(Schema.Literals(ATTACK_WEAPON_USAGES)),
-    weaponProperties: Schema.optionalKey(
-      Schema.NonEmptyArray(Schema.Literals(ATTACK_WEAPON_PROPERTIES)),
-    ),
-  }),
-  Schema.Struct({
-    ...commonAttackOutcomeFacetFields,
-    attackSource: Schema.Literal("unarmedStrike"),
-    weaponMastery: Schema.optionalKey(Schema.Literal("none")),
-    weaponCategory: Schema.optionalKey(Schema.Never),
-    weaponUsage: Schema.optionalKey(Schema.Never),
-    weaponProperties: Schema.optionalKey(Schema.Never),
-  }),
-]);
-
-export const AttackOutcomeTriggerExecutionSchema = Schema.Struct({
-  on: Schema.Literals(ATTACK_OUTCOME_EVENTS),
-  filter: Schema.Struct({
-    anyOf: Schema.NonEmptyArray(AttackOutcomeFacetsExecutionSchema),
-  }),
-}) satisfies Schema.Schema<AttackOutcomeTrigger>;
 
 export const FollowUpAttackExecutionSchema = Schema.Struct({
   weapon: Schema.Literal("sameWeapon"),
@@ -183,7 +134,7 @@ export const AttackRollMissToHitReplacementProcedureExecutionSchema =
 export const AttackActionAttackCountScalingProcedureExecutionSchema =
   Schema.Struct({
     kind: Schema.Literal("attackActionAttackCountScaling"),
-    additionalAttacks: Schema.Literals([1, 2, 3]),
+    additionalAttacks: Schema.Literals(BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS),
   });
 
 export const AttackActionAreaSaveDamageReplacementProcedureExecutionSchema =
@@ -280,6 +231,11 @@ export const SpellSlotHealingModifierProcedureExecutionSchema = Schema.Struct({
       flat: Schema.Literal(2),
     }),
   }),
+});
+
+const SpellSlotHealingCasterRecoveryProcedureExecutionSchema = Schema.Struct({
+  kind: Schema.Literal("spellSlotHealingCasterRecovery"),
+  flatHealing: Schema.Literal(2),
 });
 
 export const EnemyZeroHitPointTemporaryHitPointsProcedureExecutionSchema =
@@ -663,24 +619,6 @@ export const RemarkableAthleteProcedureExecutionSchema = Schema.Struct({
   }),
 });
 
-export const FailedSavingThrowRerollReactionProcedureExecutionSchema =
-  Schema.Struct({
-    kind: Schema.Literal("failedSavingThrowRerollReaction"),
-    reaction: Schema.Struct({
-      trigger: Schema.Struct({
-        kind: Schema.Literal("selfOrCreatureWithinRangeFailsSavingThrow"),
-        rangeFeet: MovementFeet,
-        againstEffectApplyingAnyOf: Schema.NonEmptyArray(
-          Schema.Literals(CONDITIONS),
-        ),
-      }),
-      reroll: Schema.Struct({
-        use: Schema.Literal("newRoll"),
-        rollMode: Schema.Literal("advantage"),
-      }),
-    }),
-  });
-
 export const HuntersPreyProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("huntersPrey"),
   huntersPrey: Schema.Union([
@@ -912,10 +850,10 @@ export const AttackDamageRiderProcedureExecutionSchema = Schema.Union([
     kind: Schema.Literal("attackDamageRider"),
     optional: Schema.Literal(true),
     usageLimit: Schema.Literal("oncePerTurn"),
-    trigger: Schema.Literal("finesseOrRangedAttackWithAdvantageOrAlly"),
-    eligibility: Schema.Literals([
+    trigger: AttackOutcomeTriggerExecutionSchema,
+    eligibility: Schema.Literal(
       "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
-    ]),
+    ),
     classLevel: ClassLevel,
     dice: Schema.Struct({
       kind: Schema.Literal("classLevelTable"),
@@ -929,7 +867,9 @@ export const AttackDamageRiderProcedureExecutionSchema = Schema.Union([
     kind: Schema.Literal("attackDamageRider"),
     optional: Schema.Literal(false),
     usageLimit: Schema.Literal("oncePerTurn"),
-    trigger: Schema.Literal("rageActiveRecklessStrengthBasedAttackFirstHit"),
+    trigger: AttackOutcomeTriggerExecutionSchema,
+    prerequisite: Schema.Literal("rageActiveAndRecklessAttackUsedThisTurn"),
+    hitLimit: Schema.Literal("firstTargetHitThisTurn"),
     classLevel: ClassLevel,
     dice: Schema.Struct({
       kind: Schema.Literal("rageDamageBonus"),
@@ -1477,6 +1417,10 @@ export const PaladinSacredWeaponProcedureExecutionSchema = Schema.Struct({
 export const UnitSupportProcedureExecutionSchema = Schema.Union([
   LiteralUnitSupportProcedureExecutionSchema,
   Schema.Struct({
+    kind: Schema.Literal("spellConcentrationDamageProtection"),
+    spellProcedureRefs: Schema.NonEmptyArray(BattleProcedureExecutionRef),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("markedDamageSecondaryTarget"),
     markSpellProcedureRefs: Schema.NonEmptyArray(BattleProcedureExecutionRef),
     secondaryRangeFeet: Schema.Literal(30),
@@ -1487,6 +1431,14 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
       kind: Schema.Literal("rollAdvantage"),
       roll: Schema.Literal("initiative"),
     }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("ongoingFeatureConditionImmunity"),
+    ongoingFeatureRef: BattleProcedureExecutionRef,
+    conditions: Schema.Tuple([
+      Schema.Literal("charmed"),
+      Schema.Literal("frightened"),
+    ]),
   }),
   Schema.Struct({
     kind: Schema.Literal("ongoingFeatureActivationMovementRider"),
@@ -1507,6 +1459,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   AttackActionAreaSaveDamageReplacementProcedureExecutionSchema,
   BonusActionDashTemporaryHitPointsProcedureExecutionSchema,
   SpellSlotHealingModifierProcedureExecutionSchema,
+  SpellSlotHealingCasterRecoveryProcedureExecutionSchema,
   EnemyZeroHitPointTemporaryHitPointsProcedureExecutionSchema,
   CreatureSpaceMovementPermissionProcedureExecutionSchema,
   HideActionObscurementPermissionProcedureExecutionSchema,
@@ -1530,7 +1483,6 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   DruidWildShapeKnownFormProcedureExecutionSchema,
   BonusActionDelegatedStandardActionsProcedureExecutionSchema,
   RemarkableAthleteProcedureExecutionSchema,
-  FailedSavingThrowRerollReactionProcedureExecutionSchema,
   HuntersPreyProcedureExecutionSchema,
   Schema.Struct({
     kind: Schema.Literal("attackRollDefense"),
@@ -1585,13 +1537,13 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   D20TestFeatureDieProcedureExecutionSchema,
   FailedSavingThrowRerollProcedureExecutionSchema,
   SpellSlotHealingModifierProcedureExecutionSchema,
+  SpellSlotHealingCasterRecoveryProcedureExecutionSchema,
   MagicActionHealingPoolProcedureExecutionSchema,
   MagicActionAreaSaveDamageHealingProcedureExecutionSchema,
   MagicActionSaveGatedConditionProcedureExecutionSchema,
   EnemyZeroHitPointTemporaryHitPointsProcedureExecutionSchema,
   UnitFeatureBonusActionDelegatedStandardActionsProcedureExecutionSchema,
   RemarkableAthleteProcedureExecutionSchema,
-  FailedSavingThrowRerollReactionProcedureExecutionSchema,
   OpenHandTechniqueProcedureExecutionSchema,
   StunningStrikeProcedureExecutionSchema,
   PaladinSacredWeaponProcedureExecutionSchema,

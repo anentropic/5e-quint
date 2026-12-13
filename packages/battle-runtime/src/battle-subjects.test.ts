@@ -168,6 +168,9 @@ describe("BattleSubject identity", () => {
       dropProne: {},
       interactWithObject: {},
       pickUpHeldWeapon: { objectId: battleObjectId("subject-pickup-weapon") },
+      pickUpWeaponToCarry: {
+        objectId: battleObjectId("subject-pickup-weapon"),
+      },
       changeWeaponAfterAttack: {
         weaponChange: {
           kind: "stow",
@@ -180,6 +183,11 @@ describe("BattleSubject identity", () => {
         ),
         activationId: Schema.decodeUnknownSync(ItemChargeActivationIdSchema)(
           "restore_spark",
+        ),
+      },
+      consumeHeldHealingPotion: {
+        instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
+          "runtime-command-held-healing-potion",
         ),
       },
       changeWeaponGrip: { grip: "two_handed" },
@@ -197,10 +205,6 @@ describe("BattleSubject identity", () => {
       },
       castTriggeredReactionSpell: {
         reactorId: targetId,
-        procedureRef: targetProcedureRef,
-      },
-      castAttackHitBonusActionSpell: {
-        casterId: targetId,
         procedureRef: targetProcedureRef,
       },
       releaseGrapple: { targetId },
@@ -781,6 +785,12 @@ describe("BattleSubject identity", () => {
     } satisfies BattleSubject;
 
     expect(sameBattleSubject(mainWeaponPickup, offHandPickup)).toBe(false);
+    expect(
+      sameBattleSubject(mainWeaponPickup, {
+        ...mainWeaponPickup,
+        command: "pickUpWeaponToCarry",
+      }),
+    ).toBe(false);
   });
 
   test("admitted character procedures include their execution ref in subject identity", () => {

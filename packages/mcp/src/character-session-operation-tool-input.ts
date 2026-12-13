@@ -36,21 +36,24 @@ const RestRecoveryArgsFields = {
       }),
     ),
   ),
-  arcaneRecovery: Schema.optionalKey(
-    Schema.Struct({
-      refundSpellSlots: Schema.NonEmptyArray(
-        Schema.Struct({
-          spellLevel: Schema.Number.pipe(
-            Schema.check(
-              Schema.isInt(),
-              Schema.isGreaterThanOrEqualTo(1),
-              Schema.isLessThanOrEqualTo(9),
+  spellSlotRecoveries: Schema.optionalKey(
+    Schema.NonEmptyArray(
+      Schema.Struct({
+        featureUnitId: UnitId,
+        refundSpellSlots: Schema.NonEmptyArray(
+          Schema.Struct({
+            spellLevel: Schema.Number.pipe(
+              Schema.check(
+                Schema.isInt(),
+                Schema.isGreaterThanOrEqualTo(1),
+                Schema.isLessThanOrEqualTo(9),
+              ),
             ),
-          ),
-          count: PositiveIntegerSchema,
-        }),
-      ),
-    }),
+            count: PositiveIntegerSchema,
+          }),
+        ),
+      }),
+    ),
   ),
   sorcerousRestoration: Schema.optionalKey(
     Schema.Struct({
@@ -280,9 +283,18 @@ const LongRestResumptionCompletionArgsFields = {
   cumulativeRestedTicks: NonNegativeIntegerSchema,
   ...LongRestCompletionChoiceFields,
 } as const;
+const LongRestStartArgsFields = {
+  timing: LongRestTimingArgsSchema,
+  method: Schema.optionalKey(
+    Schema.Literal("trancelikeMeditation").annotate({
+      description:
+        "The character spends the rested time in Trance granted by an earned species trait.",
+    }),
+  ),
+} as const;
 const CompleteLongRestOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("completeLongRest"),
-  timing: LongRestTimingArgsSchema,
+  ...LongRestStartArgsFields,
   ...LongRestCompletionArgsFields,
 });
 const LongRestInterruptionSegmentArgsSchema = Schema.Struct({
@@ -292,7 +304,7 @@ const LongRestInterruptionSegmentArgsSchema = Schema.Struct({
 });
 const InterruptLongRestOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("interruptLongRest"),
-  timing: LongRestTimingArgsSchema,
+  ...LongRestStartArgsFields,
   interruptionSegments: Schema.NonEmptyArray(
     LongRestInterruptionSegmentArgsSchema,
   ),
@@ -361,7 +373,7 @@ export const ApplyCharacterSessionOperationArgsSchema = Schema.Struct({
   }),
   operation: CharacterSessionOperationArgsSchema.annotate({
     description:
-      "Choose exactly one kind and provide that variant's fields. Use setEquipmentLoadout for equipment, advanceClassLevel for advancement, findFamiliarRitual for Wizard spellbook casting, the form or companion kinds for other retained selections, healing or rest kinds for recovery, passCalendarTime for elapsed-time recovery, and resource kinds to spend or convert uses. For an interrupted Long Rest, submit every interruption segment and the final completion together with strictly increasing cumulativeRestedTicks; no intermediate rest is retained. All referenced characters must belong to this Play Session and be available outside Battle.",
+      "For an interrupted Long Rest, submit every interruption segment and the final completion together with strictly increasing cumulativeRestedTicks; no intermediate rest is retained. All referenced characters must belong to this Play Session and be available outside Battle.",
   }),
 });
 

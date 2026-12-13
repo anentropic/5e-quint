@@ -31,11 +31,10 @@ export const MARTIAL_ARTS_ATTACK_PROJECTION_SUPPORT_PROFILE =
   "martialArtsAttackProjection";
 export const ATTACK_ACTION_ATTACK_COUNT_SCALING_SUPPORT_PROFILE =
   "attackActionAttackCountScaling";
-export const BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS = [
-  1, 2, 3,
-] as const satisfies ReadonlyArray<number>;
-export type BattleAttackActionAdditionalAttacks =
-  (typeof BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS)[number];
+export {
+  BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS,
+  type BattleAttackActionAdditionalAttacks,
+} from "@dnd/shared-algebras/action-economy-algebra";
 export const BONUS_ACTION_DASH_TEMPORARY_HIT_POINTS_SUPPORT_PROFILE =
   "bonusActionDashTemporaryHitPoints";
 export const BONUS_ACTION_DELEGATED_STANDARD_ACTIONS_SUPPORT_PROFILE =
@@ -174,6 +173,7 @@ export const WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE = "weaponMasteryTopple";
 export const WEAPON_MASTERY_CLEAVE_SUPPORT_PROFILE = "weaponMasteryCleave";
 export const WEAPON_MASTERY_PUSH_SUPPORT_PROFILE = "weaponMasteryPush";
 export const WEAPON_MASTERY_SLOW_SUPPORT_PROFILE = "weaponMasterySlow";
+export const WEAPON_MASTERY_VEX_SUPPORT_PROFILE = "weaponMasteryVex";
 export const WEAPON_MASTERY_GRAZE_SUPPORT_PROFILE = "weaponMasteryGraze";
 /** The Weapon Masteries whose admitted profile is their trigger alone. */
 export const TRIGGER_ONLY_WEAPON_MASTERY_SUPPORT_PROFILES = [
@@ -182,6 +182,7 @@ export const TRIGGER_ONLY_WEAPON_MASTERY_SUPPORT_PROFILES = [
   WEAPON_MASTERY_SLOW_SUPPORT_PROFILE,
   WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE,
   WEAPON_MASTERY_GRAZE_SUPPORT_PROFILE,
+  WEAPON_MASTERY_VEX_SUPPORT_PROFILE,
 ] as const;
 export type TriggerOnlyWeaponMasterySupportProfile =
   (typeof TRIGGER_ONLY_WEAPON_MASTERY_SUPPORT_PROFILES)[number];
@@ -198,6 +199,7 @@ export const WEAPON_MASTERY_EXECUTION_PROPERTY_BY_SUPPORT_PROFILE = {
   [WEAPON_MASTERY_TOPPLE_SUPPORT_PROFILE]: "topple",
   [WEAPON_MASTERY_CLEAVE_SUPPORT_PROFILE]: "cleave",
   [WEAPON_MASTERY_GRAZE_SUPPORT_PROFILE]: "graze",
+  [WEAPON_MASTERY_VEX_SUPPORT_PROFILE]: "vex",
 } as const satisfies Readonly<
   Record<WeaponMasteryPropertySupportProfile, WeaponMasteryName>
 >;

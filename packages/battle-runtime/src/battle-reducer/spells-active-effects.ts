@@ -36,8 +36,8 @@ import {
   givesCondition,
 } from "../active-effect/condition-ledger.ts";
 import type { SpellCombiningKey } from "../procedure-execution/spell-combining-key.ts";
+import { conditionApplicationPreventedByOngoingFeatureImmunity } from "./ongoing-feature-condition-immunity.ts";
 import { Match } from "effect";
-import type { Condition } from "@dnd/shared/game-facts";
 import { persistentAreaSaveDamageRepositionKind } from "./persistent-area-save-damage-lifecycle.ts";
 import {
   applyCondition,
@@ -137,17 +137,11 @@ import {
   ongoingSpellEffectRefKey,
 } from "./magic-suppression-ongoing-effect.ts";
 import {
-  COMPELLED_GROVEL_CONDITION,
   CREATURE_REVEAL_EMISSION_FACTS,
   CREATURE_REVEAL_EMISSION_RADIUS_FEET,
-  PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION,
-  PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
-  PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
   SAVE_GATED_CONDITION_WITH_REPEAT_AUTHORED_FACTS,
-  SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
   SPELL_CREATED_HELD_OBJECT_MELEE_REACH_FEET,
   STAGED_SAVE_CONDITION_AUTHORED_FACTS,
-  STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
 } from "./domain-constants.ts";
 import {
   battleCreatureWithSpellCreatedHeldObjectHand,
@@ -1786,6 +1780,11 @@ export function applyFailedSaveSpellConditionEffects(
     }
     /* v8 ignore stop -- @preserve */
     if (
+      conditionApplicationPreventedByOngoingFeatureImmunity(
+        nextState,
+        target,
+        appliedEffect.condition,
+      ) ||
       conditionApplicationPreventedByCreatureTypeProtection(
         state,
         actorId,
@@ -1968,7 +1967,10 @@ export function applyStagedSaveConditionPendingRepeatEffects(
         kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        conditions: STAGED_SAVE_CONDITION_FAILED_SAVE_CONDITIONS,
+        conditions: [
+          STAGED_SAVE_CONDITION_AUTHORED_FACTS.phase.failureEffects.condition
+            .condition,
+        ],
         end: {
           kind: "shake" as const,
           shakerReach: "within5Feet" as const,
@@ -2033,7 +2035,12 @@ export function applySaveGatedConditionWithRepeatEffects(
         kind: "condition" as const,
         sourceProcedureRef: invocation.sourceProcedureRef,
         sourceCombatantId: actorId,
-        conditions: SAVE_GATED_CONDITION_WITH_REPEAT_FAILED_SAVE_CONDITIONS,
+        conditions: [
+          SAVE_GATED_CONDITION_WITH_REPEAT_AUTHORED_FACTS.phase.failureEffects
+            .prone.condition,
+          SAVE_GATED_CONDITION_WITH_REPEAT_AUTHORED_FACTS.phase.failureEffects
+            .incapacitated.condition,
+        ],
         end: {
           kind: "endTurnSave" as const,
           save: { ability: invocation.ability, dc: invocation.dc },
@@ -2118,10 +2125,9 @@ export function applyPersistentAreaSaveConditionCastEffects(input: {
   });
   return {
     ...stateWithActiveEffect,
-    combatants: applyConditionToCombatants(
+    combatants: applyProneToCombatants(
       new Map(stateWithActiveEffect.combatants),
       input.failedTargetIds,
-      PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
     ),
   };
 }
@@ -2985,10 +2991,7 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
     (candidate) =>
       candidate.kind === "condition" &&
       activeEffectSourceMatches(candidate, effect) &&
-      givesCondition(
-        candidate,
-        PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
-      ),
+      givesCondition(candidate, "restrained"),
   );
   const allocation = allocateBattleEffectOccurrenceForCreature({
     owner: target,
@@ -2996,7 +2999,7 @@ export function applyPersistentAreaSaveConditionEscapeRestrainedCondition(
       kind: "condition",
       sourceProcedureRef: effect.sourceProcedureRef,
       sourceCombatantId: effect.sourceCombatantId,
-      conditions: [PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION],
+      conditions: ["restrained"],
       end: {
         kind: "escape",
         escape: {
@@ -3039,39 +3042,27 @@ export function removePersistentAreaSaveConditionEscapeRestrainedCondition(input
     (candidate): candidate is BattleActiveEffect & ConditionActiveEffect =>
       candidate.kind === "condition" &&
       activeEffectSourceMatches(candidate, input) &&
-      givesCondition(
-        candidate,
-        PERSISTENT_AREA_SAVE_CONDITION_ESCAPE_FAILED_SAVE_CONDITION,
-      ),
+      givesCondition(candidate, "restrained"),
   );
   return effect === undefined
     ? input.state
     : removeConditionEffect(input.state, input.targetId, effect);
 }
 
-export function applyPersistentAreaSaveConditionToTarget(
+export function applyPersistentAreaSaveConditionProneToTarget(
   state: BattleState,
   targetId: CombatantId,
 ): BattleState {
-  return applyConditionToTarget(
-    state,
-    targetId,
-    PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION,
-  );
+  return applyProneToTarget(state, targetId);
 }
 
-function applyConditionToTarget(
+export function applyProneToTarget(
   state: BattleState,
   targetId: CombatantId,
-  condition: Condition,
 ): BattleState {
   return {
     ...state,
-    combatants: applyConditionToCombatants(
-      new Map(state.combatants),
-      [targetId],
-      condition,
-    ),
+    combatants: applyProneToCombatants(new Map(state.combatants), [targetId]),
   };
 }
 
@@ -3080,11 +3071,7 @@ export function applyPersistentAreaSaveCompositeFailedSaveEffect(
   targetId: CombatantId,
 ): BattleState {
   return breakBattleConcentration(
-    applyConditionToTarget(
-      state,
-      targetId,
-      PERSISTENT_AREA_SAVE_COMPOSITE_FAILED_SAVE_CONDITION,
-    ),
+    applyProneToTarget(state, targetId),
     targetId,
   );
 }
@@ -3168,20 +3155,19 @@ export function applyExecuteCompelledGrovelProneToTarget(
             (candidate) => candidate !== effect,
           ),
         },
-        applyCondition(target.standaloneConditions, COMPELLED_GROVEL_CONDITION),
+        applyCondition(target.standaloneConditions, "prone"),
       ),
     ),
   };
 }
 
-function applyConditionToCombatants(
+function applyProneToCombatants(
   combatants: Map<CombatantId, BattleCreatureState>,
   targetIds: readonly CombatantId[],
-  condition: Condition,
 ): Map<CombatantId, BattleCreatureState> {
   for (const targetId of targetIds) {
     const target = combatants.get(targetId);
-    /* v8 ignore start -- @preserve -- Defensive internal guard: condition target ids come from validated spell or feature saving-throw outcomes over the current combatant map. */
+    /* v8 ignore start -- @preserve -- Defensive internal guard: prone target ids come from validated spell or feature saving-throw outcomes over the current combatant map. */
     if (target === undefined) {
       continue;
     }
@@ -3190,7 +3176,7 @@ function applyConditionToCombatants(
       targetId,
       battleCreatureStateWithKnockOutPreservedConditions(
         target,
-        applyCondition(target.standaloneConditions, condition),
+        applyCondition(target.standaloneConditions, "prone"),
       ),
     );
   }

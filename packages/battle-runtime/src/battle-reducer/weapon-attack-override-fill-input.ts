@@ -4,7 +4,7 @@ import type {
   BattleSpellCastReactionFact,
 } from "../battle-state-execution.ts";
 import type { BattleFillAfterTurnConstraintSomaticSpellFailureOutcome } from "./save-gated-turn-constraint-runtime.ts";
-import { parseSpellCastReactionFactsFill } from "./spells-resolve-fill-set.ts";
+import { parseSpellCastReactionFactsFill } from "./spell-cast-reaction-facts-fill.ts";
 
 export type WeaponAttackOverrideFillInput = {
   readonly reactionSpellTargetFacts: readonly BattleSpellCastReactionFact[];
@@ -69,12 +69,15 @@ function classifyWeaponAttackOverrideFill(
       grantedFlightEndDisposition: ordinaryFillIsInvalid,
       wildShapeEquipmentDisposition: ordinaryFillIsInvalid,
       movableLightPlacement: ordinaryFillIsInvalid,
+      heroicInspirationDamageDieDecision: ordinaryFillIsInvalid,
+      heroicInspirationDamageDieReplacement: ordinaryFillIsInvalid,
       unitFeatureDecision: ordinaryFillIsInvalid,
       hitPointHealingDistribution: ordinaryFillIsInvalid,
       compelledDropPosition: ordinaryFillIsInvalid,
       heldObjectFacts: ordinaryFillIsInvalid,
       toolPossessionFacts: ordinaryFillIsInvalid,
       objectInteractionRuling: ordinaryFillIsInvalid,
+      consumableHealingRecipient: ordinaryFillIsInvalid,
       weaponDropPosition: ordinaryFillIsInvalid,
       cunningStrikeEndTurnCoverFacts: ordinaryFillIsInvalid,
       spawnedCompanionConnection: ordinaryFillIsInvalid,
@@ -100,6 +103,7 @@ function classifyWeaponAttackOverrideFill(
       turnStartHeroicInspirationChoice: ordinaryFillIsInvalid,
       triggeredUseDecision: ordinaryFillIsInvalid,
       simultaneousEffectOrder: ordinaryFillIsInvalid,
+      cunningStrikeOption: ordinaryFillIsInvalid,
       teleportDestination: ordinaryFillIsInvalid,
       spatialMeleeSpellAttackProxyPosition: ordinaryFillIsInvalid,
       spellTargetAllocation: ordinaryFillIsInvalid,

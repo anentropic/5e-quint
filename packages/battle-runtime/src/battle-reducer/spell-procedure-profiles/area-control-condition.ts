@@ -1,10 +1,8 @@
-import type { Condition } from "@dnd/shared/game-facts";
 import {
   combatantConditions,
   isConditionActiveEffectEndingBy,
 } from "../../active-effect/condition-ledger.ts";
 import { NO_SAVE_METAMAGIC_SELECTIONS } from "../spells-damage-fills.ts";
-import { isReadonlyArrayNonEmpty } from "effect/Array";
 import type { AdmittedSpellFacts } from "./profile.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 import { savingThrowMetamagicHoles } from "../saving-throw-metamagic-holes.ts";
@@ -770,25 +768,13 @@ function admitSaveGatedAreaControl(
   );
 }
 
-/** The conditions a failed save against the save-gated area-control profile applies. */
-const SAVE_GATED_AREA_CONTROL_FAILED_SAVE_CONDITIONS = [
-  "charmed",
-  "incapacitated",
-] as const satisfies readonly Condition[];
-type SaveGatedAreaControlFailedSaveCondition =
-  (typeof SAVE_GATED_AREA_CONTROL_FAILED_SAVE_CONDITIONS)[number];
-
-function isSaveGatedAreaControlFailedSaveConditionEffect(
+function isApplyConditionEffect(
   effect: EffectAtom,
+  condition: "charmed" | "incapacitated",
 ): effect is Extract<EffectAtom, { readonly kind: "apply_condition" }> & {
-  readonly condition: SaveGatedAreaControlFailedSaveCondition;
+  readonly condition: typeof condition;
 } {
-  return (
-    effect.kind === "apply_condition" &&
-    SAVE_GATED_AREA_CONTROL_FAILED_SAVE_CONDITIONS.some(
-      (condition) => condition === effect.condition,
-    )
-  );
+  return effect.kind === "apply_condition" && effect.condition === condition;
 }
 
 const SAVE_GATED_AREA_CONTROL_FAILED_EFFECT_ROLES = [
@@ -802,7 +788,7 @@ type SaveGatedAreaControlFailedEffectRole =
 
 type SaveGatedAreaControlFailedRoleEffect =
   | (Extract<EffectAtom, { readonly kind: "apply_condition" }> & {
-      readonly condition: SaveGatedAreaControlFailedSaveCondition;
+      readonly condition: "charmed" | "incapacitated";
     })
   | (Extract<EffectAtom, { readonly kind: "set_speed" }> & {
       readonly feet: 0;
@@ -812,7 +798,10 @@ type SaveGatedAreaControlFailedRoleEffect =
 function saveGatedAreaControlFailedRoleEffect(
   effect: EffectAtom,
 ): SaveGatedAreaControlFailedRoleEffect | undefined {
-  if (isSaveGatedAreaControlFailedSaveConditionEffect(effect)) {
+  if (
+    isApplyConditionEffect(effect, "charmed") ||
+    isApplyConditionEffect(effect, "incapacitated")
+  ) {
     return effect;
   }
   if (isSaveGatedAreaControlSpeedZeroEffect(effect)) {
@@ -1022,7 +1011,7 @@ function resolveSaveGatedAreaControl(
   const failedTargets = failedSavingThrowTargetIds(
     savingThrowOutcomes.outcomes,
   );
-  if (isReadonlyArrayNonEmpty(failedTargets)) {
+  if (failedTargets.length > 0) {
     const continuation: BattleInterruptedProcedure = spellReplayContinuation(
       input.input,
     );
@@ -1030,8 +1019,7 @@ function resolveSaveGatedAreaControl(
       input.input.state,
       {
         trigger: "saveFailed",
-        failedTargetIds: failedTargets,
-        appliedConditions: SAVE_GATED_AREA_CONTROL_FAILED_SAVE_CONDITIONS,
+        targetId: failedTargets[0]!,
         sourceProcedureRef: input.invocation.sourceProcedureRef,
         continuation,
       },
@@ -1103,7 +1091,11 @@ function applySaveGatedAreaControlControlEffects(
       continue;
     }
     if (
-      conditionApplicationPreventedByConditionImmunity(target, "charmed") ||
+      conditionApplicationPreventedByConditionImmunity(
+        state,
+        target,
+        "charmed",
+      ) ||
       conditionApplicationPreventedByCreatureTypeProtection(
         state,
         actorId,

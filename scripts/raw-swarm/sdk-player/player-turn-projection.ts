@@ -182,6 +182,8 @@ const PLAYER_HOLE_ADMISSION = {
   spellTargetList: true,
   attackRoll: true,
   rolledDice: true,
+  heroicInspirationDamageDieDecision: true,
+  heroicInspirationDamageDieReplacement: true,
   skillChoice: true,
   abilityChoice: true,
   targetAbilityChoices: true,
@@ -215,10 +217,12 @@ const PLAYER_HOLE_ADMISSION = {
   endTurnOccurrenceOrder: true,
   selfRestorationChoice: true,
   startTurnOccurrenceOrder: true,
+  consumableHealingRecipient: true,
   temporaryHitPointChoice: true,
   turnStartHeroicInspirationChoice: true,
   triggeredUseDecision: true,
   simultaneousEffectOrder: true,
+  cunningStrikeOption: true,
 } as const satisfies Record<BattleHole["kind"], true>;
 
 const CharacterResourceStateSchema = Schema.Struct({

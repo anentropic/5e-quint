@@ -1,7 +1,9 @@
 import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
+import burningHandsInput from "../../surface/content/burning_hands.json";
 import armorChainMailInput from "../../surface/content/armor_chain_mail.json";
+import disguiseSelfInput from "../../surface/content/disguise_self.json";
 import magicMissileInput from "../../surface/content/magic_missile.json";
 import goblinWarriorInput from "../../surface/content/stat_block_goblin_warrior.json";
 import { statBlockId } from "@dnd/shared/game-facts";
@@ -30,7 +32,7 @@ const decode = (input: unknown): SrdStatBlockRecord =>
 
 const surface = decodeSrdSurfaceSync({
   kind: "srd-5.2.1-surface-catalog",
-  units: [armorChainMailInput, magicMissileInput],
+  units: [armorChainMailInput, magicMissileInput, burningHandsInput],
   statBlocks: [goblinWarriorInput],
 });
 
@@ -69,7 +71,7 @@ describe("complete Stat Block mechanics admission", () => {
     expect(admitted).toHaveLength(41);
     expect(rejected).toHaveLength(289);
     expect(issueReasonCounts).toEqual({
-      unsupported_mechanics: 1459,
+      unsupported_mechanics: 1455,
       no_admitted_procedure: 118,
       ambiguous_mechanics: 72,
       incomplete_graph: 15,
@@ -95,6 +97,94 @@ describe("complete Stat Block mechanics admission", () => {
         surface: surfaceWithStatBlock(renamed),
       }),
     ).toEqual({ tag: "admitted" });
+  });
+
+  test("retains the Green Hag appearance duration at its unsupported invocation extension", () => {
+    const statBlock = srdSurface.statBlocks.find(
+      (record) => record.id === "stat_block_green_hag",
+    );
+    if (statBlock === undefined) {
+      throw new Error("Expected the installed Green Hag Stat Block.");
+    }
+
+    const spellIds = new Set([
+      "dancing_lights",
+      "disguise_self",
+      "invisibility",
+      "minor_illusion",
+      "ray_of_sickness",
+    ]);
+    expectUnsupportedDurationOverride(
+      {
+        kind: srdSurface.kind,
+        units: srdSurface.units
+          .filter(({ id }) => spellIds.has(id))
+          .map((unit) => ({ ...unit, rulesExcerpt: "Spell test excerpt." })),
+        statBlocks: [
+          { ...statBlock, rulesExcerpt: "Stat Block test excerpt." },
+        ],
+      },
+      { statBlockId: statBlock.id, action: 3, reference: 2, hours: 24 },
+    );
+  });
+
+  test("carries an equivalent synthetic restriction through catalog installation", () => {
+    const spell = {
+      ...disguiseSelfInput,
+      id: "synthetic_mirrored_mask",
+      name: "Synthetic Mirrored Mask",
+      rulesExcerpt: "Synthetic test Spell excerpt.",
+    };
+    const statBlock = {
+      ...goblinWarriorInput,
+      id: "stat_block_synthetic_mirror_tender",
+      name: "Synthetic Mirror Tender",
+      rulesExcerpt: "Synthetic test Stat Block excerpt.",
+      statBlock: {
+        ...goblinWarriorInput.statBlock,
+        actions: [
+          {
+            kind: "executable",
+            procedureOrdinal: 1,
+            procedure: {
+              kind: "spellcasting",
+              name: "Synthetic Spellcasting",
+              ability: "wis",
+              groups: [
+                {
+                  kind: "at_will",
+                  resourceRefs: { kind: "none" },
+                  spells: [
+                    {
+                      spellId: spell.id,
+                      restriction: {
+                        authoredExpression: "Synthetic duration restriction.",
+                        deltas: [
+                          {
+                            kind: "duration_override",
+                            duration: { unit: "hour", amount: 7 },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+            resourceRefs: { kind: "none" },
+          },
+        ],
+      },
+    };
+
+    expectUnsupportedDurationOverride(
+      {
+        kind: "srd-5.2.1-surface-catalog",
+        units: [spell],
+        statBlocks: [statBlock],
+      },
+      { statBlockId: statBlock.id, action: 1, reference: 1, hours: 7 },
+    );
   });
 
   test.each([
@@ -579,14 +669,41 @@ describe("complete Stat Block mechanics admission", () => {
                         authoredExpression: "synthetic restriction",
                         deltas: [
                           {
+                            kind: "armor_class_already_includes_effect",
+                            projection: "already_included",
+                          },
+                          {
                             kind: "target_limit",
                             target: "self",
                           },
                         ],
                       },
                     },
+                    {
+                      spellId: burningHandsInput.id,
+                      restriction: {
+                        authoredExpression: "synthetic included armor effect",
+                        deltas: [
+                          {
+                            kind: "armor_class_already_includes_effect",
+                            projection: "already_included",
+                          },
+                        ],
+                      },
+                    },
                     { spellId: armorChainMailInput.id },
-                    { spellId: "unit_missing_synthetic_spell" },
+                    {
+                      spellId: "unit_missing_synthetic_spell",
+                      restriction: {
+                        authoredExpression: "synthetic missing included effect",
+                        deltas: [
+                          {
+                            kind: "armor_class_already_includes_effect",
+                            projection: "already_included",
+                          },
+                        ],
+                      },
+                    },
                   ],
                 },
               ],
@@ -621,19 +738,65 @@ describe("complete Stat Block mechanics admission", () => {
     expect(normalizeAdmissionIssues(result.issues)).toEqual(
       [
         "incomplete_graph|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:dependency:1",
-        "incomplete_graph|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:2",
         "incomplete_graph|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:3",
+        "incomplete_graph|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:4",
         // Removing the selected resource also invalidates the owning procedure graph.
         "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure",
         "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1",
         "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:1",
-        "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:1/occurrence:extension:1",
-        "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:2",
+        "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:1/occurrence:extension:2",
         "unsupported_mechanics|statBlock|occurrence:action:1/singleton:procedure/occurrence:extension:1/occurrence:reference:3",
       ].sort(),
     );
   });
 });
+
+function expectUnsupportedDurationOverride(
+  raw: unknown,
+  expected: {
+    readonly statBlockId: string;
+    readonly action: number;
+    readonly reference: number;
+    readonly hours: number;
+  },
+) {
+  expect(
+    installSrdSurface({
+      raw,
+      mechanicsAdmission: {
+        ...permissiveAdmission,
+        admitStatBlock: admitCompleteStatBlockMechanics,
+      },
+    }),
+  ).toMatchObject({
+    tag: "rejected",
+    issues: expect.arrayContaining([
+      expect.objectContaining({
+        phase: "admission",
+        root: { kind: "statBlock", id: expected.statBlockId },
+        reason: "unsupported_mechanics",
+        mechanicsPath: {
+          family: "statBlock",
+          nodes: [
+            { kind: "occurrence", role: "action", ordinal: expected.action },
+            { kind: "singleton", role: "procedure" },
+            { kind: "occurrence", role: "extension", ordinal: 1 },
+            {
+              kind: "occurrence",
+              role: "reference",
+              ordinal: expected.reference,
+            },
+            { kind: "occurrence", role: "extension", ordinal: 1 },
+          ],
+        },
+        unsupportedSpellInvocationDelta: {
+          kind: "duration_override",
+          duration: { unit: "hour", amount: expected.hours },
+        },
+      }),
+    ]),
+  });
+}
 
 function normalizeAdmissionIssues(
   issues: readonly {

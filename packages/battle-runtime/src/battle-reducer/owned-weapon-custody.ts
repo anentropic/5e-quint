@@ -1,3 +1,4 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
 // KERNEL-COVERAGE: runtime-owner BATTLE.ACTION.ATTACK_WEAPON_CHANGE
 //
 // Where a character's owned weapons are during a battle: held in a hand slot
@@ -389,6 +390,9 @@ function heldMainWeaponGrip(
 export function ownedWeaponChanges(
   state: BattleState,
   actor: BattleCreatureState,
+  canOfferOtherWeapon?: (
+    weapon: BoundCharacterWeaponAttackActionOption,
+  ) => boolean,
 ): readonly AttackWeaponChange[] {
   if (!isCharacterBattleCreatureState(actor)) return [];
   const { weapon, offHandWeapon } = actor.origin.selectedLoadout;
@@ -396,7 +400,7 @@ export function ownedWeaponChanges(
     ...[weapon?.itemId, offHandWeapon?.itemId].filter(
       (itemId): itemId is BattleObjectId => itemId !== undefined,
     ),
-    ...offeredOtherOwnedWeaponAttacks(state, actor).map(
+    ...offeredOtherOwnedWeaponAttacks(state, actor, canOfferOtherWeapon).map(
       ({ weaponObjectId }) => weaponObjectId,
     ),
   ].flatMap((objectId) =>
@@ -417,9 +421,11 @@ export function ownedWeaponChanges(
 export function offeredOtherOwnedWeaponAttacks(
   equipment: BattleObjectCustodyQuery,
   actor: CharacterBattleCreatureState,
+  canOfferWeapon?: (weapon: BoundCharacterWeaponAttackActionOption) => boolean,
 ): readonly BoundCharacterWeaponAttackActionOption[] {
   const carriedKeys = new Set<string>();
   return actor.origin.otherOwnedWeaponAttacks.filter((binding) => {
+    if (canOfferWeapon?.(binding) === false) return false;
     if (
       battleObjectIsOnGround(
         equipment,
@@ -477,6 +483,43 @@ export function groundedLoadoutWeaponPickups(
     battleObjectIsOnGround(state, actor.combatantId, change.objectId)
       ? [change]
       : [],
+  );
+}
+
+/** Grounded weapons the character can pick up without equipping them. */
+export function groundedOwnedWeaponsToCarry(
+  state: BattleState,
+  actor: BattleCreatureState,
+): readonly BattleObjectId[] {
+  if (
+    !isCharacterBattleCreatureState(actor) ||
+    combatantActiveDruidWildShape(actor) !== null
+  ) {
+    return [];
+  }
+  return ownedWeaponObjectIds(actor).filter((objectId) =>
+    battleObjectIsOnGround(state, actor.combatantId, objectId),
+  );
+}
+
+export function stateWithOwnedWeaponPickedUpToCarry(
+  state: BattleState,
+  actor: BattleCreatureState,
+  objectId: BattleObjectId,
+): BattleState | null {
+  if (
+    !isCharacterBattleCreatureState(actor) ||
+    !groundedOwnedWeaponsToCarry(state, actor).includes(objectId)
+  ) {
+    return null;
+  }
+  return battleStateWithObjectCustody(
+    state,
+    actor.combatantId,
+    objectId,
+    loadoutWeaponSlot(actor.origin.selectedLoadout, objectId) === null
+      ? null
+      : WEAPON_CHANGE_CUSTODY.stow,
   );
 }
 

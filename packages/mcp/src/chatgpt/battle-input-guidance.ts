@@ -5,7 +5,7 @@ import {
   type BattleHole,
   type BattleAllocatedSpellDamageRollHole,
 } from "@dnd/battle-runtime";
-import { Match, Option, Schema } from "effect";
+import { Option, Schema } from "effect";
 import {
   isJsonSchemaObject as schemaObject,
   jsonSchemaRecord as record,
@@ -23,6 +23,7 @@ import {
   requestedDiceValue,
   diceGroupsValue,
 } from "./battle-dice-input-schema.ts";
+import { requestedSavingThrowValue } from "./battle-saving-throw-input-schema.ts";
 import { battleAreaInputInstructions } from "./battle-area-input-instructions.ts";
 import { d20RollModifierInstructions } from "./d20-roll-modifier-input-instructions.ts";
 import { savingThrowInputInstructions } from "./saving-throw-input-instructions.ts";
@@ -56,55 +57,7 @@ function requestedValue(
       hole.allocatedDamageDice,
       definitions,
     );
-  if (
-    hole.kind !== "savingThrowOutcome" ||
-    !("areaInput" in hole) ||
-    hole.areaInput === undefined
-  )
-    return schema;
-  const areaRequest = hole.areaInput;
-  const areaKind = areaRequest.kind;
-  const values = alternatives(schema, definitions).filter(
-    (branch) =>
-      schemaObject(branch.properties) && schemaObject(branch.properties.area),
-  );
-  const narrowed = values.map((branch) => {
-    const properties = record(branch.properties);
-    const areas = alternatives(record(properties.area), definitions).filter(
-      (area) =>
-        areaKind === "areaMembership"
-          ? !schemaObject(record(area.properties).kind) &&
-            !("stagedConditionAutomaticSuccessFacts" in record(area.properties))
-          : areaKind === "stagedConditionAreaMembership"
-            ? !schemaObject(record(area.properties).kind)
-            : hasKind(area, areaKind, definitions),
-    );
-    if (areas.length === 0)
-      throw new Error(
-        "The canonical fill must contain its requested area kind.",
-      );
-    const originAnchorId =
-      "originAnchorId" in areaRequest ? areaRequest.originAnchorId : undefined;
-    const requestedAreas =
-      originAnchorId === undefined
-        ? areas
-        : areas.map((area) => ({
-            ...area,
-            properties: {
-              ...record(area.properties),
-              originAnchorId: { const: originAnchorId },
-            },
-          }));
-    return {
-      ...branch,
-      properties: { ...properties, area: { anyOf: requestedAreas } },
-    };
-  });
-  if (narrowed.length === 0)
-    throw new Error(
-      "The canonical save fill must contain the requested area value.",
-    );
-  return { anyOf: narrowed };
+  return requestedSavingThrowValue(schema, hole, definitions);
 }
 
 function allocatedDamageDiceValue(
@@ -128,16 +81,10 @@ function attackDiceInstructions(hole: BattleHole): readonly string[] {
 }
 function damageDiceInstructions(hole: BattleHole): readonly string[] {
   if (hole.kind !== "rolledDice" || !("damageDice" in hole)) return [];
-  return Match.value(hole.damageDice).pipe(
-    Match.when({ kind: "fixed" }, () => [
-      "Use exactly damageDice.groups in order as the groups for roll_dice, then return each group's natural faces in value[].results. These counts already include critical-hit doubling and required damage riders: do not double them again or add modifiers to faces.",
-      "If a fill is rejected, repair it using the existing sampled faces; inspect the current request before drawing any missing dice. A rejected fill is not permission to reroll the pending damage.",
-    ]),
-    Match.when({ kind: "selectionDependent" }, () => [
-      "Choose optional damage riders and Cunning Strike when constructing this same fill, then roll their corresponding damage groups using the current attack details. Submit the choices and dice together; this choice-dependent request has no fixed groups. Critical-hit doubling applies once.",
-    ]),
-    Match.exhaustive,
-  );
+  return [
+    "Use exactly damageDice.groups in order as the groups for roll_dice, then return each group's natural faces in value[].results. These counts already include critical-hit doubling and the damage riders this hit gets (required ones and optional ones taken at the hit), and already leave out the Sneak Attack dice a chosen Cunning Strike effect removes: do not double them again, remove dice yourself, or add modifiers to faces.",
+    "If a fill is rejected, repair it using the existing sampled faces; inspect the current request before drawing any missing dice. A rejected fill is not permission to reroll the pending damage.",
+  ];
 }
 function candidateDiceInstructions(hole: BattleHole): readonly string[] {
   if (
@@ -147,7 +94,24 @@ function candidateDiceInstructions(hole: BattleHole): readonly string[] {
   )
     return [];
   return [
-    "If selecting the offered weapon damage dice-roll choice, supply its two candidate rolls and selected candidate together. The extra candidate rolls apply to the base weapon component; return the selected candidate as that component's value group and retain both candidates' actual faces.",
+    "The weapon damage dice-roll choice was taken at the hit, so supply its two candidate rolls and selected candidate together. The extra candidate rolls apply to the base weapon component; return the selected candidate as that component's value group and retain both candidates' actual faces.",
+  ];
+}
+
+function heroicInspirationDamageInstructions(
+  hole: BattleHole,
+): readonly string[] {
+  return [
+    ...(hole.kind === "heroicInspirationDamageDieDecision"
+      ? [
+          "Choose keep to use the accepted damage roll. To reroll one die, copy that die’s groupIndex and dieIndex from the offered dice. Wait for the replacement roll request before rolling.",
+        ]
+      : []),
+    ...(hole.kind === "heroicInspirationDamageDieReplacement"
+      ? [
+          `Roll one d${hole.dieSize} and submit its natural face as the value. Use that face even if it is lower or unchanged.`,
+        ]
+      : []),
   ];
 }
 
@@ -175,6 +139,7 @@ function contextualInputInstructions(
       : [
           "Omit relationshipFacts: this input does not request relationship facts.",
         ]),
+    ...heroicInspirationDamageInstructions(hole),
     ...(hole.kind === "fallDamageLanding"
       ? [
           "Supply the table's raw fall damage before applying any mitigation. The result reports the effective damage.",
@@ -388,7 +353,7 @@ export function battleInputGuidance(hole: BattleHole) {
         $defs: definitions,
       }),
       instructions: [
-        "Submit one complete fill matching fillSchema to provide_battle_input. Preserve its kind and holeId. Supply only fields admitted by this request; do not copy optional facts from another action.",
+        "Submit one complete fill matching fillSchema to provide_battle_input. Supply only fields admitted by this request; do not copy optional facts from another action.",
         ...contextualInputInstructions(hole, {
           distanceFirst,
           requestedRelationship,

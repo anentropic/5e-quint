@@ -630,15 +630,6 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
-    "runtimeCommand.castAttackHitBonusActionSpell": account(
-      "operation",
-      "runtimeCommand.castAttackHitBonusActionSpell",
-      at(
-        "packages/battle-runtime/src/battle-reducer/attack-hit-bonus-action-spell-procedures.ts",
-        "resolveCastAttackHitBonusActionSpellCommand",
-      ),
-      REASONS.admittedSubject,
-    ),
     "runtimeCommand.castTriggeredReactionSpell": account(
       "operation",
       "runtimeCommand.castTriggeredReactionSpell",
@@ -1090,12 +1081,30 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.pickUpWeaponToCarry": account(
+      "operation",
+      "runtimeCommand.pickUpWeaponToCarry",
+      at(
+        "packages/battle-runtime/src/battle-reducer/object-interaction.ts",
+        "resolveObjectInteraction",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.dropProne": account(
       "operation",
       "runtimeCommand.dropProne",
       at(
         "packages/battle-runtime/src/battle-reducer/movement-procedures.ts",
         "resolveMovementProcedure",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.consumeHeldHealingPotion": account(
+      "operation",
+      "runtimeCommand.consumeHeldHealingPotion",
+      at(
+        "packages/battle-runtime/src/battle-reducer/held-healing-potion.ts",
+        "resolveHeldHealingPotion",
       ),
       REASONS.admittedSubject,
     ),
@@ -1155,15 +1164,6 @@ export const OPERATION_ACCOUNTING = {
     ),
   },
   battleInterruptSubjects: {
-    "runtimeCommand.castAttackHitBonusActionSpell": account(
-      "operation",
-      "runtimeCommand.castAttackHitBonusActionSpell",
-      at(
-        "packages/battle-runtime/src/battle-reducer/attack-hit-bonus-action-spell-procedures.ts",
-        "resolveCastAttackHitBonusActionSpellCommand",
-      ),
-      REASONS.admittedSubject,
-    ),
     "runtimeCommand.castTriggeredReactionSpell": account(
       "operation",
       "runtimeCommand.castTriggeredReactionSpell",
@@ -1358,6 +1358,15 @@ export const OPERATION_ACCOUNTING = {
     "runtimeCommand.pickUpHeldWeapon": account(
       "operation",
       "runtimeCommand.pickUpHeldWeapon",
+      at(
+        "packages/battle-runtime/src/battle-reducer/readied-release.ts",
+        "resolveReleaseReadiedActionCommand",
+      ),
+      "Release resolves the retained object interaction with the readied Utilize action. The ChatGPT route must narrow that subject to interact_with_object before calling the shared runtime resolver.",
+    ),
+    "runtimeCommand.pickUpWeaponToCarry": account(
+      "operation",
+      "runtimeCommand.pickUpWeaponToCarry",
       at(
         "packages/battle-runtime/src/battle-reducer/readied-release.ts",
         "resolveReleaseReadiedActionCommand",
@@ -1605,6 +1614,24 @@ export const OPERATION_ACCOUNTING = {
     helpAttackEnemyDecision: account(
       "continuation",
       "helpAttackEnemyDecision",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
+    heroicInspirationDamageDieDecision: account(
+      "continuation",
+      "heroicInspirationDamageDieDecision",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
+    heroicInspirationDamageDieReplacement: account(
+      "continuation",
+      "heroicInspirationDamageDieReplacement",
       at(
         "packages/battle-runtime/src/battle-runtime-transaction.ts",
         "settleBattleRuntimeTransaction",
@@ -1926,6 +1953,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    consumableHealingRecipient: account(
+      "continuation",
+      "consumableHealingRecipient",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     temporaryHitPointChoice: account(
       "continuation",
       "temporaryHitPointChoice",
@@ -1961,6 +1997,15 @@ export const OPERATION_ACCOUNTING = {
         "settleBattleRuntimeTransaction",
       ),
       REASONS.battleContinuation,
+    ),
+    cunningStrikeOption: account(
+      "continuation",
+      "cunningStrikeOption",
+      at(
+        "packages/battle-runtime/src/battle-reducer/cunning-strike.ts",
+        "cunningStrikeOptionAtHit",
+      ),
+      REASONS.unitDecision,
     ),
     toolPossessionFacts: account(
       "continuation",
@@ -2177,27 +2222,9 @@ export const OPERATION_ACCOUNTING = {
     ),
   },
   interruptSelections: {
-    castAttackHitBonusActionSpell: account(
-      "operation",
-      "castAttackHitBonusActionSpell",
-      at(
-        "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
-        "resolveInterruptLifecycleDecision",
-      ),
-      REASONS.interruptSelection,
-    ),
     castTriggeredReactionSpell: account(
       "operation",
       "castTriggeredReactionSpell",
-      at(
-        "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
-        "resolveInterruptLifecycleDecision",
-      ),
-      REASONS.interruptSelection,
-    ),
-    failedSaveReactionReroll: account(
-      "continuation",
-      "failedSaveReactionReroll",
       at(
         "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
         "resolveInterruptLifecycleDecision",
@@ -3859,7 +3886,7 @@ export const OPERATION_ACCOUNTING = {
       "d20TestNaturalOneReroll",
       at(
         "packages/battle-runtime/src/battle-reducer/d20-test-reroll-fills.ts",
-        "d20TestRerollFillCheck",
+        "resolveD20TestRerollFills",
       ),
       REASONS.unitContinuation,
     ),
@@ -3905,15 +3932,6 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/failed-saving-throw-reroll.ts",
         "failedSavingThrowRerollOutcomeIssue",
-      ),
-      REASONS.unitContinuation,
-    ),
-    failedSavingThrowRerollReaction: account(
-      "continuation",
-      "failedSavingThrowRerollReaction",
-      at(
-        "packages/battle-runtime/src/battle-reducer/failed-save-reaction-reroll.ts",
-        "failedSaveReactionRerollChoices",
       ),
       REASONS.unitContinuation,
     ),
@@ -4155,6 +4173,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitFact,
     ),
+    spellSlotHealingCasterRecovery: account(
+      "internal",
+      "spellSlotHealingCasterRecovery",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-hit-point-restoration.ts",
+        "restoreCasterAfterSlottedSpellHealing",
+      ),
+      REASONS.unitFact,
+    ),
     stunningStrike: account(
       "continuation",
       "stunningStrike",
@@ -4292,6 +4319,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
+    ongoingFeatureConditionImmunity: account(
+      "internal",
+      "ongoingFeatureConditionImmunity",
+      at(
+        "packages/battle-runtime/src/battle-reducer/ongoing-feature-condition-immunity.ts",
+        "conditionApplicationPreventedByOngoingFeatureImmunity",
+      ),
+      REASONS.unitFact,
+    ),
     ongoingFeatureActivationMovementRider: account(
       "continuation",
       "ongoingFeatureActivationMovementRider",
@@ -4378,7 +4414,7 @@ export const OPERATION_ACCOUNTING = {
       "d20TestNaturalOneReroll",
       at(
         "packages/battle-runtime/src/battle-reducer/d20-test-reroll-fills.ts",
-        "d20TestRerollFillCheck",
+        "resolveD20TestRerollFills",
       ),
       REASONS.unitContinuation,
     ),
@@ -4433,15 +4469,6 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/failed-saving-throw-reroll.ts",
         "failedSavingThrowRerollOutcomeIssue",
-      ),
-      REASONS.unitContinuation,
-    ),
-    failedSavingThrowRerollReaction: account(
-      "continuation",
-      "failedSavingThrowRerollReaction",
-      at(
-        "packages/battle-runtime/src/battle-reducer/failed-save-reaction-reroll.ts",
-        "failedSaveReactionRerollChoices",
       ),
       REASONS.unitContinuation,
     ),
@@ -4700,12 +4727,30 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitFact,
     ),
+    spellConcentrationDamageProtection: account(
+      "internal",
+      "spellConcentrationDamageProtection",
+      at(
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "spellConcentrationIsProtectedFromDamage",
+      ),
+      REASONS.unitFact,
+    ),
     spellSlotHealingModifier: account(
       "internal",
       "spellSlotHealingModifier",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-hit-point-restoration.ts",
         "spellSlotHealingModifierAmount",
+      ),
+      REASONS.unitFact,
+    ),
+    spellSlotHealingCasterRecovery: account(
+      "internal",
+      "spellSlotHealingCasterRecovery",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-hit-point-restoration.ts",
+        "restoreCasterAfterSlottedSpellHealing",
       ),
       REASONS.unitFact,
     ),
@@ -4789,6 +4834,15 @@ export const OPERATION_ACCOUNTING = {
         "applyWeaponMasteryToppleSavingThrow",
       ),
       REASONS.unitContinuation,
+    ),
+    weaponMasteryVex: account(
+      "internal",
+      "weaponMasteryVex",
+      at(
+        "packages/battle-runtime/src/battle-reducer/weapon-mastery-uses.ts",
+        "stateAfterVexDamage",
+      ),
+      REASONS.unitFact,
     ),
     weaponOrUnarmedCriticalRange19: account(
       "internal",

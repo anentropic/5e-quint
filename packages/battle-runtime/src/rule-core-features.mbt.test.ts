@@ -1,4 +1,7 @@
-import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
+import {
+  battleResolutionHolesForTest,
+  withAttackDamageUseDecisions,
+} from "./battle-runtime.test-support.ts";
 import {
   unitId as parseSharedUnitId,
   type UnitId,
@@ -80,7 +83,10 @@ import { Result } from "effect";
 import { describe, expect, it } from "vitest";
 
 import myceliumStepInput from "../../../plans/unit-profile-coverage/fixtures/classic-non-srd/mycelium_step.json";
-import { defaultArmorClassState } from "@dnd/shared-algebras/armor-class-algebra";
+import {
+  defaultArmorClassState,
+  loadoutHandUses,
+} from "@dnd/shared-algebras/armor-class-algebra";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   abilityModifier,
@@ -957,7 +963,7 @@ function createRuleCoreFeatureDriver(
       readonly rollMode?: AttackRollMode;
       readonly activatedOngoingFeatureProcedureRef?: BattleProcedureExecutionRef;
       readonly useMissToHitReplacement?: true;
-      readonly selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[];
+      readonly takenAttackDamageUseRefs?: readonly BattleProcedureExecutionRef[];
       readonly weaponDamageDiceRollChoice?: Extract<
         BattleFill,
         { readonly kind: "rolledDice" }
@@ -1015,29 +1021,34 @@ function createRuleCoreFeatureDriver(
               missToHitReplacementProcedureRef,
             }),
       };
-      const damage = requireHole(
-        resolveBattleSubject({
+      const decided = withAttackDamageUseDecisions(
+        {
           state: input.state,
           subject,
           fills: [
             attackTargetFill(target, subject.actorId, targetId),
             attackRollFill(attackRoll, rollValue),
           ],
-        }),
-        "rolledDice",
+        },
+        [
+          ...(input.takenAttackDamageUseRefs ?? []),
+          // A weapon damage dice roll choice is a use taken at the hit.
+          ...(input.weaponDamageDiceRollChoice === undefined
+            ? []
+            : [input.weaponDamageDiceRollChoice.procedureRef]),
+        ],
       );
+      const damage = requireHole(decided.result, "rolledDice");
       const result = resolveBattleSubject({
         state: input.state,
         subject,
         fills: [
-          attackTargetFill(target, subject.actorId, targetId),
-          attackRollFill(attackRoll, rollValue),
+          ...decided.fills,
           damageRollFillWithGroups(
             damage,
-            input.selectedAttackDamageRiderProcedureRefs === undefined
+            input.takenAttackDamageUseRefs === undefined
               ? (input.damageGroups ?? [[input.damageRoll]])
               : [[input.damageRoll], [6]],
-            input.selectedAttackDamageRiderProcedureRefs,
             input.weaponDamageDiceRollChoice,
           ),
         ],
@@ -1161,7 +1172,7 @@ function createRuleCoreFeatureDriver(
           attackName: "Dagger",
           damageRoll: 4,
           rollMode: "advantage",
-          selectedAttackDamageRiderProcedureRefs: [
+          takenAttackDamageUseRefs: [
             requireUnitProcedureRef(state, actorId, "attackDamageRider"),
           ],
         });
@@ -1414,7 +1425,17 @@ function createRuleCoreFeatureDriver(
           ],
         });
         resetProjection();
-        const subject = actorAttackSubject(state, "Shortbow");
+        const shortbow = actorAttackSubject(state, "Shortbow");
+        const subject = discoverBattleActCandidates(state).find(
+          ({ subject }) =>
+            subject.tag === "action" &&
+            subject.action === "attack" &&
+            subject.actorId === actorId &&
+            subject.procedureRef === shortbow.procedureRef,
+        )?.subject;
+        if (subject?.tag !== "action" || subject.action !== "attack") {
+          throw new Error("Expected the equipped Shortbow attack.");
+        }
         const target = requireHole(
           resolveBattleSubject({ state, subject, fills: [] }),
           "targetChoice",
@@ -1523,6 +1544,17 @@ function createRuleCoreFeatureDriver(
       if (check.kind !== "abilityCheck") {
         throw new Error("Expected the Hide ability check fill.");
       }
+      const origin = state.combatants.get(actorId)?.origin;
+      const procedureRef =
+        origin?.kind === "character"
+          ? origin.execution.procedureBindings.find(
+              ({ procedure }) =>
+                procedure.kind === "unitFeature" &&
+                procedure.execution.kind === "d20TestFeatureDie",
+            )?.procedureRef
+          : undefined;
+      if (procedureRef === undefined)
+        throw new Error("Expected Tactical Mind procedure.");
       const boosted = {
         ...check,
         value: {
@@ -1531,6 +1563,7 @@ function createRuleCoreFeatureDriver(
             {
               kind: "addDie",
               effectKind: D20_TEST_FEATURE_DIE_EFFECT_KIND,
+              procedureRef,
               dieRoll: DieRollResult(input.boostRoll),
             },
           ],
@@ -2379,6 +2412,14 @@ function reactionModifierBattle(input: {
   });
 }
 
+type FeatureActorWeaponAttack = NonNullable<
+  Extract<CharacterBattleCreatureInit, { readonly kind: "character" }>["attack"]
+> &
+  Pick<
+    ReturnType<typeof admitCharacterWeaponAttackExecutionWeapon>,
+    "weaponObjectId"
+  >;
+
 function featureActor(input: {
   readonly combatantId?: CombatantId;
   readonly displayName?: string;
@@ -2400,12 +2441,7 @@ function featureActor(input: {
     CharacterBattleCreatureInit,
     { readonly kind: "character" }
   >["characterUnitRefs"];
-  readonly attack?:
-    | Extract<
-        CharacterBattleCreatureInit,
-        { readonly kind: "character" }
-      >["attack"]
-    | null;
+  readonly attack?: FeatureActorWeaponAttack | null;
   readonly spellcasting?: Extract<
     CharacterBattleCreatureInit,
     { readonly kind: "character" }
@@ -2433,6 +2469,18 @@ function featureActor(input: {
       : attack.weapon.properties.find(
           (property) => property.kind === "ammunition",
         );
+  const weapon =
+    attack === null
+      ? undefined
+      : {
+          itemId: attack.weaponObjectId,
+          unitId: attack.weapon.weaponUnitId,
+          grip: attack.weapon.properties.some(
+            (property) => property.kind === "two_handed",
+          )
+            ? ("two_handed" as const)
+            : ("one_handed" as const),
+        };
   return {
     combatantId: input.combatantId ?? actorId,
     displayName: input.displayName ?? "Feature Actor",
@@ -2449,25 +2497,20 @@ function featureActor(input: {
       knownLanguages: ["Common"],
       d20Statistics: testCharacterD20Statistics(),
       weaponMasteries: [],
-      armorClass:
-        attack === null
-          ? defaultArmorClassState()
-          : { ...defaultArmorClassState(), rightHandUse: "mainWeapon" },
+      armorClass: {
+        ...defaultArmorClassState(),
+        ...loadoutHandUses({
+          holdsShield: false,
+          holdsOffHandWeapon: false,
+          mainWeaponGrip: weapon?.grip,
+        }),
+      },
       size: "medium",
       speed: { walkFeet: movementFeet(30) },
       currentHp: Hp(input.currentHp ?? 12),
       maxHp: Hp(12),
       tempHp: Hp(0),
-      selectedLoadout:
-        attack === null
-          ? {}
-          : {
-              weapon: {
-                itemId: battleObjectId("main:feature-weapon"),
-                unitId: attack.weapon.weaponUnitId,
-                grip: "one_handed" as const,
-              },
-            },
+      selectedLoadout: weapon === undefined ? {} : { weapon },
       attack,
       unarmedStrike: {
         kind: "unarmedStrike",
@@ -2528,9 +2571,7 @@ function zeroAbilityWeaponAttack(
     | "weapon_dagger"
     | "weapon_shortbow"
     | "weapon_shortsword",
-): NonNullable<
-  Extract<CharacterBattleCreatureInit, { readonly kind: "character" }>["attack"]
-> {
+): FeatureActorWeaponAttack {
   const weapon = unitLibrary.requireUnit(unitId);
   if (weapon.kind !== "weapon") {
     throw new Error(`Expected ${unitId} weapon Unit.`);
@@ -2548,9 +2589,7 @@ function zeroAbilityWeaponAttack(
 
 function zeroAbilityWeaponAttackWithSyntheticMastery(
   unitId: "weapon_dagger" | "weapon_shortbow" | "weapon_shortsword",
-): NonNullable<
-  Extract<CharacterBattleCreatureInit, { readonly kind: "character" }>["attack"]
-> {
+): FeatureActorWeaponAttack {
   const weapon = unitLibrary.requireUnit(unitId);
   if (weapon.kind !== "weapon") {
     throw new Error(`Expected ${unitId} weapon Unit.`);
@@ -2584,8 +2623,18 @@ function unitResource(
 }
 
 function cuttingWordsResource(
-  unit: Extract<UnitRecord, { readonly kind: "class_feature" }>,
+  feature: Extract<UnitRecord, { readonly kind: "class_feature" }>,
 ): ReturnType<typeof unitResource> {
+  if (
+    feature.mechanics.family !== "reaction_roll_or_damage_reduction" ||
+    !("resourceUnitId" in feature.mechanics)
+  ) {
+    throw new Error("Expected Cutting Words to refer to its shared resource.");
+  }
+  const unit = unitLibrary.requireUnit(feature.mechanics.resourceUnitId);
+  if (unit.kind !== "class_feature" || !("resource" in unit.mechanics)) {
+    throw new Error("Expected the Bardic Inspiration resource Unit.");
+  }
   return { unit, usesRemaining: 1 };
 }
 
@@ -2833,7 +2882,6 @@ function savingThrowOutcomeFill(
 function damageRollFillWithGroups(
   hole: Pick<BattleHole, "kind" | "holeId">,
   groups: readonly (readonly number[])[],
-  selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[],
   weaponDamageDiceRollChoice?: Extract<
     BattleFill,
     { readonly kind: "rolledDice" }
@@ -2843,9 +2891,6 @@ function damageRollFillWithGroups(
   return {
     kind: "rolledDice",
     holeId: hole.holeId,
-    ...(selectedAttackDamageRiderProcedureRefs === undefined
-      ? {}
-      : { selectedAttackDamageRiderProcedureRefs }),
     ...(weaponDamageDiceRollChoice === undefined
       ? {}
       : { weaponDamageDiceRollChoice }),
@@ -3045,8 +3090,7 @@ function sneakAttackProcedureRefForProjection(
     (binding) =>
       binding.procedure.kind === "unitFeature" &&
       binding.procedure.execution.kind === "attackDamageRider" &&
-      binding.procedure.execution.trigger ===
-        "finesseOrRangedAttackWithAdvantageOrAlly",
+      "eligibility" in binding.procedure.execution,
   )?.procedureRef;
 }
 

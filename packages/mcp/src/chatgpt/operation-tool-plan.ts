@@ -19,7 +19,11 @@ import {
   SPELL_OPERATION_EXPOSURE,
 } from "./spell-operation-exposure.ts";
 export { CHATGPT_TOOL_PLAN };
-export type { ChatGptToolName, ChatGptToolFamily } from "./tool-catalog.ts";
+export type {
+  ChatGptToolName,
+  ChatGptToolFamily,
+  ChatGptDescribedToolName,
+} from "./tool-catalog.ts";
 export type {
   ChatGptExposure,
   ChatGptExposureAccounting,
@@ -66,8 +70,6 @@ export const CHATGPT_OPERATION_EXPOSURE = {
   },
   battleSubjects: BATTLE_SUBJECT_EXPOSURE,
   battleInterruptSubjects: {
-    "runtimeCommand.castAttackHitBonusActionSpell":
-      BATTLE_SUBJECT_EXPOSURE["runtimeCommand.castAttackHitBonusActionSpell"],
     "runtimeCommand.castTriggeredReactionSpell":
       BATTLE_SUBJECT_EXPOSURE["runtimeCommand.castTriggeredReactionSpell"],
     "runtimeCommand.opportunityAttack":
@@ -105,6 +107,8 @@ export const CHATGPT_OPERATION_EXPOSURE = {
       BATTLE_SUBJECT_EXPOSURE["runtimeCommand.interactWithObject"],
     "runtimeCommand.pickUpHeldWeapon":
       BATTLE_SUBJECT_EXPOSURE["runtimeCommand.pickUpHeldWeapon"],
+    "runtimeCommand.pickUpWeaponToCarry":
+      BATTLE_SUBJECT_EXPOSURE["runtimeCommand.pickUpWeaponToCarry"],
   },
   battleAdmissions: {
     bonusActionStandardAction: refine("battleSubjects"),
@@ -155,6 +159,8 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     persistentAreaSourceTurnTranslation: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     readyDeclaration: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     rolledDice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    heroicInspirationDamageDieDecision: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    heroicInspirationDamageDieReplacement: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     savingThrowOutcome: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     selfTransformationModeChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     shoveOutcome: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
@@ -175,10 +181,12 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     teleportDestination: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     temporaryAbilityCheckRollModeActiveEffectCount:
       CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    consumableHealingRecipient: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     temporaryHitPointChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     turnStartHeroicInspirationChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     triggeredUseDecision: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     simultaneousEffectOrder: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    cunningStrikeOption: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     toolPossessionFacts: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     turnConstraintSomaticSpellFailureOutcome:
       CHATGPT_ORDINARY_BATTLE_CONTINUATION,
@@ -212,9 +220,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     resolve: refine("interruptSelections"),
   },
   interruptSelections: {
-    castAttackHitBonusActionSpell: tool("cast_spell"),
     castTriggeredReactionSpell: tool("cast_spell"),
-    failedSaveReactionReroll: tool("reroll_failed_save"),
     opportunityAttack: tool("attack"),
     reactionRollOrDamageReduction: refine("reactionModifiers"),
     releaseReadiedAction: refine("readiedActionSubjects"),

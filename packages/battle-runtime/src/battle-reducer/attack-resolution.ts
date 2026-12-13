@@ -1,3 +1,5 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
+// KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK_OUTCOME.TRIGGERED_USE
 // Owns attack pipelines, standard action resolvers, off-hand/statblock/grapple
 // commands, attack fill validation, and attack action-resource spending.
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-ACTION-LIFECYCLE-001 RAW-STAT-BLOCK-BONUS-ACTION-LIFECYCLE-001 RAW-STAT-BLOCK-ATTACK-PROCEDURE-001 RAW-STAT-BLOCK-MULTIATTACK-001
@@ -17,6 +19,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-haste-positive
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_POSITIVE_EFFECTS
+import { recordLoadingWeaponFireInAttackAction } from "./loading-weapon.ts";
 import { combatantConditions } from "../active-effect/condition-ledger.ts";
 import {
   stateWithWeaponChangeAfterAttackAllowance,
@@ -91,6 +94,10 @@ import {
   resolveAttackDamageAbilityModifierChoice,
   type ResolvedAttackDamageAbilityModifierChoice,
 } from "./attack-damage-ability-modifier-choice.ts";
+import {
+  attackDamageDieFloorChoiceDiceIssue,
+  type AttackDamageGroupOperation,
+} from "./attack-damage-die-floor-choice.ts";
 
 import { extendSavingThrowOngoingFeatures } from "./attack-roll.ts";
 
@@ -108,10 +115,6 @@ import {
   applyTemporaryHitPoints,
   breakBattleConcentration,
 } from "./damage-apply.ts";
-import {
-  validateCunningStrikeDamageRollSelection,
-  type CunningStrikeContext,
-} from "./cunning-strike.ts";
 import { abilityCheckValueThatStands } from "./d20-test-rolls-that-stand.ts";
 import { abilityCheckValueAfterAcceptedReductions } from "./reaction-lowered-rolls.ts";
 
@@ -166,7 +169,6 @@ import {
 import {
   attackDamageComponents,
   clearPendingAttackRollMissToHitReplacementSelection,
-  selectedAttackDamageRiders,
   selectedAttackDamageDieFloorChoice,
   selectedWeaponDamageDiceRollChoice,
   weaponDamageComponent,
@@ -2141,8 +2143,6 @@ export function shoveFillSet(fills: readonly BattleFill[]): ShoveFillSet {
 
 type ResolvedAttackDamageSelection = {
   readonly abilityModifierChoice: ResolvedAttackDamageAbilityModifierChoice;
-  readonly attackDamageRiders: readonly AttackDamageRider[];
-  readonly cunningStrike: CunningStrikeContext | null;
   readonly weaponDamageDiceRollChoice: WeaponDamageDiceRollChoiceFill | null;
 };
 
@@ -2151,32 +2151,15 @@ export function validateAttackDamageFill(
   attack: SupportedAttackActionOption,
   critical: boolean,
   attackRoll: AttackRollResult,
-  eligibleAttackDamageRiders: readonly AttackDamageRider[],
+  /** The hit's damage riders, less any Cunning Strike effect's die cost. */
+  attackDamageRiders: readonly AttackDamageRider[],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
   ongoingDamageModifier = 0,
-  eligibleWeaponDamageDiceRollChoiceProcedureRefs: readonly BattleProcedureExecutionRef[] = [],
+  /** The weapon damage dice roll choices (Savage Attacker's) taken at the hit. */
+  takenWeaponDamageDiceRollChoiceProcedureRefs: readonly BattleProcedureExecutionRef[] = [],
   eligibleAttackDamageDieFloorChoiceProcedureRefs: readonly BattleProcedureExecutionRef[] = [],
-  eligibleCunningStrikeContexts: readonly CunningStrikeContext[] = [],
 ): Result.Result<ResolvedAttackDamageSelection, string> {
-  const selectedRiders = selectedAttackDamageRiders(
-    eligibleAttackDamageRiders,
-    fill.selectedAttackDamageRiderProcedureRefs,
-  );
-  if (selectedRiders === null) {
-    return Result.fail(
-      "Selected attack damage rider is not eligible for this attack.",
-    );
-  }
-  const cunningStrikeSelection = validateCunningStrikeDamageRollSelection({
-    fill,
-    selectedAttackDamageRiders: selectedRiders,
-    contexts: eligibleCunningStrikeContexts,
-  });
-  if (Result.isFailure(cunningStrikeSelection)) {
-    return Result.fail(cunningStrikeSelection.failure);
-  }
-  const { cunningStrike, attackDamageRiders } = cunningStrikeSelection.success;
   if (
     fill.holeId !==
     attackDamageHoleId(
@@ -2199,21 +2182,25 @@ export function validateAttackDamageFill(
     return Result.fail(spellDamageRerollIssue);
   }
 
-  const weaponDamageDiceRollChoice = selectedWeaponDamageDiceRollChoice(
-    eligibleWeaponDamageDiceRollChoiceProcedureRefs,
-    fill.weaponDamageDiceRollChoice,
+  const weaponDamageDiceRollChoiceResult = takenWeaponDamageDiceRollChoice(
+    fill,
+    takenWeaponDamageDiceRollChoiceProcedureRefs,
   );
-  if (
-    fill.weaponDamageDiceRollChoice !== undefined &&
-    weaponDamageDiceRollChoice === null
-  ) {
-    return Result.fail(
-      "Weapon damage dice roll choice is not eligible for this attack.",
-    );
+  if (Result.isFailure(weaponDamageDiceRollChoiceResult)) {
+    return Result.fail(weaponDamageDiceRollChoiceResult.failure);
   }
+  const weaponDamageDiceRollChoice = weaponDamageDiceRollChoiceResult.success;
   const attackDamageDieFloorChoiceIssue = validateAttackDamageDieFloorChoice(
     fill,
     eligibleAttackDamageDieFloorChoiceProcedureRefs,
+    attackDamageComponents(
+      attack,
+      critical,
+      attackRoll,
+      attackDamageRiders,
+      spellWeaponDamageRiders,
+      spellMarkedDamageRiders,
+    ),
   );
   if (attackDamageDieFloorChoiceIssue !== null) {
     return Result.fail(attackDamageDieFloorChoiceIssue);
@@ -2236,12 +2223,43 @@ export function validateAttackDamageFill(
     return diceIssue === null
       ? Result.succeed({
           abilityModifierChoice: choice,
-          attackDamageRiders,
-          cunningStrike,
           weaponDamageDiceRollChoice,
         })
       : Result.fail(diceIssue);
   });
+}
+
+/**
+ * The damage roll fill's weapon damage dice roll choice: one is made exactly
+ * when its use (Savage Attacker's) was taken at the hit. The fill carries one
+ * choice; the hit refuses a second taken one, so this only guards that.
+ */
+function takenWeaponDamageDiceRollChoice(
+  fill: BattleRolledDiceFill,
+  takenProcedureRefs: readonly BattleProcedureExecutionRef[],
+): Result.Result<WeaponDamageDiceRollChoiceFill | null, string> {
+  /* v8 ignore start -- @preserve -- Two weapon damage dice roll choices taken at one hit: the hit refuses the second where it is decided. */
+  if (takenProcedureRefs.length > 1) {
+    return Result.fail(
+      "A hit can take only one weapon damage dice roll choice.",
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  const choice = selectedWeaponDamageDiceRollChoice(
+    takenProcedureRefs,
+    fill.weaponDamageDiceRollChoice,
+  );
+  if (fill.weaponDamageDiceRollChoice !== undefined && choice === null) {
+    return Result.fail(
+      "A weapon damage dice roll choice needs its use taken at the hit.",
+    );
+  }
+  if (takenProcedureRefs.length > 0 && choice === null) {
+    return Result.fail(
+      "A weapon damage dice roll choice taken at the hit needs its two rolls and the roll chosen.",
+    );
+  }
+  return Result.succeed(choice);
 }
 
 export function resolveFollowUpAttackDamageChoice(input: {
@@ -2295,6 +2313,7 @@ export function validateAttackDamageAbilityModifierChoice(
 export function validateAttackDamageDieFloorChoice(
   fill: BattleRolledDiceFill,
   eligibleProcedureRefs: readonly BattleProcedureExecutionRef[],
+  components: readonly AttackDamageGroupOperation[],
 ): string | null {
   const selectedChoice = selectedAttackDamageDieFloorChoice(
     eligibleProcedureRefs,
@@ -2312,7 +2331,13 @@ export function validateAttackDamageDieFloorChoice(
   ) {
     return "Attack damage die floor choice is required for this attack.";
   }
-  return null;
+  return selectedChoice === null
+    ? null
+    : attackDamageDieFloorChoiceDiceIssue(
+        selectedChoice,
+        fill.value,
+        components,
+      );
 }
 
 export function validateRolledDiceForWeaponAttack(
@@ -2373,13 +2398,13 @@ export function validateRolledDiceForWeaponAttack(
       return candidateValidation.reason;
     }
     /* v8 ignore stop -- @preserve */
-    const selectedCandidate = weaponDamageDiceRollCandidate(
-      weaponDamageDiceRollChoice,
-      weaponDamageDiceRollChoice.selection,
-    );
+    const selectedCandidate =
+      weaponDamageDiceRollChoice.selection === "first"
+        ? weaponDamageDiceRollChoice.candidates[0]
+        : weaponDamageDiceRollChoice.candidates[1];
     /* v8 ignore start -- @preserve -- Malformed damage-choice selection: the submitted base weapon group must equal the candidate selected at discovery. */
     if (
-      JSON.stringify(groups[WEAPON_DAMAGE_DICE_GROUP_INDEX]?.results) !==
+      JSON.stringify(groups[0]?.results) !==
       JSON.stringify(selectedCandidate.results)
     ) {
       return "Selected weapon damage dice roll choice must match the base weapon damage group.";
@@ -2388,25 +2413,6 @@ export function validateRolledDiceForWeaponAttack(
   }
 
   return null;
-}
-
-/**
- * The damage group of a weapon attack's rolled-dice fill that holds the
- * weapon's damage dice. Under a weapon damage dice roll choice (Savage
- * Attacker) it holds the roll the roller picked.
- */
-export const WEAPON_DAMAGE_DICE_GROUP_INDEX = 0;
-
-/** One of the two rolls of a weapon damage dice roll choice. */
-export function weaponDamageDiceRollCandidate(
-  choice: WeaponDamageDiceRollChoiceFill,
-  candidate: WeaponDamageDiceRollChoiceFill["selection"],
-): WeaponDamageDiceRollChoiceFill["candidates"][number] {
-  return Match.value(candidate).pipe(
-    Match.when("first", () => choice.candidates[0]),
-    Match.when("second", () => choice.candidates[1]),
-    Match.exhaustive,
-  );
 }
 
 export function attackRollHitsWithCriticalThreshold(
@@ -2586,16 +2592,18 @@ export function openClassFeatureExtraAttackResource(input: {
     ...input.state.currentTurnResources,
     actionResources: [
       ...input.state.currentTurnResources.actionResources,
-      ...Array.from({ length: extraAttack.additionalAttacks }, () => ({
-        kind: "action" as const,
-        source: "classFeatureExtraAttack" as const,
+      {
+        kind: "action",
+        source: "classFeatureExtraAttack",
         sourceOwnerId: input.actorId,
         sourceProcedureRef: extraAttack.sourceProcedureRef,
         restriction: {
-          kind: "exclude" as const,
+          kind: "exclude",
           actions: ATTACK_ONLY_ACTION_RESOURCE_EXCLUDED_ACTIONS,
         },
-      })),
+        remainingAttacks: extraAttack.additionalAttacks,
+        firedLoadingWeaponObjectIds: [],
+      },
     ],
   };
 }
@@ -2641,19 +2649,7 @@ export function spendAttackAction(
       actorId,
       attack,
     });
-    const nextState =
-      timing.kind === "acceptedAttack"
-        ? spendAmmunitionForAcceptedAttack({
-            state: resourcesSpent,
-            actorId,
-            attack,
-          })
-        : resourcesSpent;
-    return {
-      tag: "resolved",
-      state: nextState,
-      snapshot: snapshotBattle(nextState),
-    };
+    return resolveSpentAttackAction(resourcesSpent, actorId, attack, timing);
   }
 
   const spent = spendAttackTurnResources(
@@ -2677,15 +2673,23 @@ export function spendAttackAction(
           actorId,
           spentResource,
         });
+  const afterLoadingWeaponFire =
+    timing.kind === "acceptedAttack"
+      ? recordLoadingWeaponFireInAttackAction(
+          afterExtraAttackResource,
+          actorId,
+          attack,
+        )
+      : afterExtraAttackResource;
   const nextTurnResources =
     attack.kind === "weapon" && isLightMeleeWeapon(attack.weapon)
       ? {
-          ...afterExtraAttackResource,
+          ...afterLoadingWeaponFire,
           lightWeaponAttackMade: {
             weaponItemId: heldWeaponItemIdForAttack(state, actorId, attack),
           },
         }
-      : afterExtraAttackResource;
+      : afterLoadingWeaponFire;
   const nextTurnResourcesWithoutPendingReplacement =
     clearPendingAttackRollMissToHitReplacementSelection(
       nextTurnResources,
@@ -2700,19 +2704,24 @@ export function spendAttackAction(
     actorId,
     attack,
   });
+  return resolveSpentAttackAction(resourcesSpentState, actorId, attack, timing);
+}
+
+function resolveSpentAttackAction(
+  resourcesSpent: BattleState,
+  actorId: CombatantId,
+  attack: BoundSupportedAttackActionOption,
+  timing: { readonly kind: "acceptedAttack" | "attackPreventedBeforeRoll" },
+) {
   const nextState =
     timing.kind === "acceptedAttack"
       ? spendAmmunitionForAcceptedAttack({
-          state: resourcesSpentState,
+          state: resourcesSpent,
           actorId,
           attack,
         })
-      : resourcesSpentState;
-  return {
-    tag: "resolved",
-    state: nextState,
-    snapshot: snapshotBattle(nextState),
-  };
+      : resourcesSpent;
+  return resolvedResult(nextState);
 }
 
 function spendAttackTurnResources(

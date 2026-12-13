@@ -4,6 +4,7 @@ import {
   abilityScoreAssignment,
   characterDraftId,
   CreationClassPathSchema,
+  RolledCreationClassLevelSchema,
   creationChoiceOptionId,
   draftRevision,
   parseCreationHoleId,
@@ -38,7 +39,7 @@ const ChoiceCreationFillArgsSchema = Schema.Struct({
   optionIds: Schema.Array(Schema.String).pipe(
     Schema.annotate({
       description:
-        "Choice option ids from the matching holes[].options[].optionId. Respect the hole cardinality returned by discovery.",
+        "Choice option ids from the matching holes[].options[].optionId.",
     }),
   ),
 });
@@ -100,7 +101,7 @@ const AbilityScoreCreationFillArgsSchema = Schema.Struct({
 });
 
 const progressionClassPathDescription =
-  "Ordered class Unit ids from the progression hole's classes, one per character level, starting at level 1. Follow the hole's capabilities. Later levels use fixed HP.";
+  "One entry per character level, in level order. Level 1 is a class Unit id; for later levels, use a class Unit id for fixed HP or a rolled HP entry. Follow the hole's capabilities and the chosen class's hitPointDie.";
 const ProgressionCreationFillArgsSchema = Schema.Struct({
   kind: Schema.Literal("progression"),
   holeId: Schema.String.pipe(
@@ -134,7 +135,7 @@ export const FillCreationHolesArgsSchema = Schema.Struct({
   fills: Schema.Array(CreationFillArgsSchema).pipe(
     Schema.annotate({
       description:
-        "Atomic batch of current creation-hole fills. Follow creationInputs[].fillSchema from discovery or the prior response and preserve kind and holeId.",
+        "Current creation-hole fills from creationInputs[].fillSchema in discovery or the prior response.",
     }),
   ),
 });
@@ -176,15 +177,22 @@ export function creationInputGuidance(holes: readonly CreationHole[]) {
             ({ throughClassLevel }) => throughClassLevel,
           ),
         );
+        const classIds = Schema.Literals(
+          progression.classes.map(({ classUnitId }) => classUnitId),
+        );
         return mcpObjectJsonSchema(
           Schema.Struct({
             ...ProgressionCreationFillArgsSchema.fields,
             holeId: Schema.Literal(progression.holeId),
-            classPath: Schema.NonEmptyArray(
-              Schema.Literals(
-                progression.classes.map(({ classUnitId }) => classUnitId),
-              ),
-            ).pipe(
+            classPath: Schema.TupleWithRest(Schema.Tuple([classIds]), [
+              Schema.Union([
+                classIds,
+                RolledCreationClassLevelSchema.mapFields((fields) => ({
+                  ...fields,
+                  classUnitId: classIds,
+                })),
+              ]),
+            ]).pipe(
               Schema.check(Schema.isMaxLength(maximumLevel)),
               Schema.annotate({ description: progressionClassPathDescription }),
             ),
@@ -197,7 +205,7 @@ export function creationInputGuidance(holes: readonly CreationHole[]) {
       holeId: hole.holeId,
       fillSchema,
       instructions:
-        "Submit one complete fill matching fillSchema in apply_character_creation_choices.fills. Preserve kind and holeId; use the current draft revision as expectedRevision.",
+        "Submit this fill through apply_character_creation_choices.fills using the current draft revision as expectedRevision.",
     };
   });
 }

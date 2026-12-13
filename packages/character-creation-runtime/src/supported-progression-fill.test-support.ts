@@ -12,7 +12,6 @@ import {
   creationHoleId,
   discoverCreationHoles,
   fillCreationHoles,
-  progressionClassPath,
   parseCreationHoleId,
   unitChoiceSourceKey,
   unitChoiceSourceUnitId,
@@ -431,15 +430,26 @@ export function completeSupportedProgressionDraft(input: {
     Record<CharacterDraftChoicePath, readonly CreationChoiceOptionId[]>
   >;
   readonly fixtureOptionIds?: SupportedFillFixtureOptionIds;
+  readonly selectLoadout?: (source: LoadoutSource) => boolean;
   readonly requirePreferredOptionForSource?: (
     source: UnitChoiceSource,
   ) => boolean;
 }): CharacterDraft {
-  const classPath = progressionClassPath(input.progression);
+  const classPath: ProgressionCreationFill["classPath"] = [
+    input.progression.startingClass,
+    ...input.progression.advancements.map(({ classUnitId, hitPointRule }) =>
+      hitPointRule.tag === "rolledHigherLevelGain"
+        ? { classUnitId, hitPointRule }
+        : classUnitId,
+    ),
+  ];
 
   return completeCreationDraftWithFill({
     draftId: input.draftId,
     unitLibrary: input.unitLibrary,
+    ...(input.selectLoadout === undefined
+      ? {}
+      : { selectLoadout: input.selectLoadout }),
     fillForHole: (hole) =>
       supportedFillForHole({
         hole,
@@ -480,6 +490,7 @@ export function completeCreationDraftWithFill(input: {
   readonly draftId: string;
   readonly unitLibrary: UnitCatalog;
   readonly fillForHole: (hole: CreationHole) => CreationFill;
+  readonly selectLoadout?: (source: LoadoutSource) => boolean;
 }): CharacterDraft {
   let draft = createCharacterDraft({
     unitLibrary: input.unitLibrary,
@@ -498,6 +509,7 @@ export function completeCreationDraftWithFill(input: {
     const claimedLoadoutSlots = new Set<LoadoutSource["slot"]>();
     const fills = holes.flatMap((hole) => {
       if (hole.source.tag === "loadout") {
+        if (input.selectLoadout?.(hole.source) === false) return [];
         if (claimedLoadoutSlots.has(hole.source.slot)) return [];
         claimedLoadoutSlots.add(hole.source.slot);
       }

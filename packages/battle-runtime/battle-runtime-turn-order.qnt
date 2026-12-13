@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: qnt-owner unit-feature.weapon-mastery-vex
+// KERNEL-COVERAGE: qnt-owner BATTLE.FEATURE.WEAPON_MASTERY_VEX
 // -*- mode: Bluespec; -*-
 // KERNEL-COVERAGE: qnt-owner BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS
 
@@ -234,6 +236,9 @@ module battleRuntimeTurnOrder {
     }
 
   pure def endOfCasterNextTurnExpiresAtRound(state: BattleState, source: Actor): int =
-    if (currentActor(state) == source) state.initiative.round + 1 else state.initiative.round
+    if (state.initiative.stillToAct.waiting.foldl(false, (found, actor) => found or actor == source))
+      state.initiative.round
+    else
+      state.initiative.round + 1
 
 }

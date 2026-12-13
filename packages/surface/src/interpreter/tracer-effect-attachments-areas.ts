@@ -2,6 +2,7 @@ import type { AreaDirectEffectAtom } from "../surface/types.ts";
 import type { TraceEdge, TraceNode, TraceNodeId } from "./tracer-model.ts";
 import {
   describeAreaShape,
+  describeCubeArea,
   describeContainerStorage,
   describeDamageTypeRef,
   describeDc,
@@ -591,7 +592,7 @@ export function traceAttachmentAndAreaEffectAtom(
         atomKind: "area_section_burns_away",
         label: [
           "area_section_burns_away",
-          `${describeAreaShape(e.section)} exposed to ${e.exposure}`,
+          `${describeCubeArea(e.section.sideFeet)} exposed to ${e.exposure}`,
           `after: ${describeDurationValue(e.burnsAwayAfter)}`,
           `start-turn fire: ${describeDiceAmount(
             e.creatureStartsTurnInFireDamage.amount,
@@ -850,13 +851,13 @@ export function traceAttachmentAndAreaEffectAtom(
       });
       return id;
     }
-    /* v8 ignore start -- @preserve -- this attachment/area effect subset is decoder-narrowed to the handled tags */
-    default: {
-      const _exhaustive: never = e;
-      throw new Error(
-        `unhandled attachment or area effect atom: ${String(_exhaustive)}`,
-      );
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- this attachment/area effect subset is decoder-narrowed to the handled tags */
+  {
+    const _exhaustive: never = e;
+    throw new Error(
+      `unhandled attachment or area effect atom: ${String(_exhaustive)}`,
+    );
+  }
+  /* v8 ignore stop -- @preserve */
 }

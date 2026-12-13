@@ -1,4 +1,3 @@
-import { isReadonlyArrayNonEmpty } from "effect/Array";
 import { spellFillSetTargetSelection } from "./spells-resolve-fill-set.ts";
 import * as Result from "effect/Result";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-fog-cloud-obscurement spell.invocation-flaming-sphere-hazard-ram spell.invocation-moonbeam-movable-zone
@@ -1049,14 +1048,12 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
     return invalidResult(input.input.state, "invalidFill", areaValidation);
   }
   /* v8 ignore stop -- @preserve */
-  if (isReadonlyArrayNonEmpty(failedTargetIds)) {
+  if (failedTargetIds.length > 0) {
     const saveFailedReactionWindow = maybeOpenInterruptWindow(
       input.input.state,
       {
         trigger: "saveFailed",
-        failedTargetIds,
-        // The area's failed save pushes the creature and applies no condition.
-        appliedConditions: [],
+        targetId: failedTargetIds[0]!,
         sourceProcedureRef: input.invocation.sourceProcedureRef,
         continuation: spellReplayContinuation(input.input),
       },

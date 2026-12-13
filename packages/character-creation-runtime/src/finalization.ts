@@ -48,7 +48,10 @@ import {
   type SurfaceReadIssue,
   type UnitReaderResult,
 } from "@dnd/surface/surface/character-creation-readers";
-import { shortRestExhaustionActivation } from "@dnd/surface/surface/mechanics-admission";
+import {
+  d20TestFeatureDieOwnUse,
+  shortRestExhaustionActivation,
+} from "@dnd/surface/surface/mechanics-admission";
 import { SKILLS } from "@dnd/surface/surface/types";
 import type {
   Ability,
@@ -118,6 +121,7 @@ import {
 import {
   projectCharacterCreationClassFeatureSources,
   projectCharacterCreationFeature,
+  type CharacterCreationClassFeatureFacts,
   type CharacterCreationSpeciesTraitFacts,
 } from "./character-feature-projection.ts";
 import { characterBuildClassFeatureOwnerLevel } from "./class-feature-facts.ts";
@@ -6560,12 +6564,9 @@ function supportedCharacterBuildResourceForUnit(
   )
     return undefined;
   const mechanics = projection.value.facts.mechanics;
-  if (mechanics.family === "martial_arts_self_healing") {
-    return { unitId: unit.id, resource: mechanics.resource };
-  }
-  const restExhaustionActivation = shortRestExhaustionActivation(mechanics);
-  if (restExhaustionActivation !== undefined) {
-    return { unitId: unit.id, resource: restExhaustionActivation.resource };
+  const projectedResource = classFeatureExecutionResource(mechanics);
+  if (projectedResource !== undefined) {
+    return { unitId: unit.id, resource: projectedResource };
   }
   if (!supportsCharacterBuildResourceUnitId(unit.id, supportProfile))
     return undefined;
@@ -6578,6 +6579,22 @@ function supportedCharacterBuildResourceForUnit(
     Option.getOrUndefined,
   );
   return resource === undefined ? undefined : { unitId: unit.id, resource };
+}
+
+function classFeatureExecutionResource(
+  mechanics: CharacterCreationClassFeatureFacts["mechanics"],
+): CharacterBuildResource["resource"] | undefined {
+  if (mechanics.family === "martial_arts_self_healing") {
+    return mechanics.resource;
+  }
+  if (mechanics.family === "circle_spell_recovery") {
+    return mechanics.preparedSpellFreeCast.resource;
+  }
+  const restExhaustionActivation = shortRestExhaustionActivation(mechanics);
+  if (restExhaustionActivation !== undefined) {
+    return restExhaustionActivation.resource;
+  }
+  return d20TestFeatureDieOwnUse(mechanics)?.resource;
 }
 
 export function unitRefs(

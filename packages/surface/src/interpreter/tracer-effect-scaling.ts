@@ -226,8 +226,10 @@ export function traceEffectAtomScaling(
         "detect",
         "locate_kind",
         "object_location_sense",
+        "creature_location_sense",
         "block_divination_targeting_and_scrying_perception",
         "divination_omen",
+        "divination_question_answer",
         "assign_courier_task",
         "magical_identity_mask",
         "set_speed",
@@ -244,6 +246,7 @@ export function traceEffectAtomScaling(
         "block_reanimation",
         "ignite_objects",
         "create_object",
+        "shape_stone",
         "create_illusion",
         "create_phantasmal_illusion",
         "force_drop_item",
@@ -531,10 +534,9 @@ export function traceOngoingChoiceEffectScaling(
       return;
     case "modify_ac_set_floor":
       return;
-    default:
-      traceEffectAtomScaling(eff, effectId, slotId, nodes, edges, ids);
-      return;
   }
+  traceEffectAtomScaling(eff, effectId, slotId, nodes, edges, ids);
+  return;
 }
 
 export function describeUsageLimit(limit: UsageLimit): string {
@@ -543,11 +545,11 @@ export function describeUsageLimit(limit: UsageLimit): string {
       return "once per turn";
     case "once_per_round":
       return "once per round";
-    /* v8 ignore start -- @preserve -- UsageLimit is decoder-narrowed to the two handled kinds */
-    default: {
-      const _: never = limit.kind;
-      throw new Error(`unhandled usage limit: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- UsageLimit is decoder-narrowed to the two handled kinds */
+  {
+    const _: never = limit.kind;
+    throw new Error(`unhandled usage limit: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }

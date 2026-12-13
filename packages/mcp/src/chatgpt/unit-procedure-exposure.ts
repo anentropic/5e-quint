@@ -25,6 +25,7 @@ const UNIT_PROCEDURE_EXPOSURE = {
   bonusActionDelegatedStandardActions: tools("dash", "disengage", "hide"),
   bonusActionHealingMovementRider: boundContinuation(),
   ongoingFeatureActivationMovementRider: boundContinuation(),
+  ongoingFeatureConditionImmunity: internal(),
   passiveInitiativeRollMode: internal(),
   brutalStrike: boundContinuation(),
   combatTurnStartHeroicInspiration: internal(),
@@ -40,7 +41,6 @@ const UNIT_PROCEDURE_EXPOSURE = {
   extraActionGrant: tool("gain_extra_action"),
   d20TestFeatureDie: boundContinuation(),
   failedSavingThrowReroll: boundContinuation(),
-  failedSavingThrowRerollReaction: boundContinuation(),
   grappler: internal(),
   hideActionObscurementPermission: internal(),
   huntersPrey: boundContinuation(),
@@ -77,7 +77,9 @@ const UNIT_PROCEDURE_EXPOSURE = {
   saveDamageReplacement: internal(),
   selfRestorationAtTurnEnd: boundContinuation(),
   selfBonusActionHealing: tool("heal_self"),
+  spellConcentrationDamageProtection: internal(),
   spellSlotHealingModifier: internal(),
+  spellSlotHealingCasterRecovery: internal(),
   stunningStrike: boundContinuation(),
   tacticalMasterReplacement: boundContinuation(),
   weaponDamageDiceRollChoice: boundContinuation(),
@@ -87,6 +89,7 @@ const UNIT_PROCEDURE_EXPOSURE = {
   weaponMasterySap: internal(),
   weaponMasterySlow: internal(),
   weaponMasteryTopple: boundContinuation(),
+  weaponMasteryVex: internal(),
   weaponOrUnarmedCriticalRange19: internal(),
   zeroHitPointReplacement: boundContinuation(),
 } as const satisfies Readonly<
@@ -121,8 +124,6 @@ const SHARED_UNIT_PROCEDURE_EXPOSURE = {
     UNIT_PROCEDURE_EXPOSURE["enemyZeroHitPointTemporaryHitPoints"],
   d20TestFeatureDie: UNIT_PROCEDURE_EXPOSURE["d20TestFeatureDie"],
   failedSavingThrowReroll: UNIT_PROCEDURE_EXPOSURE["failedSavingThrowReroll"],
-  failedSavingThrowRerollReaction:
-    UNIT_PROCEDURE_EXPOSURE["failedSavingThrowRerollReaction"],
   grappler: UNIT_PROCEDURE_EXPOSURE["grappler"],
   hideActionObscurementPermission:
     UNIT_PROCEDURE_EXPOSURE["hideActionObscurementPermission"],
@@ -156,6 +157,8 @@ const SHARED_UNIT_PROCEDURE_EXPOSURE = {
   rogueSteadyAim: UNIT_PROCEDURE_EXPOSURE["rogueSteadyAim"],
   saveDamageReplacement: UNIT_PROCEDURE_EXPOSURE["saveDamageReplacement"],
   spellSlotHealingModifier: UNIT_PROCEDURE_EXPOSURE["spellSlotHealingModifier"],
+  spellSlotHealingCasterRecovery:
+    UNIT_PROCEDURE_EXPOSURE["spellSlotHealingCasterRecovery"],
   stunningStrike: UNIT_PROCEDURE_EXPOSURE["stunningStrike"],
   weaponDamageDiceRollChoice:
     UNIT_PROCEDURE_EXPOSURE["weaponDamageDiceRollChoice"],
@@ -183,6 +186,8 @@ export const UNIT_SUPPORT_EXPOSURE = {
   selfRestorationAtTurnEnd: UNIT_PROCEDURE_EXPOSURE["selfRestorationAtTurnEnd"],
   ongoingFeatureActivationMovementRider:
     UNIT_PROCEDURE_EXPOSURE["ongoingFeatureActivationMovementRider"],
+  ongoingFeatureConditionImmunity:
+    UNIT_PROCEDURE_EXPOSURE["ongoingFeatureConditionImmunity"],
   passiveInitiativeRollMode:
     UNIT_PROCEDURE_EXPOSURE["passiveInitiativeRollMode"],
   ...SHARED_UNIT_PROCEDURE_EXPOSURE,
@@ -206,6 +211,8 @@ export const UNIT_SUPPORT_EXPOSURE = {
   markedDamageSecondaryTarget:
     UNIT_PROCEDURE_EXPOSURE["markedDamageSecondaryTarget"],
   passiveDamageResistance: UNIT_PROCEDURE_EXPOSURE["passiveDamageResistance"],
+  spellConcentrationDamageProtection:
+    UNIT_PROCEDURE_EXPOSURE["spellConcentrationDamageProtection"],
   tacticalMasterReplacement:
     UNIT_PROCEDURE_EXPOSURE["tacticalMasterReplacement"],
   weaponMasteryCleave: UNIT_PROCEDURE_EXPOSURE["weaponMasteryCleave"],
@@ -214,6 +221,7 @@ export const UNIT_SUPPORT_EXPOSURE = {
   weaponMasterySap: UNIT_PROCEDURE_EXPOSURE["weaponMasterySap"],
   weaponMasterySlow: UNIT_PROCEDURE_EXPOSURE["weaponMasterySlow"],
   weaponMasteryTopple: UNIT_PROCEDURE_EXPOSURE["weaponMasteryTopple"],
+  weaponMasteryVex: UNIT_PROCEDURE_EXPOSURE["weaponMasteryVex"],
   weaponOrUnarmedCriticalRange19:
     UNIT_PROCEDURE_EXPOSURE["weaponOrUnarmedCriticalRange19"],
 } as const satisfies ChatGptExposureAccounting["unitSupportProcedures"];

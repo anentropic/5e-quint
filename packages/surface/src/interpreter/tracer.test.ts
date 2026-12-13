@@ -15,6 +15,7 @@ import conjureAnimalsInput from "../../content/conjure_animals.json";
 import dispelMagicInput from "../../content/dispel_magic.json";
 import dispelEvilAndGoodInput from "../../content/dispel_evil_and_good.json";
 import dragonsBreathInput from "../../content/dragons_breath.json";
+import divinationInput from "../../content/divination.json";
 import enlargeReduceInput from "../../content/enlarge_reduce.json";
 import flameBladeInput from "../../content/flame_blade.json";
 import fighterWeaponMasteryInput from "../../content/fighter_weapon_mastery.json";
@@ -22,7 +23,10 @@ import fighterTacticalShiftInput from "../../content/fighter_tactical_shift.json
 import hasteInput from "../../content/haste.json";
 import heatMetalInput from "../../content/heat_metal.json";
 import huntersMarkInput from "../../content/hunters_mark.json";
+import barbarianFrenzyInput from "../../content/barbarian_frenzy.json";
+import rogueSneakAttackInput from "../../content/rogue_sneak_attack.json";
 import locateAnimalsOrPlantsInput from "../../content/locate_animals_or_plants.json";
+import locateCreatureInput from "../../content/locate_creature.json";
 import locateObjectInput from "../../content/locate_object.json";
 import bagOfHoldingInput from "../../content/magic_item_bag_of_holding.json";
 import chimeOfOpeningInput from "../../content/magic_item_chime_of_opening.json";
@@ -38,6 +42,7 @@ import silenceInput from "../../content/silence.json";
 import searingSmiteInput from "../../content/searing_smite.json";
 import spiritualWeaponInput from "../../content/spiritual_weapon.json";
 import spikeGrowthInput from "../../content/spike_growth.json";
+import stoneShapeInput from "../../content/stone_shape.json";
 import summonDragonInput from "../../content/summon_dragon.json";
 import goblinWarriorInput from "../../content/stat_block_goblin_warrior.json";
 import webInput from "../../content/web.json";
@@ -1331,6 +1336,20 @@ describe("Surface trace interpreter", () => {
     ).toBe("hole");
   });
 
+  test("labels an attack damage rider's conditions beside its trigger", () => {
+    const attackRollLabel = (input: unknown) =>
+      traceUnit(decodeUnitRecordSync(input)).nodes.find(
+        (node) => node.atomKind === "attack_roll",
+      )?.label;
+
+    expect(attackRollLabel(rogueSneakAttackInput)).toContain(
+      "\n(advantage_or_non_incapacitated_ally_within_5ft_of_target_without_disadvantage)",
+    );
+    expect(attackRollLabel(barbarianFrenzyInput)).toContain(
+      "\n(rage_active_and_reckless_attack_used_this_turn, first_target_hit_this_turn)",
+    );
+  });
+
   test("traces transfer mechanics retained inside a mark attachment hole", () => {
     const trace = traceUnit(decodeUnitRecordSync(huntersMarkInput));
 
@@ -1804,6 +1823,48 @@ describe("Surface trace interpreter", () => {
     );
   });
 
+  test("renders Stone Shape's two stone subjects and the created object's limits", () => {
+    const trace = traceUnit(decodeUnitRecordSync(stoneShapeInput));
+
+    expect(trace.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          atomKind: "shape_stone",
+          label: [
+            "shape_stone",
+            "stone object: medium or smaller",
+            "stone section: at most 5 ft in each dimension",
+            "shape: caster_chosen",
+            "created object: at most 2 hinges and 1 latch",
+            "finer mechanical detail: impossible",
+          ].join("\n"),
+        }),
+      ]),
+    );
+  });
+
+  test("renders Locate Creature search criteria and exclusions", () => {
+    const trace = traceUnit(decodeUnitRecordSync(locateCreatureInput));
+
+    expect(trace.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          atomKind: "creature_location_sense",
+          label: [
+            "creature_location_sense",
+            "familiar_named_or_described_creature",
+            "nearest creature kind seen within 30 ft (at_least_once)",
+            "range: 1000 ft",
+            "location: direction",
+            "movement: direction_when_moving",
+            "excludes: named_or_described_creature_in_different_form",
+            "blocked_by: any_thickness_of_lead_direct_path",
+          ].join("\n"),
+        }),
+      ]),
+    );
+  });
+
   test("renders Locate Object as object location and motion disclosure", () => {
     const trace = traceUnit(decodeUnitRecordSync(locateObjectInput));
 
@@ -1883,6 +1944,29 @@ describe("Surface trace interpreter", () => {
           label: expect.stringContaining(
             "permanent after 30 daily casts on same_target",
           ),
+        }),
+      ]),
+    );
+  });
+
+  test("renders Divination as a truthful reply to one question about the next seven days", () => {
+    const trace = traceUnit(decodeUnitRecordSync(divinationInput));
+
+    expect(trace.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          atomKind: "divination_question_answer",
+          label: [
+            "divination_question_answer",
+            "source: god_or_gods_servants",
+            "questions: 1",
+            "subject: specific_goal_event_or_activity within 7 days",
+            "answer: gm_truthful_reply",
+            "example forms: short_phrase, cryptic_rhyme",
+            "changed circumstances: not_accounted_for",
+            "repeat casting: 25% cumulative_percent_per_cast_after_first until long_rest",
+            "repeat result: no_answer",
+          ].join("\n"),
         }),
       ]),
     );

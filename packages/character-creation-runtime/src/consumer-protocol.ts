@@ -10,6 +10,8 @@ export {
   creationChoiceOptionId,
   creationHoleId,
   CreationClassPathSchema,
+  CreationProgressionClassFactSchema,
+  RolledCreationClassLevelSchema,
   INITIAL_PROGRESSION_DRAFT_PATH,
   ProgressionCapabilitiesSchema,
   characterEquipmentItemSourceFromId,
@@ -133,6 +135,7 @@ export {
   weaponMasteryChoiceProfileForProgression,
 } from "./weapon-mastery.ts";
 export {
+  ARMOR_OF_SHADOWS_INVOCATION_OPTION,
   eldritchInvocationOptionForInvocationId,
   eldritchInvocationRepeatableChoiceSatisfiesRule,
 } from "./eldritch-invocations.ts";
@@ -189,6 +192,8 @@ export type {
 
 export {
   ownedItemChargePoolDefinition,
+  ownedConsumableHealingDefinition,
+  ownedConsumableIsIntact,
   applyOwnedItemDawnRecharge,
   discoverOwnedItemDawnRecharge,
   type CheckedDawnOccurrence,

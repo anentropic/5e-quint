@@ -31,6 +31,11 @@ const canonicalWeaponMasteries = [
     masteryProperty: "cleave",
   },
   {
+    weaponUnitId: "weapon_light_crossbow",
+    masteryUnitId: "mastery_slow",
+    masteryProperty: "slow",
+  },
+  {
     weaponUnitId: "weapon_longsword",
     masteryUnitId: "mastery_sap",
     masteryProperty: "sap",
@@ -80,6 +85,56 @@ const canonicalWeaponMasteries = [
     masteryUnitId: "mastery_slow",
     masteryProperty: "slow",
   },
+  {
+    weaponUnitId: "weapon_greatclub",
+    masteryUnitId: "mastery_push",
+    masteryProperty: "push",
+  },
+  {
+    weaponUnitId: "weapon_trident",
+    masteryUnitId: "mastery_topple",
+    masteryProperty: "topple",
+  },
+  {
+    weaponUnitId: "weapon_war_pick",
+    masteryUnitId: "mastery_sap",
+    masteryProperty: "sap",
+  },
+  {
+    weaponUnitId: "weapon_battleaxe",
+    masteryUnitId: "mastery_topple",
+    masteryProperty: "topple",
+  },
+  {
+    weaponUnitId: "weapon_warhammer",
+    masteryUnitId: "mastery_push",
+    masteryProperty: "push",
+  },
+  {
+    weaponUnitId: "weapon_handaxe",
+    masteryUnitId: "mastery_vex",
+    masteryProperty: "vex",
+  },
+  {
+    weaponUnitId: "weapon_sickle",
+    masteryUnitId: "mastery_nick",
+    masteryProperty: "nick",
+  },
+  {
+    weaponUnitId: "weapon_rapier",
+    masteryUnitId: "mastery_vex",
+    masteryProperty: "vex",
+  },
+  {
+    weaponUnitId: "weapon_javelin",
+    masteryUnitId: "mastery_slow",
+    masteryProperty: "slow",
+  },
+  {
+    weaponUnitId: "weapon_dart",
+    masteryUnitId: "mastery_vex",
+    masteryProperty: "vex",
+  },
 ] as const;
 
 const weaponMasteryReferencePath = {
@@ -100,7 +155,7 @@ describe("weapon definition admission", () => {
     );
   });
 
-  test("admits every published weapon root, and marks the Nick and Vex masteries unsupported", () => {
+  test("admits every published weapon root and reports Nick as the only unsupported mastery", () => {
     const weaponRoots = unitLibrary.listUnits().filter(isWeaponDefinitionUnit);
     const surfaceGraph = inspectWeaponMasteryReferenceGraph({
       weaponRoots,
@@ -177,7 +232,9 @@ describe("weapon definition admission", () => {
     expect(supported.sort(byWeapon)).toEqual(
       [...canonicalWeaponMasteries]
         .filter(({ masteryProperty }) =>
-          ["cleave", "sap", "slow", "topple"].includes(masteryProperty),
+          ["cleave", "push", "sap", "slow", "topple", "vex"].includes(
+            masteryProperty,
+          ),
         )
         .map(({ weaponUnitId, masteryProperty }) => ({
           weaponUnitId,
@@ -188,8 +245,7 @@ describe("weapon definition admission", () => {
     expect(unsupported.sort(byWeapon)).toEqual(
       [
         { weaponUnitId: "weapon_dagger", masteryUnitId: "mastery_nick" },
-        { weaponUnitId: "weapon_shortsword", masteryUnitId: "mastery_vex" },
-        { weaponUnitId: "weapon_shortbow", masteryUnitId: "mastery_vex" },
+        { weaponUnitId: "weapon_sickle", masteryUnitId: "mastery_nick" },
       ]
         .map((expected) => ({
           ...expected,
@@ -204,6 +260,22 @@ describe("weapon definition admission", () => {
       expect(admission.facts).not.toHaveProperty("weaponUnitId");
       expect(admission.facts).not.toHaveProperty("masteryUnitId");
     }
+  });
+
+  test("the published Rapier admits Finesse and 1d8 Piercing for an ordinary attack", () => {
+    const weapon = requireWeapon("weapon_rapier");
+    expect(
+      admitWeaponDefinition({ weapon, unitCatalog: unitLibrary }),
+    ).toMatchObject({
+      tag: "admitted",
+      masterySupport: "supported",
+      facts: {
+        category: "martial",
+        usage: "melee",
+        damage: { kind: "dice", dice: 1, dieSize: 8, damageType: "piercing" },
+        properties: [{ kind: "finesse" }],
+      },
+    });
   });
 
   test("accumulates independent missing, wrong-kind and ambiguous rooted issues", () => {

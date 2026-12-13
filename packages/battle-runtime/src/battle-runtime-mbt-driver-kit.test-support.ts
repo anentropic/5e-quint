@@ -1,8 +1,10 @@
 import {
   battleResolutionHolesForTest,
   rangedAttackEnemyProximityFactsForTest,
+  withAttackDamageUseDecisions,
 } from "./battle-runtime.test-support.ts";
 import { ordinaryMovementPath } from "./battle-reducer/movement-path.ts";
+import { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
   statBlockId as parseSharedStatBlockId,
@@ -700,7 +702,6 @@ type MbtHole =
   | "StatBlockRechargeRoll"
   | "LevitateAltitudeChange"
   | "LevitateInitialRise";
-type MbtLastResult = "init" | "needsHoles" | "resolved" | "invalid";
 type MbtLastInvalidReason = "" | "invalidFill" | "staleSubject" | "wrongActor";
 type SpellTargetSubject =
   | Extract<BattleSubject, { readonly tag: "actionSpell" }>
@@ -812,31 +813,31 @@ type MbtProjection = {
   readonly multiattackDispatchesAvailable: number;
   readonly sneakAttackUsedThisTurn: boolean;
   readonly holes: readonly MbtHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 type WeaponAttackOrderingProjection = {
   readonly stage: WeaponAttackOrderingStage;
   readonly holes: readonly WeaponAttackOrderingHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly orderingError: WeaponAttackOrderingError;
 };
 type SaveGatedSpellOrderingProjection = {
   readonly stage: SaveGatedSpellOrderingStage;
   readonly holes: readonly SaveGatedSpellOrderingHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly orderingError: SaveGatedSpellOrderingError;
 };
 type SpellAttackOrderingProjection = {
   readonly stage: SpellAttackOrderingStage;
   readonly holes: readonly SpellAttackOrderingHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly orderingError: SpellAttackOrderingError;
 };
 type HitPointRestorationOrderingProjection = {
   readonly stage: HitPointRestorationOrderingStage;
   readonly holes: readonly HitPointRestorationOrderingHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly orderingError: HitPointRestorationOrderingError;
   readonly spellTargetHp: number;
   readonly spellTargetZeroHpLifecycleCleared: boolean;
@@ -856,7 +857,7 @@ type DeathSavingThrowProjection = {
   readonly targetDeathSuccesses: number;
   readonly targetDeathFailures: number;
   readonly holes: readonly DeathSavingThrowMbtHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 type ConcentrationBreakTeardownScenario =
@@ -1465,7 +1466,7 @@ type CommandOrderingProjection = {
   readonly stage: CommandOrderingStage;
   readonly holes: readonly CommandOrderingHole[];
   readonly tableFactFrontierOpen: boolean;
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly orderingError: CommandOrderingError;
   readonly pendingCommandOption: CommandOrderingPendingOption;
   readonly targetProne: boolean;
@@ -1506,7 +1507,7 @@ type ReducerSpineContractProjection = {
   readonly subject: ReducerSpineContractSubject;
   readonly currentActor: ReducerSpineContractActor;
   readonly holes: readonly ReducerSpineContractHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
   readonly actionAvailable: boolean;
   readonly bonusActionAvailable: boolean;
@@ -1523,7 +1524,7 @@ export type ExtraAttackMbtProjection = {
   readonly actionAvailable: boolean;
   readonly extraAttackSlotsAvailable: number;
   readonly movementSpentFeet: number;
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 
@@ -1532,7 +1533,7 @@ export type AdrenalineRushMbtProjection = {
   readonly bonusActionAvailable: boolean;
   readonly dashBonusFeet: number;
   readonly featureUsesRemaining: number;
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 type ReducerRoutedAdrenalineRushProjection = AdrenalineRushMbtProjection & {
@@ -1554,7 +1555,7 @@ export type RogueSteadyAimMbtProjection = {
   readonly nextAttackAdvantageActive: boolean;
   readonly speedZeroActive: boolean;
   readonly attackRollMode: "normal" | "advantage";
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 
@@ -1563,7 +1564,7 @@ type ScalarBuffMbtProjection = {
   readonly goblinSpeed: number;
   readonly actionAvailable: boolean;
   readonly holes: readonly MbtHole[];
-  readonly lastResult: MbtLastResult;
+  readonly lastResult: MbtWitnessLastResult;
   readonly lastInvalidReason: MbtLastInvalidReason;
 };
 type ReducerRoutedScalarBuffProjection = Omit<
@@ -2328,6 +2329,28 @@ export function createBattleRuntimeDriver() {
       recordResult(result);
     }
 
+    /**
+     * The damage roll, once each optional damage rider the hit offers is
+     * decided: each in `taken` is taken, the rest are declined.
+     */
+    function submitDamage(
+      damageFill: (damage: BattleHole) => BattleFill,
+      taken: readonly BattleProcedureExecutionRef[] = [],
+    ): void {
+      const decided = withAttackDamageUseDecisions(
+        { state, subject, fills },
+        taken,
+      );
+      const decidedHoles =
+        decided.result.tag === "needsHoles"
+          ? battleResolutionHolesForTest(decided.result)
+          : [];
+      submit([
+        ...decided.fills,
+        damageFill(requireHole(decidedHoles, "rolledDice")),
+      ]);
+    }
+
     function recordResult(result: BattleResolutionResult): void {
       lastResult = result.tag;
       if (result.tag === "resolved") {
@@ -2385,52 +2408,34 @@ export function createBattleRuntimeDriver() {
         ]);
       },
       doFillDamageLow: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([...fills, damageRollFill(damage, 2)]);
+        submitDamage((damage) => damageRollFill(damage, 2));
       },
       doFillDamageHigh: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([...fills, damageRollFill(damage, 4)]);
+        submitDamage((damage) => damageRollFill(damage, 4));
       },
       doFillDamageLowSneakAttack: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([
-          ...fills,
-          damageRollFillWithGroups(
-            damage,
-            [[2], [2]],
-            [
-              requireCharacterUnitProcedureRefForTest(
-                battleRuntimeSessionForTest({
-                  state,
-                  context: session.context,
-                }),
-                fighterId,
-                "rogue_sneak_attack",
-              ),
-            ],
-          ),
-        ]);
+        submitDamage(
+          (damage) => damageRollFillWithGroups(damage, [[2], [2]]),
+          [
+            requireCharacterUnitProcedureRefForTest(
+              battleRuntimeSessionForTest({ state, context: session.context }),
+              fighterId,
+              "rogue_sneak_attack",
+            ),
+          ],
+        );
       },
       doFillDamageHighSneakAttack: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([
-          ...fills,
-          damageRollFillWithGroups(
-            damage,
-            [[4], [4]],
-            [
-              requireCharacterUnitProcedureRefForTest(
-                battleRuntimeSessionForTest({
-                  state,
-                  context: session.context,
-                }),
-                fighterId,
-                "rogue_sneak_attack",
-              ),
-            ],
-          ),
-        ]);
+        submitDamage(
+          (damage) => damageRollFillWithGroups(damage, [[4], [4]]),
+          [
+            requireCharacterUnitProcedureRefForTest(
+              battleRuntimeSessionForTest({ state, context: session.context }),
+              fighterId,
+              "rogue_sneak_attack",
+            ),
+          ],
+        );
       },
       doRejectStaleAfterResolved: () => {
         recordResult(resolveBattleSubject({ state, subject, fills }));
@@ -2551,6 +2556,28 @@ export function createBattleRuntimeRouteDriver() {
       });
     }
 
+    /**
+     * The damage roll, once each optional damage rider the hit offers is
+     * decided: each in `taken` is taken, the rest are declined.
+     */
+    function submitDamage(
+      damageFill: (damage: BattleHole) => BattleFill,
+      taken: readonly BattleProcedureExecutionRef[] = [],
+    ): void {
+      const decided = withAttackDamageUseDecisions(
+        { state, subject, fills },
+        taken,
+      );
+      const decidedHoles =
+        decided.result.tag === "needsHoles"
+          ? battleResolutionHolesForTest(decided.result)
+          : [];
+      submit([
+        ...decided.fills,
+        damageFill(requireHole(decidedHoles, "rolledDice")),
+      ]);
+    }
+
     function resolveWithoutFill(): void {
       const result = resolveBattleSubject({ state, subject, fills });
       recordResult(result);
@@ -2607,52 +2634,34 @@ export function createBattleRuntimeRouteDriver() {
         ]);
       },
       doFillDamageLow: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([...fills, damageRollFill(damage, 2)]);
+        submitDamage((damage) => damageRollFill(damage, 2));
       },
       doFillDamageHigh: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([...fills, damageRollFill(damage, 4)]);
+        submitDamage((damage) => damageRollFill(damage, 4));
       },
       doFillDamageLowSneakAttack: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([
-          ...fills,
-          damageRollFillWithGroups(
-            damage,
-            [[2], [2]],
-            [
-              requireCharacterUnitProcedureRefForTest(
-                battleRuntimeSessionForTest({
-                  state,
-                  context: session.context,
-                }),
-                fighterId,
-                "rogue_sneak_attack",
-              ),
-            ],
-          ),
-        ]);
+        submitDamage(
+          (damage) => damageRollFillWithGroups(damage, [[2], [2]]),
+          [
+            requireCharacterUnitProcedureRefForTest(
+              battleRuntimeSessionForTest({ state, context: session.context }),
+              fighterId,
+              "rogue_sneak_attack",
+            ),
+          ],
+        );
       },
       doFillDamageHighSneakAttack: () => {
-        const damage = requireHole(holes, "rolledDice");
-        submit([
-          ...fills,
-          damageRollFillWithGroups(
-            damage,
-            [[4], [4]],
-            [
-              requireCharacterUnitProcedureRefForTest(
-                battleRuntimeSessionForTest({
-                  state,
-                  context: session.context,
-                }),
-                fighterId,
-                "rogue_sneak_attack",
-              ),
-            ],
-          ),
-        ]);
+        submitDamage(
+          (damage) => damageRollFillWithGroups(damage, [[4], [4]]),
+          [
+            requireCharacterUnitProcedureRefForTest(
+              battleRuntimeSessionForTest({ state, context: session.context }),
+              fighterId,
+              "rogue_sneak_attack",
+            ),
+          ],
+        );
       },
       doRejectStaleAfterResolved: () => {
         fills = [];
@@ -15472,11 +15481,14 @@ function projectExtraAttackMbtState(input: {
     actionAvailable: snapshot.turn.actionResources.some(
       (resource) => resource.source === "turn",
     ),
-    extraAttackSlotsAvailable: snapshot.turn.actionResources.filter(
-      (resource) =>
+    extraAttackSlotsAvailable: snapshot.turn.actionResources.reduce(
+      (total, resource) =>
         resource.source === "classFeatureExtraAttack" &&
-        resource.sourceOwnerId === fighterId,
-    ).length,
+        resource.sourceOwnerId === fighterId
+          ? total + resource.remainingAttacks
+          : total,
+      0,
+    ),
     movementSpentFeet: Number(fighter.movement.spentFeet),
     lastResult: input.lastResult,
     lastInvalidReason: input.lastInvalidReason,
@@ -18470,7 +18482,6 @@ function chainedAttackProcedureDamageRollFill(
 function damageRollFillWithGroups(
   hole: BattleHole,
   groups: readonly (readonly number[])[],
-  selectedAttackDamageRiderProcedureRefs?: readonly BattleProcedureExecutionRef[],
 ): Extract<BattleFill, { readonly kind: "rolledDice" }> {
   if (groups.length === 0 || groups.some((group) => group.length === 0)) {
     throw new Error("Expected non-empty rolled damage groups.");
@@ -18479,9 +18490,6 @@ function damageRollFillWithGroups(
   return {
     kind: "rolledDice",
     holeId: hole.holeId,
-    ...(selectedAttackDamageRiderProcedureRefs === undefined
-      ? {}
-      : { selectedAttackDamageRiderProcedureRefs }),
     value: rolledDiceGroups(groups),
   };
 }
@@ -18881,6 +18889,11 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
             "Generic battle runtime MBT leaves simultaneous Cloudkill start-turn ordering to its focused witness.",
           );
         }),
+        Match.when({ kind: "consumableHealingRecipient" }, () => {
+          throw new Error(
+            "Generic Battle runtime MBT leaves potion recipients to the focused Potion of Healing witness.",
+          );
+        }),
         Match.when({ kind: "temporaryHitPointChoice" }, () => {
           throw new Error(
             "Generic battle runtime MBT leaves Temporary Hit Point choices to focused turn-boundary witnesses.",
@@ -18946,11 +18959,15 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
             "Generic battle runtime MBT leaves Help ability check decisions to the focused Help witness.",
           );
         }),
-        Match.when({ kind: "cunningStrikeEndTurnCoverFacts" }, () => {
-          throw new Error(
-            "Battle runtime MBT does not model Cunning Strike end-turn cover fact holes.",
-          );
-        }),
+        Match.whenOr(
+          { kind: "cunningStrikeOption" },
+          { kind: "cunningStrikeEndTurnCoverFacts" },
+          () => {
+            throw new Error(
+              "Generic battle runtime MBT leaves Cunning Strike options and end-turn cover facts to the focused Cunning Strike witness.",
+            );
+          },
+        ),
         Match.when({ kind: "fallDamageLanding" }, () => {
           throw new Error(
             "Generic battle runtime MBT does not model fall landings.",
@@ -18966,7 +18983,12 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
             "Generic battle runtime MBT leaves Ready declarations to the focused Ready witness.",
           );
         }),
-        Match.when({ kind: "triggeredUseDecision" }, () => {
+        Match.when({ kind: "triggeredUseDecision" }, (decision) => {
+          // The model's damage roll step takes or declines the optional
+          // damage riders (Sneak Attack) the hit offers as uses, so their
+          // decisions project as that step.
+          if (decision.label === ATTACK_DAMAGE_USE_LABEL)
+            return "DamageRoll" as const;
           throw new Error(
             "Generic battle runtime MBT leaves triggered use decisions to the focused Weapon Mastery witnesses.",
           );
@@ -18976,6 +18998,15 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
             "Generic battle runtime MBT leaves simultaneous effect order to the focused triggered use witnesses.",
           );
         }),
+        Match.whenOr(
+          { kind: "heroicInspirationDamageDieDecision" },
+          { kind: "heroicInspirationDamageDieReplacement" },
+          () => {
+            throw new Error(
+              "Generic battle runtime MBT leaves Heroic Inspiration damage dice to focused weapon damage witnesses.",
+            );
+          },
+        ),
         Match.exhaustive,
       ),
   ];
@@ -19449,7 +19480,7 @@ function reducerSpineContractSpellSlotUseFromRuntime(
   return "none";
 }
 
-function mbtLastResult(raw: unknown): MbtLastResult {
+function mbtLastResult(raw: unknown): MbtWitnessLastResult {
   if (
     raw === "init" ||
     raw === "needsHoles" ||

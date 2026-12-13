@@ -10,7 +10,7 @@ import { loadoutWeaponIsStowed } from "./battle-reducer/character-effective-load
 // make a ranged attack with the ability modifier of its melee attack, and the
 // thrown weapon lands where the table says, out of its owner's hand.
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
-import { movementFeet } from "@dnd/shared/types";
+import { movementDeltaFeet, movementFeet } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
 import {
   attackActionOptionsForActor,
@@ -18,7 +18,9 @@ import {
 } from "./battle-reducer/attack-damage-apply.ts";
 import { discoverBattleActs } from "./battle-act-composition.ts";
 import { ATTACK_TARGET_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
-import { attackHitTriggerKind } from "./battle-reducer/movement-speed.ts";
+import { attackOutcomeFilterMatches } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import { MELEE_WEAPON_OR_UNARMED_STRIKE } from "./battle-reducer/spell-procedure-profiles/after-hit-mechanics-admission.ts";
+import { attackOutcomeFactsForAttack } from "./battle-reducer/statblock-attacks.ts";
 import {
   type BattleAttackProcedureExecutionRef,
   battleObjectId,
@@ -36,6 +38,7 @@ import {
 } from "./index.ts";
 import {
   admitCharacterWeaponAttackExecutionWeapon,
+  admittedWeaponMasteryUnitRef,
   attackRollFill,
   attackTargetSpatialFact,
   battleAbilityModifier,
@@ -50,6 +53,7 @@ import {
   cuttingWordsDamageOnlyUnit,
   cuttingWordsResource,
   rolledDiceGroup,
+  savingThrowOutcomeFill,
   reactionModifierChoice,
   reactionModifierUnitRef,
   requireCharacterSpellProcedureRefForTest,
@@ -64,10 +68,12 @@ import {
   difficultyClass,
   fighterId,
   goblinId,
+  requireAttackDamageDice,
   requireHole,
   readyTriggerDescriptionForTest,
   requireResolved,
   resolveBattleSubject,
+  simultaneousEffectOrderFill,
   startBattleSessionRight,
   statBlockCreatureInit,
   targetFill,
@@ -75,6 +81,7 @@ import {
   testShortswordAttack,
   THROWN_WEAPON_LANDING_POSITION_FOR_TEST,
   thrownWeaponLandingFactsForTest,
+  triggeredUseDecisionFill,
   unitLibrary,
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
@@ -155,8 +162,7 @@ function sessionWithDaggers(input: DaggerBattleInput) {
 const spearId = battleObjectId("main:weapon_spear");
 
 /**
- * A Spear goes through Battle's own weapon admission, with no synthetic
- * mastery: of the published Thrown weapons, it is the one Battle admits today.
+ * Battle admits the Spear directly from its published weapon Unit.
  */
 function battleWithSpear(
   grip: "one_handed" | "two_handed" = "one_handed",
@@ -616,6 +622,204 @@ describe("battle runtime: thrown weapon attacks", () => {
         (attack) => attack.kind,
       ),
     ).not.toContain("weapon");
+  });
+
+  test.each([
+    { grip: "one_handed", delivery: undefined, dieSize: 8 },
+    { grip: "two_handed", delivery: undefined, dieSize: 10 },
+    { grip: "two_handed", delivery: "thrown", dieSize: 8 },
+  ] as const)(
+    "admits the published Trident with $grip grip and $delivery delivery (d$dieSize) and applies its Topple",
+    ({ grip, delivery, dieSize }) => {
+      const weapon = unitLibrary.requireUnit("weapon_trident");
+      if (weapon.kind !== "weapon") {
+        throw new Error("Expected the Trident Unit.");
+      }
+      const itemId = battleObjectId("main:weapon_trident");
+      const { state } = startBattleSessionRight({
+        battleId: battleId("battle-trident-attack"),
+        combatants: [
+          characterSeed({
+            initiative: 20,
+            attack: {
+              kind: "weapon",
+              ...admitCharacterWeaponAttackExecutionWeapon(weapon, itemId),
+              ability: "str",
+              abilityModifier: battleAbilityModifier(3),
+            },
+            weaponMasteries: [{ weaponUnitId: weapon.id }],
+            characterUnitRefs: [
+              admittedWeaponMasteryUnitRef(weapon.masteryUnitId),
+            ],
+            selectedLoadout: { weapon: { itemId, unitId: weapon.id, grip } },
+          }),
+          statBlockCreatureInit({ initiative: 10 }),
+        ],
+      });
+      const subject = attackSubjectFor(state, delivery);
+      const targetHole = requireHole(
+        resolveBattleSubject({ state, subject, fills: [] }),
+        "targetChoice",
+      );
+      if (delivery === "thrown") {
+        expect(targetHole.attack).toMatchObject({
+          targetConstraint: {
+            kind: "rangedRange",
+            normalFeet: movementFeet(20),
+            longFeet: movementFeet(60),
+          },
+          requiresThrownWeaponLanding: true,
+        });
+      }
+      const target =
+        delivery === "thrown"
+          ? thrownTargetFill(state, subject, [
+              noEnemyNear(subject),
+              landingFact(subject),
+            ])
+          : targetFill(targetHole, goblinId);
+      const rollHole = requireHole(
+        resolveBattleSubject({ state, subject, fills: [target] }),
+        "attackRoll",
+      );
+      const roll = attackRollFill(rollHole, { total: 20, naturalD20: 10 });
+      const order = requireHole(
+        resolveBattleSubject({ state, subject, fills: [target, roll] }),
+        "simultaneousEffectOrder",
+      );
+      const hitFills = [
+        target,
+        roll,
+        simultaneousEffectOrderFill(order, [
+          "Use Topple",
+          "The attack's damage",
+        ]),
+      ];
+      const topple = requireHole(
+        resolveBattleSubject({ state, subject, fills: hitFills }),
+        "triggeredUseDecision",
+      );
+      expect(topple).toMatchObject({
+        label: "Use Topple",
+        point: { attackRollHoleId: rollHole.holeId, outcome: "attackHit" },
+      });
+      const use = triggeredUseDecisionFill(topple, "use");
+      const save = requireHole(
+        resolveBattleSubject({ state, subject, fills: [...hitFills, use] }),
+        "savingThrowOutcome",
+      );
+      expect(save).toMatchObject({
+        ability: "con",
+        dc: { kind: "fixed", dc: difficultyClass(13) },
+        targetIds: [goblinId],
+      });
+      const failed = savingThrowOutcomeFill(save, [
+        { targetId: goblinId, succeeded: false, naturalD20: 5 },
+      ]);
+      const fills = [...hitFills, use, failed];
+      const damage = requireHole(
+        resolveBattleSubject({ state, subject, fills }),
+        "rolledDice",
+      );
+      expect(requireAttackDamageDice(damage)).toEqual([{ dice: 1, dieSize }]);
+      const hit = requireResolved(
+        resolveBattleSubject({
+          state,
+          subject,
+          fills: [...fills, damageRollFill(damage, 1)],
+        }),
+      );
+      expect(hit.snapshot.combatants).toContainEqual(
+        expect.objectContaining({
+          combatantId: goblinId,
+          conditions: expect.arrayContaining(["prone"]),
+        }),
+      );
+      expect(battleObjectIsOnGround(hit.state, fighterId, itemId)).toBe(
+        delivery === "thrown",
+      );
+    },
+  );
+
+  test("the published Javelin has a 30/120 throw and offers Slow after dealing damage", () => {
+    const weapon = unitLibrary.requireUnit("weapon_javelin");
+    if (weapon.kind !== "weapon") throw new Error("Expected the Javelin Unit.");
+    const itemId = battleObjectId("main:weapon_javelin");
+    const { state } = startBattleSessionRight({
+      battleId: battleId("battle-thrown-javelin"),
+      combatants: [
+        characterSeed({
+          initiative: 20,
+          attack: {
+            kind: "weapon",
+            ...admitCharacterWeaponAttackExecutionWeapon(weapon, itemId),
+            ability: "str",
+            abilityModifier: battleAbilityModifier(3),
+          },
+          weaponMasteries: [{ weaponUnitId: weapon.id }],
+          characterUnitRefs: [
+            admittedWeaponMasteryUnitRef(weapon.masteryUnitId),
+          ],
+          selectedLoadout: {
+            weapon: { itemId, unitId: weapon.id, grip: "one_handed" },
+          },
+        }),
+        statBlockCreatureInit({ initiative: 10 }),
+      ],
+    });
+    const subject = attackSubjectFor(state, "thrown");
+    const targetHole = requireHole(
+      resolveBattleSubject({ state, subject, fills: [] }),
+      "targetChoice",
+    );
+    expect(targetHole.attack).toMatchObject({
+      targetConstraint: {
+        kind: "rangedRange",
+        normalFeet: movementFeet(30),
+        longFeet: movementFeet(120),
+      },
+      requiresThrownWeaponLanding: true,
+    });
+    const target = thrownTargetFill(state, subject, [
+      noEnemyNear(subject),
+      landingFact(subject),
+    ]);
+    const rollHole = requireHole(
+      resolveBattleSubject({ state, subject, fills: [target] }),
+      "attackRoll",
+    );
+    const roll = attackRollFill(rollHole, { total: 20, naturalD20: 10 });
+    const damageHole = requireHole(
+      resolveBattleSubject({ state, subject, fills: [target, roll] }),
+      "rolledDice",
+    );
+    const fills = [target, roll, damageRollFill(damageHole, 3)];
+    const slow = requireHole(
+      resolveBattleSubject({ state, subject, fills }),
+      "triggeredUseDecision",
+    );
+    expect(slow).toMatchObject({
+      label: "Use Slow",
+      point: {
+        attackRollHoleId: rollHole.holeId,
+        outcome: "attackDamageDealt",
+      },
+    });
+    const hit = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [...fills, triggeredUseDecisionFill(slow, "use")],
+      }),
+    );
+    expect(battleObjectIsOnGround(hit.state, fighterId, itemId)).toBe(true);
+    expect(hit.state.combatants.get(goblinId)?.activeEffects).toContainEqual(
+      expect.objectContaining({
+        kind: "speedModifier",
+        change: { kind: "delta", deltaFeet: movementDeltaFeet(-10) },
+        expiresAt: { kind: "startOfTurn", combatantId: fighterId },
+      }),
+    );
   });
 
   test("a thrown Dagger also leaves the hand on a miss", () => {
@@ -1086,7 +1290,25 @@ describe("battle runtime: thrown weapon attacks", () => {
       throw new Error("Expected the thrown Dagger option.");
     }
 
-    expect(attackHitTriggerKind(thrown)).toBe("meleeWeapon");
+    const facts = attackOutcomeFactsForAttack(
+      state,
+      fighterId,
+      thrown,
+      "creature",
+      "attackAction",
+    );
+
+    expect(facts).toMatchObject({
+      attackSource: "weapon",
+      attackRange: "ranged",
+      weapon: { usage: "melee" },
+    });
+    expect(
+      attackOutcomeFilterMatches(
+        { anyOf: MELEE_WEAPON_OR_UNARMED_STRIKE },
+        facts,
+      ),
+    ).toBe(true);
   });
 
   test("a thrown Dagger that waits on its target's Concentration save lands once and is reported once", () => {

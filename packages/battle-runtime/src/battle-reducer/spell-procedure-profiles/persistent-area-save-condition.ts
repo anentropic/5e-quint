@@ -1,4 +1,3 @@
-import { PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION } from "../domain-constants.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
 
 import { optionalProperty } from "../../optional-property.ts";
@@ -197,7 +196,7 @@ function persistentAreaSaveConditionOperationRole(
     Match.when("on_creature_ends_turn_in_area", () => "endTurn" as const),
     Match.whenOr(
       "on_effect_starts",
-      "on_caster_attack_hit",
+      "attack_outcome",
       "on_caster_deals_damage_to_attachment",
       "on_attached_hit_by_attack_roll",
       "on_attached_turn_start",
@@ -654,8 +653,7 @@ function isPersistentAreaSaveConditionEffect(
   if (effect.onSuccess.kind !== "none") return false;
   return (
     effect.onFail.kind === "apply_condition" &&
-    effect.onFail.condition ===
-      PERSISTENT_AREA_SAVE_CONDITION_FAILED_SAVE_CONDITION
+    effect.onFail.condition === "prone"
   );
 }
 

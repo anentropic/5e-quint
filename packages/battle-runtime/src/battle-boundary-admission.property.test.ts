@@ -75,7 +75,6 @@ import {
   triggeredReactionSpellTurnResourceAvailable,
 } from "./battle-reducer/reaction-triggered-spells.ts";
 import {
-  attackHitBonusActionSpellReactionChoices,
   currentInterruptCheckpoint,
   interruptWindowProgress,
   maybeOpenInterruptWindow,
@@ -2192,9 +2191,6 @@ describe("battle boundary admission owners", () => {
         frame.trigger,
       ),
     ).toBeNull();
-    expect(
-      attackHitBonusActionSpellReactionChoices(setup.result.state, frame),
-    ).toEqual([]);
     const meleeSelection = meleeWeaponOrUnarmedStrikeSelectionsForReactor(
       setup.result.state,
       fighterId,
@@ -2670,7 +2666,6 @@ describe("battle boundary admission owners", () => {
       attackerId: goblinId,
       targetId: wizardId,
       attackKind: "meleeWeapon" as const,
-      attackHitTriggerKind: "meleeWeapon" as const,
       damageTypes: ["slashing" as const],
       continuation: {
         kind: "resolved",
@@ -3445,6 +3440,8 @@ describe("battle boundary admission owners", () => {
         state,
         attackerId: fighterId,
         attack: fighterAttack,
+        target: "creature",
+        grantedBy: "attackAction",
         hitWithAttackRoll: false,
         selectedDamageType: "fire",
       }),
@@ -3458,6 +3455,8 @@ describe("battle boundary admission owners", () => {
         state,
         attackerId: fighterId,
         attack: fighterAttack,
+        target: "creature",
+        grantedBy: "attackAction",
         hitWithAttackRoll: true,
         selectedDamageType: "fire",
       }),

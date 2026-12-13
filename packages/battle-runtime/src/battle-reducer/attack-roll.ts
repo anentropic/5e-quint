@@ -1,6 +1,9 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-vex
+// KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_VEX
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
 import { Match } from "effect";
 import type { FollowUpAttackProcedure } from "./triggered-use-stage.ts";
+import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import { qualifyAttackEnemyProximity } from "./attack-spatial.ts";
@@ -176,7 +179,7 @@ import {
   attackActionBonusWithPassiveFeatureBonus,
   attackActionOptionName,
   attackRollMissToHitReplacementHolePayloadForAttacker,
-  attackOutcomeFactsForCharacterAttack,
+  attackOutcomeFactsForAttack,
   CREATURE_ATTACK_TARGET,
   attackTargetConstraint,
   weaponAttackDamageExpression,
@@ -404,14 +407,9 @@ export function attackRollHasAdvantageSource(
     : contributions.some((contribution) => contribution.mode === "advantage");
 }
 
-type FirstAttackRollActivationMode = "normal" | "advantage";
-type FirstAttackRollActivation = AttackRollFeatureActivation & {
-  readonly rollMode: FirstAttackRollActivationMode;
-};
-
 export function attackRollModeWithOptionalOngoingFeature(
   baseline: AttackRollMode | undefined,
-  activation: Pick<FirstAttackRollActivation, "rollMode"> | null,
+  activation: Pick<AttackRollFeatureActivation, "rollMode"> | null,
 ): AttackRollMode | undefined {
   if (activation?.rollMode !== "advantage") return baseline;
   if (baseline === "normal" || baseline === "disadvantage") return "normal";
@@ -419,12 +417,16 @@ export function attackRollModeWithOptionalOngoingFeature(
 }
 
 function ongoingFeatureActivationRollMode(
-  attack: CharacterAttackActionOption,
+  attack: CharacterAttackActionOption | "spellAttack",
   feature: Extract<
     UnitFeatureProcedureExecution,
     { readonly kind: "ongoingFeature" }
   >,
-): FirstAttackRollActivationMode | undefined {
+): AttackRollFeatureActivation["rollMode"] | undefined {
+  if (attack === "spellAttack")
+    return ongoingFeatureProfileIsRecklessAttackForFrenzy(feature)
+      ? "normal"
+      : undefined;
   if (
     feature.rollModifiers.some(
       (modifier) =>
@@ -455,21 +457,38 @@ function canTriggerFirstAttackRollActivation(
   );
 }
 
+function supportsFirstAttackRollActivation(
+  attack: SupportedAttackActionOption | "spellAttack",
+): attack is CharacterAttackActionOption | "spellAttack" {
+  return (
+    attack === "spellAttack" ||
+    attack.kind === "weapon" ||
+    attack.kind === "unarmedStrike"
+  );
+}
+
+export function replayingFirstAttackRollOfSequence(
+  index: number,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
+): boolean {
+  return index === 0 && handledInterruptTrigger === "attackHit";
+}
+
 export function attackRollOngoingFeatureActivations(
   state: BattleState,
   attackerId: CombatantId,
-  attack: SupportedAttackActionOption,
-): readonly FirstAttackRollActivation[] {
+  attack: SupportedAttackActionOption | "spellAttack",
+): readonly AttackRollFeatureActivation[] {
   const attacker = state.combatants.get(attackerId);
   if (
     !isCharacterBattleCreatureState(attacker) ||
     state.currentTurnResources.attackRollMadeThisTurn ||
-    (attack.kind !== "weapon" && attack.kind !== "unarmedStrike")
+    !supportsFirstAttackRollActivation(attack)
   ) {
     return [];
   }
   return attacker.origin.execution.procedureBindings.flatMap(
-    (binding): readonly FirstAttackRollActivation[] => {
+    (binding): readonly AttackRollFeatureActivation[] => {
       const procedure = binding.procedure;
       if (
         procedure.kind !== "unitFeature" ||
@@ -498,11 +517,11 @@ export function attackRollOngoingFeatureActivations(
 export function attackRollOngoingFeatureActivationProfile(
   state: BattleState,
   attackerId: CombatantId,
-  attack: SupportedAttackActionOption,
+  attack: SupportedAttackActionOption | "spellAttack",
   procedureRef: BattleProcedureExecutionRef | undefined,
   allowAlreadyActiveReplay: boolean,
 ):
-  | (FirstAttackRollActivation & {
+  | (AttackRollFeatureActivation & {
       readonly execution: Extract<
         UnitFeatureProcedureExecution,
         { readonly kind: "ongoingFeature" }
@@ -513,7 +532,7 @@ export function attackRollOngoingFeatureActivationProfile(
   const attacker = state.combatants.get(attackerId);
   if (
     !isCharacterBattleCreatureState(attacker) ||
-    (attack.kind !== "weapon" && attack.kind !== "unarmedStrike")
+    !supportsFirstAttackRollActivation(attack)
   ) {
     return null;
   }
@@ -548,12 +567,8 @@ export function attackRollOngoingFeatureActivationProfile(
   ) {
     return null;
   }
-  return {
-    procedureRef,
-    execution,
-    rollMode:
-      ongoingFeatureActivationRollMode(attack, execution) ?? "advantage",
-  };
+  const rollMode = ongoingFeatureActivationRollMode(attack, execution);
+  return rollMode === undefined ? null : { procedureRef, execution, rollMode };
 }
 
 export function consumeHelpAttackForAttackRoll(
@@ -644,6 +659,13 @@ export function tacticalMasterReplacementDecisionHole(
   attackerId: CombatantId,
   attack: SupportedAttackActionOption,
   grantedBy: AttackGrant,
+  decisionKeys: Pick<
+    BattleUnitFeatureDecisionHole,
+    "holeId" | "holeInstanceKey"
+  > = {
+    holeId: TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_ID,
+    holeInstanceKey: TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_INSTANCE,
+  },
 ): BattleUnitFeatureDecisionHole | null {
   const selection = tacticalMasterReplacementSelection(
     state,
@@ -655,8 +677,7 @@ export function tacticalMasterReplacementDecisionHole(
     ? null
     : {
         kind: "unitFeatureDecision",
-        holeId: TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_ID,
-        holeInstanceKey: TACTICAL_MASTER_REPLACEMENT_DECISION_HOLE_INSTANCE,
+        ...decisionKeys,
         label: "Tactical Master mastery replacement",
         choices: TACTICAL_MASTER_REPLACEMENT_DECISION_CHOICES,
       };
@@ -901,7 +922,12 @@ export function applyWeaponMasteryToppleSavingThrow(
   targetId: CombatantId,
   fill: Extract<BattleFill, { readonly kind: "savingThrowOutcome" }>,
 ):
-  | { readonly tag: "ok"; readonly state: BattleState }
+  | {
+      readonly tag: "ok";
+      readonly state: BattleState;
+      /** Whether the target failed the save, and was knocked Prone. */
+      readonly failed: boolean;
+    }
   | { readonly tag: "invalid"; readonly message: string } {
   const outcomes = savingThrowOutcomesThatStand(fill.value).outcomes;
   // A chosen Topple forces the save: the use's owner declines with the use
@@ -939,7 +965,7 @@ export function applyWeaponMasteryToppleSavingThrow(
     relationshipFacts,
   );
   if (outcomes[0].succeeded) {
-    return { tag: "ok", state: savingThrowExtendedState };
+    return { tag: "ok", state: savingThrowExtendedState, failed: false };
   }
   const target = savingThrowExtendedState.combatants.get(targetId);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -952,6 +978,7 @@ export function applyWeaponMasteryToppleSavingThrow(
   /* v8 ignore stop -- @preserve */
   return {
     tag: "ok",
+    failed: true,
     state: {
       ...savingThrowExtendedState,
       combatants: new Map(savingThrowExtendedState.combatants).set(targetId, {
@@ -1134,8 +1161,6 @@ export function huntersPreyHordeBreakerAttackRollHole(
 
 /** What a follow-up attack's damage roll asks for once the attack hits. */
 export type FollowUpAttackDamageRequest = {
-  /** The attacker, who rolls the damage. */
-  readonly rollerId: CombatantId;
   readonly attack: CharacterWeaponAttackActionOption;
   readonly critical: boolean;
   readonly attackRoll: BattleAttackRollResult;
@@ -1169,8 +1194,7 @@ export function followUpAttackDamageHole(
     kind: "rolledDice",
     ...followUpAttackDamageHoleIdentity(procedure),
     label: `${followUpAttackName(procedure)} damage (${expression})`,
-    rollerId: request.rollerId,
-    attack,
+    attack: unboundAttackActionOption(attack),
     critical,
     damageDice: attackDamageDiceRequest({
       attack,
@@ -1307,7 +1331,7 @@ export function huntersPreyHordeBreakerSelection(
   if (!isCharacterBattleCreatureState(attacker)) {
     return null;
   }
-  const facts = attackOutcomeFactsForCharacterAttack(
+  const facts = attackOutcomeFactsForAttack(
     state,
     attackerId,
     attack,
@@ -1491,7 +1515,7 @@ function tacticalMasterReplacementSelection(
   if (!isCharacterBattleCreatureState(attacker)) {
     return null;
   }
-  const facts = attackOutcomeFactsForCharacterAttack(
+  const facts = attackOutcomeFactsForAttack(
     state,
     attackerId,
     attack,
@@ -1594,7 +1618,7 @@ function weaponMasteryPropertyAttack(
   if (!isCharacterBattleCreatureState(attacker)) {
     return null;
   }
-  const facts = attackOutcomeFactsForCharacterAttack(
+  const facts = attackOutcomeFactsForAttack(
     input.state,
     attacker.combatantId,
     attack,
@@ -1632,21 +1656,18 @@ export function selectedWeaponMasteryProperty(
 export function consumeSelfAttackRollEffects(
   state: BattleState,
   attackerId: CombatantId,
+  targetId?: CombatantId,
 ): BattleState {
   const attacker = state.combatants.get(attackerId);
   if (attacker === undefined) {
     return state;
   }
-  const consumed = attacker.activeEffects.filter(
-    (
-      effect,
-    ): effect is Extract<
-      BattleActiveEffect,
-      { readonly kind: "nextAttackRollBySelf" }
-    > => effect.kind === "nextAttackRollBySelf",
-  );
+  const isConsumed = (effect: BattleActiveEffect) =>
+    effect.kind === "nextAttackRollBySelf" ||
+    (effect.kind === "vexNextAttackRoll" && effect.targetId === targetId);
+  const consumed = attacker.activeEffects.filter(isConsumed);
   const activeEffects = attacker.activeEffects.filter(
-    (effect) => effect.kind !== "nextAttackRollBySelf",
+    (effect) => !isConsumed(effect),
   );
   if (activeEffects.length === attacker.activeEffects.length) {
     return state;
@@ -1676,8 +1697,9 @@ export function consumeOneShotAttackRollEffects(
   const stateWithoutSelfEffects = consumeSelfAttackRollEffects(
     state,
     attackerId,
+    targetId,
   );
-  const target = state.combatants.get(targetId);
+  const target = stateWithoutSelfEffects.combatants.get(targetId);
   const combatants = new Map(stateWithoutSelfEffects.combatants);
   let changed = false;
   if (target !== undefined) {
@@ -1787,24 +1809,43 @@ export function extendSavingThrowOngoingFeatures(
   };
 }
 
+type AcceptedOngoingFeatureActivation = Pick<
+  NonNullable<ReturnType<typeof attackRollOngoingFeatureActivationProfile>>,
+  "procedureRef" | "execution"
+>;
+
 export function recordAttackRollOngoingFeatures(
   state: BattleState,
   attackerId: CombatantId,
   targetId: CombatantId,
-  activatedOngoingFeatureProfile: {
-    readonly procedureRef: BattleProcedureExecutionRef;
-    readonly execution: Extract<
-      UnitFeatureProcedureExecution,
-      { readonly kind: "ongoingFeature" }
-    >;
-  } | null,
+  activatedOngoingFeatureProfile: AcceptedOngoingFeatureActivation | null,
   relationshipFacts: readonly BattleAttackRollRelationshipFact[],
   hit: boolean,
 ): BattleState {
   const hitState = recordAttackRollDefenseHit(state, attackerId, targetId, hit);
-  const attacker = hitState.combatants.get(attackerId);
+  const recorded = recordCurrentTurnAttackRoll(
+    hitState,
+    attackerId,
+    activatedOngoingFeatureProfile,
+  );
+  return attackerId === currentActorId(state)
+    ? extendAttackRollOngoingFeatures(
+        recorded,
+        attackerId,
+        targetId,
+        relationshipFacts,
+      )
+    : recorded;
+}
+
+export function recordCurrentTurnAttackRoll(
+  state: BattleState,
+  attackerId: CombatantId,
+  activatedOngoingFeatureProfile: AcceptedOngoingFeatureActivation | null,
+): BattleState {
+  const attacker = state.combatants.get(attackerId);
   if (attacker === undefined || attackerId !== currentActorId(state)) {
-    return hitState;
+    return state;
   }
   const recklessAttackWhileRagingUses =
     isCharacterBattleCreatureState(attacker) &&
@@ -1820,30 +1861,24 @@ export function recordAttackRollOngoingFeatures(
       : [];
   const withActivatedOngoingFeature =
     activatedOngoingFeatureProfile === null
-      ? hitState
+      ? state
       : stateWithActiveOngoingFeatureOccurrence(
-          hitState,
+          state,
           attacker,
           attackerId,
           activatedOngoingFeatureProfile,
         );
-  const withExtendedOngoingFeatures = extendAttackRollOngoingFeatures(
-    withActivatedOngoingFeature,
-    attackerId,
-    targetId,
-    relationshipFacts,
-  );
   return {
-    ...withExtendedOngoingFeatures,
+    ...withActivatedOngoingFeature,
     currentTurnResources: {
-      ...withExtendedOngoingFeatures.currentTurnResources,
+      ...withActivatedOngoingFeature.currentTurnResources,
       attackRollMadeThisTurn: true,
       recklessAttackWhileRagingUsedThisTurn: [
-        ...withExtendedOngoingFeatures.currentTurnResources
+        ...withActivatedOngoingFeature.currentTurnResources
           .recklessAttackWhileRagingUsedThisTurn,
         ...recklessAttackWhileRagingUses.filter(
           (usage) =>
-            !withExtendedOngoingFeatures.currentTurnResources.recklessAttackWhileRagingUsedThisTurn.some(
+            !withActivatedOngoingFeature.currentTurnResources.recklessAttackWhileRagingUsedThisTurn.some(
               (existing) =>
                 existing.attackerId === usage.attackerId &&
                 existing.recklessAttackSourceKey ===

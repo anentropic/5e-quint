@@ -1,6 +1,4 @@
 import type {
-  AttackOutcomeFacets,
-  AttackOutcomeTrigger,
   GrazeMasteryMechanics,
   MasteryRecord,
   NickMasteryMechanics,
@@ -16,7 +14,10 @@ import type {
   TraceNode,
   TraceNodeId,
 } from "./tracer-model.ts";
-import { describeDc } from "./tracer-rule-labels.ts";
+import {
+  describeAttackOutcomeTrigger,
+  describeDc,
+} from "./tracer-rule-labels.ts";
 import type { IdGen } from "./tracer-rule-labels.ts";
 import { traceRoot } from "./tracer-root.ts";
 
@@ -141,7 +142,7 @@ export function traceOnHitTriggerMechanics(
     id: resId,
     category: "resolution",
     atomKind: "attack_roll",
-    label: `attack_roll\n${describeOnHitTrigger(m.trigger)}`,
+    label: `attack_roll\n${describeAttackOutcomeTrigger(m.trigger)}${describeOnHitConditions(m)}`,
   });
 
   const winId = ids("win");
@@ -196,68 +197,17 @@ function tracePrimaryTarget(
   return targetId;
 }
 
-export function describeOnHitTrigger(
-  t: OnHitTriggerMechanics["trigger"],
-): string {
-  return Match.value(t).pipe(
-    Match.discriminatorsExhaustive("kind")({
-      attack_outcome: describeAttackOutcomeTrigger,
-      hit_with_attack_roll: (hit) =>
-        "weaponFilter" in hit
-          ? `(hit with attack roll, ${hit.weaponFilter}, ${hit.eligibility})`
-          : `(hit with attack roll, ${hit.attackFilter}, ${hit.prerequisite}, ${hit.hitLimit})`,
-    }),
-  );
-}
-
 /**
- * Labels a trigger as its event and the alternatives of its filter, or "any
- * attack" when it has none.
+ * Labels the conditions a rider checks beside its trigger: Sneak Attack's roll
+ * requirement, and Frenzy's prerequisite and first-target limit.
  */
-export function describeAttackOutcomeTrigger(t: AttackOutcomeTrigger): string {
-  const attacks =
-    t.filter === undefined
-      ? "any attack"
-      : t.filter.anyOf.map(describeAttackOutcomeFacets).join(" or ");
-  return `(${t.on}: ${attacks})`;
-}
-
-function describeAttackOutcomeFacets(facets: AttackOutcomeFacets): string {
-  const parts = [
-    facets.attackSource,
-    facets.attackRange === undefined
-      ? undefined
-      : `${facets.attackRange} attack`,
-    facets.target === undefined ? undefined : `against ${facets.target}`,
-    facets.attackAbility === undefined
-      ? undefined
-      : `${facets.attackAbility}-based`,
-    facets.turn === undefined ? undefined : `on ${facets.turn}`,
-    facets.weaponMastery === undefined
-      ? undefined
-      : `weapon mastery ${facets.weaponMastery}`,
-    ...describeAttackWeaponFacets(facets),
-    facets.grantedBy === undefined
-      ? undefined
-      : `granted by ${facets.grantedBy}`,
-  ].filter((part) => part !== undefined);
-  return parts.join(", ");
-}
-
-function describeAttackWeaponFacets(
-  facets: AttackOutcomeFacets,
-): readonly (string | undefined)[] {
-  return [
-    facets.weaponCategory === undefined
-      ? undefined
-      : `${facets.weaponCategory} weapon`,
-    facets.weaponUsage === undefined
-      ? undefined
-      : `${facets.weaponUsage} weapon`,
-    facets.weaponProperties === undefined
-      ? undefined
-      : `with ${facets.weaponProperties.join(" and ")}`,
-  ];
+function describeOnHitConditions(m: OnHitTriggerMechanics): string {
+  const conditions = [
+    "eligibility" in m ? m.eligibility : undefined,
+    "prerequisite" in m ? m.prerequisite : undefined,
+    "hitLimit" in m ? m.hitLimit : undefined,
+  ].filter((condition) => condition !== undefined);
+  return conditions.length === 0 ? "" : `\n(${conditions.join(", ")})`;
 }
 
 export function traceOnHitRiderEffect(
@@ -399,13 +349,13 @@ export function traceOnHitRiderEffect(
       traceRiderExpiry(e.expiresOn, speedId, nodes, edges, ids);
       return;
     }
-    /* v8 ignore start -- @preserve -- OnHitRiderEffect is a decoded tagged union exhausted above */
-    default: {
-      const _: never = e;
-      throw new Error(`unhandled on-hit rider effect: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- OnHitRiderEffect is a decoded tagged union exhausted above */
+  {
+    const _: never = e;
+    throw new Error(`unhandled on-hit rider effect: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function traceSaveGateResult(
@@ -432,13 +382,13 @@ export function traceSaveGateResult(
       edges.push({ from: eId, to: targetId, relation: "attaches_to" });
       return;
     }
-    /* v8 ignore start -- @preserve -- SaveGateRiderResult is a decoded tagged union exhausted above */
-    default: {
-      const _: never = r;
-      throw new Error(`unhandled save gate result: ${String(_)}`);
-    }
-    /* v8 ignore stop -- @preserve */
   }
+  /* v8 ignore start -- @preserve -- SaveGateRiderResult is a decoded tagged union exhausted above */
+  {
+    const _: never = r;
+    throw new Error(`unhandled save gate result: ${String(_)}`);
+  }
+  /* v8 ignore stop -- @preserve */
 }
 
 export function traceRiderExpiry(
@@ -449,45 +399,45 @@ export function traceRiderExpiry(
   ids: IdGen,
 ): void {
   const winId = ids("win");
-  switch (x.kind) {
-    case "target_uses_or_turn_start":
+  Match.value(x).pipe(
+    Match.when({ kind: "target_uses_or_turn_start" }, () => {
       nodes.push({
         id: winId,
         category: "window",
         atomKind: "turn_start_window",
         label: "turn_start_window\n(attacker, OR target uses rolled-on)",
       });
-      break;
-    case "end_of_next_turn":
+    }),
+    Match.when({ kind: "end_of_next_turn" }, () => {
       nodes.push({
         id: winId,
         category: "window",
         atomKind: "turn_end_window",
         label: "turn_end_window\n(attacker's next turn)",
       });
-      break;
-    case "caster_turn_start":
+    }),
+    Match.when({ kind: "caster_turn_start" }, () => {
       nodes.push({
         id: winId,
         category: "window",
         atomKind: "turn_start_window",
         label: "turn_start_window\n(caster's next turn)",
       });
-      break;
-    case "start_of_attacker_next_turn":
+    }),
+    Match.when({ kind: "start_of_attacker_next_turn" }, () => {
       nodes.push({
         id: winId,
         category: "window",
         atomKind: "turn_start_window",
         label: "turn_start_window\n(attacker's next turn)",
       });
-      break;
+    }),
     /* v8 ignore start -- @preserve -- RiderExpiry is a decoded tagged union exhausted above */
-    default: {
-      const _: never = x;
+    Match.orElse((unhandled) => {
+      const _: never = unhandled;
       throw new Error(`unhandled rider expiry: ${String(_)}`);
-    }
+    }),
     /* v8 ignore stop -- @preserve */
-  }
+  );
   edges.push({ from: effId, to: winId, relation: "persists_until" });
 }

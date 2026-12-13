@@ -28,10 +28,8 @@ import {
   traceResetCadence,
 } from "./tracer-activated-abilities.ts";
 
-import {
-  describeAttackOutcomeTrigger,
-  traceOnHitTriggerMechanics,
-} from "./tracer-mastery.ts";
+import { describeAttackOutcomeTrigger } from "./tracer-rule-labels.ts";
+import { traceOnHitTriggerMechanics } from "./tracer-mastery.ts";
 
 export function traceClassFeatureMechanics(
   m: ClassFeatureMechanics,
@@ -60,6 +58,16 @@ export function traceClassFeatureMechanics(
 
   return Match.value(m).pipe(
     Match.discriminatorsExhaustive("family")({
+      ongoing_feature_condition_immunity: (m) => {
+        const immunityId = ids("ongoing-feature-condition-immunity");
+        nodes.push({
+          id: immunityId,
+          category: "effect",
+          atomKind: m.family,
+          label: `Immunity to ${m.conditions.join(", ")} while ${m.sourceUnitId} is active; ends those conditions on entry`,
+        });
+        return [immunityId];
+      },
       ongoing_feature_activation_movement_rider: (m) => {
         const movementId = ids("activation-movement");
         nodes.push({
@@ -173,6 +181,25 @@ export function traceClassFeatureMechanics(
         });
         return [recoveryId];
       },
+      circle_spell_recovery: (m) => {
+        const recoveryId = ids("slot-recovery");
+        const freeCastId = ids("circle-free-cast");
+        nodes.push(
+          {
+            id: recoveryId,
+            category: "resource",
+            atomKind: "rest_spell_slot_recovery",
+            label: `trigger ${m.recoveryTrigger}\n${m.recoveredSlotLevelCap.kind}\nslot level < ${m.recoveredSlotLevelCap.maximumSlotLevelExclusive}\nreset ${m.resetCadence.kind}`,
+          },
+          {
+            id: freeCastId,
+            category: "resource",
+            atomKind: m.family,
+            label: `source ${m.preparedSpellFreeCast.sourceUnitId}\nspell level ≥ ${m.preparedSpellFreeCast.minimumSpellLevel}\nuses ${m.preparedSpellFreeCast.resource.cap.uses}\nreset ${m.preparedSpellFreeCast.resetCadence.kind}`,
+          },
+        );
+        return [recoveryId, freeCastId];
+      },
       wizard_spellbook_learning: (m) => {
         const learningId = ids("wizard-spellbook-learning");
         nodes.push({
@@ -219,6 +246,16 @@ export function traceClassFeatureMechanics(
             `${m.bonus.kind} +${m.bonus.flat}`,
         });
         return [healingId];
+      },
+      spell_slot_healing_caster_recovery: (m) => {
+        const recoveryId = ids("spell-slot-healing-caster-recovery");
+        nodes.push({
+          id: recoveryId,
+          category: "effect",
+          atomKind: "spell_slot_healing_caster_recovery",
+          label: `spell_slot_healing_caster_recovery\n${m.amount.kind} +${m.amount.flat}`,
+        });
+        return [recoveryId];
       },
       magic_action_healing_pool: (m) => {
         const poolId = ids("healing-pool");
@@ -361,20 +398,6 @@ export function traceClassFeatureMechanics(
             `reset ${m.resetCadence.kind}`,
         });
         return [indomitableId];
-      },
-      failed_saving_throw_reroll_reaction: (m) => {
-        const rerollReactionId = ids("failed-saving-throw-reroll-reaction");
-        nodes.push({
-          id: rerollReactionId,
-          category: "procedure",
-          atomKind: "failed_saving_throw_reroll_reaction",
-          label:
-            `failed_saving_throw_reroll_reaction\n${m.activationCost.kind}\n` +
-            `${m.trigger.kind} ${m.trigger.creatures} ${m.trigger.rangeFeet} ft\n` +
-            `against ${m.trigger.againstEffectApplyingAnyOf.join(" | ")}\n` +
-            `reroll ${m.reroll.rollMode}, must use new roll ${m.reroll.mustUseNewRoll}`,
-        });
-        return [rerollReactionId];
       },
       weapon_mastery_property_replacement: (m) => {
         const tacticalId = ids("tactical-master");
@@ -588,6 +611,16 @@ export function traceClassFeatureMechanics(
           label: `${m.trigger.kind} (${m.spellId})\noptional, ${m.usageLimit.kind}\n${m.target.kind} within ${m.target.withinFeetOfOriginalTarget} feet of marked creature\n${m.damage.kind}`,
         });
         return [damageId];
+      },
+      spell_concentration_damage_protection: (mechanics) => {
+        const id = ids("spell-concentration-damage-protection");
+        nodes.push({
+          id,
+          category: "procedure",
+          atomKind: mechanics.family,
+          label: `${mechanics.family}\n${mechanics.spellId}`,
+        });
+        return [id];
       },
       marked_creature_defenses_disclosure: (m) => {
         const disclosureId = ids("marked-creature-defenses-disclosure");
@@ -1150,18 +1183,14 @@ export function describeFeatureChoiceChange(
     { readonly family: "feature_choice" }
   >["changeOn"],
 ): string {
-  switch (changeOn.kind) {
-    case "never":
-      return "no replacement";
-    case "class_level":
-      return `change ${changeOn.count} on class_level`;
-    /* v8 ignore start -- @preserve -- the decoded prepared-spell change trigger union is exhausted above */
-    default: {
-      const _exhaustive: never = changeOn;
-      return _exhaustive;
-    }
-    /* v8 ignore stop -- @preserve */
-  }
+  return Match.value(changeOn).pipe(
+    Match.when({ kind: "never" }, () => "no replacement"),
+    Match.when(
+      { kind: "class_level" },
+      (change) => `change ${change.count} on class_level`,
+    ),
+    Match.exhaustive,
+  );
 }
 
 function describeWeaponMasteryChoiceCount(

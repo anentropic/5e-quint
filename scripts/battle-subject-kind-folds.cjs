@@ -70,7 +70,6 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "releaseReadiedMovement":
       return "runtimeReadiedResponse";
     case "castTriggeredReactionSpell":
-    case "castAttackHitBonusActionSpell":
     case "opportunityAttack":
     case "releaseReadiedAction":
     case "releaseReadiedAttack":
@@ -110,6 +109,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
       return "runtimeHeldObjectRelease";
     case "interactWithObject":
     case "pickUpHeldWeapon":
+    case "pickUpWeaponToCarry":
       return "runtimeObjectInteraction";
     case "changeWeaponAfterAttack":
       return "runtimeAttackWeaponChange";

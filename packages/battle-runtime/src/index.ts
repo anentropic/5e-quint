@@ -6,6 +6,7 @@ export type {
 
 export { RANGED_SPELL_ATTACK_TARGET_SPATIAL_FACT_KINDS } from "./battle-state-execution.ts";
 export { D20_TEST_DIE_MINIMUM_EFFECT_KIND } from "./battle-state-execution.ts";
+export { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
 export { creatureSpellProcedure } from "./creature-spell-procedure.ts";
 export { characterSpellProcedure } from "./character-execution-queries.ts";
 export * from "./consumer-protocol.ts";
@@ -259,7 +260,7 @@ export {
   characterBattleResourceMaxPoints,
   characterBattleResourceIsPointPool,
   characterBattleResourceIsUseCount,
-  classFeatureSpellFreeCastProfileForResource,
+  classFeatureSpellFreeCastGrantsForResource,
   characterResourceIsSpellAccessFreeCastForSpell,
   effectiveCharacterBattleCantrips,
   effectiveCharacterBattlePreparedSpells,
@@ -726,7 +727,10 @@ export {
   SELF_TRANSFORMATION_MODE_KINDS,
   type SelfTransformationModeKind,
 } from "./battle-reducer/domain-constants.ts";
-export { SPELL_CAST_REACTION_FACTS_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
+export {
+  ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
+  SPELL_CAST_REACTION_FACTS_HOLE_ID,
+} from "./battle-reducer/battle-runtime-protocol.ts";
 export {
   validateWildShapeEquipmentDispositionFill,
   wildShapeLoadoutObjectRefs,
@@ -805,13 +809,6 @@ export {
   FAILED_SAVING_THROW_REROLL_EFFECT_KIND,
   type BattleFailedSavingThrowRerollDecision,
   type BattleFailedSavingThrowRerollOption,
-} from "./battle-state-execution.ts";
-
-export {
-  FAILED_SAVE_REACTION_REROLL_EFFECT_KIND,
-  type BattleFailedSaveReactionReroll,
-  type BattleFailedSaveReactionRerollChoice,
-  type BattleFailedSaveReactionRerollOption,
 } from "./battle-state-execution.ts";
 
 export {

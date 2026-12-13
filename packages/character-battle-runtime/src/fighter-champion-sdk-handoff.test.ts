@@ -11,6 +11,7 @@ import { DieRollResult, difficultyClass } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
 
 import {
+  attackDamageUsesDecided,
   attackRollFill,
   attackSubject,
   attackTargetFill,
@@ -142,7 +143,9 @@ describe("Fighter Champion real-catalog SDK handoff", () => {
         "abilityCheck",
       ),
     ).toMatchObject({
-      d20TestFeatureDice: [{ rollerId: actorId, dieSize: 10 }],
+      d20TestFeatureDice: [
+        { rollerId: actorId, dieSize: 10, procedureRef: tacticalMindRef },
+      ],
     });
     const boosted = resolveBattleSubject({
       state: session.state,
@@ -156,6 +159,7 @@ describe("Fighter Champion real-catalog SDK handoff", () => {
               {
                 kind: "addDie",
                 effectKind: D20_TEST_FEATURE_DIE_EFFECT_KIND,
+                procedureRef: tacticalMindRef,
                 dieRoll: DieRollResult(3),
               },
             ],
@@ -228,34 +232,28 @@ describe("Fighter Champion real-catalog SDK handoff", () => {
       point: { outcome: "attackHit" },
       choices: ["use", "decline"],
     });
-    const damageOnNineteen = requireHole(
-      resolveBattleSubject({
-        state: session.state,
-        subject,
-        fills: [
-          ...orderedCriticalHitFills,
-          {
-            kind: "triggeredUseDecision",
-            holeId: criticalMovementDecision.holeId,
-            value: "decline",
-          },
-        ],
-      }),
-      "rolledDice",
-    );
+    const damageOnNineteen = attackDamageUsesDecided({
+      state: session.state,
+      subject,
+      prefixFills: [
+        ...orderedCriticalHitFills,
+        {
+          kind: "triggeredUseDecision",
+          holeId: criticalMovementDecision.holeId,
+          value: "decline",
+        },
+      ],
+    }).damage;
     expect(damageOnNineteen).toMatchObject({ critical: true });
 
-    const damageOnEighteen = requireHole(
-      resolveBattleSubject({
-        state: session.state,
-        subject,
-        fills: [
-          selectedTarget,
-          attackRollFill(roll, { total: 25, naturalD20: 18 }),
-        ],
-      }),
-      "rolledDice",
-    );
+    const damageOnEighteen = attackDamageUsesDecided({
+      state: session.state,
+      subject,
+      prefixFills: [
+        selectedTarget,
+        attackRollFill(roll, { total: 25, naturalD20: 18 }),
+      ],
+    }).damage;
     expect(damageOnEighteen).toMatchObject({ critical: false });
   });
 

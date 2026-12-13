@@ -218,6 +218,16 @@ const naturalOneRerollDieDecisionArbitrary: fc.Arbitrary<
       }) as const,
   ),
 );
+function equalityProcedureRef(ordinal: number) {
+  return battleProcedureExecutionRef(
+    battleCharacterExecutionScopeRef(
+      battleId("equality-battle"),
+      combatantId("combatant:equality:0"),
+      battleExecutionScopeOrdinal(0),
+    ),
+    NonNegativeInteger(ordinal),
+  );
+}
 const d20RollModifierDiceRollArbitrary = fc.record({
   sourceCombatantId: combatantIdArbitrary,
   sourceProcedureRef: fc
@@ -350,6 +360,30 @@ const comparableBattleFillArbitrary: fc.Arbitrary<BattleContinuationComparableFi
         }),
       }),
     }),
+    fc.oneof(
+      fc.record({
+        kind: fc.constant("cunningStrikeOption" as const),
+        holeId: battleHoleIdArbitrary,
+        value: fc.constant({ kind: "decline" as const }),
+      }),
+      fc.record({
+        kind: fc.constant("cunningStrikeOption" as const),
+        holeId: battleHoleIdArbitrary,
+        value: fc.record({
+          kind: fc.constant("use" as const),
+          option: fc.record({
+            procedureRef: d20RollModifierDiceRollArbitrary.map(
+              ({ sourceProcedureRef }) => sourceProcedureRef,
+            ),
+            optionId: fc.constantFrom(
+              "poison" as const,
+              "trip" as const,
+              "withdraw" as const,
+            ),
+          }),
+        }),
+      }),
+    ),
     fc.record({
       kind: fc.constant("cunningStrikeEndTurnCoverFacts" as const),
       holeId: battleHoleIdArbitrary,
@@ -361,6 +395,46 @@ const comparableBattleFillArbitrary: fc.Arbitrary<BattleContinuationComparableFi
           "total" as const,
         ),
       }),
+    }),
+    fc.record({
+      kind: fc.constant("simultaneousEffectOrder" as const),
+      holeId: battleHoleIdArbitrary,
+      value: fc
+        .shuffledSubarray(
+          [
+            { kind: "attackDamage" as const },
+            {
+              kind: "triggeredUse" as const,
+              useRef: equalityProcedureRef(0),
+            },
+            {
+              kind: "triggeredUse" as const,
+              useRef: equalityProcedureRef(1),
+            },
+          ],
+          { minLength: 2, maxLength: 3 },
+        )
+        .map(([first, second, ...rest]) => {
+          if (first === undefined || second === undefined) {
+            throw new Error("Expected at least two ordered effects.");
+          }
+          return { effects: [first, second, ...rest] as const };
+        }),
+    }),
+    fc.record({
+      kind: fc.constant("triggeredUseDecision" as const),
+      holeId: battleHoleIdArbitrary,
+      value: fc.constantFrom("use" as const, "decline" as const),
+    }),
+    fc.record({
+      kind: fc.constant("unitFeatureDecision" as const),
+      holeId: battleHoleIdArbitrary,
+      value: fc.constantFrom("use" as const, "decline" as const),
+    }),
+    fc.record({
+      kind: fc.constant("grappleOutcome" as const),
+      holeId: battleHoleIdArbitrary,
+      value: fc.record({ succeeded: fc.boolean() }),
     }),
     fc.oneof(
       fc.record({

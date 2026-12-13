@@ -11,6 +11,7 @@ import { thrownWeaponLandingIssue } from "./thrown-weapon-attack.ts";
 // Opportunity attack resolution owns the movement-triggered Reaction procedure.
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_GRAZE
+// KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK_OUTCOME.TRIGGERED_USE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-graze
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-ray-of-enfeeblement-damage-penalty
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
@@ -19,10 +20,7 @@ import { thrownWeaponLandingIssue } from "./thrown-weapon-attack.ts";
 
 import { optionalProperty } from "../optional-property.ts";
 import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebra";
-import {
-  damageAmount as toDamageAmount,
-  type ReadonlyNonEmptyArray,
-} from "@dnd/shared/types";
+import { type ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import {
@@ -54,13 +52,14 @@ import {
   type AttackRollAfterRollUses,
 } from "./attack-roll-after-roll-decisions.ts";
 import {
-  applyAttackDamageAmount,
+  attackHitPointDamageApplication,
+  finishAttackDamageApplication,
   concentrationSavingThrowHole,
   damageLifecycleConcentrationSavingThrowFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
 } from "./damage-apply.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
-import { damageRelationshipDecisionFillCheck } from "./damage-relationship-decisions.ts";
+import { resolveDamageRelationshipApplication } from "./damage-relationship-decisions.ts";
 import {
   activeMarkedDamageRiders,
   activeSpellWeaponDamageRiders,
@@ -91,17 +90,15 @@ import {
 } from "./interrupt-execution.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import { attackTargetHole, revealHidden } from "./hole-helpers.ts";
-import type { CombatantId } from "../identity.ts";
+import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import {
   cunningStrikeDamageContinuation,
-  cunningStrikeDamageRollOptions,
-  eligibleCunningStrikeContexts,
+  cunningStrikeOptionAtHit,
   resolveCunningStrikeAfterAttackDamage,
   type CunningStrikeContext,
 } from "./cunning-strike.ts";
 import {
-  attackHitTriggerKind,
   attackKindForDeflectRedirect,
   attackTargetDistanceFeet,
   meleeWeaponOrUnarmedStrikeOptionForReactor,
@@ -116,7 +113,9 @@ import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spe
 import { invalidResult } from "./result-helpers.ts";
 import { parseAttackRollRelationshipFacts } from "./roll-trigger-relationship-facts.ts";
 import {
+  attackOutcomeFactsForAttack,
   attackGrantForHostSubject,
+  CREATURE_ATTACK_TARGET,
   eligibleAttackDamageRiders,
   frenzyDamageTypeDecision,
   eligibleAttackDamageDieFloorProcedureRefs,
@@ -153,11 +152,14 @@ import {
 import {
   attackHitAfterDamage,
   attackHitUsesAfterDamageWork,
+  HIT_ORDER_WITHOUT_REACTION_WINDOWS,
+  NO_HIT_SPELL_CASTING,
   resolveAttackHitUses,
 } from "./attack-hit-uses.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
 import {
   resolveWeaponMasteryDamageDealtUses,
+  stateAfterVexWeaponDamage,
   weaponMasteryDamageDealtUsesWithoutDamageIssue,
 } from "./weapon-mastery-uses.ts";
 import { HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID } from "./domain-constants.ts";
@@ -870,6 +872,8 @@ function resolveReactionAttackAfterRoll(afterRollInput: {
     state: attackRolledState,
     attackerId: subject.reactorId,
     attack,
+    target: CREATURE_ATTACK_TARGET,
+    grantedBy: attackGrantForHostSubject(input.subject),
     hitWithAttackRoll: hit,
     selectedDamageType: fillSet.frenzyDamageTypeChoice?.value,
   });
@@ -900,7 +904,6 @@ function resolveReactionAttackAfterRoll(afterRollInput: {
     eligibleDamageDieFloorChoiceUnitIds,
     spellWeaponDamageRiders,
     spellMarkedDamageRiders,
-    eligibleCunningStrikeDamageOptions,
   } = hitFacts;
   if (hit && input.handledInterruptTrigger !== "attackHit") {
     const reactionWindow = maybeOpenInterruptWindow(
@@ -913,7 +916,13 @@ function resolveReactionAttackAfterRoll(afterRollInput: {
         targetId: subject.targetId,
         attackRoll: effectiveAttackRoll,
         attackKind: attackKindForDeflectRedirect(attack),
-        attackHitTriggerKind: attackHitTriggerKind(attack),
+        attackOutcomeFacts: attackOutcomeFactsForAttack(
+          attackRolledState,
+          subject.reactorId,
+          attack,
+          CREATURE_ATTACK_TARGET,
+          attackGrantForHostSubject(input.subject),
+        ),
         damageTypes: prospectiveAttackDamageTypes(
           attackRolledState,
           attackRolledState.combatants.get(subject.reactorId),
@@ -951,7 +960,7 @@ function resolveReactionAttackAfterRoll(afterRollInput: {
     eligibleDamageDieFloorChoiceUnitIds,
     spellWeaponDamageRiders,
     spellMarkedDamageRiders,
-    eligibleCunningStrikeDamageOptions,
+    hiddenBeforeAttack,
   });
 }
 
@@ -967,9 +976,6 @@ type ReactionAttackHitFacts = {
     typeof activeSpellWeaponDamageRiders
   >;
   readonly spellMarkedDamageRiders: ReturnType<typeof activeMarkedDamageRiders>;
-  readonly eligibleCunningStrikeDamageOptions: ReturnType<
-    typeof eligibleCunningStrikeContexts
-  >;
 };
 
 type ReactionAttackHitRiderFacts = Pick<
@@ -1003,8 +1009,11 @@ function reactionAttackHitRiderFacts(input: {
       : [],
     spellWeaponDamageRiders: input.hit
       ? activeSpellWeaponDamageRiders(
-          input.state.combatants.get(input.subject.reactorId),
+          input.state,
+          input.subject.reactorId,
           input.attack,
+          CREATURE_ATTACK_TARGET,
+          attackGrantForHostSubject(input.subject),
         )
       : [],
     spellMarkedDamageRiders: input.hit
@@ -1052,22 +1061,12 @@ function reactionAttackHitFacts(input: {
         input.attack.procedureRef,
       )
     : [];
-  const eligibleCunningStrikeDamageOptions = input.hit
-    ? eligibleCunningStrikeContexts({
-        state: input.state,
-        attackerId: input.subject.reactorId,
-        targetId: input.subject.targetId,
-        eligibleAttackDamageRiders: eligibleDamageRiders,
-        hiddenBeforeAttack: input.hiddenBeforeAttack,
-      })
-    : [];
   return {
     eligibleDamageRiders,
     eligibleDamageDiceChoiceUnitIds,
     eligibleDamageDieFloorChoiceUnitIds,
     spellWeaponDamageRiders,
     spellMarkedDamageRiders,
-    eligibleCunningStrikeDamageOptions,
   };
 }
 
@@ -1092,14 +1091,27 @@ type ReactionAttackDamagePathInput = {
     typeof activeSpellWeaponDamageRiders
   >;
   readonly spellMarkedDamageRiders: ReturnType<typeof activeMarkedDamageRiders>;
-  readonly eligibleCunningStrikeDamageOptions: ReturnType<
-    typeof eligibleCunningStrikeContexts
-  >;
+  /** Whether the attacker was hidden before the attack, for Cunning Strike. */
+  readonly hiddenBeforeAttack: BattleHiddenState | null;
 };
 
-/** A reaction attack past its hit point, with the uses its order put after the damage. */
-type ReactionAttackAfterHitInput = ReactionAttackDamagePathInput & {
+/**
+ * A reaction attack past its hit point, with the uses its order put after the
+ * damage, the damage riders its damage gets, and the Cunning Strike effect
+ * added to its Sneak Attack.
+ */
+type ReactionAttackAfterHitInput = Omit<
+  ReactionAttackDamagePathInput,
+  | "eligibleDamageRiders"
+  | "eligibleDamageDiceChoiceUnitIds"
+  | "hiddenBeforeAttack"
+> & {
   readonly afterDamage: TriggeredUsesAfterAttackDamage;
+  /** The hit's damage riders, the Sneak Attack less any Cunning Strike cost. */
+  readonly hitDamageRiders: readonly AttackDamageRider[];
+  /** The weapon damage dice roll choices taken at the hit. */
+  readonly hitWeaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
+  readonly cunningStrike: CunningStrikeContext | null;
 };
 
 function resolveReactionAttackDamagePath(
@@ -1189,6 +1201,14 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
     attackAction: false,
     // A Reaction attack has no Cleave or Horde Breaker after it.
     followUpAttacks: [],
+    damageRiders: input.eligibleDamageRiders,
+    weaponDamageDiceRollChoices: input.eligibleDamageDiceChoiceUnitIds,
+    // A Reaction attack is made off its attacker's turn, so its hit offers
+    // no spell cast with the attacker's Bonus Action, and its procedure opens
+    // no Reaction window at a step of its hit's order, yet.
+    damageSpellUses: [],
+    ...NO_HIT_SPELL_CASTING,
+    order: HIT_ORDER_WITHOUT_REACTION_WINDOWS,
   });
   if (hitUses.tag === "invalid") {
     return {
@@ -1223,6 +1243,18 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
     };
   }
   /* v8 ignore stop -- @preserve */
+  const cunningStrikeOption = cunningStrikeOptionAtHit({
+    fill: input.fillSet.cunningStrikeOption,
+    attackerId: input.context.input.subject.reactorId,
+    targetId: input.context.input.subject.targetId,
+    hit: input.hit,
+    hitDamageRiders: hitUses.damageRiders,
+    hiddenBeforeAttack: input.hiddenBeforeAttack,
+    attackRolledState: input.attackRolledState,
+    invalidState: input.context.input.state,
+    subject: input.context.input.subject,
+  });
+  if (cunningStrikeOption.tag === "result") return cunningStrikeOption;
   return {
     tag: "ok",
     afterHitUses: {
@@ -1230,6 +1262,9 @@ function reactionAttackHitUses(input: ReactionAttackDamagePathInput):
       attackRolledState: hitUses.state,
       target,
       afterDamage: hitUses.afterDamage,
+      hitDamageRiders: cunningStrikeOption.attackDamageRiders,
+      hitWeaponDamageDiceRollChoices: hitUses.weaponDamageDiceRollChoices,
+      cunningStrike: cunningStrikeOption.cunningStrike,
     },
     shovePushes: hitUses.shovePushes,
   };
@@ -1394,11 +1429,10 @@ function resolveReactionAttackMissingDamage(
   }
   return needsHolesResult(attackRolledState, resolutionInput.subject, [
     attackDamageHole(
-      context.input.subject.reactorId,
       input.attack,
       input.critical,
       input.effectiveAttackRoll,
-      input.eligibleDamageRiders,
+      input.hitDamageRiders,
       input.spellWeaponDamageRiders,
       input.spellMarkedDamageRiders,
       ongoingFeatureDamageModifier(
@@ -1406,9 +1440,8 @@ function resolveReactionAttackMissingDamage(
         attackRolledState.combatants.get(context.input.subject.reactorId),
         input.attack,
       ),
-      input.eligibleDamageDiceChoiceUnitIds,
+      input.hitWeaponDamageDiceRollChoices,
       input.eligibleDamageDieFloorChoiceUnitIds,
-      cunningStrikeDamageRollOptions(input.eligibleCunningStrikeDamageOptions),
     ),
   ]);
 }
@@ -1429,7 +1462,7 @@ function resolveReactionAttackRolledDamage(
     input.attack,
     input.critical,
     input.effectiveAttackRoll,
-    input.eligibleDamageRiders,
+    input.hitDamageRiders,
     input.spellWeaponDamageRiders,
     input.spellMarkedDamageRiders,
     ongoingFeatureDamageModifier(
@@ -1437,9 +1470,8 @@ function resolveReactionAttackRolledDamage(
       attackRolledState.combatants.get(context.input.subject.reactorId),
       input.attack,
     ),
-    input.eligibleDamageDiceChoiceUnitIds,
+    input.hitWeaponDamageDiceRollChoices,
     input.eligibleDamageDieFloorChoiceUnitIds,
-    input.eligibleCunningStrikeDamageOptions,
   );
   if (Result.isFailure(damageValidation)) {
     return invalidResult(
@@ -1460,7 +1492,7 @@ function resolveReactionAttackRolledDamage(
     damageValidation.success.abilityModifierChoice,
     input.critical,
     input.effectiveAttackRoll,
-    damageValidation.success.attackDamageRiders,
+    input.hitDamageRiders,
     input.spellWeaponDamageRiders,
     input.spellMarkedDamageRiders,
   );
@@ -1523,10 +1555,10 @@ function resolveReactionAttackRolledDamage(
         sourcePenalty.damageByType,
       ),
       damageEventHoleId: input.damageRoll.holeId,
-      attackDamageRiders: damageValidation.success.attackDamageRiders,
+      attackDamageRiders: input.hitDamageRiders,
       weaponDamageDiceRollChoice:
         damageValidation.success.weaponDamageDiceRollChoice,
-      cunningStrike: damageValidation.success.cunningStrike,
+      cunningStrike: input.cunningStrike,
     },
   });
 }
@@ -1619,34 +1651,15 @@ function resolveReactionAttackDamageTransaction(input: {
     reducedDamageEventAfterSpellReduction,
   );
 
-  const damageDispositionHole = attackDamageDispositionHole({
+  const dispositionCheck = reactionAttackDamageDispositionCheck({
+    resolutionInput,
+    fillSet,
+    preConsumptionState,
     attack,
-    attackerId: subject.reactorId,
     target: spellReduction.target,
     damageAmount: reducedDamageAmount,
   });
-  const damageDispositionValidation = damageDispositionFillValidation({
-    hole: damageDispositionHole,
-    filled: fillSet.damageDispositionFilled,
-    value: fillSet.damageDisposition,
-  });
-
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (damageDispositionValidation !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      resolutionInput.state,
-      "invalidFill",
-      damageDispositionValidation,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-
-  if (damageDispositionHole !== null && !fillSet.damageDispositionFilled) {
-    return needsHolesResult(preConsumptionState, resolutionInput.subject, [
-      damageDispositionHole,
-    ]);
-  }
+  if (dispositionCheck !== null) return dispositionCheck;
 
   const damageEventHoleId = Match.value(path).pipe(
     byReactionAttackDamagePathKind("fixed", () => ATTACK_ROLL_HOLE_ID),
@@ -1656,43 +1669,6 @@ function resolveReactionAttackDamageTransaction(input: {
     ),
     Match.exhaustive,
   );
-  const relationshipCheck = damageRelationshipDecisionFillCheck({
-    state: spellReducedState,
-    damageEventHoleId,
-    damageSourceId: subject.reactorId,
-    targets:
-      Number(reducedDamageAmount) <= 0
-        ? []
-        : [
-            {
-              targetId: subject.targetId,
-              damageAmount: toDamageAmount(Number(reducedDamageAmount)),
-              damageDisposition: fillSet.damageDisposition,
-            },
-          ],
-    spatialFacts: targetSpatialFacts,
-    decisionsByRelationshipHole: fillSet.damageRelationshipDecisions,
-  });
-
-  if (relationshipCheck.tag === "needsHoles") {
-    return needsHolesResult(
-      preConsumptionState,
-      resolutionInput.subject,
-      relationshipCheck.holes,
-    );
-  }
-
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (relationshipCheck.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(
-      resolutionInput.state,
-      "invalidFill",
-      relationshipCheck.message,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-
   // The attack's uses after its damage and Slow wait with the damage, so
   // they come once it is dealt (ASSUMPTIONS.md A88, A90).
   const sharedContinuationFacts = {
@@ -1701,6 +1677,7 @@ function resolveReactionAttackDamageTransaction(input: {
     fills: reactionAttackFills(subject, resolutionInput.fills),
     hitAfterDamage: attackHitAfterDamage({
       afterDamage: input.afterDamage,
+      hitEffectSpellUses: NO_HIT_SPELL_CASTING.hitEffectSpellUses,
       criticalHit: critical,
       brutalStrikeChosen: false,
       targetSpatialFacts,
@@ -1709,7 +1686,7 @@ function resolveReactionAttackDamageTransaction(input: {
     saveGatedConditionWithRepeatDamageRepeatSaves:
       fillSet.saveGatedConditionWithRepeatDamageRepeatSaves,
     damageDisposition: fillSet.damageDisposition,
-    ...optionalProperty("relationshipDecisions", relationshipCheck.decisions),
+    damageRelationships: { damageEventHoleId, fills: resolutionInput.fills },
   };
   const attackDamageContinuation = Match.value(path).pipe(
     byReactionAttackDamagePathKind("fixed", () => ({
@@ -1833,7 +1810,7 @@ function resolveReactionAttackDamageTransaction(input: {
     })),
     Match.exhaustive,
   );
-  const damagedState = applyAttackDamageAmount({
+  const attackDamage: Parameters<typeof attackHitPointDamageApplication>[0] = {
     state: spellReducedState,
     attackerId: subject.reactorId,
     targetId: subject.targetId,
@@ -1851,17 +1828,45 @@ function resolveReactionAttackDamageTransaction(input: {
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
       fillSet.concentrationSavingThrows,
     spatialFacts: targetSpatialFacts,
-    relationshipDecisions: relationshipCheck.decisions,
-  });
+  };
+  const application = attackHitPointDamageApplication(attackDamage);
+  const damage =
+    application === undefined
+      ? { tag: "ok" as const, state: spellReducedState, consumedFills: [] }
+      : resolveDamageRelationshipApplication({
+          application,
+          damageEventHoleId,
+          fills: resolutionInput.fills,
+        });
+  if (damage.tag === "needsHoles")
+    return needsHolesResult(
+      preConsumptionState,
+      resolutionInput.subject,
+      damage.holes,
+    );
+  if (damage.tag === "invalid")
+    return invalidResult(resolutionInput.state, "invalidFill", damage.message);
+  const damagedState =
+    application === undefined
+      ? spellReducedState
+      : finishAttackDamageApplication(attackDamage, damage.state);
 
+  const vexState = stateAfterVexWeaponDamage({
+    state: damagedState,
+    attackerId: subject.reactorId,
+    targetId: subject.targetId,
+    attack: input.attack,
+    grantedBy: attackGrantForHostSubject(subject),
+    damageAmount: Number(reducedDamageAmount),
+  });
   const afterDamagePath = Match.value(path).pipe(
     byReactionAttackDamagePathKind("fixed", () => ({
       tag: "ok" as const,
-      state: damagedState,
+      state: vexState,
     })),
     byReactionAttackDamagePathKind("rolled", (rolled) =>
       resolveCunningStrikeAfterAttackDamage({
-        state: damagedState,
+        state: vexState,
         selected: rolled.cunningStrike,
         savingThrow: fillSet.cunningStrikeSavingThrow,
         movement: fillSet.cunningStrikeMovement,
@@ -1917,6 +1922,49 @@ function resolveReactionAttackDamageTransaction(input: {
   );
 }
 
+function reactionAttackDamageDispositionCheck(
+  input: Pick<
+    Parameters<typeof resolveReactionAttackDamageTransaction>[0],
+    "resolutionInput" | "fillSet" | "preConsumptionState" | "attack" | "target"
+  > & {
+    readonly damageAmount: Parameters<
+      typeof attackDamageDispositionHole
+    >[0]["damageAmount"];
+  },
+): BattleResolutionResult | null {
+  const { resolutionInput, fillSet, preConsumptionState, attack } = input;
+  const damageDispositionHole = attackDamageDispositionHole({
+    attack,
+    attackerId: resolutionInput.subject.reactorId,
+    target: input.target,
+    damageAmount: input.damageAmount,
+  });
+  const damageDispositionValidation = damageDispositionFillValidation({
+    hole: damageDispositionHole,
+    filled: fillSet.damageDispositionFilled,
+    value: fillSet.damageDisposition,
+  });
+
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  if (damageDispositionValidation !== null) {
+    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
+    return invalidResult(
+      resolutionInput.state,
+      "invalidFill",
+      damageDispositionValidation,
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+
+  if (damageDispositionHole !== null && !fillSet.damageDispositionFilled) {
+    return needsHolesResult(preConsumptionState, resolutionInput.subject, [
+      damageDispositionHole,
+    ]);
+  }
+
+  return null;
+}
+
 type ReactionAttackWorkAfterDamageInput = Parameters<
   typeof reactionAttackDamageDealtUses
 >[0];
@@ -1947,6 +1995,7 @@ function reactionAttackHitUsesAfterDamage(
           fills: input.fillSet.triggeredUseFills,
           damageAmount: input.damageAmount,
         },
+        hitEffectSpellUses: NO_HIT_SPELL_CASTING.hitEffectSpellUses,
         criticalHit: input.critical,
         brutalStrikeChosen: false,
         targetSpatialFacts: input.targetSpatialFacts,

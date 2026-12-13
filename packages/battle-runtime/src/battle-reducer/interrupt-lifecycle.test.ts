@@ -1,4 +1,7 @@
-import { battleResolutionHolesForTest } from "../battle-runtime.test-support.ts";
+import {
+  battleResolutionHolesForTest,
+  LONGSWORD_HIT_FACTS_FOR_TEST,
+} from "../battle-runtime.test-support.ts";
 import { describe, expect, test, vi } from "vitest";
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
@@ -53,8 +56,7 @@ describe("interrupt lifecycle", () => {
       state,
       {
         trigger: "saveFailed",
-        failedTargetIds: [actorId],
-        appliedConditions: ["charmed"],
+        targetId: actorId,
         sourceProcedureRef,
         effectRef,
         continuation: {
@@ -129,8 +131,7 @@ describe("interrupt lifecycle", () => {
         continuation: expect.objectContaining({ kind: "resolved" }),
         handledInterruptOccurrence: expect.objectContaining({
           trigger: "saveFailed",
-          failedTargetIds: [actorId],
-          appliedConditions: ["charmed"],
+          targetId: actorId,
           sourceProcedureRef,
           effectRef,
         }),
@@ -159,7 +160,7 @@ describe("interrupt lifecycle", () => {
         d20TestRoll: { tag: "single", naturalD20: DieRollResult(10) },
       },
       attackKind: "melee",
-      attackHitTriggerKind: "meleeWeapon",
+      attackOutcomeFacts: LONGSWORD_HIT_FACTS_FOR_TEST,
       damageTypes: ["slashing"],
       continuation: {
         kind: "replay",
@@ -189,8 +190,7 @@ describe("interrupt lifecycle", () => {
       state,
       {
         trigger: "saveFailed",
-        failedTargetIds: [actorId],
-        appliedConditions: [],
+        targetId: actorId,
         continuation: {
           kind: "resolved",
           subject: { tag: "action", actorId, action: "dodge" },
@@ -393,8 +393,7 @@ describe("interrupt lifecycle", () => {
       saveFailedState,
       {
         trigger: "saveFailed",
-        failedTargetIds: [currentActorId(saveFailedState)],
-        appliedConditions: [],
+        targetId: currentActorId(saveFailedState),
         continuation: {
           kind: "resolved",
           subject: {

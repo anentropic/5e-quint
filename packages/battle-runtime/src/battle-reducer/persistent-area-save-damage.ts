@@ -990,9 +990,7 @@ function resolvePersistentAreaSaveStage(input: {
       resolution.state,
       {
         trigger: "saveFailed",
-        failedTargetIds: [resolution.subject.actorId],
-        // The area's failed save deals damage and applies no condition.
-        appliedConditions: [],
+        targetId: resolution.subject.actorId,
         sourceProcedureRef: effect.sourceProcedureRef,
         continuation: persistentAreaInterruptContinuation(
           input.context,
@@ -1458,8 +1456,7 @@ function persistentAreaHandledInterruptTrigger(
 ): BattleInterruptTrigger | undefined {
   return Match.value(context).pipe(
     byPersistentAreaResolutionContextKind("standalone", () =>
-      standaloneHandledOccurrence?.failedTargetIds.includes(targetId) ===
-        true &&
+      standaloneHandledOccurrence?.targetId === targetId &&
       standaloneHandledOccurrence.sourceProcedureRef === sourceProcedureRef
         ? "saveFailed"
         : undefined,

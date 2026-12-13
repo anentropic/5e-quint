@@ -68,7 +68,6 @@ import {
   resolvedSpellDamageApplication,
   spellDamageApplication,
 } from "./spells-damage-fills.ts";
-import { applyBattleHitPointDamage } from "./damage-apply.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
 import { battleSubjectForReplay } from "../battle-subjects.ts";
 import {
@@ -131,7 +130,10 @@ import {
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
 } from "./damage-apply.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
-import { damageRelationshipDecisionFillCheck } from "./damage-relationship-decisions.ts";
+import {
+  resolveDamageRelationshipApplication,
+  isEnemyZeroHitPointTemporaryHitPointChoice,
+} from "./damage-relationship-decisions.ts";
 import {
   activeMarkedDamageRiders,
   applyAvailableSpellDamageReduction,
@@ -145,7 +147,7 @@ import {
 } from "./damage-helpers.ts";
 import type { MissedSpellAttackRerollSource } from "./attack-roll-d20-test-rerolls.ts";
 import {
-  attackRollAfterRollDecisions,
+  spellAttackRollAfterRollDecisions,
   attackRollHoleAskedAfterRoll,
   battleStateAfterAttackRollAfterRollUses,
   type AttackRollAfterRollAsk,
@@ -204,6 +206,7 @@ import {
   spellInvocationIsSpellcasting,
 } from "./spell-turn-resources.ts";
 import { spellAttackKindForRedirect } from "../procedure-execution/spell-attack-kind.ts";
+import { spellAttackOutcomeFacts } from "./statblock-attacks.ts";
 import {
   recordAttackRollMissToHitReplacementUsed,
   selectedAttackRollMissToHitReplacement,
@@ -446,6 +449,10 @@ type InitialSpellAttackRollResolution =
       /** The roll after its reroll and added-die decisions, the one that hits or misses. */
       readonly effectiveAttackRoll: BattleAttackRollResult;
       readonly afterRollUses: AttackRollAfterRollUses;
+      readonly activation: Extract<
+        ReturnType<typeof spellAttackRollAfterRollDecisions>,
+        { readonly activation: unknown }
+      >["activation"];
       readonly requiredRollMode: Exclude<
         ReturnType<typeof requiredSpellAttackRollMode>,
         { readonly tag: "invalid" }
@@ -486,6 +493,7 @@ function spellAttackRollHoleAskedAfterRoll(input: {
 }
 
 function resolveInitialSpellAttackRoll(input: {
+  readonly replayingAcceptedOpeningRoll: boolean;
   readonly castingState: BattleState;
   readonly errorState: BattleState;
   readonly subject: SpellActInternalInput["subject"];
@@ -559,7 +567,8 @@ function resolveInitialSpellAttackRoll(input: {
           targetArmorClass: input.targetArmorClass,
           ...input.seekingSpell,
         });
-  const afterRoll = attackRollAfterRollDecisions({
+  const afterRoll = spellAttackRollAfterRollDecisions({
+    replayingAcceptedOpeningRoll: input.replayingAcceptedOpeningRoll,
     state: input.castingState,
     subject: input.subject,
     attackerId: input.actorId,
@@ -598,6 +607,7 @@ function resolveInitialSpellAttackRoll(input: {
     attackRoll: attackRoll,
     effectiveAttackRoll: afterRoll.roll,
     afterRollUses: afterRoll.uses,
+    activation: afterRoll.activation,
     requiredRollMode,
   };
 }
@@ -1867,12 +1877,7 @@ function spellDamageHoleWithEmpoweredOption(
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
   castApplicationsAlreadyPaid = false,
 ): ReturnType<typeof spellDamageHole> {
-  const hole = spellDamageHole(
-    attackerId,
-    invocation,
-    critical,
-    spellMarkedDamageRiders,
-  );
+  const hole = spellDamageHole(invocation, critical, spellMarkedDamageRiders);
   if (
     invocation.procedure !== "spellAttackDamage" ||
     invocation.access.tag === "spellEffect" ||
@@ -1914,6 +1919,12 @@ export function resolveSpellAttackDamageAct(
     return resolveSpellActInternal(cast, executionRegistry, options);
   }
   const answers = cast.fills.filter(belongsToMarkedSecondaryDamage);
+  const relationships = cast.fills.filter(
+    (fill) =>
+      fill.kind === "damageRelationshipDecisions" ||
+      isEnemyZeroHitPointTemporaryHitPointChoice(fill),
+  );
+  const consumedRelationships = new Set<BattleFill["holeId"]>();
   let reachedDamage = false;
   const result = resolveSpellActInternal(cast, executionRegistry, {
     ...options,
@@ -1922,9 +1933,13 @@ export function resolveSpellAttackDamageAct(
       const resolved = settleAttributedCreatureDamage(
         application,
         { kind: "attackDamage", damageRollId },
-        answers,
+        [...answers, ...relationships],
         "afterPrimaryReaction",
       );
+      if (resolved.tag === "settled") {
+        for (const fill of resolved.consumedRelationships ?? [])
+          consumedRelationships.add(fill.holeId);
+      }
       return resolved.tag === "settled" && resolved.consumed !== answers.length
         ? {
             tag: "invalid",
@@ -1933,6 +1948,16 @@ export function resolveSpellAttackDamageAct(
         : resolved;
     },
   });
+  if (
+    result.tag === "resolved" &&
+    relationships.some((fill) => !consumedRelationships.has(fill.holeId))
+  ) {
+    return invalidResult(
+      cast.state,
+      "invalidFill",
+      "Damage relationship or Blessing receipt fill requires its emitted spell damage occurrence.",
+    );
+  }
   return answers.length > 0 && !reachedDamage
     ? invalidResult(
         cast.state,
@@ -2825,6 +2850,8 @@ function resolveSpellActInternal(
       targetAdmission.cover,
     );
     const initialAttackRoll = resolveInitialSpellAttackRoll({
+      replayingAcceptedOpeningRoll:
+        input.handledInterruptTrigger === "attackHit",
       castingState: spellAttackCastingState,
       errorState: input.state,
       subject: input.subject,
@@ -2900,7 +2927,7 @@ function resolveSpellActInternal(
           ),
           subject.actorId,
           target.combatantId,
-          null,
+          initialAttackRoll.activation,
           fillSet.targetRelationshipFacts,
           hit,
         ),
@@ -3121,7 +3148,11 @@ function resolveSpellActInternal(
           attackKind: spellAttackKindForRedirect(
             invocationForResolution.attackKind,
           ),
-          attackHitTriggerKind: "otherAttack",
+          attackOutcomeFacts: spellAttackOutcomeFacts(
+            attackRolledStateBeforeHitContinuations,
+            subject.actorId,
+            invocationForResolution.attackKind,
+          ),
           damageTypes: [
             ...new Set([
               ...attackHitDamageTypes,
@@ -3572,36 +3603,6 @@ function resolveSpellActInternal(
     fillSet.damageDispositions,
     target.combatantId,
   );
-  const relationshipCheck = damageRelationshipDecisionFillCheck({
-    state: spellDamageBaseState,
-    damageEventHoleId: damageRoll.holeId,
-    damageSourceId: subject.actorId,
-    targets:
-      spellDamageAmount <= 0
-        ? []
-        : [
-            {
-              targetId: target.combatantId,
-              damageAmount: toDamageAmount(spellDamageAmount),
-              damageDisposition,
-            },
-          ],
-    spatialFacts: fillSet.targetSpatialFacts,
-    decisionsByRelationshipHole: fillSet.damageRelationshipDecisions,
-  });
-  if (relationshipCheck.tag === "needsHoles") {
-    return needsHolesResult(
-      spellDamageBaseState,
-      input.subject,
-      relationshipCheck.holes,
-    );
-  }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (relationshipCheck.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(input.state, "invalidFill", relationshipCheck.message);
-  }
-  /* v8 ignore stop -- @preserve */
   const damageContext = {
     concentrationSavingThrow: concentrationFill,
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
@@ -3620,7 +3621,6 @@ function resolveSpellActInternal(
     damageSourceId: subject.actorId,
     saveDamageResult: spellDamageResult,
     spatialFacts: fillSet.targetSpatialFacts,
-    ...optionalProperty("relationshipDecisions", relationshipCheck.decisions),
   } satisfies Parameters<typeof spellDamageApplication>[5];
   const settleMarkedDamage =
     options.kind === "sharedSpellAttackDamage"
@@ -3646,20 +3646,30 @@ function resolveSpellActInternal(
           critical,
           damageContext,
         );
-  const applied: ReturnType<typeof settleAttributedCreatureDamage> =
-    settleMarkedDamage !== undefined && application !== undefined
-      ? settleMarkedDamage(
-          { ...application, damageSourceId: subject.actorId },
-          damageRoll.holeId,
-        )
-      : {
-          tag: "settled",
-          state:
-            application === undefined
-              ? spellDamageBaseState
-              : applyBattleHitPointDamage(application),
-          consumed: 0,
-        };
+  const applied = ((): ReturnType<typeof settleAttributedCreatureDamage> => {
+    if (settleMarkedDamage !== undefined && application !== undefined) {
+      return settleMarkedDamage(
+        { ...application, damageSourceId: subject.actorId },
+        damageRoll.holeId,
+      );
+    } else if (application === undefined) {
+      return { tag: "settled", state: spellDamageBaseState, consumed: 0 };
+    } else {
+      const damage = resolveDamageRelationshipApplication({
+        application,
+        damageEventHoleId: damageRoll.holeId,
+        fills: input.fills,
+      });
+      return damage.tag === "ok"
+        ? {
+            tag: "settled",
+            state: damage.state,
+            consumed: 0,
+            consumedRelationships: damage.consumedFills,
+          }
+        : damage;
+    }
+  })();
   if (applied.tag === "invalid")
     return invalidResult(input.state, "invalidFill", applied.message);
   if (applied.tag === "needsHoles")

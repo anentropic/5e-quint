@@ -7,12 +7,16 @@ import type {
   BattleAttackHostSubject,
   BattleAttackHitUsesAfterDamage,
   BattleFill,
+  BattleFollowUpAttackFrame,
   BattlePrimaryAttackFollowUp,
   BattlePrimaryAttackFollowUpFrame,
+  BattlePrimaryHitAfterHordeBreaker,
   BattleResolutionResult,
   BattleResolutionInputForSubject,
+  BattleShovePushOutcome,
   BattleState,
 } from "../battle-state-execution.ts";
+import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import type { CombatantId } from "../identity.ts";
 
 export type BattleAttackContinuationResolutionInput = {
@@ -22,12 +26,15 @@ export type BattleAttackContinuationResolutionInput = {
   readonly attack: BoundSupportedAttackActionOption;
   readonly fills: readonly BattleFill[];
   readonly handledInterruptTrigger: BattleInterruptTrigger | undefined;
+  /** The pushes of the hit's order before the work this resumes. */
+  readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
   /**
    * What the attack's hit left for once its damage is dealt, when that work
    * waited for a Reaction to the damage or a follow-up attack: the things its
    * order put after the damage (or after that follow-up attack), then Slow.
    */
   readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
+  readonly primaryHitAfterHordeBreaker?: BattlePrimaryHitAfterHordeBreaker;
 };
 
 export type BattleAttackResolvers = {
@@ -57,6 +64,15 @@ export type BattleAttackResolvers = {
     readonly frame: BattlePrimaryAttackFollowUpFrame;
     readonly fills: readonly BattleFill[];
   }) => BattleResolutionResult;
+  /**
+   * The answers to a question that Cleave's or Horde Breaker's attack asked,
+   * resumed from its frame.
+   */
+  readonly resumeFollowUpAttack: (input: {
+    readonly state: BattleState;
+    readonly frame: BattleFollowUpAttackFrame;
+    readonly fills: readonly BattleFill[];
+  }) => BattleResolutionResult;
 };
 
 export type BattleAttackRouteResolvers = BattleAttackResolvers & {
@@ -79,6 +95,8 @@ export type BattleAttackRouteResolvers = BattleAttackResolvers & {
  * Reaction to it has had its turn: the hit's work after its damage (the
  * things its order put after the damage, follow-up attacks among them, then
  * Slow) when it left any; otherwise Horde Breaker can still follow a miss.
+ * That Horde Breaker attack starts with no Reaction window handled: a window
+ * that had its turn belonged to the first attack, not to this one.
  */
 export function resolveAttackFollowUpContinuations(
   attackResolvers: Pick<
@@ -90,7 +108,10 @@ export function resolveAttackFollowUpContinuations(
 ): BattleResolutionResult {
   const { hitUsesAfterDamage } = input;
   return hitUsesAfterDamage === undefined
-    ? attackResolvers.resolveHuntersPreyHordeBreakerContinuation(input)
+    ? attackResolvers.resolveHuntersPreyHordeBreakerContinuation({
+        ...input,
+        handledInterruptTrigger: undefined,
+      })
     : attackResolvers.resolveAttackHitUsesAfterDamageContinuation({
         ...input,
         hitUsesAfterDamage,

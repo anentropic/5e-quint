@@ -11,11 +11,18 @@ import { traceOutcomeEffectAtom } from "./tracer-effect-outcomes.ts";
 
 import { traceActionAndRollEffectAtom } from "./tracer-effect-actions-rolls.ts";
 
-import { traceObjectAndBarrierEffectAtom } from "./tracer-effect-objects-barriers.ts";
+import {
+  traceObjectAndBarrierEffectAtom,
+  traceStoneShapingEffectAtom,
+} from "./tracer-effect-objects-barriers.ts";
 
 import { traceAttachmentAndAreaEffectAtom } from "./tracer-effect-attachments-areas.ts";
 
-import { traceCompositeAndCountermagicEffectAtom } from "./tracer-effect-composite-countermagic.ts";
+import {
+  traceCompositeAndCountermagicEffectAtom,
+  traceDivinationTableAnswerEffectAtom,
+  traceLocationSenseEffectAtom,
+} from "./tracer-effect-composite-countermagic.ts";
 import { isIlluminationEffectAtom } from "./tracer-effect-illumination.ts";
 
 const byKind = Match.discriminator("kind");
@@ -57,6 +64,7 @@ export function traceEffectAtom(
       });
       return id;
     }),
+    byKind("shape_stone", (e) => traceStoneShapingEffectAtom(e, nodes, ids)),
     byKind("half_initial_damage_only", () => {
       const id = ids("eff");
       nodes.push({
@@ -306,6 +314,15 @@ export function traceEffectAtom(
       },
     ),
     byKind(
+      "locate_kind",
+      "object_location_sense",
+      "creature_location_sense",
+      (e) => traceLocationSenseEffectAtom(e, nodes, ids),
+    ),
+    byKind("divination_omen", "divination_question_answer", (e) =>
+      traceDivinationTableAnswerEffectAtom(e, nodes, ids),
+    ),
+    byKind(
       "composite",
       "choose_effect_mode",
       "curse_occurrence",
@@ -317,10 +334,7 @@ export function traceEffectAtom(
       "water_breathing",
       "detect",
       "magical_identity_mask",
-      "locate_kind",
-      "object_location_sense",
       "block_divination_targeting_and_scrying_perception",
-      "divination_omen",
       "planar_entity_answers",
       "assign_courier_task",
       "negate_triggering_spell",
