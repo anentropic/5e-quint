@@ -1059,6 +1059,10 @@ export type BattleUnitSupportProfileSelectedOption =
   | {
       readonly kind: "huntersPrey";
       readonly selection: HuntersPreyProfile["kind"];
+    }
+  | {
+      readonly kind: "classFeatureOption";
+      readonly optionId: string;
     };
 type HuntersPreyAdmittedMechanicsProfile = {
   readonly woundedTargetWeaponDamage: HuntersPreyWoundedTargetWeaponDamageProfile;
@@ -2242,20 +2246,114 @@ function parsedBattleUnitSupportClassLevelsProperty(
     : { classLevels: parseBattleUnitSupportClassLevels(classLevels) };
 }
 
-export function battleUnitRefWithSupportProfiles(input: {
+type ClassFeatureUnit = Extract<
+  AuthoredUnitSource,
+  { readonly kind: "class_feature" }
+>;
+
+type ClassFeatureAcquisitionChoiceUnit = Extract<
+  AuthoredUnitSource,
+  { readonly kind: "class_feature" }
+> & {
+  readonly mechanics: Extract<
+    Extract<
+      AuthoredUnitSource,
+      { readonly kind: "class_feature" }
+    >["mechanics"],
+    { readonly family: "class_feature_acquisition_choice" }
+  >;
+};
+
+function isClassFeatureAcquisitionChoiceUnit(
+  unit: BattleUnitSupportSource,
+): unit is ClassFeatureAcquisitionChoiceUnit {
+  return (
+    unit.kind === "class_feature" &&
+    unit.mechanics.family === "class_feature_acquisition_choice"
+  );
+}
+
+/**
+ * The Unit the battle runs for a class feature whose option was chosen when
+ * the feature was gained. A chosen on-hit trigger takes the place of the
+ * choice (SRD 5.2.1 classes.md: Blessed Strikes, Elemental Fury). A passive
+ * option stays with the character build, which folds its grants in.
+ */
+export function battleUnitForSelectedFeatureOption<
+  Unit extends BattleUnitSupportSource,
+>(
+  unit: Unit,
+  selectedOption: BattleUnitSupportProfileSelectedOption | undefined,
+): Result.Result<Unit | ClassFeatureUnit, BattleUnitSupportProfileIssue> {
+  if (!isClassFeatureAcquisitionChoiceUnit(unit)) {
+    return selectedOption?.kind === "classFeatureOption"
+      ? battleUnitSupportProfileIssue(
+          `Battle Unit ${unit.id} has a chosen feature option but no acquisition choice.`,
+        )
+      : Result.succeed(unit);
+  }
+  // The build retains only an option whose mechanics it cannot fold in; a
+  // passive option chosen leaves the choice to the build.
+  if (selectedOption?.kind !== "classFeatureOption")
+    return Result.succeed(unit);
+  const option = unit.mechanics.options.find(
+    (candidate) => candidate.id === selectedOption.optionId,
+  );
+  if (option === undefined) {
+    return battleUnitSupportProfileIssue(
+      `Battle Unit ${unit.id} has no option ${selectedOption.optionId}.`,
+    );
+  }
+  const chosenOptionUnit = Match.value(option.mechanics).pipe(
+    Match.discriminatorsExhaustive("family")({
+      passive: () => null,
+      on_hit_trigger: (mechanics): ClassFeatureUnit => ({ ...unit, mechanics }),
+    }),
+  );
+  return Result.succeed(chosenOptionUnit ?? unit);
+}
+
+type BattleUnitRefSupportInput<Unit extends BattleUnitSupportSource> = {
   readonly unitRef: {
     readonly unitId: AuthoredUnitSource["id"];
     readonly selectedOption?: BattleUnitSupportProfileSelectedOption;
   };
-  readonly unit: BattleUnitSupportSource;
+  readonly unit: Unit;
   readonly classLevels?: readonly CharacterBattleClassLevelInit[];
   readonly sourceFacts?: BattleUnitSupportProfileSourceFacts;
-}): Result.Result<BattleUnitRef, BattleUnitSupportProfileIssue> {
+};
+
+/**
+ * The Battle Unit ref for an authored Unit. Its `unit` is the one the battle
+ * runs: a chosen on-hit feature option in place of its acquisition choice.
+ */
+export function battleUnitRefWithSupportProfiles<
+  Unit extends BattleUnitSupportSource,
+>(
+  input: BattleUnitRefSupportInput<Unit>,
+): Result.Result<
+  BattleUnitRef & { readonly unit: Unit | ClassFeatureUnit },
+  BattleUnitSupportProfileIssue
+> {
   if (input.unitRef.unitId !== input.unit.id) {
     return battleUnitSupportProfileIssue(
       `Battle Unit ref ${input.unitRef.unitId} does not match Unit ${input.unit.id}.`,
     );
   }
+  const unit = battleUnitForSelectedFeatureOption(
+    input.unit,
+    input.unitRef.selectedOption,
+  );
+  if (Result.isFailure(unit)) return Result.fail(unit.failure);
+  return Result.map(
+    battleUnitRefWithSupportProfilesForUnit({ ...input, unit: unit.success }),
+    ({ supportProfiles }) => ({ unit: unit.success, supportProfiles }),
+  );
+}
+
+function battleUnitRefWithSupportProfilesForUnit(
+  input: BattleUnitRefSupportInput<BattleUnitSupportSource>,
+): Result.Result<BattleUnitRef, BattleUnitSupportProfileIssue> {
   const defenseSupport = battleAttackRollDefenseRefSupport(input);
   if (defenseSupport !== null) return defenseSupport;
   const huntersPreyAdmission = huntersPreyAdmissionForUnit(input.unit);
@@ -2274,19 +2372,12 @@ export function battleUnitRefWithSupportProfiles(input: {
     admittedHuntersPrey,
     input.unitRef.selectedOption,
   );
-  if (admittedHuntersPrey.tag === "admitted" && huntersPreySupport === null) {
-    return battleUnitSupportProfileIssue(
-      `Battle Unit ref ${input.unitRef.unitId} requires a retained Hunter's Prey selection before battle initialization.`,
-    );
-  }
-  if (
-    input.unitRef.selectedOption?.kind === "huntersPrey" &&
-    huntersPreySupport === null
-  ) {
-    return battleUnitSupportProfileIssue(
-      `Battle Unit ref ${input.unitRef.unitId} selected Hunter's Prey option requires Hunter's Prey support.`,
-    );
-  }
+  const huntersPreyIssue = retainedHuntersPreySelectionIssue(
+    input.unitRef,
+    admittedHuntersPrey,
+    huntersPreySupport,
+  );
+  if (huntersPreyIssue !== null) return huntersPreyIssue;
   return Result.succeed({
     unit: input.unit,
     supportProfiles:
@@ -2297,6 +2388,28 @@ export function battleUnitRefWithSupportProfiles(input: {
             huntersPreySupport,
           ],
   });
+}
+
+/**
+ * Hunter's Prey and its retained selection come together: an admitted Hunter's
+ * Prey needs one, and a selection needs Hunter's Prey support.
+ */
+function retainedHuntersPreySelectionIssue(
+  unitRef: BattleUnitRefSupportInput<BattleUnitSupportSource>["unitRef"],
+  admittedHuntersPrey: SupportedHuntersPreyAdmission,
+  huntersPreySupport: BattleHuntersPreySupportProfile | null,
+): Result.Result<never, BattleUnitSupportProfileIssue> | null {
+  if (huntersPreySupport !== null) return null;
+  if (admittedHuntersPrey.tag === "admitted") {
+    return battleUnitSupportProfileIssue(
+      `Battle Unit ref ${unitRef.unitId} requires a retained Hunter's Prey selection before battle initialization.`,
+    );
+  }
+  return unitRef.selectedOption?.kind === "huntersPrey"
+    ? battleUnitSupportProfileIssue(
+        `Battle Unit ref ${unitRef.unitId} selected Hunter's Prey option requires Hunter's Prey support.`,
+      )
+    : null;
 }
 
 export type OngoingFeatureSpellModifier = {

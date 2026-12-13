@@ -8,6 +8,10 @@ import {
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { battleRuntimeSessionWithState } from "../../battle-runtime/src/battle-runtime-context.ts";
 import { ownedChargedItemFixture } from "../../character-creation-runtime/src/owned-charged-item.test-support.ts";
+import {
+  SYNTHETIC_STRIKE_OPTION_ID,
+  syntheticStrikeOptionCatalog,
+} from "../../character-creation-runtime/src/synthetic-feature-option.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: selected-identity-replay GH797-MONK-WHOLENESS-OF-BODY monk_wholeness_of_body
 // UNIT-IDENTITY-REPLAY: GH797-MONK-WHOLENESS-OF-BODY monk_wholeness_of_body doUseWholenessOfBody
 import { defineSelectedIdentityReplayWitness } from "../../battle-runtime/src/selected-identity-witness.test-support.ts";
@@ -2298,6 +2302,56 @@ describe("Character Sheet battle handoff", () => {
           issueTag: "battleWeaponDefinitionAdmissionIssue",
           root: { kind: "unit", id: "weapon_dagger" },
           admissionReason: "unsupported_mechanics",
+        },
+      ],
+    });
+  });
+
+  test("runs a class feature option chosen for its on-hit mechanics, and rejects one its record lacks", () => {
+    const { divineOrderId, catalog } =
+      syntheticStrikeOptionCatalog(unitLibrary);
+    const buildChoosing = (optionId: string) =>
+      ({
+        ...build,
+        features: [
+          {
+            kind: "selectedClassChoice",
+            selectedFromUnitId: divineOrderId,
+            unitId: divineOrderId,
+            selectedOption: {
+              kind: "classFeatureOption",
+              optionId: creationChoiceOptionId(optionId),
+            },
+          },
+        ],
+      }) satisfies FixtureBuild;
+
+    const projection = characterBattleSupportProjection(
+      buildChoosing(SYNTHETIC_STRIKE_OPTION_ID),
+      catalog,
+      [],
+    );
+    if (Result.isFailure(projection)) {
+      throw new Error("Expected the chosen option to be admitted.");
+    }
+    expect(
+      projection.success.unitRefs.find(({ unit }) => unit.id === divineOrderId),
+    ).toMatchObject({
+      unit: { mechanics: { family: "on_hit_trigger" } },
+      supportProfiles: expect.arrayContaining(["attackDamageRider"]),
+    });
+    expect(
+      characterBattleSupportProjection(
+        buildChoosing("synthetic_missing"),
+        catalog,
+        [],
+      ),
+    ).toMatchObject({
+      _tag: "Failure",
+      failure: [
+        {
+          message:
+            "Battle Unit cleric_divine_order has no option synthetic_missing.",
         },
       ],
     });
