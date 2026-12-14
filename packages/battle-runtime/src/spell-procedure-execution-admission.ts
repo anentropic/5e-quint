@@ -120,6 +120,13 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      spellDamageZeroHitPointProtection: (value) => ({
+        activeEffect: value.activeEffect,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       conditionRemovalProtection: (value) => ({
         procedure: value.procedure,
         protection: value.protection,
@@ -133,6 +140,7 @@ export function spellProcedureExecution(
         procedure: value.procedure,
         rangeFeet: value.rangeFeet,
         triggerComponents: value.triggerComponents,
+        triggerRequiresVisibleCaster: value.triggerRequiresVisibleCaster,
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
