@@ -46,7 +46,6 @@ import {
   isThresholdTierPointRange,
   type Range,
 } from "@dnd/surface/surface/types";
-import type { UnitFeatureProcedureExecution } from "../../character-execution-vocabulary.ts";
 import type { SpellLevel } from "@dnd/surface/surface/types";
 import type { SpellSlotLevel } from "@dnd/shared/types";
 import type {
@@ -77,9 +76,12 @@ import {
   ongoingSpellEffectRefKey,
 } from "../magic-suppression-ongoing-effect.ts";
 import { characterBattleLevel } from "../../character-class-level.ts";
-import { characterUnitProcedureBindings } from "../../character-execution-queries.ts";
+import {
+  classCantripModifierBindings,
+  type ClassCantripModifier,
+} from "../../character-execution-queries.ts";
 import { scoreModifier } from "../domain-helpers.ts";
-import { findCharacterClassLevel } from "../../unit-feature-support.ts";
+import { findCharacterClassLevel } from "../../character-class-level.ts";
 import type { SpellProcedureExecutionDeclaration } from "./execution-profile.ts";
 import type {
   SpellProcedureAdmissionIssue,
@@ -189,26 +191,12 @@ export function cantripSpellInvocationScalingFacts<
     : null;
 }
 
-type ClassCantripModifier = Extract<
-  UnitFeatureProcedureExecution,
-  { readonly kind: "classCantripDamageModifier" }
->["classCantripDamageModifier"];
-
-/**
- * The caster's class cantrip modifiers for cantrips of the class (SRD 5.2.1
- * classes.md: Potent Spellcasting).
- */
 function classCantripModifiersFor(
   actor: CharacterSpellAdmissionActor,
   className: ClassName,
 ): readonly ClassCantripModifier[] {
-  return characterUnitProcedureBindings(actor.origin.execution).flatMap(
-    ({ procedure }) =>
-      procedure.kind === "unitFeature" &&
-      procedure.execution.kind === "classCantripDamageModifier" &&
-      procedure.execution.classCantripDamageModifier.className === className
-        ? [procedure.execution.classCantripDamageModifier]
-        : [],
+  return classCantripModifierBindings(actor.origin.execution, className).map(
+    ({ modifier }) => modifier,
   );
 }
 
@@ -308,13 +296,17 @@ function increasedThresholdTiers<
 function activeClassCantripRangeIncreases(
   actor: CharacterSpellAdmissionActor,
   className: ClassName,
-): readonly NonNullable<ClassCantripModifier["rangeIncrease"]>[] {
+): readonly Extract<
+  NonNullable<ClassCantripModifier["improvement"]>,
+  { readonly kind: "rangeIncrease" }
+>[] {
   const classLevel =
     findCharacterClassLevel(actor.origin.classLevels, className) ?? 0;
   return classCantripModifiersFor(actor, className).flatMap(
-    ({ rangeIncrease }) =>
-      rangeIncrease !== undefined && classLevel >= rangeIncrease.atClassLevel
-        ? [rangeIncrease]
+    ({ improvement }) =>
+      improvement?.kind === "rangeIncrease" &&
+      classLevel >= improvement.atClassLevel
+        ? [improvement]
         : [],
   );
 }

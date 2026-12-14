@@ -1174,7 +1174,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "flySpeed",
     "resolveFlySpeedGrantEndFallCleanup",
     "resolveFlySpeedGrantEndFallCleanupStateOnly",
-    "statBlockHasPotentialFlySpeed",
   ].flatMap((identifier) =>
     exactCollision(
       "fly",
@@ -2839,9 +2838,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "ddb0d71259d55f4d3671a92ebf0eb4df5ef552262fdf22b3806213f3729bcf6e",
-  siteCount: 1774,
-  violationCount: 1912,
+  sha256: "307a845ff5531d73ea894f8cad784646256666af9fc682fbf3bfe9d83cbaa7fe",
+  siteCount: 1773,
+  violationCount: 1911,
 };
 
 function escapeForRegExp(text) {
