@@ -47,6 +47,8 @@ import {
 } from "@dnd/shared/types";
 import { damageTakenReactionTrigger } from "./damage-taken-reaction-trigger-admission.ts";
 import type { DamageTakenReactionTrigger } from "./damage-taken-reaction-trigger.ts";
+import { spellOutcomeTrigger } from "./spell-outcome-trigger-admission.ts";
+import type { SpellOutcomeTrigger } from "./spell-outcome-trigger.ts";
 import type {
   Ability,
   ActivatedAbilityMechanics,
@@ -1098,15 +1100,8 @@ export type BattleRogueSteadyAimSupportProfile = {
   readonly steadyAim: RogueSteadyAimProfile;
 };
 export type PotentCantripProfile = {
-  readonly trigger: {
-    readonly kind: "castCantripAtCreature";
-    readonly cantripKind: "damaging";
-  };
-  readonly outcomes: readonly [
-    "missWithAttackRoll",
-    "targetSucceedsSavingThrow",
-  ];
-  readonly damage: "halfCantripDamageIfAny";
+  readonly triggers: ReadonlyNonEmptyArray<SpellOutcomeTrigger>;
+  readonly damage: "halfSpellDamageIfAny";
   readonly additionalEffect: "none";
 };
 export type BattlePotentCantripSupportProfile = {
@@ -2078,10 +2073,13 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     supportProfiles.push(rogueSteadyAimSupport);
   }
 
-  const potentCantripSupport = battlePotentCantripSupportForUnit(input.unit);
-  if (potentCantripSupport !== null) {
-    supportProfiles.push(potentCantripSupport);
-  }
+  const potentCantripSupport = focusedUnitHookSupportProfiles(
+    battlePotentCantripSupportForUnit(input.unit),
+    `Unsupported battle Potent Cantrip Unit hook: ${input.unit.id}.`,
+  );
+  if (Result.isFailure(potentCantripSupport))
+    return Result.fail(potentCantripSupport.failure);
+  supportProfiles.push(...potentCantripSupport.success);
 
   const grapplerSupport = battleGrapplerSupportForUnit(input.unit);
   if (grapplerSupport !== null) {
@@ -2941,7 +2939,9 @@ export type BattleHuntersPreySupport =
 export type BattleRogueSteadyAimSupport =
   BattleRogueSteadyAimSupportProfile | null;
 export type BattlePotentCantripSupport =
-  BattlePotentCantripSupportProfile | null;
+  | BattlePotentCantripSupportProfile
+  | "unsupported"
+  | null;
 
 export function battleBonusActionStandardActionSupportForUnit(
   unit: BattleUnitSupportSource,
@@ -4024,10 +4024,12 @@ export function battlePotentCantripSupportForUnit(
     return null;
   }
   const profile = potentCantripProfileForAdmittedUnit(unit);
-  return {
-    kind: POTENT_CANTRIP_SUPPORT_PROFILE,
-    potentCantrip: profile.potentCantrip,
-  };
+  return profile === null
+    ? "unsupported"
+    : {
+        kind: POTENT_CANTRIP_SUPPORT_PROFILE,
+        potentCantrip: profile.potentCantrip,
+      };
 }
 
 function hasClassFeatureMechanicsFamily(
@@ -7120,21 +7122,8 @@ function rogueSteadyAimProfileForUnit(
     : null;
 }
 
-const POTENT_CANTRIP_TRIGGER_KIND = {
-  cast_cantrip_at_creature: "castCantripAtCreature",
-} as const satisfies Record<
-  PotentCantripMechanics["trigger"]["kind"],
-  PotentCantripProfile["trigger"]["kind"]
->;
-const POTENT_CANTRIP_OUTCOME = {
-  miss_with_attack_roll: "missWithAttackRoll",
-  target_succeeds_saving_throw: "targetSucceedsSavingThrow",
-} as const satisfies Record<
-  PotentCantripMechanics["outcomes"][number],
-  PotentCantripProfile["outcomes"][number]
->;
 const POTENT_CANTRIP_DAMAGE_KIND = {
-  half_cantrip_damage_if_any: "halfCantripDamageIfAny",
+  half_spell_damage_if_any: "halfSpellDamageIfAny",
 } as const satisfies Record<
   PotentCantripMechanics["damage"]["kind"],
   PotentCantripProfile["damage"]
@@ -7153,21 +7142,27 @@ function isPotentCantripUnit(
   );
 }
 
+/**
+ * The half damage lands on the spell's target creature, and battle resolves a
+ * missed spell attack against an object without one, so each trigger must
+ * name a creature target.
+ */
 function potentCantripProfileForAdmittedUnit(
   unit: PotentCantripUnit,
-): PotentCantripSupportedUnitFeatureProfile {
+): PotentCantripSupportedUnitFeatureProfile | null {
   const mechanics = unit.mechanics;
+  if (
+    !mechanics.triggers.every(({ filter }) => filter?.target === "creature")
+  ) {
+    return null;
+  }
   return {
     kind: "potentCantrip",
     unit,
     potentCantrip: {
-      trigger: {
-        kind: POTENT_CANTRIP_TRIGGER_KIND[mechanics.trigger.kind],
-        cantripKind: mechanics.trigger.cantripKind,
-      },
-      outcomes: [
-        POTENT_CANTRIP_OUTCOME[mechanics.outcomes[0]],
-        POTENT_CANTRIP_OUTCOME[mechanics.outcomes[1]],
+      triggers: [
+        spellOutcomeTrigger(mechanics.triggers[0]),
+        ...mechanics.triggers.slice(1).map(spellOutcomeTrigger),
       ],
       damage: POTENT_CANTRIP_DAMAGE_KIND[mechanics.damage.kind],
       additionalEffect: mechanics.additionalEffect,
