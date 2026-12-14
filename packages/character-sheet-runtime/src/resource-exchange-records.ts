@@ -4,10 +4,13 @@ import {
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import { resourceExchangeSpendKey } from "@dnd/surface/surface/schema";
 import type { ResourceExchange, UnitRecord } from "@dnd/surface/surface/types";
-import { Match, Option } from "effect";
+import { Match, Option, Result } from "effect";
 import { projectCharacterSheetClassFeature } from "./character-feature-projection.ts";
+import { classFeatureOwnerLevel } from "./resources.ts";
 import {
+  characterSheetIssue,
   type CharacterSheet,
+  type CharacterSheetIssue,
   type CharacterSheetRestFeatureUse,
   RESOURCE_EXCHANGE_REST_FEATURE_TAG,
   type SheetBuildHistory,
@@ -20,10 +23,34 @@ export function featureResourceExchanges(
   const projection = projectCharacterSheetClassFeature(unit);
   if (Option.isNone(projection)) return [];
   const mechanics = projection.value.mechanics;
-  if (mechanics.family === "resource_exchanges") return mechanics.exchanges;
+  if (
+    mechanics.family === "resource_exchanges" ||
+    mechanics.family === "resource_pool"
+  ) {
+    return mechanics.exchanges;
+  }
   return mechanics.family === "resource_recovery"
     ? (mechanics.exchanges ?? [])
     : [];
+}
+
+/**
+ * The level of the class whose feature makes the exchange. It prices a slot
+ * when an exchange creates it and decides later whether the sheet may hold it.
+ */
+export function resourceExchangeFeatureOwnerLevel(input: {
+  readonly build: CharacterSheet<SheetBuildHistory>["build"];
+  readonly unitLibrary: UnitCatalog;
+  readonly unit: UnitRecord;
+}): Result.Result<number, CharacterSheetIssue> {
+  const projection = projectCharacterSheetClassFeature(input.unit);
+  return Option.isNone(projection)
+    ? /* v8 ignore next -- @preserve -- Internal invariant: only a class feature's record carries a priced exchange. */
+      characterSheetIssue("Resource exchange requires a class feature.")
+    : classFeatureOwnerLevel(
+        { build: input.build, unitLibrary: input.unitLibrary },
+        projection.value,
+      );
 }
 
 /** Whether a recorded rest feature use is this exchange's Long Rest lockout. */
@@ -41,9 +68,10 @@ export function isResourceExchangeRestUse(
 }
 
 /**
- * Created Spell Slots a sheet can hold: any count of an unbounded level (Font
- * of Magic, or an exchange without a rest limit), and otherwise at most one
- * per recorded use of a rest-limited exchange since the last Long Rest.
+ * Created Spell Slots a sheet can hold: any count of an unbounded level (one a
+ * cost table prices at the feature's class level, or an exchange without a
+ * rest limit), and otherwise at most one per recorded use of a rest-limited
+ * exchange since the last Long Rest.
  */
 export type CreatedSpellSlotAllowance = {
   readonly unbounded: ReadonlySet<number>;
@@ -56,8 +84,10 @@ export function exchangeCreatedSpellSlotAllowance(input: {
   readonly unitLibrary: UnitCatalog;
   readonly restFeatureUses: readonly CharacterSheetRestFeatureUse[];
 }): CreatedSpellSlotAllowance {
-  const unbounded = new Set<number>();
-  const recordedUses = new Map<number, number>();
+  const allowance = {
+    unbounded: new Set<number>(),
+    recordedUses: new Map<number, number>(),
+  };
   for (const featureUnitId of characterBuildFeatureUnitIds(
     input.build,
     input.unitLibrary,
@@ -65,18 +95,59 @@ export function exchangeCreatedSpellSlotAllowance(input: {
     const unit = input.unitLibrary.getUnit(featureUnitId);
     if (Option.isNone(unit)) continue;
     for (const exchange of featureResourceExchanges(unit.value)) {
-      if (exchange.gain.kind !== "created_spell_slot") continue;
-      const level = exchange.gain.spellLevel;
-      const limit = createdSpellSlotLimit(
-        exchange,
-        featureUnitId,
-        input.restFeatureUses,
-      );
-      if (limit === "unbounded") unbounded.add(level);
-      else recordedUses.set(level, (recordedUses.get(level) ?? 0) + limit);
+      addCreatedSpellSlotAllowance(allowance, input, unit.value, exchange);
     }
   }
-  return { unbounded, recordedUses };
+  return allowance;
+}
+
+function addCreatedSpellSlotAllowance(
+  allowance: {
+    readonly unbounded: Set<number>;
+    readonly recordedUses: Map<number, number>;
+  },
+  input: Parameters<typeof exchangeCreatedSpellSlotAllowance>[0],
+  unit: UnitRecord,
+  exchange: ResourceExchange,
+): void {
+  if (exchange.gain.kind === "created_spell_slot_by_point_cost") {
+    const levels = affordableCreatedSpellSlotLevels(
+      input,
+      unit,
+      exchange.gain.costs,
+    );
+    for (const level of levels) allowance.unbounded.add(level);
+    return;
+  }
+  if (exchange.gain.kind !== "created_spell_slot") return;
+  const level = exchange.gain.spellLevel;
+  const limit = createdSpellSlotLimit(exchange, unit.id, input.restFeatureUses);
+  if (limit === "unbounded") allowance.unbounded.add(level);
+  else
+    allowance.recordedUses.set(
+      level,
+      (allowance.recordedUses.get(level) ?? 0) + limit,
+    );
+}
+
+/** Spell Slot levels a cost table lets the feature's class level create. */
+function affordableCreatedSpellSlotLevels(
+  input: {
+    readonly build: CharacterSheet<SheetBuildHistory>["build"];
+    readonly unitLibrary: UnitCatalog;
+  },
+  unit: UnitRecord,
+  costs: readonly {
+    readonly spellSlotLevel: number;
+    readonly minimumClassLevel: number;
+  }[],
+): readonly number[] {
+  const ownerLevel = resourceExchangeFeatureOwnerLevel({ ...input, unit });
+  /* v8 ignore next -- @preserve -- Malformed admitted build: an earned class feature's class is in progression. */
+  if (Result.isFailure(ownerLevel)) return [];
+  return costs
+    .filter((cost) => ownerLevel.success >= cost.minimumClassLevel)
+    .map((cost) => cost.spellSlotLevel);
 }
 
 function createdSpellSlotLimit(
