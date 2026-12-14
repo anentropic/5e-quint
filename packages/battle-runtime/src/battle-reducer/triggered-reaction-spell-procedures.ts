@@ -452,6 +452,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
     !afterDamageRetaliationReactionSpellMatchesTrigger(
       input.invocation,
       input.frame,
+      input.subject.reactorId,
     )
   ) {
     return invalidResult(
@@ -660,6 +661,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
   }
   /* v8 ignore stop -- @preserve */
   const damageDispositionHole = zeroHitPointReplacementDispositionHole({
+    state: input.state,
     damageSourceId: input.subject.reactorId,
     target,
     damageAmount,
