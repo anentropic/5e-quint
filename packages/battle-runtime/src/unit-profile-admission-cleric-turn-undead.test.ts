@@ -1,7 +1,12 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.magic-action-save-gated-condition
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection GH695-CLERIC-TURN-UNDEAD cleric_turn_undead
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.feature-failed-save-damage-roll
+// UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection GH695-CLERIC-SEAR-UNDEAD cleric_sear_undead
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
-import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
+import {
+  statBlockId,
+  unitId as parseSharedUnitId,
+} from "@dnd/shared/game-facts";
 import {
   applyCondition,
   hasCondition,
@@ -22,6 +27,7 @@ import {
   attackRollFill,
   battleEffectExecutionRefForTest,
   battleFrontierInterruptDecisionForState,
+  battleResolutionHolesForTest,
   battleProcedureExecutionRefForTest,
   characterAttackSubjectForTest,
   characterBattleFeatureInitForTest,
@@ -31,6 +37,7 @@ import {
   reactionChoiceWithSubject,
   readyDeclarationFillForTest,
   requireCharacterUnitProcedureRefForTest,
+  rolledDiceGroups,
   savingThrowOutcomeFill,
   startTurn,
   testCharacterD20Statistics,
@@ -76,8 +83,13 @@ import {
   startBattle,
 } from "./unit-profile-admission.test-support.ts";
 import { battleMagicActionSaveGatedConditionSupportForUnit } from "./unit-feature-support.ts";
+import {
+  featureFailedSaveDamageRollDecisionHoleId,
+  featureFailedSaveDamageRollHoleId,
+} from "./battle-reducer/feature-failed-save-damage-roll.ts";
 
 const clericTurnUndeadUnitId = "cleric_turn_undead";
+const clericSearUndeadUnitId = "cleric_sear_undead";
 const turnUndeadUnit = unitLibrary.requireUnit(clericTurnUndeadUnitId);
 const channelDivinityUnit = unitLibrary.requireUnit(
   clericChannelDivinityUnitId,
@@ -88,6 +100,7 @@ const skeletonId = combatantId("turn-undead-skeleton");
 const goblinId = combatantId("turn-undead-goblin");
 const allyId = combatantId("turn-undead-ally");
 const dyingAllyId = combatantId("turn-undead-dying-ally");
+const radiantResistantId = combatantId("turn-undead-radiant-resistant");
 
 type Outcome = {
   readonly targetId: CombatantId;
@@ -294,6 +307,207 @@ describe("Cleric Turn Undead Magic Action save-gated conditions", () => {
         { className: "cleric", level: classLevel(1) },
       ]),
     ).toBe("unsupported");
+  });
+});
+
+const LEVEL_5_SEAR_CLERIC: TurnUndeadCleric = {
+  level: 5,
+  wis: 16,
+  searUndead: true,
+};
+
+describe("Sear Undead on a use of Turn Undead", () => {
+  test("asks whether to roll alongside the saves", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const act = turnUndeadAct(session);
+    expect(act.initialHoles.map((hole) => hole.kind)).toEqual([
+      "savingThrowOutcome",
+      "unitFeatureDecision",
+    ]);
+    const result = resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [],
+    });
+
+    expect(requireResultHole(result, "savingThrowOutcome")).toBeDefined();
+    expect(requireResultHole(result, "unitFeatureDecision")).toMatchObject({
+      choices: ["use", "decline"],
+    });
+  });
+
+  test("deals no damage when the Cleric declines", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const zombieHp = requireCombatant(session.state, zombieId).hp;
+    const resolved = recordResolvedState(
+      searUndead(session, [failed(zombieId)], "decline", []),
+    );
+
+    expect(requireCombatant(resolved, zombieId).hp).toBe(zombieHp);
+    expect(turned(resolved, zombieId)).toBe(true);
+  });
+
+  test("asks for Wisdom-modifier d8s and deals Radiant damage only to those that fail", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const zombieHp = Number(requireCombatant(session.state, zombieId).hp);
+    const skeletonHp = requireCombatant(session.state, skeletonId).hp;
+    const roll = requireResultHole(
+      searUndead(
+        session,
+        [
+          failed(zombieId),
+          { targetId: skeletonId, succeeded: true, withoutRoll: true },
+        ],
+        "use",
+        [],
+      ),
+      "rolledDice",
+    );
+    expect(roll.label).toContain("radiant");
+    expect(roll.label).toContain("3d8");
+
+    const resolved = recordResolvedState(
+      searUndead(
+        session,
+        [
+          failed(zombieId),
+          { targetId: skeletonId, succeeded: true, withoutRoll: true },
+        ],
+        "use",
+        [1, 2, 3],
+      ),
+    );
+
+    expect(Number(requireCombatant(resolved, zombieId).hp)).toBe(zombieHp - 6);
+    expect(requireCombatant(resolved, skeletonId).hp).toBe(skeletonHp);
+    expect(turned(resolved, zombieId)).toBe(true);
+    expect(turned(resolved, skeletonId)).toBe(false);
+  });
+
+  test("doesn't turn an Undead that the damage destroys", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const resolved = recordResolvedState(
+      searUndead(
+        session,
+        [failed(zombieId), failed(skeletonId)],
+        "use",
+        [8, 8, 8],
+      ),
+    );
+
+    expect(Number(requireCombatant(resolved, zombieId).hp)).toBe(0);
+    expect(requireCombatant(resolved, zombieId).activeEffects).toEqual([]);
+    expect(turned(resolved, skeletonId)).toBe(false);
+  });
+
+  test("rolls at least one d8 when the Wisdom modifier is below 1", () => {
+    const session = turnUndeadBattle([], {
+      ...LEVEL_5_SEAR_CLERIC,
+      wis: 8,
+    });
+    const roll = requireResultHole(
+      searUndead(session, [failed(zombieId)], "use", []),
+      "rolledDice",
+    );
+    expect(roll.label).toContain("1d8");
+
+    expect(
+      searUndead(session, [failed(zombieId)], "use", [4, 4]),
+    ).toMatchObject({ tag: "invalid" });
+    const resolved = recordResolvedState(
+      searUndead(session, [failed(zombieId)], "use", [4]),
+    );
+    expect(turned(resolved, zombieId)).toBe(true);
+  });
+
+  test("rejects a roll the Cleric declined, and the roll without Sear Undead", () => {
+    const sear = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    expect(
+      searUndead(sear, [failed(zombieId)], "decline", [4, 4, 4]),
+    ).toMatchObject({ tag: "invalid" });
+
+    const withoutSear = turnUndeadBattle();
+    expect(
+      searUndead(withoutSear, [failed(zombieId)], "use", []),
+    ).toMatchObject({ tag: "invalid" });
+  });
+
+  test("asks only for the decision once the saves are in", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const act = turnUndeadAct(session);
+    const result = resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [
+        turnUndeadSavingThrowFill(
+          turnUndeadProcedureRef(session),
+          requireHole(act.initialHoles, "savingThrowOutcome"),
+          [failed(zombieId)],
+        ),
+      ],
+    });
+
+    expect(
+      result.tag === "needsHoles"
+        ? battleResolutionHolesForTest(result).map((hole) => hole.kind)
+        : result.tag,
+    ).toEqual(["unitFeatureDecision"]);
+  });
+
+  test("asks for no roll when every creature succeeds", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const zombieHp = requireCombatant(session.state, zombieId).hp;
+    const resolved = recordResolvedState(
+      searUndead(
+        session,
+        [{ targetId: zombieId, succeeded: true, withoutRoll: true }],
+        "use",
+        [],
+      ),
+    );
+
+    expect(requireCombatant(resolved, zombieId).hp).toBe(zombieHp);
+    expect(turned(resolved, zombieId)).toBe(false);
+  });
+
+  test("halves the damage to an Undead with Radiant Resistance", () => {
+    const session = turnUndeadBattle(
+      [
+        statBlockCreature({
+          combatantId: radiantResistantId,
+          statBlock: radiantResistantUndead(),
+          initiative: 3,
+        }),
+      ],
+      LEVEL_5_SEAR_CLERIC,
+    );
+    const hp = Number(requireCombatant(session.state, radiantResistantId).hp);
+    const resolved = recordResolvedState(
+      searUndead(session, [failed(radiantResistantId)], "use", [2, 2, 2]),
+    );
+
+    expect(Number(requireCombatant(resolved, radiantResistantId).hp)).toBe(
+      hp - 3,
+    );
+    expect(turned(resolved, radiantResistantId)).toBe(true);
+  });
+
+  test("rejects a repeat save fill when no failed-save damage is dealt", () => {
+    const session = turnUndeadBattle([], LEVEL_5_SEAR_CLERIC);
+    const stray = {
+      ...turnUndeadSavingThrowFill(
+        turnUndeadProcedureRef(session),
+        requireHole(turnUndeadAct(session).initialHoles, "savingThrowOutcome"),
+        [failed(zombieId)],
+      ),
+      holeId: featureFailedSaveDamageRollHoleId(
+        battleProcedureExecutionRefForTest("turn-undead-stray-repeat-save"),
+      ),
+    };
+
+    expect(
+      searUndead(session, [failed(zombieId)], "decline", [], [stray]),
+    ).toMatchObject({ tag: "invalid" });
   });
 });
 
@@ -711,10 +925,26 @@ function turned(state: BattleState, targetId: CombatantId): boolean {
   );
 }
 
+type TurnUndeadCleric = {
+  readonly level: number;
+  readonly wis: number;
+  readonly searUndead: boolean;
+};
+
+const LEVEL_2_CLERIC: TurnUndeadCleric = {
+  level: 2,
+  wis: 16,
+  searUndead: false,
+};
+
 function turnUndeadBattle(
-  extraCombatants: readonly ReturnType<typeof characterCreature>[] = [],
+  extraCombatants: readonly (
+    | ReturnType<typeof characterCreature>
+    | ReturnType<typeof statBlockCreature>
+  )[] = [],
+  cleric: TurnUndeadCleric = LEVEL_2_CLERIC,
 ): BattleRuntimeSession {
-  const clericLevel = classLevel(2);
+  const clericLevel = classLevel(cleric.level);
   const undead = statBlockWithCreatureType("undead");
   const unseenGhoul = statBlockCreature({
     combatantId: unseenGhoulId,
@@ -729,8 +959,11 @@ function turnUndeadBattle(
         displayName: "Cleric",
         initiative: 20,
         classLevels: [{ className: "cleric" as const, level: clericLevel }],
-        d20Statistics: testCharacterD20Statistics({ wis: 16 }),
-        characterUnitRefs: [requireTurnUndeadUnitRef(clericLevel)],
+        d20Statistics: testCharacterD20Statistics({ wis: cleric.wis }),
+        characterUnitRefs: [
+          requireTurnUndeadUnitRef(clericLevel),
+          ...(cleric.searUndead ? [requireSearUndeadUnitRef(clericLevel)] : []),
+        ],
         unitFeatures: [
           characterBattleFeatureInitForTest(turnUndeadUnit, [
             { className: "cleric", level: clericLevel },
@@ -836,6 +1069,60 @@ function turnUndead(
   );
 }
 
+/**
+ * Resolves Turn Undead with the Sear Undead decision and, when dice are given,
+ * the roll, answering the Holes by their ids.
+ */
+function searUndead(
+  session: BattleRuntimeSession,
+  outcomes: readonly Outcome[],
+  decision: "use" | "decline",
+  dice: readonly number[],
+  extraFills: readonly BattleFill[] = [],
+): BattleResolutionResult {
+  const act = turnUndeadAct(session);
+  const procedureRef = turnUndeadProcedureRef(session);
+  const fills: BattleFill[] = [
+    turnUndeadSavingThrowFill(
+      procedureRef,
+      requireHole(act.initialHoles, "savingThrowOutcome"),
+      outcomes,
+    ),
+    {
+      kind: "unitFeatureDecision",
+      holeId: featureFailedSaveDamageRollDecisionHoleId(procedureRef),
+      value: decision,
+    },
+  ];
+  if (dice.length > 0) {
+    fills.push({
+      kind: "rolledDice",
+      holeId: featureFailedSaveDamageRollHoleId(procedureRef),
+      value: rolledDiceGroups([dice]),
+    });
+  }
+  return resolveBattleSubject({
+    state: session.state,
+    subject: act.subject,
+    fills: [...fills, ...extraFills],
+  });
+}
+
+function radiantResistantUndead(): ReturnType<
+  typeof statBlockWithCreatureType
+> {
+  const undead = statBlockWithCreatureType("undead");
+  return {
+    ...undead,
+    id: statBlockId("stat_block_test_radiant_resistant_undead"),
+    name: "Test radiant-resistant undead",
+    statBlock: {
+      ...undead.statBlock,
+      resistances: { kind: "fixed", damageTypes: ["radiant"] },
+    },
+  };
+}
+
 function turnUndeadSavingThrowFill(
   sourceProcedureRef: BattleProcedureExecutionRef,
   hole: Extract<BattleHole, { readonly kind: "savingThrowOutcome" }>,
@@ -894,10 +1181,18 @@ function channelDivinityUsesRemaining(
 }
 
 function requireTurnUndeadUnitRef(clericLevel: ClassLevel) {
+  return requireClericUnitRef(clericTurnUndeadUnitId, clericLevel);
+}
+
+function requireSearUndeadUnitRef(clericLevel: ClassLevel) {
+  return requireClericUnitRef(clericSearUndeadUnitId, clericLevel);
+}
+
+function requireClericUnitRef(unitId: string, clericLevel: ClassLevel) {
   const classLevels = [{ className: "cleric" as const, level: clericLevel }];
   const unitRef = battleUnitRefWithSupportProfiles({
-    unitRef: { unitId: parseSharedUnitId(clericTurnUndeadUnitId) },
-    unit: turnUndeadUnit,
+    unitRef: { unitId: parseSharedUnitId(unitId) },
+    unit: unitLibrary.requireUnit(unitId),
     classLevels,
   });
   if (Result.isFailure(unitRef)) {
