@@ -227,6 +227,16 @@ const AbilityModifierCapSchema = Schema.Struct({
   minimum: exactOptional(Schema.Finite),
 });
 
+/**
+ * A count set by an ability modifier, never below the minimum: how many
+ * creatures Abjure Foes's user may pick, or how many dice Sear Undead rolls.
+ */
+const AbilityModifierCountSchema = Schema.Struct({
+  kind: Schema.Literal("ability_modifier"),
+  ability: AbilitySchema,
+  minimum: PositiveIntegerSchema,
+});
+
 const FixedCountCapSchema = Schema.Struct({
   kind: Schema.Literal("fixed"),
   uses: Schema.Finite,
@@ -2094,11 +2104,7 @@ const MagicActionSaveGatedConditionTargetSelectionSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("visible_creatures_within_range"),
     rangeFeet: PositiveIntegerSchema,
-    count: Schema.Struct({
-      kind: Schema.Literal("ability_modifier"),
-      ability: AbilitySchema,
-      minimum: PositiveIntegerSchema,
-    }),
+    count: AbilityModifierCountSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("chosen_creatures_of_type_within_range"),
@@ -2661,7 +2667,7 @@ const FeatureAugmentConditionsSchema = Schema.NonEmptyArray(
 
 /**
  * What an augment adds to the feature it names. Each kind says where it
- * applies: when that feature is activated, or while it is active.
+ * applies: when that feature is activated or used, or while it is active.
  */
 export const FeatureAugmentAdditionSchema = Schema.Union([
   // Another way to pay for activating the feature once it has no uses left:
@@ -2691,6 +2697,17 @@ export const FeatureAugmentAdditionSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("metamagic_options_per_spell_while_active"),
     count: PositiveIntegerSchema,
+  }),
+  // A roll the user may make when using the feature: each creature that fails
+  // its saving throw against that use takes the roll's total as damage, and
+  // this damage doesn't end the feature's effect on it (Sear Undead).
+  Schema.Struct({
+    kind: Schema.Literal("optional_damage_roll_on_failed_save"),
+    dice: Schema.Struct({
+      count: AbilityModifierCountSchema,
+      dieSize: DamageDieSizeSchema,
+    }),
+    damageType: DamageTypeSchema,
   }),
 ]);
 export type FeatureAugmentAddition = Schema.Schema.Type<
@@ -2921,6 +2938,7 @@ const clericClassFeatureMechanicsMembers = codecMembers(
   SpellSlotHealingCasterRecoveryMechanicsSchema,
   MagicActionHealingPoolMechanicsSchema,
   MagicActionSaveGatedConditionMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
 );
 type ClericClassFeatureMechanicsCodec = Schema.Union<
   typeof clericClassFeatureMechanicsMembers
