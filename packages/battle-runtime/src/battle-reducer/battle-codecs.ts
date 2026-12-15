@@ -2206,6 +2206,28 @@ const SpellDamageRerollHoleOptionsFields = (() => {
   };
 })();
 
+const SpellDamageRollAbilityModifierHoleOptionsFields = (() => {
+  const member = pairedBattleHoleNestedMember({
+    procedureRef: BattleProcedureExecutionRef,
+    groupIndex: DamageDieIndexSchema,
+    ability: AbilitySchema,
+    damageType: DamageTypeSchema,
+    abilityModifier: AbilityModifier,
+  });
+  return {
+    labeled: {
+      spellDamageRollAbilityModifiers: Schema.optionalKey(
+        Schema.NonEmptyArray(member.labeled),
+      ),
+    },
+    mechanical: {
+      spellDamageRollAbilityModifiers: Schema.optionalKey(
+        Schema.NonEmptyArray(member.mechanical),
+      ),
+    },
+  };
+})();
+
 const BattleInterruptDecisionHolePayloadMember = pairedBattleHoleMember({
   ...BattleHoleBaseFieldsSchema,
   kind: Schema.Literal("interruptDecision"),
@@ -3418,7 +3440,10 @@ const BattleHolePayloadMembers = [
         Schema.Array(SpellMarkedDamageRiderSchema),
       ),
     },
-    SpellDamageRerollHoleOptionsFields,
+    mergeBattleHoleFieldPairs(
+      SpellDamageRerollHoleOptionsFields,
+      SpellDamageRollAbilityModifierHoleOptionsFields,
+    ),
   ),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
@@ -7015,6 +7040,15 @@ export const BattleFillSchema: Schema.Codec<
           selection: AttackDamageAbilityModifierChoiceSelectionSchema,
         }),
       ),
+      spellDamageRollAbilityModifiers: Schema.optionalKey(
+        Schema.NonEmptyArray(
+          Schema.Struct({
+            procedureRef: BattleProcedureExecutionRef,
+            groupIndex: DamageDieIndexSchema,
+            unitId: Schema.optionalKey(Schema.Never),
+          }),
+        ),
+      ),
       spellDamageReroll: Schema.optionalKey(
         Schema.Struct({
           kind: Schema.Literal("reroll"),
@@ -9594,6 +9628,16 @@ function serializedBattleHoleExecutionReferences(
               spellDamage.spellMarkedDamageRiders,
               "spellMarkedDamageRider",
             ),
+          ),
+          Match.orElse(() => []),
+        ),
+        ...Match.value(hole).pipe(
+          Match.when(
+            { spellDamageRollAbilityModifiers: Match.any },
+            (spellDamage) =>
+              (spellDamage.spellDamageRollAbilityModifiers ?? []).map(
+                (option) => bound(option.procedureRef),
+              ),
           ),
           Match.orElse(() => []),
         ),

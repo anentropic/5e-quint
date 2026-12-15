@@ -245,6 +245,11 @@ import {
 } from "./metamagic.ts";
 import { metamagicOptionsPerSpell } from "./ongoing-feature-augment.ts";
 import {
+  spellAttackDamageRollAbilityModifierOptions,
+  spellAttackDamageRollOptionsResolution,
+} from "./spell-attack-damage-roll-options.ts";
+import { spellDamageWithRollAbilityModifiers } from "./spell-damage-roll-ability-modifier.ts";
+import {
   SEEKING_METAMAGIC_EFFECT_KIND,
   type SpellMetamagicApplicationFact,
 } from "./metamagic-support.ts";
@@ -1893,7 +1898,18 @@ function spellDamageHoleWithEmpoweredOption(
   spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
   castApplicationsAlreadyPaid = false,
 ): ReturnType<typeof spellDamageHole> {
-  const hole = spellDamageHole(invocation, critical, spellMarkedDamageRiders);
+  const actor = state.combatants.get(attackerId);
+  const modifiers = spellAttackDamageRollAbilityModifierOptions(
+    actor,
+    invocation,
+  );
+  const hole =
+    modifiers === null
+      ? spellDamageHole(invocation, critical, spellMarkedDamageRiders)
+      : {
+          ...spellDamageHole(invocation, critical, spellMarkedDamageRiders),
+          spellDamageRollAbilityModifiers: modifiers,
+        };
   if (
     invocation.procedure !== "spellAttackDamage" ||
     invocation.access.tag === "spellEffect" ||
@@ -1901,7 +1917,6 @@ function spellDamageHoleWithEmpoweredOption(
   ) {
     return hole;
   }
-  const actor = state.combatants.get(attackerId);
   const empowered = empoweredSpellDamageRerollOption({
     actor,
     optionsPerSpell: metamagicOptionsPerSpell(state, actor),
@@ -3405,20 +3420,26 @@ function resolveSpellActInternal(
     spellDamageBaseState,
     spellDamageCaster,
   );
-  const empoweredRerollIssue = empoweredSpellDamageRerollValidationIssue({
-    actor: spellDamageCaster,
-    optionsPerSpell: spellDamageMetamagicOptionsPerSpell,
+  const abilityModifierAdditions = spellAttackDamageRollOptionsResolution({
+    empoweredRerollIssue: empoweredSpellDamageRerollValidationIssue({
+      actor: spellDamageCaster,
+      optionsPerSpell: spellDamageMetamagicOptionsPerSpell,
+      invocation: damageInvocation,
+      damageRoll,
+      castApplications: metamagicApplicationsForDamageAndSpend ?? [],
+      castApplicationsAlreadyPaid: siphoningInitialCast,
+    }),
+    caster: spellDamageCaster,
     invocation: damageInvocation,
     damageRoll,
-    castApplications: metamagicApplicationsForDamageAndSpend ?? [],
-    castApplicationsAlreadyPaid: siphoningInitialCast,
   });
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (empoweredRerollIssue !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(input.state, "invalidFill", empoweredRerollIssue);
+  if (abilityModifierAdditions.tag === "invalid") {
+    return invalidResult(
+      input.state,
+      "invalidFill",
+      abilityModifierAdditions.message,
+    );
   }
-  /* v8 ignore stop -- @preserve */
   const empoweredApplication =
     damageRoll.spellDamageReroll?.kind === "reroll"
       ? empoweredSpellRerollApplicationForDamageRoll({
@@ -3452,9 +3473,13 @@ function resolveSpellActInternal(
     return invalidResult(input.state, "invalidFill", effectiveDamageValidation);
   }
   /* v8 ignore stop -- @preserve */
+  const modifiedDamageInvocation = spellDamageWithRollAbilityModifiers(
+    damageInvocation,
+    abilityModifierAdditions.additions,
+  );
   const spellDamageByType = spellDamageByTypeForTarget(
     target,
-    damageInvocation,
+    modifiedDamageInvocation,
     effectiveDamageRoll,
     spellDamageResult,
     spellMarkedDamageRiders,
@@ -3673,7 +3698,7 @@ function resolveSpellActInternal(
       ? spellDamageApplication(
           spellDamageBaseState,
           target.combatantId,
-          damageInvocation,
+          modifiedDamageInvocation,
           effectiveDamageRoll,
           spellAttackHit && critical,
           damageContext,
