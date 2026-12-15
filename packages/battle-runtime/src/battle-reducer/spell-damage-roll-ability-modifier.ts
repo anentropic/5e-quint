@@ -163,8 +163,9 @@ function withFlatBonus<D extends { readonly expr: { readonly flat?: number } }>(
 
 /**
  * The spell's damage with the caster's chosen ability modifiers added to its
- * damage rolls' flat bonuses: a spell attack's one roll, or an area save's
- * primary or additional damage roll. A Critical Hit doubles only the dice.
+ * damage rolls' flat bonuses: a spell attack's one roll, an attack sequence
+ * part's roll, or an area save's primary or additional damage roll. A
+ * Critical Hit doubles only the dice.
  */
 export function spellDamageWithRollAbilityModifiers<
   I extends RuntimeSpellProcedure,
@@ -177,6 +178,17 @@ export function spellDamageWithRollAbilityModifiers<
     // The procedure guard establishes the spell attack damage member, and the
     // spread changes only its damage expression's flat bonus; object spread
     // loses that generic correlation, so the assertion restates it.
+    return {
+      ...invocation,
+      damage: withFlatBonus(
+        invocation.damage,
+        additionAmountForGroup(additions, 0),
+      ),
+    } as I;
+  }
+  if (invocation.procedure === "spellAttackSequence") {
+    // As above: the guard establishes the attack sequence member, and the
+    // spread changes only the part's damage roll flat bonus.
     return {
       ...invocation,
       damage: withFlatBonus(
@@ -204,6 +216,53 @@ export function spellDamageWithRollAbilityModifiers<
     } as I;
   }
   return invocation;
+}
+
+/** A damage roll fill without the ability modifiers its owner checks. */
+export type SpellDamageRollFillWithoutAbilityModifiers = Omit<
+  BattleRolledDiceFill,
+  "spellDamageRollAbilityModifiers"
+>;
+
+/**
+ * The spell's damage with the ability modifiers the caster added to its roll,
+ * or why the damage roll fill doesn't match its hole. The damage-roll owner
+ * offers the modifiers and validates the rest of the fill: its shared
+ * validation checks the rolled dice and rejects the choices it doesn't offer.
+ */
+export function spellDamageRollAbilityModifierResolution<
+  I extends RuntimeSpellProcedure,
+>(input: {
+  readonly offered: readonly BattleSpellDamageRollAbilityModifierOption[];
+  readonly damageRoll: BattleRolledDiceFill;
+  readonly invocation: I;
+  readonly validateRolledDamage: (
+    rolledDamage: SpellDamageRollFillWithoutAbilityModifiers,
+  ) => string | null;
+}):
+  | { readonly tag: "invalid"; readonly message: string }
+  | { readonly tag: "resolved"; readonly invocation: I } {
+  const additions = selectedSpellDamageRollAbilityModifierAdditions(
+    input.offered,
+    input.damageRoll,
+  );
+  if (additions.tag === "invalid") return additions;
+  const { spellDamageRollAbilityModifiers: _modifiers, ...rolledDamage } =
+    input.damageRoll;
+  const validation = input.validateRolledDamage(rolledDamage);
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  if (validation !== null) {
+    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered damage roll holes or current spell constraints. */
+    return { tag: "invalid", message: validation };
+  }
+  /* v8 ignore stop -- @preserve */
+  return {
+    tag: "resolved",
+    invocation: spellDamageWithRollAbilityModifiers(
+      input.invocation,
+      additions.additions,
+    ),
+  };
 }
 
 /**
