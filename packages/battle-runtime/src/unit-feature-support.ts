@@ -18,13 +18,16 @@ import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admissio
 import { optionalProperty } from "./optional-property.ts";
 import { Match, Result, Schema } from "effect";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
-import { AttackDamageRiderMechanicsSchema } from "@dnd/surface/surface/schema";
+import {
+  AttackDamageRiderMechanicsSchema,
+  MAGIC_ACTION_SAVE_GATED_CONDITION_EARLY_ENDS,
+} from "@dnd/surface/surface/schema";
 import { sameStringSet } from "./same-string-set.ts";
 import {
   elapsedTimeTicksFromTimeSpanDuration,
   type ElapsedTimeTicks,
 } from "@dnd/shared-algebras/elapsed-time-algebra";
-import { CLASS_NAMES, unitId } from "@dnd/shared/game-facts";
+import { CLASS_NAMES, type CreatureType, unitId } from "@dnd/shared/game-facts";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   attackOutcomeTriggerFiresForEveryAttack,
@@ -69,6 +72,7 @@ import type {
   EquipmentPredicate,
   DragonbornSpeciesSource,
   FeatureAugmentAddition,
+  MagicActionSaveGatedConditionMechanics,
   PassiveMechanics,
   SpeciesLineageChoiceMechanics,
   StandardActionKind,
@@ -704,26 +708,52 @@ export type MagicActionSaveGatedConditionProfile = {
     readonly resourceUnitId: AuthoredUnitSource["id"];
     readonly amount: 1;
   };
-  readonly targetSelection: {
-    readonly kind: "visibleCreaturesWithinRange";
-    readonly rangeFeet: MovementFeet;
-    readonly count: {
-      readonly kind: "abilityModifier";
-      readonly ability: "cha";
-      readonly minimum: 1;
-    };
-  };
+  readonly targetSelection: MagicActionSaveGatedConditionTargetSelection;
   readonly save: {
     readonly ability: "wis";
     readonly dc: "classSpellcastingSpellSaveDc";
   };
-  readonly onFail: {
-    readonly condition: "frightened";
-    readonly durationTicks: ElapsedTimeTicks;
-    readonly earlyEnd: "targetTakesAnyDamage";
-    readonly turnRestriction: "moveActionOrBonusAction";
-  };
+  readonly onFail: MagicActionSaveGatedConditionFailure;
 };
+/**
+ * Who a save-gated condition activation targets: up to a Charisma modifier's
+ * worth of visible creatures (Abjure Foes), or any creatures of the named
+ * types the user chooses, seen or not (Turn Undead's Undead).
+ */
+export type MagicActionSaveGatedConditionTargetSelection =
+  | {
+      readonly kind: "visibleCreaturesWithinRange";
+      readonly rangeFeet: MovementFeet;
+      readonly count: {
+        readonly kind: "abilityModifier";
+        readonly ability: "cha";
+        readonly minimum: 1;
+      };
+    }
+  | {
+      readonly kind: "chosenCreaturesOfTypeWithinRange";
+      readonly rangeFeet: MovementFeet;
+      readonly creatureTypes: ReadonlyNonEmptyArray<CreatureType>;
+    };
+/**
+ * What a failed save gives for the duration: Frightened with only one of
+ * move, action or Bonus Action on its turns until it takes damage (Abjure
+ * Foes), or Frightened and Incapacitated until it takes damage or the source
+ * is Incapacitated or dies, moving away from the source on its turns (Turn
+ * Undead).
+ */
+export type MagicActionSaveGatedConditionFailure = {
+  readonly durationTicks: ElapsedTimeTicks;
+} & (
+  | {
+      readonly kind: "frightenedOneOfMoveActionOrBonusAction";
+      readonly conditions: readonly ["frightened"];
+    }
+  | {
+      readonly kind: "frightenedIncapacitatedMovingAway";
+      readonly conditions: readonly ["frightened", "incapacitated"];
+    }
+);
 export type BattleMagicActionSaveGatedConditionSupportProfile = {
   readonly kind: typeof MAGIC_ACTION_SAVE_GATED_CONDITION_SUPPORT_PROFILE;
   readonly condition: MagicActionSaveGatedConditionProfile;
@@ -4600,7 +4630,8 @@ function hasMagicActionSaveGatedConditionMechanics(
   unit: AuthoredUnitSource,
 ): boolean {
   return (
-    unit.kind === "class_feature" && unit.mechanics.family === "abjure_foes"
+    unit.kind === "class_feature" &&
+    unit.mechanics.family === "magic_action_save_gated_condition"
   );
 }
 
@@ -5024,48 +5055,31 @@ export function magicActionSaveGatedConditionProfileForUnit(
 > | null {
   if (
     unit.kind !== "class_feature" ||
-    unit.mechanics.family !== "abjure_foes"
+    unit.mechanics.family !== "magic_action_save_gated_condition"
   ) {
     return null;
   }
   const mechanics = unit.mechanics;
-  const durationTicks = elapsedTimeTicksFromTimeSpanDuration({
-    unit: mechanics.onFail.duration.unit,
-    amount: mechanics.onFail.duration.amount,
-  });
+  const targetSelection = magicActionSaveGatedConditionTargetSelection(
+    mechanics.targetSelection,
+  );
+  const onFail = magicActionSaveGatedConditionFailure(mechanics.onFail);
   if (
-    mechanics.activationCost.kind !== "standard_action" ||
-    mechanics.activationCost.action !== "magic" ||
     mechanics.spends.amount !== 1 ||
-    mechanics.targetSelection.kind !== "visible_creatures_within_range" ||
-    mechanics.targetSelection.rangeFeet !== 60 ||
-    mechanics.targetSelection.count.kind !== "ability_modifier" ||
-    mechanics.targetSelection.count.ability !== "cha" ||
-    mechanics.targetSelection.count.minimum !== 1 ||
     mechanics.save.ability !== "wis" ||
-    mechanics.save.dc.kind !== "class_spellcasting_spell_save_dc" ||
-    mechanics.onFail.kind !== "apply_condition" ||
-    mechanics.onFail.condition !== "frightened" ||
-    mechanics.onFail.duration.unit !== "minute" ||
-    mechanics.onFail.duration.amount !== 1 ||
-    !sameStringSet(mechanics.onFail.duration.endsOn, [
-      "target_takes_any_damage",
-    ]) ||
-    mechanics.onFail.turnRestriction.kind !== "choose_only_one" ||
-    !sameStringSet(mechanics.onFail.turnRestriction.options, [
-      "move",
-      "action",
-      "bonus_action",
-    ]) ||
-    Result.isFailure(durationTicks)
+    targetSelection === null ||
+    onFail === null
   ) {
     return null;
   }
-  const paladinLevel =
+  const featureClassLevel =
     classLevels === undefined
       ? classLevel(unit.acquiredAtLevel)
       : findCharacterClassLevel(classLevels, unit.className);
-  if (paladinLevel === undefined || paladinLevel < unit.acquiredAtLevel) {
+  if (
+    featureClassLevel === undefined ||
+    featureClassLevel < unit.acquiredAtLevel
+  ) {
     return null;
   }
   return {
@@ -5077,24 +5091,75 @@ export function magicActionSaveGatedConditionProfileForUnit(
         resourceUnitId: mechanics.spends.resourceUnitId,
         amount: 1,
       },
-      targetSelection: {
-        kind: "visibleCreaturesWithinRange",
-        rangeFeet: movementFeet(60),
-        count: {
-          kind: "abilityModifier",
-          ability: "cha",
-          minimum: 1,
-        },
-      },
+      targetSelection,
       save: { ability: "wis", dc: "classSpellcastingSpellSaveDc" },
-      onFail: {
-        condition: "frightened",
-        durationTicks: durationTicks.success,
-        earlyEnd: "targetTakesAnyDamage",
-        turnRestriction: "moveActionOrBonusAction",
-      },
+      onFail,
     },
   };
+}
+
+function magicActionSaveGatedConditionTargetSelection(
+  selection: MagicActionSaveGatedConditionMechanics["targetSelection"],
+): MagicActionSaveGatedConditionTargetSelection | null {
+  return Match.value(selection).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      visible_creatures_within_range: (visible) =>
+        visible.rangeFeet === 60 &&
+        visible.count.ability === "cha" &&
+        visible.count.minimum === 1
+          ? {
+              kind: "visibleCreaturesWithinRange" as const,
+              rangeFeet: movementFeet(60),
+              count: {
+                kind: "abilityModifier" as const,
+                ability: "cha" as const,
+                minimum: 1 as const,
+              },
+            }
+          : null,
+      chosen_creatures_of_type_within_range: (chosen) => ({
+        kind: "chosenCreaturesOfTypeWithinRange" as const,
+        rangeFeet: movementFeet(chosen.rangeFeet),
+        creatureTypes: chosen.creatureTypes,
+      }),
+    }),
+  );
+}
+
+function magicActionSaveGatedConditionFailure(
+  onFail: MagicActionSaveGatedConditionMechanics["onFail"],
+): MagicActionSaveGatedConditionFailure | null {
+  const durationTicks = elapsedTimeTicksFromTimeSpanDuration({
+    unit: onFail.duration.unit,
+    amount: onFail.duration.amount,
+  });
+  if (Result.isFailure(durationTicks)) return null;
+  return Match.value(onFail.turnBehavior).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      choose_only_one: (behavior) =>
+        sameStringSet(onFail.conditions, ["frightened"]) &&
+        sameStringSet(onFail.duration.endsOn, ["target_takes_any_damage"]) &&
+        sameStringSet(behavior.options, ["move", "action", "bonus_action"])
+          ? {
+              kind: "frightenedOneOfMoveActionOrBonusAction" as const,
+              durationTicks: durationTicks.success,
+              conditions: ["frightened"] as const,
+            }
+          : null,
+      move_away_from_source: () =>
+        sameStringSet(onFail.conditions, ["frightened", "incapacitated"]) &&
+        sameStringSet(
+          onFail.duration.endsOn,
+          MAGIC_ACTION_SAVE_GATED_CONDITION_EARLY_ENDS,
+        )
+          ? {
+              kind: "frightenedIncapacitatedMovingAway" as const,
+              durationTicks: durationTicks.success,
+              conditions: ["frightened", "incapacitated"] as const,
+            }
+          : null,
+    }),
+  );
 }
 
 export function battleMagicActionSaveGatedConditionSupportForUnit(
