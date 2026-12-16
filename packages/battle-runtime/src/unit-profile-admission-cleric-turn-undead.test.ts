@@ -2,6 +2,7 @@
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection GH695-CLERIC-TURN-UNDEAD cleric_turn_undead
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.feature-failed-save-damage-roll
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection GH695-CLERIC-SEAR-UNDEAD cleric_sear_undead
+import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { combatantConditions } from "./active-effect/condition-ledger.ts";
 import {
   statBlockId,
@@ -66,7 +67,10 @@ import {
   statBlockCreature,
   statBlockWithCreatureType,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
-import { executeCompelledFleeMovementFill } from "./unit-profile-admission-spell-fill.test-support.ts";
+import {
+  executeCompelledApproachMovementFill,
+  executeCompelledFleeMovementFill,
+} from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
   battleId,
   battleUnitRefWithSupportProfiles,
@@ -635,62 +639,7 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
   });
 
   test("lets an Undead hit by an Opportunity Attack finish its move and keep its turn", () => {
-    const zombieTurn = turnedZombieTurn();
-    const flee = requireFleeAct(zombieTurn);
-    const fled = resolveBattleSubject({
-      state: zombieTurn,
-      subject: flee.subject,
-      fills: [
-        executeCompelledFleeMovementFill(
-          requireHole(flee.initialHoles, "movement"),
-          {
-            distanceFeet: 30,
-            provokedOpportunityAttacks: [
-              {
-                reactorId: allyId,
-                distanceFeet: movementFeet(5),
-                ...attackExecutionSelectionForSubjectForTest(
-                  characterAttackSubjectForTest(
-                    zombieTurn,
-                    allyId,
-                    "Unarmed Strike",
-                  ),
-                ),
-              },
-            ],
-          },
-        ),
-      ],
-    });
-    if (fled.tag !== "needsHoles") {
-      throw new Error("Expected the move away to open an Opportunity Attack.");
-    }
-    const reaction = requireResultHole(fled, "interruptDecision");
-    const choice = reactionChoiceWithSubject(
-      requireInterruptDecision(fled.state).choices,
-    );
-    const attack = resolveBattleInterrupt({
-      state: fled.state,
-      fill: interruptDecisionFill(reaction, {
-        kind: "resolve",
-        responderId: allyId,
-        choice: opportunityAttackProcedureSelectionForTest(choice),
-      }),
-    });
-    if (attack.tag !== "needsHoles") {
-      throw new Error("Expected the Opportunity Attack roll.");
-    }
-    const hit = resolveBattleSubject({
-      state: attack.state,
-      subject: choice.subject,
-      fills: [
-        attackRollFill(requireResultHole(attack, "attackRoll"), {
-          total: 20,
-          naturalD20: 15,
-        }),
-      ],
-    });
-    const afterHit = recordResolvedState(hit);
+    const afterHit = fleeIntoOpportunityAttackHit(turnedZombieTurn(), 30);
 
     expect(turned(afterHit, zombieId)).toBe(false);
     expect(snapshotBattle(afterHit).currentActorId).toBe(zombieId);
@@ -770,7 +719,7 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
 
   test("follows a Command order before the move away", () => {
     const zombieTurn = turnedZombieTurn();
-    const commanded = withCommandFlee(zombieTurn, zombieId);
+    const commanded = withCommandOrder(zombieTurn, zombieId, "flee");
     const turnUndeadFlee = requireFleeAct(zombieTurn);
     const flee = requireFleeAct(commanded);
 
@@ -778,7 +727,7 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
       discoverBattleActCandidates(commanded).map(({ subject }) => subject),
     ).toEqual([flee.subject]);
     expect(flee.subject.effectRef).toBe(
-      battleEffectExecutionRefForTest("turn-undead-command-flee"),
+      battleEffectExecutionRefForTest("turn-undead-command-order"),
     );
     expect(
       resolveBattleSubject({
@@ -793,7 +742,272 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
       }),
     ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
   });
+
+  test("follows a Command Flee only as far as it can get", () => {
+    const commanded = withCommandOrder(turnedZombieTurn(), zombieId, "flee");
+    const flee = requireFleeAct(commanded);
+    const fled = recordResolvedState(
+      resolveBattleSubject({
+        state: commanded,
+        subject: flee.subject,
+        fills: [
+          executeCompelledFleeMovementFill(
+            requireHole(flee.initialHoles, "movement"),
+            { distanceFeet: 10, provokedOpportunityAttacks: [] },
+          ),
+        ],
+      }),
+    );
+
+    expect(snapshotBattle(fled).currentActorId).toBe(unseenGhoulId);
+    expect(requireCombatant(fled, zombieId).movementSpentFeet).toBe(
+      movementFeet(10),
+    );
+    expect(commandOrders(fled, zombieId)).toEqual([]);
+    expect(turned(fled, zombieId)).toBe(true);
+  });
+
+  test("ends its turn on a Command Flee when it can get no farther", () => {
+    const commanded = withCommandOrder(turnedZombieTurn(), zombieId, "flee");
+    const stayed = recordResolvedState(
+      resolveBattleSubject({
+        state: commanded,
+        subject: requireFleeAct(commanded).subject,
+        fills: [],
+      }),
+    );
+
+    expect(snapshotBattle(stayed).currentActorId).toBe(unseenGhoulId);
+    expect(requireCombatant(stayed, zombieId).movementSpentFeet).toBe(
+      movementFeet(0),
+    );
+    expect(commandOrders(stayed, zombieId)).toEqual([]);
+    expect(turned(stayed, zombieId)).toBe(true);
+  });
+
+  test("replays a shorter Command Flee route after an Opportunity Attack ends the turn effect", () => {
+    const afterHit = fleeIntoOpportunityAttackHit(
+      withCommandOrder(turnedZombieTurn(), zombieId, "flee"),
+      10,
+    );
+
+    expect(turned(afterHit, zombieId)).toBe(false);
+    expect(commandOrders(afterHit, zombieId)).toEqual([]);
+    expect(requireCombatant(afterHit, zombieId).movementSpentFeet).toBe(
+      movementFeet(10),
+    );
+  });
+
+  test("moves away with the movement left after a Command Approach", () => {
+    const zombieTurn = turnedZombieTurn();
+    const commanded = withCommandOrder(zombieTurn, zombieId, "approach");
+    const approach = requireCompelledAct(commanded, "executeCompelledApproach");
+    const approached = recordResolvedState(
+      resolveBattleSubject({
+        state: commanded,
+        subject: approach.subject,
+        fills: [
+          executeCompelledApproachMovementFill(
+            requireHole(approach.initialHoles, "movement"),
+            {
+              distanceFeet: 10,
+              movedWithinFiveFeetOfCaster: false,
+              provokedOpportunityAttacks: [],
+            },
+          ),
+        ],
+      }),
+    );
+    const flee = requireFleeAct(approached);
+    const fled = recordResolvedState(
+      resolveBattleSubject({
+        state: approached,
+        subject: flee.subject,
+        fills: [
+          executeCompelledFleeMovementFill(
+            requireHole(flee.initialHoles, "movement"),
+            { distanceFeet: 10, provokedOpportunityAttacks: [] },
+          ),
+        ],
+      }),
+    );
+
+    expect(flee.subject).toEqual(requireFleeAct(zombieTurn).subject);
+    expect(snapshotBattle(fled).currentActorId).toBe(unseenGhoulId);
+    expect(requireCombatant(fled, zombieId).movementSpentFeet).toBe(
+      movementFeet(20),
+    );
+  });
+
+  test("rejects other fills on a Command Approach without a route", () => {
+    const commanded = withCommandOrder(
+      turnedZombieTurn(),
+      zombieId,
+      "approach",
+    );
+
+    expect(
+      resolveBattleSubject({
+        state: commanded,
+        subject: requireCompelledAct(commanded, "executeCompelledApproach")
+          .subject,
+        fills: [
+          {
+            kind: "savingThrowOutcome",
+            holeId: holeId("turn-undead-stray-save"),
+            value: { outcomes: [failed(zombieId)] },
+          },
+        ],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message:
+        "compelled approach behavior without a route accepts no other fills.",
+    });
+  });
+
+  test("moves away after a Command Approach it can't follow", () => {
+    const zombieTurn = turnedZombieTurn();
+    const commanded = withCommandOrder(zombieTurn, zombieId, "approach");
+    const approached = recordResolvedState(
+      resolveBattleSubject({
+        state: commanded,
+        subject: requireCompelledAct(commanded, "executeCompelledApproach")
+          .subject,
+        fills: [],
+      }),
+    );
+
+    expect(commandOrders(approached, zombieId)).toEqual([]);
+    expect(snapshotBattle(approached).currentActorId).toBe(zombieId);
+    expect(
+      discoverBattleActCandidates(approached).map(({ subject }) => subject),
+    ).toEqual([requireFleeAct(zombieTurn).subject]);
+  });
+
+  test("follows a Command Grovel, which ends its turn", () => {
+    const commanded = withCommandOrder(turnedZombieTurn(), zombieId, "grovel");
+    const groveled = recordResolvedState(
+      resolveBattleSubject({
+        state: commanded,
+        subject: requireCompelledAct(commanded, "executeCompelledGrovel")
+          .subject,
+        fills: [],
+      }),
+    );
+
+    expect(snapshotBattle(groveled).currentActorId).toBe(unseenGhoulId);
+    expect(
+      hasCondition(
+        combatantConditions(requireCombatant(groveled, zombieId)),
+        "prone",
+      ),
+    ).toBe(true);
+    expect(turned(groveled, zombieId)).toBe(true);
+  });
+
+  test("follows a Command Halt, so it doesn't move away that turn", () => {
+    const turnedState = turnUndead(turnUndeadBattle(), [failed(zombieId)]);
+    const halted = recordResolvedState(
+      endTurn({
+        state: withCommandOrder(turnedState, zombieId, "halt"),
+        actorId: spellCasterId,
+      }),
+    );
+    const flee = requireFleeAct(halted);
+    const stayed = recordResolvedState(
+      resolveBattleSubject({ state: halted, subject: flee.subject, fills: [] }),
+    );
+
+    expect(flee.initialHoles).toEqual([]);
+    expect(snapshotBattle(stayed).currentActorId).toBe(unseenGhoulId);
+    expect(turned(stayed, zombieId)).toBe(true);
+  });
 });
+
+function fleeIntoOpportunityAttackHit(
+  zombieTurn: BattleState,
+  distanceFeet: number,
+): BattleState {
+  const flee = requireFleeAct(zombieTurn);
+  const fled = resolveBattleSubject({
+    state: zombieTurn,
+    subject: flee.subject,
+    fills: [
+      executeCompelledFleeMovementFill(
+        requireHole(flee.initialHoles, "movement"),
+        {
+          distanceFeet,
+          provokedOpportunityAttacks: [
+            {
+              reactorId: allyId,
+              distanceFeet: movementFeet(5),
+              ...attackExecutionSelectionForSubjectForTest(
+                characterAttackSubjectForTest(
+                  zombieTurn,
+                  allyId,
+                  "Unarmed Strike",
+                ),
+              ),
+            },
+          ],
+        },
+      ),
+    ],
+  });
+  if (fled.tag !== "needsHoles") {
+    throw new Error("Expected the move away to open an Opportunity Attack.");
+  }
+  const reaction = requireResultHole(fled, "interruptDecision");
+  const choice = reactionChoiceWithSubject(
+    requireInterruptDecision(fled.state).choices,
+  );
+  const attack = resolveBattleInterrupt({
+    state: fled.state,
+    fill: interruptDecisionFill(reaction, {
+      kind: "resolve",
+      responderId: allyId,
+      choice: opportunityAttackProcedureSelectionForTest(choice),
+    }),
+  });
+  if (attack.tag !== "needsHoles") {
+    throw new Error("Expected the Opportunity Attack roll.");
+  }
+  const hit = resolveBattleSubject({
+    state: attack.state,
+    subject: choice.subject,
+    fills: [
+      attackRollFill(requireResultHole(attack, "attackRoll"), {
+        total: 20,
+        naturalD20: 15,
+      }),
+    ],
+  });
+  return recordResolvedState(hit);
+}
+
+function requireCompelledAct(
+  state: BattleState,
+  command:
+    | "executeCompelledApproach"
+    | "executeCompelledGrovel"
+    | "executeCompelledFlee",
+) {
+  const act = discoverBattleActCandidates(state).find(
+    (candidate) =>
+      candidate.subject.tag === "runtimeCommand" &&
+      candidate.subject.command === command,
+  );
+  if (act === undefined) throw new Error(`Expected ${command}.`);
+  return act;
+}
+
+function commandOrders(state: BattleState, targetId: CombatantId) {
+  return requireCombatant(state, targetId).activeEffects.filter(
+    (effect) => effect.kind === "compelledNextTurnBehavior",
+  );
+}
 
 function withDyingCombatant(
   state: BattleState,
@@ -838,19 +1052,20 @@ function readyDodge(state: BattleState): BattleState {
   );
 }
 
-function withCommandFlee(
+function withCommandOrder(
   state: BattleState,
   targetId: CombatantId,
+  option: "flee" | "approach" | "grovel" | "halt",
 ): BattleState {
   const target = requireCombatant(state, targetId);
   const effect = {
     kind: "compelledNextTurnBehavior",
-    effectRef: battleEffectExecutionRefForTest("turn-undead-command-flee"),
+    effectRef: battleEffectExecutionRefForTest("turn-undead-command-order"),
     sourceCombatantId: allyId,
     sourceProcedureRef: battleProcedureExecutionRefForTest(
-      "turn-undead-command-flee",
+      "turn-undead-command-order",
     ),
-    option: "flee",
+    option,
     expiresAt: {
       kind: "endOfTurn",
       combatantId: targetId,
@@ -875,13 +1090,8 @@ function turnedZombieTurn(): BattleState {
 }
 
 function requireFleeAct(state: BattleState) {
-  const act = discoverBattleActCandidates(state).find(
-    (candidate) =>
-      candidate.subject.tag === "runtimeCommand" &&
-      candidate.subject.command === "executeCompelledFlee",
-  );
+  const act = requireCompelledAct(state, "executeCompelledFlee");
   if (
-    act === undefined ||
     act.subject.tag !== "runtimeCommand" ||
     act.subject.command !== "executeCompelledFlee"
   ) {
