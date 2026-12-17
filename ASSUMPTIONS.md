@@ -1021,3 +1021,46 @@ inactive aura never switches itself or another back on.
 
 [Aura activity](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts) ·
 [Combatant conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A99: Casting Spirit Guardians doesn't make creatures already in the Emanation save
+
+**Assumption:** A creature that is in Spirit Guardians' Emanation when the
+spell is cast makes no save then. Its first save comes when the Emanation
+enters its space, when it enters the Emanation, or when it ends its turn
+there.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Spirit
+Guardians": "whenever the Emanation enters a creature's space and whenever a
+creature enters the Emanation or ends its turn there, the creature must make a
+Wisdom saving throw." Unlike spells that call for a save when the area appears
+(Cloudkill: "Each creature in the Sphere makes a Constitution saving throw"),
+the text names no save at casting, and an Emanation that appears around a creature arguably doesn't
+"enter" its space. The model reads the triggers as listed and offers no
+appearance save.
+
+[Moving Emanation saves](packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts).
+
+## A100: Spirit Guardians' halved Speed doubles what each foot costs a member
+
+**Assumption:** While the table reports a creature in Spirit Guardians'
+Emanation, each foot it moves costs 2 feet of its movement: the whole price of
+that foot (with Difficult Terrain, crawling and other extra costs) is doubled.
+Its Speed itself doesn't change. So the movement it has left halves when it
+enters and doubles again when it leaves: a creature with Speed 30 that moved
+20 feet before entering can move 5 more feet inside. The table reports
+membership between moves, so it splits a move at the Emanation's edge.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Spirit
+Guardians": "Any other creature's Speed is halved in the Emanation";
+`.references/srd-5.2.1/playing-the-game.md`, "Movement and Position": "you
+deduct the distance of each part of your move from it until it is used up or
+until you are done moving". The rules don't say how a Speed that is halved
+only inside an area combines with movement already spent or with leaving the
+area mid-turn. Reading Speed as the movement a creature has left, the model
+halves what is left by doubling the price of each foot moved while a member,
+which also leaves a creature that steps out with the movement it hadn't used
+(owner ruling, 2026-12-17). The battle doesn't measure the Emanation: the
+table reports its members (A97).
+
+[Emanation movement cost](packages/battle-runtime/src/battle-reducer/movement-path.ts) ·
+[Emanation members](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts).

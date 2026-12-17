@@ -541,6 +541,7 @@ export type {
   MarkedDamageRiderRetargetTiming,
   MarkedDamageRiderTransferState,
   ObjectContactPenaltyActiveEffect,
+  OriginAttachedPersistentAreaSaveDamageActiveEffect,
   CreatureTypeProtectionPreventedCondition,
   SelfTransformationModeEffectPayload,
   SelfTransformationNaturalWeaponFacts,
@@ -861,10 +862,11 @@ export type BattleHelpAbilityCheck = {
   readonly skill: Skill;
 };
 /**
- * The creatures besides its origin that the table reported benefit from one
- * creature's Emanation aura. A creature is listed for at most one aura of a
- * feature; the origin benefits from its own aura unless it is listed for
- * another. An aura the table reported empty has no entry.
+ * The creatures besides its origin that the table reported one Emanation
+ * aura reaches: those that benefit from a creature's aura, or those a spell's
+ * Emanation affects. A creature is listed for at most one aura of a feature;
+ * the origin benefits from its own aura unless it is listed for another. An
+ * aura the table reported empty has no entry.
  */
 export type BattleEmanationAuraMembers = {
   readonly originId: CombatantId;
@@ -2949,6 +2951,10 @@ export type BattleMagicSuppressionAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "magicSuppressionSelfEmanation" }
 >;
+export type BattleCasterDesignatedSelfEmanationAreaChoice = Extract<
+  BattleSpellAreaIdentityChoice,
+  { readonly kind: "casterDesignatedSelfEmanationArea" }
+>;
 export type BattlePointOriginCubeAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "pointOriginCubeArea" }
@@ -2988,6 +2994,13 @@ export type BattleSpellAreaIdentityChoice =
       readonly areaId: BattleAreaId;
       readonly originAnchor: BattleSpellAreaOriginAnchor;
       readonly spellCreatedLightOverlaps: readonly BattleSpellCreatedLightAreaOverlap[];
+    }
+  | {
+      // A self-origin Emanation and the creatures its caster designated, at
+      // casting, to be unaffected by it (Spirit Guardians).
+      readonly kind: "casterDesignatedSelfEmanationArea";
+      readonly areaId: BattleAreaId;
+      readonly unaffectedCreatureIds: readonly CombatantId[];
     }
   | {
       readonly kind: "magicSuppressionSelfEmanation";
@@ -4335,6 +4348,32 @@ type SupportedSpellInvocationShape =
   | {
       readonly access: LeveledSpellAccess;
       readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "persistentAreaSaveDamage";
+      readonly lifecycle: {
+        readonly kind: "originAttached";
+        readonly unaffectedCreatures: "casterDesignatesAtCasting";
+        readonly speedRatio: { readonly numerator: 1; readonly denominator: 2 };
+      };
+      readonly spell: BattleSpellAdmissionSource;
+      readonly ability: Extract<Ability, "wis">;
+      readonly dc: DcSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "selfOriginEmanation" }
+      >;
+      readonly durationTicks: ElapsedTimeTicks;
+      readonly rangeFeet: MovementFeet;
+      readonly damage: {
+        readonly expr: DiceExpr;
+        readonly damageTypeChoices: readonly [
+          Extract<DamageType, "radiant">,
+          Extract<DamageType, "necrotic">,
+        ];
+      };
+    }
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
       readonly procedure: "directionalPersistentArea";
       readonly spell: BattleSpellExecutionSource;
       readonly ability: Extract<Ability, "str">;
@@ -4644,6 +4683,15 @@ export type BattleExecutableSpellInvocation<
   : SpellExecutableExecutionOf<I>) & {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
 };
+
+/** An executable cast of an Emanation that moves with its caster. */
+export type BattleOriginAttachedPersistentAreaSaveDamageInvocation = Extract<
+  BattleExecutableSpellInvocation,
+  {
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: { readonly kind: "originAttached" };
+  }
+>;
 
 type AnySupportedDamageSpellInvocation = Exclude<
   SupportedSpellInvocation,
@@ -7056,6 +7104,55 @@ export type BattleTranslatingPersistentAreaSaveDamageRollHole = Extract<
   };
   readonly critical: false;
 };
+/**
+ * The occurrences that make a creature save against a persistent area attached
+ * to its origin: the area moving into its space as the origin moves, entering
+ * the area, and ending its turn there. The area's appearance gives no save.
+ */
+export type BattleOriginAttachedPersistentAreaSaveDamageTrigger = Exclude<
+  BattleTranslatingPersistentAreaSaveDamageTrigger,
+  "appearsInArea"
+>;
+type BattleOriginAttachedPersistentAreaSaveDamageFacts = {
+  readonly topology: "originAttached";
+  readonly targetId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly sourceCombatantId: CombatantId;
+  readonly areaId: BattleAreaId;
+  readonly trigger: BattleOriginAttachedPersistentAreaSaveDamageTrigger;
+};
+export type BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole =
+  {
+    readonly holeInstanceKey: HoleInstanceKey;
+    readonly holeId: BattleHoleId;
+    readonly kind: "savingThrowOutcome";
+    readonly label: string;
+    readonly persistentAreaSaveDamage: BattleOriginAttachedPersistentAreaSaveDamageFacts & {
+      readonly save: {
+        readonly ability: Extract<Ability, "wis">;
+        readonly dc: DcSource;
+      };
+    };
+    readonly ability: Extract<Ability, "wis">;
+    readonly dc: DcSource;
+    readonly areaChoices: readonly [];
+    readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
+    readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
+    readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+  } & BattleSavingThrowAfterRollHoleOptions;
+export type BattleOriginAttachedPersistentAreaSaveDamageRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly persistentAreaSaveDamage: BattleOriginAttachedPersistentAreaSaveDamageFacts & {
+    readonly damage: {
+      readonly expr: DiceExpr;
+      readonly damageType: Extract<DamageType, "radiant" | "necrotic">;
+    };
+  };
+  readonly critical: false;
+};
 export type BattleDirectionalPersistentAreaTrigger = "endsTurnInLine";
 export type BattleDirectionalPersistentAreaSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -8572,6 +8669,7 @@ export type BattleHole =
   | BattleAreaMovementDistanceDamageRollHole
   | BattleStationaryPersistentAreaSaveDamageRollHole
   | BattleTranslatingPersistentAreaSaveDamageRollHole
+  | BattleOriginAttachedPersistentAreaSaveDamageRollHole
   | BattleSpellHealingRollHole
   | BattleSpellSkillChoiceHole
   | BattleSpellAbilityChoiceHole
@@ -8592,6 +8690,7 @@ export type BattleHole =
   | BattlePersistentAreaSaveCompositeSavingThrowOutcomeHole
   | BattleStationaryPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleTranslatingPersistentAreaSaveDamageSavingThrowOutcomeHole
+  | BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaDirectionChoiceHole
   | BattleConditionEndTurnSavingThrowOutcomeHole
@@ -9823,7 +9922,7 @@ export type BattleSnapshot = {
 /**
  * One Emanation aura in the battle: its origin and procedure, its size, whether
  * it gives its grants now, and the creatures besides its origin the table last
- * reported benefit from it.
+ * reported it reaches.
  */
 export type BattleEmanationAuraSnapshot = {
   readonly originId: CombatantId;

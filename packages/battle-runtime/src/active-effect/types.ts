@@ -699,6 +699,19 @@ export type BattleActiveEffect = (
         readonly savedThisTurn: readonly CombatantId[];
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       })
+  | (BattleSpellEffectBase &
+      BattleReplayAddressableEffect & {
+        readonly kind: "persistentAreaSaveDamage";
+        // The area is an Emanation that moves with its caster (Spirit
+        // Guardians); the caster designated the unaffected creatures and the
+        // damage type at casting.
+        readonly lifecycle: "originAttached";
+        readonly areaId: BattleAreaId;
+        readonly savedThisTurn: readonly CombatantId[];
+        readonly unaffectedCreatureIds: readonly CombatantId[];
+        readonly damageType: Extract<DamageType, "radiant" | "necrotic">;
+        readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
+      })
   | (BattleSpellEffectBase & {
       readonly kind: "persistentAreaSaveDamage";
       readonly lifecycle: "collisionReposition";
@@ -1175,3 +1188,12 @@ export type BattleSpellSpeedModifierEffect<
   SpellSpeedModifier<
     Extract<SpeedModifierChange, { readonly kind: Change }>
   > & { readonly kind: "speedModifier" };
+
+/** A Spirit Guardians-shaped Emanation's active effect: a persistent save-damage area attached to its caster. */
+export type OriginAttachedPersistentAreaSaveDamageActiveEffect = Extract<
+  BattleActiveEffect,
+  {
+    readonly kind: "persistentAreaSaveDamage";
+    readonly lifecycle: "originAttached";
+  }
+>;
