@@ -14,9 +14,13 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bardic-inspiration-failed-d20-test
 import {
   battleCreatureWithActiveEffects,
-  combatantConditions,
+  combatantConditionsApartFromAuras,
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  type CombatantConditionsBattle,
+} from "./combatant-conditions.ts";
 import type {
   ConditionActiveEffect,
   ConditionActiveEffectEndingBy,
@@ -117,7 +121,10 @@ import type {
   SpellTurnStartDamage,
   BattleTurnStartEntry,
 } from "../battle-state-execution.ts";
-import { validateRolledDiceFillForDiceExpr } from "../battle-state-execution.ts";
+import {
+  battleResolutionResultCommitsState,
+  validateRolledDiceFillForDiceExpr,
+} from "../battle-state-execution.ts";
 import { characterBattleResourceIsUseCount } from "../character-battle-resource-execution.ts";
 import {
   battleStartTurnOccurrenceId,
@@ -496,7 +503,7 @@ function startTurnOccurrenceHandlesForState(
     ...(startTurnDeathSavingThrowRequired(actor)
       ? [{ kind: "deathSavingThrow" as const }]
       : []),
-    ...(statBlockRechargeRollHole(actor) === null
+    ...(statBlockRechargeRollHole(state, actor) === null
       ? []
       : [{ kind: "statBlockRecharge" as const }]),
     ...(actor?.activeEffects.flatMap((effect) =>
@@ -507,7 +514,7 @@ function startTurnOccurrenceHandlesForState(
     ...(turnStartHeroicInspirationOffer(actor) === undefined
       ? []
       : [{ kind: "turnStartHeroicInspiration" as const }]),
-    ...spellTurnStartDamageEffects(actor).map(
+    ...spellTurnStartDamageEffects(state, actor).map(
       (effect): StartTurnOccurrenceHandle =>
         effect.kind === "condition"
           ? { kind: "conditionTurnStartDamage", effect }
@@ -1109,7 +1116,10 @@ function resetStartingTurnCombatants(
     [...state.combatants].map(([id, combatant]) => [
       id,
       id === actorId
-        ? resetStartOfTurnCombatant(resetPerTurnCharacterResources(combatant))
+        ? resetStartOfTurnCombatant(
+            state,
+            resetPerTurnCharacterResources(combatant),
+          )
         : combatant,
     ]),
   );
@@ -1587,6 +1597,7 @@ function expireStartOfTurnEffects(
 }
 
 function spellTurnStartDamageEffects(
+  state: BattleState,
   combatant: BattleCreatureState | undefined,
 ): readonly SpellTurnStartDamageEffect[] {
   /* v8 ignore start -- @preserve -- Defensive inconsistent-state guard: end-turn routing derives the next actor from admitted initiative entries, whose combatants remain in the battle map. */
@@ -1599,7 +1610,7 @@ function spellTurnStartDamageEffects(
       (effect.kind === "condition" &&
         effect.turnStartDamage !== null &&
         effect.conditions.some((condition) =>
-          hasCondition(combatantConditions(combatant), condition),
+          hasCondition(combatantConditions(state, combatant), condition),
         )) ||
       effect.kind === "spellTurnStartDamageAndSave",
   );
@@ -2882,7 +2893,7 @@ function activeSpellTurnStartDamageEffect(
   offered: SpellTurnStartDamageEffect,
 ): SpellTurnStartDamageEffect | undefined {
   const actor = state.combatants.get(actorId);
-  return spellTurnStartDamageEffects(actor).find(
+  return spellTurnStartDamageEffects(state, actor).find(
     (candidate) => candidate.effectRef === offered.effectRef,
   );
 }
@@ -3881,6 +3892,7 @@ function resolveOrderedStatBlockRechargeOccurrence(input: {
   readonly occurrence: StartTurnOccurrenceProjection;
 }): OrderedStartTurnOccurrenceSequenceResult {
   const hole = statBlockRechargeRollHole(
+    input.state,
     input.state.combatants.get(input.input.sourceTurn.actorId),
   );
   if (hole === null) return ordinaryStartTurnOccurrenceAdvance(input.state);
@@ -3923,7 +3935,7 @@ function resolveOrderedStatBlockRechargeOccurrence(input: {
     {
       ...input.state,
       combatants: processStatBlockRechargeRolls(
-        input.state.combatants,
+        input.state,
         input.input.sourceTurn.actorId,
         fills[0]!.value,
       ),
@@ -5139,8 +5151,11 @@ function seededSelfRestorationChoice(
   )?.procedureRef;
   if (sourceProcedureRef === undefined) return undefined;
   const { actorId, round } = sourceTurn;
+  // A condition an aura suppresses is still on the creature, so it can be
+  // removed.
+  const stored = combatantConditionsApartFromAuras(actor);
   const conditions = SELF_RESTORATION_CONDITIONS.filter((condition) =>
-    hasCondition(combatantConditions(actor), condition),
+    hasCondition(stored, condition),
   );
   if (!isReadonlyArrayNonEmpty(conditions)) return undefined;
   const choiceKey = JSON.stringify([
@@ -5232,18 +5247,9 @@ function resolveSeededSelfRestorationEndTurn(
     traversal.state,
     accepted,
   );
-  return resultCommitsSeededOutgoingTurn(result)
+  return battleResolutionResultCommitsState(result)
     ? withRoutes(result, traversal.routeEvents)
     : result;
-}
-
-function resultCommitsSeededOutgoingTurn(
-  result: BattleResolutionResult,
-): boolean {
-  return (
-    result.tag === "resolved" ||
-    (result.tag === "needsHoles" && result.checkpointBoundary !== undefined)
-  );
 }
 
 function traverseSeededOutgoingOccurrences(input: {
@@ -5506,7 +5512,7 @@ function resolveSeededSelfRestorationChoice(
     target === undefined
       ? []
       : SELF_RESTORATION_CONDITIONS.filter((condition) =>
-          hasCondition(combatantConditions(target), condition),
+          hasCondition(combatantConditionsApartFromAuras(target), condition),
         );
   if (!isReadonlyArrayNonEmpty(current)) {
     return fills.length === 0
@@ -7246,6 +7252,7 @@ function invalidRechargeRollFill(
     | undefined,
 ): BattleResolutionResult | undefined {
   const hole = statBlockRechargeRollHole(
+    advanced,
     advanced.combatants.get(currentActorId(advanced)),
   );
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -7504,6 +7511,7 @@ export function statBlockRechargeRollFillMatchesHole(
 }
 
 function resetStartOfTurnCombatant(
+  state: CombatantConditionsBattle,
   combatant: BattleCreatureState,
 ): BattleCreatureState {
   const resetCombatant = {
@@ -7513,9 +7521,9 @@ function resetStartOfTurnCombatant(
     movementSpentFeet: movementFeet(0),
     attackRollMissToHitReplacementsUsedSinceTurnStart: [],
   };
-  const wildShape = activeDruidWildShape(resetCombatant);
+  const wildShape = activeDruidWildShape(state, resetCombatant);
   if (wildShape !== null) {
-    return refreshActiveDruidWildShapeStartTurnExecution(resetCombatant);
+    return refreshActiveDruidWildShapeStartTurnExecution(state, resetCombatant);
   }
   if (resetCombatant.origin.kind !== "statBlock") {
     return resetCombatant;

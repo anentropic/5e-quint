@@ -1365,7 +1365,7 @@ function resolveDirectionalPersistentAreaDirectionChangeCommand(
     input.subject.actorId !== currentActorId(input.state) ||
     (effect.castTurn.actorId === input.subject.actorId &&
       effect.castTurn.round === input.state.initiative.round) ||
-    !combatantCanTakeActions(actor)
+    !combatantCanTakeActions(input.state, actor)
   ) {
     return invalidResult(
       input.state,
