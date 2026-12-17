@@ -1,3 +1,7 @@
+import {
+  battleEmanationAuras,
+  reportedEmanationAuraMemberIds,
+} from "./emanation-aura.ts";
 import { heldHealingPotionActs } from "./held-healing-potion.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
 import { loadingWeaponFireAllowedForAttackAction } from "./loading-weapon.ts";
@@ -707,11 +711,17 @@ function discoverBattleActsWithoutRouteEvents(
   const actorId = currentActorId(state);
   const hasOpenStatBlockMultiattackDispatch =
     currentActorHasOpenStatBlockMultiattackDispatch(state);
-  const tableEventActs = reportReadyTriggerActs(state, actorId);
-  if (state.interruptStack.length > 0) return tableEventActs;
+  const interruptTableEventActs = reportReadyTriggerActs(state, actorId);
+  if (state.interruptStack.length > 0) return interruptTableEventActs;
   if (state.subjectResolutionPhase.kind === "subjectContinuation") {
-    return tableEventActs;
+    return interruptTableEventActs;
   }
+  // Aura members are reported only between subjects: a report changes the
+  // bonuses that holes already offered would show.
+  const tableEventActs = [
+    ...interruptTableEventActs,
+    ...reportEmanationAuraMembersActs(state, actorId),
+  ];
   const acts: BattleActDiscoveryCandidate[] =
     hasOpenStatBlockMultiattackDispatch
       ? [...tableEventActs]
@@ -1433,6 +1443,25 @@ function endTurnAct(actorId: CombatantId): BattleActDiscoveryCandidate {
     subject: { tag: "runtimeCommand", actorId, command: "endTurn" },
     initialHoles: [],
   };
+}
+
+// The table may report each aura's members whenever they change, even while
+// a procedure waits; the act shows the members it last reported.
+function reportEmanationAuraMembersActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return battleEmanationAuras(state).map((aura) => ({
+    subject: {
+      tag: "runtimeCommand" as const,
+      actorId,
+      command: "reportEmanationAuraMembers" as const,
+      originId: aura.originId,
+      auraRef: aura.auraRef,
+      memberIds: reportedEmanationAuraMemberIds(state, aura),
+    },
+    initialHoles: [],
+  }));
 }
 
 function reportReadyTriggerActs(
