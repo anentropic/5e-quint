@@ -9,6 +9,7 @@ import type { BattleBlindsight } from "../battle-state-execution.ts";
 export { interruptedProcedureSubject } from "./subject-continuation-phase.ts";
 import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.retaliation-reaction-attack
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-conjure-woodland-beings-moving-emanation
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-warding-bond-linked-effect
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-self-transformation-mode
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.druid-wild-shape-known-form spell.invocation-warding-bond-linked-effect
@@ -1588,12 +1589,7 @@ function resolveBonusActionStandardActionSubject(
           procedure: { kind: "grantedAlternateActionCost" },
         },
       },
-      (dashInput) =>
-        resolveBonusActionDash({
-          ...dashInput,
-          actor: dashInput.bonusActionStandardActionAdmission.actor,
-          dashTemporaryHitPoints: { kind: "notGranted" },
-        }),
+      resolveGrantedAlternateActionCost,
     ),
     Match.when(
       {
@@ -1631,6 +1627,20 @@ function resolveBonusActionStandardActionSubject(
   );
 }
 
+// The standard action a spell effect lets its caster take as a Bonus Action.
+function resolveGrantedAlternateActionCost(
+  input: Extract<
+    AdmittedBonusActionStandardActionBattleResolutionInput,
+    {
+      readonly bonusActionStandardActionAdmission: {
+        readonly procedure: { readonly kind: "grantedAlternateActionCost" };
+      };
+    }
+  >,
+): BattleResolutionResult {
+  return resolveBonusActionDashOrDisengage(input, input.subject);
+}
+
 function resolveSupportedAlternateActionCost(
   input: Extract<
     AdmittedBonusActionStandardActionBattleResolutionInput,
@@ -1643,8 +1653,33 @@ function resolveSupportedAlternateActionCost(
     }
   >,
 ): BattleResolutionResult {
+  return Match.value(input.subject).pipe(
+    Match.when({ action: "dash" }, (dashSubject) =>
+      resolveBonusActionDashOrDisengage(input, dashSubject),
+    ),
+    Match.when({ action: "disengage" }, (disengageSubject) =>
+      resolveBonusActionDashOrDisengage(input, disengageSubject),
+    ),
+    Match.when({ action: "hide" }, (hideSubject) =>
+      resolveHide({
+        ...input,
+        subject: hideSubject,
+        actor: input.bonusActionStandardActionAdmission.actor,
+      }),
+    ),
+    Match.exhaustive,
+  );
+}
+
+// The Dash or Disengage action an alternate action cost lets the actor take
+// as a Bonus Action: a Dash grants no temporary Hit Points.
+function resolveBonusActionDashOrDisengage(
+  input: AdmittedBonusActionStandardActionBattleResolutionInput,
+  subject:
+    | Parameters<typeof resolveBonusActionDash>[0]["subject"]
+    | Parameters<typeof resolveBonusActionDisengage>[0]["subject"],
+): BattleResolutionResult {
   const actor = input.bonusActionStandardActionAdmission.actor;
-  const subject = input.subject;
   return Match.value(subject).pipe(
     Match.when({ action: "dash" }, (dashSubject) =>
       resolveBonusActionDash({
@@ -1660,9 +1695,6 @@ function resolveSupportedAlternateActionCost(
         subject: disengageSubject,
         actor,
       }),
-    ),
-    Match.when({ action: "hide" }, (hideSubject) =>
-      resolveHide({ ...input, subject: hideSubject, actor }),
     ),
     Match.exhaustive,
   );
