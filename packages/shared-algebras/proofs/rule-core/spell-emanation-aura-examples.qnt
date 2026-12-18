@@ -1,5 +1,6 @@
 // -*- mode: Bluespec; -*-
 // UNIT-PROFILE-COVERAGE: verification-owner:qnt-proof spell.invocation-aura-of-life-emanation-aura
+// UNIT-PROFILE-COVERAGE: verification-owner:qnt-proof spell.invocation-holy-aura-emanation-aura
 
 module spellEmanationAuraExamples {
   import spellEmanationAura.* from "./spell-emanation-aura"
@@ -12,6 +13,7 @@ module spellEmanationAuraExamples {
   pure val dee = 4
   pure val lifeSpell = 100
   pure val otherSpell = 200
+  pure val holySpell = 300
   pure val necrotic = 10
   pure val radiant = 11
 
@@ -63,6 +65,48 @@ module spellEmanationAuraExamples {
       assert(turnStartHitPoints(Set(withAl, deeAura), al, 0) == 1),
       assert(turnStartHitPoints(Set(withAl, otherAura), al, 0) == 2),
       assert(damageTaken(Set(withAl, deeAura), al, necrotic, 9) == 4),
+    }
+  }
+
+  pure val fiend = 20
+  pure val undead = 21
+  pure val humanoid = 22
+  pure val holy = castChosenAura(cleo, holySpell, Set(fiend, undead))
+
+  run test_chosen_aura_reaches_only_the_reported_creatures = {
+    val withCleoAndAl = settled(reportMembers(holy, Set(cleo, al)))
+    all {
+      assert(not(rejected(reportMembers(holy, Set(cleo))))),
+      assert(not(savingThrowAdvantage(Set(holy), cleo))),
+      assert(savingThrowAdvantage(Set(withCleoAndAl), cleo)),
+      assert(savingThrowAdvantage(Set(withCleoAndAl), al)),
+      assert(not(savingThrowAdvantage(Set(withCleoAndAl), gob))),
+      assert(not(resists(Set(withCleoAndAl), al, necrotic))),
+    }
+  }
+
+  run test_chosen_aura_disadvantage_only_for_attackers_not_chosen = {
+    val withAlOnly = settled(reportMembers(holy, Set(al)))
+    val withGobToo = settled(reportMembers(holy, Set(al, gob)))
+    all {
+      assert(attackDisadvantage(Set(withAlOnly), gob, al)),
+      assert(attackDisadvantage(Set(withAlOnly), cleo, al)),
+      assert(not(attackDisadvantage(Set(withAlOnly), al, gob))),
+      assert(not(attackDisadvantage(Set(withGobToo), gob, al))),
+      assert(not(attackDisadvantage(Set(withAl), gob, al))),
+    }
+  }
+
+  run test_chosen_aura_melee_hit_save_for_named_attacker_types = {
+    val withAl = settled(reportMembers(holy, Set(al)))
+    val deeHoly = settled(reportMembers(castChosenAura(dee, holySpell, Set(fiend, undead)), Set(al)))
+    all {
+      assert(meleeHitSaves(Set(withAl), fiend, al) == Set(holySpell)),
+      assert(meleeHitSaves(Set(withAl), undead, al) == Set(holySpell)),
+      assert(meleeHitSaves(Set(withAl), humanoid, al) == Set()),
+      assert(meleeHitSaves(Set(withAl), fiend, gob) == Set()),
+      assert(meleeHitSaves(Set(withAl, deeHoly), fiend, al).size() == 1),
+      assert(meleeHitSaves(Set(cast), fiend, al) == Set()),
     }
   }
 }

@@ -8,6 +8,7 @@ import type { CreatureType } from "@dnd/shared/game-facts";
 import type {
   AbilityModifier,
   AttackBonus,
+  Condition,
   DamageDieSize,
   DifficultyClass,
   MovementFeet,
@@ -1680,9 +1681,13 @@ export type SpawnedCompanionLifecycleExecutionFacts = {
 };
 
 /**
- * What a member of a spell's aura gains (Aura of Life): Resistance to a
- * damage type, a Hit Point maximum that can't be reduced, and, for a member
- * that starts its turn with 0 Hit Points, Hit Points it regains.
+ * What a member of a spell's aura gains: Resistance to a damage type, a Hit
+ * Point maximum that can't be reduced, and, for a member that starts its turn
+ * with 0 Hit Points, Hit Points it regains (Aura of Life); Advantage on its
+ * saving throws, Disadvantage on attack rolls against it, and a saving throw
+ * that an attacker of the listed creature types makes when it hits the member
+ * with a melee attack roll, on a failure having the condition until the end
+ * of its next turn (Holy Aura).
  */
 export type SpellEmanationAuraMemberGrant =
   | { readonly kind: "resistedDamageType"; readonly damageType: DamageType }
@@ -1690,15 +1695,52 @@ export type SpellEmanationAuraMemberGrant =
   | {
       readonly kind: "zeroHitPointTurnStartHealing";
       readonly hitPoints: PositiveInteger;
+    }
+  | { readonly kind: "savingThrowAdvantage" }
+  | { readonly kind: "attackRollDisadvantageAgainst" }
+  | {
+      readonly kind: "meleeHitAttackerSave";
+      readonly attackerCreatureTypes: readonly [
+        CreatureType,
+        ...CreatureType[],
+      ];
+      readonly ability: Ability;
+      readonly failedSaveCondition: Condition;
     };
 
+/**
+ * How a spell's Emanation treats its own caster: always one of its members
+ * (Aura of Life's "you and your allies"), a member when the table reports the
+ * caster among the creatures it chose (Holy Aura's "creatures of your
+ * choice"), or never affected (Spirit Guardians).
+ */
+export const SPELL_EMANATION_AURA_ORIGIN_ROLES = [
+  "member",
+  "reported",
+  "unaffected",
+] as const;
+
+/** How a spell's Emanation treats its own caster. */
+export type SpellEmanationAuraOriginRole =
+  (typeof SPELL_EMANATION_AURA_ORIGIN_ROLES)[number];
+
+/**
+ * The roles of the caster of a spell aura that gives its members grants: the
+ * caster is a member always or when reported.
+ */
+export const SPELL_EMANATION_AURA_GRANTING_ORIGIN_ROLES = [
+  "member",
+  "reported",
+] as const satisfies readonly SpellEmanationAuraOriginRole[];
+
 // A Concentration aura in a self-origin Emanation that moves with its caster
-// and gives its members the grants (Aura of Life). The caster is in its own
-// aura; the table reports the other members.
+// and gives its members the grants (Aura of Life, Holy Aura). The table
+// reports the members.
 export type SpellEmanationAuraSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
+    readonly originRole: (typeof SPELL_EMANATION_AURA_GRANTING_ORIGIN_ROLES)[number];
     readonly expiresAt: {
       readonly kind: "concentration";
       readonly combatantId: CombatantId;

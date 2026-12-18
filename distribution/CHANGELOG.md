@@ -2,6 +2,22 @@
 
 ## 0.2.0 — unreleased
 
+- Holy Aura. The spell joins the SRD unit catalog and is supported in battle
+  as a `spellEmanationAura` like Aura of Life. The creatures the table
+  reports in it with `reportEmanationAuraMembers` are the ones the caster
+  chose; the report may include the caster. They have Advantage on saving
+  throws, Death Saving Throws included, and attack rolls against them have
+  Disadvantage unless the attacker is reported in the same aura
+  (ASSUMPTIONS.md A101). The record's `holy_aura` Surface effect for that
+  Disadvantage now says `affects = rolls_against_self`. A Fiend or Undead
+  that hits a chosen creature with a melee attack roll, a weapon, Stat Block
+  or melee spell attack, makes a Constitution saving throw against the
+  caster's spell save DC at that hit, ordered with the hit's other effects;
+  on a failure it has the Blinded condition until the end of its next turn,
+  and the table can't decline the save. The save happens even when that
+  hit's damage ends the spell, and the Blinded condition outlasts the spell
+  (ASSUMPTIONS.md A102).
+
 - Aura of Life. The spell joins the SRD unit catalog and is supported in
   battle: casting it starts a `spellEmanationAura` active effect on the
   caster, listed with the battle's `emanationAuras`, and the creatures the
