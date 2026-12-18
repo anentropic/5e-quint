@@ -4,8 +4,10 @@ import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SRDINV69B hellish_rebuke
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.reaction-hellish-rebuke spell.invocation-damage-save-or-attack
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.spell-damage-roll-ability-modifier
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.REACTION_CASTING_TIME
 import { Result } from "effect";
+import { elementalAffinityUnitRef } from "./elemental-affinity.test-support.ts";
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import {
@@ -126,6 +128,76 @@ type AttackAct = AvailableBattleAct & {
   >;
 };
 
+/**
+ * A Fire Elemental Affinity caster's Hellish Rebuke Reaction, up to its damage
+ * roll, with the one modifier it offers.
+ */
+function hellishRebukeAffinityDamageRoll() {
+  const affinity = elementalAffinityUnitRef("fire");
+  const state = battleWithHellishRebuke(srdSpellRecord(hellishRebukeUnitId), {
+    casterFeatures: {
+      classLevels: [
+        { className: "wizard", level: 3 },
+        { className: "sorcerer", level: 6 },
+      ],
+      characterUnitRefs: [affinity],
+      d20Statistics: testCharacterD20Statistics({ cha: 16 }),
+    },
+  });
+  const awaitingReaction = resolveUnarmedStrikeAgainstCaster({
+    state,
+    includeHellishRebukeTriggerFact: true,
+  });
+  if (awaitingReaction.tag !== "needsHoles") {
+    throw new Error("Expected Hellish Rebuke after-damage Reaction window.");
+  }
+  const choice = requireHellishRebukeChoice(
+    awaitingReaction,
+    spellCasterId,
+    state,
+  );
+  const save = requireHole(choice.initialHoles, "savingThrowOutcome");
+  const damage = requireHole(choice.initialHoles, "rolledDice");
+  const [option, ...others] =
+    "spellDamageRollAbilityModifiers" in damage
+      ? (damage.spellDamageRollAbilityModifiers ?? [])
+      : [];
+  if (option === undefined) throw new Error("Expected the Fire modifier.");
+  expect(others).toEqual([]);
+  expect(option).toMatchObject({ groupIndex: 0, abilityModifier: 3 });
+  const resolve = (
+    damageRoll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
+  ) =>
+    resolveBattleInterrupt({
+      state: awaitingReaction.state,
+      fill: interruptDecisionFill(
+        requireHole(
+          battleResolutionHolesForTest(awaitingReaction),
+          "interruptDecision",
+        ),
+        {
+          kind: "resolve",
+          responderId: spellCasterId,
+          choice: {
+            kind: "castTriggeredReactionSpell",
+            procedureRef: choice.subject.procedureRef,
+            fills: [
+              savingThrowOutcomeFill(save, [
+                {
+                  targetId: damagerId,
+                  succeeded: false,
+                  withoutRoll: true as const,
+                },
+              ]),
+              damageRoll,
+            ],
+          },
+        },
+      ),
+    });
+  return { option, damage, resolve };
+}
+
 describe("Hellish Rebuke Reaction spell", () => {
   test("is offered after damage from a visible creature within 60 feet and resolves Dexterity save, Fire damage, Reaction, and slot spend", () => {
     const state = battleWithHellishRebuke(srdSpellRecord(hellishRebukeUnitId));
@@ -202,6 +274,45 @@ describe("Hellish Rebuke Reaction spell", () => {
         }),
       ]),
     );
+  });
+
+  test("adds a Fire Elemental Affinity caster's Charisma modifier to its damage roll", () => {
+    const { option, damage, resolve } = hellishRebukeAffinityDamageRoll();
+    const chosen = {
+      procedureRef: option.procedureRef,
+      groupIndex: option.groupIndex,
+    };
+    const resolved = resolve({
+      ...damageRollFillWithGroups(damage, [[1, 1, 1]]),
+      spellDamageRollAbilityModifiers: [chosen],
+    });
+    if (resolved.tag !== "resolved") {
+      throw new Error("Expected Hellish Rebuke Reaction to resolve.");
+    }
+    // 3d10 rolled as 1s, plus Charisma +3.
+    expect(resolved.snapshot.combatants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ combatantId: damagerId, hp: 6 }),
+      ]),
+    );
+  });
+
+  test("rejects the Elemental Affinity modifier added twice to its damage roll", () => {
+    const { option, damage, resolve } = hellishRebukeAffinityDamageRoll();
+    const chosen = {
+      procedureRef: option.procedureRef,
+      groupIndex: option.groupIndex,
+    };
+    expect(
+      resolve({
+        ...damageRollFillWithGroups(damage, [[1, 1, 1]]),
+        spellDamageRollAbilityModifiers: [chosen, chosen],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      message:
+        "A spell damage roll ability modifier can be added to only one damage roll, once.",
+    });
   });
 
   test("rejects contradictory damage-source visibility facts at the attack target boundary", () => {
@@ -1359,6 +1470,10 @@ function battleWithHellishRebuke(
       CharacterBattleCombatantInit["creatureInit"],
       { readonly kind: "character" }
     >["spellcasting"];
+    readonly casterFeatures?: Pick<
+      Parameters<typeof characterCreature>[0],
+      "classLevels" | "characterUnitRefs" | "d20Statistics"
+    >;
   } = {},
 ): BattleRuntimeSession {
   const result = startBattle({
@@ -1374,6 +1489,7 @@ function battleWithHellishRebuke(
         combatantId: spellCasterId,
         displayName: "Hellish Rebuke caster",
         initiative: 10,
+        ...input.casterFeatures,
         spellcasting: input.casterSpellcasting ?? {
           spellcastingSource: {
             tag: "classSpellcasting",
@@ -1517,6 +1633,11 @@ function characterCreature(input: {
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
   >["spellcasting"];
+  readonly characterUnitRefs?: Extract<
+    CharacterBattleCombatantInit["creatureInit"],
+    { readonly kind: "character" }
+  >["characterUnitRefs"];
+  readonly d20Statistics?: ReturnType<typeof testCharacterD20Statistics>;
 }): BattleCreatureInit {
   return {
     combatantId: input.combatantId,
@@ -1526,10 +1647,10 @@ function characterCreature(input: {
       kind: "character",
       ammunitionStocks: [],
       characterId: characterId(`${input.combatantId}-character`),
-      characterUnitRefs: [],
+      characterUnitRefs: input.characterUnitRefs ?? [],
       classLevels: input.classLevels ?? [{ className: "wizard", level: 3 }],
       knownLanguages: ["Common"],
-      d20Statistics: testCharacterD20Statistics(),
+      d20Statistics: input.d20Statistics ?? testCharacterD20Statistics(),
       weaponMasteries: [],
       armorClass: defaultArmorClassState(),
       size: "medium",
