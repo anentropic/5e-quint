@@ -113,6 +113,7 @@ import {
 } from "./attack-spatial.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 import { invalidResult } from "./result-helpers.ts";
+import { stateWithAttackSpellDamageRollAbilityModifierUses } from "./attack-spell-damage-roll-ability-modifier.ts";
 import { parseAttackRollRelationshipFacts } from "./roll-trigger-relationship-facts.ts";
 import {
   attackOutcomeFactsForAttack,
@@ -1437,6 +1438,7 @@ function resolveReactionAttackMissingDamage(
       ),
       input.hitWeaponDamageDiceRollChoices,
       input.eligibleDamageDieFloorChoiceUnitIds,
+      { tag: "offered", state: attackRolledState },
     ),
   ]);
 }
@@ -1467,6 +1469,7 @@ function resolveReactionAttackRolledDamage(
     ),
     input.hitWeaponDamageDiceRollChoices,
     input.eligibleDamageDieFloorChoiceUnitIds,
+    { tag: "offered", state: attackRolledState },
   );
   if (Result.isFailure(damageValidation)) {
     return invalidResult(
@@ -1536,7 +1539,12 @@ function resolveReactionAttackRolledDamage(
     resolutionInput,
     fillSet,
     targetSpatialFacts: context.targetSpatialFacts,
-    preConsumptionState: attackRolledState,
+    // The casting of each spell roll the damage took a modifier on uses it.
+    preConsumptionState: stateWithAttackSpellDamageRollAbilityModifierUses(
+      attackRolledState,
+      damageValidation.success.components,
+      input.damageRoll,
+    ),
     attacker: input.context.reactor,
     target: input.target,
     attack: input.attack,

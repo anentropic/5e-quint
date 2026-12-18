@@ -1,5 +1,8 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.DAMAGE.HEROIC_INSPIRATION_WEAPON_DAMAGE_DIE
-import type { AttackDamageGroupOperation } from "./attack-damage-die-floor-choice.ts";
+import {
+  attackSpellDamageRollAbilityModifiersIssue,
+  stateWithAttackSpellDamageRollAbilityModifierUses,
+} from "./attack-spell-damage-roll-ability-modifier.ts";
 import {
   isHeroicInspirationDamageFill,
   retainAcceptedHeroicInspirationDamageReroll,
@@ -322,8 +325,10 @@ import {
   ATTACK_ROLL_HOLE_ID,
   ATTACK_TARGET_HOLE_ID,
 } from "./battle-runtime-protocol.ts";
-import { spellAttackRerollUnsupportedIssue } from "./spell-reroll-issues.ts";
-import { spellDamageRollOptionsUnsupportedIssue } from "./spell-damage-roll-ability-modifier.ts";
+import {
+  spellAttackRerollUnsupportedIssue,
+  spellDamageRerollUnsupportedIssue,
+} from "./spell-reroll-issues.ts";
 import type {
   AttackBattleResolutionInput,
   BattleAttackDamageDisposition,
@@ -3167,6 +3172,7 @@ function resolveSelectedAttackBeforeDamage<
           ),
           hitWeaponDamageDiceRollChoices,
           eligibleDamageDieFloorChoiceUnitIds,
+          { tag: "offered", state: attackRolledState },
         ),
       ],
     );
@@ -3221,6 +3227,7 @@ function resolveSelectedAttackBeforeDamage<
       ),
       hitWeaponDamageDiceRollChoices,
       eligibleDamageDieFloorChoiceUnitIds,
+      { tag: "offered", state: attackRolledState },
     );
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
     if (Result.isFailure(damageValidation)) {
@@ -3258,7 +3265,12 @@ function resolveSelectedAttackBeforeDamage<
       roll: fillSet.damageRoll,
     });
     if (heroicDamage.tag === "result") return heroicDamage.result;
-    const damageState = heroicDamage.state;
+    // The casting of each spell roll the damage took a modifier on uses it.
+    const damageState = stateWithAttackSpellDamageRollAbilityModifierUses(
+      heroicDamage.state,
+      damageValidation.success.components,
+      fillSet.damageRoll,
+    );
     const damageSource = attackRolledState.combatants.get(attackerId);
     const damageRollByType = attackDamageByTypeEntries(
       attackRolledState,
@@ -6267,7 +6279,7 @@ function resolveFollowUpAttackAfterRoll(
     input,
     procedure,
     prepared,
-    rolled: { ...rolled, state: afterHit.state },
+    rolled: { ...rolled, state: damageRoll.state },
     damage: damageRoll,
     shovePushesBeforeDamage: afterHit.shovePushes,
     ...optionalProperty(
@@ -6685,6 +6697,8 @@ function resolveFollowUpAttackMiss(
 
 type FollowUpAttackDamageRolled = {
   readonly tag: "damage";
+  /** The state with the spell rolls' modifier uses recorded. */
+  readonly state: BattleState;
   readonly damageRoll: NonNullable<
     AdditionalWeaponAttackFamily["fills"]["damageRoll"]
   >;
@@ -6725,21 +6739,27 @@ function followUpAttackDamageRoll(
           spellTargetDamageRiders: riders.spellTarget,
           ongoingDamageModifier: riders.ongoingDamageModifier,
           damageDieFloorChoiceProcedureRefs,
+          spellDamageRollAbilityModifierOffer: {
+            tag: "offered",
+            state: rolled.state,
+          },
         }),
       ]),
     };
   }
+  const components = attackDamageComponents(
+    prepared.attack,
+    rolled.critical,
+    prepared.attackRoll.attackRoll,
+    hitDamageRiders,
+    riders.spellWeapon,
+    riders.spellTarget,
+  );
   const issue = followUpAttackDamageRollIssue({
+    state: rolled.state,
     damageRoll,
     damageDieFloorChoiceProcedureRefs,
-    components: attackDamageComponents(
-      prepared.attack,
-      rolled.critical,
-      prepared.attackRoll.attackRoll,
-      hitDamageRiders,
-      riders.spellWeapon,
-      riders.spellTarget,
-    ),
+    components,
   });
   /* v8 ignore start -- @preserve -- Malformed fill: the damage roll must answer the damage hole this follow-up attack exposes. */
   if (issue !== null) {
@@ -6753,18 +6773,20 @@ function followUpAttackDamageRoll(
     ...stage,
     damageRoll,
     selectedRiders: hitDamageRiders,
+    components,
   });
 }
 
 /**
  * Whether a follow-up attack's damage roll answers its hole: its damage-die
- * floor choice is one the hole offered, and it carries no spell-damage
- * reroll.
+ * floor choice is one the hole offered, it carries no spell-damage reroll,
+ * and its modifiers on spell rolls are ones the rolls' castings can take.
  */
 function followUpAttackDamageRollIssue(input: {
+  readonly state: BattleState;
   readonly damageRoll: FollowUpAttackDamageRolled["damageRoll"];
   readonly damageDieFloorChoiceProcedureRefs: readonly BattleProcedureExecutionRef[];
-  readonly components: readonly AttackDamageGroupOperation[];
+  readonly components: ReturnType<typeof attackDamageComponents>;
 }): string | null {
   const floorIssue = validateAttackDamageDieFloorChoice(
     input.damageRoll,
@@ -6774,7 +6796,14 @@ function followUpAttackDamageRollIssue(input: {
   /* v8 ignore start -- @preserve -- Malformed fill: any damage-die floor selection must reference an eligible procedure attached to this follow-up attack's damage hole and select for each rolled die. */
   if (floorIssue !== null) return floorIssue;
   /* v8 ignore stop -- @preserve */
-  return spellDamageRollOptionsUnsupportedIssue(input.damageRoll);
+  return (
+    spellDamageRerollUnsupportedIssue(input.damageRoll) ??
+    attackSpellDamageRollAbilityModifiersIssue(
+      { tag: "offered", state: input.state },
+      input.components,
+      input.damageRoll,
+    )
+  );
 }
 
 /** A follow-up attack's damage roll as damage, after a source-side penalty. */
@@ -6783,6 +6812,8 @@ function followUpAttackDamageEvent(
     readonly riders: FollowUpAttackRiders;
     readonly damageRoll: FollowUpAttackDamageRolled["damageRoll"];
     readonly selectedRiders: readonly AttackDamageRider[];
+    /** The roll groups the damage roll was checked against. */
+    readonly components: ReturnType<typeof attackDamageComponents>;
   },
 ):
   | FollowUpAttackDamageRolled
@@ -6852,6 +6883,12 @@ function followUpAttackDamageEvent(
   }
   return {
     tag: "damage",
+    // The casting of each spell roll the damage took a modifier on uses it.
+    state: stateWithAttackSpellDamageRollAbilityModifierUses(
+      rolled.state,
+      stage.components,
+      damageRoll,
+    ),
     damageRoll,
     selectedRiders,
     event: {
