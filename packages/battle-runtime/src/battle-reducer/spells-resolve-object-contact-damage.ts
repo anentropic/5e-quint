@@ -103,6 +103,12 @@ import {
   type SpellDamageRollAbilityModifierOptions,
   withSpellDamageRollAbilityModifierOptions,
 } from "./spell-damage-roll-ability-modifier.ts";
+import {
+  laterSpellDamageRollAbilityModifierOptions,
+  type LaterSpellDamageRollSource,
+  stateWithLaterSpellDamageRollAbilityModifierUses,
+} from "./spell-damage-roll-ability-modifier-uses.ts";
+import { currentTurnAnchor } from "./spell-casting-turn.ts";
 import { spellInvocationEffectiveSpellLevel } from "./spells-effective-level.ts";
 import { type SpellFillSet } from "./spells-resolve-fill-set.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
@@ -395,6 +401,11 @@ export function resolveObjectContactDamageRepeatSpellAct(input: {
     input.input.state,
     input.actorId,
   );
+  const repeatSource: LaterSpellDamageRollSource = {
+    sourceCombatantId: input.actorId,
+    sourceProcedureRef: input.invocation.activeEffect.sourceProcedureRef,
+    castOn: input.invocation.activeEffect.startedOn,
+  };
   const damageResolution = resolveObjectContactDamage({
     state: actionState,
     errorState: input.input.state,
@@ -406,16 +417,26 @@ export function resolveObjectContactDamageRepeatSpellAct(input: {
     targetIds: contactSelection.targetIds,
     contactFacts: contactSelection.spatialFacts,
     holdingOrWearingByTarget: contactSelection.holdingOrWearingByTarget,
-    // A later turn's roll offers no modifier yet.
-    abilityModifierOptions: null,
+    abilityModifierOptions: laterSpellDamageRollAbilityModifierOptions(
+      input.input.state,
+      repeatSource,
+      input.invocation.activeEffect.damage.damageType,
+    ),
   });
   if (damageResolution.tag !== "resolved") {
     return damageResolution;
   }
-  const spent = spendActivationResource(
-    damageResolution.state.currentTurnResources,
-    { kind: "bonusAction" },
-  );
+  const recorded =
+    input.fillSet.damageRoll === undefined
+      ? damageResolution.state
+      : stateWithLaterSpellDamageRollAbilityModifierUses(
+          damageResolution.state,
+          repeatSource,
+          input.fillSet.damageRoll,
+        );
+  const spent = spendActivationResource(recorded.currentTurnResources, {
+    kind: "bonusAction",
+  });
   /* v8 ignore start -- @preserve -- Repeat admission proves this spend; damage lifecycle cannot consume the caster's Bonus Action, and interruptions redispatch. */
   if (Result.isFailure(spent)) {
     return invalidResult(
@@ -426,7 +447,7 @@ export function resolveObjectContactDamageRepeatSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
   return finishObjectContactDamageResolution({
-    state: { ...damageResolution.state, currentTurnResources: spent.success },
+    state: { ...recorded, currentTurnResources: spent.success },
     subject: input.input.subject,
     events: damageResolution.events,
     droppedObjects: damageResolution.droppedObjects,
@@ -1467,10 +1488,7 @@ function applyObjectContactDamageActiveEffect(input: {
       objectId: input.objectId,
       rangeFeet: input.invocation.rangeFeet,
       damage: input.invocation.damage,
-      startedOn: {
-        actorId: input.actorId,
-        round: input.state.initiative.round,
-      },
+      startedOn: currentTurnAnchor(input.state),
       expiresAt: {
         kind: "concentration",
         combatantId: input.actorId,

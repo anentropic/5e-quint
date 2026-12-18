@@ -108,8 +108,8 @@ export function spellDamageRollAbilityModifierOptions(
   rollDamageTypes: readonly DamageType[],
   spellDamageTypes: readonly DamageType[] = rollDamageTypes,
 ): ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption> | null {
-  // Only a casting's own rolls offer these, with the damage type the spell
-  // deals after Transmuted Spell (ASSUMPTIONS.md A95).
+  // The filter reads the damage type the spell deals after Transmuted Spell
+  // (ASSUMPTIONS.md A95).
   if (caster?.origin.kind !== "character") return null;
   const abilityScores = caster.origin.d20Statistics.abilityScores;
   const options = spellDamageRollAbilityModifierBindings(
@@ -161,13 +161,25 @@ export function spellDamageRollAbilityModifierOptionsNotTaken(
     | undefined
   )[],
 ): ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption> | null {
-  const taken = new Set(
+  return spellDamageRollAbilityModifierOptionsWithoutFeatures(
+    options,
     earlierDamageRolls.flatMap((damageRoll) =>
       (damageRoll?.spellDamageRollAbilityModifiers ?? []).map(
         (modifier) => modifier.procedureRef,
       ),
     ),
   );
+}
+
+/**
+ * The options whose feature isn't among the taken ones: each feature's
+ * modifier goes on one damage roll of a casting.
+ */
+export function spellDamageRollAbilityModifierOptionsWithoutFeatures(
+  options: readonly BattleSpellDamageRollAbilityModifierOption[] | null,
+  takenFeatureRefs: readonly BattleSpellDamageRollAbilityModifierOption["procedureRef"][],
+): ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption> | null {
+  const taken = new Set(takenFeatureRefs);
   const remaining = (options ?? []).filter(
     (option) => !taken.has(option.procedureRef),
   );

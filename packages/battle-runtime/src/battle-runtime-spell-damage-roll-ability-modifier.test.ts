@@ -8,6 +8,7 @@ import {
   Index,
   movementFeet,
   resourceCount,
+  Round,
   type DamageType,
 } from "@dnd/shared/types";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
@@ -16,6 +17,7 @@ import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import empoweredEvocationInput from "../../surface/content/wizard_empowered_evocation.json";
 import { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics.ts";
+import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
   ELEMENTAL_AFFINITY_CLASS_LEVELS,
   elementalAffinityUnitRef,
@@ -24,9 +26,18 @@ import {
   armorClass,
   attackRollFill,
   battleProcedureExecutionRefForSpellHoleForTest,
+  battleResolutionHolesForTest,
   objectTargetFill,
 } from "./battle-runtime.test-support.ts";
-import type { BattleFill, BattleHole } from "./battle-state-execution.ts";
+import type {
+  BattleFill,
+  BattleHole,
+  BattleSpellDamageRollAbilityModifierUse,
+  BattleState,
+} from "./battle-state-execution.ts";
+import type { BattleTurnAnchor } from "./active-effect/types.ts";
+import { battleStateWithAllocatedEffectForTest } from "./battle-effect-occurrence-allocation.test-support.ts";
+import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { spellDamageRollAbilityModifierBindings } from "./character-execution-queries.ts";
 import {
   acidArrowUnitId,
@@ -52,6 +63,7 @@ import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.
 import {
   damageTypeChoiceFill,
   savingThrowOutcomeFill,
+  bonusSpellAct,
   spellAct,
   spellManufacturedMetalObjectTargetFill,
   spellObjectContactTargetsFill,
@@ -63,7 +75,7 @@ import {
   endTurn,
   resolveBattleSubject,
 } from "./unit-profile-admission.test-support.ts";
-import type { CombatantId } from "./identity.ts";
+import type { BattleProcedureExecutionRef, CombatantId } from "./identity.ts";
 import {
   BattleFillSchema,
   BattleHoleSchema,
@@ -664,6 +676,110 @@ describe("battle runtime: Elemental Affinity's modifier beyond the cast hit", ()
         },
       ]),
     ).toMatchObject({ tag: "invalid" });
+  });
+
+  test("records a readied Acid Arrow's use for the turn it is released on", () => {
+    const { session } = affinityCaster("acid");
+    const acidArrow = spellAct({
+      session,
+      spellId: acidArrowUnitId,
+      slotLevel: 2,
+    });
+    const readied = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: {
+          ...acidArrow.subject,
+          mode: { tag: "ready", trigger: "attackHit" },
+        },
+        fills: [],
+      }),
+    ).state;
+    const targetTurn = requireResolved(
+      endTurn({ state: readied, actorId: spellCasterId }),
+    ).state;
+    const release: BattleSubject = {
+      tag: "runtimeCommand",
+      actorId: spellTargetId,
+      command: "releaseReadiedSpell",
+      readiedSpellCasterId: spellCasterId,
+      procedureRef: acidArrow.subject.procedureRef,
+    };
+    const targetFill = spellTargetFill(
+      requireResultHole(
+        resolveBattleSubject({
+          state: targetTurn,
+          subject: release,
+          fills: [],
+        }),
+        "targetChoice",
+      ),
+      acidArrowUnitId,
+      spellCasterId,
+      spellTargetId,
+    );
+    const attackRoll = attackRollFill(
+      requireResultHole(
+        resolveBattleSubject({
+          state: targetTurn,
+          subject: release,
+          fills: [targetFill],
+        }),
+        "attackRoll",
+      ),
+      { total: 25, naturalD20: 15 },
+    );
+    const hole = requireResultHole(
+      resolveBattleSubject({
+        state: targetTurn,
+        subject: release,
+        fills: [targetFill, attackRoll],
+      }),
+      "rolledDice",
+    );
+    const [option] = offeredModifiers(hole) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    const released = requireResolved(
+      resolveBattleSubject({
+        state: targetTurn,
+        subject: release,
+        fills: [
+          targetFill,
+          attackRoll,
+          withChosenModifier(
+            damageRollFillWithGroups(hole, [[1, 1, 1, 1]]),
+            option,
+          ),
+        ],
+      }),
+    ).state;
+    const releasedOn = { actorId: spellTargetId, round: Round(1) };
+    const caster = requireCombatant(released, spellCasterId);
+    if (caster.origin.kind !== "character") {
+      throw new Error("Expected a character caster.");
+    }
+    expect(caster.origin.spellDamageRollAbilityModifierUses).toEqual([
+      {
+        featureProcedureRef: option.procedureRef,
+        casting: {
+          spellProcedureRef: acidArrow.subject.procedureRef,
+          castOn: releasedOn,
+        },
+      },
+    ]);
+    // The lasting effect names the same turn, so the roll at the end of the
+    // target's next turn offers none.
+    const casterTurn = requireResolved(
+      endTurn({ state: released, actorId: spellTargetId }),
+    ).state;
+    const nextTargetTurn = requireResolved(
+      endTurn({ state: casterTurn, actorId: spellCasterId }),
+    ).state;
+    const laterHole = requireResultHole(
+      endTurn({ state: nextTargetTurn, actorId: spellTargetId }),
+      "rolledDice",
+    );
+    expect(offeredModifiers(laterHole)).toBeUndefined();
   });
 
   test("keeps the offered modifiers but not their labels on the mechanical frontier", () => {
@@ -1908,7 +2024,7 @@ function heatMetalDamageRoll() {
       subject: act.subject,
       fills: [...fills, damageRoll],
     });
-  return { hole, resolve };
+  return { session, hole, resolve };
 }
 
 describe("battle runtime: Elemental Affinity on Heat Metal's casting", () => {
@@ -2025,3 +2141,358 @@ function evokerFireBoltDamageRoll(source: "wizardCantrip" | "featCantrip") {
     natural: 15,
   });
 }
+
+/** Acid Arrow hitting the target, up to the end of the target's next turn. */
+function acidArrowLaterDamageRoll(takeModifierOnHit: boolean) {
+  const { hole, resolve } = spellAttackDamageRoll(
+    affinityCaster("acid").session,
+    { spellId: acidArrowUnitId, slotLevel: 2, total: 25, natural: 15 },
+  );
+  const [option] = offeredModifiers(hole) ?? [];
+  if (option === undefined) throw new Error("Expected an offered modifier.");
+  const hitRoll = damageRollFillWithGroups(hole, [[1, 1, 1, 1]]);
+  const hit = requireResolved(
+    resolve(takeModifierOnHit ? withChosenModifier(hitRoll, option) : hitRoll),
+  ).state;
+  const targetTurn = requireResolved(
+    endTurn({ state: hit, actorId: spellCasterId }),
+  ).state;
+  const endTargetTurn = (fills: readonly BattleFill[]) =>
+    endTurn({ state: targetTurn, actorId: spellTargetId, fills });
+  const laterHole = requireResultHole(endTargetTurn([]), "rolledDice");
+  return {
+    hitOption: option,
+    hpAfterHit: Number(requireCombatant(targetTurn, spellTargetId).hp),
+    laterHole,
+    endTargetTurn,
+  };
+}
+
+describe("battle runtime: the modifier on a lasting spell's later damage roll", () => {
+  test("offers it on Acid Arrow's later roll when the hit didn't take it", () => {
+    const { hpAfterHit, laterHole, endTargetTurn } =
+      acidArrowLaterDamageRoll(false);
+    const [option, ...others] = offeredModifiers(laterHole) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    expect(others).toEqual([]);
+    expect(option).toMatchObject({ groupIndex: 0, abilityModifier: 3 });
+    // 2d4 rolled as 2 + 2, plus Charisma +3.
+    const later = requireResolved(
+      endTargetTurn([
+        withChosenModifier(
+          damageRollFillWithGroups(laterHole, [[2, 2]]),
+          option,
+        ),
+      ]),
+    ).state;
+    expect(Number(requireCombatant(later, spellTargetId).hp)).toBe(
+      hpAfterHit - 7,
+    );
+  });
+
+  test("offers nothing on Acid Arrow's later roll once the hit took it", () => {
+    const { hitOption, laterHole, endTargetTurn } =
+      acidArrowLaterDamageRoll(true);
+    expect(offeredModifiers(laterHole)).toBeUndefined();
+    expect(
+      endTargetTurn([
+        withChosenModifier(
+          damageRollFillWithGroups(laterHole, [[2, 2]]),
+          hitOption,
+        ),
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      message: "The spell damage roll doesn't offer that ability modifier.",
+    });
+  });
+});
+
+/** Heat Metal cast, then repeated on the caster's next turn up to its roll. */
+function heatMetalRepeatDamageRoll(takeModifierAtCasting: boolean) {
+  const { session, hole, resolve } = heatMetalDamageRoll();
+  const [option] = offeredModifiers(hole) ?? [];
+  if (option === undefined) throw new Error("Expected an offered modifier.");
+  const castRoll = damageRollFillWithGroups(hole, [[1, 1]]);
+  const cast = requireResolved(
+    resolve(
+      takeModifierAtCasting ? withChosenModifier(castRoll, option) : castRoll,
+    ),
+  ).state;
+  const targetTurn = requireResolved(
+    endTurn({ state: cast, actorId: spellCasterId }),
+  ).state;
+  const casterTurn = requireResolved(
+    endTurn({ state: targetTurn, actorId: spellTargetId }),
+  ).state;
+  const repeat = bonusSpellAct({
+    session: battleRuntimeSessionForTest({
+      state: casterTurn,
+      context: session.context,
+    }),
+    spellId: heatMetalUnitId,
+  });
+  const contactFill = spellObjectContactTargetsFill({
+    hole: requireHole(repeat.initialHoles, "objectContactTargets"),
+    targetIds: [spellTargetId],
+  });
+  const resolveRepeat = (fills: readonly BattleFill[]) =>
+    resolveBattleSubject({
+      state: casterTurn,
+      subject: repeat.subject,
+      fills: [contactFill, ...fills],
+    });
+  return {
+    castOption: option,
+    hpBeforeRepeat: Number(requireCombatant(casterTurn, spellTargetId).hp),
+    repeatHole: requireResultHole(resolveRepeat([]), "rolledDice"),
+    resolveRepeat,
+  };
+}
+
+describe("battle runtime: the modifier on Heat Metal's later turns", () => {
+  test("offers it on a later turn's roll when the casting's roll didn't take it", () => {
+    const { hpBeforeRepeat, repeatHole, resolveRepeat } =
+      heatMetalRepeatDamageRoll(false);
+    const [option, ...others] = offeredModifiers(repeatHole) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    expect(others).toEqual([]);
+    // 2d8 rolled as 3 + 4, plus Charisma +3.
+    expect(
+      hpAfter(
+        resolveRepeat([
+          withChosenModifier(
+            damageRollFillWithGroups(repeatHole, [[3, 4]]),
+            option,
+          ),
+        ]),
+        spellTargetId,
+      ),
+    ).toBe(hpBeforeRepeat - 10);
+  });
+
+  test("records a later turn's use against the casting", () => {
+    const { repeatHole, resolveRepeat } = heatMetalRepeatDamageRoll(false);
+    const [option] = offeredModifiers(repeatHole) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    const repeated = requireResolved(
+      resolveRepeat([
+        withChosenModifier(
+          damageRollFillWithGroups(repeatHole, [[3, 4]]),
+          option,
+        ),
+      ]),
+    ).state;
+    const targetTurn = requireResolved(
+      endTurn({ state: repeated, actorId: spellCasterId }),
+    ).state;
+    const casterTurn = requireResolved(
+      endTurn({ state: targetTurn, actorId: spellTargetId }),
+    ).state;
+    const caster = requireCombatant(casterTurn, spellCasterId);
+    if (caster.origin.kind !== "character") {
+      throw new Error("Expected a character caster.");
+    }
+    expect(caster.origin.spellDamageRollAbilityModifierUses).toEqual([
+      {
+        featureProcedureRef: option.procedureRef,
+        casting: expect.objectContaining({
+          castOn: { actorId: spellCasterId, round: 1 },
+        }),
+      },
+    ]);
+  });
+
+  test("offers nothing on a later turn's roll once the casting's roll took it", () => {
+    const { castOption, repeatHole, resolveRepeat } =
+      heatMetalRepeatDamageRoll(true);
+    expect(offeredModifiers(repeatHole)).toBeUndefined();
+    expect(
+      resolveRepeat([
+        withChosenModifier(
+          damageRollFillWithGroups(repeatHole, [[3, 4]]),
+          castOption,
+        ),
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      message: "The spell damage roll doesn't offer that ability modifier.",
+    });
+  });
+});
+
+/**
+ * The target's start-of-turn spell damage from the caster's Acid Arrow
+ * procedure cast this turn (a Searing Smite-style effect), up to its roll.
+ */
+function turnStartSpellDamageRoll(
+  recordedUses: (
+    castOn: BattleTurnAnchor,
+    spellProcedureRef: BattleProcedureExecutionRef,
+  ) => readonly BattleSpellDamageRollAbilityModifierUse[],
+) {
+  const { session } = affinityCaster("acid");
+  const spellProcedureRef = spellAct({
+    session,
+    spellId: acidArrowUnitId,
+    slotLevel: 2,
+  }).subject.procedureRef;
+  const castOn = { actorId: spellCasterId, round: Round(1) };
+  const withEffect = battleStateWithAllocatedEffectForTest({
+    state: session.state,
+    ownerId: spellTargetId,
+    effect: {
+      kind: "spellTurnStartDamageAndSave",
+      source: "afterHitTimedDamageAndSave",
+      sourceProcedureRef: spellProcedureRef,
+      sourceCombatantId: spellCasterId,
+      damage: { expr: { dice: 1, dieSize: 6 }, damageType: "acid" },
+      save: {
+        ability: "con",
+        dc: { kind: "caster_spell_save_dc" },
+        successEnds: "spell",
+      },
+      castOn,
+      expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(10) },
+    },
+  });
+  const caster = requireCombatant(withEffect, spellCasterId);
+  if (caster.origin.kind !== "character") {
+    throw new Error("Expected a character caster.");
+  }
+  const state: BattleState = {
+    ...withEffect,
+    combatants: new Map(withEffect.combatants).set(spellCasterId, {
+      ...caster,
+      origin: {
+        ...caster.origin,
+        spellDamageRollAbilityModifierUses: recordedUses(
+          castOn,
+          spellProcedureRef,
+        ),
+      },
+    }),
+  };
+  return requireResultHole(
+    endTurn({ state, actorId: spellCasterId }),
+    "rolledDice",
+  );
+}
+
+/**
+ * Two end-of-turn damage rolls of one Acid Arrow casting on the target, up to
+ * the end of the target's turn that rolls both.
+ */
+function twoEndOfTurnRollsOfOneCasting() {
+  const { session } = affinityCaster("acid");
+  const sourceProcedureRef = spellAct({
+    session,
+    spellId: acidArrowUnitId,
+    slotLevel: 2,
+  }).subject.procedureRef;
+  const effect = {
+    kind: "spellTurnEndDamage" as const,
+    sourceProcedureRef,
+    sourceCombatantId: spellCasterId,
+    damage: { expr: { dice: 2, dieSize: 4 }, damageType: "acid" as const },
+    castOn: { actorId: spellCasterId, round: Round(1) },
+    expiresAt: {
+      kind: "endOfTurn" as const,
+      combatantId: spellTargetId,
+      round: Round(1),
+    },
+  };
+  const withEffects = battleStateWithAllocatedEffectForTest({
+    state: battleStateWithAllocatedEffectForTest({
+      state: session.state,
+      ownerId: spellTargetId,
+      effect,
+    }),
+    ownerId: spellTargetId,
+    effect,
+  });
+  const targetTurn = requireResolved(
+    endTurn({ state: withEffects, actorId: spellCasterId }),
+  ).state;
+  const endTargetTurn = (fills: readonly BattleFill[]) =>
+    endTurn({ state: targetTurn, actorId: spellTargetId, fills });
+  const result = endTargetTurn([]);
+  if (result.tag !== "needsHoles") throw new Error("Expected damage rolls.");
+  const rolls = battleResolutionHolesForTest(result).filter(
+    (hole): hole is Extract<BattleHole, { kind: "rolledDice" }> =>
+      hole.kind === "rolledDice",
+  );
+  return { rolls, endTargetTurn };
+}
+
+describe("battle runtime: the modifier on one turn's several later rolls", () => {
+  test("offers it on each roll of the casting but takes it on one only", () => {
+    const { rolls, endTargetTurn } = twoEndOfTurnRollsOfOneCasting();
+    const [first, second] = rolls;
+    if (first === undefined || second === undefined) {
+      throw new Error("Expected two end-of-turn damage rolls.");
+    }
+    const [option] = offeredModifiers(first) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    expect(offeredModifiers(second)).toHaveLength(1);
+    const firstRoll = damageRollFillWithGroups(first, [[2, 2]]);
+    const secondRoll = damageRollFillWithGroups(second, [[2, 2]]);
+    expect(
+      endTargetTurn([
+        withChosenModifier(firstRoll, option),
+        withChosenModifier(secondRoll, option),
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      message: "The spell damage roll doesn't offer that ability modifier.",
+    });
+    expect(
+      targetHp(
+        endTargetTurn([withChosenModifier(firstRoll, option), secondRoll]),
+      ),
+    ).toBe(TARGET_HP - 11);
+  });
+});
+
+describe("battle runtime: the modifier on a spell's start-of-turn damage", () => {
+  test("offers it when the casting hasn't used it", () => {
+    const [option, ...others] =
+      offeredModifiers(turnStartSpellDamageRoll(() => [])) ?? [];
+    expect(others).toEqual([]);
+    expect(option).toMatchObject({ groupIndex: 0, abilityModifier: 3 });
+  });
+
+  test("offers nothing once the casting used it", () => {
+    const [option] = offeredModifiers(turnStartSpellDamageRoll(() => [])) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    expect(
+      offeredModifiers(
+        turnStartSpellDamageRoll((castOn, spellProcedureRef) => [
+          {
+            featureProcedureRef: option.procedureRef,
+            casting: { spellProcedureRef, castOn },
+          },
+        ]),
+      ),
+    ).toBeUndefined();
+  });
+
+  test("offers it again for another casting of the same spell", () => {
+    const [option] = offeredModifiers(turnStartSpellDamageRoll(() => [])) ?? [];
+    if (option === undefined) throw new Error("Expected an offered modifier.");
+    expect(
+      offeredModifiers(
+        turnStartSpellDamageRoll((castOn, spellProcedureRef) => [
+          {
+            featureProcedureRef: option.procedureRef,
+            casting: {
+              spellProcedureRef,
+              // Cast on the target's turn: a readied release, say.
+              castOn: { ...castOn, actorId: spellTargetId },
+            },
+          },
+        ]),
+      ),
+    ).toHaveLength(1);
+  });
+});

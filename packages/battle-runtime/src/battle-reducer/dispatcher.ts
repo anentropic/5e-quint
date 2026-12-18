@@ -2,6 +2,7 @@ import {
   continueWithObjectOutcomes,
   stateWithCurrentInterruptFrame,
 } from "./retained-object-outcomes.ts";
+import { castResultWithSpellDamageRollAbilityModifierUses } from "./spell-damage-roll-ability-modifier-uses.ts";
 import { resolveHeldHealingPotion } from "./held-healing-potion.ts";
 import { resolveHeldItemChargeActivation } from "./held-item-charge-activation.ts";
 import type { BattleBlindsight } from "../battle-state-execution.ts";
@@ -37,6 +38,7 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-MULTIATTACK-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.multiattack
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 
 import { Match } from "effect";
@@ -1279,23 +1281,29 @@ function resolveBattleSubjectAfterD20TestRerolls(
       );
     }
     if (subject.tag === "actionSpell") {
-      return resolveSpellAct(
-        {
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        },
-        options.executionRegistry,
+      return castResultWithSpellDamageRollAbilityModifierUses(
+        resolveSpellAct(
+          {
+            ...input,
+            subject,
+            ...interruptConsumerOptions,
+          },
+          options.executionRegistry,
+        ),
+        { subject, fills: input.fills },
       );
     }
     if (subject.tag === "bonusActionSpell") {
-      return resolveBonusActionSpellAct(
-        {
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        },
-        options.executionRegistry,
+      return castResultWithSpellDamageRollAbilityModifierUses(
+        resolveBonusActionSpellAct(
+          {
+            ...input,
+            subject,
+            ...interruptConsumerOptions,
+          },
+          options.executionRegistry,
+        ),
+        { subject, fills: input.fills },
       );
     }
     if (subject.tag === "bonusActionDashSpell") {
@@ -1402,10 +1410,19 @@ function resolveBattleSubjectAfterD20TestRerolls(
         });
       }
       if (subject.command === "releaseReadiedSpell") {
-        return resolveReleaseReadiedSpellCommand(
-          { ...input, subject },
+        return castResultWithSpellDamageRollAbilityModifierUses(
+          resolveReleaseReadiedSpellCommand(
+            { ...input, subject },
+            {
+              ...handledInterruptRouteOption,
+            },
+          ),
           {
-            ...handledInterruptRouteOption,
+            subject: {
+              actorId: subject.readiedSpellCasterId,
+              procedureRef: subject.procedureRef,
+            },
+            fills: input.fills,
           },
         );
       }

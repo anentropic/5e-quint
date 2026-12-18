@@ -6,6 +6,7 @@
 // execution half of their profiles, kept apart from the profiles' admission
 // of authored Surface mechanics so the attack that casts them reaches only
 // execution code.
+import { currentTurnAnchor } from "../spell-casting-turn.ts";
 import { spendActivationResource } from "@dnd/shared-algebras/action-economy-algebra";
 import { Match, Result } from "effect";
 import type {
@@ -178,6 +179,7 @@ function applyAfterHitTimedDamageAndSaveSpellEffect(
     {
       ...invocation.activeEffect,
       sourceProcedureRef: invocation.sourceProcedureRef,
+      castOn: currentTurnAnchor(state),
     },
   );
 }
