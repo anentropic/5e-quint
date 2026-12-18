@@ -2307,6 +2307,7 @@ export function applyRamMovablePersistentAreaCastEffect(input: {
       ),
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
+      castOn: currentTurnAnchor(input.state),
       areaId: input.areaId,
       expiresAt: {
         kind: "concentration" as const,
@@ -2441,6 +2442,7 @@ export function applyAreaMovementDistanceDamageCastEffect(input: {
       kind: "areaMovementDistanceDamage" as const,
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
+      castOn: currentTurnAnchor(input.state),
       areaId: input.areaId,
       expiresAt: {
         kind: "concentration" as const,
@@ -2476,6 +2478,7 @@ export function applyMovablePersistentAreaCastEffect(input: {
       ),
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
+      castOn: currentTurnAnchor(input.state),
       areaId: input.areaId,
       savedThisTurn: [],
       shapeShiftSuppressed: [],
@@ -2628,6 +2631,7 @@ export function applyOriginAttachedPersistentAreaAreaHazardCastEffect(input: {
       lifecycle: input.invocation.lifecycle.kind,
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
+      castOn: currentTurnAnchor(input.state),
       areaId: input.area.areaId,
       savedThisTurn: [],
       unaffectedCreatureIds: input.area.unaffectedCreatureIds,
