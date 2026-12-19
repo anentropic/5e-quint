@@ -39,6 +39,7 @@ import {
 } from "@dnd/surface/surface/schema";
 import { SKILLS as SURFACE_SKILLS } from "@dnd/surface/surface/types";
 import { Schema } from "effect";
+import { HIT_POINT_MAXIMUM_DECREASE_FLOORS } from "../procedure-execution/spell-execution-vocabulary.ts";
 import {
   BattleAttackProcedureExecutionRef,
   BattleObjectId,
@@ -196,6 +197,11 @@ export const SpellSavingThrowRollModeRuleSchema = Schema.Union([
 ]);
 
 export const SpellFailedSavePostDamageRiderSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("hitPointMaximumDecrease"),
+    amount: Schema.Literal("damageTaken"),
+    floor: Schema.Literals(HIT_POINT_MAXIMUM_DECREASE_FLOORS),
+  }),
   Schema.Struct({
     kind: Schema.Literal("nextAttackRollByTarget"),
     mode: Schema.Literal("disadvantage"),
