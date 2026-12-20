@@ -358,7 +358,11 @@ import type {
   BattleUnitFeatureDecisionHole,
   TriggeredUseFills,
 } from "../battle-state-execution.ts";
-import { sameBattleSubject } from "../battle-subjects.ts";
+import {
+  isCharacterExtraAttackSubject,
+  isOffHandExtraAttackSubject,
+  sameBattleSubject,
+} from "../battle-subjects.ts";
 import type {
   AttackFillSet,
   OrdinaryObjectAttackFillSet,
@@ -1290,17 +1294,15 @@ function ordinaryObjectAttackDamage<
 }
 /**
  * The attacks whose damage can carry marked secondary damage: an Attack
- * action attack and the Bonus Action attacks (the Light property attack and
- * the Martial Arts Bonus Unarmed Strike).
+ * action attack and a character's extra attacks (the Light property's extra
+ * attack and the Martial Arts Bonus Unarmed Strike).
  */
 function attackSubjectSupportsMarkedDamage(
   subject: BattleAttackHostSubject,
 ): boolean {
   return (
     (subject.tag === "action" && subject.action === "attack") ||
-    (subject.tag === "bonusAction" &&
-      (subject.action === "offHandAttack" ||
-        subject.action === "martialArtsUnarmedStrike"))
+    isCharacterExtraAttackSubject(subject)
   );
 }
 
@@ -5752,7 +5754,7 @@ function additionalAttackWithSameWeapon(
 ):
   | Extract<BoundSupportedAttackActionOption, { readonly kind: "weapon" }>
   | undefined {
-  return subject.tag === "bonusAction" && subject.action === "offHandAttack"
+  return isOffHandExtraAttackSubject(subject)
     ? offHandWeaponOrdinaryAttackOption(state, subject.actorId, attack)
     : attack;
 }
