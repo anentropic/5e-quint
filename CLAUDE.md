@@ -33,10 +33,10 @@ push the branch and read the results.
   (battle-runtime about 5 min). Two at once at most: more gets OOM killed (exit 137).
   `pnpm typecheck:affected --base <rev>` also checks every dependent, so it is broad.
   The mcp package's `check:operation-accounting` needs `GOMEMLIMIT=9GiB`.
-- Quint and filtered MBT runs take the MBT lock ([verification](docs/agents/verification.md)):
-  run `. scripts/resource-lock-owner.sh`, then prefix the command with
-  `with_resource_lock_owner scripts/with-mbt-lock.sh`. Quint tests need the TypeScript
-  backend (the Rust evaluator can't download here):
+- Quint and filtered MBT runs take the MBT lock ([verification](docs/agents/verification.md)),
+  sourced in the same shell command:
+  `. scripts/resource-lock-owner.sh && with_resource_lock_owner scripts/with-mbt-lock.sh <cmd>`.
+  Quint tests need the TypeScript backend (the Rust evaluator can't download here):
   `pnpm exec quint test --backend=typescript --main <module> --match ".*" <file>`.
   MBT runs 1 trace; to prove a new branch is reached, break it once and run with
   `MBT_TRACES=40`.
@@ -47,7 +47,8 @@ push the branch and read the results.
   `pnpm --filter @dnd/opaque-oracle check:corpus`. Commit, then
   `pnpm spell-lifecycle-owner-manifest:write` in its own commit (it records the last
   registry commit, so amending leaves it stale). Run its `:check` on the `fix/` branch
-  itself: fork CI runs on the `review/` branch, which also holds `main`.
+  itself: fork CI checks another commit (the `review/` branch or a merge commit), whose last
+  registry commit can differ.
 - A public signature change anywhere changes the declaration bundle: update
   `scripts/raw-swarm/sdk-player/public-declaration-manifest.json` from
   `declarations:diagnose`. After the last edit, run
@@ -79,6 +80,11 @@ Most review findings repeat. Check the diff for each before requesting a review:
   with the code.
 
 For a `stack/` review PR (see [FORK.md](FORK.md)), cherry-pick the review workflow onto the
-`review/` branch: `git cherry-pick $(git log -1 --format=%H origin/main --
-.github/workflows/fork-claude-review.yml)`. Findings on that file are about fork
-infrastructure, not the fix: answer them once and leave the file as it is on `main`.
+`review/` branch:
+
+```sh
+git cherry-pick $(git log -1 --format=%H origin/main -- .github/workflows/fork-claude-review.yml)
+```
+
+Findings on that file are about fork infrastructure, not the fix: answer them once and leave
+the file as it is on `main`.
