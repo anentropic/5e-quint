@@ -11,11 +11,21 @@ fork are listed by `git diff master...main`.
 - **`master`**: an exact mirror of upstream `master`. Never commit to it. The sync only
   fast-forwards it.
 - **`main`**: the default branch. Upstream `master`, plus the fork's own files (this one,
-  `.github/fork/` and the `.github/workflows/fork-*.yml` workflows), plus merged fix branches.
+  `.github/fork/`, the `.github/workflows/fork-*.yml` workflows and the agent guide in
+  `CLAUDE.md`), plus merged fix branches.
 - **`fix/<name>`**: one fix each, branched from `master`, never from `main`, so each can be
   opened upstream as a pull request unchanged. Merge it into `main` with a pull request.
   Once upstream merges it, the next sync brings it back through `master`, and the branch
   can be deleted.
+- **Agent guide**: `CLAUDE.md` (and `AGENTS.md`, which links to it) is upstream's one line
+  plus a fork section. `fix/` branches carry only upstream's line; sessions started from
+  `main` have already read the guide. If a sync conflicts there, keep upstream's line and
+  the fork section below it.
+- **`review/<name>`** and **`stack/<name>-base`**: when a fix is based on an upstream
+  commit that `main` doesn't have yet, its fork review pull request goes from
+  `review/<name>` (the fix plus a cherry-pick of the review workflow from `main`) into
+  `stack/<name>-base` (that upstream commit), so the diff holds only the fix. Fix findings
+  on `fix/<name>` and merge them forward. Never target `master`.
 - **`upstream-sync`**: made by the sync; don't commit to it by hand except to resolve a
   conflict.
 
