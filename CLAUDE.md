@@ -7,8 +7,9 @@ This section is fork only (`AGENTS.md` links here). Branches, sync and releases:
 
 ### Reading and searching
 
-- Search with `rg` or `git grep`, never `grep -r` or `find -exec grep`: `.rgignore` and
-  `.gitignore` keep the generated files below out of results.
+- Search with `rg`, scoped to the directory you work in (`rg -n foo packages/<pkg>/src`). A
+  repo-wide search hits the generated files below: upstream's `.rgignore` (in `main` from
+  the next sync) drops most of them from `rg`, and `git grep` or `grep -r` drop none.
 - Never read these whole; `rg -n` for the line, or `jq` a field:
   `plans/**/*.json`, `plans/**/*.jsonl`, `packages/surface/publication/`,
   `packages/surface/portable-cases/`, `packages/opaque-oracle/{corpus,publication}/`,
@@ -17,8 +18,8 @@ This section is fork only (`AGENTS.md` links here). Branches, sync and releases:
 - About 40 source files are over 4,000 lines (the biggest: the battle-runtime MBT driver kit,
   19,500). Check `wc -l` first, then read a range around an `rg -n` hit.
 - `pnpm declarations:diagnose` must write under `.audit/`, which git doesn't ignore. Run
-  `echo .audit/ >> .git/info/exclude` once per clone, and take only the "actual" block's
-  bytes and `contentLedgerSha256` from its output.
+  `echo .audit/ >> "$(git rev-parse --git-common-dir)/info/exclude"` once per clone, and
+  take only the "actual" block's bytes and `contentLedgerSha256` from its output.
 
 ### Checks while working
 
@@ -32,10 +33,13 @@ push the branch and read the results.
   (battle-runtime about 5 min). Two at once at most: more gets OOM killed (exit 137).
   `pnpm typecheck:affected --base <rev>` also checks every dependent, so it is broad.
   The mcp package's `check:operation-accounting` needs `GOMEMLIMIT=9GiB`.
-- Quint: `node_modules/.bin/quint typecheck <file>`;
-  `quint test --backend=typescript --main <module> --match ".*" <file>` (the Rust
-  evaluator can't download here). MBT runs 1 trace; to prove a new branch is reached,
-  break it once and run with `MBT_TRACES=40`.
+- Quint and filtered MBT runs take the MBT lock ([verification](docs/agents/verification.md)):
+  run `. scripts/resource-lock-owner.sh`, then prefix the command with
+  `with_resource_lock_owner scripts/with-mbt-lock.sh`. Quint tests need the TypeScript
+  backend (the Rust evaluator can't download here):
+  `pnpm exec quint test --backend=typescript --main <module> --match ".*" <file>`.
+  MBT runs 1 trace; to prove a new branch is reached, break it once and run with
+  `MBT_TRACES=40`.
 - Before pushing: `pnpm rules-kernel-coverage:check -- --write`;
   `pnpm check:complexity` (prune the baseline when a function gets simpler);
   `pnpm check:authored-id-dispatch`, `check:markdown-links`, `check:qnt-inventory`,
@@ -43,7 +47,7 @@ push the branch and read the results.
   `pnpm --filter @dnd/opaque-oracle check:corpus`. Commit, then
   `pnpm spell-lifecycle-owner-manifest:write` in its own commit (it records the last
   registry commit, so amending leaves it stale). Run its `:check` on the `fix/` branch
-  itself: fork CI only sees the `review/` branch.
+  itself: fork CI runs on the `review/` branch, which also holds `main`.
 - A public signature change anywhere changes the declaration bundle: update
   `scripts/raw-swarm/sdk-player/public-declaration-manifest.json` from
   `declarations:diagnose`. After the last edit, run
@@ -71,7 +75,10 @@ Most review findings repeat. Check the diff for each before requesting a review:
 - One-caller aliases, wrappers and types; parsing what a codec already guarantees;
   `toBeDefined` or `arrayContaining` where an exact value is known.
 - A PR description that claims coverage the tests don't have.
-- Registries and reports (`plans/**/*.jsonl`, `CHANGELOG.md`) still agreeing with the code.
+- Registries and reports (`plans/**/*.jsonl`, `distribution/CHANGELOG.md`) still agreeing
+  with the code.
 
-A fork review PR based on an upstream commit carries a cherry-pick of the review
-workflow: `git log -1 --format=%H origin/main -- .github/workflows/fork-claude-review.yml`.
+For a `stack/` review PR (see [FORK.md](FORK.md)), cherry-pick the review workflow onto the
+`review/` branch: `git cherry-pick $(git log -1 --format=%H origin/main --
+.github/workflows/fork-claude-review.yml)`. Findings on that file are about fork
+infrastructure, not the fix: answer them once and leave the file as it is on `main`.
