@@ -2,6 +2,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE
 // KERNEL-COVERAGE: runtime-owner BATTLE.PERCEPTION.OBSERVER_SIGHT
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP
 import { optionalProperty } from "../optional-property.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
@@ -110,6 +111,7 @@ import {
   applySaveDamageResult,
 } from "./spells-damage-fills.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
+import { sameSpellAreaOverlap } from "./same-spell-area-overlap.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHoleTarget } from "./staged-condition-repeat-save.ts";
 
 type PersistentAreaSaveDamageOccurrence = Extract<
@@ -285,6 +287,7 @@ const byTranslatingPersistentAreaMovementReplayPlanKind =
 
 type TranslatingPersistentAreaMovementRequestStep =
   | { readonly tag: "stopped" }
+  | { readonly tag: "skipped" }
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
   | Extract<PersistentAreaSaveDamageStep, { readonly tag: "resolved" }>;
 
@@ -575,6 +578,7 @@ export function resolveTranslatingPersistentAreaMovementSaveDamageSequence(input
       isFirstRequest: requestIndex === 0,
     });
     if (step.tag === "stopped") break;
+    if (step.tag === "skipped") continue;
     if (step.tag === "result") return step;
     state = step.state;
     addPersistentAreaResolvedHoleIds(
@@ -604,6 +608,25 @@ export function resolveTranslatingPersistentAreaMovementSaveDamageSequence(input
     dispositionHoleIds,
     damageRepeatSaveHoleIds,
   };
+}
+
+// A creature that another casting of the spell outranks the moving one for,
+// or that already saved this turn against such a casting holding it, makes no
+// save against the moving area ("Combining Spell Effects", ASSUMPTIONS.md
+// A107). Asked when its turn in the sequence comes, so a casting that ended
+// earlier in the sequence no longer counts.
+function translatingPersistentAreaRequestSetAside(
+  state: BattleState,
+  request: TranslatingPersistentAreaMovementSaveDamageRequest,
+): boolean {
+  return (
+    sameSpellAreaOverlap({
+      state,
+      effectRef: request.effect.effectRef,
+      saverId: request.subject.actorId,
+      membership: request.subject.sameSpellAreaMembership,
+    }).tag === "setAside"
+  );
 }
 
 function resolveTranslatingPersistentAreaMovementSaveDamageRequest(input: {
@@ -644,6 +667,9 @@ function resolveTranslatingPersistentAreaMovementSaveDamageRequest(input: {
   );
   if (!input.isFirstRequest && locatedActiveEffect === undefined) {
     return { tag: "stopped" };
+  }
+  if (translatingPersistentAreaRequestSetAside(input.state, input.request)) {
+    return { tag: "skipped" };
   }
   const parsed = parsePersistentAreaSaveDamageProcedure({
     kind: "translatingPersistentArea",
@@ -966,6 +992,22 @@ function parsePersistentAreaSaveDamageProcedure(
         candidate.resolution.state,
         "staleSubject",
         `${persistentAreaProcedureName(candidate.kind)} save was already resolved for this target this turn.`,
+      ),
+    };
+  }
+  const overlap = sameSpellAreaOverlap({
+    state: candidate.resolution.state,
+    effectRef: candidate.locatedEffect.effect.effectRef,
+    saverId: candidate.resolution.subject.actorId,
+    membership: candidate.resolution.subject.sameSpellAreaMembership,
+  });
+  if (overlap.tag !== "applies") {
+    return {
+      tag: "invalid",
+      result: invalidResult(
+        candidate.resolution.state,
+        "staleSubject",
+        overlap.message,
       ),
     };
   }
