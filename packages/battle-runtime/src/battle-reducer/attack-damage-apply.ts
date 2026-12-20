@@ -14,6 +14,7 @@ import {
   nonEmptyArrayProperty,
   optionalProperty,
 } from "../optional-property.ts";
+import { mapReadonlyNonEmptyArray } from "../readonly-non-empty-array.ts";
 import {
   abilityModifier,
   attackBonus,
@@ -1009,6 +1010,12 @@ function lightExtraAttackWithAbilityChoices(
 ): BoundCharacterWeaponAttackActionOption {
   const { attackDamageAbilityModifierChoice: _choice, ...withoutChoice } =
     attack;
+  if (attack.weapon.damage.kind === "flat") {
+    return offHandFlatDamageExtraAttack(
+      withoutChoice,
+      procedureRefs.length > 0,
+    );
+  }
   return {
     ...withoutChoice,
     damageAbilityModifier: lightPropertyDamageAbilityModifierForAttack(
@@ -1022,6 +1029,47 @@ function lightExtraAttackWithAbilityChoices(
           alternateAbilityChoices: lightPropertyAlternateAbilityChoices(
             attack.alternateAbilityChoices,
             procedureRefs,
+          ),
+        }),
+  };
+}
+
+/**
+ * The Light property's extra attack with a flat-damage weapon. Its damage is
+ * fixed, so no damage roll carries the Two-Weapon Fighting choice to add the
+ * ability modifier: with that style the modifier is added, since declining it
+ * would only deal less damage. Without the style, only a negative modifier is.
+ */
+function offHandFlatDamageExtraAttack(
+  attack: Omit<
+    BoundCharacterWeaponAttackActionOption,
+    "attackDamageAbilityModifierChoice"
+  >,
+  hasTwoWeaponFightingSupport: boolean,
+): BoundCharacterWeaponAttackActionOption {
+  const damageAbilityModifier = (modifier: AbilityModifier): AbilityModifier =>
+    hasTwoWeaponFightingSupport
+      ? modifier
+      : extraAttackNegativeOnlyDamageAbilityModifier(modifier);
+  return {
+    ...attack,
+    damageAbilityModifier: damageAbilityModifier(
+      attack.damageAbilityModifier ?? attack.abilityModifier,
+    ),
+    ...(attack.alternateAbilityChoices === undefined
+      ? {}
+      : {
+          alternateAbilityChoices: mapReadonlyNonEmptyArray(
+            attack.alternateAbilityChoices,
+            ({
+              attackDamageAbilityModifierChoice: _choiceDamageChoice,
+              ...choice
+            }) => ({
+              ...choice,
+              damageAbilityModifier: damageAbilityModifier(
+                choice.damageAbilityModifier,
+              ),
+            }),
           ),
         }),
   };
@@ -1593,9 +1641,19 @@ function lightPropertyAbilityChoice(
 function lightPropertyDamageAbilityModifierForAbilityChoice(
   choice: CharacterWeaponAttackAbilityChoice,
 ): AbilityModifier {
-  return choice.damageAbilityModifier < 0
-    ? choice.damageAbilityModifier
-    : abilityModifier(0);
+  return extraAttackNegativeOnlyDamageAbilityModifier(
+    choice.damageAbilityModifier,
+  );
+}
+
+/**
+ * The Light property's extra attack doesn't add the ability modifier to its
+ * damage "unless that modifier is negative" (SRD 5.2.1 equipment.md, Light).
+ */
+function extraAttackNegativeOnlyDamageAbilityModifier(
+  modifier: AbilityModifier,
+): AbilityModifier {
+  return modifier < 0 ? modifier : abilityModifier(0);
 }
 
 function lightPropertyDamageAbilityModifierForAttack(
@@ -1620,9 +1678,9 @@ function lightPropertyDamageAbilityModifier(input: {
   ) {
     return input.damageAbilityModifier;
   }
-  const damageAbilityModifier =
-    input.damageAbilityModifier ?? input.abilityModifier;
-  return damageAbilityModifier < 0 ? damageAbilityModifier : abilityModifier(0);
+  return extraAttackNegativeOnlyDamageAbilityModifier(
+    input.damageAbilityModifier ?? input.abilityModifier,
+  );
 }
 
 function lightPropertyAttackDamageAbilityModifierChoice(
