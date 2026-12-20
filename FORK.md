@@ -11,7 +11,8 @@ fork are listed by `git diff master...main`.
 - **`master`**: an exact mirror of upstream `master`. Never commit to it. The sync only
   fast-forwards it.
 - **`main`**: the default branch. Upstream `master`, plus the fork's own files (this one,
-  `.github/fork/` and the `.github/workflows/fork-*.yml` workflows), plus merged fix branches.
+  `.github/fork/`, the `.github/workflows/fork-*.yml` workflows and the agent guide in
+  `CLAUDE.md`), plus merged fix branches.
 - **`fix/<name>`**: one fix each, branched from `master`, never from `main`, so each can be
   opened upstream as a pull request unchanged. Merge it into `main` with a pull request.
   Once upstream merges it, the next sync brings it back through `master`, and the branch
