@@ -59,6 +59,21 @@ push the branch and read the results.
 - The commit hook needs gitleaks: `go install github.com/zricethezav/gitleaks/v8@v8.21.2`
   and `PATH=$HOME/go/bin:$PATH`.
 
+### Waiting
+
+The prompt cache lasts about 5 minutes. After a longer gap, the next step re-reads the whole
+context at full price, so each wait costs about the context's size.
+
+- A check over about 5 minutes costs a cache miss however it runs, so group them. Push what
+  CI runs. Run the local-only ones together (battle-runtime's typecheck, `MBT_TRACES=40`
+  runs, baseline worktree comparisons, the manifest check on `fix/`) in the background with
+  output to a file, and end the turn instead of polling or sleeping. Start them in one turn,
+  but within the limits above: two typechecks at most, and locked runs queue on their lock.
+- Push all of a review round's fixes at once. Each push cancels the running CI, and every
+  cancelled run wakes the thread again.
+- Answer a review in one PR comment and resolve its threads, rather than replying on each
+  thread: GitHub sends every reply back to the thread as another wake.
+
 ### Reading CI
 
 A job log is about 300 KB. Read the check run's annotations first
@@ -86,5 +101,5 @@ For a `stack/` review PR (see [FORK.md](FORK.md)), cherry-pick the review workfl
 git cherry-pick $(git log -1 --format=%H origin/main -- .github/workflows/fork-claude-review.yml)
 ```
 
-Findings on that file are about fork infrastructure, not the fix: answer them once and leave
-the file as it is on `main`.
+Findings on that file are about fork infrastructure, not the fix: say so in the review
+answer and leave the file as it is on `main`.
