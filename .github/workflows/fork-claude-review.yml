@@ -1,5 +1,10 @@
 # Fork only (anentropic/5e-quint): review a pull request when anentropic-reviewbot is asked
 # to review it, or when it gets the claude-review label. Same setup as dnd-battle-map.
+#
+# Reviewers: this file is cherry-picked into every fork review pull request whose base is
+# an upstream commit, so it is not part of the change under review; leave it alone. The
+# reusable workflow stays on `@main` on purpose: the repository owner also owns
+# anentropic/github-reviewbot, and both repositories follow its main branch.
 name: Claude Review
 
 on:
