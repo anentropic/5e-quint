@@ -428,6 +428,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    attackActionOffHandAttack: account(
+      "operation",
+      "attackActionOffHandAttack",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
+        "resolveAttackActionOffHandAttack",
+      ),
+      REASONS.admittedSubject,
+    ),
     "bonusAction.martialArtsUnarmedStrike": account(
       "operation",
       "bonusAction.martialArtsUnarmedStrike",
@@ -1018,6 +1027,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.reportEmanationAuraMembers": account(
+      "operation",
+      "runtimeCommand.reportEmanationAuraMembers",
+      at(
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts",
+        "resolveEmanationAuraMembersReport",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.reportReadyTrigger": account(
       "operation",
       "runtimeCommand.reportReadyTrigger",
@@ -1123,6 +1141,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/weapon-grip.ts",
         "resolveWeaponGripChange",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.exchangeSpellSlotForFeatureUse": account(
+      "operation",
+      "runtimeCommand.exchangeSpellSlotForFeatureUse",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-slot-feature-use-exchange.ts",
+        "resolveSpellSlotFeatureUseExchange",
       ),
       REASONS.admittedSubject,
     ),
@@ -1962,6 +1989,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    cantripDamageTemporaryHitPointsRecipient: account(
+      "continuation",
+      "cantripDamageTemporaryHitPointsRecipient",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     temporaryHitPointChoice: account(
       "continuation",
       "temporaryHitPointChoice",
@@ -2137,12 +2173,39 @@ export const OPERATION_ACCOUNTING = {
     ),
   },
   triggeredUseDecisionChoices: {
+    acid: account(
+      "continuation",
+      "acid",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
     applyConditionOnFailedSave: account(
       "continuation",
       "applyConditionOnFailedSave",
       at(
         "packages/battle-runtime/src/battle-reducer/open-hand-technique.ts",
         "openHandTechniqueHitUseEntry",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    bludgeoning: account(
+      "continuation",
+      "bludgeoning",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    cold: account(
+      "continuation",
+      "cold",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
       ),
       REASONS.triggeredUseDecision,
     ),
@@ -2164,6 +2227,24 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.triggeredUseDecision,
     ),
+    fire: account(
+      "continuation",
+      "fire",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    force: account(
+      "continuation",
+      "force",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
     forceful_blow: account(
       "continuation",
       "forceful_blow",
@@ -2182,12 +2263,84 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.triggeredUseDecision,
     ),
+    lightning: account(
+      "continuation",
+      "lightning",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    necrotic: account(
+      "continuation",
+      "necrotic",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    piercing: account(
+      "continuation",
+      "piercing",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    poison: account(
+      "continuation",
+      "poison",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    psychic: account(
+      "continuation",
+      "psychic",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
     pushAwayOnFailedSave: account(
       "continuation",
       "pushAwayOnFailedSave",
       at(
         "packages/battle-runtime/src/battle-reducer/open-hand-technique.ts",
         "openHandTechniqueHitUseEntry",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    radiant: account(
+      "continuation",
+      "radiant",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    slashing: account(
+      "continuation",
+      "slashing",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
+      ),
+      REASONS.triggeredUseDecision,
+    ),
+    thunder: account(
+      "continuation",
+      "thunder",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts",
+        "attackDamageRiderUseChoices",
       ),
       REASONS.triggeredUseDecision,
     ),
@@ -2454,6 +2607,15 @@ export const OPERATION_ACCOUNTING = {
     conditionRemovalProtection: account(
       "dispatch",
       "conditionRemovalProtection",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
+    spellDamageZeroHitPointProtection: account(
+      "dispatch",
+      "spellDamageZeroHitPointProtection",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",
@@ -2937,6 +3099,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    spellEmanationAura: account(
+      "dispatch",
+      "spellEmanationAura",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     spellHostedWeaponAttack: account(
       "dispatch",
       "spellHostedWeaponAttack",
@@ -3122,6 +3293,15 @@ export const OPERATION_ACCOUNTING = {
     conditionRemovalProtection: account(
       "operation",
       "cast:conditionRemovalProtection",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    spellDamageZeroHitPointProtection: account(
+      "operation",
+      "cast:spellDamageZeroHitPointProtection",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",
@@ -3641,6 +3821,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellExecution,
     ),
+    spellEmanationAura: account(
+      "operation",
+      "cast:spellEmanationAura",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
     spellHostedWeaponAttack: account(
       "operation",
       "cast:spellHostedWeaponAttack",
@@ -3862,6 +4051,15 @@ export const OPERATION_ACCOUNTING = {
         "resolveSupportedAlternateActionCost",
       ),
       REASONS.unitActivation,
+    ),
+    classCantripDamageModifier: account(
+      "internal",
+      "classCantripDamageModifier",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/profile.ts",
+        "classCantripDamageBonus",
+      ),
+      REASONS.unitFact,
     ),
     creatureSpaceMovementPermission: account(
       "internal",
@@ -4105,8 +4303,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "potentCantrip",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-resolve-save-gates.ts",
-        "potentCantripAppliesToSuccessfulSave",
+        "packages/battle-runtime/src/battle-reducer/spell-outcome-half-damage.ts",
+        "spellOutcomeHalfDamageApplies",
       ),
       REASONS.unitFact,
     ),
@@ -4319,12 +4517,57 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
-    ongoingFeatureConditionImmunity: account(
+    classCantripDamageModifier: account(
       "internal",
-      "ongoingFeatureConditionImmunity",
+      "classCantripDamageModifier",
       at(
-        "packages/battle-runtime/src/battle-reducer/ongoing-feature-condition-immunity.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/profile.ts",
+        "classCantripDamageBonus",
+      ),
+      REASONS.unitFact,
+    ),
+    emanationAura: account(
+      "operation",
+      "emanationAura",
+      at(
+        "packages/battle-runtime/src/battle-reducer/emanation-aura.ts",
+        "emanationAuraSavingThrowTerms",
+      ),
+      REASONS.unitFact,
+    ),
+    emanationAuraMemberGrant: account(
+      "internal",
+      "emanationAuraMemberGrant",
+      at(
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts",
+        "emanationAurasOf",
+      ),
+      REASONS.unitFact,
+    ),
+    emanationAuraRadius: account(
+      "internal",
+      "emanationAuraRadius",
+      at(
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts",
+        "emanationAurasOf",
+      ),
+      REASONS.unitFact,
+    ),
+    ongoingFeatureAugment: account(
+      "internal",
+      "ongoingFeatureAugment",
+      at(
+        "packages/battle-runtime/src/battle-reducer/ongoing-feature-augment.ts",
         "conditionApplicationPreventedByOngoingFeatureImmunity",
+      ),
+      REASONS.unitFact,
+    ),
+    featureFailedSaveDamageRoll: account(
+      "internal",
+      "featureFailedSaveDamageRoll",
+      at(
+        "packages/battle-runtime/src/battle-reducer/feature-failed-save-damage-roll.ts",
+        "featureFailedSaveDamageRollForFeature",
       ),
       REASONS.unitFact,
     ),
@@ -4637,6 +4880,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitFact,
     ),
+    spellDamageRollAbilityModifier: account(
+      "internal",
+      "spellDamageRollAbilityModifier",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-damage-roll-ability-modifier.ts",
+        "spellDamageRollAbilityModifierOptions",
+      ),
+      REASONS.unitFact,
+    ),
     passiveRangedAttackRollBonus: account(
       "internal",
       "passiveRangedAttackRollBonus",
@@ -4677,8 +4929,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "potentCantrip",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-resolve-save-gates.ts",
-        "potentCantripAppliesToSuccessfulSave",
+        "packages/battle-runtime/src/battle-reducer/spell-outcome-half-damage.ts",
+        "spellOutcomeHalfDamageApplies",
       ),
       REASONS.unitFact,
     ),
@@ -4798,6 +5050,15 @@ export const OPERATION_ACCOUNTING = {
         "resolveWeaponMasteryGraze",
       ),
       REASONS.unitContinuation,
+    ),
+    weaponMasteryNick: account(
+      "internal",
+      "weaponMasteryNick",
+      at(
+        "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts",
+        "offHandAttackNickProcedureRef",
+      ),
+      REASONS.unitFact,
     ),
     weaponMasteryPush: account(
       "continuation",

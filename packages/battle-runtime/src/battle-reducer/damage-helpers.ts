@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 import {
   attackOutcomeTriggerFires,
   type AttackGrant,
@@ -22,6 +24,7 @@ import {
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CREATURE_SIZE_CHANGE_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.HOLE_FRONTIER_ORDERING
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE
+import { emanationAuraResistsDamageType } from "./emanation-aura-membership.ts";
 import {
   DieRollResult,
   type DamageType,
@@ -53,6 +56,7 @@ import {
 } from "../unit-feature-execution-constants.ts";
 import {
   type AttackDamageRider,
+  type OfferedAttackDamageRider,
   type BattleCreatureState,
   type BattleState,
   type BattleFill,
@@ -62,6 +66,7 @@ import {
   type BattleSourceDamageRollPenaltyRollHole,
   type SpellDamageReductionRoll,
   type SpellMarkedDamageRider,
+  type SpellTargetDamageRider,
   type SpellAttackDamageComponent,
   type SpellWeaponDamageRider,
   type SourceDamageRollPenaltyRoll,
@@ -82,6 +87,8 @@ import {
   statBlockAttackDamage,
 } from "./statblock-attacks.ts";
 import type { ResolvedAttackDamageAbilityModifierChoice } from "./attack-damage-ability-modifier-choice.ts";
+import { attackSpellDamageRollAbilityModifierAdditions } from "./attack-spell-damage-roll-ability-modifier.ts";
+import { additionAmountForGroup } from "./spell-damage-roll-ability-modifier.ts";
 import {
   type AttackDamageDieFloorChoiceFill,
   attackDamageDieFloorApplied,
@@ -130,17 +137,26 @@ export function fixedAttackDamageByTypeEntries(
         return null;
       }
       return [
-        {
-          damageType: unarmedStrike.effect.damage.damageType,
-          amount: Math.max(
-            0,
-            attackDamageModifier(attack) +
-              ongoingFeatureDamageModifier(state, attacker, attack),
-          ),
-        },
+        fixedAttackDamageEntry(
+          state,
+          attacker,
+          attack,
+          unarmedStrike.effect.damage.damageType,
+        ),
       ];
     }),
-    Match.when({ kind: "weapon" }, () => null),
+    // SRD 5.2.1 equipment.md, Weapons table: the Blowgun deals "1 Piercing".
+    // A flat weapon rolls no damage dice of its own; its damage is that
+    // amount plus the attack's damage modifiers, like an Unarmed Strike's.
+    Match.when({ kind: "weapon" }, (weaponAttack) => {
+      const damage = weaponAttack.weapon.damage;
+      if (damage.kind !== "flat") {
+        return null;
+      }
+      return [
+        fixedAttackDamageEntry(state, attacker, attack, damage.damageType),
+      ];
+    }),
     Match.when({ kind: "statBlockAttack" }, (statBlockAttack) => {
       const damage = statBlockAttackDamage(statBlockAttack);
       if (
@@ -155,6 +171,27 @@ export function fixedAttackDamageByTypeEntries(
     }),
     Match.exhaustive,
   );
+}
+
+/**
+ * An attack's fixed damage of one type: its damage modifier (which carries an
+ * Unarmed Strike's base damage or a flat weapon's amount) plus the ongoing
+ * feature modifiers, never below 0.
+ */
+function fixedAttackDamageEntry(
+  state: BattleState,
+  attacker: BattleCreatureState | undefined,
+  attack: SupportedAttackActionOption,
+  damageType: DamageType,
+): DamageAmountByTypeEntry {
+  return {
+    damageType,
+    amount: Math.max(
+      0,
+      attackDamageModifier(attack) +
+        ongoingFeatureDamageModifier(state, attacker, attack),
+    ),
+  };
 }
 
 /**
@@ -201,9 +238,9 @@ export function prospectiveAttackDamageTypes(
   attack: SupportedAttackActionOption,
   critical: boolean,
   attackRoll: AttackRollResult,
-  eligibleAttackDamageRiders: readonly AttackDamageRider[],
+  eligibleAttackDamageRiders: readonly OfferedAttackDamageRider[],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): readonly DamageType[] {
   return [
     ...new Set([
@@ -217,7 +254,7 @@ export function prospectiveAttackDamageTypes(
         attackRoll,
         eligibleAttackDamageRiders,
         spellWeaponDamageRiders,
-        spellMarkedDamageRiders,
+        spellTargetDamageRiders,
       ),
     ]),
   ];
@@ -234,7 +271,7 @@ export function attackDamageByTypeEntries(
   attackRoll?: AttackRollResult,
   attackDamageRiders: readonly AttackDamageRider[] = [],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): readonly DamageAmountByTypeEntry[] {
   return [
     ...attackDamageByType(
@@ -248,7 +285,7 @@ export function attackDamageByTypeEntries(
       attackRoll,
       attackDamageRiders,
       spellWeaponDamageRiders,
-      spellMarkedDamageRiders,
+      spellTargetDamageRiders,
     ),
   ].map(([damageType, amount]) => ({ damageType, amount }));
 }
@@ -264,7 +301,7 @@ export function attackDamageByType(
   attackRoll?: AttackRollResult,
   attackDamageRiders: readonly AttackDamageRider[] = [],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): ReadonlyMap<DamageType, number> {
   const components = attackDamageComponents(
     attack,
@@ -272,7 +309,7 @@ export function attackDamageByType(
     attackRoll,
     attackDamageRiders,
     spellWeaponDamageRiders,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
   );
   const fixedBaseDamageEntries = fixedAttackDamageByTypeEntries(
     state,
@@ -293,6 +330,12 @@ export function attackDamageByType(
     attackProcedureRef,
     damageRoll.attackDamageDieFloorChoice,
   );
+  const spellDamageRollAdditions =
+    attackSpellDamageRollAbilityModifierAdditions(
+      state,
+      components,
+      damageRoll,
+    );
   const damageByType = damageRoll.value.reduce<ReadonlyMap<DamageType, number>>(
     (totals, group, index) => {
       const component = components[index];
@@ -319,7 +362,11 @@ export function attackDamageByType(
       if (component.operation === "subtract") {
         return totals;
       }
-      const unadjusted = diceTotal + (component.expr.flat ?? 0) + modifier;
+      const unadjusted =
+        diceTotal +
+        (component.expr.flat ?? 0) +
+        modifier +
+        additionAmountForGroup(spellDamageRollAdditions, index);
       return addDamageAmountForType(totals, component.damageType, unadjusted);
     },
     damageAmountByTypeEntriesToMap(
@@ -1111,6 +1158,7 @@ export function combatantHasDamageResistance(
     ) ||
     combatantHasLinkedDefenseResistanceDamageShareResistance(target) ||
     characterExecutionGrantsPassiveDamageResistance(target, damageType) ||
+    emanationAuraResistsDamageType(state, target.combatantId, damageType) ||
     [...activeOngoingFeatureOccurrencesForCombatant(state, target)].some(
       ([key]) =>
         ongoingFeatureProfileForSourceKey(target, key)?.resistances.includes(

@@ -1,27 +1,34 @@
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
+import barbarianMindlessRageInput from "../../content/barbarian_mindless_rage.json";
 import barbarianRageInput from "../../content/barbarian_rage.json";
 import bardicInspirationInput from "../../content/bard_bardic_inspiration.json";
 import fighterActionSurgeInput from "../../content/fighter_action_surge.json";
 import fighterInput from "../../content/class_fighter.json";
 import clericInput from "../../content/class_cleric.json";
+import clericSearUndeadInput from "../../content/cleric_sear_undead.json";
 import warlockInput from "../../content/class_warlock.json";
 import wizardInput from "../../content/class_wizard.json";
 import monkDeflectAttacksInput from "../../content/monk_deflect_attacks.json";
 import wizardArcaneRecoveryInput from "../../content/wizard_arcane_recovery.json";
+import druidWildResurgenceInput from "../../content/druid_wild_resurgence.json";
+import sorcererFontOfMagicInput from "../../content/sorcerer_font_of_magic.json";
 import { traceMagicItemUnit } from "../interpreter/tracer-feature-sources.ts";
 import {
   BarbarianClassFeatureRecordSchema,
   BardClassFeatureRecordSchema,
   ClassContainerOnlyRecordSchema,
   ClassRecordSchema,
+  FeatureAugmentMechanicsSchema,
   FighterClassFeatureRecordSchema,
   ListPreparedSpellcastingClassRecordSchema,
   NonSpellcastingClassRecordSchema,
   NonWizardClassRecordSchema,
   PactMagicClassRecordSchema,
   ReactionRollOrDamageReductionMechanicsSchema,
+  ResourceExchangeSchema,
+  ResourceExchangesMechanicsSchema,
   SpellcastingClassRecordSchema,
   WizardClassFeatureRecordSchema,
   WizardClassRecordSchema,
@@ -419,5 +426,79 @@ describe("Surface non-spell schema readers", () => {
         ],
       }),
     ).toThrow();
+  });
+
+  test("rejects resource exchanges that repeat a spend", () => {
+    const decodeExchanges = Schema.decodeUnknownSync(
+      ResourceExchangesMechanicsSchema,
+    );
+    const mechanics = druidWildResurgenceInput.mechanics;
+    const [slotExchange] = mechanics.exchanges;
+    expect(decodeExchanges(mechanics)).toEqual(mechanics);
+    expect(() =>
+      decodeExchanges({
+        ...mechanics,
+        exchanges: [slotExchange, slotExchange],
+      }),
+    ).toThrow("A feature's resource exchanges must have distinct spends.");
+  });
+
+  test("rejects a resource exchange whose amounts name a missing side", () => {
+    const decodeExchange = Schema.decodeUnknownSync(ResourceExchangeSchema);
+    const [slotForPoints, pointsForSlot] =
+      sorcererFontOfMagicInput.mechanics.exchanges;
+    const message =
+      "Points gained for a Spell Slot need a spent Spell Slot, and points spend only on a Spell Slot cost table.";
+    expect(decodeExchange(slotForPoints)).toEqual(slotForPoints);
+    expect(decodeExchange(pointsForSlot)).toEqual(pointsForSlot);
+    expect(() =>
+      decodeExchange({ ...slotForPoints, spend: pointsForSlot.spend }),
+    ).toThrow(message);
+    expect(() =>
+      decodeExchange({ ...pointsForSlot, spend: slotForPoints.spend }),
+    ).toThrow(message);
+    expect(() =>
+      decodeExchange({ ...slotForPoints, gain: pointsForSlot.gain }),
+    ).toThrow(message);
+  });
+
+  test("reads Sear Undead's failed-save damage roll on Turn Undead from level 5", () => {
+    const decodeAugment = Schema.decodeUnknownSync(
+      FeatureAugmentMechanicsSchema,
+    );
+    const mechanics = clericSearUndeadInput.mechanics;
+    expect(decodeAugment(mechanics)).toEqual(mechanics);
+    const [roll] = mechanics.additions;
+    expect(() =>
+      decodeAugment({
+        ...mechanics,
+        additions: [
+          {
+            ...roll,
+            dice: {
+              ...roll?.dice,
+              count: { kind: "ability_modifier", ability: "wis", minimum: 0 },
+            },
+          },
+        ],
+      }),
+    ).toThrow();
+    expect(
+      clericInput.featureGrants.find(
+        (grant) => grant.unitId === clericSearUndeadInput.id,
+      )?.level,
+    ).toBe(clericSearUndeadInput.acquiredAtLevel);
+  });
+
+  test("rejects a feature augment that repeats an addition kind", () => {
+    const decodeAugment = Schema.decodeUnknownSync(
+      FeatureAugmentMechanicsSchema,
+    );
+    const mechanics = barbarianMindlessRageInput.mechanics;
+    const [immunity] = mechanics.additions;
+    expect(decodeAugment(mechanics)).toEqual(mechanics);
+    expect(() =>
+      decodeAugment({ ...mechanics, additions: [immunity, immunity] }),
+    ).toThrow("A feature augment must not repeat an addition kind.");
   });
 });

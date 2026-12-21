@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-spirit-guardians-moving-emanation spell.invocation-conjure-woodland-beings-moving-emanation
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE
 import { spellFillSetTargetSelection } from "./spells-resolve-fill-set.ts";
 import * as Result from "effect/Result";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-fog-cloud-obscurement spell.invocation-flaming-sphere-hazard-ram spell.invocation-moonbeam-movable-zone
@@ -18,13 +20,18 @@ import * as Result from "effect/Result";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE
 import { optionalProperty } from "../optional-property.ts";
 import { Match } from "effect";
+import type { DamageType } from "@dnd/shared/types";
 import { bindStoredSpellProcedureExecutionFacts } from "../character-execution-queries.ts";
 import type { SpellProcedureExecution } from "../character-execution.ts";
 import type {
   ActionSpellBattleResolutionInput,
   BonusActionSpellBattleResolutionInput,
   BattleMagicalDarknessAreaChoice,
+  BattleCasterDesignatedSelfEmanationAreaChoice,
+  BattleDamageTypeChoiceHole,
+  BattleSelfEmanationAreaChoice,
   BattleExecutableSpellInvocation,
+  BattleOriginAttachedPersistentAreaSaveDamageInvocation,
   BattleSpellAreaIdentityChoice,
   BattleSpellAreaChoice,
   BattleResolutionResult,
@@ -43,12 +50,16 @@ import {
   applyDirectionalPersistentAreaCastEffect,
   applyMagicalDarknessPointOriginCastEffect,
   applyTranslatingPersistentAreaAreaHazardCastEffect,
+  applyOriginAttachedPersistentAreaAreaHazardCastEffect,
   applyStationaryPersistentAreaAreaHazardCastEffect,
   applyMovablePersistentAreaCastEffect,
   applyPersistentAreaSaveCompositeCastEffect,
   applyPersistentAreaSaveConditionEscapeCastEffect,
 } from "./spells-active-effects.ts";
-import { spellSavingThrowOutcomeHole } from "./spells-damage-fills.ts";
+import {
+  spellDamageTypeChoiceHole,
+  spellSavingThrowOutcomeHole,
+} from "./spells-damage-fills.ts";
 import { spellAreaChoiceHole } from "./spells-holes-fills.ts";
 import { spendSpellCastResources } from "./spells-resolve-resources.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
@@ -232,6 +243,15 @@ export function resolveStoredGlyphAreaOngoingSpellRelease(input: {
             invocation,
             releaseResource,
           }),
+      ),
+      // A glyph's stored spell is centered on the creature that triggered
+      // it; a caster-origin Emanation has no such release here.
+      Match.when({ lifecycle: { kind: "originAttached" } }, () =>
+        invalidResult(
+          input.input.state,
+          "unsupportedSubject",
+          "A glyph can't release a spell whose Emanation moves with its caster.",
+        ),
       ),
       Match.when(
         {
@@ -908,6 +928,177 @@ export function resolveTranslatingPersistentAreaAreaHazardSpellAct(input: {
         state,
         actorId: input.actorId,
         areaId: areaChoice.areaId,
+        invocation: input.invocation,
+      }),
+  });
+}
+
+// The caster's designated self-Emanation, when its fill names the area and
+// each creature it leaves unaffected once, among the battle's other creatures
+// (an Emanation's origin isn't in its area).
+function parsedCasterDesignatedSelfEmanation(
+  state: BattleState,
+  actorId: CombatantId,
+  area: NonNullable<
+    Extract<SpellFillSet, { readonly tag: "ok" }>["areaChoice"]
+  >,
+):
+  | {
+      readonly tag: "ok";
+      readonly area: BattleCasterDesignatedSelfEmanationAreaChoice;
+    }
+  | { readonly tag: "invalid"; readonly message: string } {
+  if (
+    area.kind !== "casterDesignatedSelfEmanationArea" ||
+    area.areaId.length === 0
+  )
+    return {
+      tag: "invalid",
+      message:
+        "A moving Emanation uses one caster-designated self-Emanation area fill.",
+    };
+  const ids = area.unaffectedCreatureIds;
+  return new Set(ids).size === ids.length &&
+    !ids.includes(actorId) &&
+    ids.every((id) => state.combatants.has(id))
+    ? { tag: "ok", area }
+    : {
+        tag: "invalid",
+        message:
+          "Designate each unaffected creature once, among the battle's other creatures.",
+      };
+}
+
+// The caster's self-Emanation, when its fill names the area and, for a spell
+// whose caster designates unaffected creatures, each one once among the
+// battle's other creatures.
+function parsedOriginAttachedSelfEmanation(
+  state: BattleState,
+  actorId: CombatantId,
+  area: NonNullable<
+    Extract<SpellFillSet, { readonly tag: "ok" }>["areaChoice"]
+  >,
+  unaffectedCreatures: BattleOriginAttachedPersistentAreaSaveDamageInvocation["lifecycle"]["unaffectedCreatures"],
+):
+  | {
+      readonly tag: "ok";
+      readonly area:
+        | BattleCasterDesignatedSelfEmanationAreaChoice
+        | BattleSelfEmanationAreaChoice;
+    }
+  | { readonly tag: "invalid"; readonly message: string } {
+  return Match.value(unaffectedCreatures).pipe(
+    Match.when("casterDesignatesAtCasting", () =>
+      parsedCasterDesignatedSelfEmanation(state, actorId, area),
+    ),
+    Match.when("noneDesignated", () =>
+      area.kind === "selfEmanationArea" && area.areaId.length > 0
+        ? { tag: "ok" as const, area }
+        : {
+            tag: "invalid" as const,
+            message: "A moving Emanation uses one self-Emanation area fill.",
+          },
+    ),
+    Match.exhaustive,
+  );
+}
+
+// The damage type the casting deals: the one the caster picked, when the
+// spell offers a choice, or the spell's own. The fill-set parser already
+// refuses a pick for a spell whose damage type is fixed.
+function originAttachedCastDamageType(
+  invocation: BattleOriginAttachedPersistentAreaSaveDamageInvocation,
+  damageTypeChoice: Extract<
+    SpellFillSet,
+    { readonly tag: "ok" }
+  >["damageTypeChoice"],
+):
+  | { readonly tag: "ok"; readonly damageType: DamageType }
+  | { readonly tag: "needsChoice"; readonly hole: BattleDamageTypeChoiceHole }
+  | { readonly tag: "invalid"; readonly message: string } {
+  return Match.value(invocation.damage).pipe(
+    Match.when({ kind: "fixed" }, ({ damageType }) => ({
+      tag: "ok" as const,
+      damageType,
+    })),
+    Match.when({ kind: "castingChoice" }, (damage) => {
+      if (damageTypeChoice === undefined)
+        return {
+          tag: "needsChoice" as const,
+          hole: spellDamageTypeChoiceHole({ ...invocation, damage }),
+        };
+      const damageType = damage.damageTypeChoices.find(
+        (choice) => choice === damageTypeChoice.value,
+      );
+      return damageType === undefined
+        ? {
+            tag: "invalid" as const,
+            message: "The damage type must be one the spell offers.",
+          }
+        : { tag: "ok" as const, damageType };
+    }),
+    Match.exhaustive,
+  );
+}
+
+export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
+  readonly input:
+    | ActionSpellBattleResolutionInput
+    | BonusActionSpellBattleResolutionInput;
+  readonly actorId: CombatantId;
+  readonly invocation: BattleOriginAttachedPersistentAreaSaveDamageInvocation;
+  readonly fillSet: Extract<SpellFillSet, { readonly tag: "ok" }>;
+}): BattleResolutionResult {
+  const { state } = input.input;
+  const { areaChoice } = input.fillSet;
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  if (
+    areaOngoingSpellFillSetHasUnrelatedFills({
+      ...input.fillSet,
+      damageTypeChoice: undefined,
+    })
+  ) {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "A moving Emanation uses its area and damage type fills.",
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  const damageType = originAttachedCastDamageType(
+    input.invocation,
+    input.fillSet.damageTypeChoice,
+  );
+  if (areaChoice === undefined) {
+    return needsHolesResult(state, input.input.subject, [
+      spellAreaChoiceHole(input.invocation),
+      ...(damageType.tag === "needsChoice" ? [damageType.hole] : []),
+    ]);
+  }
+  if (damageType.tag === "needsChoice") {
+    return needsHolesResult(state, input.input.subject, [damageType.hole]);
+  }
+  if (damageType.tag === "invalid")
+    return invalidResult(state, "invalidFill", damageType.message);
+  const area = parsedOriginAttachedSelfEmanation(
+    state,
+    input.actorId,
+    areaChoice,
+    input.invocation.lifecycle.unaffectedCreatures,
+  );
+  if (area.tag === "invalid")
+    return invalidResult(state, "invalidFill", area.message);
+  return resolveAreaOngoingSpellEffect({
+    state,
+    actorId: input.actorId,
+    invocation: input.invocation,
+    resource: ordinarySpellCastResource(),
+    applyEffect: (next) =>
+      applyOriginAttachedPersistentAreaAreaHazardCastEffect({
+        state: next,
+        actorId: input.actorId,
+        area: area.area,
+        damageType: damageType.damageType,
         invocation: input.invocation,
       }),
   });

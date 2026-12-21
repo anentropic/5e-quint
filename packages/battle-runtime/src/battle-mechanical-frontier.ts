@@ -1,4 +1,5 @@
 import { Match, Result, Schema } from "effect";
+import { map as mapArray } from "effect/Array";
 
 import {
   BattleFillSchema,
@@ -224,6 +225,8 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
       compelledDropPosition: (value) =>
         projectHoleWithoutPresentationLabel(value),
       consumableHealingRecipient: (value) =>
+        projectHoleWithoutPresentationLabel(value),
+      cantripDamageTemporaryHitPointsRecipient: (value) =>
         projectHoleWithoutPresentationLabel(value),
       weaponDropPosition: (value) => projectHoleWithoutPresentationLabel(value),
       helpAttackAllyDecision: (value) =>
@@ -513,15 +516,25 @@ function projectMechanicalRolledDiceHole(
           attack: projectMechanicalAttackActionOption(withoutLabel.attack),
         }
       : withoutLabel;
-  if ("spellDamageRerolls" in hole && hole.spellDamageRerolls !== undefined) {
-    return {
-      ...mechanical,
-      spellDamageRerolls: hole.spellDamageRerolls.map(
-        projectNestedPresentationLabel,
-      ),
-    };
-  }
-  return mechanical;
+  return {
+    ...mechanical,
+    ...("spellDamageRerolls" in hole && hole.spellDamageRerolls !== undefined
+      ? {
+          spellDamageRerolls: hole.spellDamageRerolls.map(
+            projectNestedPresentationLabel,
+          ),
+        }
+      : {}),
+    ...("spellDamageRollAbilityModifiers" in hole &&
+    hole.spellDamageRollAbilityModifiers !== undefined
+      ? {
+          spellDamageRollAbilityModifiers: mapArray(
+            hole.spellDamageRollAbilityModifiers,
+            projectNestedPresentationLabel,
+          ),
+        }
+      : {}),
+  };
 }
 
 /** An order hole without its labels, its own and each listed effect's. */

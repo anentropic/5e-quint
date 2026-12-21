@@ -224,6 +224,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         () => "consumableHealingRecipient" as const,
       ),
       byBattleFillKind(
+        "cantripDamageTemporaryHitPointsRecipient",
+        () => "cantripDamageTemporaryHitPointsRecipient" as const,
+      ),
+      byBattleFillKind(
         "temporaryHitPointChoice",
         () => "temporaryHitPointChoice" as const,
       ),
@@ -275,6 +279,10 @@ export function battleSubjectKind(subject: BattleSubject) {
       byBattleSubjectTag("monkFocusOption", monkFocusOptionSubjectKind),
       byBattleSubjectTag(
         "monkFocusFlurryOfBlowsStrike",
+        () => "featureAttack" as const,
+      ),
+      byBattleSubjectTag(
+        "attackActionOffHandAttack",
         () => "featureAttack" as const,
       ),
       byBattleSubjectTag("actionSpell", () => "actionMagic" as const),
@@ -537,6 +545,10 @@ function runtimeCommandSubjectKind(
     .pipe(
       byCommand("endOngoingFeature", () => "runtimeEffectCleanup" as const),
       byCommand("reportReadyTrigger", () => "runtimeTableDecision" as const),
+      byCommand(
+        "reportEmanationAuraMembers",
+        () => "runtimeTableDecision" as const,
+      ),
       byCommand("releaseReadiedAction", () => "runtimeReaction" as const),
       byCommand("releaseReadiedAttack", () => "runtimeReaction" as const),
       byCommand(
@@ -567,6 +579,10 @@ function runtimeCommandSubjectKind(
         () => "runtimeAttackWeaponChange" as const,
       ),
       byCommand("changeWeaponGrip", () => "runtimeWeaponGrip" as const),
+      byCommand(
+        "exchangeSpellSlotForFeatureUse",
+        () => "runtimeSpellSlotForFeatureUseExchange" as const,
+      ),
       byCommand(
         "consumeHeldHealingPotion",
         () => "runtimeCommandConsumeHeldHealingPotion" as const,

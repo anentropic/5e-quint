@@ -51,10 +51,14 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   report_possession_attempt: defineChatGptBattleTool(
     "report_possession_attempt",
   ),
+  report_aura_members: defineChatGptBattleTool("report_aura_members"),
   report_ready_trigger: defineChatGptBattleTool("report_ready_trigger"),
   search: defineChatGptBattleTool("search"),
   shake_awake: defineChatGptBattleTool("shake_awake"),
   shove: defineChatGptBattleTool("shove"),
+  spend_spell_slot_for_feature_use: defineChatGptBattleTool(
+    "spend_spell_slot_for_feature_use",
+  ),
   stand_up: defineChatGptBattleTool("stand_up"),
   start_turn: defineChatGptBattleTool("start_turn"),
   adjust_spell_altitude: defineChatGptBattleTool("adjust_spell_altitude"),

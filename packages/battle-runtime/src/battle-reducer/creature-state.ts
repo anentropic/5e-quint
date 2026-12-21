@@ -2,7 +2,7 @@ import {
   heldConsumableHealingIssue,
   initializeHeldConsumableHealing,
 } from "../held-consumable-healing.ts";
-import { combatantConditions } from "../active-effect/condition-ledger.ts";
+import { combatantConditionsApartFromAuras } from "../active-effect/condition-ledger.ts";
 import {
   heldItemChargePoolInitIssue,
   initializeHeldItemChargePool,
@@ -81,6 +81,10 @@ import {
   type CharacterBattleWeaponMasterySelection,
 } from "../character-creature-execution-facts.ts";
 import {
+  characterBattleActivationAlternateCostInitIssue,
+  characterBattleSpellSlotForFeatureUseExchangeInitIssue,
+  characterBattleSpellSlotForFeatureUseExchanges,
+  characterBattleActivationAlternateCosts,
   characterBattleMetamagicInitIssue,
   characterBattleMetamagicState,
   admitCharacterBattleResources,
@@ -584,6 +588,7 @@ export function battleCreatureStateAdmissionFromInit(
     combatantId: input.combatantId,
     initiative: input.initiative,
     maxHp,
+    hitPointMaximumReduction: Hp(0),
     tempHp: creatureInit.tempHp,
     ...initialKnockOutLifecycleFields(creatureInit, initialConditions),
     activeEffects: [],
@@ -751,6 +756,15 @@ export function battleCreatureStateAdmissionFromInit(
       resources,
       resourceOwnership,
     );
+    const activationAlternateCosts = characterBattleActivationAlternateCosts(
+      creatureInit.activationAlternateCosts,
+      resourceOwnership,
+    );
+    const spellSlotForFeatureUseExchanges =
+      characterBattleSpellSlotForFeatureUseExchanges(
+        creatureInit.spellSlotForFeatureUseExchanges,
+        resourceOwnership,
+      );
     const spellcastingPresentationSource = Match.value(
       spellcastingAdmission,
     ).pipe(
@@ -809,7 +823,16 @@ export function battleCreatureStateAdmissionFromInit(
           attackExecution.execution.otherOwnedWeaponAttacks,
         resources,
         heroicInspiration: heroicInspirationAtBattleEntry(creatureInit),
+        spellDamageRollAbilityModifierUses: [],
         ...optionalProperty("metamagic", metamagic),
+        ...optionalProperty(
+          "activationAlternateCosts",
+          activationAlternateCosts,
+        ),
+        ...optionalProperty(
+          "spellSlotForFeatureUseExchanges",
+          spellSlotForFeatureUseExchanges,
+        ),
         ...(spellcastingPresentationSource === undefined
           ? {}
           : {
@@ -1425,6 +1448,21 @@ function characterResourceInitAdmission(
   if (metamagicIssue !== null) {
     return battleStateInitIssue(metamagicIssue);
   }
+  const alternateCostIssue = characterBattleActivationAlternateCostInitIssue({
+    costs: creatureInit.activationAlternateCosts ?? [],
+    resources: resources.map(characterBattleResourceInitFromAdmissionInput),
+  });
+  if (alternateCostIssue !== null) {
+    return battleStateInitIssue(alternateCostIssue);
+  }
+  const exchangeIssue = characterBattleSpellSlotForFeatureUseExchangeInitIssue({
+    exchanges: creatureInit.spellSlotForFeatureUseExchanges ?? [],
+    resources: resources.map(characterBattleResourceInitFromAdmissionInput),
+    hasSpellcasting: creatureInit.spellcasting !== undefined,
+  });
+  if (exchangeIssue !== null) {
+    return battleStateInitIssue(exchangeIssue);
+  }
   return Result.succeed(admitted);
 }
 
@@ -1669,7 +1707,7 @@ export function combatantKnockedOutUnconscious(
   /* v8 ignore start -- @preserve -- Forged-state defense: the BattleCreatureState union couples Knocked Out metadata to branded 1 HP and KnockedOutConditionState, so parsed/constructed states cannot violate this relationship. */
   if (
     Number(combatant.hp) !== 1 ||
-    !hasCondition(combatantConditions(combatant), "unconscious")
+    !hasCondition(combatantConditionsApartFromAuras(combatant), "unconscious")
   ) {
     return battleStateInitIssue(
       "BattleCreatureState invariant violated: Knocked Out Unconscious requires exactly 1 HP and the Unconscious condition.",

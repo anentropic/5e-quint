@@ -7,7 +7,9 @@ import {
   combatantId,
   endTurn,
   resolveBattleSubject,
+  BATTLE_WITHOUT_AURAS,
   combatantConditions,
+  combatantPerceptionCommunicationProjection,
 } from "@dnd/battle-runtime";
 import { battleRuntimeSessionForTest } from "@dnd/battle-runtime/test-support";
 import {
@@ -318,12 +320,16 @@ describe("Elf species traits real-catalog SDK handoff", () => {
     const castSleep = sleepOnElfAndOrc();
     const resolved = requireResolved(castSleep([orcId])).state;
     expect(
-      combatantConditions(requireCombatant(resolved, elfId))
-        .directIncapacitated,
+      combatantConditions(
+        BATTLE_WITHOUT_AURAS,
+        requireCombatant(resolved, elfId),
+      ).directIncapacitated,
     ).toBe(false);
     expect(
-      combatantConditions(requireCombatant(resolved, orcId))
-        .directIncapacitated,
+      combatantConditions(
+        BATTLE_WITHOUT_AURAS,
+        requireCombatant(resolved, orcId),
+      ).directIncapacitated,
     ).toBe(true);
     expect(castSleep([elfId, orcId])).toMatchObject({
       tag: "invalid",
@@ -338,8 +344,41 @@ describe("Elf species traits real-catalog SDK handoff", () => {
     });
     const resolved = requireResolved(castSleep([elfId, orcId])).state;
     expect(
-      combatantConditions(requireCombatant(resolved, elfId))
-        .directIncapacitated,
+      combatantConditions(
+        BATTLE_WITHOUT_AURAS,
+        requireCombatant(resolved, elfId),
+      ).directIncapacitated,
     ).toBe(true);
+  });
+
+  test("a Wild Shape form sets the Orc's species Darkvision aside", () => {
+    // An Elf's Darkvision comes from its Elven Lineage choice, which a battle
+    // doesn't keep; the Orc's is a plain species trait.
+    const started = battleSessionFromSheets({
+      battleIdText: "battle:orc-wild-shape-senses",
+      characters: [
+        characterSheet({
+          characterIdText: "character:orc-wild-shape-senses",
+          combatantId: orcId,
+          build: traitBearerBuild("species_orc", "class_druid"),
+          initiative: 20,
+          druidWildShapeKnownFormStatBlockIds:
+            levelFiveDruidWildShapeKnownFormStatBlockIds,
+          druidCircleLand: { land: "temperate" },
+        }),
+      ],
+      monsters: [],
+    });
+    const senses = (session: typeof started) =>
+      combatantPerceptionCommunicationProjection(
+        session.state,
+        requireCombatant(session.state, orcId),
+        session.context,
+      ).specialSenses;
+    expect(senses(started)).toEqual([{ kind: "darkvision", rangeFeet: 120 }]);
+    // The first known form is the Rat, whose own Darkvision reaches 30 feet.
+    expect(senses(assumeFirstKnownWildShapeForm(started))).toEqual([
+      { kind: "darkvision", rangeFeet: 30 },
+    ]);
   });
 });

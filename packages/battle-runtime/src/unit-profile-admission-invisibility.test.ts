@@ -1,6 +1,9 @@
 import { isConditionActiveEffectEndingBy } from "./active-effect/condition-ledger.ts";
 import type { ConditionActiveEffectEndingBy } from "./battle-state-execution.ts";
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
@@ -816,7 +819,7 @@ type CounterspellTriggerFact = Extract<
     BattleFill,
     { readonly kind: "targetSpatialFacts" }
   >["spatialFacts"][number],
-  { readonly kind: "spellCastInterruptionTriggerCasterVisibleWithinRange" }
+  { readonly kind: "spellCasterWithinReactionRange" }
 >;
 
 function spellCastInterruptionReactionTriggerFact(input: {
@@ -825,7 +828,7 @@ function spellCastInterruptionReactionTriggerFact(input: {
   readonly casterId: CombatantId;
 }): CounterspellTriggerFact {
   return {
-    kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+    kind: "spellCasterWithinReactionRange",
     reactorId: input.reactorId,
     casterId: input.casterId,
     sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
@@ -838,6 +841,7 @@ function spellCastInterruptionReactionTriggerFact(input: {
       ),
     ),
     rangeFeet: movementFeet(60),
+    reactorCanSeeCaster: true,
   };
 }
 
@@ -937,7 +941,12 @@ function expectInvisibilityEffect(
   targetId: CombatantId,
 ): void {
   const target = requireCombatant(state, targetId);
-  expect(hasCondition(combatantConditions(target), "invisible")).toBe(true);
+  expect(
+    hasCondition(
+      combatantConditions(BATTLE_WITHOUT_AURAS, target),
+      "invisible",
+    ),
+  ).toBe(true);
   expect(invisibilityEffects(state, targetId)).toEqual([
     expect.objectContaining({
       kind: "condition",
@@ -958,7 +967,12 @@ function expectNoInvisibilityEffect(
   targetId: CombatantId,
 ): void {
   const target = requireCombatant(state, targetId);
-  expect(hasCondition(combatantConditions(target), "invisible")).toBe(false);
+  expect(
+    hasCondition(
+      combatantConditions(BATTLE_WITHOUT_AURAS, target),
+      "invisible",
+    ),
+  ).toBe(false);
   expect(invisibilityEffects(state, targetId)).toEqual([]);
 }
 

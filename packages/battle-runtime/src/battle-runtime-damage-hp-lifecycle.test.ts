@@ -1,5 +1,8 @@
 import { optionalCombatantConditions } from "./condition-ledger.test-support.ts";
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import { SpellCombiningKeySchema } from "./procedure-execution/spell-combining-key.ts";
 import { unmodifiedDeathSavingThrowRoll } from "@dnd/shared-algebras/death-saves-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
@@ -8,6 +11,7 @@ import { describe, expect, test } from "vitest";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 
 import {
+  applyIsolatedHpDamageForTest,
   battleId,
   battleStateWithAllSpellSlotsExpended,
   battleProcedureExecutionRefForTest,
@@ -32,7 +36,6 @@ import {
   applyAttackDamageAmount,
   applyHitPointMaximumIncrease,
   applyHitPointMaximumIncreaseExpiration,
-  applyHpDamage,
   applyHpHealing,
   applyInitialZeroHpLifecycle,
   applyStartTurnDeathSavingThrow,
@@ -52,6 +55,7 @@ import {
   battleCreatureStateWithKnockOutPreservedConditions,
 } from "./battle-reducer/creature-hit-point-state.ts";
 import { effectiveHitPointMaximum } from "./battle-reducer/hit-point-maximum.ts";
+import { zeroHpLifecycleIsTerminal } from "./zero-hp-lifecycle.ts";
 import { allocateBattleEffectOccurrenceForCreature } from "./effect-execution-ref.ts";
 
 const aidCasterId = combatantId("damage-hp-aid-caster");
@@ -193,6 +197,22 @@ describe("damage and hit point lifecycle helpers", () => {
     expect(zeroHpExpiration.positiveHpUnconscious).toBeNull();
 
     expect(applyHitPointMaximumIncreaseExpiration(target, [])).toBe(target);
+
+    // A drain (like Harm's, floored at 1) took all but 1 of the increased
+    // maximum; when the increase ends, the maximum reaches 0 and the creature
+    // dies ("A creature dies if its Hit Point maximum reaches 0").
+    const drainedIntoIncrease = applyHitPointMaximumIncreaseExpiration(
+      {
+        ...hpMaximumAllocation.owner,
+        hp: Hp(1),
+        hitPointMaximumReduction: Hp(Number(target.maxHp) + 5 - 1),
+        activeEffects: [],
+      },
+      [hpMaximumEffect],
+    );
+    expect(Number(drainedIntoIncrease.hp)).toBe(0);
+    expect(Number(effectiveHitPointMaximum(drainedIntoIncrease))).toBe(0);
+    expect(zeroHpLifecycleIsTerminal(drainedIntoIncrease)).toBe(true);
   });
 
   test("covers damage projection, healing gates, and death-save transitions", () => {
@@ -215,7 +235,9 @@ describe("damage and hit point lifecycle helpers", () => {
       nextHp: goblin.hp,
     });
     expect(damageAllowsKnockOut(goblin, Number(goblin.hp))).toBe(true);
-    expect(applyHpDamage(goblin, 0, { deathFailuresAtZeroHp: 1 })).toBe(goblin);
+    expect(
+      applyIsolatedHpDamageForTest(goblin, 0, { deathFailuresAtZeroHp: 1 }),
+    ).toBe(goblin);
 
     const healed = applyHpHealing({ ...goblin, hp: Hp(1) }, 3);
     expect(Number(healed.hp)).toBe(4);
@@ -246,14 +268,18 @@ describe("damage and hit point lifecycle helpers", () => {
     };
     expect(applyHpHealing(regainPrevented, 3)).toBe(regainPrevented);
 
-    const terminalGoblin = applyHpDamage(goblin, 100, {
+    const terminalGoblin = applyIsolatedHpDamageForTest(goblin, 100, {
       deathFailuresAtZeroHp: 1,
     });
     expect(applyHpHealing(terminalGoblin, 3)).toBe(terminalGoblin);
 
-    const zeroFighter = applyHpDamage(fighter, Number(fighter.hp), {
-      deathFailuresAtZeroHp: 1,
-    });
+    const zeroFighter = applyIsolatedHpDamageForTest(
+      fighter,
+      Number(fighter.hp),
+      {
+        deathFailuresAtZeroHp: 1,
+      },
+    );
     const healedFromZero = applyHpHealing(zeroFighter, 1);
     expect(healedFromZero.hp).toBe(Hp(1));
     expect(startTurnDeathSavingThrowRequired(zeroFighter)).toBe(true);
@@ -272,7 +298,7 @@ describe("damage and hit point lifecycle helpers", () => {
       unmodifiedDeathSavingThrowRoll(d20Roll(1)),
     ).get(fighterId);
     expect(failedSave?.hp).toBe(zeroFighter.hp);
-    expect(deathSavingThrowHole(zeroFighter)).toMatchObject({
+    expect(deathSavingThrowHole(state, zeroFighter)).toMatchObject({
       kind: "deathSavingThrow",
       combatantId: fighterId,
     });
@@ -286,22 +312,25 @@ describe("damage and hit point lifecycle helpers", () => {
         effectKind: "spellEffect" as const,
       },
     };
-    expect(concentrationSavingThrowHole(goblin, 0)).toBeNull();
-    expect(concentrationSavingThrowHole(concentrating, 4)).toMatchObject({
-      kind: "concentrationSavingThrow",
-      combatantId: goblinId,
-      damageAmount: 4,
-    });
+    expect(concentrationSavingThrowHole(state, goblin, 0)).toBeNull();
+    expect(concentrationSavingThrowHole(state, concentrating, 4)).toMatchObject(
+      {
+        kind: "concentrationSavingThrow",
+        combatantId: goblinId,
+        damageAmount: 4,
+      },
+    );
 
     expect(applyInitialZeroHpLifecycle(goblin)).toBe(goblin);
     expect(
       combatantConditions(
+        BATTLE_WITHOUT_AURAS,
         battleCreatureStateWithKnockOutPreservedConditions(
           goblin,
           goblin.standaloneConditions,
         ),
       ),
-    ).toEqual(combatantConditions(goblin));
+    ).toEqual(combatantConditions(BATTLE_WITHOUT_AURAS, goblin));
     expect(
       battleCreatureStateWithDamageProjection(goblin, {
         effectiveDamage: 1,
@@ -321,10 +350,10 @@ describe("damage and hit point lifecycle helpers", () => {
       throw new Error("Expected the synthetic character.");
     }
 
-    const atZero = applyHpDamage(fighter, Number(fighter.hp), {
+    const atZero = applyIsolatedHpDamageForTest(fighter, Number(fighter.hp), {
       deathFailuresAtZeroHp: 1,
     });
-    const oneFailure = applyHpDamage(atZero, 1, {
+    const oneFailure = applyIsolatedHpDamageForTest(atZero, 1, {
       deathFailuresAtZeroHp: 1,
     });
     expect(oneFailure.zeroHpLifecycle).toMatchObject({
@@ -332,7 +361,7 @@ describe("damage and hit point lifecycle helpers", () => {
       deathSaves: { tag: "dying", deathSaves: { failures: 1 } },
     });
 
-    const killedByCriticalDamage = applyHpDamage(oneFailure, 1, {
+    const killedByCriticalDamage = applyIsolatedHpDamageForTest(oneFailure, 1, {
       deathFailuresAtZeroHp: 2,
     });
     expect(killedByCriticalDamage.zeroHpLifecycle).toMatchObject({
@@ -340,12 +369,12 @@ describe("damage and hit point lifecycle helpers", () => {
       deathSaves: { tag: "dead" },
     });
     expect(
-      applyHpDamage(killedByCriticalDamage, 1, {
+      applyIsolatedHpDamageForTest(killedByCriticalDamage, 1, {
         deathFailuresAtZeroHp: 1,
       }),
     ).toBe(killedByCriticalDamage);
 
-    const killedByMassiveDamage = applyHpDamage(
+    const killedByMassiveDamage = applyIsolatedHpDamageForTest(
       fighter,
       Number(fighter.hp) + Number(fighter.maxHp),
       { deathFailuresAtZeroHp: 1 },
@@ -361,12 +390,12 @@ describe("damage and hit point lifecycle helpers", () => {
     if (fighter === undefined || fighter.positiveHpUnconscious !== null) {
       throw new Error("Expected the synthetic character.");
     }
-    const atZero = applyHpDamage(fighter, Number(fighter.hp), {
+    const atZero = applyIsolatedHpDamageForTest(fighter, Number(fighter.hp), {
       deathFailuresAtZeroHp: 1,
     });
     const withTemporaryHitPoints = { ...atZero, tempHp: Hp(5) };
 
-    const absorbed = applyHpDamage(withTemporaryHitPoints, 4, {
+    const absorbed = applyIsolatedHpDamageForTest(withTemporaryHitPoints, 4, {
       deathFailuresAtZeroHp: 1,
     });
     expect(absorbed.tempHp).toBe(Hp(1));
@@ -376,9 +405,13 @@ describe("damage and hit point lifecycle helpers", () => {
       deathSaves: { tag: "dying", deathSaves: { failures: 1 } },
     });
 
-    const criticalOverflow = applyHpDamage(withTemporaryHitPoints, 7, {
-      deathFailuresAtZeroHp: 2,
-    });
+    const criticalOverflow = applyIsolatedHpDamageForTest(
+      withTemporaryHitPoints,
+      7,
+      {
+        deathFailuresAtZeroHp: 2,
+      },
+    );
     expect(criticalOverflow.tempHp).toBe(Hp(0));
     expect(criticalOverflow.zeroHpLifecycle).toMatchObject({
       policy: "usesDeathSavingThrows",
@@ -391,7 +424,7 @@ describe("damage and hit point lifecycle helpers", () => {
       hitPointMaximumDeathTestKills: true,
     });
     expect(
-      applyHpDamage(withTemporaryHitPoints, maximum, {
+      applyIsolatedHpDamageForTest(withTemporaryHitPoints, maximum, {
         deathFailuresAtZeroHp: 1,
       }).zeroHpLifecycle,
     ).toMatchObject({
@@ -410,7 +443,7 @@ describe("damage and hit point lifecycle helpers", () => {
     if (fighter === undefined || fighter.positiveHpUnconscious !== null) {
       throw new Error("Expected the synthetic character.");
     }
-    const atZero = applyHpDamage(fighter, Number(fighter.hp), {
+    const atZero = applyIsolatedHpDamageForTest(fighter, Number(fighter.hp), {
       deathFailuresAtZeroHp: 1,
     });
     if (atZero.zeroHpLifecycle.policy !== "usesDeathSavingThrows") {
@@ -425,7 +458,7 @@ describe("damage and hit point lifecycle helpers", () => {
       },
     };
 
-    const hit = applyHpDamage(stableWithTemporaryHitPoints, 3, {
+    const hit = applyIsolatedHpDamageForTest(stableWithTemporaryHitPoints, 3, {
       deathFailuresAtZeroHp: 1,
     });
     expect(hit.tempHp).toBe(Hp(2));
@@ -440,19 +473,23 @@ describe("damage and hit point lifecycle helpers", () => {
     if (fighter === undefined || fighter.positiveHpUnconscious !== null) {
       throw new Error("Expected the synthetic character.");
     }
-    const atZero = applyHpDamage(fighter, Number(fighter.hp), {
+    const atZero = applyIsolatedHpDamageForTest(fighter, Number(fighter.hp), {
       deathFailuresAtZeroHp: 1,
     });
-    const withOneFailure = applyHpDamage(atZero, 1, {
+    const withOneFailure = applyIsolatedHpDamageForTest(atZero, 1, {
       deathFailuresAtZeroHp: 1,
     });
     expect(withOneFailure.zeroHpLifecycle).toMatchObject({
       deathSaves: { tag: "dying", deathSaves: { failures: 1 } },
     });
 
-    const criticalHit = applyHpDamage({ ...withOneFailure, tempHp: Hp(5) }, 4, {
-      deathFailuresAtZeroHp: 2,
-    });
+    const criticalHit = applyIsolatedHpDamageForTest(
+      { ...withOneFailure, tempHp: Hp(5) },
+      4,
+      {
+        deathFailuresAtZeroHp: 2,
+      },
+    );
     expect(criticalHit.tempHp).toBe(Hp(1));
     expect(criticalHit.zeroHpLifecycle).toMatchObject({
       policy: "usesDeathSavingThrows",
@@ -475,7 +512,7 @@ describe("damage and hit point lifecycle helpers", () => {
       ),
     ).toBe(state.combatants);
 
-    const atZero = applyHpDamage(fighter, Number(fighter.hp), {
+    const atZero = applyIsolatedHpDamageForTest(fighter, Number(fighter.hp), {
       deathFailuresAtZeroHp: 1,
     });
     if (atZero.zeroHpLifecycle.policy !== "usesDeathSavingThrows") {
@@ -504,7 +541,7 @@ describe("damage and hit point lifecycle helpers", () => {
     if (target === undefined || target.positiveHpUnconscious !== null) {
       throw new Error("Expected the synthetic target.");
     }
-    const knockedOut = applyHpDamage(target, Number(target.hp), {
+    const knockedOut = applyIsolatedHpDamageForTest(target, Number(target.hp), {
       deathFailuresAtZeroHp: 1,
       damageDisposition: { kind: "knockOut" },
     });
@@ -569,8 +606,16 @@ describe("damage and hit point lifecycle helpers", () => {
       }),
     ).toBe(concentratingState);
 
-    const fighterHole = concentrationSavingThrowHole(concentratingFighter, 4);
-    const goblinHole = concentrationSavingThrowHole(concentratingGoblin, 4);
+    const fighterHole = concentrationSavingThrowHole(
+      concentratingState,
+      concentratingFighter,
+      4,
+    );
+    const goblinHole = concentrationSavingThrowHole(
+      concentratingState,
+      concentratingGoblin,
+      4,
+    );
     if (fighterHole === null || goblinHole === null) {
       throw new Error("Expected Concentration Saving Throw holes.");
     }
@@ -659,22 +704,30 @@ describe("damage and hit point lifecycle helpers", () => {
       ),
     ).toBe(state);
 
-    const unsupportedReplacement = applyHpDamage(fighter, Number(fighter.hp), {
-      deathFailuresAtZeroHp: 1,
-      damageDisposition: {
-        kind: "zeroHitPointReplacement",
-        procedureRef: battleProcedureExecutionRefForTest(
-          "synthetic-unavailable-replacement",
-        ),
+    const unsupportedReplacement = applyIsolatedHpDamageForTest(
+      fighter,
+      Number(fighter.hp),
+      {
+        deathFailuresAtZeroHp: 1,
+        damageDisposition: {
+          kind: "zeroHitPointReplacement",
+          procedureRef: battleProcedureExecutionRefForTest(
+            "synthetic-unavailable-replacement",
+          ),
+        },
       },
-    });
-    const ordinaryDrop = applyHpDamage(fighter, Number(fighter.hp), {
-      deathFailuresAtZeroHp: 1,
-      damageDisposition: { kind: "ordinaryDamage" },
-    });
+    );
+    const ordinaryDrop = applyIsolatedHpDamageForTest(
+      fighter,
+      Number(fighter.hp),
+      {
+        deathFailuresAtZeroHp: 1,
+        damageDisposition: { kind: "ordinaryDamage" },
+      },
+    );
     expect(unsupportedReplacement).toEqual(ordinaryDrop);
 
-    const knockout = applyHpDamage(target, Number(target.hp), {
+    const knockout = applyIsolatedHpDamageForTest(target, Number(target.hp), {
       deathFailuresAtZeroHp: 1,
       damageDisposition: { kind: "knockOut" },
     });
@@ -743,14 +796,17 @@ describe("damage and hit point lifecycle helpers", () => {
     if (escapedTarget === undefined) {
       throw new Error("Expected the Charm target after damage cleanup.");
     }
-    expect(hasCondition(combatantConditions(escapedTarget), "charmed")).toBe(
-      false,
-    );
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, escapedTarget),
+        "charmed",
+      ),
+    ).toBe(false);
 
-    const zeroGoblin = applyHpDamage(target, Number(target.hp), {
+    const zeroGoblin = applyIsolatedHpDamageForTest(target, Number(target.hp), {
       deathFailuresAtZeroHp: 1,
     });
-    const damagedAtZero = applyHpDamage(zeroGoblin, 1, {
+    const damagedAtZero = applyIsolatedHpDamageForTest(zeroGoblin, 1, {
       deathFailuresAtZeroHp: 1,
     });
     expect(damagedAtZero.hp).toBe(zeroGoblin.hp);

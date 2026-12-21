@@ -171,12 +171,49 @@ export const SUPPORTED_FIGHTER_SKILL_OPTION_IDS = [
 export const SUPPORTED_FIGHTING_STYLE_OPTION_IDS = [
   ...SUPPORTED_FIGHTING_STYLE_UNIT_IDS.map(creationChoiceOptionId),
 ] as const satisfies ReadonlyArray<CreationChoiceOptionId>;
+/**
+ * The weapons whose mastery a character can choose: every published weapon,
+ * since Battle runs every Weapon Mastery.
+ */
 export const PHASE1_WEAPON_MASTERY_UNIT_IDS = [
   authoredUnitId(PHASE1_WEAPON_LONGSWORD_UNIT_ID),
   authoredUnitId(PHASE1_WEAPON_SPEAR_UNIT_ID),
   authoredUnitId(PHASE1_WEAPON_FLAIL_UNIT_ID),
   authoredUnitId(PHASE1_WEAPON_GREATAXE_UNIT_ID),
   authoredUnitId(PHASE1_WEAPON_QUARTERSTAFF_UNIT_ID),
+  authoredUnitId("weapon_club"),
+  authoredUnitId("weapon_greatclub"),
+  authoredUnitId("weapon_handaxe"),
+  authoredUnitId("weapon_javelin"),
+  authoredUnitId("weapon_mace"),
+  authoredUnitId("weapon_dart"),
+  authoredUnitId("weapon_light_crossbow"),
+  authoredUnitId("weapon_shortbow"),
+  authoredUnitId("weapon_sling"),
+  authoredUnitId("weapon_battleaxe"),
+  authoredUnitId("weapon_glaive"),
+  authoredUnitId("weapon_greatsword"),
+  authoredUnitId("weapon_halberd"),
+  authoredUnitId("weapon_lance"),
+  authoredUnitId("weapon_maul"),
+  authoredUnitId("weapon_morningstar"),
+  authoredUnitId("weapon_pike"),
+  authoredUnitId("weapon_rapier"),
+  authoredUnitId("weapon_shortsword"),
+  authoredUnitId("weapon_trident"),
+  authoredUnitId("weapon_warhammer"),
+  authoredUnitId("weapon_war_pick"),
+  authoredUnitId("weapon_whip"),
+  authoredUnitId("weapon_hand_crossbow"),
+  authoredUnitId("weapon_heavy_crossbow"),
+  authoredUnitId("weapon_longbow"),
+  authoredUnitId("weapon_musket"),
+  authoredUnitId("weapon_pistol"),
+  authoredUnitId("weapon_blowgun"),
+  authoredUnitId("weapon_dagger"),
+  authoredUnitId("weapon_light_hammer"),
+  authoredUnitId("weapon_scimitar"),
+  authoredUnitId("weapon_sickle"),
 ] as const satisfies ReadonlyArray<UnitRecord["id"]>;
 export const SUPPORTED_WEAPON_MASTERY_OPTION_IDS = [
   ...PHASE1_WEAPON_MASTERY_UNIT_IDS.map(creationChoiceOptionId),
@@ -266,6 +303,12 @@ export const CLASS_FEATURE_LANGUAGE_CHOICE_KEY =
   "class_feature_language_choice" satisfies UnitChoiceKey;
 export const DIVINE_ORDER_CHOICE_KEY = "divine_order" satisfies UnitChoiceKey;
 export const PRIMAL_ORDER_CHOICE_KEY = "primal_order" satisfies UnitChoiceKey;
+export const BLESSED_STRIKES_CHOICE_KEY =
+  "blessed_strikes" satisfies UnitChoiceKey;
+export const ELEMENTAL_FURY_CHOICE_KEY =
+  "elemental_fury" satisfies UnitChoiceKey;
+export const ELEMENTAL_AFFINITY_CHOICE_KEY =
+  "elemental_affinity" satisfies UnitChoiceKey;
 export const PALADIN_FIGHTING_STYLE_CHOICE_KEY =
   "paladin_fighting_style" satisfies UnitChoiceKey;
 export const RANGER_FIGHTING_STYLE_CHOICE_KEY =

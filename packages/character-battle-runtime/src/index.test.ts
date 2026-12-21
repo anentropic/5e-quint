@@ -1,3 +1,4 @@
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.activation-alternate-cost
 import { battleStateWithObjectCustody } from "../../battle-runtime/src/battle-reducer/battle-object-lifecycle.ts";
 import { characterCreature } from "../../battle-runtime/src/unit-profile-admission-creature-fixture.test-support.ts";
 import {
@@ -8,6 +9,11 @@ import {
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { battleRuntimeSessionWithState } from "../../battle-runtime/src/battle-runtime-context.ts";
 import { ownedChargedItemFixture } from "../../character-creation-runtime/src/owned-charged-item.test-support.ts";
+import {
+  SYNTHETIC_CANTRIP_OPTION_ID,
+  SYNTHETIC_STRIKE_OPTION_ID,
+  syntheticStrikeOptionCatalog,
+} from "../../character-creation-runtime/src/synthetic-feature-option.test-support.ts";
 // UNIT-IDENTITY-EVIDENCE: selected-identity-replay GH797-MONK-WHOLENESS-OF-BODY monk_wholeness_of_body
 // UNIT-IDENTITY-REPLAY: GH797-MONK-WHOLENESS-OF-BODY monk_wholeness_of_body doUseWholenessOfBody
 import { defineSelectedIdentityReplayWitness } from "../../battle-runtime/src/selected-identity-witness.test-support.ts";
@@ -42,6 +48,8 @@ import { attackActionOptionsForActor } from "../../battle-runtime/src/battle-red
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L12G-FOLLOWUP-DRUID-WILD-SHAPE-SENSE-LANGUAGE-PROJECTION druid_wild_shape
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L12G-FOLLOWUP-DRUID-WILD-SHAPE-BEAST-SPELLS-CASTING druid_wild_shape
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L3-FOLLOWUP-HALFLING-BRAVE-RUNTIME species_halfling_brave
+// UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection U581-582 cleric_blessed_strikes
+// UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection U581-582 druid_elemental_fury
 import {
   HEROIC_INSPIRATION_AVAILABLE,
   NO_HEROIC_INSPIRATION,
@@ -117,6 +125,7 @@ import {
   syntheticFinesseWeaponUnitId,
   syntheticFinesseWeaponUnitLibrary,
   syntheticRangedWeaponUnitId,
+  unsupportedNickUnitLibrary,
 } from "./sdk-integration.test-support.ts";
 import { characterUnarmoredArmorClassBases } from "./battle-character-build-projection.ts";
 import {
@@ -2139,9 +2148,16 @@ describe("Character Sheet battle handoff", () => {
   });
 
   test("passes Dagger's installed mastery reference to downstream support admission", () => {
-    const dagger = characterBattleSupportProjection(build, unitLibrary, [
-      { weaponUnitId: authoredUnitId("weapon_dagger") },
-    ]);
+    expect(
+      characterBattleSupportProjection(build, unitLibrary, [
+        { weaponUnitId: authoredUnitId("weapon_dagger") },
+      ]),
+    ).toMatchObject({ _tag: "Success" });
+    const dagger = characterBattleSupportProjection(
+      build,
+      unsupportedNickUnitLibrary,
+      [{ weaponUnitId: authoredUnitId("weapon_dagger") }],
+    );
 
     expect(dagger).toMatchObject({
       _tag: "Failure",
@@ -2268,7 +2284,7 @@ describe("Character Sheet battle handoff", () => {
         build: daggerBuild,
         currentHp: Hp(8),
         tempHp: Hp(0),
-        unitLibrary,
+        unitLibrary: unsupportedNickUnitLibrary,
       }),
     );
     const roster = composeBattleRoster([
@@ -2278,7 +2294,7 @@ describe("Character Sheet battle handoff", () => {
           kind: "available",
           input: {
             sheet,
-            unitLibrary,
+            unitLibrary: unsupportedNickUnitLibrary,
             statBlockCatalog,
             combatantId: combatantId("roster-selected-dagger-mastery"),
             displayName: "Roster Selected Dagger Mastery",
@@ -2300,6 +2316,215 @@ describe("Character Sheet battle handoff", () => {
           admissionReason: "unsupported_mechanics",
         },
       ],
+    });
+  });
+
+  test("runs a class feature option chosen for its on-hit mechanics, and rejects one its record lacks", () => {
+    const { divineOrderId, catalog } =
+      syntheticStrikeOptionCatalog(unitLibrary);
+    const buildChoosing = (optionId: string) =>
+      ({
+        ...build,
+        features: [
+          {
+            kind: "selectedClassChoice",
+            selectedFromUnitId: divineOrderId,
+            unitId: divineOrderId,
+            selectedOption: {
+              kind: "classFeatureOption",
+              optionId: creationChoiceOptionId(optionId),
+            },
+          },
+        ],
+      }) satisfies FixtureBuild;
+
+    const projection = characterBattleSupportProjection(
+      buildChoosing(SYNTHETIC_STRIKE_OPTION_ID),
+      catalog,
+      [],
+    );
+    if (Result.isFailure(projection)) {
+      throw new Error("Expected the chosen option to be admitted.");
+    }
+    expect(
+      projection.success.unitRefs.find(({ unit }) => unit.id === divineOrderId),
+    ).toMatchObject({
+      unit: { mechanics: { family: "on_hit_trigger" } },
+      supportProfiles: expect.arrayContaining(["attackDamageRider"]),
+    });
+    const cantripProjection = characterBattleSupportProjection(
+      buildChoosing(SYNTHETIC_CANTRIP_OPTION_ID),
+      catalog,
+      [],
+    );
+    if (Result.isFailure(cantripProjection)) {
+      throw new Error("Expected the chosen cantrip option to be admitted.");
+    }
+    expect(
+      cantripProjection.success.unitRefs.find(
+        ({ unit }) => unit.id === divineOrderId,
+      ),
+    ).toMatchObject({
+      unit: { mechanics: { family: "class_cantrip_damage_ability_modifier" } },
+      supportProfiles: expect.arrayContaining([
+        {
+          kind: "classCantripDamageModifier",
+          classCantripDamageModifier: { className: "cleric", ability: "wis" },
+        },
+      ]),
+    });
+    expect(
+      characterBattleSupportProjection(
+        buildChoosing("synthetic_missing"),
+        catalog,
+        [],
+      ),
+    ).toMatchObject({
+      _tag: "Failure",
+      failure: [
+        {
+          message:
+            "Battle Unit cleric_divine_order has no option synthetic_missing.",
+        },
+      ],
+    });
+  });
+
+  test.each([
+    [
+      "cleric_blessed_strikes",
+      "divine_strike",
+      "on_hit_trigger",
+      "attackDamageRider",
+    ],
+    [
+      "cleric_blessed_strikes",
+      "potent_spellcasting",
+      "class_cantrip_damage_ability_modifier",
+      {
+        kind: "classCantripDamageModifier",
+        classCantripDamageModifier: {
+          className: "cleric",
+          ability: "wis",
+          improvement: {
+            kind: "damageTemporaryHitPoints",
+            atClassLevel: 14,
+            recipientRangeFeet: 60,
+            abilityModifierMultiplier: 2,
+          },
+        },
+      },
+    ],
+    [
+      "druid_elemental_fury",
+      "primal_strike",
+      "on_hit_trigger",
+      "attackDamageRider",
+    ],
+    [
+      "druid_elemental_fury",
+      "potent_spellcasting",
+      "class_cantrip_damage_ability_modifier",
+      {
+        kind: "classCantripDamageModifier",
+        classCantripDamageModifier: {
+          className: "druid",
+          ability: "wis",
+          improvement: {
+            kind: "rangeIncrease",
+            atClassLevel: 15,
+            minimumRangeFeet: 10,
+            rangeIncreaseFeet: 300,
+          },
+        },
+      },
+    ],
+  ] as const)(
+    "admits the SRD %s option %s with its own mechanics",
+    (featureId, optionId, family, supportProfile) => {
+      const chosenFeatureId = authoredUnitId(featureId);
+      const projection = characterBattleSupportProjection(
+        {
+          ...build,
+          features: [
+            {
+              kind: "selectedClassChoice",
+              selectedFromUnitId: chosenFeatureId,
+              unitId: chosenFeatureId,
+              selectedOption: {
+                kind: "classFeatureOption",
+                optionId: creationChoiceOptionId(optionId),
+              },
+            },
+          ],
+        } satisfies FixtureBuild,
+        unitLibrary,
+        [],
+      );
+      if (Result.isFailure(projection)) {
+        throw new Error("Expected the chosen option to be admitted.");
+      }
+      expect(
+        projection.success.unitRefs.find(
+          ({ unit }) => unit.id === chosenFeatureId,
+        ),
+      ).toMatchObject({
+        unit: { mechanics: { family } },
+        supportProfiles: expect.arrayContaining([supportProfile]),
+      });
+    },
+  );
+
+  test("admits the chosen SRD Elemental Affinity damage type and its Resistance", () => {
+    const elementalAffinityId = authoredUnitId("sorcerer_elemental_affinity");
+    const projection = characterBattleSupportProjection(
+      {
+        ...build,
+        features: [
+          {
+            kind: "selectedClassChoice",
+            selectedFromUnitId: elementalAffinityId,
+            unitId: elementalAffinityId,
+            selectedOption: {
+              kind: "classFeatureOption",
+              optionId: creationChoiceOptionId("fire"),
+            },
+          },
+        ],
+      } satisfies FixtureBuild,
+      unitLibrary,
+      [],
+    );
+    if (Result.isFailure(projection)) {
+      throw new Error("Expected the chosen Elemental Affinity to be admitted.");
+    }
+    expect(
+      projection.success.unitRefs.find(
+        ({ unit }) => unit.id === elementalAffinityId,
+      ),
+    ).toMatchObject({
+      unit: {
+        mechanics: {
+          family: "composite",
+          parts: [
+            {
+              family: "passive",
+              grants: [{ kind: "grant_resistance", damageType: "fire" }],
+            },
+            {
+              family: "spell_damage_roll_ability_modifier",
+              spellFilter: { kind: "deals_damage_type", damageType: "fire" },
+              ability: "cha",
+            },
+          ],
+        },
+      },
+      supportProfiles: expect.arrayContaining([
+        {
+          kind: "passiveDamageResistance",
+          resistance: { damageType: { kind: "fixed", value: "fire" } },
+        },
+      ]),
     });
   });
 
@@ -3806,7 +4031,7 @@ describe("Character Sheet battle handoff", () => {
         reason: "characterBuildProjection",
         phase: "hitPoints",
         message:
-          "Character Sheet Hit Point maximum reduction must leave a positive Hit Point maximum.",
+          "Character Sheet Hit Point maximum reduction can't exceed the normal Hit Point maximum.",
       },
     });
   });
@@ -4286,6 +4511,141 @@ describe("Character Sheet battle handoff", () => {
       ),
     ).toBe(expectedMaximumHp);
     expect(characterSheetCurrentHp(handoff.success)).toBe(6);
+  });
+
+  test("adds the battle's Hit Point maximum drain to the sheet's reduction", () => {
+    const sheet = rebuildCharacterSheetFixture({
+      characterId: characterSheetId("character:sheet-drained-maximum"),
+      build,
+      hitPointMaximumReduction: Hp(3),
+      currentHp: Hp(7),
+      tempHp: Hp(0),
+      unitLibrary,
+    });
+    expect(Result.isSuccess(sheet)).toBe(true);
+    if (Result.isFailure(sheet)) return;
+    const sheetMaximumBeforeBattle = sheetMaximumHp(sheet.success);
+
+    const handoff = settleHandoffBranchToCharacterSheet({
+      sheet: sheet.success,
+      unitLibrary,
+      combatant: handoffBranchCombatant({
+        origin: {
+          kind: "character",
+          characterId: characterId("character:sheet-drained-maximum"),
+        },
+        hp: Hp(4),
+        maxHp: sheetMaximumBeforeBattle,
+        hitPointMaximumReduction: Hp(2),
+        tempHp: Hp(0),
+        positiveHpUnconscious: null,
+      }),
+    });
+
+    expect(Result.isSuccess(handoff)).toBe(true);
+    if (Result.isFailure(handoff)) return;
+    expect(handoff.success.hitPointMaximumReduction).toBe(5);
+    expect(
+      expectSuccess(
+        characterSheetHitPointMaximum({
+          sheet: handoff.success,
+          unitLibrary,
+        }),
+      ),
+    ).toBe(Number(sheetMaximumBeforeBattle) - 2);
+    expect(characterSheetCurrentHp(handoff.success)).toBe(4);
+  });
+
+  test("keeps the full drain of a character a drain killed: its maximum is 0", () => {
+    const sheet = rebuildCharacterSheetFixture({
+      characterId: characterSheetId("character:sheet-drained-to-death"),
+      build,
+      currentHp: Hp(5),
+      tempHp: Hp(0),
+      unitLibrary,
+    });
+    expect(Result.isSuccess(sheet)).toBe(true);
+    if (Result.isFailure(sheet)) return;
+    const maximum = sheetMaximumHp(sheet.success);
+
+    const handoff = settleHandoffBranchToCharacterSheet({
+      sheet: sheet.success,
+      unitLibrary,
+      combatant: handoffBranchCombatant({
+        origin: {
+          kind: "character",
+          characterId: characterId("character:sheet-drained-to-death"),
+        },
+        hp: Hp(0),
+        maxHp: maximum,
+        hitPointMaximumReduction: maximum,
+        tempHp: Hp(0),
+        positiveHpUnconscious: null,
+        zeroHpLifecycle: {
+          policy: "usesDeathSavingThrows",
+          deathSaves: { tag: "dead" },
+        },
+      }),
+    });
+
+    expect(Result.isSuccess(handoff)).toBe(true);
+    if (Result.isFailure(handoff)) return;
+    expect(handoff.success.hitPointMaximumReduction).toBe(maximum);
+    expect(handoff.success.hitPoints).toMatchObject({
+      tag: "zero",
+      lifecycle: { tag: "dead" },
+    });
+    expect(
+      expectSuccess(
+        characterSheetHitPointMaximum({ sheet: handoff.success, unitLibrary }),
+      ),
+    ).toBe(0);
+  });
+
+  test("keeps no more drain than the sheet's maximum when a drain ate into an ended increase", () => {
+    const sheet = rebuildCharacterSheetFixture({
+      characterId: characterSheetId("character:sheet-drained-past-increase"),
+      build,
+      hitPointMaximumReduction: Hp(1),
+      currentHp: Hp(5),
+      tempHp: Hp(0),
+      unitLibrary,
+    });
+    expect(Result.isSuccess(sheet)).toBe(true);
+    if (Result.isFailure(sheet)) return;
+    const maximum = sheetMaximumHp(sheet.success);
+
+    // Aid raised the battle maximum by 5, a drain floored at 1 took all but
+    // 1 of it, and then Aid ended: the drain is 4 more than the sheet's
+    // maximum.
+    const handoff = settleHandoffBranchToCharacterSheet({
+      sheet: sheet.success,
+      unitLibrary,
+      combatant: handoffBranchCombatant({
+        origin: {
+          kind: "character",
+          characterId: characterId("character:sheet-drained-past-increase"),
+        },
+        hp: Hp(0),
+        maxHp: maximum,
+        hitPointMaximumReduction: Hp(Number(maximum) + 4),
+        tempHp: Hp(0),
+        positiveHpUnconscious: null,
+        zeroHpLifecycle: {
+          policy: "usesDeathSavingThrows",
+          deathSaves: { tag: "dead" },
+        },
+      }),
+    });
+
+    expect(Result.isSuccess(handoff)).toBe(true);
+    if (Result.isFailure(handoff)) return;
+    expect(handoff.success.hitPointMaximumReduction).toBe(Number(maximum) + 1);
+    expect(
+      expectSuccess(
+        characterSheetHitPointMaximum({ sheet: handoff.success, unitLibrary }),
+      ),
+    ).toBe(0);
   });
 
   test("preserves remaining Temporary Hit Points from battle handoff", () => {
@@ -7549,9 +7909,16 @@ describe("Character Sheet battle handoff", () => {
         const combatant = requireCombatant(session.state, observerId);
         expect(combatant.standaloneConditions.blinded).toBe(true);
         expect(
-          combatantPerceptionCommunicationProjection(combatant, session.context)
-            .specialSenses,
-        ).toEqual(admitted ? [{ kind: "blindsight", rangeFeet: 30 }] : []);
+          combatantPerceptionCommunicationProjection(
+            session.state,
+            combatant,
+            session.context,
+          ).specialSenses,
+        ).toEqual([
+          ...(admitted ? [{ kind: "blindsight", rangeFeet: 30 }] : []),
+          // The Orc species trait grants Darkvision 120 at every level.
+          { kind: "darkvision", rangeFeet: 120 },
+        ]);
         expect(
           combatantCanSeeWithBlindsight({
             session,
@@ -7649,7 +8016,7 @@ describe("Character Sheet battle handoff", () => {
       ],
       restFeatureUses: [
         {
-          tag: "spellSlotRecovery",
+          tag: "resourceRecovery",
           featureUnitId: authoredUnitId("wizard_arcane_recovery"),
           usedSinceLongRest: true,
         },
@@ -7680,7 +8047,7 @@ describe("Character Sheet battle handoff", () => {
     ]);
     expect(settled.restFeatureUses).toEqual([
       {
-        tag: "spellSlotRecovery",
+        tag: "resourceRecovery",
         featureUnitId: authoredUnitId("wizard_arcane_recovery"),
         usedSinceLongRest: true,
       },
@@ -8598,6 +8965,63 @@ describe("Character Sheet battle handoff", () => {
     ).toBe(false);
   });
 
+  test("projects Sorcery Incarnate's Sorcery Point cost onto Innate Sorcery", () => {
+    const sheet = expectSuccess(
+      rebuildCharacterSheetFixture({
+        characterId: characterSheetId("character:sorcerer-sorcery-incarnate"),
+        build: sorcererLevelSevenBuild(),
+        currentHp: Hp(30),
+        tempHp: Hp(0),
+        unitLibrary,
+      }),
+    );
+    const characterInit = expectSuccess(
+      characterSheetBattleInit({
+        sheet,
+        unitLibrary,
+        statBlockCatalog,
+        combatantId: combatantId("combatant:sorcerer-sorcery-incarnate"),
+        displayName: "Sorcerer",
+        initiative: initiativeScore(12),
+        ammunitionStocks: [],
+      }),
+    );
+    if (characterInit.creatureInit.kind !== "character") {
+      throw new Error("Expected character battle creature init.");
+    }
+    expect(characterInit.creatureInit.activationAlternateCosts).toEqual([
+      {
+        featureUnitId: "sorcerer_innate_sorcery",
+        pointResourceUnitId: "sorcerer_font_of_magic",
+        points: resourceCount(2),
+      },
+    ]);
+
+    const levelFiveSheet = expectSuccess(
+      rebuildCharacterSheetFixture({
+        characterId: characterSheetId("character:sorcerer-level-five"),
+        build: sorcererMetamagicBuild(),
+        currentHp: Hp(24),
+        tempHp: Hp(0),
+        unitLibrary,
+      }),
+    );
+    const levelFiveInit = expectSuccess(
+      characterSheetBattleInit({
+        sheet: levelFiveSheet,
+        unitLibrary,
+        statBlockCatalog,
+        combatantId: combatantId("combatant:sorcerer-level-five"),
+        displayName: "Sorcerer",
+        initiative: initiativeScore(12),
+        ammunitionStocks: [],
+      }),
+    );
+    expect(levelFiveInit.creatureInit).not.toHaveProperty(
+      "activationAlternateCosts",
+    );
+  });
+
   test("bridges Metamagic facts through the shared Font of Magic point pool", () => {
     const characterSheetIdValue = characterSheetId(
       "character:sorcerer-metamagic-battle",
@@ -9196,7 +9620,11 @@ describe("Character Sheet battle handoff", () => {
     expect(characterSheetCurrentHp(recovered)).toBe(13);
     expect(recovered.resourceExpenditures).toEqual([]);
     expect(recovered.restFeatureUses).toEqual([
-      { tag: "uncannyMetabolism", usedSinceLongRest: true },
+      {
+        tag: "resourceRecovery",
+        featureUnitId: authoredUnitId("monk_uncanny_metabolism"),
+        usedSinceLongRest: true,
+      },
     ]);
 
     const focusUnit = unitLibrary.requireUnit(MONK_MONKS_FOCUS_UNIT_ID);
@@ -9262,7 +9690,11 @@ describe("Character Sheet battle handoff", () => {
     const afterBattle = expectSuccess(handoff);
 
     expect(afterBattle.restFeatureUses).toEqual([
-      { tag: "uncannyMetabolism", usedSinceLongRest: true },
+      {
+        tag: "resourceRecovery",
+        featureUnitId: authoredUnitId("monk_uncanny_metabolism"),
+        usedSinceLongRest: true,
+      },
     ]);
     expect(afterBattle.resourceExpenditures).toEqual([
       {
@@ -13155,7 +13587,7 @@ describe("Character Build battle projection", () => {
     expect(
       characterBattleWeaponAttackInitProjection({
         build: daggerBuild,
-        unitLibrary,
+        unitLibrary: unsupportedNickUnitLibrary,
         weaponMasteries: [{ weaponUnitId: authoredUnitId("weapon_dagger") }],
         classLevels: [{ className: "monk", level: 1 }],
       }),
@@ -16346,6 +16778,40 @@ function sorcererFontOfMagicBuild(): FixtureBuild {
   };
 }
 
+function sorcererLevelSevenBuild(): FixtureBuild {
+  const levelFive = sorcererMetamagicBuild();
+  const advancement = levelFive.progression.advancements[0];
+  const spellcasting = levelFive.spellcasting;
+  if (advancement === undefined || spellcasting === undefined) {
+    throw new Error("Expected a Sorcerer advancement and spellcasting.");
+  }
+  return {
+    ...levelFive,
+    spellcasting: {
+      ...spellcasting,
+      slotPools: {
+        spellcasting: {
+          kind: "spellcasting",
+          slots: [
+            { spellLevel: 1, count: 4 },
+            { spellLevel: 2, count: 3 },
+            { spellLevel: 3, count: 3 },
+            { spellLevel: 4, count: 1 },
+          ],
+        },
+      },
+    },
+    progression: {
+      ...levelFive.progression,
+      advancements: [
+        ...levelFive.progression.advancements,
+        advancement,
+        advancement,
+      ],
+    },
+  };
+}
+
 function sorcererMetamagicBuild(): FixtureBuild {
   return {
     ...sorcererFontOfMagicBuild(),
@@ -16750,6 +17216,7 @@ function handoffBranchCombatant(
     combatantId: combatantId("combatant:handoff-branch"),
     standaloneConditions: EMPTY_CONDITION_STATE,
     activeEffects: [],
+    hitPointMaximumReduction: Hp(0),
     ...combatant,
     origin: {
       classLevels: [{ className: "fighter", level: classLevel(1) }],

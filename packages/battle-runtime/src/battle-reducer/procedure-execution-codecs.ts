@@ -1,4 +1,7 @@
-import { AttackRollDefenseSelectionSchema } from "@dnd/shared/game-facts";
+import {
+  AttackRollDefenseSelectionSchema,
+  CharacterClassLevelSchema,
+} from "@dnd/shared/game-facts";
 import { Schema } from "effect";
 import { ATTACK_ROLL_MODES } from "@dnd/shared-algebras/runtime-hole-algebra";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
@@ -9,15 +12,20 @@ import {
 } from "@dnd/shared/game-facts";
 import { ClassLevel } from "@dnd/shared/types";
 import { AttackOutcomeTriggerExecutionSchema } from "./attack-outcome-codecs.ts";
+import { DamageTakenReactionTriggerSchema } from "../damage-taken-reaction-trigger.ts";
+import { SpellOutcomeTriggerSchema } from "../spell-outcome-trigger.ts";
 import { ElapsedTimeTicksSchema } from "@dnd/shared/elapsed-time";
 import {
   AbilitySchema,
   ActionRestrictionSchema,
+  ClassNameSchema,
   D20_TEST_DIE_MINIMUM_FACE,
   SizeSchema,
+  SpellSchoolSchema,
   WeaponUsageSchema,
 } from "@dnd/surface/surface/schema";
 import {
+  ATTACK_DAMAGE_RIDER_ROLL_ELIGIBILITIES,
   BATTLE_ATTACK_ACTION_ADDITIONAL_ATTACKS,
   BATTLE_CUNNING_STRIKE_OPTION_SELECTION_IDS,
   DRACONIC_ANCESTRY_DAMAGE_TYPES,
@@ -34,6 +42,7 @@ import {
   FOLLOW_UP_ATTACK_TARGET_BOUNDS,
   FOLLOW_UP_ATTACK_DAMAGE_ABILITY_MODIFIERS,
   WEAPON_MASTERY_CLEAVE_SUPPORT_PROFILE,
+  WEAPON_MASTERY_NICK_SUPPORT_PROFILE,
   type BattleFollowUpAttack,
 } from "../unit-feature-execution-constants.ts";
 import {
@@ -48,6 +57,96 @@ import {
   MovementDeltaFeet,
   MovementFeet,
 } from "./codec-building-blocks.ts";
+
+const OngoingFeatureAugmentConditionsSchema = Schema.NonEmptyArray(
+  Schema.Literals(CONDITIONS),
+);
+
+/**
+ * What an augment adds to an Ongoing Feature while it is active, or when it
+ * starts: condition immunity, conditions that end on activation, and how
+ * many Metamagic options can apply to each spell.
+ */
+export const OngoingFeatureAugmentAdditionSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("conditionImmunityWhileActive"),
+    conditions: OngoingFeatureAugmentConditionsSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("conditionsEndOnActivation"),
+    conditions: OngoingFeatureAugmentConditionsSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("metamagicOptionsPerSpellWhileActive"),
+    count: Schema.Number.check(
+      Schema.isInt(),
+      Schema.isGreaterThanOrEqualTo(1),
+    ),
+  }),
+]);
+export type OngoingFeatureAugmentAddition =
+  typeof OngoingFeatureAugmentAdditionSchema.Type;
+
+const PositiveIntegerNumberSchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(1),
+);
+
+/**
+ * What each creature that benefits from an active Emanation aura gains: a
+ * bonus to its saving throws (Aura of Protection), or Immunity to conditions
+ * (Aura of Courage, Aura of Devotion).
+ */
+export const EmanationAuraMemberGrantSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("savingThrowBonus"),
+    amount: Schema.Struct({
+      kind: Schema.Literal("originAbilityModifier"),
+      ability: AbilitySchema,
+      minimum: PositiveIntegerNumberSchema,
+    }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("conditionImmunity"),
+    conditions: Schema.NonEmptyArray(Schema.Literals(CONDITIONS)),
+  }),
+]);
+export type EmanationAuraMemberGrant =
+  typeof EmanationAuraMemberGrantSchema.Type;
+
+/**
+ * An Emanation aura that originates from its owner: who can be in it, when it
+ * is inactive, what a creature in more than one such aura benefits from, and
+ * what each member gains (Aura of Protection). The table reports the members.
+ */
+export const EmanationAuraSchema = Schema.Struct({
+  radiusFeet: MovementFeet,
+  members: Schema.Literal("selfAndAllies"),
+  inactiveWhileOriginHas: Schema.Literal("incapacitated"),
+  overlap: Schema.Literal("oneAuraOfThisFeature"),
+  memberGrants: Schema.NonEmptyArray(EmanationAuraMemberGrantSchema),
+});
+export type EmanationAura = typeof EmanationAuraSchema.Type;
+/**
+ * A damage roll the user may make when using another feature: its dice count
+ * is an ability modifier with a minimum, and each creature that fails its
+ * save against that use takes the total as damage (Sear Undead).
+ */
+export const FeatureFailedSaveDamageRollSchema = Schema.Struct({
+  dice: Schema.Struct({
+    count: Schema.Struct({
+      ability: AbilitySchema,
+      minimum: Schema.Number.check(
+        Schema.isInt(),
+        Schema.isGreaterThanOrEqualTo(1),
+      ),
+    }),
+    dieSize: DamageDieSizeSchema,
+  }),
+  damageType: DamageTypeSchema,
+});
+export type FeatureFailedSaveDamageRoll =
+  typeof FeatureFailedSaveDamageRollSchema.Type;
 
 export const LiteralUnitSupportProcedureExecutionSchema = Schema.Literals([
   "markedCreatureDefensesDisclosure",
@@ -88,6 +187,9 @@ export const WeaponMasteryProcedureExecutionSchema = Schema.Union([
     kind: Schema.Literal(WEAPON_MASTERY_CLEAVE_SUPPORT_PROFILE),
     trigger: AttackOutcomeTriggerExecutionSchema,
     followUpAttack: FollowUpAttackExecutionSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(WEAPON_MASTERY_NICK_SUPPORT_PROFILE),
   }),
 ]);
 
@@ -302,18 +404,37 @@ export const RogueSteadyAimProcedureExecutionSchema = Schema.Struct({
 export const PotentCantripProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("potentCantrip"),
   potentCantrip: Schema.Struct({
-    trigger: Schema.Struct({
-      kind: Schema.Literal("castCantripAtCreature"),
-      cantripKind: Schema.Literal("damaging"),
-    }),
-    outcomes: Schema.Tuple([
-      Schema.Literal("missWithAttackRoll"),
-      Schema.Literal("targetSucceedsSavingThrow"),
-    ]),
-    damage: Schema.Literal("halfCantripDamageIfAny"),
+    triggers: Schema.NonEmptyArray(SpellOutcomeTriggerSchema),
+    damage: Schema.Literal("halfSpellDamageIfAny"),
     additionalEffect: Schema.Literal("none"),
   }),
 });
+
+export const ClassCantripDamageModifierProcedureExecutionSchema = Schema.Struct(
+  {
+    kind: Schema.Literal("classCantripDamageModifier"),
+    classCantripDamageModifier: Schema.Struct({
+      className: ClassNameSchema,
+      ability: AbilitySchema,
+      improvement: Schema.optionalKey(
+        Schema.Union([
+          Schema.Struct({
+            kind: Schema.Literal("rangeIncrease"),
+            atClassLevel: CharacterClassLevelSchema,
+            minimumRangeFeet: Schema.Literal(10),
+            rangeIncreaseFeet: Schema.Literal(300),
+          }),
+          Schema.Struct({
+            kind: Schema.Literal("damageTemporaryHitPoints"),
+            atClassLevel: CharacterClassLevelSchema,
+            recipientRangeFeet: Schema.Literal(60),
+            abilityModifierMultiplier: Schema.Literal(2),
+          }),
+        ]),
+      ),
+    }),
+  },
+);
 
 export const GrapplerProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("grappler"),
@@ -340,10 +461,7 @@ export const GrapplerProcedureExecutionSchema = Schema.Struct({
 export const RetaliationReactionAttackProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("retaliationReactionAttack"),
   retaliation: Schema.Struct({
-    trigger: Schema.Struct({
-      kind: Schema.Literal("takesDamageFromCreatureWithinFiveFeet"),
-      rangeFeet: Schema.Literal(5),
-    }),
+    trigger: DamageTakenReactionTriggerSchema,
     response: Schema.Struct({
       kind: Schema.Literal("oneMeleeWeaponOrUnarmedStrikeAgainstDamageSource"),
       actionCost: Schema.Literal("reaction"),
@@ -446,6 +564,36 @@ export const PassiveAbilityCheckRollModeProcedureExecutionSchema =
         kind: Schema.Literal("endingCondition"),
         condition: Schema.Literal("grappled"),
       }),
+    }),
+  });
+
+/**
+ * The spells whose damage rolls a modifier joins: a spell the caster casts
+ * that deals the damage type (SRD 5.2.1 classes.md: Elemental Affinity), or a
+ * spell of the school the caster casts through the class's Spellcasting
+ * feature (Empowered Evocation: "a Wizard spell from the Evocation school").
+ */
+export const SpellDamageRollAbilityModifierSpellFilterSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("dealsDamageType"),
+    damageType: DamageTypeSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("classSpellSchool"),
+    className: ClassNameSchema,
+    school: SpellSchoolSchema,
+  }),
+]);
+export type SpellDamageRollAbilityModifierSpellFilter = Schema.Schema.Type<
+  typeof SpellDamageRollAbilityModifierSpellFilterSchema
+>;
+
+export const SpellDamageRollAbilityModifierProcedureExecutionSchema =
+  Schema.Struct({
+    kind: Schema.Literal("spellDamageRollAbilityModifier"),
+    spellDamageRollAbilityModifier: Schema.Struct({
+      ability: AbilitySchema,
+      spellFilter: SpellDamageRollAbilityModifierSpellFilterSchema,
     }),
   });
 
@@ -851,9 +999,7 @@ export const AttackDamageRiderProcedureExecutionSchema = Schema.Union([
     optional: Schema.Literal(true),
     usageLimit: Schema.Literal("oncePerTurn"),
     trigger: AttackOutcomeTriggerExecutionSchema,
-    eligibility: Schema.Literal(
-      "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
-    ),
+    eligibility: Schema.Literals(ATTACK_DAMAGE_RIDER_ROLL_ELIGIBILITIES),
     classLevel: ClassLevel,
     dice: Schema.Struct({
       kind: Schema.Literal("classLevelTable"),
@@ -862,6 +1008,16 @@ export const AttackDamageRiderProcedureExecutionSchema = Schema.Union([
         Schema.Struct({ atLevel: Schema.Finite, count: Schema.Finite }),
       ),
     }),
+    damageType: Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("sameAsAttack") }),
+      Schema.Struct({
+        kind: Schema.Literal("chosenAtHit"),
+        options: Schema.TupleWithRest(
+          Schema.Tuple([DamageTypeSchema, DamageTypeSchema]),
+          [DamageTypeSchema],
+        ),
+      }),
+    ]),
   }),
   Schema.Struct({
     kind: Schema.Literal("attackDamageRider"),
@@ -1207,25 +1363,41 @@ export const MagicActionSaveGatedConditionProcedureExecutionSchema =
         action: Schema.Literal("magic"),
       }),
       spends: MechanicalSingleResourceSpendSchema,
-      targetSelection: Schema.Struct({
-        kind: Schema.Literal("visibleCreaturesWithinRange"),
-        rangeFeet: MovementFeet,
-        count: Schema.Struct({
-          kind: Schema.Literal("abilityModifier"),
-          ability: Schema.Literal("cha"),
-          minimum: Schema.Literal(1),
+      targetSelection: Schema.Union([
+        Schema.Struct({
+          kind: Schema.Literal("visibleCreaturesWithinRange"),
+          rangeFeet: MovementFeet,
+          count: Schema.Struct({
+            kind: Schema.Literal("abilityModifier"),
+            ability: Schema.Literal("cha"),
+            minimum: Schema.Literal(1),
+          }),
         }),
-      }),
+        Schema.Struct({
+          kind: Schema.Literal("chosenCreaturesOfTypeWithinRange"),
+          rangeFeet: MovementFeet,
+          creatureTypes: Schema.NonEmptyArray(Schema.Literals(CREATURE_TYPES)),
+        }),
+      ]),
       save: Schema.Struct({
         ability: Schema.Literal("wis"),
         dc: Schema.Literal("classSpellcastingSpellSaveDc"),
       }),
-      onFail: Schema.Struct({
-        condition: Schema.Literal("frightened"),
-        durationTicks: ElapsedTimeTicksSchema,
-        earlyEnd: Schema.Literal("targetTakesAnyDamage"),
-        turnRestriction: Schema.Literal("moveActionOrBonusAction"),
-      }),
+      onFail: Schema.Union([
+        Schema.Struct({
+          kind: Schema.Literal("frightenedOneOfMoveActionOrBonusAction"),
+          durationTicks: ElapsedTimeTicksSchema,
+          conditions: Schema.Tuple([Schema.Literal("frightened")]),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("frightenedIncapacitatedMovingAway"),
+          durationTicks: ElapsedTimeTicksSchema,
+          conditions: Schema.Tuple([
+            Schema.Literal("frightened"),
+            Schema.Literal("incapacitated"),
+          ]),
+        }),
+      ]),
     }),
   });
 
@@ -1433,12 +1605,28 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
     }),
   }),
   Schema.Struct({
-    kind: Schema.Literal("ongoingFeatureConditionImmunity"),
+    kind: Schema.Literal("ongoingFeatureAugment"),
     ongoingFeatureRef: BattleProcedureExecutionRef,
-    conditions: Schema.Tuple([
-      Schema.Literal("charmed"),
-      Schema.Literal("frightened"),
-    ]),
+    additions: Schema.NonEmptyArray(OngoingFeatureAugmentAdditionSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emanationAura"),
+    aura: EmanationAuraSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emanationAuraRadius"),
+    auraRef: BattleProcedureExecutionRef,
+    radiusFeet: MovementFeet,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emanationAuraMemberGrant"),
+    auraRef: BattleProcedureExecutionRef,
+    grant: EmanationAuraMemberGrantSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("featureFailedSaveDamageRoll"),
+    featureRef: BattleProcedureExecutionRef,
+    roll: FeatureFailedSaveDamageRollSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("ongoingFeatureActivationMovementRider"),
@@ -1466,6 +1654,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   SleeplessProcedureExecutionSchema,
   RogueSteadyAimProcedureExecutionSchema,
   PotentCantripProcedureExecutionSchema,
+  ClassCantripDamageModifierProcedureExecutionSchema,
   GrapplerProcedureExecutionSchema,
   RetaliationReactionAttackProcedureExecutionSchema,
   TacticalMasterReplacementProcedureExecutionSchema,
@@ -1475,6 +1664,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   PassiveSavingThrowRollModeProcedureExecutionSchema,
   PassiveAbilityCheckRollModeProcedureExecutionSchema,
   PassiveDamageResistanceProcedureExecutionSchema,
+  SpellDamageRollAbilityModifierProcedureExecutionSchema,
   PassiveSpeedBonusProcedureExecutionSchema,
   PassiveSpeedKindGrantsProcedureExecutionSchema,
   AcrobaticMovementProcedureExecutionSchema,
@@ -1549,6 +1739,7 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   PaladinSacredWeaponProcedureExecutionSchema,
   RogueSteadyAimProcedureExecutionSchema,
   PotentCantripProcedureExecutionSchema,
+  ClassCantripDamageModifierProcedureExecutionSchema,
   GrapplerProcedureExecutionSchema,
   RetaliationReactionAttackProcedureExecutionSchema,
 ]);

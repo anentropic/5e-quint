@@ -1,3 +1,4 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 import { spellDamageApplication } from "./spells-damage-fills.ts";
 import { spellFillSetTargetSelection } from "./spells-resolve-fill-set.ts";
 import { optionalProperty } from "../optional-property.ts";
@@ -61,11 +62,13 @@ import {
   damageAmountByTypeAfterSaveDamageResult,
   saveGateDamageResultForOutcome,
   spellDamageByTypeForTarget,
-  spellDamageHole,
   NO_SAVE_METAMAGIC_SELECTIONS,
   spellSavingThrowOutcomeHole,
-  validateSpellDamageFill,
 } from "./spells-holes-fills.ts";
+import {
+  saveGatedDamageRollHole,
+  saveGatedDamageRollResolution,
+} from "./save-gated-damage-roll-options.ts";
 import { resolveSavingThrowOutcomes } from "./spells-resolve-save-gates.ts";
 import { isTriggeredReactionSpellInvocation } from "./spell-interrupt-procedure-kinds.ts";
 import {
@@ -452,6 +455,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
     !afterDamageRetaliationReactionSpellMatchesTrigger(
       input.invocation,
       input.frame,
+      input.subject.reactorId,
     )
   ) {
     return invalidResult(
@@ -533,20 +537,20 @@ export function resolveTriggeredReactionSaveGatedDamage(
     }
     /* v8 ignore stop -- @preserve */
     return needsHolesResult(input.state, input.subject, [
-      spellDamageHole(input.invocation),
+      saveGatedDamageRollHole(
+        input.state.combatants.get(input.subject.reactorId),
+        input.invocation,
+      ),
     ]);
   }
-  const damageValidation = validateSpellDamageFill(
-    fillSet.damageRoll,
+  const damageResolution = saveGatedDamageRollResolution(
+    input.state.combatants.get(input.subject.reactorId),
     input.invocation,
-    false,
+    fillSet.damageRoll,
   );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (damageValidation !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(input.state, "invalidFill", damageValidation);
+  if (damageResolution.tag === "invalid") {
+    return invalidResult(input.state, "invalidFill", damageResolution.message);
   }
-  /* v8 ignore stop -- @preserve */
   const target = input.state.combatants.get(input.frame.damageSourceId);
   /* v8 ignore start -- @preserve -- The public interrupt dispatcher proves every checkpoint actor is still present before admitting this reaction command. */
   if (target === undefined) {
@@ -559,7 +563,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
   /* v8 ignore stop -- @preserve */
   const spellDamageByType = spellDamageByTypeForTarget(
     target,
-    input.invocation,
+    damageResolution.invocation,
     fillSet.damageRoll,
     "full",
   );
@@ -620,7 +624,11 @@ export function resolveTriggeredReactionSaveGatedDamage(
       saveDamageResult,
     ),
   );
-  const concentrationSave = concentrationSavingThrowHole(target, damageAmount);
+  const concentrationSave = concentrationSavingThrowHole(
+    input.state,
+    target,
+    damageAmount,
+  );
   const concentrationLifecycleHoles =
     damageLifecycleConcentrationSavingThrowHoles({
       state: input.state,
@@ -660,6 +668,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
   }
   /* v8 ignore stop -- @preserve */
   const damageDispositionHole = zeroHitPointReplacementDispositionHole({
+    state: input.state,
     damageSourceId: input.subject.reactorId,
     target,
     damageAmount,
@@ -733,7 +742,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
   const application = spellDamageApplication(
     castingState,
     input.frame.damageSourceId,
-    input.invocation,
+    damageResolution.invocation,
     fillSet.damageRoll,
     false,
     {

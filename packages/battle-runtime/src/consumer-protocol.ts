@@ -16,7 +16,11 @@ export {
   CombatantId,
   type InitiativeScore,
 } from "./identity.ts";
-export { combatantConditions } from "./active-effect/condition-ledger.ts";
+export {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+  type CombatantConditionsBattle,
+} from "./battle-reducer/combatant-conditions.ts";
 export {
   LETHAL_EXHAUSTION_LEVEL,
   type BattleExhaustionConditionLevel,
@@ -139,6 +143,8 @@ export {
   type CharacterBattleFeaturePreparedSpellInit,
   type CharacterBattleDruidCircleLandSpellInit,
   type CharacterBattleInvocationSpellAccessInit,
+  type CharacterBattleActivationAlternateCostInit,
+  type CharacterBattleSpellSlotForFeatureUseExchangeInit,
   type CharacterBattleMetamagicInit,
   type CharacterBattleResourceInit,
   type CharacterBattleFeatSpellAccessInit,
@@ -167,6 +173,7 @@ export type {
 } from "./battle-action-options.ts";
 export {
   INITIATIVE_PROFICIENCY_AND_SWAP_SUPPORT_PROFILE,
+  battleUnitForSelectedFeatureOption,
   battleUnitRefWithSupportProfiles,
   martialArtsAttackProjectionProfileForUnit,
   parseSupportedUnitFeatureProfile,

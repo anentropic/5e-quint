@@ -25,6 +25,7 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "actionSpell.cast": refine("spellOperations"),
   "actionSpell.ready": tool("ready_spell"),
   "actionSpell.repeatSiphon": tool("repeat_melee_spell_attack"),
+  attackActionOffHandAttack: tool("attack"),
   "bonusAction.martialArtsUnarmedStrike": tool("attack"),
   "bonusAction.offHandAttack": tool("attack"),
   "bonusAction.statBlockActionOption": refine("statBlockBonusActions"),
@@ -111,6 +112,9 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "runtimeCommand.pickUpHeldWeapon": tool("interact_with_object"),
   "runtimeCommand.pickUpWeaponToCarry": tool("interact_with_object"),
   "runtimeCommand.changeWeaponGrip": tool("change_weapon_grip"),
+  "runtimeCommand.exchangeSpellSlotForFeatureUse": tool(
+    "spend_spell_slot_for_feature_use",
+  ),
   "runtimeCommand.persistentAreaSaveCompositeSave": tool("resolve_spell_save"),
   "runtimeCommand.persistentAreaSaveConditionEscapeSave":
     tool("resolve_spell_save"),
@@ -134,6 +138,7 @@ export const BATTLE_SUBJECT_EXPOSURE = {
     "change_transformation",
   ),
   "runtimeCommand.reportReadyTrigger": tool("report_ready_trigger"),
+  "runtimeCommand.reportEmanationAuraMembers": tool("report_aura_members"),
   "runtimeCommand.retaliationAttack": tool("attack"),
   "runtimeCommand.standFromProne": tool("stand_up"),
   "runtimeCommand.startTurn": tool("start_turn"),

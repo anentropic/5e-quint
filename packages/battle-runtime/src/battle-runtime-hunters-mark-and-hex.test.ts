@@ -263,7 +263,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
     );
     expect(spellDamage).toMatchObject({
       label: "Spell damage (1d8-cold+1d6-force)",
-      spellMarkedDamageRiders: [
+      spellTargetDamageRiders: [
         expect.objectContaining({ targetCombatantId: goblinId }),
       ],
     });
@@ -323,7 +323,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
 
     expect(damage).toMatchObject({
       label: "weapon_longsword damage (1d8+1d6+3-slashing)",
-      spellMarkedDamageRiders: [
+      spellTargetDamageRiders: [
         expect.objectContaining({ targetCombatantId: goblinId }),
       ],
     });
@@ -1055,7 +1055,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
           holeId: SPELL_CAST_REACTION_FACTS_HOLE_ID,
           spatialFacts: [
             {
-              kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+              kind: "spellCasterWithinReactionRange",
               reactorId: skeletonId,
               casterId: fighterId,
               sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
@@ -1068,6 +1068,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
                 ),
               ),
               rangeFeet: movementFeet(60),
+              reactorCanSeeCaster: true,
             },
           ],
         },
@@ -1204,7 +1205,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
     );
     expect(damage).toMatchObject({
       label: "weapon_longsword damage (1d8+1d6+3-slashing)",
-      spellMarkedDamageRiders: [
+      spellTargetDamageRiders: [
         expect.objectContaining({
           targetCombatantId: goblinId,
           damage: expect.objectContaining({ damageType: "necrotic" }),
@@ -1567,7 +1568,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
     );
     expect(damage).toMatchObject({
       label: "weapon_longsword damage (1d8+1d6+3-slashing)",
-      spellMarkedDamageRiders: [
+      spellTargetDamageRiders: [
         expect.objectContaining({ targetCombatantId: goblinId }),
       ],
     });
@@ -1598,7 +1599,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
       ),
       label: "Invalid Hunter's Mark invocation",
       critical: false,
-      spellMarkedDamageRiders: [],
+      spellTargetDamageRiders: [],
     };
 
     expect(

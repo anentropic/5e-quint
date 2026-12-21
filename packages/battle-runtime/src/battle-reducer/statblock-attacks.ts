@@ -1,5 +1,5 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
-import { combatantConditions } from "../active-effect/condition-ledger.ts";
+import { combatantConditions } from "./combatant-conditions.ts";
 import { explicitThrownWeaponDelivery } from "../weapon-attack-delivery.ts";
 // The mutual import cycle with statblock.ts is tolerated
 // because all imported bindings are function values used only at call time.
@@ -42,7 +42,6 @@ import {
 import {
   UNARMED_STRIKE_NAME,
   type BoundSupportedAttackActionOption,
-  type BattleWeaponDamage,
   type AdmittedThrownWeaponDelivery,
   type CharacterUnarmedStrikeActionOption,
   type CharacterWeaponAttackActionOption,
@@ -56,6 +55,7 @@ import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
 import {
   type AttackDamageRider,
+  type OfferedAttackDamageRider,
   type AttackTargetConstraint,
   type BattleAttackHostSubject,
   type AttackRollMissToHitReplacement,
@@ -68,14 +68,17 @@ import {
   type BattleTargetSpatialFact,
   type BattleTurnResources,
   type PendingAttackRollMissToHitReplacementContext,
-  type SpellMarkedDamageRider,
+  type SpellTargetDamageRider,
   type SpellAttackDamageComponent,
   type WeaponDamageDiceRollChoiceFill,
 } from "../battle-state-execution.ts";
 import { type AttackDamageDieFloorChoiceFill } from "./attack-damage-die-floor-choice.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
+import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { spellAttackRange } from "../procedure-execution/spell-attack-kind.ts";
 import type { SpellAttackKind } from "../active-effect/execution-vocabulary.ts";
+import type { BattleTurnAnchor } from "../active-effect/types.ts";
+import type { LaterSpellDamageRollSource } from "./spell-damage-roll-ability-modifier-uses.ts";
 import {
   isCharacterBattleCreatureState,
   ongoingFeatureProfileForSourceKey,
@@ -85,6 +88,7 @@ import {
   ongoingFeatureProfileIsRecklessAttackForFrenzy,
 } from "./barbarian-frenzy.ts";
 import { STANDARD_CREATURE_MELEE_REACH_FEET } from "./domain-constants.ts";
+import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
 import {
   FRENZY_DAMAGE_TYPE_HOLE_ID,
   FRENZY_DAMAGE_TYPE_HOLE_INSTANCE,
@@ -175,6 +179,10 @@ export function attackGrantForHostSubject(
       () => "lightWeaponExtraAttack" as const,
     ),
     Match.when(
+      { tag: "attackActionOffHandAttack" },
+      () => "lightWeaponExtraAttack" as const,
+    ),
+    Match.when(
       { tag: "bonusAction", action: "martialArtsUnarmedStrike" },
       () => "martialArtsBonusUnarmedStrike" as const,
     ),
@@ -216,7 +224,7 @@ export function attackOutcomeFactsForAttack(
   grantedBy: AttackGrant,
 ): AttackOutcomeFacts {
   return {
-    ...attackMadeWith(attack),
+    ...attackMadeWith(state, attackerId, attack),
     grantedBy,
     attackRange: Match.value(attackTargetConstraint(attack)).pipe(
       Match.when({ kind: "meleeReach" }, () => "melee" as const),
@@ -276,11 +284,17 @@ function attackRollAbility(
 
 /**
  * What an attack is made with: the weapon, and whether the attacker can use its
- * mastery property, or an Unarmed Strike. A stat block's own attack (a Wild
- * Shape form's Bite) is made with neither, so it matches no source facet and
- * no weapon category, usage or properties facet.
+ * mastery property, or an Unarmed Strike. A stat block's own attack is the
+ * Beast form's attack when its attacker is in Wild Shape (a character makes a
+ * stat block attack only from its Wild Shape form), and otherwise another
+ * stat block attack (a monster's Bite). Neither has weapon facts, so neither
+ * matches a weapon category, usage or properties facet.
  */
-function attackMadeWith(attack: SupportedAttackActionOption): AttackMadeWith {
+function attackMadeWith(
+  state: BattleState,
+  attackerId: CombatantId,
+  attack: SupportedAttackActionOption,
+): AttackMadeWith {
   return Match.value(attack).pipe(
     Match.when({ kind: "weapon" }, ({ weapon }) => ({
       attackSource: "weapon" as const,
@@ -292,7 +306,13 @@ function attackMadeWith(attack: SupportedAttackActionOption): AttackMadeWith {
       attackSource: "unarmedStrike" as const,
     })),
     Match.when({ kind: "statBlockAttack" }, () => ({
-      attackSource: "statBlockAttack" as const,
+      attackSource:
+        combatantActiveDruidWildShape(
+          state,
+          state.combatants.get(attackerId),
+        ) === null
+          ? ("statBlockAttack" as const)
+          : ("wildShapeFormAttack" as const),
     })),
     Match.exhaustive,
   );
@@ -360,16 +380,6 @@ function thrownWeaponTargetConstraint(
     normalFeet: movementFeet(delivery.range.normal),
     longFeet: movementFeet(delivery.range.long),
   };
-}
-
-export function selectedWeaponDamage(
-  weapon: CharacterWeaponAttackActionOption["weapon"],
-): BattleWeaponDamage {
-  if (weapon.damage.kind !== "dice") {
-    throw new Error("Battle Attack requires dice weapon damage.");
-  }
-
-  return weapon.damage;
 }
 
 export function attackActionOptionName(
@@ -503,9 +513,14 @@ export function attackDamage(attack: SupportedAttackActionOption):
       readonly damageType: DamageType;
     } {
   return Match.value(attack).pipe(
-    Match.when({ kind: "weapon" }, (weaponAttack) =>
-      selectedWeaponDamage(weaponAttack.weapon),
-    ),
+    Match.when({ kind: "weapon" }, (weaponAttack) => {
+      const damage = weaponAttack.weapon.damage;
+      // A flat weapon's amount (the Blowgun's 1) is in attackDamageModifier,
+      // as an Unarmed Strike's base damage is, so it isn't repeated here.
+      return damage.kind === "dice"
+        ? damage
+        : { dice: 0, dieSize: 1, flat: 0, damageType: damage.damageType };
+    }),
     Match.when({ kind: "unarmedStrike" }, (unarmedStrike) =>
       unarmedStrikeAttackDamage(unarmedStrike),
     ),
@@ -582,7 +597,29 @@ export type AttackDamageComponent = {
   readonly damageType: DamageType;
   readonly operation?: "add" | "subtract";
   readonly minimumDamageTotal?: 1;
+  /**
+   * The casting whose own damage roll this is, when it is a spell's damage
+   * added to the attack (a smite's, Divine Favor's, Hex's): a modifier on
+   * "one damage roll of that spell" can go on it.
+   */
+  readonly spellDamageRoll?: LaterSpellDamageRollSource;
 };
+
+function spellDamageRollSource(rider: {
+  readonly sourceCombatantId: CombatantId;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly castOn: BattleTurnAnchor | null;
+}): { readonly spellDamageRoll?: LaterSpellDamageRollSource } {
+  return rider.castOn === null
+    ? {}
+    : {
+        spellDamageRoll: {
+          sourceCombatantId: rider.sourceCombatantId,
+          sourceProcedureRef: rider.sourceProcedureRef,
+          castOn: rider.castOn,
+        },
+      };
+}
 
 export function attackDamageRiderDiceCount(
   profile: Extract<
@@ -839,7 +876,7 @@ function attackBaseDamageTypes(
   attack: SupportedAttackActionOption,
 ): readonly [DamageType, ...DamageType[]] {
   if (attack.kind === "weapon") {
-    return [selectedWeaponDamage(attack.weapon).damageType];
+    return [attack.weapon.damage.damageType];
   }
   if (attack.kind === "unarmedStrike") {
     return [attack.effect.damage.damageType];
@@ -867,7 +904,7 @@ export function targetHasAdjacentNonIncapacitatedAlly(
       ally !== undefined &&
       fact.allyId !== attackerId &&
       fact.allyId !== targetId &&
-      !isIncapacitated(combatantConditions(ally))
+      !isIncapacitated(combatantConditions(state, ally))
     );
   });
 }
@@ -884,13 +921,13 @@ export function eligibleAttackDamageRiders(
     FrenzyDamageTypeDecision,
     { readonly tag: "notApplicable" | "selected" }
   >,
-): readonly AttackDamageRider[] {
+): readonly OfferedAttackDamageRider[] {
   const attacker = state.combatants.get(attackerId);
   if (!isCharacterBattleCreatureState(attacker)) {
     return [];
   }
   const profileRiders = attacker.origin.execution.procedureBindings.flatMap(
-    (binding): readonly AttackDamageRider[] => {
+    (binding): readonly OfferedAttackDamageRider[] => {
       if (
         binding.procedure.kind !== "unitFeature" ||
         binding.procedure.execution.kind !== "attackDamageRider"
@@ -917,23 +954,25 @@ export function eligibleAttackDamageRiders(
           frenzyDamageType,
         });
       }
-      const damageType = selectedAttackDamageTypeForProfile({
-        state,
-        attackerId,
-        attack,
-        grantedBy,
-        attackRoll,
-        targetId,
-        targetSpatialFacts,
-        profile,
-      });
-      if (damageType === null) return [];
-      const rider = attackDamageRiderForProfile(
+      if (
+        !optionalAttackDamageRiderAttackMatches({
+          state,
+          attackerId,
+          attack,
+          grantedBy,
+          attackRoll,
+          targetId,
+          targetSpatialFacts,
+          profile,
+        })
+      ) {
+        return [];
+      }
+      const rider = optionalAttackDamageRiderOffer(
         profile,
         binding.procedureRef,
         attackerId,
-        damageType,
-        0,
+        attack,
       );
       return rider === null ? [] : [rider];
     },
@@ -964,7 +1003,7 @@ function huntersPreyColossusSlayerRiders(input: {
   }
   const attack = input.attack;
   const target = input.state.combatants.get(input.targetId);
-  if (target === undefined || target.hp >= target.maxHp) {
+  if (target === undefined || target.hp >= effectiveHitPointMaximum(target)) {
     return [];
   }
   const facts = attackOutcomeFactsForAttack(
@@ -1008,7 +1047,7 @@ function huntersPreyColossusSlayerRiders(input: {
           damage: {
             dice: huntersPrey.damage.dice.dice,
             dieSize: huntersPrey.damage.dice.dieSize,
-            damageType: selectedWeaponDamage(attack.weapon).damageType,
+            damageType: attack.weapon.damage.damageType,
           },
         },
       ];
@@ -1075,7 +1114,16 @@ function frenzyAttackDamageRidersForBinding(input: {
   return rider === null ? [] : [rider];
 }
 
-function selectedAttackDamageTypeForProfile(input: {
+type OptionalAttackDamageRiderProfile = Exclude<
+  AttackDamageRiderProfile,
+  { readonly hitLimit: "firstTargetHitThisTurn" }
+>;
+
+/**
+ * Whether an optional rider applies to this hit: its trigger fires for this
+ * attack on a creature, and the roll meets its requirement.
+ */
+function optionalAttackDamageRiderAttackMatches(input: {
   readonly state: BattleState;
   readonly attackerId: CombatantId;
   readonly targetId: CombatantId;
@@ -1083,16 +1131,10 @@ function selectedAttackDamageTypeForProfile(input: {
   readonly grantedBy: AttackGrant;
   readonly attackRoll: AttackRollResult;
   readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
-  readonly profile: Exclude<
-    AttackDamageRiderProfile,
-    { readonly hitLimit: "firstTargetHitThisTurn" }
-  >;
-}): DamageType | null {
-  // The trigger fires only for a weapon hit (admission), and the extra damage
-  // has the weapon's type.
-  if (
-    input.attack.kind !== "weapon" ||
-    !attackOutcomeTriggerFires(
+  readonly profile: OptionalAttackDamageRiderProfile;
+}): boolean {
+  return (
+    attackOutcomeTriggerFires(
       input.profile.trigger,
       "attackHit",
       attackOutcomeFactsForAttack(
@@ -1102,23 +1144,79 @@ function selectedAttackDamageTypeForProfile(input: {
         CREATURE_ATTACK_TARGET,
         input.grantedBy,
       ),
-    )
-  ) {
-    return null;
-  }
-  const rollMode = d20TestRollMode(input.attackRoll.d20TestRoll);
-  const hasRequiredRollContext =
-    rollMode === "advantage" ||
-    (targetHasAdjacentNonIncapacitatedAlly(
-      input.state,
-      input.attackerId,
-      input.targetId,
-      input.targetSpatialFacts,
-    ) &&
-      rollMode !== "disadvantage");
-  return hasRequiredRollContext
-    ? selectedWeaponDamage(input.attack.weapon).damageType
-    : null;
+    ) && attackDamageRiderRollEligibilityHolds(input)
+  );
+}
+
+/** Whether the attack roll meets the rider's roll requirement, if it has one. */
+function attackDamageRiderRollEligibilityHolds(input: {
+  readonly state: BattleState;
+  readonly attackerId: CombatantId;
+  readonly targetId: CombatantId;
+  readonly attackRoll: AttackRollResult;
+  readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
+  readonly profile: OptionalAttackDamageRiderProfile;
+}): boolean {
+  return Match.value(input.profile.eligibility).pipe(
+    Match.when(
+      "advantageOrNonIncapacitatedAllyWithin5ftOfTargetWithoutDisadvantage",
+      () => {
+        const rollMode = d20TestRollMode(input.attackRoll.d20TestRoll);
+        return (
+          rollMode === "advantage" ||
+          (targetHasAdjacentNonIncapacitatedAlly(
+            input.state,
+            input.attackerId,
+            input.targetId,
+            input.targetSpatialFacts,
+          ) &&
+            rollMode !== "disadvantage")
+        );
+      },
+    ),
+    Match.when("anyMatchingHit", () => true),
+    Match.exhaustive,
+  );
+}
+
+/**
+ * An optional rider's extra damage as the hit offers it: of the attack's own
+ * type, or of a type its owner chooses from the rider's options as they deal
+ * it. None when its class level table gives no dice yet.
+ */
+function optionalAttackDamageRiderOffer(
+  profile: OptionalAttackDamageRiderProfile,
+  procedureRef: BattleProcedureExecutionRef,
+  attackerId: CombatantId,
+  attack: SupportedAttackActionOption,
+): OfferedAttackDamageRider | null {
+  return Match.value(profile.damageType).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      sameAsAttack: (): OfferedAttackDamageRider | null =>
+        /* v8 ignore next -- @preserve -- Admission admits a rider of the attack's own damage type only with a trigger that fires only for weapon attacks. */
+        attack.kind === "weapon"
+          ? attackDamageRiderForProfile(
+              profile,
+              procedureRef,
+              attackerId,
+              attack.weapon.damage.damageType,
+              0,
+            )
+          : null,
+      chosenAtHit: ({ options }): OfferedAttackDamageRider | null => {
+        const dice = attackDamageRiderDiceCount(profile, 0);
+        return dice > 0
+          ? {
+              attackerId,
+              procedureRef,
+              optional: true,
+              damage: { dice, dieSize: profile.dice.dieSize },
+              damageTypeOptions: options,
+            }
+          : null;
+      },
+    }),
+  );
 }
 
 function frenzyAttackDamageRiderIsEligible(input: {
@@ -1187,7 +1285,7 @@ export function attackDamageComponents(
   attackRoll?: AttackRollResult,
   attackDamageRiders: readonly AttackDamageRider[] = [],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): readonly AttackDamageComponent[] {
   const riderComponents = attackDamageRiders.map((rider) => ({
     expr: {
@@ -1204,31 +1302,20 @@ export function attackDamageComponents(
     damageType: rider.damage.damageType,
     ...optionalProperty("operation", rider.operation),
     ...optionalProperty("minimumDamageTotal", rider.minimumDamageTotal),
+    ...spellDamageRollSource(rider),
   }));
-  const markedRiderComponents = spellMarkedDamageRiders.map((rider) => ({
+  const markedRiderComponents = spellTargetDamageRiders.map((rider) => ({
     expr: {
       ...rider.damage.expr,
       dice: critical ? rider.damage.expr.dice * 2 : rider.damage.expr.dice,
     },
     damageType: rider.damage.damageType,
+    ...spellDamageRollSource(rider),
   }));
   const baseComponents = Match.value(attack).pipe(
     Match.when({ kind: "weapon" }, (weaponAttack) => {
-      const damage = selectedWeaponDamage(weaponAttack.weapon);
-      return [
-        {
-          expr: critical
-            ? {
-                dice: damage.dice * 2,
-                dieSize: damage.dieSize,
-              }
-            : {
-                dice: damage.dice,
-                dieSize: damage.dieSize,
-              },
-          damageType: damage.damageType,
-        },
-      ];
+      const component = weaponDamageComponent(weaponAttack, critical);
+      return component === null ? [] : [component];
     }),
     Match.when({ kind: "unarmedStrike" }, (unarmedStrike) => {
       const expr = unarmedStrikeDamageDiceExpr(unarmedStrike, critical);
@@ -1294,7 +1381,12 @@ export function weaponDamageComponent(
   if (attack.kind !== "weapon") {
     return null;
   }
-  const damage = selectedWeaponDamage(attack.weapon);
+  // A flat weapon (the Blowgun's "1 Piercing") rolls no damage dice of its
+  // own: its damage is fixed attack damage, like an Unarmed Strike's.
+  const damage = attack.weapon.damage;
+  if (damage.kind !== "dice") {
+    return null;
+  }
   return {
     expr: {
       dice: critical ? damage.dice * 2 : damage.dice,
@@ -1308,21 +1400,27 @@ export function attackPotentialDamageTypes(
   attack: SupportedAttackActionOption,
   critical: boolean,
   attackRoll: AttackRollResult,
-  eligibleAttackDamageRiders: readonly AttackDamageRider[],
+  eligibleAttackDamageRiders: readonly OfferedAttackDamageRider[],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): readonly DamageType[] {
   return [
-    ...new Set(
-      attackDamageComponents(
+    ...new Set([
+      ...attackDamageComponents(
         attack,
         critical,
         attackRoll,
-        eligibleAttackDamageRiders,
+        eligibleAttackDamageRiders.flatMap((rider) =>
+          rider.damageTypeOptions === undefined ? [rider] : [],
+        ),
         spellWeaponDamageRiders,
-        spellMarkedDamageRiders,
+        spellTargetDamageRiders,
       ).map((component) => component.damageType),
-    ),
+      // A rider whose type its owner chooses may deal any of its types.
+      ...eligibleAttackDamageRiders.flatMap(
+        (rider) => rider.damageTypeOptions ?? [],
+      ),
+    ]),
   ];
 }
 
@@ -1332,10 +1430,16 @@ export function attackDamageModifier(
   return Match.value(attack).pipe(
     Match.when(
       { kind: "weapon" },
+      // A flat weapon's own damage (the Blowgun's 1) is part of the attack's
+      // fixed damage, as an Unarmed Strike's base damage is below.
       (weaponAttack) =>
+        (weaponAttack.weapon.damage.kind === "flat"
+          ? weaponAttack.weapon.damage.amount
+          : 0) +
         Number(
           weaponAttack.damageAbilityModifier ?? weaponAttack.abilityModifier,
-        ) + (weaponAttack.damageBonus ?? 0),
+        ) +
+        (weaponAttack.damageBonus ?? 0),
     ),
     Match.when(
       { kind: "unarmedStrike" },
@@ -1418,7 +1522,13 @@ export function eligibleWeaponDamageDiceRollChoiceProcedureRefs(
   grantedBy: AttackGrant,
 ): readonly BattleProcedureExecutionRef[] {
   const attacker = state.combatants.get(attackerId);
-  if (attacker?.origin.kind !== "character" || attack.kind !== "weapon") {
+  // Savage Attacker rolls "the weapon's damage dice" twice; a flat-damage
+  // weapon (the Blowgun's "1 Piercing") has none, so its hit offers no use.
+  if (
+    attacker?.origin.kind !== "character" ||
+    attack.kind !== "weapon" ||
+    attack.weapon.damage.kind !== "dice"
+  ) {
     return [];
   }
   const facts = attackOutcomeFactsForAttack(
@@ -1726,7 +1836,7 @@ export function weaponAttackDamageExpression(
   attackRoll?: AttackRollResult,
   attackDamageRiders: readonly AttackDamageRider[] = [],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
   ongoingDamageModifier = 0,
 ): string {
   const damage = attackDamage(attack);
@@ -1736,7 +1846,7 @@ export function weaponAttackDamageExpression(
     attackRoll,
     attackDamageRiders,
     spellWeaponDamageRiders,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
   );
   const attackLevelDamageModifier =
     attackDamageModifier(attack) + ongoingDamageModifier;

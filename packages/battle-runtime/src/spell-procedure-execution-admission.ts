@@ -105,6 +105,16 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      spellEmanationAura: (value) => ({
+        originRole: value.originRole,
+        expiresAt: value.expiresAt,
+        memberGrants: value.memberGrants,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        spellCombiningKey: value.spell.spellCombiningKey,
+        ...projectCastingFacts(value),
+      }),
       compelledNextTurnBehavior: (value) => ({
         ability: value.ability,
         dc: value.dc,
@@ -115,6 +125,13 @@ export function spellProcedureExecution(
       }),
       conditionImmunityAndTurnStartTemporaryHitPoints: (value) => ({
         activeEffects: value.activeEffects,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
+      spellDamageZeroHitPointProtection: (value) => ({
+        activeEffect: value.activeEffect,
         procedure: value.procedure,
         rangeFeet: value.rangeFeet,
         targeting: value.targeting,
@@ -133,6 +150,7 @@ export function spellProcedureExecution(
         procedure: value.procedure,
         rangeFeet: value.rangeFeet,
         triggerComponents: value.triggerComponents,
+        triggerRequiresVisibleCaster: value.triggerRequiresVisibleCaster,
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
@@ -273,10 +291,26 @@ export function spellProcedureExecution(
             lifecycle: stationary.lifecycle,
             procedure: stationary.procedure,
             rangeFeet: stationary.rangeFeet,
-
+            spellCombiningKey: stationary.spell.spellCombiningKey,
             targeting: stationary.targeting,
             ...projectCastingFacts(stationary),
           })),
+          Match.when(
+            { lifecycle: { kind: "originAttached" } },
+            (originAttached) => ({
+              ability: originAttached.ability,
+              casterBonusAction: originAttached.casterBonusAction,
+              damage: originAttached.damage,
+              dc: originAttached.dc,
+              durationTicks: originAttached.durationTicks,
+              lifecycle: originAttached.lifecycle,
+              procedure: originAttached.procedure,
+              rangeFeet: originAttached.rangeFeet,
+              spellCombiningKey: originAttached.spell.spellCombiningKey,
+              targeting: originAttached.targeting,
+              ...projectCastingFacts(originAttached),
+            }),
+          ),
           Match.when(
             { lifecycle: { kind: "sourceTurnTranslation" } },
             (translation) => ({
@@ -288,7 +322,7 @@ export function spellProcedureExecution(
               lifecycle: translation.lifecycle,
               procedure: translation.procedure,
               rangeFeet: translation.rangeFeet,
-
+              spellCombiningKey: translation.spell.spellCombiningKey,
               targeting: translation.targeting,
               ...projectCastingFacts(translation),
             }),

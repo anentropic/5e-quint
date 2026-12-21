@@ -37,6 +37,8 @@ import type {
 } from "./battle-action-options.ts";
 import type {
   CharacterBattleFeatureInit,
+  CharacterBattleActivationAlternateCostInit,
+  CharacterBattleSpellSlotForFeatureUseExchangeInit,
   CharacterBattleMetamagicInit,
   CharacterBattleResourceInit,
   CharacterBattleSpellcastingInit,
@@ -618,6 +620,10 @@ export type CharacterBattleCreatureInit = {
   /** The Exhaustion level the character starts with. Omission means none. */
   readonly exhaustionLevel?: BattleExhaustionConditionLevel;
   readonly metamagic?: CharacterBattleMetamagicInit;
+  /** Other ways to pay for activating a feature. Omission means none. */
+  readonly activationAlternateCosts?: readonly CharacterBattleActivationAlternateCostInit[];
+  /** Spell Slot exchanges that restore a feature's use. Omission means none. */
+  readonly spellSlotForFeatureUseExchanges?: readonly CharacterBattleSpellSlotForFeatureUseExchangeInit[];
   readonly spellcasting?: CharacterBattleSpellcastingInit;
 };
 

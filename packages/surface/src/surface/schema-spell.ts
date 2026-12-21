@@ -2239,6 +2239,7 @@ type OngoingEffect =
       readonly dc: DcSource;
       readonly onFail: EffectAtom;
       readonly onSuccess: SaveSuccessOutcome;
+      readonly targetVisibility?: "caster_can_see";
       readonly saveApplication?: {
         readonly kind: "caster_may_force_target_save";
       };
@@ -2568,6 +2569,13 @@ export const AreaOccupantDispositionFilterSchema = Schema.Literals([
 export const AreaOccupantPerceptionFilterSchema = Schema.Literal(
   "can_see_area_effect",
 );
+
+// "When you cast this spell, you can designate creatures to be unaffected by
+// it": the caster names, at casting, creatures the area's effects skip.
+export const AreaUnaffectedCreatureDesignationSchema = Schema.Struct({
+  designatedBy: Schema.Literal("caster"),
+  designatedAt: Schema.Literal("casting"),
+});
 
 export const AreaExclusionSchema = Schema.Struct({
   chooser: Schema.Literal("caster"),
@@ -2973,6 +2981,7 @@ export const AreaAttachmentBaseSchema = Schema.Struct({
   occupantDispositionFilter: optionalExact(AreaOccupantDispositionFilterSchema),
   occupantPerceptionFilter: optionalExact(AreaOccupantPerceptionFilterSchema),
   excludedAreas: optionalExact(AreaExclusionSchema),
+  unaffectedCreatures: optionalExact(AreaUnaffectedCreatureDesignationSchema),
   rangeOrigin: optionalExact(AttachmentRangeOriginSchema),
 });
 
@@ -5079,6 +5088,7 @@ function ongoingEffectSchema(): Schema.Codec<
       dc: DcSourceSchema,
       onFail: EffectAtomSchema,
       onSuccess: SaveSuccessOutcomeSchema,
+      targetVisibility: optionalExact(TargetVisibilityRequirementSchema),
       saveApplication: optionalExact(
         Schema.Struct({
           kind: Schema.Literal("caster_may_force_target_save"),
@@ -5809,6 +5819,11 @@ const StatBlockPrintedOrRolledDamageAmountSchema = Schema.Union([
   }),
 ]);
 
+/** A Life Drain: the hit's damage taken comes off the creature's maximum. */
+const StatBlockHitPointMaximumDecreaseEffectSchema = Schema.Struct({
+  kind: Schema.Literal("decrease_hit_point_maximum_by_damage_taken"),
+});
+
 const CreatureAttackEffectAtomSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("damage"),
@@ -5835,6 +5850,7 @@ const CreatureAttackEffectAtomSchema = Schema.Union([
     condition: ConditionSchema,
     maxCreatureSize: SizeSchema,
   }),
+  StatBlockHitPointMaximumDecreaseEffectSchema,
   EffectAtomSchema,
 ]);
 
@@ -6161,6 +6177,7 @@ const AuthoredProcedureEffectAtomSchema = Schema.Union([
     condition: ConditionSchema,
     maxCreatureSize: SizeSchema,
   }),
+  StatBlockHitPointMaximumDecreaseEffectSchema,
 ]);
 
 const AuthoredSaveSuccessOutcomeSchema = Schema.Union([

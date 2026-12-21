@@ -42,6 +42,7 @@ import {
   battleId,
   battleProcedureExecutionRef,
   battleProcedureExecutionRefBelongsToCombatant,
+  battleResourcePoolExecutionRef,
   battleStatBlockExecutionScopeRef,
   battleStatBlockProcedureExecutionRef,
   statBlockSpellcastingGroupOrdinal,
@@ -191,12 +192,28 @@ describe("BattleSubject identity", () => {
         ),
       },
       changeWeaponGrip: { grip: "two_handed" },
+      exchangeSpellSlotForFeatureUse: {
+        resourcePoolRef: battleResourcePoolExecutionRef(
+          battleCharacterExecutionScopeRef(
+            battleId("runtime-command-battle"),
+            actorId,
+            battleExecutionScopeOrdinal(3),
+          ),
+          NonNegativeInteger(0),
+        ),
+        spellSlotLevel: 1,
+      },
       releaseReadiedSpell: {
         readiedSpellCasterId: targetId,
         procedureRef: targetProcedureRef,
       },
       releaseReadiedMovement: { readiedMovementActorId: targetId },
       reportReadyTrigger: { readiedActorId: targetId },
+      reportEmanationAuraMembers: {
+        originId: targetId,
+        auraRef: targetProcedureRef,
+        memberIds: [actorId],
+      },
       releaseReadiedAction: { reactorId: targetId },
       releaseReadiedAttack: {
         reactorId: targetId,

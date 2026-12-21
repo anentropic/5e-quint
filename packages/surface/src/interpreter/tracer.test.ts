@@ -735,6 +735,7 @@ describe("Surface trace interpreter", () => {
                       condition: "prone",
                       maxCreatureSize: "large",
                     },
+                    { kind: "decrease_hit_point_maximum_by_damage_taken" },
                     {
                       kind: "conditional_bonus_damage",
                       when: {
@@ -902,6 +903,9 @@ describe("Surface trace interpreter", () => {
     const fixedProne = requireNode(
       "apply_condition_if_target_size_at_most\nprone\ntarget size <= large",
     );
+    const fixedHitPointMaximumDecrease = requireNode(
+      "decrease_hit_point_maximum_by_damage_taken\nHit Point maximum -= damage taken",
+    );
     const fixedRadiantBonus = requireNode(
       "conditional_bonus_damage\ntarget type: undead/construct\n2 radiant",
     );
@@ -922,6 +926,7 @@ describe("Surface trace interpreter", () => {
       fixedColdDamage,
       fixedDeferredThunder,
       fixedProne,
+      fixedHitPointMaximumDecrease,
       fixedRadiantBonus,
       fixedColdAdvantageBonus,
       fixedForceAdvantageBonus,
@@ -1018,6 +1023,12 @@ describe("Surface trace interpreter", () => {
         atomKind: "apply_condition_if_target_size_at_most",
         label:
           "apply_condition_if_target_size_at_most\nprone\ntarget size <= large",
+      },
+      {
+        category: "effect",
+        atomKind: "decrease_hit_point_maximum_by_damage_taken",
+        label:
+          "decrease_hit_point_maximum_by_damage_taken\nHit Point maximum -= damage taken",
       },
       {
         category: "effect",
@@ -1348,6 +1359,80 @@ describe("Surface trace interpreter", () => {
     expect(attackRollLabel(barbarianFrenzyInput)).toContain(
       "\n(rage_active_and_reckless_attack_used_this_turn, first_target_hit_this_turn)",
     );
+  });
+
+  test("labels an attack damage rider whose damage type is chosen at the hit", () => {
+    const { eligibility: _eligibility, ...mechanics } =
+      rogueSneakAttackInput.mechanics;
+    const trace = traceUnit(
+      decodeUnitRecordSync({
+        ...rogueSneakAttackInput,
+        id: "synthetic_chosen_type_rider",
+        name: "Synthetic Chosen Type Rider",
+        provenance: {
+          kind: "synthetic-test",
+          section: "Synthetic Tests/Chosen Type Rider",
+        },
+        mechanics: {
+          ...mechanics,
+          effect: {
+            ...mechanics.effect,
+            damageType: {
+              kind: "choose_one_from",
+              options: ["necrotic", "radiant"],
+            },
+          },
+        },
+      }),
+    );
+    expect(
+      trace.nodes.find((node) => node.atomKind === "attack_roll")?.label,
+    ).not.toContain("advantage_or_non_incapacitated");
+    expect(
+      trace.nodes.find((node) => node.atomKind === "damage")?.label,
+    ).toContain("type chosen from necrotic | radiant");
+  });
+
+  test("traces an acquisition choice option whose mechanics are an on-hit rider", () => {
+    const trace = traceUnit(
+      decodeUnitRecordSync({
+        id: "synthetic_chosen_feature",
+        kind: "class_feature",
+        name: "Synthetic Chosen Feature",
+        className: "cleric",
+        acquiredAtLevel: 7,
+        provenance: {
+          kind: "synthetic-test",
+          section: "Synthetic Tests/Chosen Feature Option",
+        },
+        mechanics: {
+          family: "class_feature_acquisition_choice",
+          choiceKey: "synthetic_chosen_feature",
+          timing: "class_feature_acquisition",
+          options: [
+            {
+              id: "synthetic_strike",
+              displayName: "Synthetic Strike",
+              mechanics: rogueSneakAttackInput.mechanics,
+            },
+            {
+              id: "synthetic_study",
+              displayName: "Synthetic Study",
+              mechanics: { family: "passive", grants: [] },
+            },
+          ],
+        },
+      }),
+    );
+    expect(trace.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ relation: "synthetic_strike" }),
+        expect.objectContaining({ relation: "synthetic_study" }),
+      ]),
+    );
+    expect(
+      trace.nodes.find((node) => node.atomKind === "damage")?.label,
+    ).toContain("same_as_attack");
   });
 
   test("traces transfer mechanics retained inside a mark attachment hole", () => {

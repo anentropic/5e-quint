@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
+import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
 import { fromNullishOr } from "effect/Array";
 import { prepareAttackRollInput } from "./attack-roll-admission.ts";
 import {
@@ -102,7 +104,10 @@ import {
   type BattleAttackTargetChoiceFill,
 } from "./roll-trigger-relationship-facts.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
-import { resolveAnyAttackHitUsesForSubject } from "./attack-hit-uses.ts";
+import {
+  resolveAnyAttackHitUsesForSubject,
+  spellAttackMeleeHitCreatureId,
+} from "./attack-hit-uses.ts";
 import {
   receivedTriggeredUseFills,
   triggeredUseFillsNameAttack,
@@ -143,6 +148,12 @@ import {
   type SpellCastReactionFact,
 } from "./spells-resolve-fill-set.ts";
 import { parseSpellCastReactionFactsFill } from "./spell-cast-reaction-facts-fill.ts";
+import {
+  spellDamageRollAbilityModifierOptions,
+  spellDamageRollAbilityModifierOptionsNotTaken,
+  spellDamageRollAbilityModifierResolution,
+  withSpellDamageRollAbilityModifierOptions,
+} from "./spell-damage-roll-ability-modifier.ts";
 
 type ChainedSpellTargetChoiceFill = Omit<
   BattleAttackTargetChoiceFill,
@@ -509,6 +520,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
       input.invocation,
       step.target.spatialFacts,
       step.target.enemyProximity,
+      input.input.battleObserverSenses,
     );
     const rollInput = prepareAttackRollInput({
       errorState: input.input.state,
@@ -670,6 +682,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
         hit: false,
         criticalHit: false,
         fills: fillSet.triggeredUseFills,
+        meleeHitCreatureId: null,
       });
       if (missUses.tag === "result") return missUses.result;
       if (
@@ -770,32 +783,41 @@ export function resolveChainedSpellAttackDamageAct(input: {
       hit,
       criticalHit: critical,
       fills: fillSet.triggeredUseFills,
+      meleeHitCreatureId: spellAttackMeleeHitCreatureId(
+        input.invocation.attackKind,
+        target.combatantId,
+      ),
     });
     if (hitUses.tag === "result") return hitUses.result;
     replayState = hitUses.state;
 
+    const damageRollInput = {
+      caster: replayState.combatants.get(input.actorId),
+      invocation: input.invocation,
+      damageType: selectedDamageType,
+      step: { stepIndex, critical },
+      earlierDamageRolls: fillSet.steps
+        .slice(0, stepIndex)
+        .map((earlier) => earlier.damageRoll),
+    };
     if (step.damageRoll === undefined) {
       return needsHolesResult(replayState, input.input.subject, [
-        chainedSpellDamageRollHole(input.invocation, selectedDamageType, {
-          stepIndex,
-          critical,
-        }),
+        chainedSpellDamageRollHoleWithModifiers(damageRollInput),
       ]);
     }
-    const damageValidation = validateChainedSpellDamageFill(
-      step.damageRoll,
-      input.invocation,
-      selectedDamageType,
-      { stepIndex, critical },
-    );
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (damageValidation !== null) {
-      /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-      return invalidResult(input.input.state, "invalidFill", damageValidation);
+    const damageRollResolution = chainedSpellDamageRollResolution({
+      ...damageRollInput,
+      damageRoll: step.damageRoll,
+    });
+    if (damageRollResolution.tag === "invalid") {
+      return invalidResult(
+        input.input.state,
+        "invalidFill",
+        damageRollResolution.message,
+      );
     }
-    /* v8 ignore stop -- @preserve */
     const damageByType = chainedSpellDamageByType(
-      input.invocation,
+      damageRollResolution.invocation,
       selectedDamageType,
       step.damageRoll,
     );
@@ -871,6 +893,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
     }
     /* v8 ignore stop -- @preserve */
     const concentrationSave = concentrationSavingThrowHole(
+      replayState,
       target,
       damageAmount,
     );
@@ -882,6 +905,7 @@ export function resolveChainedSpellAttackDamageAct(input: {
             concentrationSave,
           );
     const dispositionHole = zeroHitPointReplacementDispositionHole({
+      state: replayState,
       damageSourceId: input.actorId,
       target,
       damageAmount,
@@ -1111,6 +1135,25 @@ export function emptyChainedSpellStepFills(): ChainedSpellStepFills {
   };
 }
 
+/** Admit one fill's Reaction observations before the chained spell consumes it. */
+function admitChainedSpellReactionFacts(
+  fill: BattleFill,
+  reactionSpellTargetFactsFilled: boolean,
+): ReturnType<typeof parseSpellCastReactionFactsFill> {
+  const reactionFactsIssue = reactionSpatialFactsFillIssue(fill);
+  if (reactionFactsIssue !== null)
+    return { tag: "invalid", message: reactionFactsIssue };
+  const parsed = parseSpellCastReactionFactsFill(fill);
+  if (parsed.tag === "notSpellCastReactionFactsFill") return parsed;
+  if (reactionSpellTargetFactsFilled) {
+    return {
+      tag: "invalid",
+      message: "Spell-cast Reaction trigger facts were filled twice.",
+    };
+  }
+  return parsed;
+}
+
 export function chainedSpellFillSet(
   fills: readonly BattleFill[],
   invocation: Extract<
@@ -1158,24 +1201,12 @@ export function chainedSpellFillSet(
       continue;
     }
 
-    const spellCastReactionFacts = parseSpellCastReactionFactsFill(fill);
-    if (spellCastReactionFacts.tag !== "notSpellCastReactionFactsFill") {
-      /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (reactionSpellTargetFactsFilled) {
-        return {
-          tag: "invalid",
-          message: "Spell-cast Reaction trigger facts were filled twice.",
-        };
-      }
-      /* v8 ignore stop -- @preserve */
-      /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (spellCastReactionFacts.tag === "invalid") {
-        return {
-          tag: "invalid",
-          message: spellCastReactionFacts.message,
-        };
-      }
-      /* v8 ignore stop -- @preserve */
+    const spellCastReactionFacts = admitChainedSpellReactionFacts(
+      fill,
+      reactionSpellTargetFactsFilled,
+    );
+    if (spellCastReactionFacts.tag === "invalid") return spellCastReactionFacts;
+    if (spellCastReactionFacts.tag === "ok") {
       reactionSpellTargetFacts = spellCastReactionFacts.facts;
       reactionSpellTargetFactsFilled = true;
       continue;
@@ -1531,6 +1562,78 @@ export function validateChainedSpellFollowUpFills(input: {
   return damageDispositionFillsValidation({
     holes: input.damageDispositionHoles,
     fills: input.damageDispositionFills,
+  });
+}
+
+type ChainedSpellInvocation = Extract<
+  BattleExecutableSpellInvocation,
+  { readonly procedure: "chainedSpellAttackDamage" }
+>;
+
+type ChainedSpellDamageRollInput = {
+  readonly caster: BattleCreatureState | undefined;
+  readonly invocation: ChainedSpellInvocation;
+  readonly damageType: DamageType;
+  readonly step: { readonly stepIndex: number; readonly critical: boolean };
+  /** The damage rolls of this cast's earlier attacks. */
+  readonly earlierDamageRolls: readonly (
+    | Extract<BattleFill, { readonly kind: "rolledDice" }>
+    | undefined
+  )[];
+};
+
+/**
+ * The ability modifiers the caster can add to this attack's damage roll: a
+ * chained spell is one spell, so a modifier an earlier attack's roll took
+ * isn't offered again ("one damage roll of that spell").
+ */
+function chainedSpellDamageRollAbilityModifierOptions(
+  input: ChainedSpellDamageRollInput,
+): ReturnType<typeof spellDamageRollAbilityModifierOptions> {
+  return spellDamageRollAbilityModifierOptionsNotTaken(
+    spellDamageRollAbilityModifierOptions(
+      input.caster,
+      input.invocation.spellRuleFacts,
+      [input.damageType],
+    ),
+    input.earlierDamageRolls,
+  );
+}
+
+function chainedSpellDamageRollHoleWithModifiers(
+  input: ChainedSpellDamageRollInput,
+): ReturnType<typeof chainedSpellDamageRollHole> {
+  const hole = chainedSpellDamageRollHole(
+    input.invocation,
+    input.damageType,
+    input.step,
+  );
+  const modifiers = chainedSpellDamageRollAbilityModifierOptions(input);
+  return withSpellDamageRollAbilityModifierOptions(hole, modifiers);
+}
+
+/**
+ * The spell with the modifiers the caster added to this attack's damage roll,
+ * or why the fill doesn't match its hole.
+ */
+function chainedSpellDamageRollResolution(
+  input: ChainedSpellDamageRollInput & {
+    readonly damageRoll: Extract<BattleFill, { readonly kind: "rolledDice" }>;
+  },
+):
+  | { readonly tag: "invalid"; readonly message: string }
+  | { readonly tag: "resolved"; readonly invocation: ChainedSpellInvocation } {
+  return spellDamageRollAbilityModifierResolution({
+    offered: chainedSpellDamageRollAbilityModifierOptions(input) ?? [],
+    damageRoll: input.damageRoll,
+    invocation: input.invocation,
+    validateRolledDamage: (rolledDamage) =>
+      validateChainedSpellDamageFill(
+        rolledDamage,
+        input.invocation,
+        input.damageType,
+        input.step,
+      ),
   });
 }
 

@@ -11,6 +11,7 @@ import {
 
 import {
   characterSheetCurrentHp,
+  characterSheetHitPointMaximum,
   characterSheetHitPoints,
 } from "./hit-points.ts";
 import {
@@ -19,7 +20,7 @@ import {
   type CharacterSheet,
   type SheetBuildHistory,
   type CharacterSheetCondition,
-  type CharacterSheetFontOfMagicSpellSlotSource,
+  type CharacterSheetSpellSlotSource,
   type CharacterSheetIssue,
 } from "./sheet-types.ts";
 import { spendCharacterSheetSpellSlot } from "./spell-slots.ts";
@@ -65,7 +66,7 @@ export type CharacterSheetGreaterRestorationInput<
   readonly unitLibrary: UnitCatalog;
   readonly spellId: UnitRecord["id"];
   readonly castLevel: SpellSlotLevel | undefined;
-  readonly spellSlotSource?: CharacterSheetFontOfMagicSpellSlotSource;
+  readonly spellSlotSource?: CharacterSheetSpellSlotSource;
   readonly casting: CharacterSheetCompletedTouchSpellCasting;
   readonly effect: CharacterSheetGreaterRestorationEffect;
 };
@@ -95,7 +96,7 @@ export type CharacterSheetRaiseDeadInput<
   readonly unitLibrary: UnitCatalog;
   readonly spellId: UnitRecord["id"];
   readonly castLevel: SpellSlotLevel | undefined;
-  readonly spellSlotSource?: CharacterSheetFontOfMagicSpellSlotSource;
+  readonly spellSlotSource?: CharacterSheetSpellSlotSource;
   readonly casting: CharacterSheetCompletedTouchSpellCasting;
   readonly eligibility: CharacterSheetRaiseDeadEligibility;
 };
@@ -108,7 +109,7 @@ export type CharacterSheetReincarnateInput<
   readonly unitLibrary: UnitCatalog;
   readonly spellId: UnitRecord["id"];
   readonly castLevel?: SpellSlotLevel;
-  readonly spellSlotSource?: CharacterSheetFontOfMagicSpellSlotSource;
+  readonly spellSlotSource?: CharacterSheetSpellSlotSource;
   readonly casting: CharacterSheetCompletedTouchSpellCasting;
   readonly eligibility: CharacterSheetReincarnateEligibility;
 };
@@ -278,11 +279,10 @@ export function castRaiseDeadOnSheet<History extends SheetBuildHistory>(
     return characterSheetIssue("Raise Dead requires a dead target.");
   }
   /* v8 ignore stop -- @preserve */
-  const hitPoints = characterSheetHitPoints({
-    currentHp: Hp(profile.success.revive.hitPoints),
-    tempHp: input.target.hitPoints.tempHp,
-  });
-  /* v8 ignore next -- @preserve -- Internal invariant: the admitted revival profile always supplies a positive HP value with retained nonnegative temporary HP. */
+  const hitPoints = revivedHitPoints(
+    input,
+    Hp(profile.success.revive.hitPoints),
+  );
   if (Result.isFailure(hitPoints)) return Result.fail(hitPoints.failure);
   return Result.succeed({
     caster: prepared.success.caster,
@@ -299,6 +299,30 @@ export function castRaiseDeadOnSheet<History extends SheetBuildHistory>(
       "raise_dead_d20_test_penalty",
       "dead_glossary_exhaustion_and_attunement_return_cleanup",
     ],
+  });
+}
+
+// "The creature returns to life with 1 Hit Point", which its Hit Point
+// maximum must hold: a drain that took the maximum to 0 killed the creature,
+// and its maximum stays 0 until something restores it.
+function revivedHitPoints<History extends SheetBuildHistory>(
+  input: CharacterSheetRaiseDeadInput<History>,
+  currentHp: Hp,
+): Result.Result<CharacterSheet["hitPoints"], CharacterSheetIssue> {
+  const maximum = characterSheetHitPointMaximum({
+    sheet: input.target,
+    unitLibrary: input.unitLibrary,
+  });
+  /* v8 ignore next -- @preserve -- Malformed sheet/catalog correlation: the dead target's build must still yield its maximum. */
+  if (Result.isFailure(maximum)) return Result.fail(maximum.failure);
+  if (currentHp > maximum.success) {
+    return characterSheetIssue(
+      "Raise Dead can't revive a creature whose Hit Point maximum is below the Hit Points it returns with.",
+    );
+  }
+  return characterSheetHitPoints({
+    currentHp,
+    tempHp: input.target.hitPoints.tempHp,
   });
 }
 
@@ -337,7 +361,9 @@ export function castReincarnateOnSheet<History extends SheetBuildHistory>(
 
   return Result.succeed({
     caster: prepared.success.caster,
-    target: input.target,
+    // The new body starts with its normal Hit Point maximum: a drain on the
+    // old body doesn't follow the soul (owner ruling, ASSUMPTIONS.md A104).
+    target: { ...input.target, hitPointMaximumReduction: Hp(0) },
     spellId: profile.success.spell.unitId,
     castLevel: prepared.success.castLevel,
     targetRemains: input.eligibility.targetRemains,
@@ -398,9 +424,7 @@ function prepareRestorationDeathCasting<
   readonly caster: CharacterSheet<History>;
   readonly castLevel: SpellSlotLevel;
   readonly minimumCastLevel: SpellSlotLevel;
-  readonly spellSlotSource:
-    | CharacterSheetFontOfMagicSpellSlotSource
-    | undefined;
+  readonly spellSlotSource: CharacterSheetSpellSlotSource | undefined;
   readonly casting: CharacterSheetCompletedTouchSpellCasting;
   readonly materialCostGp: number;
 }): Result.Result<CharacterSheet<History>, CharacterSheetIssue> {

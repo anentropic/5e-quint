@@ -865,7 +865,12 @@ after the damage and before Slow. A use is another: a creature failing the
 saving throw of Stunning Strike, Topple, Open Hand Technique or Punch and
 Grab's grapple is the trigger of a Reaction readied for a failed save, which
 comes before the next thing in the order, the damage too when the use was
-ordered before it. Casting a spell at the hit (A88) is the trigger of Counterspell
+ordered before it. A Cunning Strike effect "occurs immediately after the
+attack's damage is dealt" (`.references/srd-5.2.1/classes.md`, "Cunning
+Strike"), so it goes with the damage step, before a Reaction to the damage: a
+creature failing its save is the trigger of a Reaction readied for a failed
+save, which comes right after the effect and before a Reaction to the damage.
+Casting a spell at the hit (A88) is the trigger of Counterspell
 and of a spell readied for a casting, offered when the spell's turn comes (for
 a spell whose damage joins the attack's, the damage's turn), before the spell
 takes effect (Counterspell) or once it is cast (the readied spell). A countered
@@ -904,3 +909,452 @@ Reaction used to cast it is wasted. If that spell was cast with a spell slot,
 the slot isn't expended" (`.references/srd-5.2.1/spells.md`, "Counterspell"):
 a countered smite's extra damage never joins the attack's, while the attack's
 own damage, which the smite didn't cause, is still dealt.
+
+## A93: Wild Resurgence's level 1 Spell Slot is an extra slot that vanishes on a Long Rest
+
+**Assumption:** When a Druid expends a Wild Shape use to "give yourself a level 1
+spell slot", the Druid gains a created level 1 Spell Slot on top of the ordinary
+maximum, even when no level 1 slot is expended. Like a slot Font of Magic
+creates, it vanishes when the Druid finishes a Long Rest.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 5: Wild
+Resurgence": "you can expend one use of Wild Shape (no action required) to give
+yourself a level 1 spell slot, but you can't do so again until you finish a Long
+Rest." Unlike Font of Inspiration's "regain one expended use", the text says
+"give", not "regain", and names no expended slot, so the model creates a slot.
+The rules don't say when a given slot goes away. "Finishing a Long Rest
+restores any expended spell slots" ("Spell Slots",
+`.references/srd-5.2.1/spells.md`), and "Any spell slot you create with this
+feature vanishes when you finish a Long Rest" (`classes.md`, "Font of Magic"),
+so the model ends a given slot there too.
+
+[Created slot and Long Rest lockout](packages/character-sheet-runtime/src/resource-exchange.ts) ·
+[Wild Resurgence witnesses](packages/character-sheet-runtime/src/druid-wild-resurgence.test.ts).
+
+## A91: Potent Spellcasting adds to a cantrip's own damage, not to a weapon attack the cantrip changes
+
+Blessed Strikes and Elemental Fury's Potent Spellcasting adds the Wisdom
+modifier "to the damage you deal with any Cleric cantrip" or "any Druid
+cantrip" (SRD 5.2.1, `classes.md:2245`, `classes.md:3610`). Shillelagh changes
+the attack and damage rolls of "melee attacks using that weapon"
+(`spells.md`, "Shillelagh"). The rules don't say whether such an attack's
+damage is damage dealt with the cantrip. The model reads it as damage dealt
+with the weapon: the modifier is added only to the damage rolls a cantrip
+makes itself, cast through that class's spellcasting.
+
+## A92: Improved Blessed Strikes grants its Temporary Hit Points once per cast, and only for damage above 0
+
+Potent Spellcasting at Cleric level 14: "When you cast a Cleric cantrip and
+deal damage to a creature with it, you can give vitality to yourself or
+another creature within 60 feet of yourself, granting a number of Temporary
+Hit Points equal to twice your Wisdom modifier" (SRD 5.2.1,
+`classes.md:2257`). The rules don't say what happens when one cast damages
+several creatures (Word of Radiance), or deals 0 damage. The model grants once
+per cast, whatever the number of creatures damaged, and grants nothing when the
+cast deals no damage above 0 to any creature.
+
+## A94: Empowered Spell and Seeking Spell don't count toward the Metamagic options per spell
+
+**Assumption:** A spell can use one Metamagic option, or two while Sorcery
+Incarnate's Innate Sorcery is active, not counting Empowered Spell and Seeking
+Spell. Either of those can be added to a spell that already used the most
+other options it can, so a spell can use up to three options, or four while
+Innate Sorcery is active.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 2:
+Metamagic": "You can use only one Metamagic option on a spell when you cast it
+unless otherwise noted in one of those options." Empowered Spell and Seeking
+Spell each say "You can use [it] even if you've already used a different
+Metamagic option during the casting of the spell." "Level 7: Sorcery
+Incarnate": "while your Innate Sorcery feature is active, you can use up to two
+of your Metamagic options on each spell you cast." The rules don't say whether
+the two exceptions also apply once the raised limit is reached, or whether they
+apply together. Each exception is written as permission to add itself after any
+different option, so the model applies both, at any limit.
+
+[Metamagic options per spell](packages/battle-runtime/src/battle-reducer/metamagic.ts) ·
+[Limit while Innate Sorcery is active](packages/battle-runtime/src/battle-reducer/ongoing-feature-augment.ts).
+
+## A97: A creature in several Auras of Protection keeps the one it chose until it chooses again
+
+**Assumption:** A creature that benefits from an Aura of Protection keeps
+benefiting from the aura it chose until it chooses another, which it may do at
+any time while in them. A Paladin benefits from its own aura until it chooses
+another Paladin's. Choosing one aura ends the benefit of every other aura of
+that feature for that creature.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 6: Aura of
+Protection": "If another Paladin is present, a creature can benefit from only
+one Aura of Protection at a time; the creature chooses which aura while in
+them." The rules don't say when the choice is made, how long it lasts, or which
+aura a Paladin benefits from before it chooses. The model treats the choice as
+standing until changed and starts each Paladin in its own aura, since "You and
+your allies in the aura gain a bonus" gives the Paladin its own aura's bonus.
+The battle doesn't measure Emanations: the table reports which creatures
+benefit from each aura, and a creature reported in one aura leaves the others.
+
+[Aura membership](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts) ·
+[Aura bonus](packages/battle-runtime/src/battle-reducer/emanation-aura.ts) ·
+[Aura report](packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts).
+
+## A98: An aura's own Immunities don't decide whether the aura is active
+
+**Assumption:** Whether an Emanation aura is active reads its origin's
+conditions apart from the Immunities that auras give. A Paladin whose
+Incapacitated condition comes from being Charmed (as by Hypnotic Pattern)
+doesn't make its Aura of Protection active again through its own Aura of
+Devotion: the aura is inactive, so it gives no Immunity to Charmed. This
+holds even when another Paladin's active aura gives the Paladin that
+Immunity: the Charmed condition then has no effect on the Paladin itself, but
+its own aura stays inactive until the stored Incapacitated cause ends.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 6: Aura of
+Protection": "The aura is inactive while you have the Incapacitated
+condition." "Level 7: Aura of Devotion": "You and your allies have Immunity to
+the Charmed condition while in your Aura of Protection." Read together, the
+aura's activity and its Immunity depend on each other when the Paladin's
+Incapacitated condition comes from Charmed; the rules don't say which applies
+first, and with two Paladins each aura's activity could hang on the other's.
+The model settles every such loop the same way: it decides whether an aura is
+active from its origin's conditions without any aura's Immunity, so an
+inactive aura never switches itself or another back on.
+
+[Aura activity](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts) ·
+[Combatant conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A99: Casting Spirit Guardians doesn't make creatures already in the Emanation save
+
+**Assumption:** A creature that is in Spirit Guardians' Emanation when the
+spell is cast makes no save then. Its first save comes when the Emanation
+enters its space, when it enters the Emanation, or when it ends its turn
+there.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Spirit
+Guardians": "whenever the Emanation enters a creature's space and whenever a
+creature enters the Emanation or ends its turn there, the creature must make a
+Wisdom saving throw." Unlike spells that call for a save when the area appears
+(Cloudkill: "Each creature in the Sphere makes a Constitution saving throw"),
+the text names no save at casting, and an Emanation that appears around a creature arguably doesn't
+"enter" its space. The model reads the triggers as listed and offers no
+appearance save.
+
+[Moving Emanation saves](packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts).
+
+## A100: Spirit Guardians' halved Speed doubles what each foot costs a member
+
+**Assumption:** While the table reports a creature in Spirit Guardians'
+Emanation, each foot it moves costs 2 feet of its movement: the whole price of
+that foot (with Difficult Terrain, crawling and other extra costs) is doubled.
+Its Speed itself doesn't change. So the movement it has left halves when it
+enters and doubles again when it leaves: a creature with Speed 30 that moved
+20 feet before entering can move 5 more feet inside. The table reports
+membership between moves, so it splits a move at the Emanation's edge.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Spirit
+Guardians": "Any other creature's Speed is halved in the Emanation";
+`.references/srd-5.2.1/playing-the-game.md`, "Movement and Position": "you
+deduct the distance of each part of your move from it until it is used up or
+until you are done moving". The rules don't say how a Speed that is halved
+only inside an area combines with movement already spent or with leaving the
+area mid-turn. Reading Speed as the movement a creature has left, the model
+halves what is left by doubling the price of each foot moved while a member,
+which also leaves a creature that steps out with the movement it hadn't used
+(owner ruling, 2026-12-17). The battle doesn't measure the Emanation: the
+table reports its members (A97).
+
+[Emanation movement cost](packages/battle-runtime/src/battle-reducer/movement-path.ts) ·
+[Emanation members](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts).
+
+## A95: Elemental Affinity's modifier goes on any one damage roll of a casting, after Transmuted Spell
+
+**Assumption:** Elemental Affinity's Charisma modifier can be added to one
+damage roll of a spell's casting, when the spell deals the chosen damage type
+at that point. A Transmuted Spell that changes the spell's damage to the
+chosen type counts. Any damage roll of the casting qualifies, including a
+lasting spell's rolls on later turns (Heat Metal's repeated damage, Acid
+Arrow's end-of-turn damage, each save damage roll of Cloudkill's area, and
+each exhalation Dragon's Breath grants, though the creature it touched
+exhales), but only one: once a roll of the casting takes
+the modifier, its other rolls don't offer it. A spell's damage added to a
+weapon attack's damage roll is a damage roll of that spell too (a smite's,
+Divine Favor's, Hex's, Conjure Minor Elementals' extra damage): one attack's
+damage roll may carry two castings' rolls, such as a smite's and Conjure Minor
+Elementals', each offering its own casting's modifier. A spell that makes the
+weapon attack (True Strike) doesn't take the modifier for the rolls of the
+other spells on it. The same holds for a spell attack's hit: Fire Bolt's roll
+carrying Conjure Minor Elementals' extra damage offers each casting's modifier
+on its own roll, and each ray of Scorching Ray offers the Emanation's until one
+ray's extra damage takes it. A readied spell counts when it is released.
+Empowered Evocation's Intelligence modifier ("one damage roll of that spell")
+goes on the same rolls, its one use counted apart from Elemental Affinity's.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 6: Elemental
+Affinity": "when you cast a spell that deals damage of that type, you can add
+your Charisma modifier to one damage roll of that spell." "Transmuted Spell":
+"When you cast a spell that deals a type of damage from the following list, you
+can spend 1 Sorcery Point to change that damage type to one of the other listed
+types". The rules don't say whether a type changed during the casting counts,
+or whether "one damage roll of that spell" includes damage the spell rolls on
+later turns. The model reads "that spell" as the casting: any one of its damage
+rolls, on its casting turn or later, with the damage type the spell then deals.
+
+[Offered modifiers and their resolution](packages/battle-runtime/src/battle-reducer/spell-damage-roll-ability-modifier.ts);
+[each casting's use](packages/battle-runtime/src/battle-reducer/spell-damage-roll-ability-modifier-uses.ts);
+[a weapon attack's spell rolls](packages/battle-runtime/src/battle-reducer/attack-spell-damage-roll-ability-modifier.ts);
+[a spell attack's spell rolls](packages/battle-runtime/src/battle-reducer/spell-attack-rider-damage-roll-ability-modifier.ts).
+
+## A96: A turned creature moves as far as the table rules it can, then its turn ends
+
+**Assumption:** On each of its turns, a creature turned by Turn Undead must
+first move away from the Cleric along a route the table supplies. The route
+may be shorter than its remaining movement when that is as far as it can get,
+and the table may give no route when it can get no farther. Its turn then
+ends. Damage that ends the effect partway, such as an Opportunity Attack,
+lets it finish the route and keep the rest of its turn. Its targets need no
+sight: any Undead of the Cleric's choice within 30 feet qualifies. A turned
+creature that also has a Command order for that turn follows the order where
+its conditions allow: its Frightened condition keeps it from willingly moving
+closer to the Cleric, who may not be Command's caster. So the table's route for
+Command's Approach or Flee may be shorter than the order asks, or no route at
+all; once an Approach that didn't end its turn is done, it moves away from the
+Cleric with the movement it has left. Grovel, Drop and Halt are followed as
+written. It moves away again on its next turn.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 2: Channel
+Divinity", Turn Undead: "Each Undead of your choice within 30 feet of you must
+make a Wisdom saving throw. If the creature fails its save, it has the
+Frightened and Incapacitated conditions for 1 minute. For that duration, it
+tries to move as far from you as it can on its turns. This effect ends early
+on the creature if it takes any damage". `.references/srd-5.2.1/rules-glossary.md`,
+"Incapacitated": "You can't take any action, Bonus Action, or Reaction." The
+rules don't say how "as far from you as it can" is measured, so the model
+takes the table's route. Since an Incapacitated creature has nothing else to
+do with its turn, the model ends it after the move. The rules don't say what
+happens to a move in progress when the effect ends; the model completes the
+declared route, as it does for other movement an Opportunity Attack
+interrupts. The rules don't say which wins when a turned creature is also
+under Command (`.references/srd-5.2.1/spells.md`, Command: the target must
+"follow the command on its next turn", for example Flee: "The target spends
+its turn moving away from you by the fastest available means"); the two can
+pull toward different casters. The model lets Command's one-turn order win,
+as it already handles Command's orders before any other turn behavior, but
+Command doesn't lift the Frightened condition ("Can't Approach. You can't
+willingly move closer to the source of fear"), and following an order is
+willing movement.
+
+[Move-away resolution](packages/battle-runtime/src/battle-reducer/compelled-behavior-procedures.ts).
+
+## A101: Holy Aura's chosen creatures are its reported members, and only other attackers have Disadvantage
+
+**Assumption:** The creatures Holy Aura's caster chooses are the members the
+table reports in its Emanation, and the table may report the caster itself.
+The choice can change with each report, so a creature that enters the aura
+can be chosen then. An attack roll against a reported member has Disadvantage
+only when the attacker isn't itself reported in that same aura. A creature
+the caster chose that attacks another chosen creature (for example while
+Charmed) rolls normally.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Holy Aura": "While
+in the aura, creatures of your choice have Advantage on all saving throws, and
+other creatures have Disadvantage on attack rolls against them." The text
+doesn't say when the caster chooses (at casting, or whenever a creature is in
+the aura), whether the caster can choose itself, or whether "other creatures"
+means every attacker or the creatures the caster didn't choose. The model
+reads the choice as part of each membership report (A97), lets the caster
+choose itself as it would any creature, and reads "other creatures" as the
+creatures not chosen (owner ruling, 2026-12-18).
+
+[Emanation members](packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts) ·
+[Attack roll modes](packages/battle-runtime/src/battle-reducer/attack-roll-mode-collector.ts).
+
+## A102: Holy Aura's Blinding save happens whatever the hit's damage does to the spell
+
+**Assumption:** When a Fiend or an Undead hits a creature that benefits from
+Holy Aura with a melee attack roll, the attacker makes its Constitution saving
+throw even if the hit's damage ends the spell first (the caster drops to 0
+Hit Points or fails its Concentration save). The save is one of the things at
+the hit, ordered with the attack's damage by the creature whose turn it is
+(A88), and the order doesn't change whether it happens. A Blinded condition
+the attacker already has from the save lasts until the end of its next turn,
+even if the spell then ends.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Holy Aura": "when
+a Fiend or an Undead hits an affected creature with a melee attack roll, the
+attacker must succeed on a Constitution saving throw or have the Blinded
+condition until the end of its next turn." The hit is the trigger, and it
+happens while the creature is affected. The rules don't say whether a save
+that comes after the hit's damage still happens once that damage ended the
+spell. Under A88 the attacker would order its damage first to skip the save,
+so the model ties the save to the hit alone (owner ruling).
+
+[Melee hit save](packages/battle-runtime/src/battle-reducer/emanation-aura-melee-hit-save.ts) ·
+[Hit uses](packages/battle-runtime/src/battle-reducer/attack-hit-uses.ts).
+
+## A104: A drain counts all the damage taken, and a character it kills keeps it
+
+**Assumption:** An effect that reduces a creature's Hit Point maximum "by an
+amount equal to the damage taken" (Harm's failed save) counts the damage the
+creature takes after Resistance and Vulnerability, including what Temporary
+Hit Points absorb (as in A72), and not capped at the Hit Points it had left.
+The damage applies first, so the Massive Damage and 0 Hit Points tests use the
+maximum before the drain. Hit Points above the new maximum drop to it. A
+drain's floor ("can't reduce ... below 1") is measured against the maximum
+when the drain applies, a Hit Point maximum increase such as Aid's included;
+if that increase later ends and the maximum reaches 0, the creature dies, and
+its sheet keeps no more reduction than its own maximum. A
+character whose maximum a drain takes to 0 dies, and its sheet keeps the
+whole reduction: its maximum stays 0, so a revival that returns it "with 1
+Hit Point" (Raise Dead) can't, until something removes the reduction.
+Reincarnate forms a new body, which starts without the old body's drain, so
+it clears the reduction.
+
+**Rules basis / gap:** `.references/srd-5.2.1/playing-the-game.md`, "Hit
+Point Maximum of 0": "A creature dies if its Hit Point maximum reaches 0.
+Certain effects drain life energy, reducing a creature's Hit Point maximum."
+`spells.md`, "Harm": "its Hit Point maximum is reduced by an amount equal to
+the Necrotic damage it took". The rules don't say whether damage Temporary
+Hit Points absorb is "damage taken" for a drain, whether a drain's floor
+counts a temporary increase (Aid: "Each target's Hit Point maximum and
+current Hit Points increase by 5 for the duration"), nor what a revival does
+for a creature whose maximum is 0. The sheet's reduction is the owner's ruling
+(2026-12-18); a dead creature is an object, so Greater Restoration can't
+reach it either. Reincarnate "forms a new body" for the soul; the owner ruled
+(2026-12-18) that what affected the old body doesn't carry over, so the drain
+goes and the new body's Hit Points stay with the table as before. Battle and
+the sheet don't model Resurrection or True Resurrection, so this note settles
+nothing for them; the owner's reading of True Resurrection is that it lifts
+what affected the creature's old body, the drain included.
+
+[Drain](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
+[Sheet maximum](packages/character-sheet-runtime/src/hit-points.ts) ·
+[Reincarnate](packages/character-sheet-runtime/src/restoration-death-spells.ts).
+
+## A103: A character makes Wild Resurgence's Spell Slot exchange only while it can act
+
+**Assumption:** In battle, Wild Resurgence's exchange (a Spell Slot for one
+use of Wild Shape) is offered on the character's own turn while it can act,
+as a change of weapon grip is (A65): not while it has the Incapacitated
+condition, which Unconscious includes. It is still offered while Command's Halt
+applies, since it is neither a move nor an action.
+
+**Rules basis / gap:** `.references/srd-5.2.1/classes.md`, "Level 5: Wild
+Resurgence": "Once on each of your turns, if you have no uses of Wild Shape
+left, you can give yourself one use by expending a spell slot (no action
+required)." `.references/srd-5.2.1/rules-glossary.md`, "Incapacitated
+[Condition]": "You can't take any action, Bonus Action, or Reaction." The
+exchange is none of those, so the condition doesn't name it, and the rules
+don't say whether a creature that can't act can still make a choice that
+needs no action. The model reads the exchange as a choice the character makes
+while active on its turn, the same reading as A65's change of grip.
+
+[Exchange](packages/battle-runtime/src/battle-reducer/spell-slot-feature-use-exchange.ts).
+
+## A105: Nick acts on the extra attack's own weapon, and the turn has one Light extra attack
+
+**Assumption:** Nick applies when the weapon that makes the Light property's
+extra attack (the off-hand weapon) has Nick as its mastery and the character
+can use it. That extra attack is then part of the Attack action already taken:
+it costs no Bonus Action and stays available for the rest of the turn, like
+the Attack action's remaining attacks. The turn has one Light extra attack,
+whichever route makes it: after it, neither the Nick route nor the Bonus Action
+route is offered, even after another Light attack. The extra attack keeps the
+Light property's damage rule (no positive ability modifier without
+Two-Weapon Fighting). Battle offers only the Nick route when Nick applies,
+since the Bonus Action route would only spend the Bonus Action.
+
+**Rules basis / gap:** `.references/srd-5.2.1/equipment.md`, "Nick": "When you
+make the extra attack of the Light property, you can make it as part of the
+Attack action instead of as a Bonus Action. You can make this extra attack
+only once per turn." "Light": "you can make one extra attack as a Bonus Action
+later on the same turn with a different Light weapon". "Mastery Properties":
+"Each Mastery property requires a feature like Weapon Mastery to use it." The
+text doesn't say which of the two Light weapons must have Nick; a mastery
+property is used by attacking with its weapon, so the model reads it as the
+weapon making the extra attack. "Only once per turn" with the Light
+property's "one extra attack" reads as one Light extra attack per turn by
+either route.
+
+[Off-hand attacks](packages/battle-runtime/src/battle-reducer/attack-offhand.ts) ·
+[Nick lookup](packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts) ·
+[Rule core](packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt).
+## A106: Sight is one decision; the table gives the geometry it turns on
+
+**Assumption:** Whether a creature sees another is one shared decision. It reads
+the observer's conditions (Blinded), effects (See Invisibility), the target's
+Invisible condition and hiding (and what takes their benefit away, such as
+Faerie Fire), the observer's senses, and the table's spatial facts when it
+gives them: distance, cover, whether a sight line runs to the target, the light
+there and any magical Darkness or Heavily Obscured area. Blindsight sees
+within range short of Total Cover, Blinded or not. Truesight sees an Invisible
+target and through normal and magical Darkness within range, but only through
+working eyes, so a Blinded observer gains nothing from it. Darkvision raises
+the light one step within range. Tremorsense places a creature touching the
+same surface but never counts as seeing it. Hide grants Invisible; Truesight
+can see that Invisible creature when the supplied geometry permits sight. This
+is observer-specific: it does not globally end hiding or reveal it to others.
+With no spatial facts
+the decision rests on conditions and effects alone, as before; where only a
+special sense could decide, the answer is that the facts are missing, never a
+sighting; where no facts could make a sighting (Tremorsense alone), the
+answer is that the observer doesn't see. The observer's senses are its Stat
+Block's or Wild Shape form's, plus its class features' and species traits';
+in Wild Shape its species traits' senses are set aside. A species lineage's
+senses (an Elf's chosen lineage) don't reach the decision, since a battle
+doesn't keep the lineage choice. Attack rolls keep their own contributions: Truesight within range
+takes away an Invisible creature's attack benefit against that observer, as
+See Invisibility and Blindsight already did.
+
+**Rules basis / gap:** `.references/srd-5.2.1/rules-glossary.md`,
+"Blindsight", "Truesight", "Darkvision", "Tremorsense" ("isn't a form of
+sight" is the glossary's point: it pinpoints, it doesn't see), "Blinded",
+"Invisible" and "Heavily Obscured". `spells.md`, "Conjure Woodland Beings":
+"a creature you can see". The runtime owns no positions, so range, cover and
+light come from the table; the rules don't say how a table measures them.
+Hide grants the Invisible condition, and Truesight can see Invisible creatures;
+the condition has no exception for the source that granted it. Visibility
+does not replace the independent range, path, cover or area-membership checks.
+
+[Decision](packages/battle-runtime/src/battle-reducer/observer-sight.ts) ·
+[Conjure Woodland Beings](packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts) ·
+[Attack rolls](packages/battle-runtime/src/battle-reducer/attack-roll-mode-collector.ts).
+
+## A107: Castings of one damage-area spell that hold a creature at once act as one
+
+**Assumption:** When the areas of two or more castings of the same spell hold
+a creature at the moment one of them would make it save (Conjure Woodland
+Beings, Spirit Guardians, Cloudkill, Insect Plague), only one casting applies:
+the most potent, which for a damage area is the one with more damage (more or
+bigger dice), or the most recent of equally potent castings. Recency is the
+round and turn order of the turns they were cast on; two castings of one turn
+aren't ordered, so neither outranks the other. Castings that hold the creature
+at once share one save per turn, so a creature that saved against one of them
+this turn and is still in its area doesn't save against another. A casting
+whose area doesn't hold the creature at that moment doesn't matter, so moving
+out of one area and into another on the same turn gives a save from each.
+The runtime owns no positions: the table says, for every other casting of the
+spell that could affect the creature, whether its area holds it, and a casting
+it doesn't speak to is never assumed empty. Membership is distinct from
+applicability: a rival only displaces the requested casting if it can affect
+that creature. If sight is required, each caster uses its own conditions,
+senses and spatial facts; missing facts are requested when they can change
+which casting applies. A previous save still counts while its area holds the
+creature, even if that caster later loses sight of it.
+A moving Cloudkill skips a creature
+that another casting outranks it for, with no save, and the turn goes on; the
+question is asked when that creature's save comes up, so a casting that ended
+earlier in the same movement no longer counts, and what the table said about it
+is set aside. A save the table asks for directly is refused instead. Different
+spells still each apply.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Combining Spell
+Effects": "the effects of the same spell cast multiple times don't combine.
+Instead, the most potent effect ... applies while their durations overlap. The
+most recent effect applies if the castings are equally potent". The rules
+don't say how potency compares for damage areas whose save DCs or damage
+types differ (Spirit Guardians' Radiant or Necrotic), or whether "once per
+turn" counts per casting; damage dice and the shared turn limit are this
+reading.
+
+[Selection](packages/battle-runtime/src/battle-reducer/same-spell-area-overlap.ts) ·
+[Save trigger](packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts) ·
+[Combining rule](packages/battle-runtime/src/battle-reducer/combining-spell-effects.ts).

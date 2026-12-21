@@ -1,3 +1,6 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-failed-save-hit-point-maximum-decrease
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
+import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
 import { spellFillSetTargetSelection } from "./spells-resolve-fill-set.ts";
 import {
   admitSpellAreaOrigin,
@@ -36,9 +39,8 @@ import {
   allocateBattleEffectOccurrencesForCreature,
   type BattleSourcedEffectOccurrenceTemplate,
 } from "../effect-execution-ref.ts";
-import { characterUnitProcedureBindings } from "../character-execution-queries.ts";
 import { stagedSaveConditionTargetAutomaticallySucceeds } from "./staged-save-condition-target-facts.ts";
-import { isCantripSpellAccess } from "../procedure-execution/spell-invocation-vocabulary.ts";
+import { spellOutcomeHalfDamageApplies } from "./spell-outcome-half-damage.ts";
 import {
   damageDispositionFillFor,
   damageDispositionFillsValidation,
@@ -100,7 +102,6 @@ import {
   heightenedSpellTargetChoiceHoleId,
   spellConditionChoiceHole,
   spellDamageByTypeForTarget,
-  spellDamageHole,
   heightenedSpellTargetChoiceHole,
   spellAbilityChoiceHole,
   spellObjectDamageByType,
@@ -112,7 +113,6 @@ import {
   spellTargetHole,
   spellTargetIsLegal,
   spellTargetListHole,
-  validateSpellDamageFill,
   validateSpellTargetList,
 } from "./spells-holes-fills.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
@@ -169,7 +169,16 @@ import {
   spendReaction,
 } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
+import {
+  cantripDamageTemporaryHitPointsFillsReceived,
+  creaturesDealtDamage,
+  settleCantripDamageTemporaryHitPoints,
+} from "./cantrip-damage-temporary-hit-points.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
+import {
+  saveGatedDamageRollHole,
+  saveGatedDamageRollResolution,
+} from "./save-gated-damage-roll-options.ts";
 
 type SaveMetamagicSelectionHole =
   | ReturnType<typeof carefulSpellProtectedTargetsHole>
@@ -414,12 +423,12 @@ export function saveMetamagicSelectionState(input: {
     ? { tag: "needsHoles", holes }
     : {
         tag: "ok",
-        ...(isReadonlyArrayNonEmpty(carefulSpellProtectedTargetIds)
-          ? {
-              carefulSpellProtectedTargetIds,
-              heightenedSpellTargetId: undefined,
-            }
-          : { carefulSpellProtectedTargetIds: [], heightenedSpellTargetId }),
+        carefulSpellProtectedTargetIds: isReadonlyArrayNonEmpty(
+          carefulSpellProtectedTargetIds,
+        )
+          ? carefulSpellProtectedTargetIds
+          : [],
+        heightenedSpellTargetId,
       };
 }
 
@@ -1185,6 +1194,7 @@ function applyAbilityD20TestRollModeSaveGateEffects(
   }
   return { ...state, combatants };
 }
+
 export function resolveSaveGateDamageSpellRelease(input: {
   readonly input: ActionSpellBattleResolutionInput;
   readonly actorId: CombatantId;
@@ -1589,11 +1599,7 @@ export function resolveSaveGateDamageSpellAct(input: {
   }
   if (damageTargets.length === 0 && objectDamageFacts.length === 0) {
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (
-      input.fillSet.damageRoll !== undefined ||
-      input.fillSet.damageDispositions.length > 0 ||
-      input.fillSet.sourceDamageRollPenaltyRolls.length > 0
-    ) {
+    if (saveGateDamageOnlyFillsReceived(input.fillSet)) {
       /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered save-gate holes or current spell constraints. */
       return invalidResult(
         input.input.state,
@@ -1653,35 +1659,39 @@ export function resolveSaveGateDamageSpellAct(input: {
     }
     /* v8 ignore stop -- @preserve */
     return needsHolesResult(input.input.state, input.input.subject, [
-      spellDamageHole(damageInvocation),
+      saveGatedDamageRollHole(
+        stateAfterCastConcentrationBreak.combatants.get(input.actorId),
+        damageInvocation,
+      ),
     ]);
   }
   const damageRoll = input.fillSet.damageRoll;
-  const damageValidation = validateSpellDamageFill(
-    damageRoll,
-    damageInvocation,
-    false,
-  );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (damageValidation !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered save-gate holes or current spell constraints. */
-    return invalidResult(input.input.state, "invalidFill", damageValidation);
-  }
-  /* v8 ignore stop -- @preserve */
-  const objectDamageByType =
-    objectDamageFacts.length === 0
-      ? undefined
-      : spellObjectDamageByType(damageInvocation, damageRoll);
   const sourceCombatant = stateAfterCastConcentrationBreak.combatants.get(
     input.actorId,
   );
+  const damageRollResolution = saveGatedDamageRollResolution(
+    sourceCombatant,
+    damageInvocation,
+    damageRoll,
+  );
+  if (damageRollResolution.tag === "invalid") {
+    return invalidResult(
+      input.input.state,
+      "invalidFill",
+      damageRollResolution.message,
+    );
+  }
+  const objectDamageByType =
+    objectDamageFacts.length === 0
+      ? undefined
+      : spellObjectDamageByType(damageRollResolution.invocation, damageRoll);
   const targetDamageInputs = damagingTargetOutcomes.map(
     ({ target, saveDamageResult }) => ({
       target,
       saveDamageResult,
       damageByType: spellDamageByTypeForTarget(
         target,
-        damageInvocation,
+        damageRollResolution.invocation,
         damageRoll,
         "full",
       ),
@@ -1909,6 +1919,7 @@ export function resolveSaveGateDamageSpellAct(input: {
   const damageDispositionHoles = resolvedTargetDamages.flatMap(
     ({ target, damageAmount }) => {
       const hole = zeroHitPointReplacementDispositionHole({
+        state: stateAfterCastConcentrationBreak,
         damageSourceId: input.actorId,
         target,
         damageAmount,
@@ -2100,6 +2111,11 @@ export function resolveSaveGateDamageSpellAct(input: {
           damageDisposition: damageDispositionByTargetId.get(targetId),
           damageSourceId: input.actorId,
           spatialFacts: input.fillSet.targetSpatialFacts,
+          hitPointMaximumDecrease: failedSaveHitPointMaximumDecrease(
+            input.invocation,
+            failedTargets,
+            targetId,
+          ),
         },
       );
     },
@@ -2154,7 +2170,67 @@ export function resolveSaveGateDamageSpellAct(input: {
   if (spentResources.tag !== "resolved") {
     return spentResources;
   }
-  const nextState = spentResources.state;
+  return settleSaveGateDamageCast({
+    input,
+    state: spentResources.state,
+    resolvedTargetDamages,
+    failedTargets,
+    objectDamages,
+    objectIgnitions,
+  });
+}
+
+/**
+ * Whether the cast received fills that only damage answers: a damage roll,
+ * damage dispositions, source damage roll penalties, and the Temporary Hit
+ * Points a cantrip's damage grants.
+ */
+function saveGateDamageOnlyFillsReceived(
+  fillSet: Parameters<typeof resolveSaveGateDamageSpellAct>[0]["fillSet"],
+): boolean {
+  return (
+    fillSet.damageRoll !== undefined ||
+    fillSet.damageDispositions.length > 0 ||
+    fillSet.sourceDamageRollPenaltyRolls.length > 0 ||
+    cantripDamageTemporaryHitPointsFillsReceived(
+      fillSet.cantripDamageTemporaryHitPoints,
+    )
+  );
+}
+
+/**
+ * The rest of a save-gated damage cast once its damage is dealt and its
+ * resources are spent: the Temporary Hit Points its damage grants, then the
+ * failed-save forced movement or the reactions to its damage.
+ */
+function settleSaveGateDamageCast(cast: {
+  readonly input: Parameters<typeof resolveSaveGateDamageSpellAct>[0];
+  readonly state: BattleState;
+  readonly resolvedTargetDamages: readonly {
+    readonly target: BattleCreatureState;
+    readonly damageAmount: number;
+  }[];
+  readonly failedTargets: readonly CombatantId[];
+  readonly objectDamages: readonly BattleObjectDamageOutcome[];
+  readonly objectIgnitions: readonly BattleObjectIgnitionOutcome[];
+}): BattleResolutionResult {
+  const { input, resolvedTargetDamages } = cast;
+  const granted = settleCantripDamageTemporaryHitPoints({
+    state: cast.state,
+    checkpointState: input.input.state,
+    subject: input.input.subject,
+    casterId: input.actorId,
+    procedure: input.invocation.procedure,
+    spellRuleFacts: input.invocation.spellRuleFacts,
+    damagedCreatureIds: creaturesDealtDamage(
+      resolvedTargetDamages.map(({ target, damageAmount }) => ({
+        targetId: target.combatantId,
+        damageAmount,
+      })),
+    ),
+    fills: input.fillSet.cantripDamageTemporaryHitPoints,
+  });
+  if (granted.tag === "result") return granted.result;
   const afterDamageEvents = resolvedTargetDamages.map(
     ({ target, damageAmount }) => ({
       damageSourceId: input.actorId,
@@ -2168,14 +2244,14 @@ export function resolveSaveGateDamageSpellAct(input: {
     }),
   );
   const forcedMovement = resolveFailedSaveForcedReactionMovement({
-    state: nextState,
+    state: granted.state,
     subject: input.input.subject,
-    failedTargets,
+    failedTargets: cast.failedTargets,
     invocation: input.invocation,
     movementFill: input.fillSet.movement,
     afterDamageEvents,
-    objectDamages,
-    objectIgnitions,
+    objectDamages: cast.objectDamages,
+    objectIgnitions: cast.objectIgnitions,
     ...optionalProperty(
       "handledInterruptTrigger",
       input.input.handledInterruptTrigger,
@@ -2184,13 +2260,12 @@ export function resolveSaveGateDamageSpellAct(input: {
   if (forcedMovement !== null) {
     return forcedMovement;
   }
-
   return openAfterDamageSequenceInterruptWindow({
-    state: nextState,
+    state: granted.state,
     subject: input.input.subject,
     events: afterDamageEvents,
-    objectDamages,
-    objectIgnitions,
+    objectDamages: cast.objectDamages,
+    objectIgnitions: cast.objectIgnitions,
     droppedObjects: [],
     handledInterruptTrigger: input.input.handledInterruptTrigger,
   });
@@ -2293,26 +2368,13 @@ function potentCantripAppliesToSuccessfulSave(input: {
     { readonly procedure: "saveGatedDamage" }
   >;
 }): boolean {
-  if (
-    input.actor?.origin.kind !== "character" ||
-    input.target === undefined ||
-    input.invocation.resource.tag !== "none" ||
-    !isCantripSpellAccess(input.invocation.access)
-  ) {
-    return false;
-  }
-  return characterUnitProcedureBindings(input.actor.origin.execution).some(
-    ({ procedure }) =>
-      procedure.kind === "unitFeature" &&
-      procedure.execution.kind === "potentCantrip" &&
-      procedure.execution.potentCantrip.trigger.kind ===
-        "castCantripAtCreature" &&
-      procedure.execution.potentCantrip.trigger.cantripKind === "damaging" &&
-      procedure.execution.potentCantrip.outcomes.includes(
-        "targetSucceedsSavingThrow",
-      ) &&
-      procedure.execution.potentCantrip.damage === "halfCantripDamageIfAny" &&
-      procedure.execution.potentCantrip.additionalEffect === "none",
+  return (
+    input.target !== undefined &&
+    spellOutcomeHalfDamageApplies({
+      caster: input.actor,
+      event: "savingThrowSucceeded",
+      spell: input.invocation,
+    })
   );
 }
 
@@ -2458,7 +2520,7 @@ function resolveFailedSaveForcedReactionMovement(input: {
   }
   /* v8 ignore stop -- @preserve */
   const target = input.state.combatants.get(targetId);
-  if (!combatantCanTakeReactions(target)) {
+  if (!combatantCanTakeReactions(input.state, target)) {
     return input.movementFill === undefined
       ? null
       : invalidResult(
@@ -4090,7 +4152,7 @@ function validateStagedSaveConditionSavingThrowOutcomes(input: {
       return (
         nonSleeperTargetIds.has(targetId) ||
         (target !== undefined &&
-          stagedSaveConditionTargetAutomaticallySucceeds(target))
+          stagedSaveConditionTargetAutomaticallySucceeds(input.state, target))
       );
     }),
   );
@@ -4199,4 +4261,26 @@ function validatePersistentAreaSaveConditionTargets(input: {
     return null;
   }
   return "ground-area prone hazard Saving Throw outcomes must cover every table-supplied ground-area affected target.";
+}
+
+/**
+ * The drain a failed save adds to the target's damage: Harm's "On a failed
+ * save, it takes 14d6 Necrotic damage, and its Hit Point maximum is reduced
+ * by an amount equal to the Necrotic damage it took." A successful save
+ * deals "half as much damage only".
+ */
+function failedSaveHitPointMaximumDecrease(
+  invocation: Extract<
+    BattleExecutableSpellInvocation,
+    { readonly procedure: "saveGatedDamage" }
+  >,
+  failedTargetIds: readonly CombatantId[],
+  targetId: CombatantId,
+): HitPointMaximumDecrease | undefined {
+  const rider = invocation.failedSavePostDamageRiders.find(
+    (candidate) => candidate.kind === "hitPointMaximumDecrease",
+  );
+  return rider === undefined || !failedTargetIds.includes(targetId)
+    ? undefined
+    : rider;
 }

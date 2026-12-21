@@ -263,6 +263,8 @@
         "srd521:classes:level-1:class-feature-grant:barbarian_unarmored_defense tests evidence reference points to missing symbol expectRight: packages/character-sheet-runtime/src/rests.test.ts:expectRight",
         "srd521:classes:level-1:class-feature-grant:monk_unarmored_defense tests evidence reference must identify a test name symbol used by test()/it(): packages/character-sheet-runtime/src/armor-class.test.ts:armorClassBuild",
         "srd521:classes:level-1:class-feature-grant:monk_unarmored_defense tests evidence reference points to missing symbol expectRight: packages/character-sheet-runtime/src/armor-class.test.ts:expectRight",
+        "srd521:classes:level-2:class-feature-grant:sorcerer_font_of_magic runtimeProjection evidence reference points to missing symbol convertFontOfMagicSpellSlotToSorceryPoints: packages/character-sheet-runtime/src/spell-slots.ts:convertFontOfMagicSpellSlotToSorceryPoints",
+        "srd521:classes:level-2:class-feature-grant:sorcerer_font_of_magic runtimeProjection evidence reference points to missing symbol convertFontOfMagicSorceryPointsToSpellSlot: packages/character-sheet-runtime/src/spell-slots.ts:convertFontOfMagicSorceryPointsToSpellSlot",
         "srd521:classes:level-1:mastery-pressure:fighter_weapon_mastery runtimeProjection evidence reference points to missing symbol characterBuildWithWeaponMasteryReselections: packages/character-sheet-runtime/src/rests.ts:characterBuildWithWeaponMasteryReselections",
         "srd521:classes:level-1:mastery-pressure:fighter_weapon_mastery runtimeProjection evidence reference points to missing symbol selectedWeaponMasteryUnitIdsForLongRest: packages/character-sheet-runtime/src/rests.ts:selectedWeaponMasteryUnitIdsForLongRest",
         "srd521:classes:level-1:mastery-pressure:fighter_weapon_mastery runtimeProjection evidence reference points to missing symbol characterBuildFeaturesWithWeaponMasteryReselections: packages/character-sheet-runtime/src/rests.ts:characterBuildFeaturesWithWeaponMasteryReselections",
@@ -292,6 +294,7 @@
         "srd521:classes:level-1:class-feature-grant:wizard_arcane_recovery tests evidence reference must identify a test name symbol used by test()/it(): packages/character-sheet-runtime/src/rests.test.ts:wizardBuild",
         "srd521:classes:level-1:class-feature-grant:wizard_arcane_recovery tests evidence reference must identify a test name symbol used by test()/it(): packages/character-sheet-runtime/src/rests.test.ts:wizardWarlockBuild",
         "srd521:classes:level-1:class-feature-grant:wizard_arcane_recovery tests evidence reference points to missing symbol expectRight: packages/character-sheet-runtime/src/armor-class.test.ts:expectRight",
+        "srd521:classes:level-2:class-feature-grant:warlock_magical_cunning runtimeProjection evidence reference points to missing symbol isPactSlotRecoveryFeature: packages/character-sheet-runtime/src/rests.ts:isPactSlotRecoveryFeature",
         "srd521:classes:spell-level-5:spell-unit-pressure:cleric_spell_list_hallow tests evidence reference has invalid symbol path: packages/character-sheet-runtime/src/hallow.test.ts:Character Sheet runtime / Hallow",
         "srd521:classes:spell-level-5:spell-unit-pressure:sorcerer_spell_list_arcane_hand tests evidence reference has invalid symbol path: packages/character-sheet-runtime/src/arcane-hand.test.ts:Character Sheet runtime / Arcane Hand",
         "srd521:classes:spell-level-5:spell-unit-pressure:wizard_spell_list_arcane_hand tests evidence reference has invalid symbol path: packages/character-sheet-runtime/src/arcane-hand.test.ts:Character Sheet runtime / Arcane Hand",
@@ -342,7 +345,7 @@
     "levelThreeSpellPressureRows": 128,
     "levelThreeInstalledSpellPressureRows": 120,
     "levelFourSpellPressureRows": 90,
-    "levelFourInstalledSpellPressureRows": 33,
+    "levelFourInstalledSpellPressureRows": 37,
     "levelFiveSpellPressureRows": 95,
     "levelFiveInstalledSpellPressureRows": 95,
     "levelSixSpellPressureRows": 63,
@@ -358,29 +361,32 @@
     },
     "levelOneTwoBattleReadiness": {
       "denominator": 400,
-      "numerator": 400,
-      "percent": "100%",
+      "numerator": 398,
+      "percent": "99.5%",
       "rowsByStatus": {
-        "accepted": 301,
-        "accepted-no-battle-effect": 99
+        "accepted": 299,
+        "accepted-no-battle-effect": 99,
+        "owner-evidence-required": 2
       }
     },
     "levelOneThreeBattleReadiness": {
       "denominator": 610,
-      "numerator": 610,
-      "percent": "100%",
+      "numerator": 608,
+      "percent": "99.7%",
       "rowsByStatus": {
-        "accepted": 449,
-        "accepted-no-battle-effect": 161
+        "accepted": 447,
+        "accepted-no-battle-effect": 161,
+        "owner-evidence-required": 2
       }
     },
     "levelOneFourBattleReadiness": {
       "denominator": 635,
-      "numerator": 635,
-      "percent": "100%",
+      "numerator": 633,
+      "percent": "99.7%",
       "rowsByStatus": {
-        "accepted": 462,
-        "accepted-no-battle-effect": 173
+        "accepted": 460,
+        "accepted-no-battle-effect": 173,
+        "owner-evidence-required": 2
       }
     },
     "levelThreeClassBattleReadiness": {
@@ -406,16 +412,18 @@
       "numerator": 128,
       "percent": "100%",
       "rowsByStatus": {
-        "accepted-no-battle-effect": 85,
-        "accepted": 43
+        "accepted-no-battle-effect": 84,
+        "accepted": 44
       }
     },
     "levelFourSpellBattleReadiness": {
       "denominator": 90,
-      "numerator": 90,
-      "percent": "100%",
+      "numerator": 86,
+      "percent": "95.6%",
       "rowsByStatus": {
-        "accepted-no-battle-effect": 90
+        "accepted-no-battle-effect": 82,
+        "accepted": 4,
+        "partial-battle-runtime": 4
       }
     },
     "levelFiveSpellBattleReadiness": {
@@ -432,8 +440,9 @@
       "percent": "25.4%",
       "rowsByStatus": {
         "battle-runtime-required": 27,
-        "accepted-no-battle-effect": 16,
-        "owner-evidence-required": 20
+        "accepted-no-battle-effect": 15,
+        "owner-evidence-required": 20,
+        "accepted": 1
       }
     },
     "levelOneClassContainers": 12,
@@ -442,7 +451,8 @@
       "non-runtime": 12
     },
     "levelTwoRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 21,
+      "catalog-installed-owner-evidence-present": 19,
+      "catalog-installed-owner-evidence-required": 2,
       "non-runtime": 12
     },
     "levelThreeClassRowsByDisposition": {
@@ -465,18 +475,18 @@
       "character-creation or progression mechanic": 12
     },
     "levelFiveClassRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 13,
-      "catalog-only/dead-for-now": 3,
+      "catalog-installed-owner-evidence-present": 15,
+      "catalog-only/dead-for-now": 1,
       "non-runtime": 12
     },
     "levelSixClassRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 9,
-      "catalog-only/dead-for-now": 4,
+      "catalog-installed-owner-evidence-present": 11,
+      "catalog-only/dead-for-now": 2,
       "non-runtime": 12
     },
     "levelSevenClassRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 7,
-      "catalog-only/dead-for-now": 5,
+      "catalog-installed-owner-evidence-present": 11,
+      "catalog-only/dead-for-now": 1,
       "non-runtime": 12
     },
     "levelEightClassRowsByDisposition": {
@@ -540,33 +550,35 @@
       "character-creation or progression mechanic": 12
     },
     "allRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 678,
+      "catalog-installed-owner-evidence-present": 692,
       "non-runtime": 240,
-      "class-progression-follow-up-required": 80,
-      "catalog-installed-owner-evidence-required": 2,
-      "catalog-only/dead-for-now": 354,
+      "class-progression-follow-up-required": 79,
+      "catalog-installed-owner-evidence-required": 4,
+      "catalog-only/dead-for-now": 340,
       "missing-authored-runtime-closed": 11,
       "missing-authored-record": 82,
-      "catalog-authored-review-required": 64
+      "catalog-authored-review-required": 63
     },
     "spellPressureRowsByDisposition": {
       "catalog-installed-owner-evidence-present": 249,
       "catalog-only/dead-for-now": 121
     },
     "levelThreeSpellPressureRowsByDisposition": {
-      "catalog-only/dead-for-now": 85,
-      "catalog-installed-owner-evidence-present": 43
+      "catalog-only/dead-for-now": 84,
+      "catalog-installed-owner-evidence-present": 44
     },
     "levelThreeInstalledSpellPressureRowsByDisposition": {
-      "catalog-only/dead-for-now": 77,
-      "catalog-installed-owner-evidence-present": 43
+      "catalog-only/dead-for-now": 76,
+      "catalog-installed-owner-evidence-present": 44
     },
     "levelFourSpellPressureRowsByDisposition": {
-      "catalog-only/dead-for-now": 79,
-      "missing-authored-runtime-closed": 11
+      "catalog-only/dead-for-now": 75,
+      "missing-authored-runtime-closed": 11,
+      "catalog-installed-owner-evidence-present": 4
     },
     "levelFourInstalledSpellPressureRowsByDisposition": {
-      "catalog-only/dead-for-now": 33
+      "catalog-only/dead-for-now": 33,
+      "catalog-installed-owner-evidence-present": 4
     },
     "levelFiveSpellPressureRowsByDisposition": {
       "catalog-installed-owner-evidence-present": 95
@@ -576,11 +588,13 @@
     },
     "levelSixSpellPressureRowsByDisposition": {
       "missing-authored-record": 27,
-      "catalog-only/dead-for-now": 16,
-      "catalog-authored-review-required": 20
+      "catalog-only/dead-for-now": 15,
+      "catalog-authored-review-required": 20,
+      "catalog-installed-owner-evidence-present": 1
     },
     "levelSixInstalledSpellPressureRowsByDisposition": {
-      "catalog-only/dead-for-now": 16
+      "catalog-only/dead-for-now": 15,
+      "catalog-installed-owner-evidence-present": 1
     },
     "levelOneRowsByCategory": {
       "class container": 12,
@@ -11087,8 +11101,8 @@
       "battleReadinessClosure": {
         "source": "unit-claim",
         "kind": "character-fact-and-runtime-detached-split",
-        "owner": "Character Sheet passive defense projection owner plus table/aura membership consumers",
-        "reason": "Aura of Courage's promoted support projects the typed Frightened-immunity fact and Aura of Protection membership source. Spatial membership, ally relation, and aura overlap choice remain table/aura inputs rather than duplicated feature-local state."
+        "owner": "unit-feature.emanation-aura-member-grant",
+        "reason": "Battle adds the Frightened Immunity to the Aura of Protection's member grants and reads it from the members the table reports; the Character Sheet keeps its separate passive projection."
       },
       "ownerEvidence": [
         {
@@ -11097,8 +11111,8 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "character-sheet-runtime",
-          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L110D-09-MONK-PALADIN-WIZARD-LEVEL10-SHEET at packages/character-sheet-runtime/src/passive-defenses.test.ts",
+          "owner": "character-sheet-runtime; battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-PALADIN-AURA-COURAGE-DEVOTION at packages/battle-runtime/src/unit-profile-admission-paladin-aura-courage-devotion.test.ts",
           "status": "owner evidence present"
         }
       ],
@@ -12378,13 +12392,13 @@
         "state": "installed",
         "unitId": "wizard_empowered_evocation"
       },
-      "unitProfileDisposition": "supported-profile",
+      "unitProfileDisposition": "profile-subset-supported",
       "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "character-fact-and-runtime-detached-split",
-        "owner": "Character Sheet passive defense projection owner and downstream spell-damage consumers",
-        "reason": "Empowered Evocation's promoted support is the typed sheet/session projection for Wizard Evocation damage-roll modifier eligibility. It consumes existing Spell Access, Spell Definition school, and ability-score facts without duplicating spell rosters, school state, or battle damage state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future glyph release, spell effect attack, spell condition and weapon attack spell damage owners",
+        "reason": "A Glyph of Warding is inscribed outside the battle and its completed-inscription witness names neither the spell procedure nor the class Spellcasting it was cast through, so the battle can't read the spell facts a feature's filter needs; the other owners roll damage for a casting on its casting turn or later and each needs to read and record the casting's one use. Until they do, their rolls offer no modifier and reject a fill that names one."
       },
       "ownerEvidence": [
         {
@@ -12393,7 +12407,7 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "character-sheet-runtime",
+          "owner": "character-sheet-runtime; battle-runtime",
           "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L110D-09-MONK-PALADIN-WIZARD-LEVEL10-SHEET at packages/character-sheet-runtime/src/passive-defenses.test.ts",
           "status": "owner evidence present"
         }
@@ -20702,18 +20716,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "paladin_aura_expansion",
+        "sourceRecordPath": "packages/surface/content/paladin_aura_expansion.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "paladin_aura_expansion"
       },
-      "finalDisposition": "class-progression-follow-up-required",
-      "followUpPlan": {
-        "kind": "unassigned"
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "battleReadinessClosure": {
+        "source": "unit-claim",
+        "kind": "character-fact-and-runtime-detached-split",
+        "owner": "unit-feature.emanation-aura-radius",
+        "reason": "Aura Expansion is carried onto the character's battle init as a binding to the Aura of Protection procedure; battle reports the aura at its larger size for the table to measure."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "owner-evidence-required"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit paladin_aura_expansion is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-PALADIN-AURA-OF-PROTECTION at packages/battle-runtime/src/unit-profile-admission-paladin-aura-of-protection.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-18:class-feature-grant:ranger_feral_senses",
@@ -23995,7 +24026,7 @@
         "unitId": "sorcerer_font_of_magic"
       },
       "unitProfileDisposition": "profile-subset-supported",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-installed-owner-evidence-required",
       "battleReadinessClosure": {
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
@@ -24009,17 +24040,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "character-creation-runtime",
-          "evidence": "plans/unit-profile-coverage/character-creation-owner-evidence.json records row-level discovery, fill, finalization, and build projection evidence; L12G-FOLLOWUP-SORCERER-FONT-RESOURCE-FACTS character-creation.class-feature-resource-projection support profile; Font of Magic is retained from the level-2 Sorcerer class feature grant and projected into shared Sorcery Point resource facts from the authored Surface point-pool record. The projection derives the sorcery_points pool identity, Sorcerer-level maximum, Long Rest full reset, and the existing Creating Spell Slots operation from the retained feature and Sorcerer class level without duplicating class progression, Spell Slot conversion execution, or Metamagic option state.",
-          "status": "owner evidence present"
-        },
-        {
           "owner": "character-sheet-runtime",
-          "evidence": "plans/unit-profile-coverage/character-sheet-owner-evidence.json records row-level runtime projection evidence; L12G-FOLLOWUP-SORCERER-FONT-POINTS-TO-SLOTS Character Sheet class-feature point-pool resource and Spell Slot conversion runtime; Font of Magic is read from CharacterBuild resources and the installed Surface feature record, then projected as Character Sheet Sorcery Point point-pool state. The runtime derives capacity from Sorcerer class level, stores only expended Sorcery Points, restores all expended points on Long Rest, executes the no-action source-aware Spell Slot to Sorcery Point conversion for ordinary and created Spell Slots, and records the Character Sheet state transition from Sorcery Points to created Spell Slots from the installed Creating Spell Slots table. Created Spell Slot state stores only the delta above ordinary build capacity, exposes aggregate capacity for Character Battle init, is preserved exactly when Character Battle handoff is source-unambiguous, and is cleared on Long Rest without duplicating class progression, action-economy state, or Metamagic option state. Battle Bonus Action/source handling is closed at the Character Sheet conversion and aggregate handoff boundary rather than by adding a duplicate battle-local Spell Slot source pool.",
-          "status": "owner evidence present"
+          "evidence": "character-sheet-runtime: Add checker-readable character-sheet owner evidence before treating this level-2 class feature as operationally supported.",
+          "status": "owner evidence required"
         }
       ],
-      "battleReadinessStatus": "accepted"
+      "battleReadinessStatus": "owner-evidence-required"
     },
     {
       "id": "srd521:classes:level-2:class-feature-grant:sorcerer_metamagic",
@@ -24106,7 +24132,7 @@
         "unitId": "warlock_magical_cunning"
       },
       "unitProfileDisposition": "supported-profile",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-installed-owner-evidence-required",
       "ownerEvidence": [
         {
           "owner": "Unit catalog/admission",
@@ -24115,11 +24141,11 @@
         },
         {
           "owner": "character-sheet-runtime",
-          "evidence": "plans/unit-profile-coverage/character-sheet-owner-evidence.json records row-level runtime projection evidence; L12G-AUTHOR-WARLOCK-MAGICAL-CUNNING Character Sheet Pact Slot recovery runtime; Warlock Magical Cunning is read from the installed Surface class-feature record and applied by the Character Sheet runtime as a completed 1-minute rite that recovers expended Pact Slots from the existing Pact Magic slot pool. The runtime enforces Warlock level 2 feature ownership, requires expended Pact Slots, recovers no more than half the Pact Slot maximum rounded up, records once-per-Long-Rest use state, and clears that use state on Long Rest while the existing Pact Slot rest path restores the pool.",
-          "status": "owner evidence present"
+          "evidence": "character-sheet-runtime: Add checker-readable character-sheet owner evidence before treating this level-2 class feature as operationally supported.",
+          "status": "owner evidence required"
         }
       ],
-      "battleReadinessStatus": "accepted"
+      "battleReadinessStatus": "owner-evidence-required"
     },
     {
       "id": "srd521:classes:level-2:class-feature-grant:wizard_scholar",
@@ -29130,22 +29156,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "cleric_sear_undead",
+        "sourceRecordPath": "packages/surface/content/cleric_sear_undead.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "cleric_sear_undead"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "unit-claim",
-        "kind": "resource-option-rider-boundary",
-        "owner": "future Turn Undead Channel Divinity option execution owner",
-        "reason": "SRD Sear Undead triggers only when the Cleric uses Turn Undead: it optionally rolls Wisdom-modifier d8s, minimum 1d8, and applies Radiant damage to each Undead that fails that use's Wisdom saving throw, while the damage does not end the turn effect. The future Turn Undead owner must derive Sear Undead from the selected Cleric feature and existing Channel Divinity procedure state instead of adding a separate Sear Undead action, resource, target list, or Turn Undead cleanup rule."
+        "kind": "character-fact-and-runtime-detached-split",
+        "owner": "unit-feature.feature-failed-save-damage-roll",
+        "reason": "Sear Undead's augment is carried onto the character's battle init as a binding to the Turn Undead procedure; the existing Turn Undead use asks for the decision and roll and deals the damage through the shared damage owner. It adds no battle action, resource, target list or authored-identity dispatch."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit cleric_sear_undead is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-CLERIC-SEAR-UNDEAD at packages/battle-runtime/src/unit-profile-admission-cleric-turn-undead.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-5:class-feature-grant:druid_wild_resurgence",
@@ -29165,22 +29204,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "druid_wild_resurgence",
+        "sourceRecordPath": "packages/surface/content/druid_wild_resurgence.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "druid_wild_resurgence"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "unit-claim",
         "kind": "character-fact-and-runtime-detached-split",
-        "owner": "future character-sheet-runtime Wild Resurgence resource-restoration owner plus existing Druid Wild Shape and Spell Slot state owners",
-        "reason": "SRD Wild Resurgence lets a Druid once on each turn expend a Spell Slot with no action to regain one Wild Shape use only when no Wild Shape uses remain, and separately lets the Druid expend one Wild Shape use with no action to gain one level 1 Spell Slot once per Long Rest. The future Character Sheet owner must consume the existing druid_wild_shape use-count resource, existing Spell Slot state, and a Long Rest-cleared Wild Resurgence use marker instead of adding a battle action, duplicate Wild Shape pool, duplicate Spell Slot pool, or authored-identity dispatch."
+        "owner": "character-sheet.resource-exchange",
+        "reason": "Wild Resurgence trades between the existing Wild Shape use-count resource and Spell Slot state. Its own-turn exchange is carried onto the character's battle init as a pool reference and made by a no-action battle command; the Long Rest exchange stays on the Character Sheet. It adds no second pool or authored-identity dispatch."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit druid_wild_resurgence is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "character-sheet-runtime; battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH964-WILD-RESURGENCE-OWN-TURN-EXCHANGE at packages/character-battle-runtime/src/druid-wild-resurgence-battle-sdk-handoff.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-5:class-feature-grant:fighter_extra_attack",
@@ -30186,22 +30238,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "paladin_aura_of_protection",
+        "sourceRecordPath": "packages/surface/content/paladin_aura_of_protection.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "paladin_aura_of_protection"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "unit-claim",
-        "kind": "table-spatial-derivation",
-        "owner": "future-owner-before-SDK battle-runtime passive class-feature aura and Saving Throw modifier owner plus table/spatial aura-membership witness owner",
-        "reason": "SRD Aura of Protection creates a 10-foot Emanation from the Paladin, inactive while the Paladin has the Incapacitated condition, and grants the Paladin and allies in the aura a Saving Throw bonus equal to the Paladin's Charisma modifier with a minimum of +1, while overlapping Paladin auras require the affected creature to choose one. Existing character facts own Paladin level and Charisma ability state, existing condition state owns Incapacitated, existing save procedure owners resolve Saving Throws, and spell aura support consumes caller/table-supplied area membership for spell-specific occurrences. The current promoted owners do not admit a selected passive class-feature aura with ally membership, source Charisma bonus projection, inactive gating, or overlapping-aura choice. A future owner must consume typed Surface facts for the selected Aura of Protection feature, existing character and condition state, explicit aura membership/choice witnesses, and the shared Saving Throw roll modifier boundary without duplicating Character Sheet ability state, condition state, table position state, Saving Throw result state, aura membership state, or dispatching on Paladin or Aura of Protection authored identity."
+        "kind": "character-fact-and-runtime-detached-split",
+        "owner": "unit-feature.emanation-aura",
+        "reason": "Aura of Protection is carried onto the character's battle init as an aura procedure; battle keeps the members the table reports and adds the bonus to saving throw holes. Battle doesn't measure the Emanation: which creatures are in it and which aura each chooses are table reports, offered as a table event act."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit paladin_aura_of_protection is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-PALADIN-AURA-OF-PROTECTION at packages/battle-runtime/src/unit-profile-admission-paladin-aura-of-protection.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-6:class-feature-grant:ranger_roving",
@@ -30969,22 +31034,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "sorcerer_elemental_affinity",
+        "sourceRecordPath": "packages/surface/content/sorcerer_elemental_affinity.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "sorcerer_elemental_affinity"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "character-fact-and-runtime-detached-split",
-        "owner": "future-owner-before-SDK character-sheet-runtime selected Elemental Affinity damage-type owner plus battle-runtime passive Resistance and spell damage-roll modifier owners",
-        "reason": "SRD Elemental Affinity chooses one of Acid, Cold, Fire, Lightning, or Poison, grants Resistance to that chosen damage type, and lets the Sorcerer add Charisma modifier to one damage roll of a spell that deals that damage type. The local SRD 5.2.1 text does not spend Sorcery Points for this feature. Existing passive damage Resistance support is scoped to fixed or species Draconic Ancestry facts, and existing spell damage owners do not admit a selected class-feature damage-type filter, one-roll-per-spell accounting, or a shared build-time damage-type binding across Resistance and the spell damage rider. A future owner must consume typed Surface facts for the selected Elemental Affinity feature, retain the single chosen damage type as a character-owned source fact, project target-side Resistance through the shared damage adjustment boundary, and project the optional Charisma modifier through the spell damage-roll owner without duplicating Spell Slot state, spell damage dice or totals, character ability state, damage adjustment state, Sorcery Point state, subclass selection state, or dispatching on Sorcerer, Draconic Sorcery, Elemental Affinity, or selected spell authored identity."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future glyph release, spell effect attack, spell condition and weapon attack spell damage owners",
+        "reason": "A Glyph of Warding is inscribed outside the battle and its completed-inscription witness names neither the spell procedure nor the class Spellcasting it was cast through, so the battle can't read the spell facts a feature's filter needs; the other owners roll damage for a casting on its casting turn or later and each needs to read and record the casting's one use. Until they do, their rolls offer no modifier and reject a fill that names one."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit sorcerer_elemental_affinity is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "character-creation-runtime; battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH575-ELEMENTAL-AFFINITY-DAMAGE-ROLL-MODIFIER at packages/battle-runtime/src/battle-runtime-spell-damage-roll-ability-modifier.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-6:subclass-feature-grant:warlock_dark_ones_own_luck",
@@ -31202,22 +31280,29 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "cleric_blessed_strikes",
+        "sourceRecordPath": "packages/surface/content/cleric_blessed_strikes.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "cleric_blessed_strikes"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
-      "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future Blessed Strikes selected-option owner plus unit-feature weapon-hit damage rider and cantrip damage ability-modifier owners",
-        "reason": "A future owner must represent the character's Blessed Strikes option choice as a durable selected feature fact, admit Divine Strike through a generic optional once-per-turn weapon-hit damage rider with caller-chosen Necrotic or Radiant damage, and admit Potent Spellcasting through a generic Cleric-cantrip damage ability-modifier owner. The closure must not store both options as simultaneously executable, collapse the option into inert metadata, copy selected cantrip or weapon damage state, or dispatch on Cleric, Blessed Strikes, Divine Strike, Potent Spellcasting, spell names, or class names in reducers."
-      },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit cleric_blessed_strikes is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "character-creation-runtime; battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; U581-582 at packages/character-battle-runtime/src/index.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-7:class-feature-grant:druid_elemental_fury",
@@ -31237,22 +31322,29 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "druid_elemental_fury",
+        "sourceRecordPath": "packages/surface/content/druid_elemental_fury.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "druid_elemental_fury"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
-      "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future Elemental Fury selected-option owner plus cantrip damage ability-modifier, weapon-hit damage rider, and Wild Shape active-form attack rider owners",
-        "reason": "A future owner must represent the character's Elemental Fury option choice as a durable selected feature fact, admit Potent Spellcasting through a generic Druid-cantrip damage ability-modifier owner, and admit Primal Strike through a generic optional once-per-turn attack-hit damage rider that consumes either existing weapon-hit facts or existing active Wild Shape Beast form attack facts with caller-chosen Cold, Fire, Lightning, or Thunder damage. The closure must not store both options as simultaneously executable, collapse the option into inert metadata, copy Wild Shape form or attack identity state, reimplement Wild Shape attack projection, or dispatch on Druid, Elemental Fury, Potent Spellcasting, Primal Strike, Beast form, spell names, or class names in reducers."
-      },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit druid_elemental_fury is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "character-creation-runtime; battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; U581-582 at packages/character-battle-runtime/src/index.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-7:class-feature-grant:monk_evasion",
@@ -31404,22 +31496,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "sorcerer_sorcery_incarnate",
+        "sourceRecordPath": "packages/surface/content/sorcerer_sorcery_incarnate.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "sorcerer_sorcery_incarnate"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future Innate Sorcery alternate-cost activation owner plus active-Innate-Sorcery Metamagic option-limit owner",
-        "reason": "A future owner must consume the selected Sorcery Incarnate source fact, the existing sorcerer_innate_sorcery Bonus Action activation/use-count owner, and the existing sorcerer_font_of_magic shared Sorcery Point point-pool bridge to offer the 2-Sorcery-Point activation only when no Innate Sorcery uses remain. A sibling Metamagic governor owner must consume the existing Innate Sorcery active ongoing feature occurrence and the selected sorcerer_metamagic option facts to allow up to two Metamagic options on each spell while Innate Sorcery is active, while still enforcing known-option, affordability, option-specific support, and explicit stacking rules. The closure must not restore Sorcery Points, create a Sorcery Incarnate-local Sorcery Point pool, duplicate Innate Sorcery active state, weaken unsupported Metamagic option rejection into inert labels, or dispatch on Sorcerer, Sorcery Incarnate, Innate Sorcery, Metamagic, or option authored identity."
+        "kind": "character-fact-and-runtime-detached-split",
+        "owner": "unit-feature.ongoing-feature-metamagic-options-per-spell",
+        "reason": "Sorcery Incarnate's augment is carried onto the character's battle init as pool references and an Innate Sorcery procedure binding; the alternate cost is paid by the existing Innate Sorcery activation and the raised limit is read by Metamagic admission from the active occurrence. It adds no battle action, second pool, or authored-identity dispatch."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit sorcerer_sorcery_incarnate is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH584-SORCERY-INCARNATE-ALTERNATE-COST at packages/battle-runtime/src/battle-runtime-class-action-features.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-7:class-table-summary:barbarian_level_7_feature_table_row",
@@ -31993,22 +32098,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "paladin_aura_of_devotion",
+        "sourceRecordPath": "packages/surface/content/paladin_aura_of_devotion.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "paladin_aura_of_devotion"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "unit-claim",
-        "kind": "table-spatial-derivation",
-        "owner": "future Aura of Protection membership owner plus passive class-feature Charmed condition-immunity and active-condition suppression owner",
-        "reason": "A future owner must consume the selected Aura of Devotion source fact, the selected Oath of Devotion subclass fact, and the existing/future Aura of Protection membership facts: 10-foot or expanded Emanation from the Paladin, self-and-allies membership, inactive-while-Incapacitated gating, and table/spatial membership witnesses. It must prevent new Charmed application for affected members and suppress the effects of already-applied Charmed while the ally is in the aura, without representing that suppression as condition removal unless a separate removal effect occurs. The closure must not create a second Aura of Devotion area model, duplicate Aura of Protection membership or Paladin position state, duplicate Charmed condition state, treat immunity as damage Resistance, ignore inactive-while-Incapacitated gating, or dispatch on Paladin, Oath of Devotion, Aura of Protection, Aura of Devotion, or Charmed source authored identity."
+        "kind": "character-fact-and-runtime-detached-split",
+        "owner": "unit-feature.emanation-aura-member-grant",
+        "reason": "Aura of Devotion is carried onto the character's battle init as a binding to the Aura of Protection procedure; battle reads the Charmed Immunity from the aura's reported members. Battle doesn't measure the Emanation."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit paladin_aura_of_devotion is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-PALADIN-AURA-COURAGE-DEVOTION at packages/battle-runtime/src/unit-profile-admission-paladin-aura-courage-devotion.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-7:subclass-feature-grant:ranger_defensive_tactics",
@@ -54358,7 +54476,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -55506,7 +55624,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -56037,7 +56155,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -56048,13 +56166,13 @@
         "state": "installed",
         "unitId": "spirit_guardians"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active Emanation area-hazard Spell Effect and table/spatial membership owner",
-        "reason": "Spirit Guardians' represented battle behavior is closed outside the current promoted battle-runtime boundary: a future active Spell Effect owner must admit the caster-selected unaffected creatures, carry the caster-owned Concentration occurrence and self-origin 15-foot Emanation, project Speed halving only for affected creatures in the Emanation, and resolve Wisdom Saving Throw Radiant-or-Necrotic damage when the Emanation enters a creature's space, a creature enters the Emanation, or a creature ends its turn there, with a shared once-per-turn save limit. Table/spatial ownership must supply moving Emanation membership and area-entry witnesses rather than duplicating map or path state inside generic Spell Invocation reducers."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's trigger facts and member reports; it doesn't infer positions or membership."
       },
       "ownerEvidence": [
         {
@@ -56063,12 +56181,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "future active Emanation area-hazard Spell Effect and table/spatial membership owner",
-          "evidence": "Spirit Guardians' represented battle behavior is closed outside the current promoted battle-runtime boundary: a future active Spell Effect owner must admit the caster-selected unaffected creatures, carry the caster-owned Concentration occurrence and self-origin 15-foot Emanation, project Speed halving only for affected creatures in the Emanation, and resolve Wisdom Saving Throw Radiant-or-Necrotic damage when the Emanation enters a creature's space, a creature enters the Emanation, or a creature ends its turn there, with a shared once-per-turn save limit. Table/spatial ownership must supply moving Emanation membership and area-entry witnesses rather than duplicating map or path state inside generic Spell Invocation reducers.",
-          "status": "catalog-only/dead-for-now closure"
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-SPIRIT-GUARDIANS at packages/battle-runtime/src/unit-profile-admission-spirit-guardians.test.ts",
+          "status": "owner evidence present"
         }
       ],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_tongues",
@@ -56379,7 +56497,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -57034,7 +57152,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -57370,7 +57488,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -58131,7 +58249,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -59110,7 +59228,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -59944,7 +60062,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "broader ongoing Spell Effect occurrence model; table spatial witness and magical-effect identity owner",
-        "reason": "The real battle reducer path enumerates only tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, tracked Spiritual Weapon active-effect occurrences, and concentrated Haste occurrences as Dispel Magic-removable ongoing Spell Effect carriers. Broader creature-attached, area, object, and spell-specific exception families are not represented with stable occurrence identity, source spell level, target association, and cleanup semantics, so Dispel Magic must wait for that shared occurrence owner instead of adding a table-only profile.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
+        "reason": "Dispel Magic handles tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, concentrated Haste, and Death Ward damage-to-zero protection. Additional effects require stable occurrence identity, source spell level, target association, and cleanup semantics in the shared occurrence model.; The battle runtime consumes typed target-within-range facts supplied by the table boundary; it does not infer map geometry or choose table-visible magical-effect identities automatically."
       },
       "ownerEvidence": [
         {
@@ -61729,7 +61847,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -61737,19 +61855,30 @@
         "sourceRecordPath": "packages/surface/content/aura_of_life.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "aura_of_life"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active ally-aura defensive Spell Effect plus table/spatial aura-membership owner",
-        "reason": "A future owner must carry the caster-owned Concentration aura, project Necrotic Resistance for the caster and allies in the Emanation, block Hit Point maximum reduction while membership applies, and heal qualifying allied 0-HP creatures at their turn starts. Table/spatial ownership must provide moving Emanation membership and ally relation witnesses without duplicating positions, team state, HP maximum state, or damage adjustment ledgers in the spell."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's member reports; it doesn't infer positions, membership or ally relations."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit aura_of_life is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-AURA-OF-LIFE at packages/battle-runtime/src/unit-profile-admission-aura-of-life.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:cleric_spell_list_banishment",
@@ -61875,7 +62004,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -61883,19 +62012,30 @@
         "sourceRecordPath": "packages/surface/content/death_ward.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "death_ward"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future zero-hit-point and instant-death replacement active-effect owner",
-        "reason": "A future owner must carry the touched target active effect, intercept the first would-drop-to-0 event before ordinary zero-HP consequences, set HP to 1, end the spell effect, and separately negate one instant-kill-without-damage event. It must reuse the existing HP/death lifecycle owner and avoid a Death Ward-local HP or death ledger."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future instant-death-without-damage lifecycle owner; future nondamage zero-Hit-Point lifecycle owner",
+        "reason": "The runtime has no public nondamage instant-kill application that could consume the ward. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit death_ward is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH-944 at packages/battle-runtime/src/unit-profile-admission-death-ward.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:cleric_spell_list_divination",
@@ -62322,7 +62462,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -62333,16 +62473,16 @@
         "state": "not-installed",
         "unitId": "conjure_minor_elementals"
       },
-      "unitProfileDisposition": "unsupported-profile",
+      "unitProfileDisposition": "profile-subset-supported",
       "finalDisposition": "catalog-only/dead-for-now",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active self-Emanation attack-damage rider owner plus table/spatial aura-membership owner",
-        "reason": "A future owner must carry the Concentration aura, slot-scaled d8 damage, hit-time damage-type choice, creature-in-Emanation gate, enemy Difficult Terrain projection, and attack-hit rider timing. Table/spatial ownership must supply moving Emanation membership, enemy relation, and ground/movement facts without duplicating attack damage, terrain, or map state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner; shared table/spatial movement-cost owner",
+        "reason": "The runtime consumes the table's member reports; it doesn't infer positions or membership.; Which ground lies in the moving Emanation and who is an enemy are table facts; the table charges the movement, as for other spell-made Difficult Terrain."
       },
       "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "partial-battle-runtime"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:druid_spell_list_conjure_woodland_beings",
@@ -62367,7 +62507,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -62378,16 +62518,16 @@
         "state": "not-installed",
         "unitId": "conjure_woodland_beings"
       },
-      "unitProfileDisposition": "unsupported-profile",
+      "unitProfileDisposition": "profile-subset-supported",
       "finalDisposition": "catalog-only/dead-for-now",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active self-Emanation area-hazard Spell Effect plus table/spatial membership and action-permission owner",
-        "reason": "A future owner must carry Concentration, moving Emanation identity, first-entry/end-turn trigger timing, once-per-turn per-creature save ledger, slot-scaled Force damage with half damage on success, and Bonus Action Disengage permission. Table/spatial ownership must supply Emanation movement/membership facts and avoid duplicating map or action-economy state inside the spell."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's trigger facts; it doesn't infer positions or which creatures the Emanation enters."
       },
       "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "partial-battle-runtime"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:druid_spell_list_control_water",
@@ -63059,7 +63199,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -63067,19 +63207,30 @@
         "sourceRecordPath": "packages/surface/content/aura_of_life.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "aura_of_life"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active ally-aura defensive Spell Effect plus table/spatial aura-membership owner",
-        "reason": "A future owner must carry the caster-owned Concentration aura, project Necrotic Resistance for the caster and allies in the Emanation, block Hit Point maximum reduction while membership applies, and heal qualifying allied 0-HP creatures at their turn starts. Table/spatial ownership must provide moving Emanation membership and ally relation witnesses without duplicating positions, team state, HP maximum state, or damage adjustment ledgers in the spell."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's member reports; it doesn't infer positions, membership or ally relations."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit aura_of_life is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-AURA-OF-LIFE at packages/battle-runtime/src/unit-profile-admission-aura-of-life.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:paladin_spell_list_banishment",
@@ -63149,7 +63300,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -63157,19 +63308,30 @@
         "sourceRecordPath": "packages/surface/content/death_ward.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "death_ward"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future zero-hit-point and instant-death replacement active-effect owner",
-        "reason": "A future owner must carry the touched target active effect, intercept the first would-drop-to-0 event before ordinary zero-HP consequences, set HP to 1, end the spell effect, and separately negate one instant-kill-without-damage event. It must reuse the existing HP/death lifecycle owner and avoid a Death Ward-local HP or death ledger."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future instant-death-without-damage lifecycle owner; future nondamage zero-Hit-Point lifecycle owner",
+        "reason": "The runtime has no public nondamage instant-kill application that could consume the ward. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit death_ward is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH-944 at packages/battle-runtime/src/unit-profile-admission-death-ward.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:paladin_spell_list_locate_creature",
@@ -63250,7 +63412,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -63261,16 +63423,16 @@
         "state": "not-installed",
         "unitId": "conjure_woodland_beings"
       },
-      "unitProfileDisposition": "unsupported-profile",
+      "unitProfileDisposition": "profile-subset-supported",
       "finalDisposition": "catalog-only/dead-for-now",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active self-Emanation area-hazard Spell Effect plus table/spatial membership and action-permission owner",
-        "reason": "A future owner must carry Concentration, moving Emanation identity, first-entry/end-turn trigger timing, once-per-turn per-creature save ledger, slot-scaled Force damage with half damage on success, and Bonus Action Disengage permission. Table/spatial ownership must supply Emanation movement/membership facts and avoid duplicating map or action-economy state inside the spell."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's trigger facts; it doesn't infer positions or which creatures the Emanation enters."
       },
       "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "partial-battle-runtime"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:ranger_spell_list_dominate_beast",
@@ -64639,7 +64801,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -64650,16 +64812,16 @@
         "state": "not-installed",
         "unitId": "conjure_minor_elementals"
       },
-      "unitProfileDisposition": "unsupported-profile",
+      "unitProfileDisposition": "profile-subset-supported",
       "finalDisposition": "catalog-only/dead-for-now",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active self-Emanation attack-damage rider owner plus table/spatial aura-membership owner",
-        "reason": "A future owner must carry the Concentration aura, slot-scaled d8 damage, hit-time damage-type choice, creature-in-Emanation gate, enemy Difficult Terrain projection, and attack-hit rider timing. Table/spatial ownership must supply moving Emanation membership, enemy relation, and ground/movement facts without duplicating attack damage, terrain, or map state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner; shared table/spatial movement-cost owner",
+        "reason": "The runtime consumes the table's member reports; it doesn't infer positions or membership.; Which ground lies in the moving Emanation and who is an enemy are table facts; the table charges the movement, as for other spell-made Difficult Terrain."
       },
       "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "partial-battle-runtime"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:wizard_spell_list_control_water",
@@ -71402,7 +71564,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -71413,14 +71575,8 @@
         "state": "installed",
         "unitId": "harm"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
-      "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future save-damage and Hit Point maximum effect owner",
-        "reason": "A future owner must resolve the Constitution Saving Throw, 14d6 Necrotic damage, and failed-save Hit Point maximum reduction bounded not to reduce the maximum below 1, with active-effect cleanup."
-      },
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "ownerEvidence": [
         {
           "owner": "Unit catalog/admission",
@@ -71428,12 +71584,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "future save-damage and Hit Point maximum effect owner",
-          "evidence": "A future owner must resolve the Constitution Saving Throw, 14d6 Necrotic damage, and failed-save Hit Point maximum reduction bounded not to reduce the maximum below 1, with active-effect cleanup.",
-          "status": "catalog-only/dead-for-now closure"
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-HIT-POINT-MAXIMUM-DECREASE at packages/battle-runtime/src/unit-profile-admission-harm.test.ts",
+          "status": "owner evidence present"
         }
       ],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-6:spell-unit-pressure:cleric_spell_list_heal",
@@ -76087,7 +76243,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "magic item record, equipment, attunement, and property-projection owner; shared area geometry overlap and clipping owner; planar-travel procedure, plane-location state, and table-owned plane transition witness owner; portal object/lifecycle and spatial placement owner; future broader ongoing Spell Effect occurrence model",
-        "reason": "The SRD magic-item corpus is not represented as battle Unit records or runtime equipment/property effects at this boundary, so Antimagic Field must not add a parallel magic-item suppression registry before the magic-item owner exists.; Task 12 inspected the existing area identity, membership, movement/path, Total Cover, opaque-cover, and overlap facts. Supported area shapes consume caller-supplied area ids, affected target membership, aura membership, movement/path witnesses, and spell-light overlap facts, but the runtime does not store generic map geometry, shape placement, Total Cover line tests, or partial clipped geometry. The table supplies post-Antimagic area and membership facts for Cone, Cube, Cylinder, Emanation, Line, and Sphere shapes until a shared geometry owner exists.; Battle runtime has no represented planar-travel procedure, plane-location state, or table-owned plane transition witness shape. Antimagic Field should consume that owner when it exists rather than adding inert plane metadata to self-teleport or generic teleport state.; Portals are not represented as battle objects or active portal occurrences with placement, open/closed state, destination, or temporary suppression cleanup semantics. Antimagic Field should consume that owner when it exists rather than inventing portal-only state here.; The current battle runtime has no additional represented ongoing Spell Effect family beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, and tracked Spiritual Weapon active-effect occurrences with both stable occurrence identity and source spell level. Future suppression must be promoted when another occurrence family gains those source facts and executable suppressed-state behavior."
+        "reason": "The SRD magic-item corpus is not represented as battle Unit records or runtime equipment/property effects at this boundary, so Antimagic Field must not add a parallel magic-item suppression registry before the magic-item owner exists.; Task 12 inspected the existing area identity, membership, movement/path, Total Cover, opaque-cover, and overlap facts. Supported area shapes consume caller-supplied area ids, affected target membership, aura membership, movement/path witnesses, and spell-light overlap facts, but the runtime does not store generic map geometry, shape placement, Total Cover line tests, or partial clipped geometry. The table supplies post-Antimagic area and membership facts for Cone, Cube, Cylinder, Emanation, Line, and Sphere shapes until a shared geometry owner exists.; Battle runtime has no represented planar-travel procedure, plane-location state, or table-owned plane transition witness shape. Antimagic Field should consume that owner when it exists rather than adding inert plane metadata to self-teleport or generic teleport state.; Portals are not represented as battle objects or active portal occurrences with placement, open/closed state, destination, or temporary suppression cleanup semantics. Antimagic Field should consume that owner when it exists rather than inventing portal-only state here.; Caller-supplied facts can suppress tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, and Death Ward damage-to-zero protection. Extending this path to additional occurrence families requires stable occurrence identity, source spell level, and executable suppressed-state behavior."
       },
       "ownerEvidence": [
         {
@@ -76228,12 +76384,30 @@
         "sourceRecordPath": "packages/surface/content/holy_aura.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "holy_aura"
       },
-      "finalDisposition": "catalog-authored-review-required",
-      "ownerEvidence": [],
-      "battleReadinessStatus": "owner-evidence-required"
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "battleReadinessClosure": {
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime consumes the table's member reports; it doesn't infer positions or membership."
+      },
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit holy_aura is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-HOLY-AURA at packages/battle-runtime/src/unit-profile-admission-holy-aura.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-8:spell-unit-pressure:cleric_spell_list_sunburst",
@@ -77077,7 +77251,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "magic item record, equipment, attunement, and property-projection owner; shared area geometry overlap and clipping owner; planar-travel procedure, plane-location state, and table-owned plane transition witness owner; portal object/lifecycle and spatial placement owner; future broader ongoing Spell Effect occurrence model",
-        "reason": "The SRD magic-item corpus is not represented as battle Unit records or runtime equipment/property effects at this boundary, so Antimagic Field must not add a parallel magic-item suppression registry before the magic-item owner exists.; Task 12 inspected the existing area identity, membership, movement/path, Total Cover, opaque-cover, and overlap facts. Supported area shapes consume caller-supplied area ids, affected target membership, aura membership, movement/path witnesses, and spell-light overlap facts, but the runtime does not store generic map geometry, shape placement, Total Cover line tests, or partial clipped geometry. The table supplies post-Antimagic area and membership facts for Cone, Cube, Cylinder, Emanation, Line, and Sphere shapes until a shared geometry owner exists.; Battle runtime has no represented planar-travel procedure, plane-location state, or table-owned plane transition witness shape. Antimagic Field should consume that owner when it exists rather than adding inert plane metadata to self-teleport or generic teleport state.; Portals are not represented as battle objects or active portal occurrences with placement, open/closed state, destination, or temporary suppression cleanup semantics. Antimagic Field should consume that owner when it exists rather than inventing portal-only state here.; The current battle runtime has no additional represented ongoing Spell Effect family beyond tracked spell-light emitters, tracked spellObjectContactDamage active-effect occurrences, and tracked Spiritual Weapon active-effect occurrences with both stable occurrence identity and source spell level. Future suppression must be promoted when another occurrence family gains those source facts and executable suppressed-state behavior."
+        "reason": "The SRD magic-item corpus is not represented as battle Unit records or runtime equipment/property effects at this boundary, so Antimagic Field must not add a parallel magic-item suppression registry before the magic-item owner exists.; Task 12 inspected the existing area identity, membership, movement/path, Total Cover, opaque-cover, and overlap facts. Supported area shapes consume caller-supplied area ids, affected target membership, aura membership, movement/path witnesses, and spell-light overlap facts, but the runtime does not store generic map geometry, shape placement, Total Cover line tests, or partial clipped geometry. The table supplies post-Antimagic area and membership facts for Cone, Cube, Cylinder, Emanation, Line, and Sphere shapes until a shared geometry owner exists.; Battle runtime has no represented planar-travel procedure, plane-location state, or table-owned plane transition witness shape. Antimagic Field should consume that owner when it exists rather than adding inert plane metadata to self-teleport or generic teleport state.; Portals are not represented as battle objects or active portal occurrences with placement, open/closed state, destination, or temporary suppression cleanup semantics. Antimagic Field should consume that owner when it exists rather than inventing portal-only state here.; Caller-supplied facts can suppress tracked spell-light emitters, spellObjectContactDamage, Spiritual Weapon, and Death Ward damage-to-zero protection. Extending this path to additional occurrence families requires stable occurrence identity, source spell level, and executable suppressed-state behavior."
       },
       "ownerEvidence": [
         {
