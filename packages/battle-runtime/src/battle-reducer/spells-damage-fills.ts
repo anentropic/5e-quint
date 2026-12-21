@@ -1,3 +1,5 @@
+import type { OriginAttachedPersistentAreaDamage } from "../procedure-execution/spell-procedure-execution.ts";
+import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
 import { attackRollOngoingFeatureActivations } from "./attack-roll.ts";
 // Spell hole construction, fill validation, and damage application extracted from spells-holes-fills.ts.
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-self-transformation-mode
@@ -21,7 +23,7 @@ import { attackRollOngoingFeatureActivations } from "./attack-roll.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_POSITIVE_EFFECTS
 
-import { combatantConditions } from "../active-effect/condition-ledger.ts";
+import { combatantConditions } from "./combatant-conditions.ts";
 import { stagedSaveConditionTargetAutomaticallySucceeds } from "./staged-save-condition-target-facts.ts";
 import { d20RollModifierHoleField } from "./d20-roll-modifier-terms.ts";
 import {
@@ -122,7 +124,7 @@ import {
   spellAttackDamagePayloadIsResolved,
   type SaveDamageResult,
   type ResolvedSpellAttackDamagePayload,
-  type SpellMarkedDamageRider,
+  type SpellTargetDamageRider,
   type SpellTargeting,
   type SpellFailedSaveConditionChoiceEffect,
   type SupportedDamageSpellInvocation,
@@ -137,6 +139,7 @@ import {
   spellDamageRerollUnsupportedIssue,
   EMPOWERED_SPELL_REROLL_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE,
 } from "./spell-reroll-issues.ts";
+import { spellDamageRollOptionsUnsupportedIssue } from "./spell-damage-roll-ability-modifier.ts";
 import {
   characterUnitProcedureBindings,
   type UnitFeatureProcedureExecution,
@@ -423,43 +426,106 @@ function spellAttackRollHoleBase(
   };
 }
 
-export function spellDamageTypeChoiceHole(
-  invocation: BattleExecutableSpellInvocation<
-    Extract<
+// The procedures whose cast takes the damage type fill (a chained spell
+// attack takes its damage type with each leap).
+const SPELL_DAMAGE_TYPE_CHOICE_PROCEDURES = [
+  "chosenDamageResistance",
+  "damageReduction",
+  "grantedAreaSaveDamageAction",
+  "selfTransformationMode",
+  "spellAttackDamage",
+  "spellHostedWeaponAttack",
+] as const;
+
+export type SpellDamageTypeChoiceProcedure =
+  | Extract<
       RuntimeSpellProcedure,
       {
-        readonly procedure:
-          | "chainedSpellAttackDamage"
-          | "chosenDamageResistance"
-          | "damageReduction"
-          | "grantedAreaSaveDamageAction"
-          | "selfTransformationMode"
-          | "spellAttackDamage"
-          | "spellHostedWeaponAttack";
+        readonly procedure: (typeof SPELL_DAMAGE_TYPE_CHOICE_PROCEDURES)[number];
       }
     >
+  | (Extract<
+      RuntimeSpellProcedure,
+      {
+        readonly procedure: "persistentAreaSaveDamage";
+        readonly lifecycle: { readonly kind: "originAttached" };
+      }
+    > & {
+      readonly damage: Extract<
+        OriginAttachedPersistentAreaDamage,
+        { readonly kind: "castingChoice" }
+      >;
+    });
+
+const spellDamageTypeChoiceProcedures: ReadonlySet<string> = new Set(
+  SPELL_DAMAGE_TYPE_CHOICE_PROCEDURES,
+);
+
+function isOriginAttachedPersistentAreaInvocation(
+  invocation: Extract<
+    RuntimeSpellProcedure,
+    { readonly procedure: "persistentAreaSaveDamage" }
+  >,
+): invocation is Extract<
+  RuntimeSpellProcedure,
+  {
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: { readonly kind: "originAttached" };
+  }
+> {
+  return invocation.lifecycle.kind === "originAttached";
+}
+
+/** Whether the spell's caster picks a damage type at casting. */
+export function offersSpellDamageTypeChoice(
+  invocation: RuntimeSpellProcedure,
+): invocation is SpellDamageTypeChoiceProcedure {
+  if (invocation.procedure === "persistentAreaSaveDamage")
+    return (
+      isOriginAttachedPersistentAreaInvocation(invocation) &&
+      invocation.damage.kind === "castingChoice"
+    );
+  if (invocation.procedure === "spellAttackDamage")
+    return invocation.damage.kind === "spellAttackDamageTypeChoice";
+  return spellDamageTypeChoiceProcedures.has(invocation.procedure);
+}
+
+export function spellDamageTypeChoiceHole(
+  invocation: BattleExecutableSpellInvocation<
+    | SpellDamageTypeChoiceProcedure
+    | Extract<
+        RuntimeSpellProcedure,
+        { readonly procedure: "chainedSpellAttackDamage" }
+      >
   >,
 ): BattleDamageTypeChoiceHole {
   const protocolId =
     invocation.procedure === "spellHostedWeaponAttack"
       ? `battle:spell:damage-type:${invocation.procedure}:${invocation.componentWeaponObjectId}`
       : `battle:spell:damage-type:${invocation.procedure}`;
-  const choices =
-    invocation.procedure === "selfTransformationMode"
-      ? invocation.naturalWeaponFacts.damage.damageTypeChoices
-      : invocation.procedure === "spellAttackDamage"
-        ? invocation.damage.kind === "spellAttackDamageTypeChoice"
-          ? invocation.damage.damageTypeChoices
-          : []
-        : invocation.damageTypeChoices;
   return {
     kind: "damageTypeChoice",
     holeId: holeId(protocolId),
     holeInstanceKey: holeInstanceKey(protocolId),
     label: `Spell damage type`,
     sourceProcedureRef: invocation.sourceProcedureRef,
-    choices,
+    choices: spellDamageTypeChoices(invocation),
   };
+}
+
+// The damage types the caster picks among at casting.
+function spellDamageTypeChoices(
+  invocation: Parameters<typeof spellDamageTypeChoiceHole>[0],
+): readonly DamageType[] {
+  if (invocation.procedure === "persistentAreaSaveDamage")
+    return invocation.damage.damageTypeChoices;
+  return invocation.procedure === "selfTransformationMode"
+    ? invocation.naturalWeaponFacts.damage.damageTypeChoices
+    : invocation.procedure === "spellAttackDamage"
+      ? invocation.damage.kind === "spellAttackDamageTypeChoice"
+        ? invocation.damage.damageTypeChoices
+        : []
+      : invocation.damageTypeChoices;
 }
 
 export type SaveGatedConditionChoiceInvocation = Extract<
@@ -827,16 +893,16 @@ export function spellDamageTypes(
 export function spellDamageHole(
   invocation: RuntimeExecutableDamageSpellProcedure,
   critical = false,
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): BattleSpellDamageRollHole {
   const expr = spellDamageExpression(
     invocation,
     critical,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
   );
   return {
     kind: "rolledDice",
-    holeId: spellDamageHoleId(invocation, critical, spellMarkedDamageRiders),
+    holeId: spellDamageHoleId(invocation, critical, spellTargetDamageRiders),
     holeInstanceKey: holeInstanceKey(
       `battle:spell:damage-result:${invocation.procedure}:${expr}`,
     ),
@@ -844,8 +910,8 @@ export function spellDamageHole(
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
-      "spellMarkedDamageRiders",
-      spellMarkedDamageRiders,
+      "spellTargetDamageRiders",
+      spellTargetDamageRiders,
     ),
   };
 }
@@ -853,14 +919,32 @@ export function spellDamageHole(
 function spellDamageHoleId(
   invocation: RuntimeDamageSpellProcedure,
   critical: boolean,
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[],
 ): BattleHoleId {
   const expr = spellDamageExpression(
     invocation,
     critical,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
   );
-  return holeId(`battle:spell:damage-result:${invocation.procedure}:${expr}`);
+  return holeId(`${spellDamageHoleIdPrefix(invocation)}${expr}`);
+}
+
+function spellDamageHoleIdPrefix(
+  invocation: Pick<RuntimeDamageSpellProcedure, "procedure">,
+): string {
+  return `battle:spell:damage-result:${invocation.procedure}:`;
+}
+
+/**
+ * Whether the hole is one of the spell's damage roll holes, normal or
+ * critical, whatever extra damage riders on its hit add: their dice are in
+ * the id, and the roll's owner checks the exact hole once it knows them.
+ */
+export function isSpellDamageHoleIdFor(
+  invocation: Pick<RuntimeDamageSpellProcedure, "procedure">,
+  id: BattleHoleId,
+): boolean {
+  return id.startsWith(spellDamageHoleIdPrefix(invocation));
 }
 
 export function spellAttackSequencePartDamageHole(
@@ -872,12 +956,12 @@ export function spellAttackSequencePartDamageHole(
   >,
   partIndex: number,
   critical = false,
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): BattleSpellDamageRollHole {
   const expr = spellDamageExpression(
     invocation,
     critical,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
   );
   const protocolId = spellAttackSequencePartDamageProtocolId(
     invocation,
@@ -893,8 +977,8 @@ export function spellAttackSequencePartDamageHole(
     sourceProcedureRef: invocation.sourceProcedureRef,
     critical,
     ...nonEmptyArrayProperty(
-      "spellMarkedDamageRiders",
-      spellMarkedDamageRiders,
+      "spellTargetDamageRiders",
+      spellTargetDamageRiders,
     ),
   };
 }
@@ -1170,17 +1254,15 @@ export function spellSavingThrowOutcomeHoleId(
 
 /**
  * The save-affecting Metamagic its caster selected for one cast: Careful
- * Spell's protected targets and Heightened Spell's target.
+ * Spell's protected targets (none without Careful Spell) and Heightened
+ * Spell's target. A cast can use both when it may use two Metamagic options.
  */
-export type SaveMetamagicSelections =
-  | {
-      readonly carefulSpellProtectedTargetIds: ReadonlyNonEmptyArray<CombatantId>;
-      readonly heightenedSpellTargetId: undefined;
-    }
-  | {
-      readonly carefulSpellProtectedTargetIds: readonly [];
-      readonly heightenedSpellTargetId: CombatantId | undefined;
-    };
+export type SaveMetamagicSelections = {
+  readonly carefulSpellProtectedTargetIds:
+    | readonly []
+    | ReadonlyNonEmptyArray<CombatantId>;
+  readonly heightenedSpellTargetId: CombatantId | undefined;
+};
 
 /** A cast with no save-affecting Metamagic, or a save no Metamagic reaches. */
 export const NO_SAVE_METAMAGIC_SELECTIONS: SaveMetamagicSelections = {
@@ -1212,7 +1294,7 @@ function spellSaveAutomaticSuccessTargets(
   return procedure === "stagedSaveCondition"
     ? [...state.combatants]
         .filter(([, target]) =>
-          stagedSaveConditionTargetAutomaticallySucceeds(target),
+          stagedSaveConditionTargetAutomaticallySucceeds(state, target),
         )
         .map(([targetId]) => targetId)
     : metamagicTargets;
@@ -1676,24 +1758,25 @@ export function validateSpellDamageFill(
   fill: Extract<BattleFill, { readonly kind: "rolledDice" }>,
   invocation: RuntimeDamageSpellProcedure,
   critical: boolean,
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): string | null {
   const attackDamageChoiceIssue = attackDamageChoiceUnsupportedIssue(fill);
   if (attackDamageChoiceIssue !== null) {
     return attackDamageChoiceIssue;
   }
   if (invocation.procedure !== "spellAttackDamage") {
-    const spellDamageRerollIssue = spellDamageRerollUnsupportedIssue(fill);
-    /* v8 ignore start -- @preserve -- Malformed spell-damage fill: non-attack damage discovery never offers attack-only reroll choices, so any reported choice issue contradicts the discovered hole. */
-    if (spellDamageRerollIssue !== null) {
-      return spellDamageRerollIssue;
+    const spellDamageRollOptionsIssue =
+      spellDamageRollOptionsUnsupportedIssue(fill);
+    /* v8 ignore start -- @preserve -- Malformed spell-damage fill: non-attack damage discovery never offers the Empowered Spell reroll, and an owner that offers ability modifiers consumes that field before this shared check, so any reported choice issue contradicts the discovered hole. */
+    if (spellDamageRollOptionsIssue !== null) {
+      return spellDamageRollOptionsIssue;
     }
     /* v8 ignore stop -- @preserve */
   }
   /* v8 ignore start -- @preserve -- Malformed spell-damage fill: the rolled-dice fill is keyed by the exact normal or critical damage hole discovered for this invocation. */
   if (
     fill.holeId !==
-    spellDamageHoleId(invocation, critical, spellMarkedDamageRiders)
+    spellDamageHoleId(invocation, critical, spellTargetDamageRiders)
   ) {
     return critical
       ? "Critical hit spell damage must use the critical spell damage hole."
@@ -1701,7 +1784,7 @@ export function validateSpellDamageFill(
   }
   /* v8 ignore stop -- @preserve */
   const usesComponentDamageGroups =
-    spellMarkedDamageRiders.length > 0 ||
+    spellTargetDamageRiders.length > 0 ||
     (invocation.procedure === "saveGatedDamage" &&
       invocation.additionalDamageComponents.length > 0);
   if (usesComponentDamageGroups) {
@@ -1714,7 +1797,7 @@ export function validateSpellDamageFill(
     const components = spellDamageComponents(
       invocation,
       critical,
-      spellMarkedDamageRiders,
+      spellTargetDamageRiders,
     );
     /* v8 ignore start -- @preserve -- Malformed component-damage fill: discovery publishes one rolled-dice group per computed damage component. */
     if (fill.value.length !== components.length) {
@@ -1868,15 +1951,16 @@ export function validateSpellAttackSequencePartDamageFill(
   >,
   partIndex: number,
   critical: boolean,
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
 ): string | null {
   const attackDamageChoiceIssue = attackDamageChoiceUnsupportedIssue(fill);
   if (attackDamageChoiceIssue !== null) {
     return attackDamageChoiceIssue;
   }
-  const spellDamageRerollIssue = spellDamageRerollUnsupportedIssue(fill);
-  if (spellDamageRerollIssue !== null) {
-    return spellDamageRerollIssue;
+  const spellDamageRollOptionsIssue =
+    spellDamageRollOptionsUnsupportedIssue(fill);
+  if (spellDamageRollOptionsIssue !== null) {
+    return spellDamageRollOptionsIssue;
   }
   if (
     fill.holeId !==
@@ -1886,11 +1970,11 @@ export function validateSpellAttackSequencePartDamageFill(
       ? "Critical hit spell attack sequence damage must use the critical damage hole."
       : "Spell attack sequence damage must use the selected damage hole.";
   }
-  if (spellMarkedDamageRiders.length > 0) {
+  if (spellTargetDamageRiders.length > 0) {
     const components = spellDamageComponents(
       invocation,
       critical,
-      spellMarkedDamageRiders,
+      spellTargetDamageRiders,
     );
     if (fill.value.length !== components.length) {
       return "filled spell damage groups do not match current spell damage";
@@ -2055,12 +2139,13 @@ type ResolvedSpellDamageContext = {
   readonly damageSourceId?: CombatantId | undefined;
   readonly spatialFacts: readonly BattleTargetSpatialFact[];
   readonly relationshipDecisions?: BattleDamageRelationshipDecisions;
+  readonly hitPointMaximumDecrease?: HitPointMaximumDecrease | undefined;
 };
 
 type SpellDamageContext = ResolvedSpellDamageContext & {
   readonly saveDamageResult?: SaveDamageResult | undefined;
-  readonly spellMarkedDamageRiders?:
-    | readonly SpellMarkedDamageRider[]
+  readonly spellTargetDamageRiders?:
+    | readonly SpellTargetDamageRider[]
     | undefined;
   readonly spellDamageReductionRoll?:
     | Extract<BattleFill, { readonly kind: "rolledDice" }>
@@ -2107,6 +2192,7 @@ export function resolvedSpellDamageApplication(
     damageSourceId,
     spatialFacts,
     relationshipDecisions,
+    hitPointMaximumDecrease,
   } = context;
   const liveTarget = state.combatants.get(resolved.targetId);
   if (liveTarget == null) {
@@ -2122,6 +2208,7 @@ export function resolvedSpellDamageApplication(
     state,
     target,
     damageAmount: resolved.damageAmount,
+    hitPointMaximumDecrease,
     deathFailuresAtZeroHp: critical ? 2 : 1,
     damageDisposition,
     damageSourceId,
@@ -2186,7 +2273,7 @@ export function spellDamageApplication(
   }
   const {
     saveDamageResult = "full",
-    spellMarkedDamageRiders = [],
+    spellTargetDamageRiders = [],
     spellDamageReductionRoll,
     spellDamageReductionRollHoleForReduction,
     sourceDamageRollPenaltyRoll,
@@ -2198,7 +2285,7 @@ export function spellDamageApplication(
     invocation,
     damageRoll,
     saveDamageResult,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
     critical,
   );
   const sourcePenalty =
@@ -2274,18 +2361,18 @@ export function spellDamageByTypeForTarget(
   invocation: RuntimeDamageSpellProcedure,
   damageRoll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
   saveDamageResult: SaveDamageResult = "full",
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
   critical = false,
 ): ReadonlyMap<DamageType, number> {
   if (
-    spellMarkedDamageRiders.length > 0 ||
+    spellTargetDamageRiders.length > 0 ||
     (invocation.procedure === "saveGatedDamage" &&
       invocation.additionalDamageComponents.length > 0)
   ) {
     const components = spellDamageComponents(
       invocation,
       critical,
-      spellMarkedDamageRiders,
+      spellTargetDamageRiders,
     );
     const damageByType = damageRoll.value.reduce<
       ReadonlyMap<DamageType, number>
@@ -2399,7 +2486,25 @@ export function spellObjectRolledDamage(
       ),
     0,
   );
-  return diceTotal + (invocation.damage.expr.flat ?? 0);
+  return diceTotal + spellObjectDamageFlat(invocation);
+}
+
+/**
+ * The flat bonuses of the spell's damage rolls that an object takes: every
+ * roll of an area save spell, such as an ability modifier added to Ice
+ * Storm's Bludgeoning roll.
+ */
+function spellObjectDamageFlat(
+  invocation: SpellObjectDamageInvocation,
+): number {
+  const additionalFlat =
+    invocation.procedure === "saveGatedDamage"
+      ? invocation.additionalDamageComponents.reduce(
+          (total, component) => total + (component.expr.flat ?? 0),
+          0,
+        )
+      : 0;
+  return (invocation.damage.expr.flat ?? 0) + additionalFlat;
 }
 
 export function repeatedDamageAllocationNegatedForTarget(
@@ -2433,7 +2538,11 @@ export function saveGateDamageResultForOutcome(
   const baseResult: SaveDamageResult = savingThrowSucceeded
     ? invocation.successDamage
     : "full";
-  const replacement = saveDamageReplacementForInvocation(target, invocation);
+  const replacement = saveDamageReplacementForInvocation(
+    state,
+    target,
+    invocation,
+  );
   if (replacement === null) {
     return baseResult;
   }
@@ -2441,6 +2550,7 @@ export function saveGateDamageResultForOutcome(
 }
 
 export function saveDamageReplacementForInvocation(
+  state: BattleState,
   target: BattleCreatureState | undefined,
   invocation: Extract<
     RuntimeSpellProcedure,
@@ -2453,7 +2563,7 @@ export function saveDamageReplacementForInvocation(
   if (
     target?.origin.kind !== "character" ||
     invocation.successDamage !== "half" ||
-    isIncapacitated(combatantConditions(target))
+    isIncapacitated(combatantConditions(state, target))
   ) {
     return null;
   }

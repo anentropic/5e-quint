@@ -111,9 +111,12 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   activateHeldItemCharge: true,
   // Changing grip is neither a move nor an action (ASSUMPTIONS.md A65).
   changeWeaponGrip: false,
+  // A Spell Slot exchange takes no action and no move (Wild Resurgence).
+  exchangeSpellSlotForFeatureUse: false,
   releaseReadiedSpell: false,
   releaseReadiedMovement: false,
   reportReadyTrigger: false,
+  reportEmanationAuraMembers: false,
   releaseReadiedAction: false,
   releaseReadiedAttack: false,
   castTriggeredReactionSpell: false,
@@ -166,6 +169,7 @@ const COMPELLED_HALT_SUPPRESSES_SUBJECT_TAG = {
   monkFocusFlurryOfBlowsStrike: true,
   monkFocusOption: true,
   companionAttack: true,
+  attackActionOffHandAttack: true,
   unitFeature: true,
   unitFeatureHeldWeaponActivation: true,
 } as const satisfies Record<

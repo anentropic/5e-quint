@@ -1,3 +1,4 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.activation-alternate-cost unit-feature.spell-slot-feature-use-exchange
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-initiative-roll-mode
@@ -19,6 +20,7 @@ import {
   type CharacterBattleMetamagicInit,
   type CharacterBattleResourceInit,
   type CharacterBattleSpellSlotState,
+  type CharacterBattleSpellSlotForFeatureUseExchangeInit,
   type CharacterBattleBookOfShadowsPresence,
   type CharacterBattleClassLevels,
   type CharacterBattleClassLevelInit,
@@ -69,6 +71,7 @@ import {
 } from "@dnd/shared/types";
 import type { Language } from "@dnd/shared/game-facts";
 import type {
+  ResourceExchange,
   SpeciesRecord,
   UnitRecord,
   WeaponProficiency,
@@ -638,6 +641,14 @@ export function battleCreatureInitFromCharacterBuild(
         ...heroicInspirationInit(input.heroicInspiration),
         ...exhaustionLevelInit(input.exhaustionLevel),
         ...(metamagic === undefined ? {} : { metamagic }),
+        ...characterBattleActivationAlternateCostsInit(
+          input.build,
+          input.unitLibrary,
+        ),
+        ...characterBattleSpellSlotForFeatureUseExchangesInit(
+          input.build,
+          input.unitLibrary,
+        ),
         ...(spellcasting === undefined ? {} : { spellcasting }),
         ...(druidWildShapeAvailableForms === undefined
           ? {}
@@ -883,6 +894,82 @@ function characterBattleMetamagicFromBuild(
       sorceryPointCost: option.sorceryPointCost,
     })),
   });
+}
+
+// An augment such as Sorcery Incarnate names another way to pay for
+// activating an earned feature once its uses are gone.
+function characterBattleActivationAlternateCostsInit(
+  build: CharacterBuildProjection,
+  unitLibrary: UnitCatalog,
+): Pick<CharacterBattleCreatureInit, "activationAlternateCosts"> {
+  const featureUnitIds = characterBuildFeatureUnitIds(build, unitLibrary);
+  const activationAlternateCosts = featureUnitIds.flatMap((unitId) => {
+    const unit = unitLibrary.getUnit(unitId);
+    if (
+      Option.isNone(unit) ||
+      unit.value.kind !== "class_feature" ||
+      unit.value.mechanics.family !== "feature_augment" ||
+      !featureUnitIds.includes(unit.value.mechanics.featureUnitId)
+    ) {
+      return [];
+    }
+    const { featureUnitId, additions } = unit.value.mechanics;
+    return additions.flatMap((addition) =>
+      addition.kind === "activation_alternate_cost"
+        ? [
+            {
+              featureUnitId,
+              pointResourceUnitId: addition.spend.resourceUnitId,
+              points: resourceCount(addition.spend.points),
+            },
+          ]
+        : [],
+    );
+  });
+  return activationAlternateCosts.length === 0
+    ? {}
+    : { activationAlternateCosts };
+}
+
+// A feature such as Wild Resurgence lets the character, once on each of its
+// own turns and with no action, spend a Spell Slot to give itself a use of a
+// feature that has none left. Its other exchanges stay on the Character Sheet.
+function characterBattleSpellSlotForFeatureUseExchangesInit(
+  build: CharacterBuildProjection,
+  unitLibrary: UnitCatalog,
+): Pick<CharacterBattleCreatureInit, "spellSlotForFeatureUseExchanges"> {
+  const featureUnitIds = characterBuildFeatureUnitIds(build, unitLibrary);
+  const spellSlotForFeatureUseExchanges = featureUnitIds.flatMap((unitId) => {
+    const unit = unitLibrary.getUnit(unitId);
+    if (
+      Option.isNone(unit) ||
+      unit.value.kind !== "class_feature" ||
+      unit.value.mechanics.family !== "resource_exchanges"
+    ) {
+      return [];
+    }
+    return unit.value.mechanics.exchanges.flatMap((exchange) =>
+      ownTurnSpellSlotForFeatureUseExchange(exchange, featureUnitIds),
+    );
+  });
+  return spellSlotForFeatureUseExchanges.length === 0
+    ? {}
+    : { spellSlotForFeatureUseExchanges };
+}
+
+function ownTurnSpellSlotForFeatureUseExchange(
+  exchange: ResourceExchange,
+  featureUnitIds: readonly UnitRecord["id"][],
+): CharacterBattleSpellSlotForFeatureUseExchangeInit[] {
+  const { gain } = exchange;
+  return exchange.actionCost === "none" &&
+    exchange.spend.kind === "spell_slot" &&
+    exchange.limit?.kind === "once_per_own_turn" &&
+    gain.kind === "one_expended_class_feature_use" &&
+    gain.condition === "no_unexpended_uses" &&
+    featureUnitIds.includes(gain.resourceUnitId)
+    ? [{ resourceUnitId: gain.resourceUnitId }]
+    : [];
 }
 
 type CharacterBattleResourceProjectionFacts = {

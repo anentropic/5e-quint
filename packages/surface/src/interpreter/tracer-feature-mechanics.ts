@@ -1,9 +1,14 @@
 import { Match } from "effect";
 import type {
   ClassFeatureMechanics,
+  EmanationAuraMemberGrant,
+  FeatureAugmentAddition,
+  MagicActionSaveGatedConditionMechanics,
   PassiveMechanics,
   PassiveOperation,
   PassiveSuppressor,
+  ResourceExchange,
+  ResourceRecovery,
 } from "../surface/types.ts";
 import type { TraceEdge, TraceNode, TraceNodeId } from "./tracer-model.ts";
 import {
@@ -28,8 +33,42 @@ import {
   traceResetCadence,
 } from "./tracer-activated-abilities.ts";
 
-import { describeAttackOutcomeTrigger } from "./tracer-rule-labels.ts";
+import {
+  describeAttackOutcomeTrigger,
+  describeSpellOutcomeTrigger,
+} from "./tracer-rule-labels.ts";
 import { traceOnHitTriggerMechanics } from "./tracer-mastery.ts";
+
+function traceRestExhaustionReduction(
+  value: Extract<
+    ClassFeatureMechanics,
+    { family: "rest_triggered_exhaustion_reduction" }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): TraceNodeId {
+  const effectId = ids("exhaustion-reduction");
+  nodes.push({
+    id: effectId,
+    category: "effect",
+    atomKind: value.effect.kind,
+    label: `${value.effect.kind}\n${value.effect.levels} after ${value.trigger.rest} rest`,
+  });
+  return effectId;
+}
+
+function describeSaveGatedConditionTargets(
+  targets: MagicActionSaveGatedConditionMechanics["targetSelection"],
+): string {
+  return Match.value(targets).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      visible_creatures_within_range: ({ rangeFeet, count }) =>
+        `${count.ability} targets min ${count.minimum} within ${rangeFeet} ft`,
+      chosen_creatures_of_type_within_range: ({ rangeFeet, creatureTypes }) =>
+        `chosen ${creatureTypes.join(" | ")} within ${rangeFeet} ft`,
+    }),
+  );
+}
 
 export function traceClassFeatureMechanics(
   m: ClassFeatureMechanics,
@@ -40,34 +79,9 @@ export function traceClassFeatureMechanics(
   if (isResourceLinkedClassMechanics(m)) {
     return traceResourceLinkedClassMechanics(m, nodes, ids);
   }
-  function traceRestExhaustionReduction(
-    value: Extract<
-      ClassFeatureMechanics,
-      { family: "rest_triggered_exhaustion_reduction" }
-    >,
-  ): TraceNodeId {
-    const effectId = ids("exhaustion-reduction");
-    nodes.push({
-      id: effectId,
-      category: "effect",
-      atomKind: value.effect.kind,
-      label: `${value.effect.kind}\n${value.effect.levels} after ${value.trigger.rest} rest`,
-    });
-    return effectId;
-  }
 
   return Match.value(m).pipe(
     Match.discriminatorsExhaustive("family")({
-      ongoing_feature_condition_immunity: (m) => {
-        const immunityId = ids("ongoing-feature-condition-immunity");
-        nodes.push({
-          id: immunityId,
-          category: "effect",
-          atomKind: m.family,
-          label: `Immunity to ${m.conditions.join(", ")} while ${m.sourceUnitId} is active; ends those conditions on entry`,
-        });
-        return [immunityId];
-      },
       ongoing_feature_activation_movement_rider: (m) => {
         const movementId = ids("activation-movement");
         nodes.push({
@@ -121,13 +135,27 @@ export function traceClassFeatureMechanics(
           label: `class_feature_acquisition_choice\n${m.choiceKey}\n${m.options.map((option) => option.displayName).join(" | ")}`,
         });
         for (const option of m.options) {
-          const optionId = tracePassiveMechanics(
-            option.mechanics,
-            nodes,
-            edges,
-            ids,
+          const optionIds = Match.value(option.mechanics).pipe(
+            Match.discriminatorsExhaustive("family")({
+              passive: (value) => [
+                tracePassiveMechanics(value, nodes, edges, ids),
+              ],
+              on_hit_trigger: (value) => [
+                traceOnHitTriggerMechanics(value, nodes, edges, ids),
+              ],
+              class_cantrip_damage_ability_modifier: (value) => [
+                traceClassCantripDamageAbilityModifierMechanics(
+                  value,
+                  nodes,
+                  ids,
+                ),
+              ],
+              composite: (value) =>
+                traceCompositeClassFeatureParts(value, nodes, edges, ids),
+            }),
           );
-          edges.push({ from: choiceId, to: optionId, relation: option.id });
+          for (const optionId of optionIds)
+            edges.push({ from: choiceId, to: optionId, relation: option.id });
         }
         return [choiceId];
       },
@@ -167,20 +195,6 @@ export function traceClassFeatureMechanics(
         });
         return [ritualId];
       },
-      rest_spell_slot_recovery: (m) => {
-        const recoveryId = ids("arcane");
-        nodes.push({
-          id: recoveryId,
-          category: "resource",
-          atomKind: "rest_spell_slot_recovery",
-          label:
-            `rest_spell_slot_recovery\ntrigger ${m.recoveryTrigger}\n` +
-            `${m.recoveredSlotLevelCap.kind}\n` +
-            `slot level < ${m.recoveredSlotLevelCap.maximumSlotLevelExclusive}\n` +
-            `reset ${m.resetCadence.kind}`,
-        });
-        return [recoveryId];
-      },
       circle_spell_recovery: (m) => {
         const recoveryId = ids("slot-recovery");
         const freeCastId = ids("circle-free-cast");
@@ -188,8 +202,8 @@ export function traceClassFeatureMechanics(
           {
             id: recoveryId,
             category: "resource",
-            atomKind: "rest_spell_slot_recovery",
-            label: `trigger ${m.recoveryTrigger}\n${m.recoveredSlotLevelCap.kind}\nslot level < ${m.recoveredSlotLevelCap.maximumSlotLevelExclusive}\nreset ${m.resetCadence.kind}`,
+            atomKind: "resource_recovery",
+            label: describeResourceRecovery(m.recovery),
           },
           {
             id: freeCastId,
@@ -216,23 +230,6 @@ export function traceClassFeatureMechanics(
               .join("\n"),
         });
         return [learningId];
-      },
-      pact_slot_recovery: (m) => {
-        const recoveryId = ids("pact");
-        nodes.push({
-          id: recoveryId,
-          category: "resource",
-          atomKind: "pact_slot_recovery",
-          label:
-            `pact_slot_recovery\nactivation ${m.activationCost.kind}\n` +
-            `resource ${m.resource.kind}\n` +
-            `${m.recoveryCap.kind}\n` +
-            (m.recoveryCap.recoverAllAtClassLevel === undefined
-              ? ""
-              : `recover all at class level ${m.recoveryCap.recoverAllAtClassLevel}\n`) +
-            `reset ${m.resetCadence.kind}`,
-        });
-        return [recoveryId];
       },
       spell_slot_healing_modifier: (m) => {
         const healingId = ids("spell-slot-healing");
@@ -412,19 +409,21 @@ export function traceClassFeatureMechanics(
         });
         return [tacticalId];
       },
-      abjure_foes: (m) => {
-        const abjureId = ids("abjure-foes");
+      magic_action_save_gated_condition: (m) => {
+        const conditionId = ids("magic-action-save-gated-condition");
         nodes.push({
-          id: abjureId,
+          id: conditionId,
           category: "procedure",
-          atomKind: "abjure_foes",
+          atomKind: "magic_action_save_gated_condition",
           label:
-            `abjure_foes\n${m.activationCost.kind}:${m.activationCost.action}\n` +
+            `magic_action_save_gated_condition\n${m.activationCost.kind}:${m.activationCost.action}\n` +
             `spend ${m.spends.amount} ${m.spends.resourceUnitId}\n` +
-            `${m.targetSelection.count.ability} targets min ${m.targetSelection.count.minimum}\n` +
-            `${m.save.ability} save\n${m.onFail.condition}`,
+            `${describeSaveGatedConditionTargets(m.targetSelection)}\n` +
+            `${m.save.ability} save\n${m.onFail.conditions.join(" + ")}\n` +
+            `ends on ${m.onFail.duration.endsOn.join(" | ")}\n` +
+            m.onFail.turnBehavior.kind,
         });
-        return [abjureId];
+        return [conditionId];
       },
       self_restoration: (m) => {
         const conditionRemovalId = ids("self-restoration-condition-removal");
@@ -533,6 +532,9 @@ export function traceClassFeatureMechanics(
         });
         return [minimumId];
       },
+      class_cantrip_damage_ability_modifier: (m) => [
+        traceClassCantripDamageAbilityModifierMechanics(m, nodes, ids),
+      ],
       potent_cantrip: (m) => {
         const cantripId = ids("potent-cantrip");
         nodes.push({
@@ -540,8 +542,8 @@ export function traceClassFeatureMechanics(
           category: "procedure",
           atomKind: "potent_cantrip",
           label:
-            `potent_cantrip\n${m.trigger.kind}:${m.trigger.cantripKind}\n` +
-            `${m.outcomes.join(" | ")}\n${m.damage.kind}\n${m.additionalEffect}`,
+            `potent_cantrip\n${m.triggers.map(describeSpellOutcomeTrigger).join(" | ")}\n` +
+            `${m.damage.kind}\n${m.additionalEffect}`,
         });
         return [cantripId];
       },
@@ -558,19 +560,6 @@ export function traceClassFeatureMechanics(
       initiative_focus_recovery: (m) => {
         return [traceInitiativeFocusRecoveryMechanics(m, nodes, edges, ids)];
       },
-      sorcery_point_short_rest_recovery: (m) => {
-        const recoveryId = ids("sorceryPointShortRestRecovery");
-        nodes.push({
-          id: recoveryId,
-          category: "procedure",
-          atomKind: "sorcery_point_short_rest_recovery",
-          label:
-            `sorcery_point_short_rest_recovery\n${m.recoveryTrigger}\n` +
-            `${m.resource.resourceUnitId}\n${m.recoveryCap.kind}\n` +
-            `reset ${m.resetCadence.kind}`,
-        });
-        return [recoveryId];
-      },
       combat_turn_start_heroic_inspiration: () => {
         const heroicInspirationId = ids("heroicInspiration");
         nodes.push({
@@ -582,15 +571,52 @@ export function traceClassFeatureMechanics(
         });
         return [heroicInspirationId];
       },
-      use_count_resource_recovery: (m) => {
-        const recoveryId = ids("use-count-resource-recovery");
+      resource_recovery: (m) => {
+        const recoveryId = ids("resource-recovery");
         nodes.push({
           id: recoveryId,
           category: "procedure",
           atomKind: m.family,
-          label: `${m.family}\n${m.resourceUnitId}\n${m.restRecovery.resetCadence.kind}: ${m.restRecovery.amount}\n${m.spellSlotExchange.spellSlotCount} spell slot → ${m.spellSlotExchange.restoredUses} use\n${m.spellSlotExchange.actionCost} action cost\nrequires expended use: ${m.spellSlotExchange.requiresExpendedUse}`,
+          label: [
+            m.family,
+            describeResourceRecovery(m.recovery),
+            ...(m.exchanges ?? []).map(describeResourceExchange),
+          ].join("\n"),
         });
         return [recoveryId];
+      },
+      resource_exchanges: (m) => {
+        const exchangesId = ids("resource-exchanges");
+        nodes.push({
+          id: exchangesId,
+          category: "procedure",
+          atomKind: m.family,
+          label: `${m.family}\n${m.exchanges.map(describeResourceExchange).join("\n")}`,
+        });
+        return [exchangesId];
+      },
+      emanation_aura: (m) => {
+        const auraId = ids("emanation-aura");
+        nodes.push({
+          id: auraId,
+          category: "procedure",
+          atomKind: m.family,
+          label:
+            `${m.family}\n${m.radiusFeet}-foot Emanation from self, ${m.members}\n` +
+            `inactive while origin has ${m.inactiveWhileOriginHas}\n${m.overlap}\n` +
+            m.memberGrants.map(describeEmanationAuraMemberGrant).join("\n"),
+        });
+        return [auraId];
+      },
+      feature_augment: (m) => {
+        const augmentId = ids("feature-augment");
+        nodes.push({
+          id: augmentId,
+          category: "procedure",
+          atomKind: m.family,
+          label: `${m.family}\n${m.featureUnitId}\n${m.additions.map(describeFeatureAugmentAddition).join("\n")}`,
+        });
+        return [augmentId];
       },
       chosen_prepared_spell_access: (m) => {
         const accessId = ids("chosen-prepared-spell-access");
@@ -686,52 +712,15 @@ export function traceClassFeatureMechanics(
         });
         return [expansionId];
       },
-      spell_damage_roll_ability_modifier: (m) => {
-        const modifierId = ids("spell-damage-roll-ability-modifier");
-        nodes.push({
-          id: modifierId,
-          category: "procedure",
-          atomKind: "spell_damage_roll_ability_modifier",
-          label:
-            `spell_damage_roll_ability_modifier\n${m.spellSourceClassName}:${m.school}\n` +
-            `${m.ability} to ${m.damageRollCount} damage roll`,
-        });
-        return [modifierId];
-      },
-      rest_triggered_exhaustion_reduction: (m) => [
-        traceRestExhaustionReduction(m),
+      spell_damage_roll_ability_modifier: (m) => [
+        traceSpellDamageRollAbilityModifierMechanics(m, nodes, ids),
       ],
-      composite: (m) => {
-        return m.parts.map((part) =>
-          Match.value(part).pipe(
-            Match.when({ family: "activation" }, (value) =>
-              traceActivatedAbility(value, nodes, edges, ids),
-            ),
-            Match.when({ family: "passive" }, (value) =>
-              tracePassiveMechanics(value, nodes, edges, ids),
-            ),
-            Match.when(
-              { family: "rest_triggered_exhaustion_reduction" },
-              traceRestExhaustionReduction,
-            ),
-            Match.when({ family: "alternate_action_cost" }, (value) =>
-              traceAlternateActionCostMechanics(value, nodes, ids),
-            ),
-            Match.when({ family: "on_hit_trigger" }, (value) =>
-              traceOnHitTriggerMechanics(value, nodes, edges, ids),
-            ),
-            Match.when({ family: "save_damage_replacement" }, (value) =>
-              traceSaveDamageReplacementMechanics(value, nodes, ids),
-            ),
-            Match.when(
-              { family: "reaction_roll_or_damage_reduction" },
-              (value) =>
-                traceReactionRollOrDamageReductionMechanics(value, nodes, ids),
-            ),
-            Match.exhaustive,
-          ),
-        );
-      },
+      rest_triggered_exhaustion_reduction: (m) => [
+        traceRestExhaustionReduction(m, nodes, ids),
+      ],
+      composite: (m) => [
+        ...traceCompositeClassFeatureParts(m, nodes, edges, ids),
+      ],
     }),
   );
 }
@@ -833,15 +822,15 @@ export function traceInitiativeFocusRecoveryMechanics(
     id: triggerId,
     category: "window",
     atomKind: "initiative_focus_recovery_window",
-    label: `initiative_focus_recovery\n${m.trigger.kind}\noptional ${m.optional}`,
+    label: `initiative_focus_recovery\n${m.recovery.when.kind}\noptional ${m.recovery.optional}`,
   });
 
   const recoveryId = ids("focus");
   nodes.push({
     id: recoveryId,
     category: "resource",
-    atomKind: m.recovery.kind,
-    label: `${m.recovery.kind}\n${m.recovery.resourceUnitId}`,
+    atomKind: m.recovery.recovers.kind,
+    label: describeResourceRecovery(m.recovery),
   });
   edges.push({ from: triggerId, to: recoveryId, relation: "recovers" });
 
@@ -855,15 +844,6 @@ export function traceInitiativeFocusRecoveryMechanics(
       `${m.healing.amount.kind}\n${m.healing.amount.martialArtsUnitId}`,
   });
   edges.push({ from: recoveryId, to: healingId, relation: "also_grants" });
-
-  const resetId = ids("reset");
-  nodes.push({
-    id: resetId,
-    category: "resource",
-    atomKind: "reset_cadence",
-    label: `reset_cadence\n${m.resetCadence.kind}`,
-  });
-  edges.push({ from: triggerId, to: resetId, relation: "recovers_on" });
 
   return triggerId;
 }
@@ -950,6 +930,140 @@ function describeDruidWildCompanionSpendOption(
   );
 }
 
+function describeResourceRecovery(recovery: ResourceRecovery): string {
+  const when = Match.value(recovery.when).pipe(
+    Match.when({ kind: "finish_rest" }, (w) => `finish ${w.rest} rest`),
+    Match.when({ kind: "roll_initiative" }, () => "roll Initiative"),
+    Match.when(
+      { kind: "activation" },
+      (w) => `activation ${w.activationCost.kind}`,
+    ),
+    Match.exhaustive,
+  );
+  const recovers = Match.value(recovery.recovers).pipe(
+    Match.when(
+      { kind: "all_expended_uses" },
+      (r) => `all expended ${r.resourceUnitId} uses`,
+    ),
+    Match.when(
+      { kind: "expended_points_up_to" },
+      (r) => `expended ${r.resourceUnitId} points up to ${r.cap.kind}`,
+    ),
+    Match.when(
+      { kind: "expended_spell_slots_by_combined_level" },
+      (r) =>
+        `expended spell slots, combined level up to ${r.combinedLevelCap.kind}, slot level < ${r.maximumSlotLevelExclusive}`,
+    ),
+    Match.when(
+      { kind: "expended_pact_slots_up_to" },
+      (r) =>
+        `expended pact slots up to ${r.cap.kind}` +
+        (r.recoverAllAtClassLevel === undefined
+          ? ""
+          : `, all at class level ${r.recoverAllAtClassLevel}`),
+    ),
+    Match.exhaustive,
+  );
+  const limit =
+    recovery.limit === undefined
+      ? ""
+      : `, once until ${recovery.limit.rest} rest finished`;
+  return `${when}: ${recovers}${recovery.optional ? " (optional)" : ""}${limit}`;
+}
+
+function describeFeatureAugmentAddition(
+  addition: FeatureAugmentAddition,
+): string {
+  return Match.value(addition).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      activation_alternate_cost: (value) =>
+        `activate when ${value.condition}: spend ${value.spend.points} ${value.spend.resourceUnitId} points`,
+      condition_immunity_while_active: (value) =>
+        `immune to ${value.conditions.join(", ")} while active`,
+      conditions_end_on_activation: (value) =>
+        `${value.conditions.join(", ")} end on activation`,
+      metamagic_options_per_spell_while_active: (value) =>
+        `${value.count} Metamagic options per spell while active`,
+      optional_damage_roll_on_failed_save: (value) =>
+        `optional roll: ${value.dice.count.ability} modifier d${value.dice.dieSize} (min ${value.dice.count.minimum}) ${value.damageType} damage to each creature that fails the save`,
+      emanation_aura_radius: (value) =>
+        `aura is a ${value.radiusFeet}-foot Emanation`,
+      emanation_aura_member_grant: (value) =>
+        `aura members gain ${describeEmanationAuraMemberGrant(value.grant)}`,
+    }),
+  );
+}
+
+function describeEmanationAuraMemberGrant(
+  grant: EmanationAuraMemberGrant,
+): string {
+  return Match.value(grant).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      saving_throw_bonus: (value) =>
+        `saving throw bonus: origin ${value.amount.ability} modifier (min ${value.amount.minimum})`,
+      condition_immunity: (value) =>
+        `immunity to ${value.conditions.join(", ")}`,
+    }),
+  );
+}
+
+function describeResourceExchange(exchange: ResourceExchange): string {
+  const spend = Match.value(exchange.spend).pipe(
+    Match.when({ kind: "spell_slot" }, () => "1 spell slot"),
+    Match.when(
+      { kind: "one_class_feature_use" },
+      (spent) => `1 ${spent.resourceUnitId} use`,
+    ),
+    Match.when(
+      { kind: "class_feature_points" },
+      (spent) => `${spent.resourceUnitId} points`,
+    ),
+    Match.exhaustive,
+  );
+  const gain = Match.value(exchange.gain).pipe(
+    Match.when(
+      { kind: "one_expended_class_feature_use" },
+      (gained) =>
+        `1 expended ${gained.resourceUnitId} use${gained.condition === undefined ? "" : ` (${gained.condition})`}`,
+    ),
+    Match.when(
+      { kind: "created_spell_slot" },
+      (gained) =>
+        `created level ${gained.spellLevel} spell slot until ${gained.createdSlotExpiry.kind}`,
+    ),
+    Match.when(
+      { kind: "class_feature_points" },
+      (gained) => `${gained.resourceUnitId} points ${gained.points.kind}`,
+    ),
+    Match.when(
+      { kind: "created_spell_slot_by_point_cost" },
+      (gained) =>
+        `created spell slot until ${gained.createdSlotExpiry.kind}: ${gained.costs
+          .map(
+            (cost) =>
+              `L${cost.spellSlotLevel} for ${cost.pointCost} points at class L${cost.minimumClassLevel}`,
+          )
+          .join(" | ")}`,
+    ),
+    Match.exhaustive,
+  );
+  const limit =
+    exchange.limit === undefined
+      ? ""
+      : Match.value(exchange.limit).pipe(
+          Match.when(
+            { kind: "once_per_own_turn" },
+            () => ", once per own turn",
+          ),
+          Match.when(
+            { kind: "once_until_rest_finished" },
+            (limited) => `, once until ${limited.rest} rest finished`,
+          ),
+          Match.exhaustive,
+        );
+  return `${spend} → ${gain}, ${exchange.actionCost} action cost${limit}`;
+}
+
 export function traceFeatureChoiceMechanics(
   m: Extract<ClassFeatureMechanics, { readonly family: "feature_choice" }>,
   nodes: TraceNode[],
@@ -1014,20 +1128,16 @@ export function traceResourcePoolMechanics(
   edges.push({ from: containerId, to: resourceId, relation: "contains" });
   traceResetCadence(m.resetCadence, resourceId, nodes, edges, ids);
 
-  for (const operation of m.operations) {
-    const operationId = traceResourcePoolOperation(
-      operation,
-      nodes,
-      edges,
-      ids,
-    );
-    edges.push({ from: containerId, to: operationId, relation: "offers" });
-    edges.push({
-      from: operationId,
-      to: resourceId,
-      relation: resourcePoolOperationResourceRelation(operation),
-    });
-  }
+  const exchangesId = ids("resource-exchanges");
+  nodes.push({
+    id: exchangesId,
+    category: "procedure",
+    atomKind: "resource_exchanges",
+    label: `resource_exchanges\n${m.exchanges.map(describeResourceExchange).join("\n")}`,
+  });
+  edges.push({ from: containerId, to: exchangesId, relation: "offers" });
+  edges.push({ from: exchangesId, to: resourceId, relation: "spends" });
+  edges.push({ from: exchangesId, to: resourceId, relation: "grants" });
 
   return containerId;
 }
@@ -1066,21 +1176,6 @@ export function traceMetamagicOptionsMechanics(
   return metamagicId;
 }
 
-type ResourcePoolOperation = Extract<
-  ClassFeatureMechanics,
-  { readonly family: "resource_pool" }
->["operations"][number];
-
-function resourcePoolOperationResourceRelation(
-  operation: ResourcePoolOperation,
-): "grants" | "spends" {
-  return Match.value(operation).pipe(
-    Match.when({ kind: "spell_slot_to_point_pool" }, () => "grants" as const),
-    Match.when({ kind: "point_pool_to_spell_slot" }, () => "spends" as const),
-    Match.exhaustive,
-  );
-}
-
 function tracePointPoolResource(
   resource: Extract<
     ClassFeatureMechanics,
@@ -1099,59 +1194,6 @@ function tracePointPoolResource(
   });
   traceCountedResourceCapScaling(resource.cap, resourceId, nodes, edges, ids);
   return resourceId;
-}
-
-function traceResourcePoolOperation(
-  operation: ResourcePoolOperation,
-  nodes: TraceNode[],
-  edges: TraceEdge[],
-  ids: IdGen,
-): TraceNodeId {
-  return Match.value(operation).pipe(
-    Match.when({ kind: "spell_slot_to_point_pool" }, (slotToPool) => {
-      const operationId = ids("slot-to-pool");
-      nodes.push({
-        id: operationId,
-        category: "procedure",
-        atomKind: "spell_slot_to_point_pool",
-        label: `spell_slot_to_point_pool\npoints ${slotToPool.pointGain.kind}`,
-      });
-      traceActivationCost(
-        slotToPool.activationCost,
-        operationId,
-        nodes,
-        edges,
-        ids,
-      );
-      return operationId;
-    }),
-    Match.when({ kind: "point_pool_to_spell_slot" }, (poolToSlot) => {
-      const operationId = ids("pool-to-slot");
-      const options = poolToSlot.options
-        .map(
-          (option) =>
-            `slot L${option.spellSlotLevel}: ${option.pointCost} points at class L${option.minimumClassLevel}`,
-        )
-        .join(" | ");
-      nodes.push({
-        id: operationId,
-        category: "procedure",
-        atomKind: "point_pool_to_spell_slot",
-        label:
-          `point_pool_to_spell_slot\n${options}\n` +
-          `created slot expires ${poolToSlot.createdSlotExpiry.kind}`,
-      });
-      traceActivationCost(
-        poolToSlot.activationCost,
-        operationId,
-        nodes,
-        edges,
-        ids,
-      );
-      return operationId;
-    }),
-    Match.exhaustive,
-  );
 }
 
 type ClassFeatureEffectSaveDc = NonNullable<
@@ -1220,6 +1262,114 @@ export function traceAlternateActionCostMechanics(
     label: `alternate_action_cost\n${m.from.actions.join(", ")}\nas ${m.to.kind}`,
   });
   return alternateCostId;
+}
+
+function traceCompositeClassFeatureParts(
+  m: Extract<ClassFeatureMechanics, { readonly family: "composite" }>,
+  nodes: TraceNode[],
+  edges: TraceEdge[],
+  ids: IdGen,
+): readonly TraceNodeId[] {
+  return m.parts.map((part) =>
+    Match.value(part).pipe(
+      Match.when({ family: "activation" }, (value) =>
+        traceActivatedAbility(value, nodes, edges, ids),
+      ),
+      Match.when({ family: "passive" }, (value) =>
+        tracePassiveMechanics(value, nodes, edges, ids),
+      ),
+      Match.when({ family: "rest_triggered_exhaustion_reduction" }, (value) =>
+        traceRestExhaustionReduction(value, nodes, ids),
+      ),
+      Match.when({ family: "alternate_action_cost" }, (value) =>
+        traceAlternateActionCostMechanics(value, nodes, ids),
+      ),
+      Match.when({ family: "on_hit_trigger" }, (value) =>
+        traceOnHitTriggerMechanics(value, nodes, edges, ids),
+      ),
+      Match.when({ family: "save_damage_replacement" }, (value) =>
+        traceSaveDamageReplacementMechanics(value, nodes, ids),
+      ),
+      Match.when({ family: "reaction_roll_or_damage_reduction" }, (value) =>
+        traceReactionRollOrDamageReductionMechanics(value, nodes, ids),
+      ),
+      Match.when({ family: "spell_damage_roll_ability_modifier" }, (value) =>
+        traceSpellDamageRollAbilityModifierMechanics(value, nodes, ids),
+      ),
+      Match.exhaustive,
+    ),
+  );
+}
+
+function traceSpellDamageRollAbilityModifierMechanics(
+  m: Extract<
+    ClassFeatureMechanics,
+    { readonly family: "spell_damage_roll_ability_modifier" }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): TraceNodeId {
+  const modifierId = ids("spell-damage-roll-ability-modifier");
+  const spells = Match.value(m.spellFilter).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      class_spell_school: (filter) =>
+        `${filter.spellSourceClassName}:${filter.school}`,
+      deals_damage_type: (filter) => `deals ${filter.damageType}`,
+    }),
+  );
+  nodes.push({
+    id: modifierId,
+    category: "procedure",
+    atomKind: "spell_damage_roll_ability_modifier",
+    label:
+      `spell_damage_roll_ability_modifier\n${spells}\n` +
+      `${m.ability} to ${m.damageRollCount} damage roll`,
+  });
+  return modifierId;
+}
+
+function traceClassCantripDamageAbilityModifierMechanics(
+  m: Extract<
+    ClassFeatureMechanics,
+    { readonly family: "class_cantrip_damage_ability_modifier" }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): TraceNodeId {
+  const modifierId = ids("class-cantrip-damage-ability-modifier");
+  nodes.push({
+    id: modifierId,
+    category: "procedure",
+    atomKind: "class_cantrip_damage_ability_modifier",
+    label:
+      `class_cantrip_damage_ability_modifier\n${m.cantripSourceClassName} cantrips\n` +
+      `${m.ability} to damage` +
+      (m.improvement === undefined
+        ? ""
+        : `\nfrom level ${m.improvement.atClassLevel}: ` +
+          classCantripImprovementLabel(m.improvement)),
+  });
+  return modifierId;
+}
+
+function classCantripImprovementLabel(
+  improvement: NonNullable<
+    Extract<
+      ClassFeatureMechanics,
+      { readonly family: "class_cantrip_damage_ability_modifier" }
+    >["improvement"]
+  >,
+): string {
+  return Match.value(improvement).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      cantrip_range_increase: (range) =>
+        `range ${range.minimumRangeFeet}+ ft increased by ` +
+        `${range.rangeIncreaseFeet} ft`,
+      cantrip_damage_temporary_hit_points: (grant) =>
+        `damage grants ${grant.abilityModifierMultiplier}x modifier ` +
+        `Temporary Hit Points within ${grant.recipientRangeFeet} ft`,
+    }),
+  );
 }
 
 export function traceSaveDamageReplacementMechanics(

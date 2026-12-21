@@ -16,7 +16,7 @@ import {
   type StatBlockAttackDamageSelection as StatBlockAttackDamageSelectionType,
 } from "../../../packages/battle-runtime/src/stat-block-attack-damage-selection.ts";
 import {
-  combatantConditions,
+  combatantConditionsApartFromAuras,
   isConditionActiveEffect,
 } from "../../../packages/battle-runtime/src/active-effect/condition-ledger.ts";
 import type { ConditionState } from "../../../packages/shared-algebras/src/conditions-algebra.ts";
@@ -119,6 +119,7 @@ const PLAYER_SUBJECT_TAGS = [
   "action",
   "companionAttack",
   "bonusAction",
+  "attackActionOffHandAttack",
   "bonusActionStandardAction",
   "monkFocusOption",
   "monkFocusFlurryOfBlowsStrike",
@@ -218,6 +219,7 @@ const PLAYER_HOLE_ADMISSION = {
   selfRestorationChoice: true,
   startTurnOccurrenceOrder: true,
   consumableHealingRecipient: true,
+  cantripDamageTemporaryHitPointsRecipient: true,
   temporaryHitPointChoice: true,
   turnStartHeroicInspirationChoice: true,
   triggeredUseDecision: true,
@@ -306,6 +308,7 @@ export type PlayerSubjectProjection =
     })
   | (PlayerSubjectProjectionCommon & {
       readonly tag:
+        | "attackActionOffHandAttack"
         | "monkFocusFlurryOfBlowsStrike"
         | "unitFeature"
         | "unitFeatureHeldWeaponActivation";
@@ -840,7 +843,8 @@ function isKnownConditionEvidence(condition: unknown): boolean {
 
 /**
  * The conditions of a creature in SDK evidence. They derive from its
- * standalone conditions and its active effects, as the runtime derives them.
+ * standalone conditions and its active effects, as the runtime derives them
+ * apart from the auras the evidence leaves out.
  */
 function combatantConditionsFromEvidence(
   value: JsonObject,
@@ -854,7 +858,7 @@ function combatantConditionsFromEvidence(
     !activeEffects.every(activeEffectEvidenceNamesKnownConditions)
   )
     return null;
-  const conditions = combatantConditions({
+  const conditions = combatantConditionsApartFromAuras({
     standaloneConditions,
     activeEffects,
   });
@@ -1229,6 +1233,7 @@ export function projectPlayerSubject(
         tag: value.tag,
         ...(mode === undefined ? {} : { mode }),
       };
+    case "attackActionOffHandAttack":
     case "monkFocusFlurryOfBlowsStrike":
     case "unitFeature":
     case "unitFeatureHeldWeaponActivation":

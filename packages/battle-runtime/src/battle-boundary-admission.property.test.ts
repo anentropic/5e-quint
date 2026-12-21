@@ -1,4 +1,5 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.MOVEMENT.FRONTIER_AND_RESOURCE_SPEND
+import { BATTLE_WITHOUT_AURAS } from "./condition-ledger.test-support.ts";
 import fc from "fast-check";
 import { Match, Result, Schema, SchemaIssue } from "effect";
 import { describe, expect, test } from "vitest";
@@ -6,6 +7,7 @@ import {
   PositiveInteger,
   damageAmount,
   resourceCount,
+  Round,
 } from "@dnd/shared/types";
 import { statBlockId, unitId } from "@dnd/shared/game-facts";
 import type { StatBlockRecord } from "@dnd/surface/surface/types";
@@ -582,6 +584,7 @@ describe("battle boundary admission owners", () => {
                 dc: { kind: "fixed", dc: 12 },
                 successEnds: "spell",
               },
+              castOn: { actorId: wizardId, round: Round(1) },
               expiresAt: {
                 kind: "duration",
                 durationTicks: elapsedTimeTicks(10),
@@ -682,6 +685,7 @@ describe("battle boundary admission owners", () => {
               sourceProcedureRef: codecProcedureRef,
               sourceCombatantId: wizardId,
               damage: { expr: { dice: 1, dieSize: 6 }, damageType: "cold" },
+              castOn: { actorId: wizardId, round: Round(1) },
               expiresAt: {
                 kind: "endOfTurn",
                 combatantId: goblinId,
@@ -697,6 +701,7 @@ describe("battle boundary admission owners", () => {
               lifecycle: "collisionReposition",
               sourceProcedureRef: codecProcedureRef,
               sourceCombatantId: wizardId,
+              castOn: { actorId: wizardId, round: Round(1) },
               areaId: battleAreaId("boundary-movable"),
               expiresAt: {
                 kind: "duration",
@@ -711,6 +716,7 @@ describe("battle boundary admission owners", () => {
               kind: "areaMovementDistanceDamage",
               sourceProcedureRef: codecProcedureRef,
               sourceCombatantId: wizardId,
+              castOn: { actorId: wizardId, round: Round(1) },
               areaId: battleAreaId("boundary-spike"),
               expiresAt: {
                 kind: "duration",
@@ -880,7 +886,7 @@ describe("battle boundary admission owners", () => {
       }),
       codecRolled("sourceRider", {
         sourceProcedureRef: codecProcedureRef,
-        spellMarkedDamageRiders: [],
+        spellTargetDamageRiders: [],
       }),
       codecRolled("glyphDamage", {
         glyphExplosiveRune: {
@@ -1574,7 +1580,12 @@ describe("battle boundary admission owners", () => {
         .length,
     ).toBeGreaterThan(0);
     expect(
-      Number.isFinite(unarmedStrikeSaveDcAbilityModifier(goblinCombatant)),
+      Number.isFinite(
+        unarmedStrikeSaveDcAbilityModifier(
+          BATTLE_WITHOUT_AURAS,
+          goblinCombatant,
+        ),
+      ),
     ).toBe(true);
   });
 
@@ -2225,9 +2236,12 @@ describe("battle boundary admission owners", () => {
         damageAmount: 1 as never,
         reactionSpellTargetFacts: [
           {
-            kind: "retaliationDamagerWithinFiveFeet",
-            damagedId: fighterId,
+            kind: "damageSourceWithinReactionRange",
+            reactorId: fighterId,
             damageSourceId: goblinId,
+            sourceProcedureRef: "boundary-retaliation" as never,
+            rangeFeet: movementFeet(5),
+            reactorCanSeeSource: false,
           },
         ],
         continuation: {} as never,
@@ -2708,23 +2722,28 @@ describe("battle boundary admission owners", () => {
         damageSourceId: goblinId,
         facts: [
           {
-            kind: "reactionSpellDamagerVisibleWithinRange",
+            kind: "damageSourceWithinReactionRange",
             reactorId: wizardId,
             damageSourceId: goblinId,
             sourceProcedureRef: "boundary-reaction" as never,
             rangeFeet: 30,
+            reactorCanSeeSource: true,
           },
           {
-            kind: "reactionSpellDamagerVisibleWithinRange",
+            kind: "damageSourceWithinReactionRange",
             reactorId: goblinId,
             damageSourceId: wizardId,
             sourceProcedureRef: "boundary-reaction-reverse" as never,
             rangeFeet: 30,
+            reactorCanSeeSource: true,
           },
           {
-            kind: "retaliationDamagerWithinFiveFeet",
-            damagedId: wizardId,
+            kind: "damageSourceWithinReactionRange",
+            reactorId: wizardId,
             damageSourceId: goblinId,
+            sourceProcedureRef: "boundary-retaliation" as never,
+            rangeFeet: 5,
+            reactorCanSeeSource: false,
           },
         ],
       } as never),

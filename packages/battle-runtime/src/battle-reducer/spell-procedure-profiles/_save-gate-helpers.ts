@@ -1,4 +1,6 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-failed-save-hit-point-maximum-decrease
 import { battleSpellExecutionSourceFromAdmission } from "../../battle-state-execution.ts";
+import { damageTakenReactionTrigger } from "../../damage-taken-reaction-trigger-admission.ts";
 import type { SpellDamageCastingFacts } from "../../procedure-execution/spell-invocation-casting-facts.ts";
 import { admittedLeveledCastingFacts } from "./profile.ts";
 import type { AuthoredSpellInvocationCastingFacts } from "../../procedure-execution/spell-invocation-casting-facts.ts";
@@ -47,7 +49,8 @@ import {
   spellMechanicsHeaderPath,
   type SpellMechanicsBranchPath,
 } from "@dnd/surface/surface/spell-mechanics-path";
-import { Result, Match } from "effect";
+import { Result, Match, Schema } from "effect";
+import { HIT_POINT_MAXIMUM_DECREASE_FLOORS } from "../../procedure-execution/spell-execution-vocabulary.ts";
 import {
   FAILED_SAVE_BLINDED_CONDITION as HIT_POINT_BUDGET_FAILED_SAVE_CONDITION,
   FAILED_SAVE_RESTRAINED_CONDITION as AREA_RESTRAINT_FAILED_SAVE_CONDITION,
@@ -95,6 +98,7 @@ import type { BattleSpellProcedureKey } from "../../character-execution.ts";
 import {
   sameStringSet,
   singleTargetSpellRangeFeet,
+  cantripDamageExprWithFeatureBonus,
   supportedDamageAmountExpr,
 } from "../spells-execution-facts.ts";
 import { illuminationEmissionFactsFromSurface } from "./illumination-emission-facts.ts";
@@ -890,7 +894,7 @@ const SAVE_GATE_FAILED_FACTS = [
   {
     failedFact: "reactionTrigger",
     message:
-      "Reaction save-gated damage requires a visible damaging creature within 60 feet.",
+      "Reaction save-gated damage requires a damage-taken trigger whose range is within the spell's range.",
   },
   {
     failedFact: "interruptsTrigger",
@@ -5127,23 +5131,26 @@ function saveGatedDamageCastingTime(
   if (mechanics.family === "activation") {
     return spellHasActionCastingTime(spell) ? { kind: "action" } : null;
   }
-  if (mechanics.family !== "triggered_reaction") return null;
-  return mechanics.castingTime.kind === "reaction"
-    ? { kind: "reaction" }
-    : null;
+  if (
+    mechanics.family !== "triggered_reaction" ||
+    mechanics.castingTime.kind !== "reaction"
+  ) {
+    return null;
+  }
+  const trigger = damageTakenReactionTrigger(mechanics.castingTime.trigger);
+  return trigger === null ? null : { kind: "reaction", trigger };
 }
 
 function saveGatedDamageHasSupportedReactionTrigger(
   spell: SpellMechanicsSource,
 ): boolean {
-  const { mechanics } = spell;
-  if (mechanics.family !== "triggered_reaction") return false;
-  const { castingTime } = mechanics;
+  const castingTime = saveGatedDamageCastingTime(spell);
+  const { range } = spell.mechanics;
   return (
-    castingTime.kind === "reaction" &&
-    castingTime.trigger.kind === "takes_damage_from_creature" &&
-    castingTime.trigger.requiresVisibleCreature === true &&
-    castingTime.trigger.rangeFeet === 60
+    castingTime?.kind === "reaction" &&
+    range.kind === "point" &&
+    typeof range.feet === "number" &&
+    castingTime.trigger.rangeFeet <= range.feet
   );
 }
 
@@ -5302,7 +5309,10 @@ export function saveGatedDamageInvocationsFromFacts(
     ...SupportedDamageComponent[],
   ] = [
     {
-      expr: primaryDamageExpr,
+      expr: cantripDamageExprWithFeatureBonus(
+        primaryDamageExpr,
+        input.cantripScaling,
+      ),
       damageType: input.facts.failedSaveEffects.damage.damageType,
     },
   ];
@@ -5965,6 +5975,8 @@ function supportedFailedSavePostDamageRider(
   ) {
     return "consumedByPostSaveAreaEffect";
   }
+  const hitPointMaximumDecrease = failedSaveHitPointMaximumDecrease(effect);
+  if (hitPointMaximumDecrease !== undefined) return hitPointMaximumDecrease;
   if (isFailedSaveForcedReactionMovementShape(spell, phase, effect)) {
     return {
       kind: "forcedReactionMovement",
@@ -5980,6 +5992,28 @@ function supportedFailedSavePostDamageRider(
     mode: "disadvantage",
     expiresAt: "endOfTargetNextTurn",
   };
+}
+
+const isHitPointMaximumDecreaseFloor = Schema.is(
+  Schema.Literals(HIT_POINT_MAXIMUM_DECREASE_FLOORS),
+);
+
+// "its Hit Point maximum is reduced by an amount equal to the Necrotic damage
+// it took ... This spell can't reduce a target's Hit Point maximum below 1"
+// (Harm): a decrease by all the damage the failed save dealt, to a floor.
+function failedSaveHitPointMaximumDecrease(
+  effect: SaveGateFailureEffect,
+): SpellFailedSavePostDamageRider | undefined {
+  if (effect.kind !== "modify_max_hp" || effect.direction !== "decrease")
+    return undefined;
+  const { delta } = effect;
+  const floor = effect.floor ?? 0;
+  return delta.kind === "linked" &&
+    delta.link.kind === "damage_taken" &&
+    delta.link.scale === "full" &&
+    isHitPointMaximumDecreaseFloor(floor)
+    ? { kind: "hitPointMaximumDecrease", amount: "damageTaken", floor }
+    : undefined;
 }
 
 function isNextAttackDisadvantageRiderShape(

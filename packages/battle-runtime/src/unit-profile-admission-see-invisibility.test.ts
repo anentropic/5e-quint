@@ -1,4 +1,8 @@
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import { movementFeet } from "@dnd/shared/types";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L12G-FOLLOWUP-SEE-INVISIBILITY-RUNTIME-SUPPORT see_invisibility
@@ -7,6 +11,7 @@ import { battleActSpellPresentation } from "./battle-act-composition.ts";
 import { describe, expect, test } from "vitest";
 import {
   combatantCanSee,
+  combatantSightOfTarget,
   seeInvisibleRevealsEtherealWitness,
   seeInvisibleRevealsInvisibleObject,
   type BattleResolutionResult,
@@ -129,7 +134,10 @@ describe("L12G-FOLLOWUP-SEE-INVISIBILITY-RUNTIME-SUPPORT deterministic See Invis
     expect(combatantCanSee(cast.state, observerId, spellTargetId)).toBe(false);
     expect(
       hasCondition(
-        combatantConditions(requireCombatant(cast.state, spellTargetId)),
+        combatantConditions(
+          BATTLE_WITHOUT_AURAS,
+          requireCombatant(cast.state, spellTargetId),
+        ),
         "invisible",
       ),
     ).toBe(true);
@@ -188,18 +196,40 @@ describe("L12G-FOLLOWUP-SEE-INVISIBILITY-RUNTIME-SUPPORT deterministic See Invis
     ).toBe(false);
   });
 
-  test("see_invisibility does not reveal a hidden target just because the target is Invisible", () => {
-    const cast = castSeeInvisibility(withHiddenInvisibleTarget());
+  test("see_invisibility condition sight is observer-specific for a Hidden Invisible target", () => {
+    const session = withHiddenInvisibleTarget();
+    const cast = castSeeInvisibility(session);
 
     expect(combatantCanSee(cast.state, spellCasterId, spellTargetId)).toBe(
-      false,
+      true,
     );
+    expect(combatantCanSee(cast.state, observerId, spellTargetId)).toBe(false);
+    expect(
+      combatantSightOfTarget({
+        session: battleRuntimeSessionForTest({
+          state: cast.state,
+          context: session.context,
+        }),
+        observerId: spellCasterId,
+        targetId: spellTargetId,
+        spatial: {
+          distanceFeet: movementFeet(5),
+          cover: "none",
+          hasSightLine: true,
+          illumination: "brightLight",
+          obscuredBy: "heavyObscurement",
+        },
+      }),
+    ).toEqual({ tag: "notLocated" });
     expect(requireCombatant(cast.state, spellTargetId).hidden).toEqual({
       discoveryDc: difficultyClass(16),
     });
     expect(
       hasCondition(
-        combatantConditions(requireCombatant(cast.state, spellTargetId)),
+        combatantConditions(
+          BATTLE_WITHOUT_AURAS,
+          requireCombatant(cast.state, spellTargetId),
+        ),
         "invisible",
       ),
     ).toBe(true);
@@ -347,6 +377,13 @@ function withHiddenInvisibleTarget(): BattleRuntimeSession {
     spellBattle({
       preparedSpells: [spellRecord(seeInvisibilityUnitId)],
       spellSlots: [{ spellLevel: 2, count: 1 }],
+      statBlockTargets: [
+        {
+          combatantId: observerId,
+          statBlock: statBlockWithCreatureType("humanoid"),
+          initiative: 5,
+        },
+      ],
     }),
   );
   const target = requireCombatant(session.state, spellTargetId);

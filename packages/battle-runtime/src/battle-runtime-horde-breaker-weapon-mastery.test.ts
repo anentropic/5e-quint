@@ -18,13 +18,17 @@ import {
   hordeBreakerWeaponAttack,
   primaryWeaponAttackWithHordeBreaker,
 } from "./horde-breaker-weapon-mastery.test-support.ts";
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import {
   attackExecutionSelectionForSubjectForTest,
   battleProcedureExecutionRefForSpellHoleForTest,
   attackRollFill,
   attackTargetSpatialFact,
   battleFrontierInterruptDecisionForState,
+  battleResolutionHolesForTest,
   damageRollFillWithGroups,
   goblinId,
   hasCondition,
@@ -116,6 +120,60 @@ test("a Greataxe miss offers Horde Breaker and the follow-up hit enables Cleave"
   expect(
     complete.state.currentTurnResources.huntersPreyHordeBreakerUsedThisTurn,
   ).toHaveLength(1);
+});
+
+// A flat-damage weapon (like the SRD Blowgun's "1 Piercing") rolls no damage,
+// so its Horde Breaker and Cleave follow-up hits ask for no damage roll.
+test("a flat-damage weapon's Horde Breaker and Cleave hits deal fixed damage with no damage roll", () => {
+  const { session, subject, resolve, targetedHorde } = hordeBreakerWeaponAttack(
+    {
+      weaponId: "weapon_greataxe",
+      masteryId: "mastery_cleave",
+      flatDamage: true,
+    },
+  );
+  const hp = (
+    state: typeof session.state,
+    id: typeof skeletonId | typeof wizardId,
+  ) => Number(state.combatants.get(id)?.hp);
+  const roll = requireHole(resolve(targetedHorde), "attackRoll");
+  const hit = [...targetedHorde, attackRollFill(roll, HORDE_HIT)];
+  const afterHit = resolve(hit);
+  if (afterHit.tag !== "needsHoles") {
+    throw new Error(`Expected the Cleave decision, got ${afterHit.tag}.`);
+  }
+  expect(
+    battleResolutionHolesForTest(afterHit).map((hole) => hole.kind),
+  ).not.toContain("rolledDice");
+  expect(hp(afterHit.state, skeletonId)).toBeLessThan(
+    hp(session.state, skeletonId),
+  );
+  const cleave = requireHole(afterHit, "unitFeatureDecision");
+  expect(cleave.label).toBe("Use Cleave");
+  const use = [...hit, unitFeatureDecisionFill(cleave, "use")];
+  const target = requireHole(resolve(use), "targetChoice");
+  const targetedCleave = [
+    ...use,
+    targetFill(target, wizardId, [
+      attackTargetSpatialFact(
+        subject.actorId,
+        wizardId,
+        attackExecutionSelectionForSubjectForTest(subject),
+      ),
+      {
+        kind: "cleaveSecondTargetWithin5FeetOfFirstTarget",
+        attackerId: subject.actorId,
+        firstTargetId: skeletonId,
+        secondTargetId: wizardId,
+      },
+    ]),
+  ];
+  const cleaveRoll = requireHole(resolve(targetedCleave), "attackRoll");
+  const complete = requireResolved(
+    resolve([...targetedCleave, attackRollFill(cleaveRoll, HORDE_HIT)]),
+  );
+  // Cleave adds no positive ability modifier: the flat 1 alone.
+  expect(hp(complete.state, wizardId)).toBe(hp(session.state, wizardId) - 1);
 });
 
 test("a saved Horde Breaker hit enables Cleave after a Reaction prevents all damage", () => {
@@ -558,7 +616,9 @@ test("Horde Breaker offers Topple at its own hit and rejects the use on a miss",
   const toppled = applied.state.combatants.get(skeletonId);
   if (toppled === undefined)
     throw new Error("Expected the Horde Breaker target.");
-  expect(hasCondition(combatantConditions(toppled), "prone")).toBe(true);
+  expect(
+    hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, toppled), "prone"),
+  ).toBe(true);
 });
 
 test.each(["before", "after"] as const)(

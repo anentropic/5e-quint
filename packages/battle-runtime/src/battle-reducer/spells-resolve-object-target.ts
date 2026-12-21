@@ -1,3 +1,4 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 import { Result } from "effect";
 import { armorClassBehindCover } from "@dnd/shared-algebras/cover-algebra";
 import { prepareAttackRollInput } from "./attack-roll-admission.ts";
@@ -14,6 +15,7 @@ import {
   type BattleExecutableSpellInvocation,
   type BattleObjectDamageOutcome,
   type BattleObjectIgnitionOutcome,
+  type BattleCreatureState,
   type BattleResolutionResult,
   type BattleState,
 } from "../battle-state-execution.ts";
@@ -46,10 +48,12 @@ import { invalidResult } from "./result-helpers.ts";
 
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { resolveAnyAttackHitUsesForSubject } from "./attack-hit-uses.ts";
+import { spellAttackRerollUnsupportedIssue } from "./spell-reroll-issues.ts";
+import { withSpellDamageRollAbilityModifierOptions } from "./spell-damage-roll-ability-modifier.ts";
 import {
-  spellAttackRerollUnsupportedIssue,
-  spellDamageRerollUnsupportedIssue,
-} from "./spell-reroll-issues.ts";
+  spellAttackDamageRollAbilityModifierOptions,
+  spellAttackDamageWithRollOptionsWithoutReroll,
+} from "./spell-attack-damage-roll-options.ts";
 import {
   transmutedSpellDamageInvocation,
   type SpellMetamagicApplicationFact,
@@ -390,6 +394,8 @@ function resolveObjectTargetSpellAttackCore(
     hit: hit,
     criticalHit: critical,
     fills: input.fillSet.triggeredUseFills,
+    // An object is no creature.
+    meleeHitCreatureId: null,
   });
   if (hitUses.tag === "result") return hitUses.result;
   const postAttackHitUsesState = hitUses.state;
@@ -432,7 +438,11 @@ function resolveObjectTargetSpellAttackCore(
     }
     /* v8 ignore stop -- @preserve */
     return needsHolesResult(postAttackHitUsesState, input.input.subject, [
-      spellDamageHole(damageInvocation, critical),
+      objectTargetSpellDamageHole(
+        postAttackHitUsesState.combatants.get(input.actorId),
+        damageInvocation,
+        critical,
+      ),
     ]);
   }
   const damageValidation = validateSpellDamageFill(
@@ -446,19 +456,18 @@ function resolveObjectTargetSpellAttackCore(
     return invalidResult(input.input.state, "invalidFill", damageValidation);
   }
   /* v8 ignore stop -- @preserve */
-  const spellDamageRerollIssue = spellDamageRerollUnsupportedIssue(
+  const modifiedDamage = spellAttackDamageWithRollOptionsWithoutReroll(
+    postAttackHitUsesState.combatants.get(input.actorId),
+    damageInvocation,
     input.fillSet.damageRoll,
   );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (spellDamageRerollIssue !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
+  if (modifiedDamage.tag === "invalid") {
     return invalidResult(
       input.input.state,
       "invalidFill",
-      spellDamageRerollIssue,
+      modifiedDamage.message,
     );
   }
-  /* v8 ignore stop -- @preserve */
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (
     input.fillSet.concentrationSavingThrows.length > 0 ||
@@ -474,7 +483,7 @@ function resolveObjectTargetSpellAttackCore(
   }
   /* v8 ignore stop -- @preserve */
   const objectDamageByType = spellObjectDamageByType(
-    damageInvocation,
+    modifiedDamage.invocation,
     input.fillSet.damageRoll,
   );
   const objectDamageSource = postAttackHitUsesState.combatants.get(
@@ -572,6 +581,23 @@ function resolveObjectTargetSpellAttackCore(
     objectDamages: [objectDamage],
     objectIgnitions,
   };
+}
+
+/**
+ * The object target's damage roll hole, with the ability modifiers the
+ * caster's features can add to a cast spell attack's roll.
+ */
+function objectTargetSpellDamageHole(
+  caster: BattleCreatureState | undefined,
+  invocation: ObjectTargetSpellAttackInvocation,
+  critical: boolean,
+): ReturnType<typeof spellDamageHole> {
+  const hole = spellDamageHole(invocation, critical);
+  const modifiers = spellAttackDamageRollAbilityModifierOptions(
+    caster,
+    invocation,
+  );
+  return withSpellDamageRollAbilityModifierOptions(hole, modifiers);
 }
 
 function objectTargetIgnitionFactIsMissing(

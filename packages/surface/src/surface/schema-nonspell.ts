@@ -23,6 +23,8 @@ import {
   SubclassRecordKindSchema,
   ClassNameSchema,
   ConditionSchema,
+  ReadonlyNonEmptyArrayConditionSchema,
+  ReadonlyNonEmptyArrayCreatureTypeSchema,
   DamageTypeSchema,
   DiceAmountSchema,
   FeatCategorySchema,
@@ -36,6 +38,7 @@ import {
   NON_SPELLCASTING_CLASS_NAMES,
   ProficiencyGrantSchema,
   ProvenanceSchema,
+  RestFinishedTriggerSchema,
   RollKindSchema,
   SkillSchema,
   SpeciesRecordKindSchema,
@@ -55,7 +58,10 @@ import {
   WeaponUsageSchema,
 } from "./schema-base.ts";
 import { ForbiddenValueSchema, exactOptional } from "./schema-helpers.ts";
-import { SELF_RESTORATION_CONDITIONS } from "@dnd/shared/game-facts";
+import {
+  CONDITIONS,
+  SELF_RESTORATION_CONDITIONS,
+} from "@dnd/shared/game-facts";
 import { MAGIC_INITIATE_SPELL_LISTS } from "./nonspell-vocabulary.ts";
 import {
   AttackDamageDealtTriggerSchema,
@@ -64,6 +70,7 @@ import {
   AttackMissedTriggerSchema,
   CriticalHitTriggerSchema,
 } from "./schema-attack-outcome.ts";
+import { SpellOutcomeTriggerSchema } from "./schema-spell-outcome.ts";
 
 import {
   ActivationPhaseSchema,
@@ -218,6 +225,16 @@ const AbilityModifierCapSchema = Schema.Struct({
   kind: Schema.Literal("ability_modifier"),
   ability: AbilitySchema,
   minimum: exactOptional(Schema.Finite),
+});
+
+/**
+ * A count set by an ability modifier, never below the minimum: how many
+ * creatures Abjure Foes's user may pick, or how many dice Sear Undead rolls.
+ */
+const AbilityModifierCountSchema = Schema.Struct({
+  kind: Schema.Literal("ability_modifier"),
+  ability: AbilitySchema,
+  minimum: PositiveIntegerSchema,
 });
 
 const FixedCountCapSchema = Schema.Struct({
@@ -699,6 +716,29 @@ const FeatureChoiceSelectionRepeatabilitySchema = Schema.Union([
   }),
 ]);
 
+/**
+ * What a chosen class feature option does: passive grants the character build
+ * folds in, an on-hit trigger or cantrip damage modifier the battle runs, or
+ * several such parts together (SRD 5.2.1 classes.md: Blessed Strikes,
+ * Elemental Fury, Elemental Affinity).
+ */
+const ClassFeatureAcquisitionOptionMechanicsSchema = Schema.Union([
+  Schema.suspend(() => PassiveMechanicsSchema).pipe(
+    Schema.annotate({ identifier: "PassiveMechanics" }),
+  ),
+  Schema.suspend(() => OnHitTriggerMechanicsSchema).pipe(
+    Schema.annotate({ identifier: "OnHitTriggerMechanics" }),
+  ),
+  Schema.suspend(() => ClassCantripDamageAbilityModifierMechanicsSchema).pipe(
+    Schema.annotate({
+      identifier: "ClassCantripDamageAbilityModifierMechanics",
+    }),
+  ),
+  Schema.suspend(() => CompositeClassFeatureMechanicsSchema).pipe(
+    Schema.annotate({ identifier: "CompositeClassFeatureMechanics" }),
+  ),
+]);
+
 const classFeatureAcquisitionChoiceMechanicsFields = codecFields({
   family: Schema.Literal("class_feature_acquisition_choice"),
   choiceKey: surfaceProtocol(NonEmptyStringSchema, "choiceKey"),
@@ -707,9 +747,7 @@ const classFeatureAcquisitionChoiceMechanicsFields = codecFields({
     Schema.Struct({
       id: surfaceIdentity(NonEmptyStringSchema, "id"),
       displayName: surfaceIdentity(NonEmptyStringSchema, "displayName"),
-      mechanics: Schema.suspend(() => PassiveMechanicsSchema).pipe(
-        Schema.annotate({ identifier: "PassiveMechanics" }),
-      ),
+      mechanics: ClassFeatureAcquisitionOptionMechanicsSchema,
     }),
   ),
 });
@@ -784,64 +822,6 @@ type ClassFeatureResourceContainerMechanicsCodec = Schema.Struct<
 >;
 export const ClassFeatureResourceContainerMechanicsSchema: ClassFeatureResourceContainerMechanicsCodec =
   Schema.Struct(classFeatureResourceContainerMechanicsFields);
-
-export const SpellSlotToPointPoolOperationSchema = Schema.Struct({
-  kind: Schema.Literal("spell_slot_to_point_pool"),
-  activationCost: Schema.Struct({ kind: Schema.Literal("free") }),
-  pointGain: Schema.Struct({
-    kind: Schema.Literal("equal_to_spell_slot_level"),
-  }),
-});
-
-const ResourcePoolSpellSlotCreationOptionSchema = Schema.Struct({
-  spellSlotLevel: FontOfMagicCreatedSpellSlotLevelSchema,
-  pointCost: PositiveIntegerSchema,
-  minimumClassLevel: PositiveIntegerSchema,
-});
-
-const distinctSpellSlotCreationLevels = (
-  options: readonly Schema.Schema.Type<
-    typeof ResourcePoolSpellSlotCreationOptionSchema
-  >[],
-): boolean =>
-  new Set(options.map((option) => option.spellSlotLevel)).size ===
-  options.length;
-
-const ResourcePoolSpellSlotCreationOptionsSchema = Schema.NonEmptyArray(
-  ResourcePoolSpellSlotCreationOptionSchema,
-).pipe(
-  Schema.check(
-    Schema.makeFilter(distinctSpellSlotCreationLevels, {
-      /* v8 ignore next 2 -- @preserve -- this annotation formats the diagnostic after malformed point-pool options repeat a Spell Slot level */
-      message:
-        "Point-pool Spell Slot creation options must have distinct Spell Slot levels.",
-    }),
-  ),
-);
-
-export const PointPoolToSpellSlotOperationSchema = Schema.Struct({
-  kind: Schema.Literal("point_pool_to_spell_slot"),
-  activationCost: Schema.Struct({ kind: Schema.Literal("bonus_action") }),
-  createdSlotExpiry: Schema.Struct({ kind: Schema.Literal("long_rest") }),
-  options: ResourcePoolSpellSlotCreationOptionsSchema,
-});
-
-export const ResourcePoolOperationSchema = Schema.Union([
-  SpellSlotToPointPoolOperationSchema,
-  PointPoolToSpellSlotOperationSchema,
-]);
-
-const classFeatureResourcePoolMechanicsFields = codecFields({
-  family: Schema.Literal("resource_pool"),
-  resource: PointPoolResourceSchema,
-  resetCadence: RestResetCadenceSchema,
-  operations: Schema.NonEmptyArray(ResourcePoolOperationSchema),
-});
-type ClassFeatureResourcePoolMechanicsCodec = Schema.Struct<
-  typeof classFeatureResourcePoolMechanicsFields
->;
-export const ClassFeatureResourcePoolMechanicsSchema: ClassFeatureResourcePoolMechanicsCodec =
-  Schema.Struct(classFeatureResourcePoolMechanicsFields);
 
 const featureChoiceMechanicsMembers = codecMembers(
   Schema.Struct({
@@ -1187,42 +1167,99 @@ type DruidWildCompanionSpellCastMechanicsCodec = Schema.Struct<
 export const DruidWildCompanionSpellCastMechanicsSchema: DruidWildCompanionSpellCastMechanicsCodec =
   Schema.Struct(druidWildCompanionSpellCastMechanicsFields);
 
-const warlockPactSlotRecoveryMechanicsFields = codecFields({
-  family: Schema.Literal("pact_slot_recovery"),
-  activationCost: Schema.Struct({
-    kind: Schema.Literal("one_minute_rite"),
-  }),
-  resource: Schema.Struct({
-    kind: Schema.Literal("pact_slots"),
-    source: Schema.Literal("class_record_pact_magic"),
-  }),
-  requiresExpendedSlots: Schema.Literal(true),
-  recoveryCap: Schema.Struct({
-    kind: Schema.Literal("half_maximum_rounded_up"),
-    recoverAllAtClassLevel: Schema.optionalKey(CharacterClassLevelSchema),
-  }),
-  resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
-});
-type WarlockPactSlotRecoveryMechanicsCodec = Schema.Struct<
-  typeof warlockPactSlotRecoveryMechanicsFields
->;
-export const WarlockPactSlotRecoveryMechanicsSchema: WarlockPactSlotRecoveryMechanicsCodec =
-  Schema.Struct(warlockPactSlotRecoveryMechanicsFields);
-
-const ShortRestExhaustionReductionMechanicsSchema = Schema.Struct({
+const RestTriggeredExhaustionReductionMechanicsSchema = Schema.Struct({
   family: Schema.Literal("rest_triggered_exhaustion_reduction"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("finish_rest"),
-    rest: Schema.Literal("short"),
-  }),
+  trigger: RestFinishedTriggerSchema,
   effect: Schema.Struct({
     kind: Schema.Literal("decrease_exhaustion"),
     levels: Schema.Literal(1),
   }),
 });
 
+/**
+ * From a class level, the class's cantrips with a range of 10 feet or greater
+ * have their range increased by 300 feet (SRD 5.2.1 classes.md: Improved
+ * Elemental Fury, Potent Spellcasting).
+ */
+const ClassCantripRangeIncreaseSchema = Schema.Struct({
+  kind: Schema.Literal("cantrip_range_increase"),
+  atClassLevel: CharacterClassLevelSchema,
+  minimumRangeFeet: Schema.Literal(10),
+  rangeIncreaseFeet: Schema.Literal(300),
+});
+
+/**
+ * From a class level, when the caster deals damage to a creature with one of
+ * the class's cantrips, they can grant Temporary Hit Points equal to a
+ * multiple of the ability's modifier to themselves or another creature within
+ * range of themselves (SRD 5.2.1 classes.md: Improved Blessed Strikes,
+ * Potent Spellcasting).
+ */
+const ClassCantripDamageTemporaryHitPointsSchema = Schema.Struct({
+  kind: Schema.Literal("cantrip_damage_temporary_hit_points"),
+  atClassLevel: CharacterClassLevelSchema,
+  recipientRangeFeet: Schema.Literal(60),
+  abilityModifierMultiplier: Schema.Literal(2),
+});
+
+/**
+ * Adds an ability modifier to the damage a class's cantrips deal (SRD 5.2.1
+ * classes.md: Potent Spellcasting, a Blessed Strikes and Elemental Fury
+ * option).
+ */
+const classCantripDamageAbilityModifierMechanicsFields = codecFields({
+  family: Schema.Literal("class_cantrip_damage_ability_modifier"),
+  cantripSourceClassName: ClassNameSchema,
+  ability: AbilitySchema,
+  improvement: exactOptional(
+    Schema.Union([
+      ClassCantripRangeIncreaseSchema,
+      ClassCantripDamageTemporaryHitPointsSchema,
+    ]),
+  ),
+});
+type ClassCantripDamageAbilityModifierMechanicsCodec = Schema.Struct<
+  typeof classCantripDamageAbilityModifierMechanicsFields
+>;
+export const ClassCantripDamageAbilityModifierMechanicsSchema: ClassCantripDamageAbilityModifierMechanicsCodec =
+  Schema.Struct(classCantripDamageAbilityModifierMechanicsFields);
+
+/**
+ * The spells whose damage rolls a spell damage roll ability modifier applies
+ * to: a class's spells of one school (SRD 5.2.1 classes.md: Empowered
+ * Evocation), or any spell that deals one damage type (Elemental Affinity).
+ */
+export const SpellDamageRollAbilityModifierSpellFilterSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("class_spell_school"),
+    spellSourceClassName: ClassNameSchema,
+    school: SpellSchoolSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("deals_damage_type"),
+    damageType: DamageTypeSchema,
+  }),
+]);
+
+/**
+ * When the caster casts a spell the filter admits, they can add an ability
+ * modifier to one damage roll of that spell (SRD 5.2.1 classes.md: Empowered
+ * Evocation, Elemental Affinity).
+ */
+const spellDamageRollAbilityModifierMechanicsFields = codecFields({
+  family: Schema.Literal("spell_damage_roll_ability_modifier"),
+  spellFilter: SpellDamageRollAbilityModifierSpellFilterSchema,
+  ability: AbilitySchema,
+  damageRollCount: Schema.Literal(1),
+});
+type SpellDamageRollAbilityModifierMechanicsCodec = Schema.Struct<
+  typeof spellDamageRollAbilityModifierMechanicsFields
+>;
+export const SpellDamageRollAbilityModifierMechanicsSchema: SpellDamageRollAbilityModifierMechanicsCodec =
+  Schema.Struct(spellDamageRollAbilityModifierMechanicsFields);
+
 const classFeatureComponentMechanicsMembers = codecMembers(
-  ShortRestExhaustionReductionMechanicsSchema,
+  RestTriggeredExhaustionReductionMechanicsSchema,
   Schema.suspend(() => PassiveMechanicsSchema).pipe(
     Schema.annotate({ identifier: "PassiveMechanics" }),
   ),
@@ -1237,6 +1274,7 @@ const classFeatureComponentMechanicsMembers = codecMembers(
   Schema.suspend(() => ReactionRollOrDamageReductionMechanicsSchema).pipe(
     Schema.annotate({ identifier: "ReactionRollOrDamageReductionMechanics" }),
   ),
+  SpellDamageRollAbilityModifierMechanicsSchema,
 );
 type ClassFeatureComponentMechanicsCodec = Schema.Union<
   typeof classFeatureComponentMechanicsMembers
@@ -1269,27 +1307,75 @@ type SpellbookRitualAccessMechanicsCodec = Schema.Struct<
 export const SpellbookRitualAccessMechanicsSchema: SpellbookRitualAccessMechanicsCodec =
   Schema.Struct(spellbookRitualAccessMechanicsFields);
 
-const restSpellSlotRecoveryFields = {
-  recoveryTrigger: Schema.Literal("short_rest"),
-  resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
-  recoveredSlotLevelCap: Schema.Struct({
-    kind: Schema.Literal("half_class_level_rounded_up"),
+/** A use limit that lasts until the named rest is finished. */
+export const RestUseLimitSchema = Schema.Struct({
+  kind: Schema.Literal("once_until_rest_finished"),
+  rest: Schema.Literal("long"),
+});
+
+/** A cap of half the owning class's level, rounded as the record says. */
+const HalfClassLevelCapSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("half_class_level_rounded_down") }),
+  Schema.Struct({ kind: Schema.Literal("half_class_level_rounded_up") }),
+]);
+export type HalfClassLevelCap = Schema.Schema.Type<
+  typeof HalfClassLevelCapSchema
+>;
+
+/** When a recovery is offered: at a rest's end, on rolling Initiative, or by its own activation. */
+const ResourceRecoveryWhenSchema = Schema.Union([
+  RestFinishedTriggerSchema,
+  Schema.Struct({ kind: Schema.Literal("roll_initiative") }),
+  Schema.Struct({
+    kind: Schema.Literal("activation"),
+    activationCost: Schema.Struct({ kind: Schema.Literal("one_minute_rite") }),
+  }),
+]);
+
+/** What a recovery gives back. */
+export const ResourceRecoveryAmountSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("all_expended_uses"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("expended_points_up_to"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+    cap: HalfClassLevelCapSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("expended_spell_slots_by_combined_level"),
+    combinedLevelCap: HalfClassLevelCapSchema,
     maximumSlotLevelExclusive: Schema.Literal(6),
   }),
-};
-const restSpellSlotRecoveryMechanicsFields = codecFields({
-  family: Schema.Literal("rest_spell_slot_recovery"),
-  ...restSpellSlotRecoveryFields,
-});
-type RestSpellSlotRecoveryMechanicsCodec = Schema.Struct<
-  typeof restSpellSlotRecoveryMechanicsFields
+  Schema.Struct({
+    kind: Schema.Literal("expended_pact_slots_up_to"),
+    cap: Schema.Struct({ kind: Schema.Literal("half_maximum_rounded_up") }),
+    recoverAllAtClassLevel: exactOptional(CharacterClassLevelSchema),
+  }),
+]);
+export type ResourceRecoveryAmount = Schema.Schema.Type<
+  typeof ResourceRecoveryAmountSchema
 >;
-export const RestSpellSlotRecoveryMechanicsSchema: RestSpellSlotRecoveryMechanicsCodec =
-  Schema.Struct(restSpellSlotRecoveryMechanicsFields);
+
+/**
+ * One feature-owned recovery of an expended resource, read from the record:
+ * when it is offered, whether the character may decline it, what it gives
+ * back, and how often it can be used.
+ */
+export const ResourceRecoverySchema = Schema.Struct({
+  when: ResourceRecoveryWhenSchema,
+  optional: Schema.Boolean,
+  recovers: ResourceRecoveryAmountSchema,
+  limit: exactOptional(RestUseLimitSchema),
+});
+export type ResourceRecovery = Schema.Schema.Type<
+  typeof ResourceRecoverySchema
+>;
 
 const circleSpellRecoveryMechanicsFields = codecFields({
   family: Schema.Literal("circle_spell_recovery"),
-  ...restSpellSlotRecoveryFields,
+  recovery: ResourceRecoverySchema,
   preparedSpellFreeCast: Schema.Struct({
     sourceUnitId: surfaceExactDependency(
       "druid_circle_of_the_land_spells",
@@ -1311,27 +1397,6 @@ type CircleSpellRecoveryMechanicsCodec = Schema.Struct<
 >;
 const CircleSpellRecoveryMechanicsSchema: CircleSpellRecoveryMechanicsCodec =
   Schema.Struct(circleSpellRecoveryMechanicsFields);
-
-const sorcererSorcerousRestorationMechanicsFields = codecFields({
-  family: Schema.Literal("sorcery_point_short_rest_recovery"),
-  recoveryTrigger: Schema.Literal("short_rest"),
-  resource: Schema.Struct({
-    kind: Schema.Literal("point_pool"),
-    resourceUnitId: surfaceDependency(
-      Schema.Literal("sorcerer_font_of_magic"),
-      "resource-link",
-    ),
-  }),
-  recoveryCap: Schema.Struct({
-    kind: Schema.Literal("half_class_level_rounded_down"),
-  }),
-  resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
-});
-type SorcererSorcerousRestorationMechanicsCodec = Schema.Struct<
-  typeof sorcererSorcerousRestorationMechanicsFields
->;
-export const SorcererSorcerousRestorationMechanicsSchema: SorcererSorcerousRestorationMechanicsCodec =
-  Schema.Struct(sorcererSorcerousRestorationMechanicsFields);
 
 const WizardSpellbookLearningEligibilitySchema = Schema.Struct({
   className: Schema.Literal("wizard"),
@@ -1453,20 +1518,6 @@ type D20TestFeatureDieMechanicsCodec = Schema.Struct<
 export const D20TestFeatureDieMechanicsSchema: D20TestFeatureDieMechanicsCodec =
   Schema.Struct(d20TestFeatureDieMechanicsFields);
 
-const ongoingFeatureConditionImmunityMechanicsFields = codecFields({
-  family: Schema.Literal("ongoing_feature_condition_immunity"),
-  sourceUnitId: surfaceDependency(NonEmptyStringSchema, "unit-reference"),
-  conditions: Schema.Tuple([
-    Schema.Literal("charmed"),
-    Schema.Literal("frightened"),
-  ]),
-});
-type OngoingFeatureConditionImmunityMechanicsCodec = Schema.Struct<
-  typeof ongoingFeatureConditionImmunityMechanicsFields
->;
-const OngoingFeatureConditionImmunityMechanicsSchema: OngoingFeatureConditionImmunityMechanicsCodec =
-  Schema.Struct(ongoingFeatureConditionImmunityMechanicsFields);
-
 const ongoingFeatureActivationMovementRiderMechanicsFields = codecFields({
   family: Schema.Literal("ongoing_feature_activation_movement_rider"),
   activatesWith: Schema.Struct({
@@ -1506,21 +1557,13 @@ const MonkUncannyMetabolismHealingAmountSchema = Schema.Struct({
 
 const monkInitiativeFocusRecoveryMechanicsFields = codecFields({
   family: Schema.Literal("initiative_focus_recovery"),
-  trigger: Schema.Struct({ kind: Schema.Literal("roll_initiative") }),
-  optional: Schema.Literal(true),
-  recovery: Schema.Struct({
-    kind: Schema.Literal("recover_all_expended_uses"),
-    resourceUnitId: surfaceDependency(
-      Schema.Literal("monk_monks_focus"),
-      "resource-link",
-    ),
-  }),
+  recovery: ResourceRecoverySchema,
+  /** Healing gained when the recovery is used. */
   healing: Schema.Struct({
     kind: Schema.Literal("heal_hp"),
     target: Schema.Literal("self"),
     amount: MonkUncannyMetabolismHealingAmountSchema,
   }),
-  resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
 });
 type MonkInitiativeFocusRecoveryMechanicsCodec = Schema.Struct<
   typeof monkInitiativeFocusRecoveryMechanicsFields
@@ -2052,49 +2095,86 @@ type TacticalMasterMechanicsCodec = Schema.Struct<
 export const TacticalMasterMechanicsSchema: TacticalMasterMechanicsCodec =
   Schema.Struct(tacticalMasterMechanicsFields);
 
-const abjureFoesMechanicsFields = codecFields({
-  family: Schema.Literal("abjure_foes"),
+/**
+ * The creatures a save-gated condition activation targets: a number of
+ * visible creatures set by an ability modifier (Abjure Foes), or any
+ * creatures of the named types the user chooses (Turn Undead's Undead).
+ */
+const MagicActionSaveGatedConditionTargetSelectionSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("visible_creatures_within_range"),
+    rangeFeet: PositiveIntegerSchema,
+    count: AbilityModifierCountSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("chosen_creatures_of_type_within_range"),
+    rangeFeet: PositiveIntegerSchema,
+    creatureTypes: ReadonlyNonEmptyArrayCreatureTypeSchema,
+  }),
+]);
+
+/** What ends a save-gated condition activation's conditions early. */
+export const MAGIC_ACTION_SAVE_GATED_CONDITION_EARLY_ENDS = [
+  "target_takes_any_damage",
+  "source_has_incapacitated_condition",
+  "source_dies",
+] as const;
+
+/**
+ * What a creature under a save-gated condition activation does on its turns:
+ * only one of move, action or Bonus Action (Abjure Foes), or move as far from
+ * the source as it can (Turn Undead).
+ */
+const MagicActionSaveGatedConditionTurnBehaviorSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("choose_only_one"),
+    options: Schema.Tuple([
+      Schema.Literal("move"),
+      Schema.Literal("action"),
+      Schema.Literal("bonus_action"),
+    ]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("move_away_from_source"),
+  }),
+]);
+
+const magicActionSaveGatedConditionMechanicsFields = codecFields({
+  family: Schema.Literal("magic_action_save_gated_condition"),
   activationCost: Schema.Struct({
     kind: Schema.Literal("standard_action"),
     action: Schema.Literal("magic"),
   }),
   spends: ReferencedResourceSpendSchema,
-  targetSelection: Schema.Struct({
-    kind: Schema.Literal("visible_creatures_within_range"),
-    rangeFeet: Schema.Literal(60),
-    count: Schema.Struct({
-      kind: Schema.Literal("ability_modifier"),
-      ability: Schema.Literal("cha"),
-      minimum: Schema.Literal(1),
-    }),
-  }),
+  targetSelection: MagicActionSaveGatedConditionTargetSelectionSchema,
   save: Schema.Struct({
-    ability: Schema.Literal("wis"),
+    ability: AbilitySchema,
     dc: Schema.Struct({
       kind: Schema.Literal("class_spellcasting_spell_save_dc"),
     }),
   }),
   onFail: Schema.Struct({
-    kind: Schema.Literal("apply_condition"),
-    condition: Schema.Literal("frightened"),
+    kind: Schema.Literal("apply_conditions"),
+    conditions: ReadonlyNonEmptyArrayConditionSchema,
     duration: Schema.Struct({
-      amount: Schema.Literal(1),
+      amount: PositiveIntegerSchema,
       unit: Schema.Literal("minute"),
-      endsOn: Schema.Tuple([Schema.Literal("target_takes_any_damage")]),
+      endsOn: Schema.NonEmptyArray(
+        Schema.Literals(MAGIC_ACTION_SAVE_GATED_CONDITION_EARLY_ENDS),
+      ),
     }),
-    turnRestriction: Schema.Struct({
-      kind: Schema.Literal("choose_only_one"),
-      options: Schema.Tuple([
-        Schema.Literal("move"),
-        Schema.Literal("action"),
-        Schema.Literal("bonus_action"),
-      ]),
-    }),
+    turnBehavior: MagicActionSaveGatedConditionTurnBehaviorSchema,
   }),
 });
-type AbjureFoesMechanicsCodec = Schema.Struct<typeof abjureFoesMechanicsFields>;
-export const AbjureFoesMechanicsSchema: AbjureFoesMechanicsCodec =
-  Schema.Struct(abjureFoesMechanicsFields);
+type MagicActionSaveGatedConditionMechanicsCodec = Schema.Struct<
+  typeof magicActionSaveGatedConditionMechanicsFields
+>;
+/**
+ * A class feature that spends a Magic action and a resource use to make
+ * chosen creatures save or take conditions for a duration.
+ */
+export const MagicActionSaveGatedConditionMechanicsSchema: MagicActionSaveGatedConditionMechanicsCodec =
+  Schema.Struct(magicActionSaveGatedConditionMechanicsFields);
 
 /* v8 ignore start -- @preserve -- declarative mechanics-schema construction initializes before full-suite V8 attribution; the canonical Monk feature is decoded by the catalog tests */
 const acrobaticMovementMechanicsFields = codecFields({
@@ -2369,16 +2449,9 @@ export const D20TestDieMinimumMechanicsSchema: D20TestDieMinimumMechanicsCodec =
 
 const potentCantripMechanicsFields = codecFields({
   family: Schema.Literal("potent_cantrip"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("cast_cantrip_at_creature"),
-    cantripKind: Schema.Literal("damaging"),
-  }),
-  outcomes: Schema.Tuple([
-    Schema.Literal("miss_with_attack_roll"),
-    Schema.Literal("target_succeeds_saving_throw"),
-  ]),
+  triggers: Schema.NonEmptyArray(SpellOutcomeTriggerSchema),
   damage: Schema.Struct({
-    kind: Schema.Literal("half_cantrip_damage_if_any"),
+    kind: Schema.Literal("half_spell_damage_if_any"),
   }),
   additionalEffect: Schema.Literal("none"),
 });
@@ -2429,27 +2502,325 @@ export const PassiveMechanicsSchema: PassiveMechanicsCodec = Schema.Struct(
   passiveMechanicsFields,
 );
 
-const useCountResourceRecoveryMechanicsFields = codecFields({
-  family: Schema.Literal("use_count_resource_recovery"),
-  resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
-  restRecovery: Schema.Struct({
-    resetCadence: Schema.Struct({ kind: Schema.Literal("short_or_long_rest") }),
-    amount: Schema.Literal("all_expended"),
-  }),
-  spellSlotExchange: Schema.Struct({
-    actionCost: Schema.Literal("none"),
-    spellSlotCount: Schema.Literal(1),
-    restoredUses: Schema.Literal(1),
-    requiresExpendedUse: Schema.Literal(true),
-  }),
+const CreatedSpellSlotPointCostSchema = Schema.Struct({
+  spellSlotLevel: FontOfMagicCreatedSpellSlotLevelSchema,
+  pointCost: PositiveIntegerSchema,
+  minimumClassLevel: PositiveIntegerSchema,
 });
-type UseCountResourceRecoveryMechanicsCodec = Schema.Struct<
-  typeof useCountResourceRecoveryMechanicsFields
+
+const distinctCreatedSpellSlotLevels = (
+  costs: readonly Schema.Schema.Type<typeof CreatedSpellSlotPointCostSchema>[],
+): boolean =>
+  new Set(costs.map((cost) => cost.spellSlotLevel)).size === costs.length;
+
+/** What each creatable Spell Slot level costs, and the class level it needs. */
+const CreatedSpellSlotPointCostsSchema = Schema.NonEmptyArray(
+  CreatedSpellSlotPointCostSchema,
+).pipe(
+  Schema.check(
+    Schema.makeFilter(distinctCreatedSpellSlotLevels, {
+      /* v8 ignore next 2 -- @preserve -- this annotation formats the diagnostic after a malformed cost table repeats a Spell Slot level */
+      message:
+        "Created Spell Slot point costs must have distinct Spell Slot levels.",
+    }),
+  ),
+);
+
+export const ResourceExchangeSpendSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("spell_slot") }),
+  Schema.Struct({
+    kind: Schema.Literal("one_class_feature_use"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+  }),
+  /** Points from a point pool; the gain's cost table says how many. */
+  Schema.Struct({
+    kind: Schema.Literal("class_feature_points"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+  }),
+]);
+export type ResourceExchangeSpend = Schema.Schema.Type<
+  typeof ResourceExchangeSpendSchema
 >;
-export type UseCountResourceRecoveryMechanics =
-  Schema.Schema.Type<UseCountResourceRecoveryMechanicsCodec>;
-export const UseCountResourceRecoveryMechanicsSchema: UseCountResourceRecoveryMechanicsCodec =
-  Schema.Struct(useCountResourceRecoveryMechanicsFields);
+
+const ResourceExchangeGainSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("one_expended_class_feature_use"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+    condition: exactOptional(Schema.Literal("no_unexpended_uses")),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("created_spell_slot"),
+    spellLevel: Schema.Literals([...SPELL_SLOT_LEVELS]),
+    createdSlotExpiry: Schema.Struct({ kind: Schema.Literal("long_rest") }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("class_feature_points"),
+    resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+    points: Schema.Struct({
+      kind: Schema.Literal("equal_to_spent_spell_slot_level"),
+    }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("created_spell_slot_by_point_cost"),
+    createdSlotExpiry: Schema.Struct({ kind: Schema.Literal("long_rest") }),
+    costs: CreatedSpellSlotPointCostsSchema,
+  }),
+]);
+export type ResourceExchangeGain = Schema.Schema.Type<
+  typeof ResourceExchangeGainSchema
+>;
+
+const ResourceExchangeLimitSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("once_per_own_turn") }),
+  RestUseLimitSchema,
+]);
+
+/**
+ * An amount that depends on the other side of the trade needs that side:
+ * points equal to a Spell Slot's level need a spent Spell Slot, and spent
+ * points need a cost table to price them.
+ */
+function resourceExchangeAmountsAgree(exchange: {
+  readonly spend: ResourceExchangeSpend;
+  readonly gain: ResourceExchangeGain;
+}): boolean {
+  const pointsForSlot = exchange.gain.kind === "class_feature_points";
+  const slotForPoints =
+    exchange.gain.kind === "created_spell_slot_by_point_cost";
+  return (
+    (!pointsForSlot || exchange.spend.kind === "spell_slot") &&
+    (exchange.spend.kind === "class_feature_points") === slotForPoints
+  );
+}
+
+/** One trade of one resource for another, read from the record. */
+export const ResourceExchangeSchema = Schema.Struct({
+  actionCost: Schema.Literals(["none", "bonus_action"]),
+  spend: ResourceExchangeSpendSchema,
+  gain: ResourceExchangeGainSchema,
+  limit: exactOptional(ResourceExchangeLimitSchema),
+}).pipe(
+  Schema.check(
+    Schema.makeFilter(resourceExchangeAmountsAgree, {
+      message:
+        "Points gained for a Spell Slot need a spent Spell Slot, and points spend only on a Spell Slot cost table.",
+    }),
+  ),
+);
+export type ResourceExchange = Schema.Schema.Type<
+  typeof ResourceExchangeSchema
+>;
+
+/** The spend an exchange is selected by; one feature never repeats one. */
+export const resourceExchangeSpendKey = (
+  spend: ResourceExchangeSpend,
+): string =>
+  spend.kind === "spell_slot"
+    ? spend.kind
+    : `${spend.kind}:${spend.resourceUnitId}`;
+
+const distinctResourceExchangeSpends = (
+  exchanges: readonly ResourceExchange[],
+): boolean =>
+  new Set(exchanges.map((exchange) => resourceExchangeSpendKey(exchange.spend)))
+    .size === exchanges.length;
+
+const ResourceExchangesSchema = Schema.NonEmptyArray(
+  ResourceExchangeSchema,
+).pipe(
+  Schema.check(
+    Schema.makeFilter(distinctResourceExchangeSpends, {
+      message: "A feature's resource exchanges must have distinct spends.",
+    }),
+  ),
+);
+
+const classFeatureResourcePoolMechanicsFields = codecFields({
+  family: Schema.Literal("resource_pool"),
+  resource: PointPoolResourceSchema,
+  resetCadence: RestResetCadenceSchema,
+  exchanges: ResourceExchangesSchema,
+});
+type ClassFeatureResourcePoolMechanicsCodec = Schema.Struct<
+  typeof classFeatureResourcePoolMechanicsFields
+>;
+export const ClassFeatureResourcePoolMechanicsSchema: ClassFeatureResourcePoolMechanicsCodec =
+  Schema.Struct(classFeatureResourcePoolMechanicsFields);
+
+const resourceExchangesMechanicsFields = codecFields({
+  family: Schema.Literal("resource_exchanges"),
+  exchanges: ResourceExchangesSchema,
+});
+type ResourceExchangesMechanicsCodec = Schema.Struct<
+  typeof resourceExchangesMechanicsFields
+>;
+export type ResourceExchangesMechanics =
+  Schema.Schema.Type<ResourceExchangesMechanicsCodec>;
+export const ResourceExchangesMechanicsSchema: ResourceExchangesMechanicsCodec =
+  Schema.Struct(resourceExchangesMechanicsFields);
+
+/**
+ * What each member of an Emanation aura gains while it is in the aura: a
+ * saving throw bonus equal to an ability modifier of the aura's origin, with
+ * a minimum (Aura of Protection), or Immunity to conditions, which also keeps
+ * a condition the member already has from having any effect while it is in
+ * the aura (Aura of Courage, Aura of Devotion).
+ */
+export const EmanationAuraMemberGrantSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("saving_throw_bonus"),
+    amount: Schema.Struct({
+      kind: Schema.Literal("origin_ability_modifier"),
+      ability: AbilitySchema,
+      minimum: PositiveIntegerSchema,
+    }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("condition_immunity"),
+    conditions: Schema.NonEmptyArray(Schema.Literals(CONDITIONS)),
+  }),
+]);
+export type EmanationAuraMemberGrant = Schema.Schema.Type<
+  typeof EmanationAuraMemberGrantSchema
+>;
+
+/**
+ * An Emanation that originates from the feature's owner and grants its
+ * members something while they are in it. The table reports who is in it;
+ * the aura names who can be a member, when it is inactive, and what a
+ * creature in more than one aura of this feature benefits from.
+ */
+const emanationAuraMechanicsFields = codecFields({
+  family: Schema.Literal("emanation_aura"),
+  radiusFeet: PositiveIntegerSchema,
+  // The owner and its allies in the aura (Aura of Protection).
+  members: Schema.Literal("self_and_allies"),
+  // The aura grants nothing while its owner has this condition.
+  inactiveWhileOriginHas: Schema.Literal("incapacitated"),
+  // A creature in more than one aura of this feature benefits from one of
+  // them, which it chooses.
+  overlap: Schema.Literal("one_aura_of_this_feature"),
+  memberGrants: Schema.NonEmptyArray(EmanationAuraMemberGrantSchema),
+});
+type EmanationAuraMechanicsCodec = Schema.Struct<
+  typeof emanationAuraMechanicsFields
+>;
+export type EmanationAuraMechanics =
+  Schema.Schema.Type<EmanationAuraMechanicsCodec>;
+export const EmanationAuraMechanicsSchema: EmanationAuraMechanicsCodec =
+  Schema.Struct(emanationAuraMechanicsFields);
+
+// The conditions an augment names: the standard conditions, without
+// Exhaustion, which has levels instead.
+const FeatureAugmentConditionsSchema = Schema.NonEmptyArray(
+  Schema.Literals(CONDITIONS),
+);
+
+/**
+ * What an augment adds to the feature it names. Each kind says where it
+ * applies: when that feature is activated or used, or while it is active.
+ */
+export const FeatureAugmentAdditionSchema = Schema.Union([
+  // Another way to pay for activating the feature once it has no uses left:
+  // spend points from a named point pool instead (Sorcery Incarnate).
+  Schema.Struct({
+    kind: Schema.Literal("activation_alternate_cost"),
+    condition: Schema.Literal("no_unexpended_uses"),
+    spend: Schema.Struct({
+      kind: Schema.Literal("class_feature_point_pool"),
+      resourceUnitId: surfaceDependency(NonEmptyStringSchema, "resource-link"),
+      points: PositiveIntegerSchema,
+    }),
+  }),
+  // Immunity to conditions while the feature is active (Mindless Rage).
+  Schema.Struct({
+    kind: Schema.Literal("condition_immunity_while_active"),
+    conditions: FeatureAugmentConditionsSchema,
+  }),
+  // Conditions that end on the creature when it activates the feature
+  // (Mindless Rage).
+  Schema.Struct({
+    kind: Schema.Literal("conditions_end_on_activation"),
+    conditions: FeatureAugmentConditionsSchema,
+  }),
+  // How many Metamagic options can apply to each spell while the feature is
+  // active (Sorcery Incarnate).
+  Schema.Struct({
+    kind: Schema.Literal("metamagic_options_per_spell_while_active"),
+    count: PositiveIntegerSchema,
+  }),
+  // A new size for the feature's Emanation aura (Aura Expansion).
+  Schema.Struct({
+    kind: Schema.Literal("emanation_aura_radius"),
+    radiusFeet: PositiveIntegerSchema,
+  }),
+  // Something more that each member of the feature's Emanation aura gains
+  // (Aura of Courage, Aura of Devotion).
+  Schema.Struct({
+    kind: Schema.Literal("emanation_aura_member_grant"),
+    grant: EmanationAuraMemberGrantSchema,
+  }),
+  // A roll the user may make when using the feature: each creature that fails
+  // its saving throw against that use takes the roll's total as damage, and
+  // this damage doesn't end the feature's effect on it (Sear Undead).
+  Schema.Struct({
+    kind: Schema.Literal("optional_damage_roll_on_failed_save"),
+    dice: Schema.Struct({
+      count: AbilityModifierCountSchema,
+      dieSize: DamageDieSizeSchema,
+    }),
+    damageType: DamageTypeSchema,
+  }),
+]);
+export type FeatureAugmentAddition = Schema.Schema.Type<
+  typeof FeatureAugmentAdditionSchema
+>;
+
+const distinctFeatureAugmentAdditionKinds = (
+  additions: readonly FeatureAugmentAddition[],
+): boolean =>
+  new Set(additions.map((addition) => addition.kind)).size === additions.length;
+
+const FeatureAugmentAdditionsSchema = Schema.NonEmptyArray(
+  FeatureAugmentAdditionSchema,
+).pipe(
+  Schema.check(
+    Schema.makeFilter(distinctFeatureAugmentAdditionKinds, {
+      /* v8 ignore next 2 -- @preserve -- this annotation formats the diagnostic after a malformed augment repeats an addition kind */
+      message: "A feature augment must not repeat an addition kind.",
+    }),
+  ),
+);
+
+/**
+ * A feature that changes another feature, named by reference: it adds a cost
+ * to its activation or grants that hold while it is active.
+ */
+const featureAugmentMechanicsFields = codecFields({
+  family: Schema.Literal("feature_augment"),
+  featureUnitId: surfaceDependency(NonEmptyStringSchema, "unit-reference"),
+  additions: FeatureAugmentAdditionsSchema,
+});
+type FeatureAugmentMechanicsCodec = Schema.Struct<
+  typeof featureAugmentMechanicsFields
+>;
+export type FeatureAugmentMechanics =
+  Schema.Schema.Type<FeatureAugmentMechanicsCodec>;
+export const FeatureAugmentMechanicsSchema: FeatureAugmentMechanicsCodec =
+  Schema.Struct(featureAugmentMechanicsFields);
+
+const resourceRecoveryMechanicsFields = codecFields({
+  family: Schema.Literal("resource_recovery"),
+  recovery: ResourceRecoverySchema,
+  exchanges: exactOptional(ResourceExchangesSchema),
+});
+type ResourceRecoveryMechanicsCodec = Schema.Struct<
+  typeof resourceRecoveryMechanicsFields
+>;
+export type ResourceRecoveryMechanics =
+  Schema.Schema.Type<ResourceRecoveryMechanicsCodec>;
+export const ResourceRecoveryMechanicsSchema: ResourceRecoveryMechanicsCodec =
+  Schema.Struct(resourceRecoveryMechanicsFields);
 
 const preparedSpellRestReplacementMechanicsFields = codecFields({
   family: Schema.Literal("prepared_spell_rest_replacement"),
@@ -2505,19 +2876,6 @@ type PreparedSpellListExpansionMechanicsCodec = Schema.Struct<
 export const PreparedSpellListExpansionMechanicsSchema: PreparedSpellListExpansionMechanicsCodec =
   Schema.Struct(preparedSpellListExpansionMechanicsFields);
 
-const spellDamageRollAbilityModifierMechanicsFields = codecFields({
-  family: Schema.Literal("spell_damage_roll_ability_modifier"),
-  spellSourceClassName: Schema.Literal("wizard"),
-  school: Schema.Literal("evocation"),
-  ability: Schema.Literal("int"),
-  damageRollCount: Schema.Literal(1),
-});
-type SpellDamageRollAbilityModifierMechanicsCodec = Schema.Struct<
-  typeof spellDamageRollAbilityModifierMechanicsFields
->;
-export const SpellDamageRollAbilityModifierMechanicsSchema: SpellDamageRollAbilityModifierMechanicsCodec =
-  Schema.Struct(spellDamageRollAbilityModifierMechanicsFields);
-
 const combatTurnStartHeroicInspirationMechanicsFields = codecFields({
   family: Schema.Literal("combat_turn_start_heroic_inspiration"),
   trigger: Schema.Struct({
@@ -2542,7 +2900,6 @@ const SavingThrowProficiencyGrantMechanicsSchema = Schema.Struct({
 const classFeatureMechanicsMembers = codecMembers(
   ClassFeatureComponentMechanicsSchema,
   CompositeClassFeatureMechanicsSchema,
-  OngoingFeatureConditionImmunityMechanicsSchema,
   OngoingFeatureActivationMovementRiderMechanicsSchema,
   FeatureChoiceMechanicsSchema,
   ClassFeatureAcquisitionChoiceMechanicsSchema,
@@ -2552,12 +2909,10 @@ const classFeatureMechanicsMembers = codecMembers(
   ClassSpellcastingProjectionMechanicsSchema,
   WeaponMasteryChoiceMechanicsSchema,
   SpellbookRitualAccessMechanicsSchema,
-  RestSpellSlotRecoveryMechanicsSchema,
   CircleSpellRecoveryMechanicsSchema,
-  SorcererSorcerousRestorationMechanicsSchema,
   WizardSpellbookLearningMechanicsSchema,
   DruidWildCompanionSpellCastMechanicsSchema,
-  WarlockPactSlotRecoveryMechanicsSchema,
+  ResourceRecoveryMechanicsSchema,
   FailedAbilityCheckResourceBoostMechanicsSchema,
   D20TestFeatureDieMechanicsSchema,
   BonusActionHealingMovementRiderMechanicsSchema,
@@ -2576,7 +2931,7 @@ const classFeatureMechanicsMembers = codecMembers(
   BrutalStrikeMechanicsSchema,
   IndomitableMechanicsSchema,
   TacticalMasterMechanicsSchema,
-  AbjureFoesMechanicsSchema,
+  MagicActionSaveGatedConditionMechanicsSchema,
   AcrobaticMovementMechanicsSchema,
   SelfRestorationMechanicsSchema,
   SupremeSneakMechanicsSchema,
@@ -2590,11 +2945,13 @@ const classFeatureMechanicsMembers = codecMembers(
   D20TestDieMinimumMechanicsSchema,
   SavingThrowProficiencyGrantMechanicsSchema,
   PotentCantripMechanicsSchema,
+  ClassCantripDamageAbilityModifierMechanicsSchema,
   PreparedSpellListExpansionMechanicsSchema,
-  UseCountResourceRecoveryMechanicsSchema,
+  ResourceExchangesMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
+  EmanationAuraMechanicsSchema,
   ChosenPreparedSpellAccessMechanicsSchema,
   PreparedSpellRestReplacementMechanicsSchema,
-  SpellDamageRollAbilityModifierMechanicsSchema,
   CombatTurnStartHeroicInspirationMechanicsSchema,
 );
 type ClassFeatureMechanicsCodec = Schema.Union<
@@ -2608,6 +2965,7 @@ export const ClassFeatureMechanicsSchema: ClassFeatureMechanicsCodec =
 const classGeneralFeatureMechanicsMembers = codecMembers(
   ClassFeatureComponentMechanicsSchema,
   CompositeClassFeatureMechanicsSchema,
+  ClassCantripDamageAbilityModifierMechanicsSchema,
   OngoingFeatureActivationMovementRiderMechanicsSchema,
   ClassFeatureAcquisitionChoiceMechanicsSchema,
   ClassFeatureResourceContainerMechanicsSchema,
@@ -2626,7 +2984,7 @@ export const ClassGeneralFeatureMechanicsSchema: ClassGeneralFeatureMechanicsCod
 const bardClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
   PreparedSpellListExpansionMechanicsSchema,
-  UseCountResourceRecoveryMechanicsSchema,
+  ResourceRecoveryMechanicsSchema,
   ChosenPreparedSpellAccessMechanicsSchema,
 );
 type BardClassFeatureMechanicsCodec = Schema.Union<
@@ -2642,6 +3000,8 @@ const clericClassFeatureMechanicsMembers = codecMembers(
   SpellSlotHealingModifierMechanicsSchema,
   SpellSlotHealingCasterRecoveryMechanicsSchema,
   MagicActionHealingPoolMechanicsSchema,
+  MagicActionSaveGatedConditionMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
 );
 type ClericClassFeatureMechanicsCodec = Schema.Union<
   typeof clericClassFeatureMechanicsMembers
@@ -2656,6 +3016,7 @@ const druidClassFeatureMechanicsMembers = codecMembers(
   DruidWildCompanionSpellCastMechanicsSchema,
   MagicActionAreaSaveDamageHealingMechanicsSchema,
   CircleSpellRecoveryMechanicsSchema,
+  ResourceExchangesMechanicsSchema,
 );
 type DruidClassFeatureMechanicsCodec = Schema.Union<
   typeof druidClassFeatureMechanicsMembers
@@ -2669,10 +3030,9 @@ const wizardClassFeatureMechanicsMembers = codecMembers(
   PreparedSpellRestReplacementMechanicsSchema,
   ClassGeneralFeatureMechanicsSchema,
   SpellbookRitualAccessMechanicsSchema,
-  RestSpellSlotRecoveryMechanicsSchema,
+  ResourceRecoveryMechanicsSchema,
   WizardSpellbookLearningMechanicsSchema,
   PotentCantripMechanicsSchema,
-  SpellDamageRollAbilityModifierMechanicsSchema,
 );
 type WizardClassFeatureMechanicsCodec = Schema.Union<
   typeof wizardClassFeatureMechanicsMembers
@@ -2684,7 +3044,7 @@ export const WizardClassFeatureMechanicsSchema: WizardClassFeatureMechanicsCodec
 
 const barbarianClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
-  OngoingFeatureConditionImmunityMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
   BrutalStrikeMechanicsSchema,
 );
 type BarbarianClassFeatureMechanicsCodec = Schema.Union<
@@ -2731,8 +3091,10 @@ export const MonkClassFeatureMechanicsSchema: MonkClassFeatureMechanicsCodec =
 
 const paladinClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
-  AbjureFoesMechanicsSchema,
+  MagicActionSaveGatedConditionMechanicsSchema,
   SacredWeaponMechanicsSchema,
+  EmanationAuraMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
 );
 type PaladinClassFeatureMechanicsCodec = Schema.Union<
   typeof paladinClassFeatureMechanicsMembers
@@ -2777,7 +3139,8 @@ export const RogueClassFeatureMechanicsSchema: RogueClassFeatureMechanicsCodec =
 const sorcererClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
   SorcererMetamagicMechanicsSchema,
-  SorcererSorcerousRestorationMechanicsSchema,
+  ResourceRecoveryMechanicsSchema,
+  FeatureAugmentMechanicsSchema,
 );
 type SorcererClassFeatureMechanicsCodec = Schema.Union<
   typeof sorcererClassFeatureMechanicsMembers
@@ -2791,7 +3154,7 @@ const warlockClassFeatureMechanicsMembers = codecMembers(
   ClassGeneralFeatureMechanicsSchema,
   FeatureChoiceMechanicsSchema,
   ClassSpellcastingProjectionMechanicsSchema,
-  WarlockPactSlotRecoveryMechanicsSchema,
+  ResourceRecoveryMechanicsSchema,
   EnemyZeroHitPointTemporaryHitPointsMechanicsSchema,
   D20TestFeatureDieMechanicsSchema,
 );
@@ -2836,16 +3199,31 @@ export const RageDamageBonusDiceSchema = Schema.Struct({
   dieSize: Schema.Literal(6),
 });
 
+/**
+ * Extra attack damage of one type its owner chooses from the options when the
+ * hit lands (Divine Strike's "Necrotic or Radiant damage (your choice)").
+ */
+export const ChooseOneAttackDamageTypeSchema = Schema.Struct({
+  kind: Schema.Literal("choose_one_from"),
+  options: Schema.NonEmptyArray(DamageTypeSchema),
+});
+
+/** The type of extra attack damage: the attack's own, or one chosen at the hit. */
+export const AttackDamageRiderDamageTypeSchema = Schema.Union([
+  Schema.Literal("same_as_attack"),
+  ChooseOneAttackDamageTypeSchema,
+]);
+
 export const AddAttackDamageDiceRiderSchema = Schema.Struct({
   kind: Schema.Literal("add_attack_damage_dice"),
   dice: Schema.Union([ClassLevelDamageDiceSchema, RageDamageBonusDiceSchema]),
-  damageType: Schema.Literal("same_as_attack"),
+  damageType: AttackDamageRiderDamageTypeSchema,
 });
 
 const ClassLevelAttackDamageDiceRiderSchema = Schema.Struct({
   kind: Schema.Literal("add_attack_damage_dice"),
   dice: ClassLevelDamageDiceSchema,
-  damageType: Schema.Literal("same_as_attack"),
+  damageType: AttackDamageRiderDamageTypeSchema,
 });
 
 const RageAttackDamageDiceRiderSchema = Schema.Struct({
@@ -3240,14 +3618,14 @@ export const MasteryMechanicsSchema: MasteryMechanicsCodec = Schema.Union(
 
 /**
  * Extra attack damage dice whose count comes from a class level table, offered
- * once per turn on a matching hit that meets the roll requirement (Sneak
- * Attack).
+ * once per turn on a matching hit: with a roll requirement beside the trigger
+ * (Sneak Attack), or on the hit alone (Divine Strike).
  */
 export const ClassLevelAttackDamageRiderMechanicsSchema = Schema.Struct({
   ...OnHitTriggerMechanicsBaseFields,
   optional: Schema.Literal(true),
   trigger: AttackHitTriggerSchema,
-  eligibility: AttackDamageRiderRollEligibilitySchema,
+  eligibility: exactOptional(AttackDamageRiderRollEligibilitySchema),
   effect: ClassLevelAttackDamageDiceRiderSchema,
   usageLimit: OncePerTurnUsageLimitSchema,
 });
@@ -4639,27 +5017,29 @@ const maximumAcquisitionLevel = (upgradeLevel: number) => upgradeLevel - 1;
 type PactSlotRecoveryUpgradeSubject = {
   readonly acquiredAtLevel: number;
   readonly mechanics:
-    | Pick<
-        WarlockPactSlotRecoveryMechanicsCodec["Encoded"],
-        "family" | "recoveryCap"
-      >
+    | Pick<ResourceRecoveryMechanicsCodec["Encoded"], "family" | "recovery">
     | {
         readonly family: Exclude<
           WarlockClassFeatureMechanics["family"],
-          typeof warlockPactSlotRecoveryMechanicsFields.family.literal
+          typeof resourceRecoveryMechanicsFields.family.literal
         >;
       };
 };
 
+const pactSlotRecoverAllAtClassLevel = (
+  mechanics: PactSlotRecoveryUpgradeSubject["mechanics"],
+): number | undefined =>
+  mechanics.family === resourceRecoveryMechanicsFields.family.literal &&
+  mechanics.recovery.recovers.kind === "expended_pact_slots_up_to"
+    ? mechanics.recovery.recovers.recoverAllAtClassLevel
+    : undefined;
+
 const pactSlotRecoveryUpgradeCheck =
   Schema.makeFilter<PactSlotRecoveryUpgradeSubject>(
     (feature) => {
-      if (
-        feature.mechanics.family !==
-        warlockPactSlotRecoveryMechanicsFields.family.literal
-      )
-        return true;
-      const { recoverAllAtClassLevel } = feature.mechanics.recoveryCap;
+      const recoverAllAtClassLevel = pactSlotRecoverAllAtClassLevel(
+        feature.mechanics,
+      );
       return (
         recoverAllAtClassLevel === undefined ||
         feature.acquiredAtLevel <=
@@ -4674,16 +5054,21 @@ const pactSlotRecoveryUpgradeCheck =
             required: ["mechanics"],
             properties: {
               mechanics: {
-                required: ["family", "recoveryCap"],
+                required: ["family", "recovery"],
                 properties: {
                   family: {
-                    const:
-                      warlockPactSlotRecoveryMechanicsFields.family.literal,
+                    const: resourceRecoveryMechanicsFields.family.literal,
                   },
-                  recoveryCap: {
-                    required: ["recoverAllAtClassLevel"],
+                  recovery: {
+                    required: ["recovers"],
                     properties: {
-                      recoverAllAtClassLevel: { const: level },
+                      recovers: {
+                        required: ["kind", "recoverAllAtClassLevel"],
+                        properties: {
+                          kind: { const: "expended_pact_slots_up_to" },
+                          recoverAllAtClassLevel: { const: level },
+                        },
+                      },
                     },
                   },
                 },
@@ -5264,10 +5649,7 @@ export const HideActionObscurementPermissionMechanicsSchema: HideActionObscureme
 
 const restTriggeredHeroicInspirationMechanicsFields = codecFields({
   family: Schema.Literal("rest_triggered_heroic_inspiration"),
-  trigger: Schema.Struct({
-    kind: Schema.Literal("finish_rest"),
-    rest: Schema.Literal("long"),
-  }),
+  trigger: RestFinishedTriggerSchema,
   grant: Schema.Struct({ kind: Schema.Literal("heroic_inspiration") }),
 });
 type RestTriggeredHeroicInspirationMechanicsCodec = Schema.Struct<

@@ -1,3 +1,4 @@
+import { continueWithObjectOutcomes } from "./retained-object-outcomes.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
 // KERNEL-COVERAGE: runtime-owner BATTLE.REACTION.OFFER_DECLINE_RESUME BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
 
@@ -239,7 +240,13 @@ export function resolveInterruptLifecycleDecision(input: {
   }
   /* v8 ignore stop -- @preserve */
   const choiceTurnResource = interruptChoiceTurnResource(admittedChoice.choice);
-  if (interruptChoiceReactionIsUnavailable(choiceTurnResource, responder)) {
+  if (
+    interruptChoiceReactionIsUnavailable(
+      input.state,
+      choiceTurnResource,
+      responder,
+    )
+  ) {
     return withoutInterruptRoute(
       invalidResult(
         input.state,
@@ -342,10 +349,13 @@ export function resolveInterruptLifecycleDecision(input: {
 }
 
 function interruptChoiceReactionIsUnavailable(
+  state: BattleState,
   resource: ReturnType<typeof interruptChoiceTurnResource>,
   responder: BattleCreatureState,
 ): boolean {
-  return resource === "reaction" && !combatantCanTakeReactions(responder);
+  return (
+    resource === "reaction" && !combatantCanTakeReactions(state, responder)
+  );
 }
 
 function spatialMeleeSpellAttackProxyCommitCheckpoint(
@@ -813,7 +823,7 @@ function closeInterruptCheckpoint(input: {
     ),
   });
   return completeResolvedActiveInterruptIfPending(
-    resumed,
+    continueWithObjectOutcomes(resumed, input.frame.objectOutcomes),
     input.execution,
     input.frame,
   );

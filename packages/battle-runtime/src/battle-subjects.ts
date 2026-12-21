@@ -27,6 +27,7 @@ import { semanticRefinement } from "@dnd/shared/semantic-refinement";
 import { STANDARD_ACTION_KINDS } from "@dnd/shared/game-facts";
 import { WeaponGripSchema, type HandUse } from "@dnd/shared/types";
 import {
+  COVER_TYPES,
   RULED_COVER_TYPES,
   MovementFeet,
   SpellSlotLevel,
@@ -208,9 +209,11 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "consumeHeldHealingPotion",
   "activateHeldItemCharge",
   "changeWeaponGrip",
+  "exchangeSpellSlotForFeatureUse",
   "releaseReadiedSpell",
   "releaseReadiedMovement",
   "reportReadyTrigger",
+  "reportEmanationAuraMembers",
   "releaseReadiedAction",
   "releaseReadiedAttack",
   "castTriggeredReactionSpell",
@@ -322,6 +325,50 @@ export const BattleStationaryPersistentAreaSaveDamageTriggerSchema =
 export type BattleStationaryPersistentAreaSaveDamageTrigger =
   typeof BattleStationaryPersistentAreaSaveDamageTriggerSchema.Type;
 
+/**
+ * The table's spatial facts between an observer and a target that sight turns
+ * on: range, cover, the sight line, the light at the target (before the
+ * observer's Darkvision), and anything else there that stops sight.
+ */
+export const ObserverSightSpatialFactsSchema = Schema.Struct({
+  distanceFeet: MovementFeet,
+  cover: Schema.Literals(COVER_TYPES),
+  hasSightLine: Schema.Boolean,
+  illumination: Schema.Literals(["brightLight", "dimLight", "darkness"]),
+  obscuredBy: Schema.optionalKey(
+    Schema.Literals(["magicalDarkness", "heavyObscurement"]),
+  ),
+  sharedSurfaceContact: Schema.optionalKey(Schema.Boolean),
+});
+
+/**
+ * Whether the saver is also in the area of each other casting of the same
+ * spell when this trigger happens, one entry per casting the battle has
+ * (RAW: spells.md, "Combining Spell Effects"). The runtime owns no positions,
+ * so the table says which areas hold the creature at that moment.
+ */
+const AreaMembershipFields = {
+  effectRef: BattleEffectExecutionRef,
+  holdsSaver: Schema.Boolean,
+} as const;
+
+// A translating fog never requires its caster to see the saver.
+export const TranslatingAreaMembershipSchema = Schema.Array(
+  Schema.Struct(AreaMembershipFields),
+);
+export type TranslatingAreaMembership =
+  typeof TranslatingAreaMembershipSchema.Type;
+
+// For sight-dependent Emanations each entry describes its own caster's
+// view of the saver. Membership alone says nothing about that view.
+const SameSpellAreaMembershipSchema = Schema.Array(
+  Schema.Struct({
+    ...AreaMembershipFields,
+    casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
+  }),
+);
+export type SameSpellAreaMembership = typeof SameSpellAreaMembershipSchema.Type;
+
 export const BattleTranslatingPersistentAreaSaveDamageTriggerSchema =
   Schema.Union([
     Schema.Struct({
@@ -415,7 +462,9 @@ export const SPELL_SLOT_PROCEDURES = [
   "seeInvisibleObserverSight",
   "duplicateHitInterception",
   "conditionRemovalProtection",
+  "spellDamageZeroHitPointProtection",
   "chosenDamageResistance",
+  "spellEmanationAura",
   "compositeTargetBuffWithAftermath",
   "directConditionRemoval",
   "weaponDamageRider",
@@ -895,6 +944,19 @@ const BattleChangeWeaponGripSubjectSchema = Schema.Struct({
   grip: WeaponGripSchema,
 });
 
+// SRD 5.2.1 classes.md "Wild Resurgence": once on each of the Druid's turns,
+// with no Wild Shape uses left, it can expend a Spell Slot (no action
+// required) to regain one Wild Shape use.
+const BattleSpellSlotForFeatureUseExchangeSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("exchangeSpellSlotForFeatureUse"),
+  /** The use-count resource the exchange restores a use of. */
+  resourcePoolRef: BattleResourcePoolExecutionRef,
+  /** The level of the Spell Slot the exchange expends. */
+  spellSlotLevel: SpellSlotLevel,
+});
+
 export const BattleReadyActionSubjectSchema = Schema.Union([
   Schema.Struct({
     tag: Schema.Literal("action"),
@@ -1045,6 +1107,16 @@ export const BattleSubjectSchema = Schema.Union([
     actorId: CombatantId,
     action: Schema.Literal("ready"),
   }),
+  // SRD 5.2.1 equipment.md, Nick: the Light property's extra attack made "as
+  // part of the Attack action instead of as a Bonus Action", once per turn.
+  Schema.Struct({
+    tag: Schema.Literal("attackActionOffHandAttack"),
+    actorId: CombatantId,
+    procedureRef: BattleAttackProcedureExecutionRef,
+    attackAbility: BattleAttackExecutionAbilitySchema,
+    attackDamageType: DamageTypeSchema,
+    weaponDelivery: Schema.optionalKey(WeaponAttackDeliverySchema),
+  }),
   Schema.Union([
     Schema.Struct({
       tag: Schema.Literal("bonusAction"),
@@ -1087,6 +1159,14 @@ export const BattleSubjectSchema = Schema.Union([
     sourceEffectRef: Schema.optionalKey(Schema.Never),
     action: Schema.Literal("dash"),
     speedKind: Schema.Literals(BATTLE_MOVEMENT_SPEED_KINDS),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("bonusActionStandardAction"),
+    actorId: CombatantId,
+    procedureRef: BattleProcedureExecutionRef,
+    sourceUnitId: Schema.optionalKey(Schema.Never),
+    sourceEffectRef: BattleEffectExecutionRef,
+    action: Schema.Literal("disengage"),
   }),
   Schema.Struct({
     tag: Schema.Literal("bonusActionStandardAction"),
@@ -1283,6 +1363,7 @@ export const BattleSubjectSchema = Schema.Union([
   BattleHeldHealingPotionSubjectSchema,
   BattleHeldItemChargeActivationSubjectSchema,
   BattleChangeWeaponGripSubjectSchema,
+  BattleSpellSlotForFeatureUseExchangeSubjectSchema,
   BattleInterruptReleaseReadiedSpellSubjectSchema,
   BattleInterruptReleaseReadiedMovementSubjectSchema,
   Schema.Struct({
@@ -1290,6 +1371,15 @@ export const BattleSubjectSchema = Schema.Union([
     actorId: CombatantId,
     command: Schema.Literal("reportReadyTrigger"),
     readiedActorId: CombatantId,
+  }),
+  // The table reports who besides its origin is in an Emanation aura now.
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("reportEmanationAuraMembers"),
+    originId: CombatantId,
+    auraRef: BattleProcedureExecutionRef,
+    memberIds: Schema.Array(CombatantId),
   }),
   BattleInterruptReleaseReadiedActionSubjectSchema,
   BattleInterruptReleaseReadiedAttackSubjectSchema,
@@ -1332,6 +1422,8 @@ export const BattleSubjectSchema = Schema.Union([
     command: Schema.Literal("persistentAreaSaveDamageSave"),
     areaMembershipTrigger:
       BattleStationaryPersistentAreaSaveDamageTriggerSchema,
+    casterSightFacts: Schema.optionalKey(Schema.Never),
+    sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
   }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
@@ -1339,6 +1431,12 @@ export const BattleSubjectSchema = Schema.Union([
     command: Schema.Literal("persistentAreaSaveDamageSave"),
     areaMembershipTrigger:
       BattleTranslatingPersistentAreaSaveDamageTriggerSchema,
+    /**
+     * The caster's spatial facts toward the saver, for an Emanation whose
+     * save targets the caster must see.
+     */
+    casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
+    sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
   }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
@@ -1654,9 +1752,11 @@ function battleRuntimeCommandProcedureRefs(
       consumeHeldHealingPotion: noProcedureExecutionReferences,
       activateHeldItemCharge: noProcedureExecutionReferences,
       changeWeaponGrip: noProcedureExecutionReferences,
+      exchangeSpellSlotForFeatureUse: noProcedureExecutionReferences,
       releaseReadiedSpell: (value) => [value.procedureRef],
       releaseReadiedMovement: noProcedureExecutionReferences,
       reportReadyTrigger: noProcedureExecutionReferences,
+      reportEmanationAuraMembers: (value) => [value.auraRef],
       releaseReadiedAction: noProcedureExecutionReferences,
       releaseReadiedAttack: (value) => [value.procedureRef],
       castTriggeredReactionSpell: (value) => [value.procedureRef],
@@ -1709,6 +1809,7 @@ export function battleSubjectProcedureRefs(
       action: battleActionSubjectProcedureRefs,
       companionAttack: (value) => [value.procedureRef],
       bonusAction: (value) => [value.procedureRef],
+      attackActionOffHandAttack: (value) => [value.procedureRef],
       bonusActionStandardAction: (value) => [value.procedureRef],
       monkFocusOption: (value) => [value.procedureRef],
       monkFocusFlurryOfBlowsStrike: (value) => [
@@ -1753,9 +1854,11 @@ export function battleSubjectProcedureRefsBelongToOwners(
         consumeHeldHealingPotion: (v) => v.actorId,
         activateHeldItemCharge: (v) => v.actorId,
         changeWeaponGrip: (v) => v.actorId,
+        exchangeSpellSlotForFeatureUse: (v) => v.actorId,
         releaseReadiedSpell: (v) => v.readiedSpellCasterId,
         releaseReadiedMovement: (v) => v.actorId,
         reportReadyTrigger: (v) => v.actorId,
+        reportEmanationAuraMembers: (v) => v.originId,
         releaseReadiedAction: (v) => v.actorId,
         releaseReadiedAttack: (v) => v.reactorId,
         castTriggeredReactionSpell: (v) => v.reactorId,
@@ -1799,6 +1902,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
       action: (value) => value.actorId,
       companionAttack: (value) => value.familiarId,
       bonusAction: (value) => value.actorId,
+      attackActionOffHandAttack: (value) => value.actorId,
       bonusActionStandardAction: (value) => value.actorId,
       monkFocusOption: (value) => value.actorId,
       monkFocusFlurryOfBlowsStrike: (value) => value.actorId,
@@ -1959,9 +2063,11 @@ function battleRuntimeCommandBoundExecutionReferences(
       consumeHeldHealingPotion: noBoundExecutionReferences,
       activateHeldItemCharge: noBoundExecutionReferences,
       changeWeaponGrip: noBoundExecutionReferences,
+      exchangeSpellSlotForFeatureUse: noBoundExecutionReferences,
       releaseReadiedSpell: noBoundExecutionReferences,
       releaseReadiedMovement: noBoundExecutionReferences,
       reportReadyTrigger: noBoundExecutionReferences,
+      reportEmanationAuraMembers: noBoundExecutionReferences,
       releaseReadiedAction: noBoundExecutionReferences,
       releaseReadiedAttack: noBoundExecutionReferences,
       castTriggeredReactionSpell: noBoundExecutionReferences,
@@ -2013,6 +2119,7 @@ export function battleSubjectBoundExecutionReferences(
       action: battleActionSubjectBoundExecutionReferences,
       companionAttack: noBoundExecutionReferences,
       bonusAction: noBoundExecutionReferences,
+      attackActionOffHandAttack: noBoundExecutionReferences,
       bonusActionStandardAction:
         battleBonusActionStandardActionBoundExecutionReferences,
       monkFocusOption: noBoundExecutionReferences,
@@ -2117,14 +2224,73 @@ export function battleSubjectForReplay<const Subject extends BattleSubject>(
   return subject;
 }
 
+/**
+ * The Light property's extra attack, made as a Bonus Action or, with Nick, as
+ * part of the Attack action.
+ */
+export type OffHandExtraAttackSubjectShape =
+  | { readonly tag: "attackActionOffHandAttack" }
+  | { readonly tag: "bonusAction"; readonly action: "offHandAttack" };
+
+/**
+ * A character's attack beside the Attack action's own attacks: the Light
+ * property's extra attack and the Martial Arts Bonus Unarmed Strike.
+ */
+export type CharacterExtraAttackSubjectShape =
+  | OffHandExtraAttackSubjectShape
+  | {
+      readonly tag: "bonusAction";
+      readonly action: "martialArtsUnarmedStrike";
+    };
+
+/** Whether the subject is the Light property's extra attack, by either route. */
+export function isOffHandExtraAttackSubject<
+  Subject extends { readonly tag: string },
+>(
+  subject: Subject,
+): subject is Extract<Subject, OffHandExtraAttackSubjectShape> {
+  return (
+    subject.tag === "attackActionOffHandAttack" ||
+    bonusActionSubjectIs(subject, "offHandAttack")
+  );
+}
+
+/** Whether the subject is a character's extra attack (see the shape above). */
+export function isCharacterExtraAttackSubject<
+  Subject extends { readonly tag: string },
+>(
+  subject: Subject,
+): subject is Extract<Subject, CharacterExtraAttackSubjectShape> {
+  return (
+    isOffHandExtraAttackSubject(subject) ||
+    bonusActionSubjectIs(subject, "martialArtsUnarmedStrike")
+  );
+}
+
+function bonusActionSubjectIs(
+  subject: { readonly tag: string },
+  action: string,
+): boolean {
+  return (
+    subject.tag === "bonusAction" &&
+    "action" in subject &&
+    subject.action === action
+  );
+}
+
 export function sameBattleSubject(
   left: BattleSubject,
   right: BattleSubject,
 ): boolean {
-  return (
-    battleSubjectKey(battleSubjectForReplay(left)) ===
-    battleSubjectKey(battleSubjectForReplay(right))
-  );
+  return battleSubjectIdentityKey(left) === battleSubjectIdentityKey(right);
+}
+
+/**
+ * A key equal for two subjects exactly when {@link sameBattleSubject} holds,
+ * for deduplicating many subjects without comparing each pair.
+ */
+export function battleSubjectIdentityKey(subject: BattleSubject): string {
+  return battleSubjectKey(battleSubjectForReplay(subject));
 }
 
 function spellSubjectModeKey(mode: SpellSubjectMode): readonly unknown[] {
@@ -2188,6 +2354,13 @@ function battleSubjectKey(subject: BattleSubject): string {
         action.actorId,
         action.action,
         attackExecutionSelectionKey(action),
+      ]),
+    ),
+    Match.when({ tag: "attackActionOffHandAttack" }, (attack) =>
+      JSON.stringify([
+        attack.tag,
+        attack.actorId,
+        attackExecutionSelectionKey(attack),
       ]),
     ),
     Match.when(
@@ -2397,6 +2570,20 @@ function battleSubjectKey(subject: BattleSubject): string {
                 command.command,
                 command.instanceId,
                 command.activationId,
+              ]),
+          ),
+          Match.when(
+            {
+              tag: "runtimeCommand",
+              command: "exchangeSpellSlotForFeatureUse",
+            },
+            (command) =>
+              JSON.stringify([
+                command.tag,
+                command.actorId,
+                command.command,
+                command.resourcePoolRef,
+                command.spellSlotLevel,
               ]),
           ),
           Match.when(

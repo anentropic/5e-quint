@@ -3,6 +3,7 @@ import {
   type AbilityModifier,
   type ProficiencyBonus,
   type ResourceCount,
+  type Round,
   type SpellSlotLevel,
 } from "@dnd/shared/types";
 import type {
@@ -71,9 +72,28 @@ export type CharacterBattleMetamagicState = {
   readonly spellUseLimit: "one_per_spell_unless_option_allows_stacking";
   readonly knownOptions: readonly CharacterBattleMetamagicOptionFact[];
 };
+/**
+ * Another way to pay for activating a feature once its uses are gone: spend
+ * points from a point pool instead.
+ */
+export type CharacterBattleActivationAlternateCost = {
+  readonly activationResourcePoolRef: BattleResourcePoolExecutionRef;
+  readonly pointResourcePoolRef: BattleResourcePoolExecutionRef;
+  readonly points: ResourceCount;
+};
 export type CompanionReactionInvocationMode = {
   readonly action: "magicAction";
   readonly resource: "noSpellSlot";
+};
+/**
+ * A no-action resource exchange made at most once on each of the
+ * character's own turns: while a limited use-count resource has no uses left,
+ * spend one Spell Slot to give the character one use of it (Wild Resurgence).
+ */
+export type CharacterBattleSpellSlotForFeatureUseExchange = {
+  readonly resourcePoolRef: BattleResourcePoolExecutionRef;
+  /** The round of the character's own turn it was last made on, if any. */
+  readonly madeInRound: Round | null;
 };
 export type CharacterBattleSpellSlotState = {
   readonly spellLevel: SpellSlotLevel;

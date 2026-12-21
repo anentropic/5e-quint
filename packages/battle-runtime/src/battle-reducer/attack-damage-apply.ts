@@ -1,10 +1,13 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_NICK
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-nick
 // KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
+import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
 import { loadingWeaponFireAllowedForAttackAction } from "./loading-weapon.ts";
 import { loadoutWeaponSlot } from "./battle-object-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.ACTION.ATTACK_WEAPON_CHANGE BATTLE.ATTACK.THROWN_WEAPON_ATTACK
 import { Match } from "effect";
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-MULTIATTACK-001
-// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties stat-block.multiattack unit-feature.druid-wild-shape-known-form unit-feature.light-extra-attack-damage-ability-modifier unit-feature.martial-arts-attack-projection unit-feature.paladin-sacred-weapon spell.invocation-weapon-attack-override spell.invocation-magic-weapon-enhancement spell.invocation-self-transformation-mode
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties stat-block.multiattack unit-feature.druid-wild-shape-known-form unit-feature.light-extra-attack-damage-ability-modifier unit-feature.martial-arts-attack-projection unit-feature.paladin-sacred-weapon spell.invocation-weapon-attack-override spell.invocation-magic-weapon-enhancement spell.invocation-self-transformation-mode spell.invocation-conjure-minor-elementals-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.DAMAGE.ATTACK_BRANCHES BATTLE.DAMAGE.DISPOSITION_AND_ZERO_HP BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SELF_TRANSFORMATION_MODE BATTLE.SPELL.WEAPON_HOSTED_ATTACK_AND_RIDERS
 
@@ -13,6 +16,7 @@ import {
   nonEmptyArrayProperty,
   optionalProperty,
 } from "../optional-property.ts";
+import { mapReadonlyNonEmptyArray } from "../readonly-non-empty-array.ts";
 import {
   abilityModifier,
   attackBonus,
@@ -65,6 +69,7 @@ import { attackDamageAbilityModifierChoiceProcedureRefs } from "./attack-damage-
 import {
   LIGHT_EXTRA_ATTACK_DAMAGE_ABILITY_MODIFIER_SUPPORT_PROFILE,
   MARTIAL_ARTS_ATTACK_PROJECTION_SUPPORT_PROFILE,
+  WEAPON_MASTERY_NICK_SUPPORT_PROFILE,
 } from "../unit-feature-execution-constants.ts";
 import {
   type AttackDamageRider,
@@ -78,7 +83,7 @@ import {
   type BattleState,
   type CharacterBattleCreatureState,
   type WeaponAttackDamageEnhancementBonus,
-  type SpellMarkedDamageRider,
+  type SpellTargetDamageRider,
   type SpellAttackDamageComponent,
 } from "../battle-state-execution.ts";
 import {
@@ -94,6 +99,7 @@ import { attackDamageDieFloorChoiceProcedureRefs } from "./attack-damage-die-flo
 import {
   damageAllowsKnockOut,
   hpDamageProjection,
+  projectPositiveHpDamageOutcome,
   zeroHitPointReplacementCapabilities,
 } from "./damage-apply.ts";
 import {
@@ -101,8 +107,19 @@ import {
   attackAbilityAndDamageTypeOptions,
   characterWeaponAttackDeliveryOptions,
   attackCanCarryKnockOutChoice,
+  attackDamageComponents,
   weaponAttackDamageExpression,
 } from "./statblock-attacks.ts";
+import {
+  ATTACK_SPELL_DAMAGE_ROLL_ABILITY_MODIFIERS_UNOFFERED,
+  type AttackSpellDamageRollAbilityModifierOffer,
+  attackSpellDamageRollAbilityModifierOptions,
+} from "./attack-spell-damage-roll-ability-modifier.ts";
+import { withSpellDamageRollAbilityModifierOptions } from "./spell-damage-roll-ability-modifier.ts";
+import {
+  HUNTERS_PREY_HORDE_BREAKER_DAMAGE_HOLE_ID,
+  WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID,
+} from "./domain-constants.ts";
 import { activeSelfTransformationNaturalWeaponsEffect } from "./spells-active-effects.ts";
 import { scoreModifier } from "./domain-helpers.ts";
 import { statBlockAttackActionOptions } from "./statblock.ts";
@@ -139,10 +156,11 @@ export function attackDamageHole(
   attackRoll?: AttackRollResult,
   attackDamageRiders: readonly AttackDamageRider[] = [],
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
   ongoingDamageModifier = 0,
   weaponDamageDiceRollChoiceProcedureRefs: readonly BattleProcedureExecutionRef[] = [],
   eligibleAttackDamageDieFloorChoiceProcedureRefs: readonly BattleProcedureExecutionRef[] = [],
+  spellDamageRollAbilityModifierOffer: AttackSpellDamageRollAbilityModifierOffer = ATTACK_SPELL_DAMAGE_ROLL_ABILITY_MODIFIERS_UNOFFERED,
 ): BattleDamageRollHole {
   const expression = weaponAttackDamageExpression(
     attack,
@@ -150,66 +168,90 @@ export function attackDamageHole(
     attackRoll,
     [],
     spellWeaponDamageRiders,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
     ongoingDamageModifier,
   );
   const name = attackActionOptionName(attack);
   const damageDieFloorProcedureRefs = attackDamageDieFloorChoiceProcedureRefs(
     eligibleAttackDamageDieFloorChoiceProcedureRefs,
   );
-  return {
-    kind: "rolledDice",
-    holeId: attackDamageHoleId(
-      attack,
+  const spellDamageRollAbilityModifiers =
+    attackSpellDamageRollAbilityModifierOptions(
+      spellDamageRollAbilityModifierOffer,
+      attackDamageComponents(
+        attack,
+        critical,
+        attackRoll,
+        attackDamageRiders,
+        spellWeaponDamageRiders,
+        spellTargetDamageRiders,
+      ),
+    );
+  return withSpellDamageRollAbilityModifierOptions<BattleDamageRollHole>(
+    {
+      kind: "rolledDice",
+      holeId: attackDamageHoleId(
+        attack,
+        critical,
+        attackRoll,
+        spellWeaponDamageRiders,
+        spellTargetDamageRiders,
+        ongoingDamageModifier,
+      ),
+      holeInstanceKey: holeInstanceKey(
+        `battle:attack:damage-result:${expression}`,
+      ),
+      label: `${name} damage (${expression})`,
+      attack: unboundAttackActionOption(attack),
       critical,
-      attackRoll,
-      spellWeaponDamageRiders,
-      spellMarkedDamageRiders,
-      ongoingDamageModifier,
-    ),
-    holeInstanceKey: holeInstanceKey(
-      `battle:attack:damage-result:${expression}`,
-    ),
-    label: `${name} damage (${expression})`,
-    attack: unboundAttackActionOption(attack),
-    critical,
-    damageDice: attackDamageDiceRequest({
-      attack,
-      critical,
-      ...optionalProperty("attackRoll", attackRoll),
-      attackDamageRiders,
-      spellWeaponDamageRiders,
-      spellMarkedDamageRiders,
-    }),
-    ...nonEmptyArrayProperty("attackDamageRiders", attackDamageRiders),
-    ...nonEmptyArrayProperty(
-      "spellWeaponDamageRiders",
-      spellWeaponDamageRiders,
-    ),
-    ...nonEmptyArrayProperty(
-      "spellMarkedDamageRiders",
-      spellMarkedDamageRiders,
-    ),
-    ...nonEmptyArrayProperty(
-      "weaponDamageDiceRollChoiceProcedureRefs",
-      weaponDamageDiceRollChoiceProcedureRefs,
-    ),
-    ...(damageDieFloorProcedureRefs === null
-      ? {}
-      : {
-          attackDamageDieFloorChoiceProcedureRefs: damageDieFloorProcedureRefs,
-        }),
-    ...(attack.kind !== "weapon" ||
+      damageDice: attackDamageDiceRequest({
+        attack,
+        critical,
+        ...optionalProperty("attackRoll", attackRoll),
+        attackDamageRiders,
+        spellWeaponDamageRiders,
+        spellTargetDamageRiders,
+      }),
+      ...nonEmptyArrayProperty("attackDamageRiders", attackDamageRiders),
+      ...nonEmptyArrayProperty(
+        "spellWeaponDamageRiders",
+        spellWeaponDamageRiders,
+      ),
+      ...nonEmptyArrayProperty(
+        "spellTargetDamageRiders",
+        spellTargetDamageRiders,
+      ),
+      ...nonEmptyArrayProperty(
+        "weaponDamageDiceRollChoiceProcedureRefs",
+        weaponDamageDiceRollChoiceProcedureRefs,
+      ),
+      ...(damageDieFloorProcedureRefs === null
+        ? {}
+        : {
+            attackDamageDieFloorChoiceProcedureRefs:
+              damageDieFloorProcedureRefs,
+          }),
+      ...attackDamageAbilityModifierChoiceProperty(attack),
+    },
+    spellDamageRollAbilityModifiers,
+  );
+}
+
+/** The weapon attack's choice of ability modifier for its damage, if any. */
+function attackDamageAbilityModifierChoiceProperty(
+  attack: SupportedAttackActionOption,
+): Pick<BattleDamageRollHole, "attackDamageAbilityModifierChoice"> {
+  return attack.kind !== "weapon" ||
     attack.attackDamageAbilityModifierChoice === undefined
-      ? {}
-      : {
-          attackDamageAbilityModifierChoice:
-            attack.attackDamageAbilityModifierChoice,
-        }),
-  };
+    ? {}
+    : {
+        attackDamageAbilityModifierChoice:
+          attack.attackDamageAbilityModifierChoice,
+      };
 }
 
 export function attackDamageDispositionHole(input: {
+  readonly state: BattleState;
   readonly attack: SupportedAttackActionOption;
   readonly attackerId: CombatantId;
   readonly target: BattleCreatureState;
@@ -217,7 +259,11 @@ export function attackDamageDispositionHole(input: {
 }): BattleAttackDamageDispositionHole | null {
   const choices: BattleAttackDamageDisposition[] = [
     { kind: "ordinaryDamage" },
-    ...zeroHitPointReplacementChoices(input.target, input.damageAmount),
+    ...zeroHitPointReplacementChoices(
+      input.state,
+      input.target,
+      input.damageAmount,
+    ),
     ...(attackCanCarryKnockOutChoice(input.attack) &&
     damageAllowsKnockOut(input.target, input.damageAmount)
       ? [{ kind: "knockOut" } as const]
@@ -238,6 +284,7 @@ export function attackDamageDispositionHole(input: {
 }
 
 export function zeroHitPointReplacementDispositionHole(input: {
+  readonly state: BattleState;
   readonly damageSourceId: CombatantId;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
@@ -249,7 +296,11 @@ export function zeroHitPointReplacementDispositionHole(input: {
 }): BattleAttackDamageDispositionHole | null {
   const choices: BattleAttackDamageDisposition[] = [
     { kind: "ordinaryDamage" },
-    ...zeroHitPointReplacementChoices(input.target, input.damageAmount),
+    ...zeroHitPointReplacementChoices(
+      input.state,
+      input.target,
+      input.damageAmount,
+    ),
   ];
   return choices.length > 1
     ? {
@@ -382,13 +433,14 @@ export function damageDispositionChoicesEqual(
 }
 
 export function zeroHitPointReplacementChoices(
+  state: BattleState,
   target: BattleCreatureState,
   damageAmount: number,
 ): readonly BattleAttackDamageDisposition[] {
   const projection = hpDamageProjection(target, damageAmount);
   if (
-    projection.currentHp <= 0 ||
-    Number(projection.nextHp) > 0 ||
+    projectPositiveHpDamageOutcome({ state, target, projection }).kind !==
+      "ordinaryDropToZero" ||
     projection.hitPointMaximumDeathTestKills ||
     target.origin.kind !== "character"
   ) {
@@ -402,22 +454,39 @@ export function zeroHitPointReplacementChoices(
   );
 }
 
+const ATTACK_DAMAGE_HOLE_ID_PREFIX = "battle:attack:damage-result:";
+
+/**
+ * Whether a fill answers a weapon attack's damage roll hole, the attack's own
+ * or a follow-up attack's (Cleave's, Horde Breaker's): its spell rolls'
+ * modifier uses are recorded for their own castings, not for a spell that
+ * hosts the attack (True Strike).
+ */
+export function answersWeaponAttackDamageRollHole(fill: BattleFill): boolean {
+  return (
+    fill.kind === "rolledDice" &&
+    (fill.holeId.startsWith(ATTACK_DAMAGE_HOLE_ID_PREFIX) ||
+      fill.holeId === WEAPON_MASTERY_CLEAVE_DAMAGE_HOLE_ID ||
+      fill.holeId === HUNTERS_PREY_HORDE_BREAKER_DAMAGE_HOLE_ID)
+  );
+}
+
 export function attackDamageHoleId(
   attack: SupportedAttackActionOption,
   critical = false,
   attackRoll?: AttackRollResult,
   spellWeaponDamageRiders: readonly SpellAttackDamageComponent[] = [],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
   ongoingDamageModifier = 0,
 ): BattleHoleId {
   return holeId(
-    `battle:attack:damage-result:${weaponAttackDamageExpression(
+    `${ATTACK_DAMAGE_HOLE_ID_PREFIX}${weaponAttackDamageExpression(
       attack,
       critical,
       attackRoll,
       [],
       spellWeaponDamageRiders,
-      spellMarkedDamageRiders,
+      spellTargetDamageRiders,
       ongoingDamageModifier,
     )}`,
   );
@@ -468,7 +537,7 @@ function attackActionOptions(
   const ammunitionReady = (attack: BoundSupportedAttackActionOption) =>
     wasAlreadyFired(attack) || ammunitionForAttackIsReady(state, actor, attack);
   if (isCharacterBattleCreatureState(actor)) {
-    const wildShape = activeDruidWildShape(actor);
+    const wildShape = activeDruidWildShape(state, actor);
     if (wildShape !== null) {
       return [
         ...statBlockAttackActionOptions(wildShape.admission.execution).filter(
@@ -658,7 +727,7 @@ export function offHandAttackActionOptionsForActor(
 ): readonly BoundCharacterWeaponAttackActionOption[] {
   const actor = state.combatants.get(actorId);
   if (!isCharacterBattleCreatureState(actor)) return [];
-  const activeWildShapeEffect = activeDruidWildShapeEffect(actor);
+  const activeWildShapeEffect = activeDruidWildShapeEffect(state, actor);
   const main = actor.origin.attack;
   const offHand = actor.origin.offHandAttack;
   if (main === null || offHand === undefined) return [];
@@ -698,7 +767,7 @@ export function offHandAttackActionOptionsForActor(
   const offHandAttack =
     activeWildShapeEffect === null
       ? offHand
-      : wildShapeWornWeaponAttackWithFormStatistics(actor, offHand);
+      : wildShapeWornWeaponAttackWithFormStatistics(state, actor, offHand);
   return weaponAttackOptionsForActor(
     state,
     actor,
@@ -732,14 +801,14 @@ export function offHandWeaponOrdinaryAttackOption(
   if (!isCharacterBattleCreatureState(actor)) return undefined;
   const offHand = actor.origin.offHandAttack;
   if (offHand === undefined) return undefined;
-  const activeWildShapeEffect = activeDruidWildShapeEffect(actor);
+  const activeWildShapeEffect = activeDruidWildShapeEffect(state, actor);
   const selection = attackExecutionSelectionForOption(extraAttack);
   return weaponAttackOptionsForActor(
     state,
     actor,
     activeWildShapeEffect === null
       ? offHand
-      : wildShapeWornWeaponAttackWithFormStatistics(actor, offHand),
+      : wildShapeWornWeaponAttackWithFormStatistics(state, actor, offHand),
     offHandWeaponItemIdForAttack(state, actor, offHand),
   ).find((attack) =>
     boundAttackExecutionSelectionMatchesOption(selection, attack),
@@ -789,6 +858,7 @@ function wildShapeWornWeaponAttackOption(input: {
           input.state,
           input.actor,
           wildShapeWornWeaponAttackWithFormStatistics(
+            input.state,
             input.actor,
             input.attack,
           ),
@@ -816,18 +886,22 @@ function wildShapeWornLoadoutWeaponObjectForAttack(
 }
 
 function wildShapeWornWeaponAttackWithFormStatistics(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   attack: BoundCharacterWeaponAttackActionOption,
 ): BoundCharacterWeaponAttackActionOption;
 function wildShapeWornWeaponAttackWithFormStatistics(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   attack: CharacterWeaponAttackActionOption,
 ): CharacterWeaponAttackActionOption;
 function wildShapeWornWeaponAttackWithFormStatistics(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   attack: CharacterWeaponAttackActionOption,
 ): CharacterWeaponAttackActionOption {
   const projectedAbilityModifier = wildShapeWornWeaponAbilityModifier(
+    state,
     actor,
     attack.ability,
   );
@@ -850,6 +924,7 @@ function wildShapeWornWeaponAttackWithFormStatistics(
       ? {}
       : {
           alternateAbilityChoices: wildShapeWornWeaponAlternateAbilityChoices(
+            state,
             actor,
             attack.alternateAbilityChoices,
           ),
@@ -858,21 +933,26 @@ function wildShapeWornWeaponAttackWithFormStatistics(
 }
 
 function wildShapeWornWeaponAlternateAbilityChoices(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
 ): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
   const [first, ...rest] = choices;
   return [
-    wildShapeWornWeaponAbilityChoice(actor, first),
-    ...rest.map((choice) => wildShapeWornWeaponAbilityChoice(actor, choice)),
+    wildShapeWornWeaponAbilityChoice(state, actor, first),
+    ...rest.map((choice) =>
+      wildShapeWornWeaponAbilityChoice(state, actor, choice),
+    ),
   ];
 }
 
 function wildShapeWornWeaponAbilityChoice(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   choice: CharacterWeaponAttackAbilityChoice,
 ): CharacterWeaponAttackAbilityChoice {
   const projectedAbilityModifier = wildShapeWornWeaponAbilityModifier(
+    state,
     actor,
     choice.ability,
   );
@@ -889,10 +969,11 @@ function wildShapeWornWeaponAbilityChoice(
 }
 
 function wildShapeWornWeaponAbilityModifier(
+  state: CombatantConditionsBattle,
   actor: CharacterBattleCreatureState,
   ability: CharacterWeaponAttackActionOption["ability"],
 ): CharacterWeaponAttackActionOption["abilityModifier"] {
-  return abilityModifier(combatantD20AbilityModifier(actor, ability));
+  return abilityModifier(combatantD20AbilityModifier(state, actor, ability));
 }
 
 function wildShapeWornWeaponAttackBonus(input: {
@@ -984,6 +1065,12 @@ function lightExtraAttackWithAbilityChoices(
 ): BoundCharacterWeaponAttackActionOption {
   const { attackDamageAbilityModifierChoice: _choice, ...withoutChoice } =
     attack;
+  if (attack.weapon.damage.kind === "flat") {
+    return offHandFlatDamageExtraAttack(
+      withoutChoice,
+      procedureRefs.length > 0,
+    );
+  }
   return {
     ...withoutChoice,
     damageAbilityModifier: lightPropertyDamageAbilityModifierForAttack(
@@ -997,6 +1084,47 @@ function lightExtraAttackWithAbilityChoices(
           alternateAbilityChoices: lightPropertyAlternateAbilityChoices(
             attack.alternateAbilityChoices,
             procedureRefs,
+          ),
+        }),
+  };
+}
+
+/**
+ * The Light property's extra attack with a flat-damage weapon. Its damage is
+ * fixed, so no damage roll carries the Two-Weapon Fighting choice to add the
+ * ability modifier: with that style the modifier is added, since declining it
+ * would only deal less damage. Without the style, only a negative modifier is.
+ */
+function offHandFlatDamageExtraAttack(
+  attack: Omit<
+    BoundCharacterWeaponAttackActionOption,
+    "attackDamageAbilityModifierChoice"
+  >,
+  hasTwoWeaponFightingSupport: boolean,
+): BoundCharacterWeaponAttackActionOption {
+  const damageAbilityModifier = (modifier: AbilityModifier): AbilityModifier =>
+    hasTwoWeaponFightingSupport
+      ? modifier
+      : extraAttackNegativeOnlyDamageAbilityModifier(modifier);
+  return {
+    ...attack,
+    damageAbilityModifier: damageAbilityModifier(
+      attack.damageAbilityModifier ?? attack.abilityModifier,
+    ),
+    ...(attack.alternateAbilityChoices === undefined
+      ? {}
+      : {
+          alternateAbilityChoices: mapReadonlyNonEmptyArray(
+            attack.alternateAbilityChoices,
+            ({
+              attackDamageAbilityModifierChoice: _choiceDamageChoice,
+              ...choice
+            }) => ({
+              ...choice,
+              damageAbilityModifier: damageAbilityModifier(
+                choice.damageAbilityModifier,
+              ),
+            }),
           ),
         }),
   };
@@ -1568,9 +1696,19 @@ function lightPropertyAbilityChoice(
 function lightPropertyDamageAbilityModifierForAbilityChoice(
   choice: CharacterWeaponAttackAbilityChoice,
 ): AbilityModifier {
-  return choice.damageAbilityModifier < 0
-    ? choice.damageAbilityModifier
-    : abilityModifier(0);
+  return extraAttackNegativeOnlyDamageAbilityModifier(
+    choice.damageAbilityModifier,
+  );
+}
+
+/**
+ * The Light property's extra attack doesn't add the ability modifier to its
+ * damage "unless that modifier is negative" (SRD 5.2.1 equipment.md, Light).
+ */
+function extraAttackNegativeOnlyDamageAbilityModifier(
+  modifier: AbilityModifier,
+): AbilityModifier {
+  return modifier < 0 ? modifier : abilityModifier(0);
 }
 
 function lightPropertyDamageAbilityModifierForAttack(
@@ -1595,9 +1733,9 @@ function lightPropertyDamageAbilityModifier(input: {
   ) {
     return input.damageAbilityModifier;
   }
-  const damageAbilityModifier =
-    input.damageAbilityModifier ?? input.abilityModifier;
-  return damageAbilityModifier < 0 ? damageAbilityModifier : abilityModifier(0);
+  return extraAttackNegativeOnlyDamageAbilityModifier(
+    input.damageAbilityModifier ?? input.abilityModifier,
+  );
 }
 
 function lightPropertyAttackDamageAbilityModifierChoice(
@@ -1726,8 +1864,34 @@ export function offHandAttackPrerequisiteMet(
   const priorLightAttack = state.currentTurnResources.lightWeaponAttackMade;
   return (
     priorLightAttack !== undefined &&
+    priorLightAttack.extraAttackMade !== true &&
     priorLightAttack.weaponItemId !== offHandItemId
   );
+}
+
+/**
+ * The Nick Weapon Mastery that lets the off-hand weapon's Light extra attack
+ * be made as part of the Attack action: the off-hand weapon's own mastery
+ * property is Nick, and the attacker's Nick procedure is bound.
+ */
+export function offHandAttackNickProcedureRef(
+  state: BattleState,
+  actorId: CombatantId,
+  offHand: CharacterWeaponAttackActionOption,
+): BattleProcedureExecutionRef | undefined {
+  const actor = state.combatants.get(actorId);
+  if (
+    !isCharacterBattleCreatureState(actor) ||
+    !("masteryProperty" in offHand.weapon) ||
+    offHand.weapon.masteryProperty !== "nick"
+  )
+    return undefined;
+  return actor.origin.execution.procedureBindings.find(
+    ({ procedure }) =>
+      procedure.kind === "unitSupportProfile" &&
+      typeof procedure.execution === "object" &&
+      procedure.execution.kind === WEAPON_MASTERY_NICK_SUPPORT_PROFILE,
+  )?.procedureRef;
 }
 
 export function heldWeaponItemIdForAttack(

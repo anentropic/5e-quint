@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-vex
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_VEX
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.SELF_RESTORATION_END_TURN
@@ -14,9 +16,13 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.bardic-inspiration-failed-d20-test
 import {
   battleCreatureWithActiveEffects,
-  combatantConditions,
+  combatantConditionsApartFromAuras,
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  type CombatantConditionsBattle,
+} from "./combatant-conditions.ts";
 import type {
   ConditionActiveEffect,
   ConditionActiveEffectEndingBy,
@@ -38,6 +44,7 @@ import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.cunning-strike
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-haste-positive
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-sleet-storm-area-hazard spell.invocation-grease-ground-hazard spell.invocation-flaming-sphere-hazard-ram spell.invocation-gust-of-wind-line spell.invocation-web-restraint-hazard spell.invocation-insect-plague-area-hazard spell.invocation-cloudkill-area-hazard
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-command-halt-grovel spell.invocation-command-drop-held-object spell.invocation-command-approach-route spell.invocation-command-flee-route
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-jump-movement-replacement spell.invocation-moonbeam-movable-zone spell.invocation-spike-growth-movement-hazard
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-object-light spell.invocation-dancing-lights-movable-dim-light
@@ -117,7 +124,19 @@ import type {
   SpellTurnStartDamage,
   BattleTurnStartEntry,
 } from "../battle-state-execution.ts";
-import { validateRolledDiceFillForDiceExpr } from "../battle-state-execution.ts";
+import {
+  battleResolutionResultCommitsState,
+  validateRolledDiceFillForDiceExpr,
+} from "../battle-state-execution.ts";
+import { withSpellDamageRollAbilityModifierOptions } from "./spell-damage-roll-ability-modifier.ts";
+import {
+  type LaterSpellDamageRollSource,
+  laterSpellDamageRollAbilityModifierAmount,
+  laterSpellDamageRollAbilityModifierOptions,
+  laterSpellDamageRollsIssue,
+  stateWithLaterSpellDamageRollAbilityModifierUses,
+  validateLaterSpellDamageRollFill,
+} from "./spell-damage-roll-ability-modifier-uses.ts";
 import { characterBattleResourceIsUseCount } from "../character-battle-resource-execution.ts";
 import {
   battleStartTurnOccurrenceId,
@@ -144,7 +163,11 @@ import {
   turnStartHeroicInspirationOffer,
 } from "./turn-start-heroic-inspiration.ts";
 import { applyCompelledHaltAtTurnStart } from "./compelled-behavior-halt.ts";
-import { currentActorId } from "./creature-state-leaves.ts";
+import {
+  currentActorId,
+  zeroHpLifecycleIsTerminal,
+} from "./creature-state-leaves.ts";
+import { emanationAuraZeroHitPointTurnStartHitPoints } from "./emanation-aura-membership.ts";
 import {
   battleStateAfterSavingThrowAfterRollUses,
   deathSavingThrowAfterRollDecisions,
@@ -160,6 +183,8 @@ import { savingThrowOutcomeFillThatStands } from "./d20-test-rolls-that-stand.ts
 import {
   applyHitPointMaximumIncreaseExpiration,
   applyStartTurnDeathSavingThrow,
+  applyHpHealing,
+  hitPointRegainPrevented,
   applyTemporaryHitPoints,
   battleStateAfterSpellEndTargetStatePromotionConcentrationBreaks,
   breakCombatantConcentration,
@@ -229,6 +254,7 @@ import { spellGrantedActionResourceTurnResources } from "./spell-granted-action-
 import {
   expireBattleLightEmitters,
   resetAllTranslatingPersistentAreaSavedThisTurn,
+  resetAllOriginAttachedPersistentAreaSavedThisTurn,
   resetAllStationaryPersistentAreaSavedThisTurn,
   resetAllMovablePersistentAreaSavedThisTurn,
   resetAllPersistentAreaSaveCompositeSavedThisTurn,
@@ -381,6 +407,7 @@ type StartTurnOccurrenceHandle =
       >;
     }
   | { readonly kind: "turnStartHeroicInspiration" }
+  | { readonly kind: "spellAuraTurnStartHealing" }
   | {
       readonly kind: "conditionTurnStartDamage";
       readonly effect: Extract<
@@ -458,6 +485,13 @@ function startTurnOccurrenceOptionForHandle(
         "Offer start-turn Heroic Inspiration",
       ),
     ),
+    Match.when({ kind: "spellAuraTurnStartHealing" }, () =>
+      startTurnOccurrenceOption(
+        "spellAuraTurnStartHealing",
+        {},
+        "Regain Hit Points from an aura",
+      ),
+    ),
     Match.when({ kind: "conditionTurnStartDamage" }, ({ effect }) =>
       spellTurnStartDamageOccurrenceOption(effect),
     ),
@@ -496,7 +530,7 @@ function startTurnOccurrenceHandlesForState(
     ...(startTurnDeathSavingThrowRequired(actor)
       ? [{ kind: "deathSavingThrow" as const }]
       : []),
-    ...(statBlockRechargeRollHole(actor) === null
+    ...(statBlockRechargeRollHole(state, actor) === null
       ? []
       : [{ kind: "statBlockRecharge" as const }]),
     ...(actor?.activeEffects.flatMap((effect) =>
@@ -507,7 +541,10 @@ function startTurnOccurrenceHandlesForState(
     ...(turnStartHeroicInspirationOffer(actor) === undefined
       ? []
       : [{ kind: "turnStartHeroicInspiration" as const }]),
-    ...spellTurnStartDamageEffects(actor).map(
+    ...(spellAuraTurnStartHealingHitPoints(state, actor) > 0
+      ? [{ kind: "spellAuraTurnStartHealing" as const }]
+      : []),
+    ...spellTurnStartDamageEffects(state, actor).map(
       (effect): StartTurnOccurrenceHandle =>
         effect.kind === "condition"
           ? { kind: "conditionTurnStartDamage", effect }
@@ -558,10 +595,26 @@ type TranslatingPersistentAreaMovementBoundaryRequest =
     readonly fill: TranslatingPersistentAreaMovementFill;
   };
 
+// Whether a fill's same-spell facts name each affected creature at most once
+// and no other creature.
+function sameSpellAreaMembershipMatchesAffected(
+  fill: TranslatingPersistentAreaMovementFill,
+): boolean {
+  const named = (fill.value.sameSpellAreaMembership ?? []).map(
+    ({ combatantId }) => combatantId,
+  );
+  return (
+    new Set(named).size === named.length &&
+    named.every((combatantId) =>
+      fill.value.affectedCombatantIdsInResolutionOrder.includes(combatantId),
+    )
+  );
+}
+
 function persistentAreaSourceTurnTranslationAffectedCombatantIssue(
   state: BattleState,
   fills: readonly TranslatingPersistentAreaMovementFill[],
-): "duplicate" | "missing" | null {
+): "duplicate" | "missing" | "membership" | null {
   if (
     fills.some(
       (fill) =>
@@ -570,6 +623,9 @@ function persistentAreaSourceTurnTranslationAffectedCombatantIssue(
     )
   ) {
     return "duplicate";
+  }
+  if (!fills.every(sameSpellAreaMembershipMatchesAffected)) {
+    return "membership";
   }
   return fills.some((fill) =>
     fill.value.affectedCombatantIdsInResolutionOrder.some(
@@ -591,7 +647,11 @@ type TranslatingPersistentAreaMovementSaveSubject = Extract<
 function persistentAreaSourceTurnTranslationSaveSubject(
   targetId: CombatantId,
   effect: TranslatingPersistentAreaAreaHazardEffect,
+  fill: TranslatingPersistentAreaMovementFill,
 ): TranslatingPersistentAreaMovementSaveSubject {
+  const membership = fill.value.sameSpellAreaMembership?.find(
+    ({ combatantId }) => combatantId === targetId,
+  );
   return {
     tag: "runtimeCommand",
     actorId: targetId,
@@ -601,6 +661,9 @@ function persistentAreaSourceTurnTranslationSaveSubject(
       areaId: effect.areaId,
       effectRef: effect.effectRef,
     },
+    ...(membership === undefined
+      ? {}
+      : { sameSpellAreaMembership: membership.areas }),
   };
 }
 
@@ -610,7 +673,11 @@ function persistentAreaSourceTurnTranslationSaveDamageRequests(
   return requests.flatMap(({ effect, fill }) => {
     return fill.value.affectedCombatantIdsInResolutionOrder.map((targetId) => ({
       effect,
-      subject: persistentAreaSourceTurnTranslationSaveSubject(targetId, effect),
+      subject: persistentAreaSourceTurnTranslationSaveSubject(
+        targetId,
+        effect,
+        fill,
+      ),
     }));
   });
 }
@@ -1032,9 +1099,24 @@ function persistentAreaSourceTurnTranslationAffectedCombatantMessage(
     ReturnType<typeof persistentAreaSourceTurnTranslationAffectedCombatantIssue>
   >,
 ): string {
-  return issue === "duplicate"
-    ? "TranslatingPersistentArea movement affected combatants must be unique."
-    : "TranslatingPersistentArea movement affected combatants must exist in the battle.";
+  return Match.value(issue).pipe(
+    Match.when(
+      "duplicate",
+      () =>
+        "TranslatingPersistentArea movement affected combatants must be unique.",
+    ),
+    Match.when(
+      "membership",
+      () =>
+        "TranslatingPersistentArea movement same-spell area facts must name each affected combatant at most once, and only affected combatants.",
+    ),
+    Match.when(
+      "missing",
+      () =>
+        "TranslatingPersistentArea movement affected combatants must exist in the battle.",
+    ),
+    Match.exhaustive,
+  );
 }
 
 type TranslatingPersistentAreaMovementPendingResumeRequests =
@@ -1109,7 +1191,10 @@ function resetStartingTurnCombatants(
     [...state.combatants].map(([id, combatant]) => [
       id,
       id === actorId
-        ? resetStartOfTurnCombatant(resetPerTurnCharacterResources(combatant))
+        ? resetStartOfTurnCombatant(
+            state,
+            resetPerTurnCharacterResources(combatant),
+          )
         : combatant,
     ]),
   );
@@ -1326,12 +1411,14 @@ function prepareStartingTurn(state: BattleState): BattleState {
     actorId,
   );
   const combatantsAfterPersistentAreaSaveResets =
-    resetAllTranslatingPersistentAreaSavedThisTurn(
-      resetAllStationaryPersistentAreaSavedThisTurn(
-        resetAllPersistentAreaSaveCompositeSavedThisTurn(
-          resetAllPersistentAreaSaveConditionEscapeSavedThisTurn(
-            resetAllMovablePersistentAreaSavedThisTurn(
-              stateAfterStartTimings.combatants,
+    resetAllOriginAttachedPersistentAreaSavedThisTurn(
+      resetAllTranslatingPersistentAreaSavedThisTurn(
+        resetAllStationaryPersistentAreaSavedThisTurn(
+          resetAllPersistentAreaSaveCompositeSavedThisTurn(
+            resetAllPersistentAreaSaveConditionEscapeSavedThisTurn(
+              resetAllMovablePersistentAreaSavedThisTurn(
+                stateAfterStartTimings.combatants,
+              ),
             ),
           ),
         ),
@@ -1587,6 +1674,7 @@ function expireStartOfTurnEffects(
 }
 
 function spellTurnStartDamageEffects(
+  state: BattleState,
   combatant: BattleCreatureState | undefined,
 ): readonly SpellTurnStartDamageEffect[] {
   /* v8 ignore start -- @preserve -- Defensive inconsistent-state guard: end-turn routing derives the next actor from admitted initiative entries, whose combatants remain in the battle map. */
@@ -1599,7 +1687,7 @@ function spellTurnStartDamageEffects(
       (effect.kind === "condition" &&
         effect.turnStartDamage !== null &&
         effect.conditions.some((condition) =>
-          hasCondition(combatantConditions(combatant), condition),
+          hasCondition(combatantConditions(state, combatant), condition),
         )) ||
       effect.kind === "spellTurnStartDamageAndSave",
   );
@@ -1677,24 +1765,32 @@ type SpellTurnEndDamageEffect = Extract<
 >;
 
 function spellTurnEndDamageRollHole(
+  state: BattleState,
   targetId: CombatantId,
   effect: SpellTurnEndDamageEffect,
 ): BattleSpellTurnEndDamageRollHole {
   const expr = `${effect.damage.expr.dice}d${effect.damage.expr.dieSize}`;
   const key = `battle:spell-turn-end-damage:${targetId}:${effect.effectRef}:${expr}`;
-  return {
-    kind: "rolledDice",
-    holeId: holeId(key),
-    holeInstanceKey: holeInstanceKey(key),
-    label: `Spell turn-end damage (${expr})`,
-    spellTurnEndDamage: {
-      targetId,
-      effectRef: effect.effectRef,
-      sourceProcedureRef: effect.sourceProcedureRef,
-      sourceCombatantId: effect.sourceCombatantId,
-      damage: effect.damage,
+  return withSpellDamageRollAbilityModifierOptions<BattleSpellTurnEndDamageRollHole>(
+    {
+      kind: "rolledDice",
+      holeId: holeId(key),
+      holeInstanceKey: holeInstanceKey(key),
+      label: `Spell turn-end damage (${expr})`,
+      spellTurnEndDamage: {
+        targetId,
+        effectRef: effect.effectRef,
+        sourceProcedureRef: effect.sourceProcedureRef,
+        sourceCombatantId: effect.sourceCombatantId,
+        damage: effect.damage,
+      },
     },
-  };
+    laterSpellDamageRollAbilityModifierOptions(
+      state,
+      effect,
+      effect.damage.damageType,
+    ),
+  );
 }
 
 function spellTurnEndDamageRollFor(
@@ -1716,7 +1812,14 @@ function spellTurnEndDamageAmount(
   return damageAmountAfterTargetAdjustments(
     state,
     target,
-    rolledDiceTotal(roll.value) + (effect.damage.expr.flat ?? 0),
+    rolledDiceTotal(roll.value) +
+      (effect.damage.expr.flat ?? 0) +
+      laterSpellDamageRollAbilityModifierAmount(
+        state,
+        effect,
+        effect.damage.damageType,
+        roll,
+      ),
     effect.damage.damageType,
   );
 }
@@ -1781,7 +1884,72 @@ function spellTurnStartDamageTrigger(
   };
 }
 
+/**
+ * A spell's start-of-turn damage source whose later rolls offer the caster's
+ * spell damage roll modifiers: Searing Smite's. A spell condition's
+ * start-of-turn damage names no casting turn, so its rolls offer none.
+ */
+function spellTurnStartDamageLaterSource(
+  effect: SpellTurnStartDamageEffect,
+): LaterSpellDamageRollSource | null {
+  return effect.kind === "condition" ? null : effect;
+}
+
+function spellTurnStartDamageModifierOptions(
+  state: BattleState,
+  effect: SpellTurnStartDamageEffect,
+): ReturnType<typeof laterSpellDamageRollAbilityModifierOptions> {
+  const source = spellTurnStartDamageLaterSource(effect);
+  return source === null
+    ? null
+    : laterSpellDamageRollAbilityModifierOptions(
+        state,
+        source,
+        spellTurnStartDamageForEffect(effect).damageType,
+      );
+}
+
+function spellTurnStartDamageModifierAmount(
+  state: BattleState,
+  effect: SpellTurnStartDamageEffect,
+  roll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
+): number {
+  const source = spellTurnStartDamageLaterSource(effect);
+  return source === null
+    ? 0
+    : laterSpellDamageRollAbilityModifierAmount(
+        state,
+        source,
+        spellTurnStartDamageForEffect(effect).damageType,
+        roll,
+      );
+}
+
+function spellTurnStartDamageRollIssue(
+  state: BattleState,
+  effect: SpellTurnStartDamageEffect,
+  roll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
+): string | null {
+  const source = spellTurnStartDamageLaterSource(effect);
+  const damage = spellTurnStartDamageForEffect(effect);
+  return source === null
+    ? validateRolledDiceFillForDiceExpr(roll, damage.expr)
+    : validateLaterSpellDamageRollFill(state, source, damage, roll);
+}
+
+function stateWithSpellTurnStartDamageModifierUses(
+  state: BattleState,
+  effect: SpellTurnStartDamageEffect,
+  roll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
+): BattleState {
+  const source = spellTurnStartDamageLaterSource(effect);
+  return source === null
+    ? state
+    : stateWithLaterSpellDamageRollAbilityModifierUses(state, source, roll);
+}
+
 function spellTurnStartDamageRollHole(
+  state: BattleState,
   sourceTurn: BattleStartTurnOccurrenceSequenceCheckpoint["sourceTurn"],
   effect: SpellTurnStartDamageEffect,
 ): BattleSpellTurnStartDamageRollHole {
@@ -1790,20 +1958,23 @@ function spellTurnStartDamageRollHole(
   const occurrenceId =
     spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
   const key = `battle:spell-turn-start-damage:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
-  return {
-    kind: "rolledDice",
-    holeId: holeId(key),
-    holeInstanceKey: holeInstanceKey(key),
-    label: `Spell turn-start damage (${expr})`,
-    spellTurnStartDamage: {
-      targetId: sourceTurn.actorId,
-      effectRef: effect.effectRef,
-      sourceProcedureRef: effect.sourceProcedureRef,
-      sourceCombatantId: effect.sourceCombatantId,
-      trigger: spellTurnStartDamageTrigger(effect),
-      damage,
+  return withSpellDamageRollAbilityModifierOptions<BattleSpellTurnStartDamageRollHole>(
+    {
+      kind: "rolledDice",
+      holeId: holeId(key),
+      holeInstanceKey: holeInstanceKey(key),
+      label: `Spell turn-start damage (${expr})`,
+      spellTurnStartDamage: {
+        targetId: sourceTurn.actorId,
+        effectRef: effect.effectRef,
+        sourceProcedureRef: effect.sourceProcedureRef,
+        sourceCombatantId: effect.sourceCombatantId,
+        trigger: spellTurnStartDamageTrigger(effect),
+        damage,
+      },
     },
-  };
+    spellTurnStartDamageModifierOptions(state, effect),
+  );
 }
 
 function spellTurnStartDamageAmount(
@@ -1816,7 +1987,9 @@ function spellTurnStartDamageAmount(
   return damageAmountAfterTargetAdjustments(
     state,
     target,
-    rolledDiceTotal(roll.value) + (damage.expr.flat ?? 0),
+    rolledDiceTotal(roll.value) +
+      (damage.expr.flat ?? 0) +
+      spellTurnStartDamageModifierAmount(state, effect, roll),
     damage.damageType,
   );
 }
@@ -1841,7 +2014,7 @@ function applySpellTurnStartDamage(
   saveGatedConditionWithRepeatDamageRepeatSaveOccurrenceKey: SaveGatedConditionDamageOccurrenceKey,
 ): BattleState {
   return applyPreparedSlotSpellDamage(
-    state,
+    stateWithSpellTurnStartDamageModifierUses(state, effect, roll),
     target.combatantId,
     spellTurnStartDamageAmount(state, target, effect, roll),
     {
@@ -1976,7 +2149,10 @@ type AbilityD20TestRollModeEndTurnSaveEffect = Extract<
 type DurationActiveEffect = Extract<
   Exclude<
     BattleActiveEffect,
-    | Extract<BattleActiveEffect, { readonly kind: "spellDashBonusAction" }>
+    | Extract<
+        BattleActiveEffect,
+        { readonly kind: "spellBonusActionStandardAction" }
+      >
     | Extract<
         BattleActiveEffect,
         { readonly kind: "compelledNextTurnBehavior" }
@@ -2882,7 +3058,7 @@ function activeSpellTurnStartDamageEffect(
   offered: SpellTurnStartDamageEffect,
 ): SpellTurnStartDamageEffect | undefined {
   const actor = state.combatants.get(actorId);
-  return spellTurnStartDamageEffects(actor).find(
+  return spellTurnStartDamageEffects(state, actor).find(
     (candidate) => candidate.effectRef === offered.effectRef,
   );
 }
@@ -3012,6 +3188,7 @@ function resolveStartTurnDamageRoll(input: {
   readonly damageAmount: ReturnType<typeof spellTurnStartDamageAmount>;
 }> {
   const rollHole = spellTurnStartDamageRollHole(
+    input.input.state,
     input.input.sourceTurn,
     input.effect,
   );
@@ -3044,9 +3221,10 @@ function resolveStartTurnDamageRoll(input: {
     };
   }
   const roll = rollFills[0];
-  const issue = validateRolledDiceFillForDiceExpr(
+  const issue = spellTurnStartDamageRollIssue(
+    input.input.state,
+    input.effect,
     roll,
-    spellTurnStartDamageForEffect(input.effect).expr,
   );
   if (issue !== null) {
     return {
@@ -3448,7 +3626,7 @@ function applyEndTurnSpellDamageFills(
     round,
   );
   return effects.reduce((nextState, effect) => {
-    const hole = spellTurnEndDamageRollHole(actorId, effect);
+    const hole = spellTurnEndDamageRollHole(nextState, actorId, effect);
     const roll = spellTurnEndDamageRollFor(fills.spellTurnEndDamageRolls, hole);
     const target = nextState.combatants.get(actorId);
     return roll === undefined || target === undefined
@@ -3472,6 +3650,7 @@ function projectEndTurnSpellDamageOccurrence(
     roll.holeId,
   );
   const disposition = zeroHitPointReplacementDispositionHole({
+    state,
     damageSourceId: effect.sourceCombatantId,
     target,
     damageAmount,
@@ -3480,9 +3659,10 @@ function projectEndTurnSpellDamageOccurrence(
     state,
     target,
     effect,
+    roll,
     damageAmount,
     damageOccurrenceKey,
-    concentration: concentrationSavingThrowHole(target, damageAmount),
+    concentration: concentrationSavingThrowHole(state, target, damageAmount),
     concentrationHoles: damageLifecycleConcentrationSavingThrowHoles({
       state,
       target,
@@ -3542,7 +3722,12 @@ function applyEndTurnSpellDamageOccurrence(
     occurrence.dispositionHoles,
     damageDispositions,
   );
-  return applyPreparedSlotSpellDamage(state, actorId, damageAmount, {
+  const recorded = stateWithLaterSpellDamageRollAbilityModifierUses(
+    state,
+    effect,
+    occurrence.roll,
+  );
+  return applyPreparedSlotSpellDamage(recorded, actorId, damageAmount, {
     concentrationSavingThrow: concentrationFill,
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
       concentrationLifecycleFills,
@@ -3757,6 +3942,9 @@ function resolveOrderedStartTurnOccurrenceHandle(input: {
         occurrence,
       }),
     ),
+    Match.when({ kind: "spellAuraTurnStartHealing" }, () =>
+      resolveOrderedSpellAuraTurnStartHealingOccurrence(input),
+    ),
     Match.when({ kind: "conditionTurnStartDamage" }, (handle) =>
       resolveOrderedSpellTurnStartDamageOccurrence({
         ...input,
@@ -3796,7 +3984,7 @@ function resolveOrderedDeathSavingThrowOccurrence(input: {
   if (!startTurnDeathSavingThrowRequired(actor)) {
     return ordinaryStartTurnOccurrenceAdvance(input.state);
   }
-  const hole = deathSavingThrowHole(actor);
+  const hole = deathSavingThrowHole(input.state, actor);
   const fills = input.input.fills.filter(
     (
       fill,
@@ -3880,6 +4068,7 @@ function resolveOrderedStatBlockRechargeOccurrence(input: {
   readonly occurrence: StartTurnOccurrenceProjection;
 }): OrderedStartTurnOccurrenceSequenceResult {
   const hole = statBlockRechargeRollHole(
+    input.state,
     input.state.combatants.get(input.input.sourceTurn.actorId),
   );
   if (hole === null) return ordinaryStartTurnOccurrenceAdvance(input.state);
@@ -3922,7 +4111,7 @@ function resolveOrderedStatBlockRechargeOccurrence(input: {
     {
       ...input.state,
       combatants: processStatBlockRechargeRolls(
-        input.state.combatants,
+        input.state,
         input.input.sourceTurn.actorId,
         fills[0]!.value,
       ),
@@ -4017,6 +4206,41 @@ function resolveOrderedTemporaryHitPointOccurrence(input: {
     choice: fills[0]!.value,
   });
   return ordinaryStartTurnOccurrenceAdvance(state, [hole]);
+}
+
+// The Hit Points the creature regains as it starts its turn with 0 Hit Points
+// in a spell's aura, none when it has Hit Points, is dead, can't regain Hit
+// Points, or is in no such aura. RAW: spells.md, "Aura of Life": "If an ally with 0 Hit Points starts
+// its turn in the aura, that ally regains 1 Hit Point."
+function spellAuraTurnStartHealingHitPoints(
+  state: BattleState,
+  actor: BattleCreatureState | undefined,
+): number {
+  return actor === undefined ||
+    Number(actor.hp) > 0 ||
+    zeroHpLifecycleIsTerminal(actor) ||
+    hitPointRegainPrevented(actor)
+    ? 0
+    : emanationAuraZeroHitPointTurnStartHitPoints(state, actor.combatantId);
+}
+
+// Checked again when it resolves, since an occurrence ordered before it may
+// already have brought the creature above 0 Hit Points.
+function resolveOrderedSpellAuraTurnStartHealingOccurrence(input: {
+  readonly input: OrderedStartTurnOccurrenceInput;
+  readonly state: BattleState;
+}): OrderedStartTurnOccurrenceSequenceResult {
+  const actor = input.state.combatants.get(input.input.sourceTurn.actorId);
+  const hitPoints = spellAuraTurnStartHealingHitPoints(input.state, actor);
+  return actor === undefined || hitPoints === 0
+    ? ordinaryStartTurnOccurrenceAdvance(input.state)
+    : ordinaryStartTurnOccurrenceAdvance({
+        ...input.state,
+        combatants: new Map(input.state.combatants).set(
+          actor.combatantId,
+          applyHpHealing(actor, hitPoints),
+        ),
+      });
 }
 
 // SRD 5.2.1 classes.md, Champion, Heroic Warrior: "During combat, you can give
@@ -4359,6 +4583,7 @@ function startTurnDamageDispositionHoles(
     const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
     return (
       zeroHitPointReplacementDispositionHole({
+        state,
         damageSourceId: effect.sourceCombatantId,
         target,
         damageAmount: spellTurnStartDamageAmount(state, target, effect, roll),
@@ -5137,8 +5362,11 @@ function seededSelfRestorationChoice(
   )?.procedureRef;
   if (sourceProcedureRef === undefined) return undefined;
   const { actorId, round } = sourceTurn;
+  // A condition an aura suppresses is still on the creature, so it can be
+  // removed.
+  const stored = combatantConditionsApartFromAuras(actor);
   const conditions = SELF_RESTORATION_CONDITIONS.filter((condition) =>
-    hasCondition(combatantConditions(actor), condition),
+    hasCondition(stored, condition),
   );
   if (!isReadonlyArrayNonEmpty(conditions)) return undefined;
   const choiceKey = JSON.stringify([
@@ -5230,18 +5458,9 @@ function resolveSeededSelfRestorationEndTurn(
     traversal.state,
     accepted,
   );
-  return resultCommitsSeededOutgoingTurn(result)
+  return battleResolutionResultCommitsState(result)
     ? withRoutes(result, traversal.routeEvents)
     : result;
-}
-
-function resultCommitsSeededOutgoingTurn(
-  result: BattleResolutionResult,
-): boolean {
-  return (
-    result.tag === "resolved" ||
-    (result.tag === "needsHoles" && result.checkpointBoundary !== undefined)
-  );
 }
 
 function traverseSeededOutgoingOccurrences(input: {
@@ -5504,7 +5723,7 @@ function resolveSeededSelfRestorationChoice(
     target === undefined
       ? []
       : SELF_RESTORATION_CONDITIONS.filter((condition) =>
-          hasCondition(combatantConditions(target), condition),
+          hasCondition(combatantConditionsApartFromAuras(target), condition),
         );
   if (!isReadonlyArrayNonEmpty(current)) {
     return fills.length === 0
@@ -5865,7 +6084,7 @@ function resolveSeededOutgoingDamage(
   if (target === undefined || effect === undefined)
     return { kind: "resolved", state, accepted: [] };
 
-  const play = admitSeededOutgoingDamageRoll(actorId, effect, fills);
+  const play = admitSeededOutgoingDamageRoll(state, actorId, effect, fills);
   if (play.kind !== "admitted") return play;
   return settleSeededOutgoingDamage(
     state,
@@ -5878,11 +6097,12 @@ function resolveSeededOutgoingDamage(
 }
 
 function admitSeededOutgoingDamageRoll(
+  state: BattleState,
   actorId: CombatantId,
   effect: SpellTurnEndDamageEffect,
   fills: readonly BattleFill[],
 ) {
-  const rollHole = spellTurnEndDamageRollHole(actorId, effect);
+  const rollHole = spellTurnEndDamageRollHole(state, actorId, effect);
   const rollFills = fills
     .filter((fill) => fill.kind === "rolledDice")
     .filter((fill) => fill.holeId === rollHole.holeId);
@@ -5891,7 +6111,8 @@ function admitSeededOutgoingDamageRoll(
     return { kind: "needsHole" as const, hole: rollHole, accepted: [] };
   if (
     rollFills.length !== 1 ||
-    validateRolledDiceFillForDiceExpr(roll, effect.damage.expr) !== null
+    validateLaterSpellDamageRollFill(state, effect, effect.damage, roll) !==
+      null
   )
     return { kind: "invalid" as const };
 
@@ -6544,7 +6765,7 @@ function discoverOutgoingTurnRequests(
   );
   const endTurnDamageRequests = endTurnDamageEffects.map((effect) => ({
     effect,
-    hole: spellTurnEndDamageRollHole(actorId, effect),
+    hole: spellTurnEndDamageRollHole(state, actorId, effect),
   }));
   const endTurnDamageHoles = endTurnDamageRequests.map(
     (request) => request.hole,
@@ -6990,16 +7211,16 @@ function resolveEndTurnCommandForParent(
     }
     /* v8 ignore stop -- @preserve */
   }
-  for (const request of endTurnDamageRollRequests) {
-    const validation = validateRolledDiceFillForDiceExpr(
-      request.roll,
-      request.effect.damage.expr,
-    );
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (validation !== null) {
-      return invalidResult(input.state, "invalidFill", validation);
-    }
-    /* v8 ignore stop -- @preserve */
+  const endTurnDamageRollIssue = laterSpellDamageRollsIssue(
+    input.state,
+    endTurnDamageRollRequests.map(({ effect, roll }) => ({
+      source: effect,
+      damage: effect.damage,
+      roll,
+    })),
+  );
+  if (endTurnDamageRollIssue !== null) {
+    return invalidResult(input.state, "invalidFill", endTurnDamageRollIssue);
   }
   const turnBoundaryConcentrationHoles = damageOccurrences.flatMap(
     ({ effect, concentrationHoles }) =>
@@ -7244,6 +7465,7 @@ function invalidRechargeRollFill(
     | undefined,
 ): BattleResolutionResult | undefined {
   const hole = statBlockRechargeRollHole(
+    advanced,
     advanced.combatants.get(currentActorId(advanced)),
   );
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -7502,6 +7724,7 @@ export function statBlockRechargeRollFillMatchesHole(
 }
 
 function resetStartOfTurnCombatant(
+  state: CombatantConditionsBattle,
   combatant: BattleCreatureState,
 ): BattleCreatureState {
   const resetCombatant = {
@@ -7511,9 +7734,9 @@ function resetStartOfTurnCombatant(
     movementSpentFeet: movementFeet(0),
     attackRollMissToHitReplacementsUsedSinceTurnStart: [],
   };
-  const wildShape = activeDruidWildShape(resetCombatant);
+  const wildShape = activeDruidWildShape(state, resetCombatant);
   if (wildShape !== null) {
-    return refreshActiveDruidWildShapeStartTurnExecution(resetCombatant);
+    return refreshActiveDruidWildShapeStartTurnExecution(state, resetCombatant);
   }
   if (resetCombatant.origin.kind !== "statBlock") {
     return resetCombatant;

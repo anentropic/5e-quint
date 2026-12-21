@@ -1,7 +1,13 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.ROLL_MODE_COLLECTOR
+// KERNEL-COVERAGE: runtime-owner BATTLE.PERCEPTION.OBSERVER_SIGHT
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE BATTLE.ATTACK.PRONE_ATTACKER_ROLL_MODE BATTLE.ATTACK.CONDITION_ROLL_MODE BATTLE.ATTACK.RANGED_CLOSE_COMBAT_ROLL_MODE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.grappler
-import { combatantConditions } from "../active-effect/condition-ledger.ts";
+import {
+  combatantConditions,
+  type CombatantConditionsBattle,
+} from "./combatant-conditions.ts";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import type { Ability, MovementFeet } from "@dnd/shared/types";
@@ -48,6 +54,7 @@ import {
   ongoingFeatureProfileForSourceKey,
 } from "./creature-state-queries.ts";
 import { hasDodgeBenefit } from "./dodge-benefit.ts";
+import { emanationAuraImposesAttackRollDisadvantage } from "./emanation-aura-membership.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
 import { combatantD20AbilityScore } from "./druid-wild-shape.ts";
 import { combatantHasGrapplerSupportProfile } from "./grappler-support-profile.ts";
@@ -93,6 +100,7 @@ const ATTACK_ROLL_MODE_SOURCES = [
   "longRange",
   "rangedCloseCombat",
   "outlinedObject",
+  "emanationAura",
 ] as const;
 export type AttackRollModeSource = (typeof ATTACK_ROLL_MODE_SOURCES)[number];
 
@@ -148,6 +156,10 @@ export type AttackRollModeContext = {
   readonly ranged: RangedAttackRollCircumstances;
   readonly attackerSeesWithBlindsight?: true;
   readonly targetSeesWithBlindsight?: true;
+  /** The attacker's Truesight reaches the target, so its Invisibility fails. */
+  readonly attackerSeesInvisibleWithTruesight?: true;
+  /** The target's Truesight reaches the attacker, so its Invisibility fails. */
+  readonly targetSeesInvisibleWithTruesight?: true;
 };
 
 type CollectorFacts = AttackRollModeContext & {
@@ -188,7 +200,7 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
     attackerConditionAttackRollModeSources(
       facts.attacker === undefined
         ? undefined
-        : combatantConditions(facts.attacker),
+        : combatantConditions(facts.state, facts.attacker),
     ),
   grappledAttacker: (facts) => disadvantageIf(attackerGrappledByOther(facts)),
   attackerCannotSeeTarget: (facts) =>
@@ -211,8 +223,10 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
     advantageIf(
       facts.targetSeesWithBlindsight !== true &&
         combatantHasHiddenOrInvisibleAttackRollBenefit(
+          facts.state,
           facts.attacker,
           facts.target.kind === "creature" ? facts.target.creature : undefined,
+          facts.targetSeesInvisibleWithTruesight === true,
         ),
     ),
   hiddenTarget: (facts) =>
@@ -220,8 +234,10 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
       disadvantageIf(
         facts.attackerSeesWithBlindsight !== true &&
           combatantHasHiddenOrInvisibleAttackRollBenefit(
+            facts.state,
             target,
             facts.attacker,
+            facts.attackerSeesInvisibleWithTruesight === true,
           ),
       ),
     ),
@@ -234,14 +250,16 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
     ),
   targetCondition: (facts) =>
     forCreatureTarget(facts, (target) =>
-      targetConditionAttackRollModeSources(combatantConditions(target)),
+      targetConditionAttackRollModeSources(
+        combatantConditions(facts.state, target),
+      ),
     ),
   proneTarget: (facts) =>
     forCreatureTarget(facts, (target) => proneTargetSources(facts, target)),
   unconsciousTarget: (facts) =>
     forCreatureTarget(facts, (target) =>
       advantageIf(
-        hasCondition(combatantConditions(target), "unconscious") &&
+        hasCondition(combatantConditions(facts.state, target), "unconscious") &&
           (facts.means.kind === "spell" ||
             creatureTargetDistanceFeet(facts, target) !== null),
       ),
@@ -285,7 +303,7 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
         }),
       ),
     ),
-  heavyWeapon: ({ attack, attacker }) =>
+  heavyWeapon: ({ attack, attacker, state }) =>
     disadvantageIf(
       attack?.kind === "weapon" &&
         attacker !== undefined &&
@@ -293,6 +311,7 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
           (property) => property.kind === "heavy",
         ) &&
         combatantD20AbilityScore(
+          state,
           attacker,
           attack.weapon.usage === "melee" ? "str" : "dex",
         ) < 13,
@@ -308,6 +327,16 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
             facts.target.kind === "object" &&
             outline.objectId === facts.target.objectId,
         ),
+    ),
+  emanationAura: (facts) =>
+    forCreatureTarget(facts, (target) =>
+      disadvantageIf(
+        emanationAuraImposesAttackRollDisadvantage(
+          facts.state,
+          target.combatantId,
+          facts.attackerId,
+        ),
+      ),
     ),
 } as const satisfies Record<AttackRollModeSource, SourceContributions>;
 
@@ -495,7 +524,8 @@ function proneTargetSources(
   facts: CollectorFacts,
   target: BattleCreatureState,
 ): D20TestRollModeSources {
-  if (!hasCondition(combatantConditions(target), "prone")) return NO_SOURCES;
+  if (!hasCondition(combatantConditions(facts.state, target), "prone"))
+    return NO_SOURCES;
   const distanceFeet = creatureTargetDistanceFeet(facts, target);
   return distanceFeet === null
     ? NO_SOURCES
@@ -503,15 +533,18 @@ function proneTargetSources(
 }
 
 function combatantHasHiddenOrInvisibleAttackRollBenefit(
+  state: CombatantConditionsBattle,
   combatant: BattleCreatureState | undefined,
   observer: BattleCreatureState | undefined,
+  observerTruesightReaches: boolean,
 ): boolean {
   return (
     combatant !== undefined &&
     !combatantInvisibleBenefitDenied(combatant) &&
     (combatant.hidden !== null ||
-      (hasCondition(combatantConditions(combatant), "invisible") &&
-        !combatantHasSeeInvisibleAndEtherealEffect(observer)))
+      hasCondition(combatantConditions(state, combatant), "invisible")) &&
+    !observerTruesightReaches &&
+    !combatantHasSeeInvisibleAndEtherealEffect(observer)
   );
 }
 
@@ -611,11 +644,18 @@ function attackerCanSeeTarget(facts: CollectorFacts): boolean | undefined {
   return (
     facts.attacker !== undefined &&
     !attackerCannotSeeTarget(facts) &&
-    combatantCanSee(
+    (combatantCanSee(
       facts.state,
       facts.attacker.combatantId,
       facts.target.creature.combatantId,
-    )
+    ) ||
+      (facts.attackerSeesInvisibleWithTruesight === true &&
+        !combatantHasHiddenOrInvisibleAttackRollBenefit(
+          facts.state,
+          facts.target.creature,
+          facts.attacker,
+          true,
+        )))
   );
 }
 
@@ -901,7 +941,7 @@ function hasDodgeAttackRollBenefit(
 ): boolean {
   return (
     hasDodgeBenefit(state, target) &&
-    !hasCondition(combatantConditions(target), "blinded") &&
+    !hasCondition(combatantConditions(state, target), "blinded") &&
     attacker.hidden === null
   );
 }

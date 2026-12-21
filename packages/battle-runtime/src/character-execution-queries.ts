@@ -1,4 +1,6 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 import { Match } from "effect";
+import type { ClassName } from "@dnd/shared/game-facts";
 import { NonNegativeInteger } from "@dnd/shared/types";
 import {
   BONUS_ACTION_DASH_TEMPORARY_HIT_POINTS_SUPPORT_PROFILE,
@@ -212,6 +214,70 @@ export function characterUnitProcedureBindings(
     binding.procedure.kind === "unitSupportProfile"
       ? [{ procedureRef: binding.procedureRef, procedure: binding.procedure }]
       : [],
+  );
+}
+
+export type ClassCantripModifier = Extract<
+  UnitFeatureProcedureExecution,
+  { readonly kind: "classCantripDamageModifier" }
+>["classCantripDamageModifier"];
+
+/**
+ * The caster's class cantrip modifiers for cantrips of the class, each with
+ * the feature procedure it belongs to (SRD 5.2.1 classes.md: Potent
+ * Spellcasting).
+ */
+export function classCantripModifierBindings(
+  execution: CharacterExecutionState,
+  className: ClassName,
+): readonly {
+  readonly procedureRef: BattleProcedureExecutionRef;
+  readonly modifier: ClassCantripModifier;
+}[] {
+  return characterUnitProcedureBindings(execution).flatMap(
+    ({ procedureRef, procedure }) =>
+      procedure.kind === "unitFeature" &&
+      procedure.execution.kind === "classCantripDamageModifier" &&
+      procedure.execution.classCantripDamageModifier.className === className
+        ? [
+            {
+              procedureRef,
+              modifier: procedure.execution.classCantripDamageModifier,
+            },
+          ]
+        : [],
+  );
+}
+
+export type SpellDamageRollAbilityModifier = Extract<
+  UnitSupportProcedureExecution,
+  { readonly kind: "spellDamageRollAbilityModifier" }
+>["spellDamageRollAbilityModifier"];
+
+/**
+ * The caster's optional ability modifiers for one damage roll of a spell its
+ * filter admits (a spell that deals a damage type, or a spell of a school cast
+ * through a class's Spellcasting feature), each with the feature procedure it
+ * belongs to (SRD 5.2.1 classes.md: Elemental Affinity, Empowered Evocation).
+ */
+export function spellDamageRollAbilityModifierBindings(
+  execution: CharacterExecutionState,
+): readonly {
+  readonly procedureRef: BattleProcedureExecutionRef;
+  readonly modifier: SpellDamageRollAbilityModifier;
+}[] {
+  return characterUnitProcedureBindings(execution).flatMap(
+    ({ procedureRef, procedure }) =>
+      procedure.kind === "unitSupportProfile" &&
+      typeof procedure.execution === "object" &&
+      procedure.execution.kind === "spellDamageRollAbilityModifier"
+        ? [
+            {
+              procedureRef,
+              modifier: procedure.execution.spellDamageRollAbilityModifier,
+            },
+          ]
+        : [],
   );
 }
 

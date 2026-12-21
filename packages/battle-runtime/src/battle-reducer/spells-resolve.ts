@@ -1,6 +1,20 @@
+import type { BattleObserverSenses } from "./observer-sight.ts";
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier spell.invocation-conjure-minor-elementals-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SIPHONING_ATTACK_REPEAT
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-siphoning-attack-repeat
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.ongoing-feature-metamagic-options-per-spell
+import {
+  SINGLE_ATTACK_KEY,
+  spellHitTargetDamageRiders,
+} from "./spell-emanation-target-damage.ts";
 import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
+import {
+  spellAttackRiderDamageRollAbilityModifierOptions,
+  spellOwnDamageGroupCount,
+  spellTargetDamageRidersWithAbilityModifiers,
+  stateWithSpellAttackRiderDamageRollAbilityModifierUses,
+  withSpellAttackRiderDamageRollAbilityModifierOptions,
+} from "./spell-attack-rider-damage-roll-ability-modifier.ts";
 import { spellAttackHasSiphoningRepeat } from "../creature-spell-procedure.ts";
 import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
 import { spendSpellCastAction } from "./spellcasting-action-cost.ts";
@@ -62,6 +76,7 @@ import { Result, Match } from "effect";
 import {
   belongsToMarkedSecondaryDamage,
   settleAttributedCreatureDamage,
+  type BattleDeferredMarkedSecondaryDamage,
 } from "./marked-secondary-damage.ts";
 import {
   applyLinkedSpellSelfHealing,
@@ -69,12 +84,18 @@ import {
   spellDamageApplication,
 } from "./spells-damage-fills.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
+import {
+  cantripDamageTemporaryHitPointsFillsReceived,
+  creaturesDealtDamage,
+  settleCantripDamageTemporaryHitPoints,
+} from "./cantrip-damage-temporary-hit-points.ts";
 import { battleSubjectForReplay } from "../battle-subjects.ts";
 import {
   type AdmittedActionSpellBattleResolutionInput,
   type AdmittedBonusActionDashSpellBattleResolutionInput,
   type AdmittedBonusActionSpellBattleResolutionInput,
   type ActionSpellBattleResolutionInput,
+  type BattleAfterDamageEvent,
   type BattleAttackRollResult,
   type BattleSpellAttackRerollDecision,
   type BattleCreatureState,
@@ -85,7 +106,7 @@ import {
   type BattleState,
   type BattleExecutableSpellInvocation,
   type BonusActionSpellBattleResolutionInput,
-  type SpellMarkedDamageRider,
+  type SpellTargetDamageRider,
   type SupportedSpellInvocation,
   spellAttackDamagePayloadIsResolved,
 } from "../battle-state-execution.ts";
@@ -94,9 +115,12 @@ import {
   ATTACK_TARGET_HOLE_ID,
 } from "./battle-runtime-protocol.ts";
 import { activeOngoingFeaturesPreventSpellInvocation } from "./spells-invocation-guards.ts";
-import { isCantripSpellAccess } from "../procedure-execution/spell-invocation-vocabulary.ts";
+import { spellOutcomeHalfDamageApplies } from "./spell-outcome-half-damage.ts";
 import { attackRollIsCriticalHit } from "./attack-resolution.ts";
-import { resolveAnyAttackHitUsesForSubject } from "./attack-hit-uses.ts";
+import {
+  resolveAnyAttackHitUsesForSubject,
+  spellAttackMeleeHitCreatureId,
+} from "./attack-hit-uses.ts";
 import { triggeredUseFillsOutsidePoint } from "./triggered-use-stage.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
@@ -104,7 +128,6 @@ import { snapshotBattle } from "./battle-snapshot.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
 import {
-  characterUnitProcedureBindings,
   characterSpellProcedure,
   type BattleSpellProcedureExecution,
 } from "../character-execution-queries.ts";
@@ -135,7 +158,6 @@ import {
   isEnemyZeroHitPointTemporaryHitPointChoice,
 } from "./damage-relationship-decisions.ts";
 import {
-  activeMarkedDamageRiders,
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
   adjustedDamageAmounts,
@@ -236,10 +258,17 @@ import {
   transmutedSpellDamageInvocation,
   twinnedSpellTargetCountInvocation,
 } from "./metamagic.ts";
+import { metamagicOptionsPerSpell } from "./ongoing-feature-augment.ts";
 import {
-  SEEKING_METAMAGIC_EFFECT_KIND,
-  type SpellMetamagicApplicationFact,
-} from "./metamagic-support.ts";
+  spellAttackDamageRollAbilityModifierOptions,
+  spellAttackDamageRollOptionsResolution,
+} from "./spell-attack-damage-roll-options.ts";
+import {
+  spellDamageWithRollAbilityModifiers,
+  withSpellDamageRollAbilityModifierOptions,
+} from "./spell-damage-roll-ability-modifier.ts";
+import { type SpellMetamagicApplicationFact } from "./metamagic-support.ts";
+import { SEEKING_METAMAGIC_EFFECT_KIND } from "./metamagic-seeking-facts.ts";
 import {
   spellCastingTimeResourceForSpellCast,
   spendSpellCastMetamagicResources,
@@ -422,7 +451,7 @@ type SpellDamageAttackOutcome =
   | {
       readonly tag: "spellAttackHit";
       readonly critical: boolean;
-      readonly markedDamageRiders: readonly SpellMarkedDamageRider[];
+      readonly targetDamageRiders: readonly SpellTargetDamageRider[];
     };
 
 type SpellDamageResolutionContext = {
@@ -445,6 +474,8 @@ type InitialSpellAttackRollResolution =
   | {
       readonly tag: "admitted";
       readonly actor: BattleCreatureState | undefined;
+      /** How many Metamagic options the caster could use on this spell when it rolled. */
+      readonly metamagicOptionsPerSpell: number;
       readonly attackRoll: BattleAttackRollResult;
       /** The roll after its reroll and added-die decisions, the one that hits or misses. */
       readonly effectiveAttackRoll: BattleAttackRollResult;
@@ -493,6 +524,7 @@ function spellAttackRollHoleAskedAfterRoll(input: {
 }
 
 function resolveInitialSpellAttackRoll(input: {
+  readonly battleObserverSenses?: BattleObserverSenses;
   readonly replayingAcceptedOpeningRoll: boolean;
   readonly castingState: BattleState;
   readonly errorState: BattleState;
@@ -518,6 +550,7 @@ function resolveInitialSpellAttackRoll(input: {
       input.invocation,
       input.fillSet.targetSpatialFacts,
       input.fillSet.targetEnemyProximity,
+      input.battleObserverSenses,
     ),
     attackRoll: input.fillSet.attackRoll,
     requestRoll: (requiredRollMode) =>
@@ -557,11 +590,13 @@ function resolveInitialSpellAttackRoll(input: {
   }
   /* v8 ignore stop -- @preserve */
   const actor = input.castingState.combatants.get(input.actorId);
+  const optionsPerSpell = metamagicOptionsPerSpell(input.castingState, actor);
   const missedSpellAttackReroll =
     input.seekingSpell === undefined
       ? undefined
       : missedSpellAttackRerollSource({
           actor,
+          optionsPerSpell,
           invocation: input.invocation,
           requiredRollMode,
           targetArmorClass: input.targetArmorClass,
@@ -604,6 +639,7 @@ function resolveInitialSpellAttackRoll(input: {
   return {
     tag: "admitted",
     actor,
+    metamagicOptionsPerSpell: optionsPerSpell,
     attackRoll: attackRoll,
     effectiveAttackRoll: afterRoll.roll,
     afterRollUses: afterRoll.uses,
@@ -1142,6 +1178,17 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      spellDamageZeroHitPointProtection: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       chosenDamageResistance: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -1152,6 +1199,13 @@ function commonSpellProcedureResolveDispatchInput(
             value.procedure,
             resolutionOptions.actionCostOverride,
           ),
+        }),
+      spellEmanationAura: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
         }),
       compositeTargetBuffWithAftermath: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
@@ -1681,27 +1735,14 @@ function potentCantripAppliesToMissedSpellAttack(input: {
   readonly invocation: BattleExecutableSpellInvocation;
   readonly target: BattleCreatureState;
 }): boolean {
-  if (
-    input.actor?.origin.kind !== "character" ||
-    input.invocation.procedure !== "spellAttackDamage" ||
-    input.invocation.resource.tag !== "none" ||
-    !isCantripSpellAccess(input.invocation.access) ||
-    !isSupportedDamageSpellInvocation(input.invocation)
-  ) {
-    return false;
-  }
-  return characterUnitProcedureBindings(input.actor.origin.execution).some(
-    ({ procedure }) =>
-      procedure.kind === "unitFeature" &&
-      procedure.execution.kind === "potentCantrip" &&
-      procedure.execution.potentCantrip.trigger.kind ===
-        "castCantripAtCreature" &&
-      procedure.execution.potentCantrip.trigger.cantripKind === "damaging" &&
-      procedure.execution.potentCantrip.outcomes.includes(
-        "missWithAttackRoll",
-      ) &&
-      procedure.execution.potentCantrip.damage === "halfCantripDamageIfAny" &&
-      procedure.execution.potentCantrip.additionalEffect === "none",
+  return (
+    input.invocation.procedure === "spellAttackDamage" &&
+    isSupportedDamageSpellInvocation(input.invocation) &&
+    spellOutcomeHalfDamageApplies({
+      caster: input.actor,
+      event: "attackMissed",
+      spell: input.invocation,
+    })
   );
 }
 
@@ -1737,6 +1778,7 @@ export const SEEKING_SPELL_REPLACEMENT_MODIFIER_MESSAGE =
  */
 function missedSpellAttackRerollSource(input: {
   readonly actor: BattleCreatureState | undefined;
+  readonly optionsPerSpell: number;
   readonly invocation: BattleExecutableSpellInvocation;
   readonly requiredRollMode: Exclude<
     ReturnType<typeof requiredSpellAttackRollMode>,
@@ -1765,6 +1807,7 @@ function missedSpellAttackRerollSource(input: {
 /* v8 ignore start -- @preserve -- Malformed Seeking Spell decision: discovery offers reroll or decline only for an eligible missed single spell attack with compatible Metamagic and roll-mode facts. */
 function spellAttackRerollDecisionIssue(input: {
   readonly actor: BattleCreatureState | undefined;
+  readonly optionsPerSpell: number;
   readonly invocation: BattleExecutableSpellInvocation;
   readonly roll: BattleAttackRollResult;
   readonly decision: BattleSpellAttackRerollDecision;
@@ -1788,6 +1831,7 @@ function spellAttackRerollDecisionIssue(input: {
   if (input.paidSeekingReroll !== true) {
     const application = seekingSpellRerollApplication({
       actor: input.actor,
+      optionsPerSpell: input.optionsPerSpell,
       castApplications: input.castMetamagicApplications,
     });
     if (typeof application === "string") return application;
@@ -1826,6 +1870,7 @@ function spellAttackRerollReplacementIssue(
 
 function spellAttackSeekingRerollAvailable(input: {
   readonly actor: BattleCreatureState | undefined;
+  readonly optionsPerSpell: number;
   readonly invocation: BattleExecutableSpellInvocation;
   readonly hit: boolean;
   readonly castMetamagicApplications: readonly SpellMetamagicApplicationFact[];
@@ -1837,6 +1882,7 @@ function spellAttackSeekingRerollAvailable(input: {
     seekingApplication !== null &&
     seekingSpellCombinedUseIssue({
       actor: input.actor,
+      optionsPerSpell: input.optionsPerSpell,
       castApplications: input.castMetamagicApplications,
       seekingApplication: seekingApplication,
     }) === null
@@ -1874,20 +1920,32 @@ function spellDamageHoleWithEmpoweredOption(
   invocation: RuntimeExecutableDamageSpellProcedure,
   critical: boolean,
   castApplications: readonly SpellMetamagicApplicationFact[],
-  spellMarkedDamageRiders: readonly SpellMarkedDamageRider[] = [],
+  spellTargetDamageRiders: readonly SpellTargetDamageRider[] = [],
   castApplicationsAlreadyPaid = false,
 ): ReturnType<typeof spellDamageHole> {
-  const hole = spellDamageHole(invocation, critical, spellMarkedDamageRiders);
+  const actor = state.combatants.get(attackerId);
+  const modifiers = withSpellAttackRiderDamageRollAbilityModifierOptions(
+    spellAttackDamageRollAbilityModifierOptions(actor, invocation),
+    spellAttackRiderDamageRollAbilityModifierOptions(
+      state,
+      spellOwnDamageGroupCount(invocation),
+      spellTargetDamageRiders,
+    ),
+  );
+  const hole = withSpellDamageRollAbilityModifierOptions(
+    spellDamageHole(invocation, critical, spellTargetDamageRiders),
+    modifiers,
+  );
   if (
     invocation.procedure !== "spellAttackDamage" ||
     invocation.access.tag === "spellEffect" ||
-    spellMarkedDamageRiders.length > 0
+    spellTargetDamageRiders.length > 0
   ) {
     return hole;
   }
-  const actor = state.combatants.get(attackerId);
   const empowered = empoweredSpellDamageRerollOption({
     actor,
+    optionsPerSpell: metamagicOptionsPerSpell(state, actor),
     castApplications,
     castApplicationsAlreadyPaid,
   });
@@ -2110,6 +2168,7 @@ function spellAttackMetamagicAfterSeeking(
     ? (paidSeekingApplication ??
       seekingSpellRerollApplication({
         actor: initialAttackRoll.actor,
+        optionsPerSpell: initialAttackRoll.metamagicOptionsPerSpell,
         castApplications: metamagicApplicationsForResolution ?? [],
       }))
     : null;
@@ -2153,6 +2212,23 @@ function spellAttackHitReplayContinuation(
       ),
     ),
   });
+}
+
+/**
+ * Whether the cast received fills that only a damaging hit answers: damage
+ * dispositions, source damage roll penalties, and the Temporary Hit Points a
+ * cantrip's damage grants.
+ */
+function spellDamageOnlyFillsReceived(
+  fillSet: Extract<SpellFillSet, { readonly tag: "ok" }>,
+): boolean {
+  return (
+    fillSet.damageDispositions.length > 0 ||
+    fillSet.sourceDamageRollPenaltyRolls.length > 0 ||
+    cantripDamageTemporaryHitPointsFillsReceived(
+      fillSet.cantripDamageTemporaryHitPoints,
+    )
+  );
 }
 
 function resolveSpellActInternal(
@@ -2850,6 +2926,7 @@ function resolveSpellActInternal(
       targetAdmission.cover,
     );
     const initialAttackRoll = resolveInitialSpellAttackRoll({
+      ...optionalProperty("battleObserverSenses", input.battleObserverSenses),
       replayingAcceptedOpeningRoll:
         input.handledInterruptTrigger === "attackHit",
       castingState: spellAttackCastingState,
@@ -3009,9 +3086,11 @@ function resolveSpellActInternal(
     /* v8 ignore stop -- @preserve */
     const resolveHitUses = (
       state: typeof attackRolledStateBeforeHitContinuations,
+      meleeHitCreatureId: CombatantId | null,
     ) =>
       resolveAnyAttackHitUsesForSubject({
         state,
+        meleeHitCreatureId,
         beforeDuplicateDestroyed: attackRolledStateBeforeHitContinuations,
         subject: input.subject,
         invalidFillState: attackRolledStateBeforeHitContinuations,
@@ -3073,7 +3152,7 @@ function resolveSpellActInternal(
         }
         /* v8 ignore stop -- @preserve */
         return Match.value(
-          resolveHitUses(duplicateInterceptionCheck.state),
+          resolveHitUses(duplicateInterceptionCheck.state, null),
         ).pipe(
           Match.when({ tag: "result" }, ({ result }) => result),
           Match.when({ tag: "ok" }, ({ state }) => {
@@ -3111,14 +3190,16 @@ function resolveSpellActInternal(
         );
       }
     }
-    const spellMarkedDamageRiders = hit
-      ? activeMarkedDamageRiders(
-          attackRolledStateBeforeHitContinuations.combatants.get(
-            subject.actorId,
-          ),
-          target.combatantId,
-        )
-      : [];
+    const targetDamage = spellHitTargetDamageRiders({
+      resolution: input,
+      state: attackRolledStateBeforeHitContinuations,
+      attackerId: subject.actorId,
+      targetId: target.combatantId,
+      hit,
+      attackKey: SINGLE_ATTACK_KEY,
+    });
+    if (targetDamage.tag === "result") return targetDamage.result;
+    const spellTargetDamageRiders = targetDamage.riders;
     if (hit && input.handledInterruptTrigger !== "attackHit") {
       const attackHitDamageTypes = isSupportedDamageSpellInvocation(
         invocationForResolution,
@@ -3156,7 +3237,7 @@ function resolveSpellActInternal(
           damageTypes: [
             ...new Set([
               ...attackHitDamageTypes,
-              ...spellMarkedDamageRiders.map(
+              ...spellTargetDamageRiders.map(
                 (rider) => rider.damage.damageType,
               ),
             ]),
@@ -3174,7 +3255,13 @@ function resolveSpellActInternal(
         return reactionWindow;
       }
     }
-    const hitUses = resolveHitUses(attackRolledStateBeforeHitContinuations);
+    const hitUses = resolveHitUses(
+      attackRolledStateBeforeHitContinuations,
+      spellAttackMeleeHitCreatureId(
+        invocationForResolution.attackKind,
+        target.combatantId,
+      ),
+    );
     if (hitUses.tag === "result") return hitUses.result;
     const spellResolutionState = hitUses.state;
     const spellAttackHalfInitialMiss =
@@ -3197,16 +3284,13 @@ function resolveSpellActInternal(
             },
             hit && critical,
             metamagicApplicationsForDamageAndSpend ?? [],
-            spellMarkedDamageRiders,
+            spellTargetDamageRiders,
             siphoningInitialCast,
           ),
         ]);
       }
       /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (
-        fillSet.damageDispositions.length > 0 ||
-        fillSet.sourceDamageRollPenaltyRolls.length > 0
-      ) {
+      if (spellDamageOnlyFillsReceived(fillSet)) {
         /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
         return invalidResult(
           input.state,
@@ -3283,7 +3367,7 @@ function resolveSpellActInternal(
         ? {
             tag: "spellAttackHit" as const,
             critical,
-            markedDamageRiders: spellMarkedDamageRiders,
+            targetDamageRiders: spellTargetDamageRiders,
           }
         : { tag: "spellAttackMissWithDamage" as const },
     };
@@ -3301,8 +3385,7 @@ function resolveSpellActInternal(
     attackOutcome.tag === "spellAttackHit" ? attackOutcome : null;
   const spellAttackHit = spellAttackHitOutcome !== null;
   const critical = spellAttackHitOutcome?.critical ?? false;
-  const spellMarkedDamageRiders =
-    spellAttackHitOutcome?.markedDamageRiders ?? [];
+  const hitTargetDamageRiders = spellAttackHitOutcome?.targetDamageRiders ?? [];
 
   const damageInvocation = transmutedSpellDamageInvocation(
     invocationForResolution,
@@ -3351,7 +3434,7 @@ function resolveSpellActInternal(
     damageRoll,
     damageInvocation,
     spellAttackHit && critical,
-    spellMarkedDamageRiders,
+    hitTargetDamageRiders,
   );
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (originalDamageValidation !== null) {
@@ -3366,23 +3449,43 @@ function resolveSpellActInternal(
       "A repeat spell effect attack does not admit a Metamagic damage reroll.",
     );
   }
-  const empoweredRerollIssue = empoweredSpellDamageRerollValidationIssue({
-    actor: spellDamageBaseState.combatants.get(subject.actorId),
+  const spellDamageCaster = spellDamageBaseState.combatants.get(
+    subject.actorId,
+  );
+  const spellDamageMetamagicOptionsPerSpell = metamagicOptionsPerSpell(
+    spellDamageBaseState,
+    spellDamageCaster,
+  );
+  const abilityModifierAdditions = spellAttackDamageRollOptionsResolution({
+    empoweredRerollIssue: empoweredSpellDamageRerollValidationIssue({
+      actor: spellDamageCaster,
+      optionsPerSpell: spellDamageMetamagicOptionsPerSpell,
+      invocation: damageInvocation,
+      damageRoll,
+      castApplications: metamagicApplicationsForDamageAndSpend ?? [],
+      castApplicationsAlreadyPaid: siphoningInitialCast,
+    }),
+    caster: spellDamageCaster,
     invocation: damageInvocation,
     damageRoll,
-    castApplications: metamagicApplicationsForDamageAndSpend ?? [],
-    castApplicationsAlreadyPaid: siphoningInitialCast,
+    riderOptions: spellAttackRiderDamageRollAbilityModifierOptions(
+      spellDamageBaseState,
+      spellOwnDamageGroupCount(damageInvocation),
+      hitTargetDamageRiders,
+    ),
   });
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (empoweredRerollIssue !== null) {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
-    return invalidResult(input.state, "invalidFill", empoweredRerollIssue);
+  if (abilityModifierAdditions.tag === "invalid") {
+    return invalidResult(
+      input.state,
+      "invalidFill",
+      abilityModifierAdditions.message,
+    );
   }
-  /* v8 ignore stop -- @preserve */
   const empoweredApplication =
     damageRoll.spellDamageReroll?.kind === "reroll"
       ? empoweredSpellRerollApplicationForDamageRoll({
-          actor: spellDamageBaseState.combatants.get(subject.actorId),
+          actor: spellDamageCaster,
+          optionsPerSpell: spellDamageMetamagicOptionsPerSpell,
           damageRoll,
           castApplications: metamagicApplicationsForDamageAndSpend ?? [],
           castApplicationsAlreadyPaid: siphoningInitialCast,
@@ -3403,7 +3506,7 @@ function resolveSpellActInternal(
           effectiveDamageRoll,
           damageInvocation,
           spellAttackHit && critical,
-          spellMarkedDamageRiders,
+          hitTargetDamageRiders,
         );
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (effectiveDamageValidation !== null) {
@@ -3411,12 +3514,23 @@ function resolveSpellActInternal(
     return invalidResult(input.state, "invalidFill", effectiveDamageValidation);
   }
   /* v8 ignore stop -- @preserve */
+  const modifiedDamageInvocation = spellDamageWithRollAbilityModifiers(
+    damageInvocation,
+    abilityModifierAdditions.additions,
+  );
+  // The riders with their castings' modifiers added: their damage, where the
+  // hole's riders stay as discovered.
+  const spellTargetDamageRiders = spellTargetDamageRidersWithAbilityModifiers(
+    spellOwnDamageGroupCount(damageInvocation),
+    hitTargetDamageRiders,
+    abilityModifierAdditions.additions,
+  );
   const spellDamageByType = spellDamageByTypeForTarget(
     target,
-    damageInvocation,
+    modifiedDamageInvocation,
     effectiveDamageRoll,
     spellDamageResult,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
     spellAttackHit && critical,
   );
   const spellReductionRoll = spellDamageReductionRollForTarget(
@@ -3511,6 +3625,7 @@ function resolveSpellActInternal(
       spellReduction.damageByType,
     );
   const concentrationSave = concentrationSavingThrowHole(
+    spellDamageBaseState,
     spellReduction.target,
     spellDamageAmount,
   );
@@ -3544,6 +3659,7 @@ function resolveSpellActInternal(
   }
   /* v8 ignore stop -- @preserve */
   const damageDispositionHole = zeroHitPointReplacementDispositionHole({
+    state: spellDamageBaseState,
     damageSourceId: subject.actorId,
     target: spellReduction.target,
     damageAmount: spellDamageAmount,
@@ -3608,7 +3724,7 @@ function resolveSpellActInternal(
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
       fillSet.concentrationSavingThrows,
     damageDisposition,
-    spellMarkedDamageRiders,
+    spellTargetDamageRiders,
     sourceDamageRollPenaltyRoll,
     spellDamageReductionRoll: spellReductionRoll,
     saveGatedConditionDamageRepeatSave: {
@@ -3631,7 +3747,7 @@ function resolveSpellActInternal(
       ? spellDamageApplication(
           spellDamageBaseState,
           target.combatantId,
-          damageInvocation,
+          modifiedDamageInvocation,
           effectiveDamageRoll,
           spellAttackHit && critical,
           damageContext,
@@ -3681,14 +3797,21 @@ function resolveSpellActInternal(
           casterId: subject.actorId,
           dealtDamage: linkedDamage.linked,
         });
+  const damagedWithRiderUses =
+    stateWithSpellAttackRiderDamageRollAbilityModifierUses(
+      damaged,
+      spellOwnDamageGroupCount(damageInvocation),
+      hitTargetDamageRiders,
+      damageRoll,
+    );
   const effected = spellAttackHit
     ? applyCreatureSpellAttackHitEffects(
-        damaged,
+        damagedWithRiderUses,
         subject.actorId,
         target.combatantId,
         invocationForResolution,
       )
-    : damaged;
+    : damagedWithRiderUses;
   const stateAfterDamageAndHurl = stateAfterResolvedHeldLightHurl(
     effected,
     subject.actorId,
@@ -3725,47 +3848,72 @@ function resolveSpellActInternal(
   if (spentResources.tag !== "resolved") {
     return spentResources;
   }
-  const nextState = spentResources.state;
-  const primaryEvent = {
-    damageSourceId: subject.actorId,
-    damagedId: target.combatantId,
-    damageAmount: toDamageAmount(spellDamageAmount),
-    reactionSpellTargetFacts: reactionSpellTargetFactsForAfterDamage({
-      facts: fillSet.targetSpatialFacts,
-      damagedId: target.combatantId,
+  const granted = settleCantripDamageTemporaryHitPoints({
+    state: spentResources.state,
+    checkpointState: input.state,
+    subject: input.subject,
+    casterId: subject.actorId,
+    procedure: invocationForResolution.procedure,
+    spellRuleFacts: invocationForResolution.spellRuleFacts,
+    damagedCreatureIds: creaturesDealtDamage([
+      { targetId: target.combatantId, damageAmount: spellDamageAmount },
+    ]),
+    fills: fillSet.cantripDamageTemporaryHitPoints,
+  });
+  if (granted.tag === "result") return granted.result;
+  return openSpellAttackAfterDamageWindow({
+    input,
+    state: granted.state,
+    primaryEvent: {
       damageSourceId: subject.actorId,
-    }),
-  };
-  if (applied.deferredMarkedSecondary !== undefined) {
+      damagedId: target.combatantId,
+      damageAmount: toDamageAmount(spellDamageAmount),
+      reactionSpellTargetFacts: reactionSpellTargetFactsForAfterDamage({
+        facts: fillSet.targetSpatialFacts,
+        damagedId: target.combatantId,
+        damageSourceId: subject.actorId,
+      }),
+    },
+    deferredMarkedSecondary: applied.deferredMarkedSecondary,
+  });
+}
+
+/** The reactions to a resolved spell attack's damage, or the resolved cast. */
+function openSpellAttackAfterDamageWindow(after: {
+  readonly input: Pick<
+    SpellActInternalInput,
+    "subject" | "handledInterruptTrigger"
+  >;
+  readonly state: BattleState;
+  readonly primaryEvent: BattleAfterDamageEvent;
+  readonly deferredMarkedSecondary:
+    | BattleDeferredMarkedSecondaryDamage
+    | undefined;
+}): BattleResolutionResult {
+  const { input, state, primaryEvent } = after;
+  if (after.deferredMarkedSecondary !== undefined) {
     return openAfterDamageSequenceInterruptWindow({
-      state: nextState,
+      state,
       subject: input.subject,
       events: [primaryEvent],
-      deferredMarkedSecondary: applied.deferredMarkedSecondary,
+      deferredMarkedSecondary: after.deferredMarkedSecondary,
       objectDamages: [],
       objectIgnitions: [],
       droppedObjects: [],
       handledInterruptTrigger: input.handledInterruptTrigger,
     });
   }
-  const afterDamageReactionWindow = maybeOpenInterruptWindow(
-    nextState,
-    {
-      trigger: "afterDamage",
-      ...primaryEvent,
-      continuation: { kind: "resolved", subject: input.subject },
-    },
-    input.handledInterruptTrigger,
+  return (
+    maybeOpenInterruptWindow(
+      state,
+      {
+        trigger: "afterDamage",
+        ...primaryEvent,
+        continuation: { kind: "resolved", subject: input.subject },
+      },
+      input.handledInterruptTrigger,
+    ) ?? { tag: "resolved", state, snapshot: snapshotBattle(state) }
   );
-  if (afterDamageReactionWindow !== null) {
-    return afterDamageReactionWindow;
-  }
-
-  return {
-    tag: "resolved",
-    state: nextState,
-    snapshot: snapshotBattle(nextState),
-  };
 }
 
 function spellMissToHitReplacementIssue(
@@ -3973,7 +4121,9 @@ function spendSpellActResolutionResources(
       linkedDefenseResistanceDamageShare: spendSpellCast,
       creatureTypeProtection: spendSpellCast,
       conditionRemovalProtection: spendSpellCast,
+      spellDamageZeroHitPointProtection: spendSpellCast,
       chosenDamageResistance: spendSpellCast,
+      spellEmanationAura: spendSpellCast,
       compositeTargetBuffWithAftermath: spendSpellCast,
       directCondition: spendSpellCast,
       directConditionRemoval: spendSpellCast,

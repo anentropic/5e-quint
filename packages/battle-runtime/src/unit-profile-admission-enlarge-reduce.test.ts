@@ -31,6 +31,7 @@ import {
   proficiencyBonus,
   proficiencyBonusForCharacterLevel,
   resourceCount,
+  Round,
   spellSlotLevel,
 } from "@dnd/shared/types";
 import {
@@ -2191,7 +2192,9 @@ describe("L12G deterministic Enlarge/Reduce creature admission", () => {
         }),
       }),
     ]);
-    expect(concentrationSavingThrowHole(caster, 4)?.rollMode).toBe("advantage");
+    expect(
+      concentrationSavingThrowHole(resolved.state, caster, 4)?.rollMode,
+    ).toBe("advantage");
 
     const nearlyExpired = withSizeChangeDurationTicks(
       resolved.state,
@@ -2276,6 +2279,7 @@ function withLowLevelInjectedDamageInteractions(
           kind: "spellWeaponDamageRider" as const,
           sourceProcedureRef: riderProcedureRef,
           sourceCombatantId: spellCasterId,
+          castOn: { actorId: spellCasterId, round: Round(1) },
           trigger: {
             on: "attackHit" as const,
             filter: { anyOf: [{ attackSource: "weapon" as const }] },
@@ -2327,6 +2331,7 @@ function withSyntheticMarkedDamageRider(state: BattleState): BattleState {
         "synthetic-reduce-damage-aggregation-mark",
       ),
       sourceCombatantId: spellCasterId,
+      castOn: { actorId: spellCasterId, round: Round(1) },
       targetCombatantId: spellTargetId,
       transfer: {
         kind: "awaitingTargetDrop",
@@ -2445,7 +2450,7 @@ type CounterspellTriggerFact = Extract<
     BattleFill,
     { readonly kind: "targetSpatialFacts" }
   >["spatialFacts"][number],
-  { readonly kind: "spellCastInterruptionTriggerCasterVisibleWithinRange" }
+  { readonly kind: "spellCasterWithinReactionRange" }
 >;
 
 function spellCastInterruptionReactionTriggerFact(
@@ -2454,7 +2459,7 @@ function spellCastInterruptionReactionTriggerFact(
   casterId: typeof spellCasterId,
 ): CounterspellTriggerFact {
   return {
-    kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+    kind: "spellCasterWithinReactionRange",
     reactorId,
     casterId,
     sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
@@ -2467,6 +2472,7 @@ function spellCastInterruptionReactionTriggerFact(
       ),
     ),
     rangeFeet: movementFeet(60),
+    reactorCanSeeCaster: true,
   };
 }
 

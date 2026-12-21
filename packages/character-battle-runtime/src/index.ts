@@ -1,3 +1,4 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-failed-save-hit-point-maximum-decrease
 import {
   ownedItemChargePoolDefinition,
   ownedConsumableHealingDefinition,
@@ -35,6 +36,7 @@ import {
   type CharacterBattleClassLevels,
   type CharacterBattleRuntimeContext,
   battleStateInitIssueMessage,
+  BATTLE_WITHOUT_AURAS,
   combatantConditions,
 } from "@dnd/battle-runtime";
 import {
@@ -64,10 +66,10 @@ import {
 import { elapsedTimeTicks } from "@dnd/shared/elapsed-time";
 import {
   CONDITIONS,
+  Hp,
   abilityModifier,
   resourceCount,
   type Condition,
-  type Hp,
   type ResourceCount,
   type SpellSlotLevel,
 } from "@dnd/shared/types";
@@ -657,7 +659,7 @@ function validateBattleCombatantForCharacterSheet(input: {
       mixedSpellAndPactSlotStateMessage,
     );
   }
-  if (combatantHasActiveDruidWildShape(input.combatant)) {
+  if (combatantHasActiveDruidWildShape(BATTLE_WITHOUT_AURAS, input.combatant)) {
     return characterBattleHandoffValidationIssue(
       "activeDruidWildShape",
       "Battle handoff while Wild Shape is active is blocked; dismiss or resolve reversion before Character Sheet handoff.",
@@ -750,6 +752,18 @@ function settleBattleCombatantIntoCharacterSheet<
   }
   const sheet: CharacterSheet<History> = {
     ...input.sheet,
+    // A drain in battle lowers the maximum until the sheet restores it (a
+    // Long Rest's "If your Hit Point maximum was reduced, it returns to
+    // normal"). A drain can eat into a battle increase (Aid) beyond the
+    // sheet's maximum; once that increase ends the creature is dead, and the
+    // sheet keeps only what its own maximum held.
+    hitPointMaximumReduction: Hp(
+      Number(input.sheet.hitPointMaximumReduction) +
+        Math.min(
+          Number(input.combatant.hitPointMaximumReduction),
+          Number(input.combatant.maxHp),
+        ),
+    ),
     hitPoints: hitPoints.success,
     conditions: characterSheetConditionsFromBattle(input.combatant),
     resourceExpenditures: resourceExpenditures.success,
@@ -2070,7 +2084,9 @@ function druidWildShapeExpenditureFromRemainingUses(input: {
 function characterSheetConditionsFromBattle(
   combatant: BattleCreatureState,
 ): CharacterSheet["conditions"] {
-  const conditions = combatantConditions(combatant);
+  // The character takes its conditions out of the battle: an aura's Immunity
+  // holds only while it is in the aura.
+  const conditions = combatantConditions(BATTLE_WITHOUT_AURAS, combatant);
   return CONDITIONS.filter(
     (condition): condition is Exclude<Condition, "unconscious"> =>
       condition !== "unconscious" && hasCondition(conditions, condition),

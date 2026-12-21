@@ -17,9 +17,9 @@
     },
     "packages/battle-runtime/src/battle-act-composition.ts": {
       "module/binding:directSpellProcedurePresentationText": 13,
-      "module/binding:intrinsicActPresentation": 16,
+      "module/binding:intrinsicActPresentation": 11,
       "module/binding:intrinsicActPresentationText": 10,
-      "module/binding:intrinsicSubjectPresentation": 14,
+      "module/binding:intrinsicSubjectPresentation": 11,
       "module/binding:procedurePresentationJoin": 21
     },
     "packages/battle-runtime/src/battle-reducer/action-eligibility.ts": {
@@ -40,7 +40,7 @@
       "module/binding:battleInitializationLeafIssueFromStateIssue": 10
     },
     "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts": {
-      "module/binding:attackDamageHole": 11,
+      "module/binding:attackDamageHole": 10,
       "module/binding:martialArtsLoadoutEligible": 10,
       "module/binding:offHandAttackActionOptionsForActor": 12,
       "module/binding:weaponAttackWithActiveSacredWeapon": 13
@@ -82,7 +82,7 @@
     },
     "packages/battle-runtime/src/battle-reducer/battle-discovery.ts": {
       "module/binding:companionAttackActs": 9,
-      "module/binding:discoverBattleActsWithoutRouteEvents": 52
+      "module/binding:discoverBattleActsWithoutRouteEvents": 47
     },
     "packages/battle-runtime/src/battle-reducer/battle-movement.ts": {
       "module/binding:applyBattleMovement": 11
@@ -95,7 +95,7 @@
       "module/binding:zeroHitPointConcentrationTeardown": 9
     },
     "packages/battle-runtime/src/battle-reducer/combatant-removal.ts": {
-      "module/binding:removeBattleCombatants": 12
+      "module/binding:removeCombatantsFromBattle": 12
     },
     "packages/battle-runtime/src/battle-reducer/companion-lifecycle-procedures.ts": {
       "module/binding:deliverTouchSpellThroughSpawnedCompanion": 9
@@ -134,7 +134,7 @@
       "module/binding:damageRelationshipQuestions": 13
     },
     "packages/battle-runtime/src/battle-reducer/dispatcher.ts": {
-      "module/binding:resolveBattleSubjectAfterD20TestRerolls/call:iife:argument--1": 65
+      "module/binding:resolveBattleSubjectAfterD20TestRerolls/call:iife:argument--1": 63
     },
     "packages/battle-runtime/src/battle-reducer/effect-lifecycle-routes.ts": {
       "module/binding:rollModifierRouteForResolution": 16,
@@ -167,7 +167,6 @@
       "module/binding:resumeInterruptedProcedure": 14
     },
     "packages/battle-runtime/src/battle-reducer/interrupt-execution.ts": {
-      "module/binding:retaliationReactionAttackChoices": 9,
       "module/binding:stateForOpeningInterruptCheckpoint": 9
     },
     "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts": {
@@ -193,15 +192,14 @@
     "packages/battle-runtime/src/battle-reducer/metamagic.ts": {
       "module/binding:admitSpellMetamagicApplications": 14,
       "module/binding:empoweredSpellDamageRerollValidationIssue": 10,
-      "module/binding:metamagicApplicationForSelection": 9,
-      "module/binding:spellMetamagicSupportIssue": 12
+      "module/binding:metamagicApplicationForSelection": 9
     },
     "packages/battle-runtime/src/battle-reducer/monk-focus-discovery.ts": {
       "module/binding:monkFocusOptionActs": 10,
       "module/binding:monkFocusResourceForActor": 11
     },
     "packages/battle-runtime/src/battle-reducer/monk-focus.ts": {
-      "module/binding:heightenedPatientDefenseTemporaryHitPointsRollRequest": 12,
+      "module/binding:heightenedPatientDefenseTemporaryHitPointsRollRequest": 9,
       "module/binding:heightenedStepOfTheWindCarryRequestForInput": 14,
       "module/binding:resolveMonkFocusOption": 11
     },
@@ -322,7 +320,6 @@
       "module/binding:resolveControlledVerticalSuspension": 13
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/marked-damage-rider.ts": {
-      "module/binding:applyMarkedDamageRiderSpellEffect": 9,
       "module/binding:resolveMarkedDamageRider": 17
     },
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/ongoing-spell-end.ts": {
@@ -386,7 +383,7 @@
       "module/binding:resolveDirectionalPersistentAreaSpellAct": 31
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-burst.ts": {
-      "module/binding:resolveAttackBurstSaveDamageSpellAct": 113
+      "module/binding:resolveAttackBurstSaveDamageSpellAct": 111
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-sequence.ts": {
       "module/binding:resolveSpellAttackSequenceAct": 20,
@@ -394,13 +391,13 @@
       "module/binding:resolveSpellAttackSequenceObjectPart": 19
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts": {
-      "module/binding:chainedSpellFillSet": 36,
+      "module/binding:chainedSpellFillSet": 35,
       "module/binding:chainedSpellStepIndexForFill": 9,
       "module/binding:resolveChainedSpellAttackDamageAct": 62
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-fill-set.ts": {
       "module/binding:spellAttackSequencePartIndexForHole": 12,
-      "module/binding:spellFillSet": 231,
+      "module/binding:spellFillSet": 224,
       "module/binding:spellFillSetSavingThrowTargeting": 19
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-object-contact-damage.ts": {
@@ -414,7 +411,7 @@
       "module/binding:resolveObjectTargetSpellAttackCore": 33
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-prepared-slot.ts": {
-      "module/binding:resolvePreparedSlotSpellAct": 44
+      "module/binding:resolvePreparedSlotSpellAct": 43
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-release.ts": {
       "module/binding:movableLightFillSetHasUnrelatedFills": 22,
@@ -429,7 +426,7 @@
       "module/binding:resolveSaveGateAttackRollAdvantageSpellAct": 12,
       "module/binding:resolveSaveGateConditionImmunitySpellAct": 14,
       "module/binding:resolveSaveGateConditionSpellAct": 24,
-      "module/binding:resolveSaveGateDamageSpellAct": 75,
+      "module/binding:resolveSaveGateDamageSpellAct": 72,
       "module/binding:resolveSaveGatedConditionWithRepeatSpellAct": 14,
       "module/binding:resolveSavingThrowOutcomes": 60,
       "module/binding:saveMetamagicSelectionState": 31,
@@ -443,8 +440,8 @@
     "packages/battle-runtime/src/battle-reducer/spells-resolve.ts": {
       "module/binding:resolveBonusActionDashSpellAct": 11,
       "module/binding:resolveBonusActionSpellAct": 26,
-      "module/binding:resolveSpellActInternal": 161,
-      "module/binding:resolveSpellActInternal/call:iife:argument--1": 40
+      "module/binding:resolveSpellActInternal": 160,
+      "module/binding:resolveSpellActInternal/call:iife:argument--1": 39
     },
     "packages/battle-runtime/src/battle-reducer/spells-targeting.ts": {
       "module/binding:spatialMeleeSpellAttackProxyPositionInvalidReason": 10,
@@ -461,7 +458,7 @@
       "module/binding:resolveTriggeredReactionSaveGatedDamage": 31
     },
     "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts": {
-      "module/binding:resolveEndTurnCommandForParent": 36
+      "module/binding:resolveEndTurnCommandForParent": 35
     },
     "packages/battle-runtime/src/battle-reducer/unit-feature-discovery.ts": {
       "module/binding:sacredWeaponHeldMeleeWeapons": 13,
@@ -550,8 +547,7 @@
       "module/binding:battleDruidWildCompanionSpellCastSupportForUnit": 10,
       "module/binding:battleRetaliationReactionAttackSupportForUnit": 25,
       "module/binding:battleTacticalMasterReplacementSupportForUnit": 9,
-      "module/binding:battleUnitRefWithSupportProfiles": 10,
-      "module/binding:battleUnitSupportProfilesForInputWithHuntersPreyAdmission": 84,
+      "module/binding:battleUnitSupportProfilesForInputWithHuntersPreyAdmission": 83,
       "module/binding:bonusActionDashTemporaryHitPointsProfileForUnit": 19,
       "module/binding:breathWeaponDamageAmount": 15,
       "module/binding:enemyZeroHitPointTemporaryHitPointsProfileForUnit": 9,
@@ -564,7 +560,7 @@
       "module/binding:lightExtraAttackDamageAbilityModifierProfileForUnit": 9,
       "module/binding:magicActionAreaSaveDamageHealingProfileForUnit": 22,
       "module/binding:magicActionHealingPoolProfileForUnit": 16,
-      "module/binding:magicActionSaveGatedConditionProfileForUnit": 24,
+      "module/binding:magicActionSaveGatedConditionProfileForUnit": 10,
       "module/binding:martialArtsAttackProjectionMechanicsForUnit": 25,
       "module/binding:openHandTechniqueProfileForUnit": 13,
       "module/binding:parseAuthoredAttackDamageReductionZeroDamageRedirect": 28,
@@ -740,7 +736,7 @@
     },
     "packages/character-sheet-runtime/src/rests.ts": {
       "module/binding:completeLongRest": 19,
-      "module/binding:pactSlotRecoveryProfileForBuild": 13
+      "module/binding:pactSlotRecoveryProfileForBuild": 10
     },
     "packages/character-sheet-runtime/src/seeming.ts": {
       "module/binding:seemingInvocationFromSpell": 13,
@@ -748,16 +744,14 @@
       "module/binding:seemingTargetIssue": 11
     },
     "packages/character-sheet-runtime/src/sheet-lifecycle.ts": {
-      "module/binding:parseStoredRestFeatureUses": 18,
       "module/binding:rebuildCharacterSheet": 24,
-      "module/binding:restFeatureUseStateMatchesBuild": 15,
       "module/binding:spentHitDiceFromInput": 11
     },
     "packages/character-sheet-runtime/src/spell-invocation.ts": {
       "module/binding:characterSheetSpellbookRitualAccessesForBuild": 10
     },
     "packages/character-sheet-runtime/src/spell-slots.ts": {
-      "module/binding:fontOfMagicSpellSlotSourceForSorceryPointConversion": 13
+      "module/binding:selectedSpellSlotSource": 13
     },
     "packages/character-sheet-runtime/src/summoned-object-lifecycle-spells.ts": {
       "module/binding:animateObjectsInvocationFromSpell": 13,

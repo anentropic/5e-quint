@@ -1,4 +1,4 @@
-import { Array as Arr, Order, Schema } from "effect";
+import { Array as Arr, Match, Order, Schema } from "effect";
 import type { ReadonlyNonEmptyArray, SpellSlotLevel } from "@dnd/shared/types";
 import {
   CREATURE_TYPES as SHARED_CREATURE_TYPES,
@@ -14,7 +14,11 @@ import {
 } from "./schema-base.ts";
 import * as SurfaceSchema from "./schema.ts";
 import type { StatBlockRecord } from "./stat-block-types.ts";
-import type { FeatMechanics, UnitRecord } from "./schema-nonspell.ts";
+import type {
+  ClassFeatureAcquisitionChoiceMechanics,
+  FeatMechanics,
+  UnitRecord,
+} from "./schema-nonspell.ts";
 
 export type { SrdSurface, SrdUnitRecord } from "./srd-surface-types.ts";
 export type { SrdProvenance } from "./srd-provenance.ts";
@@ -50,7 +54,18 @@ export type {
   ArmorTemplateRecord,
   BarbarianClassFeatureMechanics,
   BarbarianClassFeatureRecord,
-  UseCountResourceRecoveryMechanics,
+  ResourceRecoveryMechanics,
+  ResourceRecovery,
+  ResourceRecoveryAmount,
+  HalfClassLevelCap,
+  ResourceExchangesMechanics,
+  FeatureAugmentMechanics,
+  FeatureAugmentAddition,
+  EmanationAuraMechanics,
+  EmanationAuraMemberGrant,
+  ResourceExchange,
+  ResourceExchangeSpend,
+  ResourceExchangeGain,
   ChosenPreparedSpellAccessMechanics,
   PreparedSpellRestReplacementMechanics,
   BardClassFeatureMechanics,
@@ -249,6 +264,9 @@ export type SpeciesRecordKind = Schema.Schema.Type<
   typeof SurfaceSchema.SpeciesRecordKindSchema
 >;
 export type RestKind = Schema.Schema.Type<typeof SurfaceSchema.RestKindSchema>;
+export type RestFinishedTrigger = Schema.Schema.Type<
+  typeof SurfaceSchema.RestFinishedTriggerSchema
+>;
 export type FeatCategory = Schema.Schema.Type<
   typeof SurfaceSchema.FeatCategorySchema
 >;
@@ -461,6 +479,9 @@ export type AreaOccupantPerceptionFilter = Schema.Schema.Type<
 >;
 export type AreaExclusion = Schema.Schema.Type<
   typeof SurfaceSchema.AreaExclusionSchema
+>;
+export type AreaUnaffectedCreatureDesignation = Schema.Schema.Type<
+  typeof SurfaceSchema.AreaUnaffectedCreatureDesignationSchema
 >;
 export type TargetCastingRequirement = Schema.Schema.Type<
   typeof SurfaceSchema.TargetCastingRequirementSchema
@@ -919,9 +940,6 @@ export function isCombatTurnStartHeroicInspirationMechanics<
 export type ClassFeatureResourceContainerMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.ClassFeatureResourceContainerMechanicsSchema
 >;
-export type ResourcePoolOperation = Schema.Schema.Type<
-  typeof SurfaceSchema.ResourcePoolOperationSchema
->;
 export type ClassFeatureResourcePoolMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.ClassFeatureResourcePoolMechanicsSchema
 >;
@@ -936,12 +954,6 @@ export type ClassSpellcastingProjectionMechanics = Schema.Schema.Type<
 >;
 export type DruidWildCompanionSpellCastMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.DruidWildCompanionSpellCastMechanicsSchema
->;
-export type WarlockPactSlotRecoveryMechanics = Schema.Schema.Type<
-  typeof SurfaceSchema.WarlockPactSlotRecoveryMechanicsSchema
->;
-export type SorcererSorcerousRestorationMechanics = Schema.Schema.Type<
-  typeof SurfaceSchema.SorcererSorcerousRestorationMechanicsSchema
 >;
 export type WeaponMasteryChoiceMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.WeaponMasteryChoiceMechanicsSchema
@@ -958,6 +970,11 @@ export type PreparedSpellListExpansionMechanics = Schema.Schema.Type<
 export type SpellDamageRollAbilityModifierMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.SpellDamageRollAbilityModifierMechanicsSchema
 >;
+/** A spell damage roll modifier's filter naming one class's spells of one school. */
+export type ClassSpellSchoolSpellFilter = Extract<
+  SpellDamageRollAbilityModifierMechanics["spellFilter"],
+  { readonly kind: "class_spell_school" }
+>;
 export type RiderExpiry = Schema.Schema.Type<
   typeof SurfaceSchema.RiderExpirySchema
 >;
@@ -966,6 +983,9 @@ export type AttackOutcomeFacets = Schema.Schema.Type<
 >;
 export type AttackOutcomeTrigger = Schema.Schema.Type<
   typeof SurfaceSchema.AttackOutcomeTriggerSchema
+>;
+export type SpellOutcomeTrigger = Schema.Schema.Type<
+  typeof SurfaceSchema.SpellOutcomeTriggerSchema
 >;
 export type WeaponAttackDamageDieFloorTrigger = Schema.Schema.Type<
   typeof SurfaceSchema.WeaponAttackDamageDieFloorTriggerSchema
@@ -1114,9 +1134,6 @@ export type ClassSpellcastingCreation = Schema.Schema.Type<
 export type SpellbookRitualAccessMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.SpellbookRitualAccessMechanicsSchema
 >;
-export type RestSpellSlotRecoveryMechanics = Schema.Schema.Type<
-  typeof SurfaceSchema.RestSpellSlotRecoveryMechanicsSchema
->;
 export type FailedAbilityCheckResourceBoostMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.FailedAbilityCheckResourceBoostMechanicsSchema
 >;
@@ -1156,8 +1173,8 @@ export type IndomitableMechanics = Schema.Schema.Type<
 export type TacticalMasterMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.TacticalMasterMechanicsSchema
 >;
-export type AbjureFoesMechanics = Schema.Schema.Type<
-  typeof SurfaceSchema.AbjureFoesMechanicsSchema
+export type MagicActionSaveGatedConditionMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.MagicActionSaveGatedConditionMechanicsSchema
 >;
 export type AcrobaticMovementMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.AcrobaticMovementMechanicsSchema
@@ -1176,6 +1193,9 @@ export type SteadyAimMechanics = Schema.Schema.Type<
 >;
 export type D20TestDieMinimumMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.D20TestDieMinimumMechanicsSchema
+>;
+export type ClassCantripDamageAbilityModifierMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.ClassCantripDamageAbilityModifierMechanicsSchema
 >;
 export type PotentCantripMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.PotentCantripMechanicsSchema
@@ -1282,6 +1302,32 @@ export type SpeciesLineageChoiceMechanics =
 export type SpeciesLineageAbilitySpellAccessMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.SpeciesLineageAbilitySpellAccessMechanicsSchema
 >;
+/** One option of a class feature acquisition choice (Divine Order, Blessed Strikes). */
+export type ClassFeatureAcquisitionOption =
+  ClassFeatureAcquisitionChoiceMechanics["options"][number];
+
+/**
+ * The passive grants a chosen class feature option gives the character build:
+ * its own, or those of its passive parts. An option whose mechanics run in
+ * battle, such as an on-hit trigger, gives none.
+ */
+export function classFeatureAcquisitionOptionPassiveGrants(
+  option: ClassFeatureAcquisitionOption,
+): Extract<
+  ClassFeatureAcquisitionOption["mechanics"],
+  { readonly family: "passive" }
+>["grants"] {
+  return Match.value(option.mechanics).pipe(
+    Match.discriminatorsExhaustive("family")({
+      passive: ({ grants }) => grants,
+      on_hit_trigger: () => [],
+      class_cantrip_damage_ability_modifier: () => [],
+      composite: ({ parts }) =>
+        parts.flatMap((part) => (part.family === "passive" ? part.grants : [])),
+    }),
+  );
+}
+
 /** One option of a species lineage choice trait. */
 export type SpeciesLineageOption =
   SpeciesLineageChoiceMechanics["options"][number];

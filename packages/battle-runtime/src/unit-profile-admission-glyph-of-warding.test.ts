@@ -1,7 +1,8 @@
+import { isConditionActiveEffectEndingBy } from "./active-effect/condition-ledger.ts";
 import {
+  BATTLE_WITHOUT_AURAS,
   combatantConditions,
-  isConditionActiveEffectEndingBy,
-} from "./active-effect/condition-ledger.ts";
+} from "./battle-reducer/combatant-conditions.ts";
 import { Schema } from "effect";
 import { SpatialMeleeSpellAttackProxyRepeatTargetingSchema } from "./active-effect/codecs.ts";
 import { admittedSpellInvocationCastingFacts } from "./battle-reducer/spell-procedure-profiles/profile.ts";
@@ -165,6 +166,19 @@ import {
   statBlockWithCreatureType,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics.ts";
+import {
+  answerHole,
+  castingsUsed,
+  CHARISMA_MODIFIER,
+  elementalsRefOf,
+  hpOf,
+  offeredModifiers,
+  RIDER_TARGET_HP,
+  riderBattle,
+  withElementals,
+  withModifiers,
+} from "./spell-attack-rider-modifier.test-support.ts";
+import { damageRollFillWithGroups } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   ReplayContinuationExecution,
@@ -1599,7 +1613,10 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     ).toBeNull();
     expect(casterSpellSlotExpended(released.state, 2)).toBe(0);
     expect(
-      combatantConditions(requireCombatant(released.state, spellTargetId)),
+      combatantConditions(
+        BATTLE_WITHOUT_AURAS,
+        requireCombatant(released.state, spellTargetId),
+      ),
     ).toEqual(expect.objectContaining({ paralyzed: true }));
     expect(
       requireCombatant(released.state, spellTargetId).activeEffects,
@@ -2730,10 +2747,18 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
       isConditionActiveEffectEndingBy(effect, "shake"),
     );
 
-    expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
-    expect(hasCondition(combatantConditions(target), "incapacitated")).toBe(
-      true,
-    );
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
+        "charmed",
+      ),
+    ).toBe(true);
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
+        "incapacitated",
+      ),
+    ).toBe(true);
     expect(Number(effectiveWalkSpeed(released.state, target))).toBe(0);
     expect(control).toMatchObject({
       kind: "condition",
@@ -2786,11 +2811,17 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
         isConditionActiveEffectEndingBy(effect, "shake"),
       ),
     ).toBe(false);
-    expect(hasCondition(combatantConditions(expiredTarget), "charmed")).toBe(
-      false,
-    );
     expect(
-      hasCondition(combatantConditions(expiredTarget), "incapacitated"),
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, expiredTarget),
+        "charmed",
+      ),
+    ).toBe(false);
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, expiredTarget),
+        "incapacitated",
+      ),
     ).toBe(false);
     expect(
       Number(
@@ -2919,10 +2950,18 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
       isConditionActiveEffectEndingBy(effect, "shake"),
     );
 
-    expect(hasCondition(combatantConditions(target), "charmed")).toBe(true);
-    expect(hasCondition(combatantConditions(target), "incapacitated")).toBe(
-      true,
-    );
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
+        "charmed",
+      ),
+    ).toBe(true);
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
+        "incapacitated",
+      ),
+    ).toBe(true);
     expect(Number(effectiveWalkSpeed(afterDecline.state, target))).toBe(0);
     expect(control).toMatchObject({
       kind: "condition",
@@ -3896,7 +3935,10 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     };
     expect(
       hasCondition(
-        combatantConditions(requireCombatant(state, spellTargetId)),
+        combatantConditions(
+          BATTLE_WITHOUT_AURAS,
+          requireCombatant(state, spellTargetId),
+        ),
         "charmed",
       ),
     ).toBe(true);
@@ -3920,9 +3962,12 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     if (resolved.tag !== "released") return;
     const damagedTarget = requireCombatant(resolved.state, spellTargetId);
     expect(Number(damagedTarget.hp)).toBe(12);
-    expect(hasCondition(combatantConditions(damagedTarget), "charmed")).toBe(
-      false,
-    );
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, damagedTarget),
+        "charmed",
+      ),
+    ).toBe(false);
     expect(
       damagedTarget.activeEffects.some(
         (effect) =>
@@ -4014,9 +4059,12 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     if (resolved.tag !== "released") return;
     const target = requireCombatant(resolved.state, spellTargetId);
     expect(Number(target.hp)).toBe(1);
-    expect(hasCondition(combatantConditions(target), "unconscious")).toBe(
-      false,
-    );
+    expect(
+      hasCondition(
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
+        "unconscious",
+      ),
+    ).toBe(false);
     if (target.origin.kind !== "character") {
       throw new Error("Expected Relentless Endurance target character.");
     }
@@ -5778,6 +5826,21 @@ function storedSpellInvocation(
     preparedSpells: [spellRecord(storedSpellId)],
     spellSlots: caster.spellSlots ?? [{ spellLevel: slotLevel, count: 1 }],
   });
+  return storedSpellInvocationIn(
+    session,
+    storedSpellId,
+    slotLevel,
+    expectedProcedure,
+  );
+}
+
+/** The caster's prepared spell-slot casting of the spell, to store. */
+function storedSpellInvocationIn(
+  session: BattleRuntimeSession,
+  storedSpellId: string,
+  slotLevel: TestSpellSlotLevel,
+  expectedProcedure?: GlyphStoredSpellInvocationCandidate["procedure"],
+): GlyphStoredSpellInvocationCandidate {
   const invocation = session.context.characters
     .get(spellCasterId)
     ?.spellPresentationSources.map((source) => source.invocation)
@@ -6029,13 +6092,14 @@ function spellCastInterruptionReactionTriggerFact(input: {
   readonly casterId: CombatantId;
 }): BattleSpellCastReactionFact {
   return {
-    kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+    kind: "spellCasterWithinReactionRange",
     reactorId: input.reactorId,
     casterId: input.casterId,
     sourceProcedureRef: battleProcedureExecutionRefForTest(
       String(spellCastInterruptionReactionUnitId),
     ),
     rangeFeet: movementFeet(60),
+    reactorCanSeeCaster: true,
   };
 }
 
@@ -6990,3 +7054,99 @@ function glyphReplayProcedure(
     },
   };
 }
+
+describe("glyph stored spell attack: another spell's rider roll", () => {
+  test("offers and adds the Emanation's modifier as that casting's use", () => {
+    const session = riderBattle();
+    const state = stateWithGlyphEffect(
+      requireCompletedGlyphEffect({
+        anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
+        release: {
+          kind: "spellGlyph",
+          storedInvocation: storedSpellInvocationIn(
+            session,
+            guidingBoltUnitId,
+            1,
+          ),
+        },
+      }),
+      withElementals(session),
+    );
+    const elementalsRef = elementalsRefOf(state);
+    const needsContext = releaseGlyphStoredSpell({
+      executionRegistry,
+      state,
+      profile: requireGlyphStoredSpellProfile(),
+      witness: storedSingleCreatureReleaseWitness(
+        glyphEffectRef(state),
+        [],
+        spellTargetId,
+        [],
+      ),
+    });
+    if (needsContext.tag !== "needsTargetSpatialFacts") {
+      throw new Error("Expected the release to ask for spatial facts.");
+    }
+    const release = (fills: readonly BattleFill[]) =>
+      releaseGlyphStoredSpell({
+        executionRegistry,
+        state,
+        profile: requireGlyphStoredSpellProfile(),
+        witness: storedSingleCreatureReleaseWitness(
+          glyphEffectRef(state),
+          fills,
+          spellTargetId,
+          [
+            {
+              kind: "rangedAttackEnemyProximity",
+              attackerId: needsContext.request.casterId,
+              procedureRef: needsContext.request.sourceProcedureRef,
+              enemies: [
+                {
+                  enemyId: spellTargetId,
+                  distanceFeet: movementFeet(10),
+                  enemyCanSeeAttacker: true,
+                },
+              ],
+            },
+          ],
+        ),
+      });
+    // A hit, then the Emanation's Fire damage.
+    const fills: BattleFill[] = [];
+    let needs = release(fills);
+    while (needs.tag === "needsHoles") {
+      const [hole] = requireFrontierHoles(needs);
+      if (hole === undefined || hole.kind === "rolledDice") break;
+      fills.push(answerHole(hole, "fire"));
+      needs = release(fills);
+    }
+    const damage = requireReleaseHole(
+      expectNeedsReleaseHoles(needs),
+      "rolledDice",
+    );
+    // Guiding Bolt's Radiant roll offers nothing; the Emanation's Fire does.
+    const offered = offeredModifiers(damage);
+    expect(
+      offered.map(({ groupIndex, riderSourceProcedureRef }) => ({
+        groupIndex,
+        riderSourceProcedureRef,
+      })),
+    ).toEqual([{ groupIndex: 1, riderSourceProcedureRef: elementalsRef }]);
+    const released = release([
+      ...fills,
+      withModifiers(
+        damageRollFillWithGroups(damage, [
+          [3, 3, 3, 3],
+          [4, 4],
+        ]),
+        offered,
+      ),
+    ]);
+    if (released.tag !== "released") throw new Error(JSON.stringify(released));
+    expect(hpOf(released.state)).toBe(
+      RIDER_TARGET_HP - 12 - 8 - CHARISMA_MODIFIER,
+    );
+    expect(castingsUsed(released.state)).toEqual([elementalsRef]);
+  });
+});

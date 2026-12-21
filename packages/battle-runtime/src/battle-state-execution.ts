@@ -212,6 +212,7 @@ import {
   type ResourceCount,
   type Round as RoundType,
   type PositiveInteger as PositiveIntegerType,
+  DAMAGE_TYPES,
 } from "@dnd/shared/types";
 import type { Language } from "@dnd/shared/game-facts";
 import type {
@@ -332,6 +333,8 @@ import {
 } from "./battle-subjects.ts";
 import {
   type CharacterBattleMetamagicOptionFact,
+  type CharacterBattleActivationAlternateCost,
+  type CharacterBattleSpellSlotForFeatureUseExchange,
   type CharacterBattleMetamagicState,
   type CharacterBattleResourceState,
   type CharacterBattleSpellcastingExecutionState,
@@ -361,6 +364,11 @@ import type {
   StagedSaveConditionSpellProcedureExecution,
   TemporaryAbilityCheckRollModeConcurrentDurationModeLimit,
   TemporaryAbilityCheckRollModeSelectedMode,
+  SaveGatedDamageCastingTime,
+  SpellEmanationAuraSpellProcedureExecution,
+  OriginAttachedPersistentAreaCasterBonusAction,
+  OriginAttachedPersistentAreaDamage,
+  OriginAttachedPersistentAreaLifecycle,
 } from "./procedure-execution/spell-procedure-execution.ts";
 import type {
   CantripSpellAccess,
@@ -434,7 +442,9 @@ import type {
   SpellCreatedHeldObjectActiveEffect,
   ControlledVerticalSuspensionActiveEffect,
   SpellObjectContactDamageActiveEffect,
-  SpellMarkedDamageRider,
+  BattleTurnAnchor,
+  SpellBonusActionStandardAction,
+  SpellTargetDamageRider,
   SpellTurnEndDamage,
   SpellTurnStartDamage,
   SpellTurnStartDamageSave,
@@ -470,12 +480,17 @@ import {
 import {
   BRUTAL_STRIKE_EFFECT_DECISION_CHOICES,
   BRUTAL_STRIKE_OPTION_IDS,
+  type DamageTypeOptions,
 } from "./unit-feature-execution-constants.ts";
 import type {
   KnockedOutConditionState,
   KnockedOutOneHp,
 } from "./battle-reducer/knocked-out-state.ts";
-import { spellDamageRerollUnsupportedIssue } from "./battle-reducer/spell-reroll-issues.ts";
+import {
+  spellDamageRollOptionsUnsupportedIssue,
+  type BattleSpellDamageRollAbilityModifierFill,
+  type BattleSpellDamageRollAbilityModifierOption,
+} from "./battle-reducer/spell-damage-roll-ability-modifier.ts";
 import type {
   BattleEffectExecutionOrdinal,
   BattleEffectExecutionRef,
@@ -537,6 +552,7 @@ export type {
   MarkedDamageRiderRetargetTiming,
   MarkedDamageRiderTransferState,
   ObjectContactPenaltyActiveEffect,
+  OriginAttachedPersistentAreaSaveDamageActiveEffect,
   CreatureTypeProtectionPreventedCondition,
   SelfTransformationModeEffectPayload,
   SelfTransformationNaturalWeaponFacts,
@@ -856,6 +872,18 @@ export type BattleHelpAbilityCheck = {
   readonly allyId: CombatantId;
   readonly skill: Skill;
 };
+/**
+ * The creatures besides its origin that the table reported one Emanation
+ * aura reaches: those that benefit from a creature's aura, or those a spell's
+ * Emanation affects. A creature is listed for at most one aura of a feature;
+ * the origin benefits from its own aura unless it is listed for another. An
+ * aura the table reported empty has no entry.
+ */
+export type BattleEmanationAuraMembers = {
+  readonly originId: CombatantId;
+  readonly auraRef: BattleProcedureExecutionRef;
+  readonly memberIds: ReadonlyNonEmptyArray<CombatantId>;
+};
 export type GlyphStoredSpellReleaseReplayContext = {
   readonly profile: GlyphStoredSpellReleaseProfile;
   readonly witness: Omit<GlyphStoredSpellReleaseWitness, "fills">;
@@ -1046,10 +1074,10 @@ export type BattleAttackHitAfterDamage = {
   /** The creatures the uses ordered before the damage moved or pushed. */
   readonly relocatedCreatureIds: readonly CombatantId[];
   /**
-   * The uses the hit offered to join its damage (Sneak Attack's dice), whose
-   * decisions stay among the hit's fills.
+   * The uses the hit offered to join its damage (Sneak Attack's dice), with
+   * the choices each offered, whose decisions stay among the hit's fills.
    */
-  readonly damageUseRefs: readonly BattleProcedureExecutionRef[];
+  readonly damageUses: readonly BattleAttackDamageUseOffer[];
   /**
    * The spells the hit offered to cast on the creature it hit (Ensnaring
    * Strike), each a use among the hit's things, whose decisions stay among
@@ -1093,11 +1121,11 @@ export type BattleAttackRollRecord = {
   /** Where the attacker was hidden before the attack revealed it. */
   readonly hiddenBeforeAttack: BattleHiddenState | null;
   /** The damage riders the hit offers, each that just happens and each its owner can deal. */
-  readonly damageRiders: readonly AttackDamageRider[];
+  readonly damageRiders: readonly OfferedAttackDamageRider[];
   readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
   readonly damageDieFloorChoices: readonly BattleProcedureExecutionRef[];
   readonly spellWeaponDamageRiders: readonly SpellAttackDamageComponent[];
-  readonly spellMarkedDamageRiders: readonly SpellMarkedDamageRider[];
+  readonly spellTargetDamageRiders: readonly SpellTargetDamageRider[];
   /**
    * The spells the attacker can cast as the attack hits whose damage joins
    * the attack's (Divine Smite), each a use decided when the damage's turn
@@ -1308,6 +1336,7 @@ export type BattleAttackHostSubject =
       BattleSubject,
       { readonly tag: "bonusAction"; readonly action: "offHandAttack" }
     >
+  | Extract<BattleSubject, { readonly tag: "attackActionOffHandAttack" }>
   | Extract<
       BattleSubject,
       {
@@ -1578,6 +1607,8 @@ type BattleActiveInterruptProcedure = {
   readonly pendingAttackDamageReductions?: ReadonlyNonEmptyArray<BattlePendingAttackDamageReduction>;
 };
 type BattleInterruptCheckpointBase = {
+  /** Outcomes already produced before the work this checkpoint resumes. */
+  readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
   readonly eligibleResponders: readonly CombatantId[];
   readonly offeredResponders: readonly CombatantId[];
   readonly choices: readonly BattleInterruptProcedureChoice[];
@@ -1704,16 +1735,21 @@ export type BattleInterruptFrame =
       readonly kind: "interruptCheckpoint";
       readonly frame: BattleInterruptCheckpoint;
     }
-  | BattleFlySpeedGrantEndFallCleanupFrame
-  | BattleFallDamageLandingMitigationFrame
-  | BattleReplayContinuationFrame
-  | BattleAttackDamageContinuationConcentrationFrame
-  | BattleAttackDamageContinuationRepeatSaveFrame
-  | BattleAttackDamageContinuationConsequencesFrame
-  | BattleAttackDamageContinuationCunningStrikeFrame
-  | BattleMarkedSecondaryAfterPrimaryFrame
-  | BattlePrimaryAttackFollowUpFrame
-  | BattleFollowUpAttackFrame;
+  | ((
+      | BattleFlySpeedGrantEndFallCleanupFrame
+      | BattleFallDamageLandingMitigationFrame
+      | BattleReplayContinuationFrame
+      | BattleAttackDamageContinuationConcentrationFrame
+      | BattleAttackDamageContinuationRepeatSaveFrame
+      | BattleAttackDamageContinuationConsequencesFrame
+      | BattleAttackDamageContinuationCunningStrikeFrame
+      | BattleMarkedSecondaryAfterPrimaryFrame
+      | BattlePrimaryAttackFollowUpFrame
+      | BattleFollowUpAttackFrame
+    ) & {
+      /** Outcomes retained until the suspended work finally resolves. */
+      readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
+    });
 export type BattleInterruptCheckpointFrame = Extract<
   BattleInterruptFrame,
   { readonly kind: "interruptCheckpoint" }
@@ -2113,6 +2149,11 @@ export type BattleCompelledApproachMovementFact = {
   readonly kind: "compelledApproachShortestDirectRouteTowardSource";
   readonly movedWithinFiveFeetOfSource: boolean;
 };
+/**
+ * The table's ruling that the route moves the creature away from the source
+ * compelling it: by the fastest available means (Command's Flee), or as far
+ * from the source as it can get (a move-away condition such as Turn Undead's).
+ */
 export type BattleCompelledFleeMovementFact = {
   readonly kind: "compelledFleeFastestAvailableRouteAwayFromSource";
 };
@@ -2201,11 +2242,6 @@ export type BattleTargetSpatialFact =
       readonly damageDisposition: BattleObjectDamageDisposition;
     }
   | {
-      readonly kind: "retaliationDamagerWithinFiveFeet";
-      readonly damagedId: CombatantId;
-      readonly damageSourceId: CombatantId;
-    }
-  | {
       readonly kind: "cleaveSecondTargetWithin5FeetOfFirstTarget";
       readonly attackerId: CombatantId;
       readonly firstTargetId: CombatantId;
@@ -2260,9 +2296,10 @@ export type BattleTargetSpatialFact =
       readonly distanceFeet?: MovementFeet;
       /**
        * The degree of cover the table rules between the caster and the target.
-       * Without it, no cover applies.
+       * Ordinary spell attacks treat omission as no cover; Blindsight requires an explicit degree, including none.
        */
-      readonly cover?: RuledCoverType;
+      readonly cover?: CoverType;
+      readonly attackerCover?: CoverType;
     }
   | {
       /**
@@ -2291,6 +2328,17 @@ export type BattleTargetSpatialFact =
     }
   | {
       readonly kind: "unitFeatureVisibleTargetWithinRange";
+      readonly actorId: CombatantId;
+      readonly targetId: CombatantId;
+      readonly sourceProcedureRef: BattleProcedureExecutionRef;
+      readonly rangeFeet: MovementFeet;
+    }
+  | {
+      /**
+       * Table-supplied evidence that a feature's target is within its range,
+       * whether or not the user sees it.
+       */
+      readonly kind: "unitFeatureTargetWithinRange";
       readonly actorId: CombatantId;
       readonly targetId: CombatantId;
       readonly sourceProcedureRef: BattleProcedureExecutionRef;
@@ -2521,11 +2569,18 @@ export type BattleTargetSpatialFact =
       readonly rangeFeet: MovementFeet;
     }
   | {
-      readonly kind: "reactionSpellDamagerVisibleWithinRange";
+      /**
+       * The table's report that the creature that damaged a reactor is within
+       * the range of the reactor's damage-taken Reaction (sourceProcedureRef),
+       * and whether the reactor can see it. The Reaction's trigger decides
+       * whether sight is required.
+       */
+      readonly kind: "damageSourceWithinReactionRange";
       readonly reactorId: CombatantId;
       readonly damageSourceId: CombatantId;
       readonly sourceProcedureRef: BattleProcedureExecutionRef;
       readonly rangeFeet: MovementFeet;
+      readonly reactorCanSeeSource: boolean;
     }
   | {
       readonly kind: "enemyZeroHitPointTemporaryHitPointsBeneficiaryWithinRange";
@@ -2566,11 +2621,18 @@ export type BattleTargetSpatialFact =
       readonly rangeFeet: MovementFeet;
     }
   | {
-      readonly kind: "spellCastInterruptionTriggerCasterVisibleWithinRange";
+      /**
+       * The table's report that a spell's caster is within the range of the
+       * reactor's spell-cast Reaction (sourceProcedureRef), and whether the
+       * reactor can see it. The Reaction's trigger decides whether sight is
+       * required.
+       */
+      readonly kind: "spellCasterWithinReactionRange";
       readonly reactorId: CombatantId;
       readonly casterId: CombatantId;
       readonly sourceProcedureRef: BattleProcedureExecutionRef;
       readonly rangeFeet: MovementFeet;
+      readonly reactorCanSeeCaster: boolean;
     }
   | {
       readonly kind: "grappleTargetWithinReach";
@@ -2683,7 +2745,7 @@ export type BattleSavingThrowRelationshipFactRequest = {
 };
 export type BattleSpellCastReactionFact = Extract<
   BattleTargetSpatialFact,
-  { readonly kind: "spellCastInterruptionTriggerCasterVisibleWithinRange" }
+  { readonly kind: "spellCasterWithinReactionRange" }
 >;
 export type BattleDamageRelationshipQuestionFacts =
   | {
@@ -2918,6 +2980,14 @@ export type BattleMagicSuppressionAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "magicSuppressionSelfEmanation" }
 >;
+export type BattleCasterDesignatedSelfEmanationAreaChoice = Extract<
+  BattleSpellAreaIdentityChoice,
+  { readonly kind: "casterDesignatedSelfEmanationArea" }
+>;
+export type BattleSelfEmanationAreaChoice = Extract<
+  BattleSpellAreaIdentityChoice,
+  { readonly kind: "selfEmanationArea" }
+>;
 export type BattlePointOriginCubeAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "pointOriginCubeArea" }
@@ -2957,6 +3027,19 @@ export type BattleSpellAreaIdentityChoice =
       readonly areaId: BattleAreaId;
       readonly originAnchor: BattleSpellAreaOriginAnchor;
       readonly spellCreatedLightOverlaps: readonly BattleSpellCreatedLightAreaOverlap[];
+    }
+  | {
+      // A self-origin Emanation and the creatures its caster designated, at
+      // casting, to be unaffected by it (Spirit Guardians).
+      readonly kind: "casterDesignatedSelfEmanationArea";
+      readonly areaId: BattleAreaId;
+      readonly unaffectedCreatureIds: readonly CombatantId[];
+    }
+  | {
+      // A self-origin Emanation whose caster designates no creature to be
+      // unaffected by it (Conjure Woodland Beings).
+      readonly kind: "selfEmanationArea";
+      readonly areaId: BattleAreaId;
     }
   | {
       readonly kind: "magicSuppressionSelfEmanation";
@@ -3249,6 +3332,23 @@ type DuplicateHitInterceptionSpellInvocationShape = {
 };
 export type DuplicateHitInterceptionSpellInvocation =
   CanonicalAuthoredSpellInvocation<DuplicateHitInterceptionSpellInvocationShape>;
+type SpellDamageZeroHitPointProtectionInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "spellDamageZeroHitPointProtection";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly targeting: SpellTargetListTargeting;
+  readonly activeEffect: BattleSpellActiveEffectTemplate<
+    Extract<
+      BattleActiveEffect,
+      { readonly kind: "spellDamageZeroHitPointProtection" }
+    >
+  >;
+  readonly rangeFeet: MovementFeet;
+};
+export type SpellDamageZeroHitPointProtectionInvocation =
+  CanonicalAuthoredSpellInvocation<SpellDamageZeroHitPointProtectionInvocationShape>;
 type ConditionRemovalProtectionSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -3289,6 +3389,26 @@ type ChosenDamageResistanceSpellInvocationShape = {
 };
 export type ChosenDamageResistanceSpellInvocation =
   CanonicalAuthoredSpellInvocation<ChosenDamageResistanceSpellInvocationShape>;
+type SpellEmanationAuraSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "spellEmanationAura";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly originRole: SpellEmanationAuraSpellProcedureExecution["originRole"];
+  readonly targeting: {
+    readonly kind: "selfOriginEmanation";
+    readonly radiusFeet: MovementFeet;
+  };
+  readonly memberGrants: SpellEmanationAuraSpellProcedureExecution["memberGrants"];
+  readonly expiresAt: Extract<
+    BattleActiveEffectExpiration,
+    { readonly kind: "concentration" }
+  > & { readonly durationTicks: ElapsedTimeTicks };
+  readonly rangeFeet: MovementFeet;
+};
+export type SpellEmanationAuraSpellInvocation =
+  CanonicalAuthoredSpellInvocation<SpellEmanationAuraSpellInvocationShape>;
 type DirectConditionRemovalSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -3421,7 +3541,7 @@ type GrantedAreaSaveDamageActionSpellInvocationShape = {
         { readonly kind: "grantedAreaSaveDamageAction" }
       >
     >,
-    "damageType"
+    "damageType" | "castOn"
   >;
   readonly dc: DcSource;
   readonly coneLengthFeet: GrantedAreaSaveDamageActionSpellProcedureExecution["coneLengthFeet"];
@@ -3519,8 +3639,12 @@ type WeaponDamageRiderSpellInvocationShape = {
   readonly procedure: "weaponDamageRider";
   readonly spell: BattleSpellAdmissionSource;
   readonly actionCost: "magicAction" | "bonusAction";
-  readonly activeEffect: BattleSpellActiveEffectTemplate<
-    Extract<BattleActiveEffect, { readonly kind: "spellWeaponDamageRider" }>
+  /** The rider's facts; the casting's turn is bound when it is cast. */
+  readonly activeEffect: Omit<
+    BattleSpellActiveEffectTemplate<
+      Extract<BattleActiveEffect, { readonly kind: "spellWeaponDamageRider" }>
+    >,
+    "castOn"
   >;
 };
 export type WeaponDamageRiderSpellInvocation =
@@ -3584,11 +3708,15 @@ type AfterHitTimedDamageAndSaveSpellInvocationShape = {
     readonly expr: DiceExpr;
     readonly damageType: DamageType;
   };
-  readonly activeEffect: BattleSpellActiveEffectTemplate<
-    Extract<
-      BattleActiveEffect,
-      { readonly kind: "spellTurnStartDamageAndSave" }
-    >
+  /** The effect's facts; the casting's turn is bound when it is cast. */
+  readonly activeEffect: Omit<
+    BattleSpellActiveEffectTemplate<
+      Extract<
+        BattleActiveEffect,
+        { readonly kind: "spellTurnStartDamageAndSave" }
+      >
+    >,
+    "castOn"
   >;
 };
 export type AfterHitTimedDamageAndSaveSpellInvocation =
@@ -3945,6 +4073,7 @@ type SupportedSpellInvocationShape =
   | SpellHostedWeaponAttackInvocation
   | WeaponAttackOverrideSpellInvocation
   | ChosenDamageResistanceSpellInvocation
+  | SpellEmanationAuraSpellInvocation
   | DamageReductionSpellInvocation
   | LinkedDefenseResistanceDamageShareSpellInvocation
   | TemporaryAbilityCheckRollModeSpellInvocation
@@ -4034,10 +4163,7 @@ type SupportedSpellInvocationShape =
   | (DamageSpellSource & {
       readonly procedure: "saveGatedDamage";
       readonly spell: BattleSpellAdmissionSource;
-      readonly castingTime: Exclude<
-        SpellInvocationCastingTime,
-        { readonly kind: "bonusAction" }
-      >;
+      readonly castingTime: SaveGatedDamageCastingTime;
       readonly ability: Ability;
       readonly dc: DcSource;
       readonly targeting: SaveGatedDamageSpellTargeting;
@@ -4290,6 +4416,23 @@ type SupportedSpellInvocationShape =
   | {
       readonly access: LeveledSpellAccess;
       readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "persistentAreaSaveDamage";
+      readonly lifecycle: OriginAttachedPersistentAreaLifecycle;
+      readonly casterBonusAction: OriginAttachedPersistentAreaCasterBonusAction;
+      readonly spell: BattleSpellAdmissionSource;
+      readonly ability: Extract<Ability, "wis">;
+      readonly dc: DcSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "selfOriginEmanation" }
+      >;
+      readonly durationTicks: ElapsedTimeTicks;
+      readonly rangeFeet: MovementFeet;
+      readonly damage: OriginAttachedPersistentAreaDamage;
+    }
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
       readonly procedure: "directionalPersistentArea";
       readonly spell: BattleSpellExecutionSource;
       readonly ability: Extract<Ability, "str">;
@@ -4465,6 +4608,7 @@ type SupportedSpellInvocationShape =
   | PerceptionGatedAttackRollDefenseSpellInvocation
   | DuplicateHitInterceptionSpellInvocation
   | ConditionRemovalProtectionSpellInvocation
+  | SpellDamageZeroHitPointProtectionInvocation
   | DirectConditionRemovalSpellInvocation
   | ConditionImmunityAndTurnStartTemporaryHitPointsSpellInvocation
   | SelfTransformationModeSpellInvocation
@@ -4483,8 +4627,11 @@ type SupportedSpellInvocationShape =
       readonly spell: BattleSpellAdmissionSource;
       readonly actionCost: "bonusAction";
       readonly activeEffect: BattleSpellActiveEffectTemplate<
-        Extract<BattleActiveEffect, { readonly kind: "spellDashBonusAction" }>
-      >;
+        Extract<
+          BattleActiveEffect,
+          { readonly kind: "spellBonusActionStandardAction" }
+        >
+      > & { readonly action: "dash" };
     }
   | {
       readonly access: LeveledSpellAccess;
@@ -4520,6 +4667,7 @@ type SupportedSpellInvocationShape =
       readonly procedure: "spellCastInterruptionReaction";
       readonly spell: BattleSpellExecutionSource;
       readonly triggerComponents: readonly SpellComponent[];
+      readonly triggerRequiresVisibleCaster: boolean;
       readonly ability: Extract<Ability, "con">;
       readonly dc: DcSource;
       readonly targeting: Extract<
@@ -4598,6 +4746,15 @@ export type BattleExecutableSpellInvocation<
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
 };
 
+/** An executable cast of an Emanation that moves with its caster. */
+export type BattleOriginAttachedPersistentAreaSaveDamageInvocation = Extract<
+  BattleExecutableSpellInvocation,
+  {
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: { readonly kind: "originAttached" };
+  }
+>;
+
 type AnySupportedDamageSpellInvocation = Exclude<
   SupportedSpellInvocation,
   {
@@ -4620,7 +4777,9 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "seeInvisibleObserverSight"
       | "duplicateHitInterception"
       | "conditionRemovalProtection"
+      | "spellDamageZeroHitPointProtection"
       | "chosenDamageResistance"
+      | "spellEmanationAura"
       | "conditionImmunityAndTurnStartTemporaryHitPoints"
       | "selfTransformationMode"
       | "scalarBuff"
@@ -4790,6 +4949,11 @@ export type BattleTurnResources = ActionEconomyState & {
   readonly pendingAttackRollMissToHitReplacementSelection?: PendingAttackRollMissToHitReplacementSelection;
   readonly lightWeaponAttackMade?: {
     readonly weaponItemId: BattleObjectId;
+    /**
+     * The Light property's one extra attack this turn has been made, as a
+     * Bonus Action or, with Nick, as part of the Attack action.
+     */
+    readonly extraAttackMade?: true;
   };
   readonly dashMovementBonusFeet: MovementFeet;
   readonly disengaged: boolean;
@@ -4837,6 +5001,26 @@ export type AttackDamageRider = {
     readonly damageType: DamageType;
   };
 };
+/**
+ * A damage rider a hit offers, before its owner decides on it: its extra
+ * damage has a settled type, or a type its owner chooses as they deal it.
+ */
+export type OfferedAttackDamageRider =
+  | (AttackDamageRider & { readonly damageTypeOptions?: never })
+  | DamageTypeChoiceAttackDamageRider;
+/**
+ * An optional damage rider whose extra damage takes the type its owner
+ * chooses from its options as they deal it (Divine Strike's "Necrotic or
+ * Radiant damage (your choice)").
+ */
+export type DamageTypeChoiceAttackDamageRider = Omit<
+  AttackDamageRider,
+  "optional" | "damage"
+> & {
+  readonly optional: true;
+  readonly damage: Omit<AttackDamageRider["damage"], "damageType">;
+  readonly damageTypeOptions: DamageTypeOptions;
+};
 export type SpellWeaponDamageRider = Extract<
   BattleActiveEffect,
   { readonly kind: "spellWeaponDamageRider" }
@@ -4844,6 +5028,13 @@ export type SpellWeaponDamageRider = Extract<
 export type SpellAttackDamageComponent = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly sourceCombatantId: CombatantId;
+  /**
+   * The turn the spell was cast on, when this is the spell's own damage (a
+   * smite's, Divine Favor's), so a modifier on "one damage roll of that
+   * spell" can name the casting; null when the spell changes the attack's own
+   * damage instead (Enlarge/Reduce's 1d4).
+   */
+  readonly castOn: BattleTurnAnchor | null;
   readonly damage: {
     readonly expr: DiceExpr;
     readonly damageType: DamageType;
@@ -4851,18 +5042,23 @@ export type SpellAttackDamageComponent = {
   readonly operation?: "add" | "subtract";
   readonly minimumDamageTotal?: 1;
 };
+/** The spell procedures whose damage joins the hit's damage roll. */
+export const ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES = [
+  "afterHitDamage",
+  "afterHitTimedDamageAndSave",
+  "afterHitDamageAndIllumination",
+  "spellHostedWeaponAttack",
+] as const;
 export type AttackSpellDamageAddition = SpellAttackDamageComponent & {
   readonly kind: "attackSpellDamageAddition";
-  readonly sourceProcedure:
-    | "afterHitDamage"
-    | "afterHitTimedDamageAndSave"
-    | "afterHitDamageAndIllumination"
-    | "spellHostedWeaponAttack";
+  readonly sourceProcedure: (typeof ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES)[number];
 };
 export type {
   MarkedDamageRiderAbilityCheckBehavior,
   MarkedDamageRiderFindingAdvantage,
+  SpellEmanationTargetDamageRider,
   SpellMarkedDamageRider,
+  SpellTargetDamageRider,
 } from "./active-effect/types.ts";
 export type AttackDamageRiderUsage = {
   readonly attackerId: CombatantId;
@@ -4967,10 +5163,36 @@ export type CharacterBattleUnarmoredArmorClassBases = {
   >;
 };
 
+/**
+ * One casting of a spell: the caster's spell procedure and the turn it was
+ * cast on, which its lasting effects record as the turn they started on. A
+ * caster can expend only one spell slot on a turn (SRD 5.2.1 spells.md), so a
+ * leveled spell's procedure and turn name one casting.
+ */
+export type BattleSpellCasting = {
+  readonly spellProcedureRef: BattleProcedureExecutionRef;
+  readonly castOn: BattleTurnAnchor;
+};
+/**
+ * A feature's spell damage roll modifier taken by one damage roll of a
+ * casting: "one damage roll of that spell" (SRD 5.2.1 classes.md: Elemental
+ * Affinity, Empowered Evocation; ASSUMPTIONS.md A95).
+ */
+export type BattleSpellDamageRollAbilityModifierUse = {
+  readonly featureProcedureRef: BattleProcedureExecutionRef;
+  readonly casting: BattleSpellCasting;
+};
 type BattleCreatureStateCommon = {
   readonly combatantId: CombatantId;
   readonly initiative: InitiativeScore;
   readonly maxHp: Hp;
+  /**
+   * How much this battle has reduced the creature's Hit Point maximum below
+   * `maxHp` (SRD 5.2.1 playing-the-game.md, "Hit Point Maximum of 0":
+   * "Certain effects drain life energy, reducing a creature's Hit Point
+   * maximum"). A character's settlement adds it to its sheet's reduction.
+   */
+  readonly hitPointMaximumReduction: Hp;
   readonly tempHp: Hp;
   readonly activeEffects: readonly BattleActiveEffect[];
   readonly nextEffectOrdinal: BattleEffectExecutionOrdinal;
@@ -5020,7 +5242,14 @@ type BattleCreatureStateCommon = {
         readonly resources: readonly CharacterBattleResourceState[];
         readonly heroicInspiration: HeroicInspiration;
         readonly metamagic?: CharacterBattleMetamagicState;
+        readonly activationAlternateCosts?: readonly CharacterBattleActivationAlternateCost[];
+        readonly spellSlotForFeatureUseExchanges?: ReadonlyNonEmptyArray<CharacterBattleSpellSlotForFeatureUseExchange>;
         readonly spellcasting?: CharacterBattleSpellcastingExecutionState;
+        /**
+         * The castings whose damage roll took a feature's spell damage roll
+         * modifier: that casting's later rolls don't offer it again.
+         */
+        readonly spellDamageRollAbilityModifierUses: readonly BattleSpellDamageRollAbilityModifierUse[];
       }
     // Authored identity retained for companion settlement and snapshot
     // restoration. Mechanics are taken from StatBlockBattleOrigin.mechanics;
@@ -5178,6 +5407,11 @@ export type BattleState = {
   readonly helpAttacks: readonly BattleHelpAttack[];
   readonly helpAbilityChecks: readonly BattleHelpAbilityCheck[];
   readonly grapples: readonly BattleGrappleLink[];
+  /**
+   * The members the table last reported for each Emanation aura, one entry
+   * per aura. An aura with no entry has only its origin in it.
+   */
+  readonly emanationAuraMembers: readonly BattleEmanationAuraMembers[];
   readonly interruptStack: readonly BattleInterruptFrame[];
   readonly legendaryActionWindow: LegendaryActionWindow | null;
 };
@@ -5522,8 +5756,7 @@ export const RANGED_SPELL_ATTACK_TARGET_SPATIAL_FACT_KINDS = [
   "rangedAttackEnemyProximity",
   "spellLeapTargetWithinRange",
   "spellTargetKnownWilling",
-  "reactionSpellDamagerVisibleWithinRange",
-  "retaliationDamagerWithinFiveFeet",
+  "damageSourceWithinReactionRange",
   "enemyZeroHitPointTemporaryHitPointsBeneficiaryWithinRange",
   "attackAttackerCannotSeeTarget",
   "attackTargetCannotSeeAttacker",
@@ -6092,7 +6325,7 @@ type BattleKnownWillingSpellTargetSpatialFact = Extract<
 export type BattleSpellTargetAllocationSpatialFact = Extract<
   BattleTargetSpatialFact,
   {
-    readonly kind: "spellTarget" | "reactionSpellDamagerVisibleWithinRange";
+    readonly kind: "spellTarget" | "damageSourceWithinReactionRange";
   }
 >;
 type BattleFallingCreatureTargetSpatialFact = Extract<
@@ -6606,10 +6839,15 @@ export type BattleDamageRollHole = Extract<
   };
   readonly attackDamageRiders?: readonly AttackDamageRider[];
   readonly spellWeaponDamageRiders?: readonly SpellAttackDamageComponent[];
-  readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
+  readonly spellTargetDamageRiders?: readonly SpellTargetDamageRider[];
   readonly weaponDamageDiceRollChoiceProcedureRefs?: readonly BattleProcedureExecutionRef[];
   readonly attackDamageDieFloorChoiceProcedureRefs?: AttackDamageDieFloorChoiceProcedureRefs;
   readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoice;
+  /**
+   * The ability modifiers the casters' features can add to the roll groups
+   * that are a spell's own damage (a smite's, Divine Favor's, Hex's).
+   */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 type BattleSpellDamageRollContext = Extract<
   RuntimeHole & { readonly label: string },
@@ -6619,8 +6857,10 @@ type BattleSpellDamageRollContext = Extract<
   readonly critical: boolean;
 };
 export type BattleSpellDamageRollHole = BattleSpellDamageRollContext & {
-  readonly spellMarkedDamageRiders?: readonly SpellMarkedDamageRider[];
+  readonly spellTargetDamageRiders?: readonly SpellTargetDamageRider[];
   readonly spellDamageRerolls?: readonly BattleSpellDamageRerollOption[];
+  /** The ability modifiers the caster's features can add to this roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
   readonly allocatedDamageDice?: never;
 };
 export type BattleAllocatedSpellDamageRollHole =
@@ -6632,6 +6872,11 @@ export type BattleAllocatedSpellDamageRollHole =
         readonly dieSize: number;
       }[];
     };
+    /**
+     * The ability modifiers the caster's features can add to one target's
+     * roll (one Magic Missile dart), by the target's group index.
+     */
+    readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
   };
 export type BattleGrantedAreaSaveDamageActionDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -6646,6 +6891,8 @@ export type BattleGrantedAreaSaveDamageActionDamageRollHole = Extract<
       readonly dieSize: GrantedAreaSaveDamageActionSpellInvocation["damageDieSize"];
     };
   };
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleGlyphExplosiveRuneDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -6706,6 +6953,8 @@ export type BattleSpellTurnStartDamageRollHole = Extract<
         };
     readonly damage: SpellTurnStartDamage;
   };
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleSpellTurnEndDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -6718,6 +6967,8 @@ export type BattleSpellTurnEndDamageRollHole = Extract<
     readonly sourceCombatantId: CombatantId;
     readonly damage: SpellTurnEndDamage;
   };
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleSpellTurnStartSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -6963,6 +7214,8 @@ export type BattleStationaryPersistentAreaSaveDamageRollHole = Extract<
     };
   };
   readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleTranslatingPersistentAreaSaveDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -6982,6 +7235,59 @@ export type BattleTranslatingPersistentAreaSaveDamageRollHole = Extract<
     };
   };
   readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
+};
+/**
+ * The occurrences that make a creature save against a persistent area attached
+ * to its origin: the area moving into its space as the origin moves, entering
+ * the area, and ending its turn there. The area's appearance gives no save.
+ */
+export type BattleOriginAttachedPersistentAreaSaveDamageTrigger = Exclude<
+  BattleTranslatingPersistentAreaSaveDamageTrigger,
+  "appearsInArea"
+>;
+type BattleOriginAttachedPersistentAreaSaveDamageFacts = {
+  readonly topology: "originAttached";
+  readonly targetId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly sourceCombatantId: CombatantId;
+  readonly areaId: BattleAreaId;
+  readonly trigger: BattleOriginAttachedPersistentAreaSaveDamageTrigger;
+};
+export type BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole =
+  {
+    readonly holeInstanceKey: HoleInstanceKey;
+    readonly holeId: BattleHoleId;
+    readonly kind: "savingThrowOutcome";
+    readonly label: string;
+    readonly persistentAreaSaveDamage: BattleOriginAttachedPersistentAreaSaveDamageFacts & {
+      readonly save: {
+        readonly ability: Extract<Ability, "wis">;
+        readonly dc: DcSource;
+      };
+    };
+    readonly ability: Extract<Ability, "wis">;
+    readonly dc: DcSource;
+    readonly areaChoices: readonly [];
+    readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
+    readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
+    readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+  } & BattleSavingThrowAfterRollHoleOptions;
+export type BattleOriginAttachedPersistentAreaSaveDamageRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly persistentAreaSaveDamage: BattleOriginAttachedPersistentAreaSaveDamageFacts & {
+    readonly damage: {
+      readonly expr: DiceExpr;
+      readonly damageType: DamageType;
+    };
+  };
+  readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleDirectionalPersistentAreaTrigger = "endsTurnInLine";
 export type BattleDirectionalPersistentAreaSavingThrowOutcomeHole = {
@@ -7152,6 +7458,8 @@ export type BattleCollisionRepositionPersistentAreaSaveDamageRollHole = Extract<
     readonly damage: SpellTurnStartDamage;
   };
   readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleDirectedRepositionPersistentAreaSaveDamageTrigger =
   | "appearsInArea"
@@ -7197,6 +7505,8 @@ export type BattleDirectedRepositionPersistentAreaSaveDamageRollHole = Extract<
     readonly damage: SpellTurnStartDamage;
   };
   readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleAreaMovementDistanceDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -7215,6 +7525,8 @@ export type BattleAreaMovementDistanceDamageRollHole = Extract<
     };
   };
   readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
 export type BattleProtectionRelevantEffectSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -7505,7 +7817,23 @@ export type BattleD20RollModifierTerm =
         readonly sign: "-";
         readonly amount: ExhaustionD20TestPenalty;
       };
-    };
+    }
+  | BattleD20RollModifierEmanationAuraTerm;
+
+/**
+ * The saving throw bonus an active Emanation aura gives a creature in it
+ * (Aura of Protection): the aura's origin and procedure, and the bonus.
+ */
+export type BattleD20RollModifierEmanationAuraTerm = {
+  readonly source: "emanationAura";
+  readonly sourceCombatantId: CombatantId;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly delta: {
+    readonly kind: "fixedNumber";
+    readonly sign: "+";
+    readonly amount: number;
+  };
+};
 
 /** A term from a roll modifier effect, which names the effect's procedure. */
 export type BattleD20RollModifierEffectTerm = Extract<
@@ -7703,16 +8031,57 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
     }
   | {
       readonly areaInput?: never;
-      readonly targetSpatialFactRequest: Omit<
-        Extract<
-          BattleTargetSpatialFact,
-          { readonly kind: "unitFeatureVisibleTargetWithinRange" }
-        >,
-        "targetId"
-      >;
+      readonly targetSpatialFactRequest: BattleUnitFeatureTargetSpatialFactRequest;
     }
   | { readonly areaInput?: never; readonly targetSpatialFactRequest?: never }
 );
+/**
+ * The target evidence a feature's saving throw hole asks the table for: each
+ * target visible and within range, or only within range.
+ */
+export type BattleUnitFeatureTargetSpatialFactRequest =
+  | Omit<
+      Extract<
+        BattleTargetSpatialFact,
+        { readonly kind: "unitFeatureVisibleTargetWithinRange" }
+      >,
+      "targetId"
+    >
+  | Omit<
+      Extract<
+        BattleTargetSpatialFact,
+        { readonly kind: "unitFeatureTargetWithinRange" }
+      >,
+      "targetId"
+    >;
+/**
+ * The saving throw an attacker makes after hitting a member of a spell's
+ * aura with a melee attack roll (Holy Aura): the attacker is its one target,
+ * against the aura's caster's spell save DC.
+ */
+export type BattleEmanationAuraMeleeHitSavingThrowOutcomeHole = {
+  readonly kind: "savingThrowOutcome";
+  /** The spell whose aura gives the saving throw, and its caster. */
+  readonly auraRef: BattleProcedureExecutionRef;
+  readonly auraOriginId: CombatantId;
+} & Pick<
+  BattleUnitFeatureSavingThrowOutcomeHole,
+  | "holeInstanceKey"
+  | "holeId"
+  | "label"
+  | "ability"
+  | "dc"
+  | "targetIds"
+  | "targetRollModes"
+  | "targetBonuses"
+  | "targetAutomaticFailures"
+  | "relationshipFactRequest"
+  | "d20TestNaturalOneRerolls"
+  | "heroicInspirationRerolls"
+  | "failedSavingThrowRerolls"
+  | "bardicInspirationDice"
+  | "d20TestFeatureDice"
+>;
 export type BattleUnitFeatureRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
@@ -7933,6 +8302,36 @@ export type BattleConsumableHealingRecipientHole = {
   readonly choices: readonly CombatantId[];
   readonly administerRangeFeet: MovementFeet;
 };
+/**
+ * Whether, and to whom, a caster gives the Temporary Hit Points their feature
+ * grants when a cantrip of their class deals damage to a creature: themselves
+ * or another creature within range of themselves (SRD 5.2.1 classes.md:
+ * Improved Blessed Strikes, Potent Spellcasting).
+ */
+export type BattleCantripDamageTemporaryHitPointsRecipientHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "cantripDamageTemporaryHitPointsRecipient";
+  readonly label: string;
+  readonly casterId: CombatantId;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly grantedTemporaryHitPoints: Hp;
+  readonly recipientRangeFeet: MovementFeet;
+  /** The other creatures that could receive them, if within range. */
+  readonly otherCreatureChoices: readonly CombatantId[];
+};
+export type BattleCantripDamageTemporaryHitPointsRecipientFill = {
+  readonly kind: "cantripDamageTemporaryHitPointsRecipient";
+  readonly holeId: BattleHoleId;
+  readonly value:
+    | { readonly kind: "decline" }
+    | { readonly kind: "self" }
+    | {
+        readonly kind: "otherCreature";
+        readonly targetId: CombatantId;
+        readonly distanceFeet: MovementFeet;
+      };
+};
 export type BattleTemporaryHitPointChoiceHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -8007,6 +8406,7 @@ export const TRIGGERED_USE_CHOICES = [
   "use",
   ...OPEN_HAND_TECHNIQUE_DECISION_CHOICES,
   ...BRUTAL_STRIKE_OPTION_IDS,
+  ...DAMAGE_TYPES,
 ] as const;
 export type TriggeredUseChoice = (typeof TRIGGERED_USE_CHOICES)[number];
 /** The choices of a use with one body: take it or decline it. */
@@ -8015,13 +8415,28 @@ export const USE_OR_DECLINE_CHOICES = [
   "decline",
 ] as const satisfies readonly TriggeredUseChoice[];
 /**
+ * The choices of a damage use whose extra damage takes the type its owner
+ * chooses: one of its damage types, or decline (Divine Strike).
+ */
+export type DamageTypeDecisionChoices = readonly [
+  ...DamageTypeOptions,
+  "decline",
+];
+/**
  * The choices one use's decision offers: take it or decline it, or cause one
- * of its body's effects or decline (Open Hand Technique, Brutal Strike).
+ * of its body's effects or decline (Open Hand Technique, Brutal Strike), or
+ * deal its damage as one of its types or decline.
  */
 export type TriggeredUseDecisionChoices =
   | typeof USE_OR_DECLINE_CHOICES
   | typeof OPEN_HAND_TECHNIQUE_DECISION_CHOICES
-  | typeof BRUTAL_STRIKE_EFFECT_DECISION_CHOICES;
+  | typeof BRUTAL_STRIKE_EFFECT_DECISION_CHOICES
+  | DamageTypeDecisionChoices;
+/** A use the hit offered to join its damage, with the choices it offered. */
+export type BattleAttackDamageUseOffer = {
+  readonly useRef: BattleProcedureExecutionRef;
+  readonly choices: TriggeredUseDecisionChoices;
+};
 /**
  * A record whose trigger fired at an attack outcome, and whose rules text says
  * its owner "can" use it, asks whether they do (Stunning Strike, Open Hand
@@ -8086,6 +8501,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "statBlockRecharge",
   "turnStartTemporaryHitPoints",
   "turnStartHeroicInspiration",
+  "spellAuraTurnStartHealing",
   "conditionTurnStartDamage",
   "spellTurnStartDamageAndSave",
   "persistentAreaSourceTurnTranslation",
@@ -8437,6 +8853,7 @@ export type BattleHole =
   | BattleAreaMovementDistanceDamageRollHole
   | BattleStationaryPersistentAreaSaveDamageRollHole
   | BattleTranslatingPersistentAreaSaveDamageRollHole
+  | BattleOriginAttachedPersistentAreaSaveDamageRollHole
   | BattleSpellHealingRollHole
   | BattleSpellSkillChoiceHole
   | BattleSpellAbilityChoiceHole
@@ -8457,6 +8874,7 @@ export type BattleHole =
   | BattlePersistentAreaSaveCompositeSavingThrowOutcomeHole
   | BattleStationaryPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleTranslatingPersistentAreaSaveDamageSavingThrowOutcomeHole
+  | BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaDirectionChoiceHole
   | BattleConditionEndTurnSavingThrowOutcomeHole
@@ -8470,6 +8888,7 @@ export type BattleHole =
   | BattleDirectedRepositionPersistentAreaSaveDamageRollHole
   | BattleProtectionRelevantEffectSavingThrowOutcomeHole
   | BattleUnitFeatureSavingThrowOutcomeHole
+  | BattleEmanationAuraMeleeHitSavingThrowOutcomeHole
   | BattleUnitFeatureRollHole
   | BattleUnitFeatureDecisionHole
   | BattleHeroicInspirationDamageDieDecisionHole
@@ -8483,6 +8902,7 @@ export type BattleHole =
   | BattleSelfRestorationChoiceHole
   | BattleStartTurnOccurrenceOrderHole
   | BattleConsumableHealingRecipientHole
+  | BattleCantripDamageTemporaryHitPointsRecipientHole
   | BattleTemporaryHitPointChoiceHole
   | BattleTurnStartHeroicInspirationChoiceHole
   | BattleTriggeredUseDecisionHole
@@ -8518,6 +8938,7 @@ export type BattleRolledDiceFill = {
   readonly attackDamageDieFloorChoice?: AttackDamageDieFloorChoiceFill;
   readonly attackDamageAbilityModifierChoice?: AttackDamageAbilityModifierChoiceFill;
   readonly spellDamageReroll?: BattleSpellDamageRerollDecision;
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierFill>;
 };
 export const ATTACK_DAMAGE_DIE_FLOOR_CHOICE_UNSUPPORTED_DAMAGE_ROLL_OWNER_MESSAGE =
   "Attack damage die floor choices are not available for this damage-roll owner.";
@@ -8541,9 +8962,10 @@ export function validateRolledDiceFillForDiceExpr(
   fill: BattleRolledDiceFill,
   expr: DiceExpr,
 ): string | null {
-  const spellDamageRerollIssue = spellDamageRerollUnsupportedIssue(fill);
-  if (spellDamageRerollIssue !== null) {
-    return spellDamageRerollIssue;
+  const spellDamageRollOptionsIssue =
+    spellDamageRollOptionsUnsupportedIssue(fill);
+  if (spellDamageRollOptionsIssue !== null) {
+    return spellDamageRollOptionsIssue;
   }
   const attackDamageDieFloorChoiceIssue =
     attackDamageDieFloorChoiceUnsupportedIssue(fill);
@@ -8596,6 +9018,15 @@ export type BattlePersistentAreaSourceTurnTranslationFill = {
   readonly holeId: BattleHoleId;
   readonly value: {
     readonly affectedCombatantIdsInResolutionOrder: readonly CombatantId[];
+    /**
+     * For an affected creature, whether the area of each other casting of
+     * the spell also holds it as this area moves into it ("Combining Spell
+     * Effects"): needed when the battle has another casting of the spell.
+     */
+    readonly sameSpellAreaMembership?: readonly {
+      readonly combatantId: CombatantId;
+      readonly areas: import("./battle-subjects.ts").TranslatingAreaMembership;
+    }[];
   };
 };
 export type BattleSelfRestorationChoiceFill = {
@@ -8713,6 +9144,7 @@ export type BattleFill =
       readonly value: FlySpeedGrantEndFallWitness;
     }
   | BattleConsumableHealingRecipientFill
+  | BattleCantripDamageTemporaryHitPointsRecipientFill
   | BattleTemporaryHitPointChoiceFill
   | BattleTurnStartHeroicInspirationChoiceFill
   | BattleTriggeredUseDecisionFill
@@ -9111,14 +9543,11 @@ export type BattleFill =
       readonly relationshipFacts?: ReadonlyNonEmptyArray<BattleSavingThrowRelationshipFact>;
     };
 
-export type BattleBlindsight = (
-  state: BattleState,
-  observerId: CombatantId,
-  spatial: { readonly distanceFeet: MovementFeet; readonly cover: CoverType },
-) => boolean;
+import type { BattleObserverSenses } from "./battle-reducer/observer-sight.ts";
+export type { BattleObserverSenses };
 
 export type BattleResolutionCandidateInput = {
-  readonly battleBlindsight?: BattleBlindsight;
+  readonly battleObserverSenses?: BattleObserverSenses;
   readonly state: BattleState;
   readonly subject: BattleSubject;
   readonly fills: readonly BattleFill[];
@@ -9151,10 +9580,9 @@ type BonusActionStandardActionAdmissionFacts =
     }
   | {
       readonly admissionKind: "bonusActionStandardAction";
-      readonly subject: Extract<
-        BonusActionStandardActionSubject,
-        { readonly action: "dash" }
-      >;
+      readonly subject: BonusActionStandardActionSubject & {
+        readonly action: SpellBonusActionStandardAction;
+      };
       readonly bonusActionStandardActionAdmission: {
         readonly actor: CharacterBattleCreatureState;
         readonly procedure: { readonly kind: "grantedAlternateActionCost" };
@@ -9366,6 +9794,11 @@ export type OffHandAttackBattleResolutionInput =
     >
   > &
     BattleInterruptConsumerOptions;
+export type AttackActionOffHandAttackBattleResolutionInput =
+  BattleResolutionInputForSubject<
+    Extract<BattleSubject, { readonly tag: "attackActionOffHandAttack" }>
+  > &
+    BattleInterruptConsumerOptions;
 export type MartialArtsBonusUnarmedStrikeBattleResolutionInput =
   BattleResolutionInputForSubject<
     Extract<
@@ -9571,6 +10004,18 @@ export type BattleResolutionResult =
       readonly snapshot: BattleSnapshot;
       readonly routeEvents?: BattleReducerRouteEvents;
     };
+/**
+ * A result commits its state when it resolves, or when it stops for holes at a
+ * durable checkpoint boundary.
+ */
+export function battleResolutionResultCommitsState(
+  result: BattleResolutionResult,
+): boolean {
+  return (
+    result.tag === "resolved" ||
+    (result.tag === "needsHoles" && result.checkpointBoundary !== undefined)
+  );
+}
 
 export type BattleOrdinaryNeedsHolesResult<
   Holes extends ReadonlyNonEmptyArray<BattleOrdinaryHole> =
@@ -9668,6 +10113,20 @@ export type BattleSnapshot = {
   };
   readonly helpAttackMarkers: readonly BattleHelpAttackSnapshot[];
   readonly helpAbilityCheckMarkers: readonly BattleHelpAbilityCheckSnapshot[];
+  readonly emanationAuras: readonly BattleEmanationAuraSnapshot[];
+};
+
+/**
+ * One Emanation aura in the battle: its origin and procedure, its size, whether
+ * it gives its grants now, and the creatures besides its origin the table last
+ * reported it reaches.
+ */
+export type BattleEmanationAuraSnapshot = {
+  readonly originId: CombatantId;
+  readonly auraRef: BattleProcedureExecutionRef;
+  readonly radiusFeet: MovementFeet;
+  readonly active: boolean;
+  readonly memberIds: readonly CombatantId[];
 };
 
 /**
@@ -9810,6 +10269,11 @@ export type BattleTurnSnapshot = {
   readonly grapplerPunchAndGrabUsedThisTurn: readonly CombatantId[];
   readonly lightWeaponAttackMade?: {
     readonly weaponItemId: BattleObjectId;
+    /**
+     * The Light property's one extra attack this turn has been made, as a
+     * Bonus Action or, with Nick, as part of the Attack action.
+     */
+    readonly extraAttackMade?: true;
   };
   readonly dashMovementBonusFeet: MovementFeet;
   readonly disengaged: boolean;

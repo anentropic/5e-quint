@@ -1,3 +1,5 @@
+import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
+import { withoutSpellEmanationTargetDamageTypeFills } from "./spell-emanation-target-damage.ts";
 import type { SpellSaveTargetSelection } from "./saving-throw-cover.ts";
 import { isSpatialQualificationIssue } from "./ranged-attack-close-combat.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-spell-created-held-object
@@ -84,7 +86,8 @@ import {
   spellAttackSequencePartObjectTargetHoleId,
   spellAttackSequencePartTargetHoleId,
   compelledBehaviorOptionChoiceHoleId,
-  spellDamageHole,
+  isSpellDamageHoleIdFor,
+  offersSpellDamageTypeChoice,
   spellDamageTypeChoiceHole,
   spellConditionChoices,
   spellInvocationHasConditionChoice,
@@ -118,6 +121,10 @@ import {
 } from "./ranged-attack-close-combat.ts";
 import { controlledVerticalSuspensionInitialRiseHole } from "./controlled-vertical-suspension.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
+import {
+  partitionCantripDamageTemporaryHitPointsFills,
+  type CantripDamageTemporaryHitPointsFills,
+} from "./cantrip-damage-temporary-hit-points.ts";
 import { MINOR_WONDER_ACTIVE_ONE_MINUTE_EFFECT_COUNT_HOLE_ID } from "./domain-constants.ts";
 import {
   admitTriggeredUseFill,
@@ -372,6 +379,8 @@ export type SpellFillSet =
         BattleFill,
         { readonly kind: "temporaryHitPointChoice" }
       >[];
+      /** The fills for the Temporary Hit Points the cast's damage grants. */
+      readonly cantripDamageTemporaryHitPoints: CantripDamageTemporaryHitPointsFills;
       readonly healingRoll:
         | Extract<BattleFill, { readonly kind: "rolledDice" }>
         | undefined;
@@ -572,10 +581,20 @@ export function spellFillSet(
   let healingRoll:
     | Extract<BattleFill, { readonly kind: "rolledDice" }>
     | undefined;
+  const { ordinaryFills: castFills, cantripDamageTemporaryHitPoints } =
+    partitionCantripDamageTemporaryHitPointsFills(
+      withoutSpellEmanationTargetDamageTypeFills(fills),
+      {
+        state,
+        casterId: actorId,
+        procedure: invocation.procedure,
+        spellRuleFacts: invocation.spellRuleFacts,
+      },
+    );
   const { ordinaryFills, temporaryHitPointChoices } =
-    partitionSpellTemporaryHitPointChoices(fills, invocation);
+    partitionSpellTemporaryHitPointChoices(castFills, invocation);
   for (const fill of ordinaryFills) {
-    const enemyProximity = qualifySpellAttackFill({
+    const enemyProximity = qualifySpellSpatialFill({
       fill,
       invocation,
       state,
@@ -1764,17 +1783,7 @@ export function spellFillSet(
 
     if (fill.kind === "damageTypeChoice") {
       /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (
-        invocation.procedure !== "damageReduction" &&
-        invocation.procedure !== "chosenDamageResistance" &&
-        invocation.procedure !== "grantedAreaSaveDamageAction" &&
-        !(
-          invocation.procedure === "spellAttackDamage" &&
-          invocation.damage.kind === "spellAttackDamageTypeChoice"
-        ) &&
-        invocation.procedure !== "selfTransformationMode" &&
-        invocation.procedure !== "spellHostedWeaponAttack"
-      ) {
+      if (!offersSpellDamageTypeChoice(invocation)) {
         /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */
         return {
           tag: "invalid",
@@ -2022,16 +2031,9 @@ export function spellFillSet(
       }
       if (invocation.procedure === "attackBurstSaveDamage") {
         const executionInvocation = { ...invocation, sourceProcedureRef };
-        const attackDamageHole = spellDamageHole(executionInvocation, false);
-        const criticalAttackDamageHole = spellDamageHole(
-          executionInvocation,
-          true,
-        );
         const burstDamageHole = spellBurstDamageHole(executionInvocation);
-        if (
-          fill.holeId === attackDamageHole.holeId ||
-          fill.holeId === criticalAttackDamageHole.holeId
-        ) {
+        // The attack's roll carries its hit's riders, which its owner checks.
+        if (isSpellDamageHoleIdFor(invocation, fill.holeId)) {
           /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
           if (attackBurstDamageRoll !== undefined) {
             /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */
@@ -2233,6 +2235,7 @@ export function spellFillSet(
     attackBurstDamageRoll,
     healingRoll,
     temporaryHitPointChoices,
+    cantripDamageTemporaryHitPoints,
   };
 }
 
@@ -2365,7 +2368,7 @@ function isSpellAttackProximityTargetFill(
   );
 }
 
-function qualifySpellAttackFill(input: {
+function qualifySpellSpatialFill(input: {
   readonly fill: BattleFill;
   readonly invocation: RuntimeSpellProcedure;
   readonly state: BattleState;
@@ -2373,6 +2376,9 @@ function qualifySpellAttackFill(input: {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
 }): RangedAttackEnemyProximityEvidence | SpatialQualificationIssue | null {
   const { fill, invocation } = input;
+  const reactionFactsIssue = reactionSpatialFactsFillIssue(fill);
+  if (reactionFactsIssue !== null)
+    return { tag: "invalid", message: reactionFactsIssue };
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (fill.kind === "attackRoll" && fill.relationshipFacts !== undefined) {
     /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */

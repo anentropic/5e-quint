@@ -10,12 +10,14 @@ import * as Result from "effect/Result";
 import type {
   AttackOutcomeFacets,
   AttackOutcomeTrigger,
+  SpellOutcomeTrigger,
   AreaOccupantDispositionFilter,
   AreaOccupantPerceptionFilter,
   AreaExclusion,
   AreaOrigin,
   AreaShapeDescriptor,
   AreaShapeSpec,
+  AreaUnaffectedCreatureDesignation,
   Attachment,
   AttachmentRangeOrigin,
   Ability,
@@ -110,6 +112,22 @@ export function describeAttackOutcomeTrigger(t: AttackOutcomeTrigger): string {
       ? "any attack"
       : t.filter.anyOf.map(describeAttackOutcomeFacets).join(" or ");
   return `(${t.on}: ${attacks})`;
+}
+
+/** A Spell Outcome Trigger, as a trace label shows it. */
+export function describeSpellOutcomeTrigger(t: SpellOutcomeTrigger): string {
+  const spells =
+    t.filter === undefined
+      ? "any spell"
+      : [
+          t.filter.spellLevel === undefined
+            ? undefined
+            : `spell level ${t.filter.spellLevel}`,
+          t.filter.target === undefined ? undefined : `at ${t.filter.target}`,
+        ]
+          .filter((part) => part !== undefined)
+          .join(", ");
+  return `(${t.on}: ${spells})`;
 }
 
 function describeAttackOutcomeFacets(facets: AttackOutcomeFacets): string {
@@ -237,7 +255,10 @@ export function describeAttachmentHole(
         a.value.occupantPerceptionFilter,
       );
       const exclusionLabel = describeAreaExclusions(a.value.excludedAreas);
-      return `${labelPrefix}\narea\n${describeAreaShape(a.value.shape)}\n${originLabel}${occupantLabel}${perceptionLabel}${exclusionLabel}`;
+      const unaffectedLabel = describeAreaUnaffectedCreatures(
+        a.value.unaffectedCreatures,
+      );
+      return `${labelPrefix}\narea\n${describeAreaShape(a.value.shape)}\n${originLabel}${occupantLabel}${perceptionLabel}${exclusionLabel}${unaffectedLabel}`;
     }
     case "mark": {
       const transferLabel = a.value.transfer
@@ -523,6 +544,13 @@ export function describeAreaExclusions(
     ),
     Match.exhaustive,
   );
+}
+
+export function describeAreaUnaffectedCreatures(
+  unaffectedCreatures: AreaUnaffectedCreatureDesignation | undefined,
+): string {
+  if (unaffectedCreatures === undefined) return "";
+  return `\nunaffected: creatures the ${unaffectedCreatures.designatedBy} designates at ${unaffectedCreatures.designatedAt}`;
 }
 
 export function describeAreaShape(s: AreaShapeSpec): string {

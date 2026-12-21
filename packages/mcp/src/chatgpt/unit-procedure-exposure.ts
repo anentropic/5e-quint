@@ -25,7 +25,11 @@ const UNIT_PROCEDURE_EXPOSURE = {
   bonusActionDelegatedStandardActions: tools("dash", "disengage", "hide"),
   bonusActionHealingMovementRider: boundContinuation(),
   ongoingFeatureActivationMovementRider: boundContinuation(),
-  ongoingFeatureConditionImmunity: internal(),
+  ongoingFeatureAugment: internal(),
+  emanationAura: tool("report_aura_members"),
+  emanationAuraRadius: internal(),
+  emanationAuraMemberGrant: internal(),
+  featureFailedSaveDamageRoll: internal(),
   passiveInitiativeRollMode: internal(),
   brutalStrike: boundContinuation(),
   combatTurnStartHeroicInspiration: internal(),
@@ -65,11 +69,13 @@ const UNIT_PROCEDURE_EXPOSURE = {
   passiveAbilityCheckRollMode: internal(),
   passiveArmorClassBonus: internal(),
   passiveDamageResistance: internal(),
+  spellDamageRollAbilityModifier: internal(),
   passiveRangedAttackRollBonus: internal(),
   passiveSavingThrowRollMode: internal(),
   passiveSpeedBonus: internal(),
   passiveSpeedKindGrants: internal(),
   potentCantrip: internal(),
+  classCantripDamageModifier: internal(),
   reactionRollOrDamageReduction: boundContinuation(),
   remarkableAthlete: internal(),
   retaliationReactionAttack: boundContinuation(),
@@ -85,6 +91,7 @@ const UNIT_PROCEDURE_EXPOSURE = {
   weaponDamageDiceRollChoice: boundContinuation(),
   weaponMasteryCleave: boundContinuation(),
   weaponMasteryGraze: boundContinuation(),
+  weaponMasteryNick: internal(),
   weaponMasteryPush: boundContinuation(),
   weaponMasterySap: internal(),
   weaponMasterySlow: internal(),
@@ -149,6 +156,8 @@ const SHARED_UNIT_PROCEDURE_EXPOSURE = {
   passiveSpeedBonus: UNIT_PROCEDURE_EXPOSURE["passiveSpeedBonus"],
   passiveSpeedKindGrants: UNIT_PROCEDURE_EXPOSURE["passiveSpeedKindGrants"],
   potentCantrip: UNIT_PROCEDURE_EXPOSURE["potentCantrip"],
+  classCantripDamageModifier:
+    UNIT_PROCEDURE_EXPOSURE["classCantripDamageModifier"],
   reactionRollOrDamageReduction:
     UNIT_PROCEDURE_EXPOSURE["reactionRollOrDamageReduction"],
   remarkableAthlete: UNIT_PROCEDURE_EXPOSURE["remarkableAthlete"],
@@ -186,8 +195,12 @@ export const UNIT_SUPPORT_EXPOSURE = {
   selfRestorationAtTurnEnd: UNIT_PROCEDURE_EXPOSURE["selfRestorationAtTurnEnd"],
   ongoingFeatureActivationMovementRider:
     UNIT_PROCEDURE_EXPOSURE["ongoingFeatureActivationMovementRider"],
-  ongoingFeatureConditionImmunity:
-    UNIT_PROCEDURE_EXPOSURE["ongoingFeatureConditionImmunity"],
+  ongoingFeatureAugment: UNIT_PROCEDURE_EXPOSURE["ongoingFeatureAugment"],
+  emanationAura: UNIT_PROCEDURE_EXPOSURE["emanationAura"],
+  emanationAuraRadius: UNIT_PROCEDURE_EXPOSURE["emanationAuraRadius"],
+  emanationAuraMemberGrant: UNIT_PROCEDURE_EXPOSURE["emanationAuraMemberGrant"],
+  featureFailedSaveDamageRoll:
+    UNIT_PROCEDURE_EXPOSURE["featureFailedSaveDamageRoll"],
   passiveInitiativeRollMode:
     UNIT_PROCEDURE_EXPOSURE["passiveInitiativeRollMode"],
   ...SHARED_UNIT_PROCEDURE_EXPOSURE,
@@ -211,12 +224,15 @@ export const UNIT_SUPPORT_EXPOSURE = {
   markedDamageSecondaryTarget:
     UNIT_PROCEDURE_EXPOSURE["markedDamageSecondaryTarget"],
   passiveDamageResistance: UNIT_PROCEDURE_EXPOSURE["passiveDamageResistance"],
+  spellDamageRollAbilityModifier:
+    UNIT_PROCEDURE_EXPOSURE["spellDamageRollAbilityModifier"],
   spellConcentrationDamageProtection:
     UNIT_PROCEDURE_EXPOSURE["spellConcentrationDamageProtection"],
   tacticalMasterReplacement:
     UNIT_PROCEDURE_EXPOSURE["tacticalMasterReplacement"],
   weaponMasteryCleave: UNIT_PROCEDURE_EXPOSURE["weaponMasteryCleave"],
   weaponMasteryGraze: UNIT_PROCEDURE_EXPOSURE["weaponMasteryGraze"],
+  weaponMasteryNick: UNIT_PROCEDURE_EXPOSURE["weaponMasteryNick"],
   weaponMasteryPush: UNIT_PROCEDURE_EXPOSURE["weaponMasteryPush"],
   weaponMasterySap: UNIT_PROCEDURE_EXPOSURE["weaponMasterySap"],
   weaponMasterySlow: UNIT_PROCEDURE_EXPOSURE["weaponMasterySlow"],

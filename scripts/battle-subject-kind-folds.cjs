@@ -80,6 +80,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "continueSpellCasting":
       return "runtimeSpellCastingProgress";
     case "reportReadyTrigger":
+    case "reportEmanationAuraMembers":
     case "resolveFallDamageLanding":
     case "resolveGrantedFlightEnd":
       return "runtimeTableDecision";
@@ -115,6 +116,8 @@ function runtimeCommandSubjectKind(discriminatorValue) {
       return "runtimeAttackWeaponChange";
     case "changeWeaponGrip":
       return "runtimeWeaponGrip";
+    case "exchangeSpellSlotForFeatureUse":
+      return "runtimeSpellSlotForFeatureUseExchange";
     case "activateHeldItemCharge":
       return "runtimeHeldItemChargeActivation";
     case "protectionRelevantEffectSave":
@@ -226,6 +229,7 @@ function subjectKindFromDiscriminators(tag, discriminator, discriminatorValue) {
     case "companionAttack":
       return "companionAttack";
     case "monkFocusFlurryOfBlowsStrike":
+    case "attackActionOffHandAttack":
       return "featureAttack";
     case "actionSpell":
       return "actionMagic";

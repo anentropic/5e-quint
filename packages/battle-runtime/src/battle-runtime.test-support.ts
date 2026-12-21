@@ -1,6 +1,9 @@
 import type { AttackOutcomeFacts } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import type {
   BattleActiveEffect,
   BattleAttackOutcomePoint,
@@ -11,10 +14,12 @@ import type {
   BattleSimultaneousEffectOrderFill,
   BattleSimultaneousEffectRef,
   TriggeredUseChoice,
+  BattleTargetSpatialFact,
 } from "./battle-state-execution.ts";
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
 import { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
 import { ATTACK_HIT_EFFECT_SPELL_USE_LABEL } from "./battle-reducer/attack-hit-effect-spells.ts";
+import { retaliationReactionAttackTrigger } from "./battle-reducer/interrupt-execution.ts";
 import type { WeaponMasteryPropertySupportProfile } from "./unit-feature-execution-constants.ts";
 import type { SpeedModifierFeature } from "./active-effect/speed-modifier.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
@@ -189,7 +194,10 @@ import {
 import { characterUnitProcedureRefsForAuthoredSelection } from "./battle-composition-admission.ts";
 import { combatantCanSee } from "./battle-reducer/creature-state-leaves.ts";
 import { isCharacterBattleCreatureState } from "./battle-reducer/creature-state.ts";
-import { applyBattleHitPointDamage } from "./battle-reducer/damage-apply.ts";
+import {
+  applyBattleHitPointDamage,
+  resolveHpDamage,
+} from "./battle-reducer/damage-apply.ts";
 import { discoverBattleActCandidates } from "./battle-execution-composition.ts";
 import { collectedAbilityCheckRollMode } from "./battle-reducer/ability-check-roll-mode-collector.ts";
 import { supportedSpellInvocationRef } from "./battle-reducer/spells-invocation-ref.ts";
@@ -374,6 +382,8 @@ import {
 
 import {
   battleCunningStrikeSupportForUnit,
+  battleUnitRefWithSupportProfiles,
+  type BattleUnitSupportProfileSelectedOption,
   type BattleUnitSupportProfileSourceFacts,
 } from "./unit-feature-support.ts";
 export { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics.ts";
@@ -1315,7 +1325,8 @@ export function subjectName(subject: BattleSubject) {
   }
   if (
     subject.tag === "monkFocusOption" ||
-    subject.tag === "monkFocusFlurryOfBlowsStrike"
+    subject.tag === "monkFocusFlurryOfBlowsStrike" ||
+    subject.tag === "attackActionOffHandAttack"
   ) {
     return subject.tag;
   }
@@ -2101,7 +2112,7 @@ export function attackResultAfterHit(
   const attackRollWithExpectedProneMode =
     attackRoll.rollMode === undefined &&
     target !== undefined &&
-    hasCondition(combatantConditions(target), "prone")
+    hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, target), "prone")
       ? { ...attackRoll, rollMode: "advantage" as const }
       : attackRoll;
   return resolveBattleSubject({
@@ -2143,7 +2154,8 @@ export function criticalAttackDamageResult(
   });
   const target = state.combatants.get(targetId);
   const rollMode =
-    target !== undefined && hasCondition(combatantConditions(target), "prone")
+    target !== undefined &&
+    hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, target), "prone")
       ? ("advantage" as const)
       : undefined;
 
@@ -4390,7 +4402,7 @@ export function rolledDiceGroup(
   };
 }
 
-function admitSelectedWeaponMasteryForCharacterSeed(
+export function admitSelectedWeaponMasteryForCharacterSeed(
   attack: CharacterBattleCreatureInitWeaponAttack,
   weaponMasteries: Extract<
     CharacterBattleCombatantInit["creatureInit"],
@@ -4492,6 +4504,14 @@ export function characterSeed(input: {
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
   >["metamagic"];
+  readonly activationAlternateCosts?: Extract<
+    CharacterBattleCombatantInit["creatureInit"],
+    { readonly kind: "character" }
+  >["activationAlternateCosts"];
+  readonly spellSlotForFeatureUseExchanges?: Extract<
+    CharacterBattleCombatantInit["creatureInit"],
+    { readonly kind: "character" }
+  >["spellSlotForFeatureUseExchanges"];
   readonly unitFeatures?: Extract<
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
@@ -4732,6 +4752,15 @@ export function characterSeed(input: {
         : { invocationFeatures: input.invocationFeatures }),
       ...(input.resources === undefined ? {} : { resources: input.resources }),
       ...(input.metamagic === undefined ? {} : { metamagic: input.metamagic }),
+      ...(input.activationAlternateCosts === undefined
+        ? {}
+        : { activationAlternateCosts: input.activationAlternateCosts }),
+      ...(input.spellSlotForFeatureUseExchanges === undefined
+        ? {}
+        : {
+            spellSlotForFeatureUseExchanges:
+              input.spellSlotForFeatureUseExchanges,
+          }),
       ...(parsedDruidWildShapeAvailableForms === undefined
         ? {}
         : { druidWildShapeAvailableForms: parsedDruidWildShapeAvailableForms }),
@@ -5870,6 +5899,38 @@ export function sneakAttackFeature(input?: {
   );
 }
 
+/**
+ * A synthetic class feature record as a character's battle feature and Unit
+ * ref at the given class levels, with the support profiles admission gives it.
+ */
+export function syntheticClassFeatureForTest(
+  unit: Extract<UnitRecord, { readonly kind: "class_feature" }>,
+  classLevels: Parameters<typeof parseCharacterBattleClassLevels>[0],
+  selectedOption?: BattleUnitSupportProfileSelectedOption,
+): {
+  readonly feature: CharacterBattleFeatureInit;
+  readonly unitRef: BattleUnitRef;
+} {
+  const unitRef = battleUnitRefWithSupportProfiles({
+    unitRef: {
+      unitId: unit.id,
+      ...(selectedOption === undefined ? {} : { selectedOption }),
+    },
+    unit,
+    classLevels,
+  });
+  if (Result.isFailure(unitRef)) {
+    throw new Error(unitRef.failure.message);
+  }
+  return {
+    feature: characterBattleFeatureInitForTest(
+      unitRef.success.unit,
+      parseCharacterBattleClassLevelsRight(classLevels),
+    ),
+    unitRef: unitRef.success,
+  };
+}
+
 export function cunningStrikeFeature(input?: {
   readonly acquiredAtLevel?: number;
 }): NonNullable<
@@ -6067,7 +6128,7 @@ export function bardicInspirationBattle(input: {
       ...target,
       standaloneConditions: input.targetConditions.reduce(
         (conditions, condition) => applyCondition(conditions, condition),
-        combatantConditions(target),
+        combatantConditions(BATTLE_WITHOUT_AURAS, target),
       ),
     });
   }
@@ -7087,10 +7148,12 @@ export function wizardVsRogueBattle(input: {
 export function wizardSpellcasting(input?: {
   readonly cantrips?: readonly SpellRecord[];
   readonly preparedSpells?: readonly SpellRecord[];
-  readonly spellSlots?: readonly {
-    readonly spellLevel: 1 | 2 | 3 | 4 | 5;
-    readonly count: number;
-  }[];
+  readonly spellSlots?: NonNullable<
+    Extract<
+      CharacterBattleCombatantInit["creatureInit"],
+      { readonly kind: "character" }
+    >["spellcasting"]
+  >["spellSlots"];
   readonly invocationSpellAccesses?: NonNullable<
     Extract<
       CharacterBattleCombatantInit["creatureInit"],
@@ -7488,3 +7551,62 @@ export const LONGSWORD_HIT_FACTS_FOR_TEST = {
   turn: "attackersTurn",
   grantedBy: "attackAction",
 } as const satisfies AttackOutcomeFacts;
+
+export function applyIsolatedHpDamageForTest(
+  target: Parameters<typeof resolveHpDamage>[0]["target"],
+  damageAmount: number,
+  context: Pick<
+    Parameters<typeof resolveHpDamage>[0],
+    "deathFailuresAtZeroHp" | "damageDisposition"
+  >,
+) {
+  return resolveHpDamage({
+    state: { combatants: new Map([[target.combatantId, target]]) },
+    target,
+    damageAmount,
+    ...context,
+  }).damaged;
+}
+
+/** The procedure ref of a combatant's Retaliation, found by its execution. */
+export function retaliationProcedureRefForTest(
+  state: BattleState,
+  reactorId: CombatantId,
+): BattleProcedureExecutionRef {
+  const reactor = state.combatants.get(reactorId);
+  const binding =
+    reactor?.origin.kind === "character"
+      ? reactor.origin.execution.procedureBindings.find(
+          (candidate) => retaliationReactionAttackTrigger(candidate) !== null,
+        )
+      : undefined;
+  if (binding === undefined) {
+    throw new Error(`Expected ${reactorId} to have a Retaliation binding.`);
+  }
+  return binding.procedureRef;
+}
+
+/** The table's report that a damage source is within 5 feet of a Retaliation reactor. */
+export function retaliationDamageSourceFactForTest(
+  state: BattleState,
+  input: {
+    readonly reactorId: CombatantId;
+    readonly damageSourceId: CombatantId;
+    /** A ref for a reactor without Retaliation; otherwise its own binding's. */
+    readonly sourceProcedureRef?: BattleProcedureExecutionRef | undefined;
+  },
+): Extract<
+  BattleTargetSpatialFact,
+  { readonly kind: "damageSourceWithinReactionRange" }
+> {
+  return {
+    kind: "damageSourceWithinReactionRange",
+    reactorId: input.reactorId,
+    damageSourceId: input.damageSourceId,
+    sourceProcedureRef:
+      input.sourceProcedureRef ??
+      retaliationProcedureRefForTest(state, input.reactorId),
+    rangeFeet: movementFeet(5),
+    reactorCanSeeSource: false,
+  };
+}

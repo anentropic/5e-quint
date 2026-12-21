@@ -1,9 +1,16 @@
+import {
+  continueWithObjectOutcomes,
+  stateWithCurrentInterruptFrame,
+} from "./retained-object-outcomes.ts";
+import { castResultWithSpellDamageRollAbilityModifierUses } from "./spell-damage-roll-ability-modifier-uses.ts";
+import { answersWeaponAttackDamageRollHole } from "./attack-damage-apply.ts";
 import { resolveHeldHealingPotion } from "./held-healing-potion.ts";
 import { resolveHeldItemChargeActivation } from "./held-item-charge-activation.ts";
-import type { BattleBlindsight } from "../battle-state-execution.ts";
+import type { BattleObserverSenses } from "../battle-state-execution.ts";
 export { interruptedProcedureSubject } from "./subject-continuation-phase.ts";
 import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.retaliation-reaction-attack
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-conjure-woodland-beings-moving-emanation
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-warding-bond-linked-effect
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-self-transformation-mode
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.druid-wild-shape-known-form spell.invocation-warding-bond-linked-effect
@@ -33,9 +40,11 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-MULTIATTACK-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.multiattack
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 
 import { Match } from "effect";
+import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
 
@@ -75,7 +84,9 @@ export {
   unofferedEligibleResponders,
 } from "./battle-snapshot.ts";
 import {
+  isCharacterExtraAttackSubject,
   sameBattleSubject,
+  type CharacterExtraAttackSubjectShape,
   type BattleSubject,
   type BattleSubjectAction,
   type BattleInterruptSubject,
@@ -178,6 +189,7 @@ import {
   statBlockProcedureResourcesAvailable,
 } from "../stat-block-execution-state.ts";
 import {
+  resolveAttackActionOffHandAttack,
   resolveMartialArtsBonusUnarmedStrike,
   resolveOffHandAttack,
 } from "./attack-offhand.ts";
@@ -213,7 +225,13 @@ import {
 import {
   isWeaponGripChangeSubject,
   resolveWeaponGripChange,
+  type WeaponGripChangeSubject,
 } from "./weapon-grip.ts";
+import {
+  isSpellSlotFeatureUseExchangeSubject,
+  resolveSpellSlotFeatureUseExchange,
+  type SpellSlotFeatureUseExchangeSubject,
+} from "./spell-slot-feature-use-exchange.ts";
 import {
   resolveEndTurnCommand,
   resolveStartTurnCommand,
@@ -256,6 +274,17 @@ type ResolveBattleSubjectInternalOptions = {
 type OwnEffectEndingCommandSubject =
   | Parameters<typeof resolveEndConcentrationCommand>[0]["subject"]
   | Parameters<typeof resolveEndOngoingFeatureCommand>[0]["subject"];
+
+/**
+ * The fills whose modifiers a cast records for its casting: a weapon attack's
+ * damage roll the spell hosts (True Strike's) records its spell rolls' uses
+ * for their own castings.
+ */
+function spellOwnDamageRollFills(
+  fills: readonly BattleFill[],
+): readonly BattleFill[] {
+  return fills.filter((fill) => !answersWeaponAttackDamageRollHole(fill));
+}
 
 /** A creature ending its own Concentration or ongoing feature, with no action. */
 function isOwnEffectEndingCommandSubject(
@@ -348,12 +377,12 @@ export function resolveAdmittedReplayContinuationSubject(
   admitted: AdmittedReplayContinuationSubject,
   executionRegistry: SpellProcedureExecutionRegistry,
   attackResolvers: BattleAttackRouteResolvers,
-  battleBlindsight?: BattleBlindsight,
+  battleObserverSenses?: BattleObserverSenses,
 ): BattleResolutionResult {
   return resolveBattleSubjectInternal(
     {
       ...admitted.input,
-      ...optionalProperty("battleBlindsight", battleBlindsight),
+      ...optionalProperty("battleObserverSenses", battleObserverSenses),
     },
     {
       executionRegistry,
@@ -373,12 +402,12 @@ function resolveAdmittedActiveInterruptSubject(
   admitted: AdmittedActiveInterruptProcedure,
   executionRegistry: SpellProcedureExecutionRegistry,
   attackResolvers: BattleAttackRouteResolvers,
-  battleBlindsight?: BattleBlindsight,
+  battleObserverSenses?: BattleObserverSenses,
 ): BattleResolutionResult {
   return resolveBattleSubjectInternal(
     {
       ...admitted.input,
-      ...optionalProperty("battleBlindsight", battleBlindsight),
+      ...optionalProperty("battleObserverSenses", battleObserverSenses),
     },
     {
       executionRegistry,
@@ -391,7 +420,7 @@ function resolveAdmittedActiveInterruptSubject(
 function interruptLifecycleExecution(
   executionRegistry: SpellProcedureExecutionRegistry,
   attackResolvers: BattleAttackRouteResolvers,
-  battleBlindsight?: BattleBlindsight,
+  battleObserverSenses?: BattleObserverSenses,
 ): InterruptLifecycleExecution {
   return InterruptLifecycleExecution.fromResolvers(
     (admitted) =>
@@ -399,7 +428,7 @@ function interruptLifecycleExecution(
         admitted,
         executionRegistry,
         attackResolvers,
-        battleBlindsight,
+        battleObserverSenses,
       ),
     ({ state, continuation, handledInterruptOccurrence }) =>
       resolveInterruptContinuation({
@@ -409,7 +438,7 @@ function interruptLifecycleExecution(
         execution: interruptContinuationExecution(
           executionRegistry,
           attackResolvers,
-          battleBlindsight,
+          battleObserverSenses,
         ),
       }),
   );
@@ -418,13 +447,13 @@ function interruptLifecycleExecution(
 function interruptContinuationExecution(
   executionRegistry: SpellProcedureExecutionRegistry,
   attackResolvers: BattleAttackRouteResolvers,
-  battleBlindsight?: BattleBlindsight,
+  battleObserverSenses?: BattleObserverSenses,
 ): InterruptContinuationExecution {
   return InterruptContinuationExecution.fromExecution(
     replayContinuationExecution(
       executionRegistry,
       attackResolvers,
-      battleBlindsight,
+      battleObserverSenses,
     ),
     attackResolvers,
   );
@@ -433,7 +462,7 @@ function interruptContinuationExecution(
 function replayContinuationExecution(
   executionRegistry: SpellProcedureExecutionRegistry,
   attackResolvers: BattleAttackRouteResolvers,
-  battleBlindsight?: BattleBlindsight,
+  battleObserverSenses?: BattleObserverSenses,
 ): ReplayContinuationExecution {
   return ReplayContinuationExecution.fromExecutionRegistry(
     executionRegistry,
@@ -442,7 +471,7 @@ function replayContinuationExecution(
         admitted,
         boundExecutionRegistry,
         attackResolvers,
-        battleBlindsight,
+        battleObserverSenses,
       ),
   );
 }
@@ -548,6 +577,43 @@ const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
   retaliationAttack: true,
 } as const satisfies Record<BattleInterruptSubject["command"], boolean>;
 
+// Table reports: facts the table tells the battle, which settle at once.
+const TABLE_REPORT_COMMANDS = [
+  "reportReadyTrigger",
+  "reportEmanationAuraMembers",
+] as const;
+
+type TableReportSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command: (typeof TABLE_REPORT_COMMANDS)[number];
+  }
+>;
+
+function isTableReportSubject(
+  subject: BattleSubject,
+): subject is TableReportSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    TABLE_REPORT_COMMANDS.some((command) => command === subject.command)
+  );
+}
+
+function resolveTableReport(
+  input: AdmittedBattleResolutionInput,
+  subject: TableReportSubject,
+): BattleResolutionResult {
+  return Match.value(subject).pipe(
+    Match.discriminatorsExhaustive("command")({
+      reportReadyTrigger: (report) =>
+        resolveReportReadyTriggerCommand({ ...input, subject: report }),
+      reportEmanationAuraMembers: (report) =>
+        resolveEmanationAuraMembersReport({ ...input, subject: report }),
+    }),
+  );
+}
+
 function interruptSubjectRequiresCheckpoint(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
@@ -601,7 +667,7 @@ function resolvePendingInterruptSubject(input: {
       execution: interruptContinuationExecution(
         input.options.executionRegistry,
         input.options.attackResolvers,
-        input.input.battleBlindsight,
+        input.input.battleObserverSenses,
       ),
     });
     if (activeContinuation.tag === "resolved") {
@@ -612,7 +678,7 @@ function resolvePendingInterruptSubject(input: {
             interruptLifecycleExecution(
               input.options.executionRegistry,
               input.options.attackResolvers,
-              input.input.battleBlindsight,
+              input.input.battleObserverSenses,
             ),
             activeFrame.continuation.subject,
           )
@@ -628,7 +694,7 @@ function resolvePendingInterruptSubject(input: {
         execution: interruptLifecycleExecution(
           input.options.executionRegistry,
           input.options.attackResolvers,
-          input.input.battleBlindsight,
+          input.input.battleObserverSenses,
         ),
       });
     }
@@ -641,6 +707,26 @@ function resolvePendingInterruptSubject(input: {
 }
 
 function resolveFallInterruptCheckpoint(
+  input: AdmittedBattleResolutionInput,
+  frame: Extract<
+    NonNullable<ReturnType<typeof currentInterruptFrame>>,
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+  >,
+): BattleResolutionResult {
+  if (frame.objectOutcomes === undefined) {
+    return resolveFallInterruptCheckpointWork(input, frame);
+  }
+  const { objectOutcomes, ...work } = frame;
+  const result = resolveFallInterruptCheckpointWork(
+    { ...input, state: stateWithCurrentInterruptFrame(input.state, work) },
+    work,
+  );
+  return result.tag === "invalid"
+    ? invalidResult(input.state, result.reason, result.message)
+    : continueWithObjectOutcomes(result, objectOutcomes);
+}
+
+function resolveFallInterruptCheckpointWork(
   { state, subject, fills }: AdmittedBattleResolutionInput,
   frame: Extract<
     NonNullable<ReturnType<typeof currentInterruptFrame>>,
@@ -694,6 +780,31 @@ function replayObjectOutcomesRouteOption(options: BattleInterruptRouteOptions) {
   return options.replayingInterruptedProcedure === true
     ? optionalProperty("replayObjectOutcomes", options.objectOutcomes)
     : {};
+}
+
+type CharacterExtraAttackSubject = Extract<
+  BattleSubject,
+  CharacterExtraAttackSubjectShape
+>;
+
+function resolveCharacterExtraAttackSubject(
+  input: AdmittedBattleResolutionInput,
+  subject: CharacterExtraAttackSubject,
+  interruptConsumerOptions: ReturnType<typeof interruptConsumerRouteOptions>,
+): BattleResolutionResult {
+  if (subject.tag === "attackActionOffHandAttack")
+    return resolveAttackActionOffHandAttack({
+      ...input,
+      subject,
+      ...interruptConsumerOptions,
+    });
+  return subject.action === "offHandAttack"
+    ? resolveOffHandAttack({ ...input, subject, ...interruptConsumerOptions })
+    : resolveMartialArtsBonusUnarmedStrike({
+        ...input,
+        subject,
+        ...interruptConsumerOptions,
+      });
 }
 
 function interruptConsumerRouteOptions(
@@ -884,7 +995,7 @@ function battleSubjectObligationAdmissionResult(
   }
   const compelledBehaviorObligationIssue =
     pendingCompelledBehaviorObligationIssue(input.state, input.subject);
-  /* v8 ignore start -- @preserve -- Defensive stale-subject rejection: rediscovery exposes the pending Command obligation instead of unrelated subjects. */
+  /* v8 ignore start -- @preserve -- Defensive stale-subject rejection: rediscovery exposes only the pending compelled follow-up and the side subjects it leaves free. */
   if (compelledBehaviorObligationIssue !== null) {
     return invalidResult(
       input.state,
@@ -1093,6 +1204,28 @@ function routeImmediateBattleSubject(
   return { kind: "deferred", subject } as const;
 }
 
+/**
+ * A choice that costs the character nothing on its own turn: a change of
+ * weapon grip, or a Spell Slot exchanged for a use of a feature.
+ */
+function resolveFreeOwnTurnChoice(
+  input: AdmittedBattleResolutionInput,
+  subject: WeaponGripChangeSubject | SpellSlotFeatureUseExchangeSubject,
+): BattleResolutionResult {
+  return isWeaponGripChangeSubject(subject)
+    ? resolveWeaponGripChange({ ...input, subject })
+    : resolveSpellSlotFeatureUseExchange({ ...input, subject });
+}
+
+function isFreeOwnTurnChoiceSubject(
+  subject: BattleSubject,
+): subject is WeaponGripChangeSubject | SpellSlotFeatureUseExchangeSubject {
+  return (
+    isWeaponGripChangeSubject(subject) ||
+    isSpellSlotFeatureUseExchangeSubject(subject)
+  );
+}
+
 function resolveBattleSubjectAfterD20TestRerolls(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
@@ -1205,21 +1338,12 @@ function resolveBattleSubjectAfterD20TestRerolls(
         },
       );
     }
-    if (subject.tag === "bonusAction") {
-      if (subject.action === "offHandAttack") {
-        return resolveOffHandAttack({
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        });
-      }
-      if (subject.action === "martialArtsUnarmedStrike") {
-        return resolveMartialArtsBonusUnarmedStrike({
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        });
-      }
+    if (isCharacterExtraAttackSubject(subject)) {
+      return resolveCharacterExtraAttackSubject(
+        input,
+        subject,
+        interruptConsumerOptions,
+      );
     }
     if (subject.tag === "monkFocusOption") {
       return resolveMonkFocusOption({ ...input, subject });
@@ -1255,23 +1379,29 @@ function resolveBattleSubjectAfterD20TestRerolls(
       );
     }
     if (subject.tag === "actionSpell") {
-      return resolveSpellAct(
-        {
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        },
-        options.executionRegistry,
+      return castResultWithSpellDamageRollAbilityModifierUses(
+        resolveSpellAct(
+          {
+            ...input,
+            subject,
+            ...interruptConsumerOptions,
+          },
+          options.executionRegistry,
+        ),
+        { subject, fills: spellOwnDamageRollFills(input.fills) },
       );
     }
     if (subject.tag === "bonusActionSpell") {
-      return resolveBonusActionSpellAct(
-        {
-          ...input,
-          subject,
-          ...interruptConsumerOptions,
-        },
-        options.executionRegistry,
+      return castResultWithSpellDamageRollAbilityModifierUses(
+        resolveBonusActionSpellAct(
+          {
+            ...input,
+            subject,
+            ...interruptConsumerOptions,
+          },
+          options.executionRegistry,
+        ),
+        { subject, fills: spellOwnDamageRollFills(input.fills) },
       );
     }
     if (subject.tag === "bonusActionDashSpell") {
@@ -1321,8 +1451,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
     if (isObjectInteractionSubject(subject)) {
       return resolveObjectInteraction({ ...input, subject });
     }
-    if (isWeaponGripChangeSubject(subject)) {
-      return resolveWeaponGripChange({ ...input, subject });
+    if (isFreeOwnTurnChoiceSubject(subject)) {
+      return resolveFreeOwnTurnChoice(input, subject);
     }
     if (isPersistentSpatialSpellProcedureSubject(subject)) {
       return resolvePersistentSpatialSpellProcedureCommand({
@@ -1378,10 +1508,19 @@ function resolveBattleSubjectAfterD20TestRerolls(
         });
       }
       if (subject.command === "releaseReadiedSpell") {
-        return resolveReleaseReadiedSpellCommand(
-          { ...input, subject },
+        return castResultWithSpellDamageRollAbilityModifierUses(
+          resolveReleaseReadiedSpellCommand(
+            { ...input, subject },
+            {
+              ...handledInterruptRouteOption,
+            },
+          ),
           {
-            ...handledInterruptRouteOption,
+            subject: {
+              actorId: subject.readiedSpellCasterId,
+              procedureRef: subject.procedureRef,
+            },
+            fills: spellOwnDamageRollFills(input.fills),
           },
         );
       }
@@ -1407,8 +1546,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
           },
         );
       }
-      if (subject.command === "reportReadyTrigger") {
-        return resolveReportReadyTriggerCommand({ ...input, subject });
+      if (isTableReportSubject(subject)) {
+        return resolveTableReport(input, subject);
       }
       if (subject.command === "releaseSpellCreatedHeldObject") {
         return resolveReleaseSpellCreatedHeldObjectCommand({
@@ -1509,12 +1648,7 @@ function resolveBonusActionStandardActionSubject(
           procedure: { kind: "grantedAlternateActionCost" },
         },
       },
-      (dashInput) =>
-        resolveBonusActionDash({
-          ...dashInput,
-          actor: dashInput.bonusActionStandardActionAdmission.actor,
-          dashTemporaryHitPoints: { kind: "notGranted" },
-        }),
+      resolveGrantedAlternateActionCost,
     ),
     Match.when(
       {
@@ -1552,6 +1686,20 @@ function resolveBonusActionStandardActionSubject(
   );
 }
 
+// The standard action a spell effect lets its caster take as a Bonus Action.
+function resolveGrantedAlternateActionCost(
+  input: Extract<
+    AdmittedBonusActionStandardActionBattleResolutionInput,
+    {
+      readonly bonusActionStandardActionAdmission: {
+        readonly procedure: { readonly kind: "grantedAlternateActionCost" };
+      };
+    }
+  >,
+): BattleResolutionResult {
+  return resolveBonusActionDashOrDisengage(input, input.subject);
+}
+
 function resolveSupportedAlternateActionCost(
   input: Extract<
     AdmittedBonusActionStandardActionBattleResolutionInput,
@@ -1564,8 +1712,33 @@ function resolveSupportedAlternateActionCost(
     }
   >,
 ): BattleResolutionResult {
+  return Match.value(input.subject).pipe(
+    Match.when({ action: "dash" }, (dashSubject) =>
+      resolveBonusActionDashOrDisengage(input, dashSubject),
+    ),
+    Match.when({ action: "disengage" }, (disengageSubject) =>
+      resolveBonusActionDashOrDisengage(input, disengageSubject),
+    ),
+    Match.when({ action: "hide" }, (hideSubject) =>
+      resolveHide({
+        ...input,
+        subject: hideSubject,
+        actor: input.bonusActionStandardActionAdmission.actor,
+      }),
+    ),
+    Match.exhaustive,
+  );
+}
+
+// The Dash or Disengage action an alternate action cost lets the actor take
+// as a Bonus Action: a Dash grants no temporary Hit Points.
+function resolveBonusActionDashOrDisengage(
+  input: AdmittedBonusActionStandardActionBattleResolutionInput,
+  subject:
+    | Parameters<typeof resolveBonusActionDash>[0]["subject"]
+    | Parameters<typeof resolveBonusActionDisengage>[0]["subject"],
+): BattleResolutionResult {
   const actor = input.bonusActionStandardActionAdmission.actor;
-  const subject = input.subject;
   return Match.value(subject).pipe(
     Match.when({ action: "dash" }, (dashSubject) =>
       resolveBonusActionDash({
@@ -1581,9 +1754,6 @@ function resolveSupportedAlternateActionCost(
         subject: disengageSubject,
         actor,
       }),
-    ),
-    Match.when({ action: "hide" }, (hideSubject) =>
-      resolveHide({ ...input, subject: hideSubject, actor }),
     ),
     Match.exhaustive,
   );
@@ -1609,7 +1779,7 @@ function resolveMultiattackSubject(
   const actor = input.state.combatants.get(subject.actorId);
   if (
     !isStatBlockBattleCreatureState(actor) ||
-    !combatantCanTakeActions(actor)
+    !combatantCanTakeActions(input.state, actor)
   ) {
     return invalidResult(
       input.state,
@@ -1649,7 +1819,7 @@ function resolveStatBlockBonusActionOptionSubject(
   const actor = input.state.combatants.get(subject.actorId);
   if (
     !isStatBlockBattleCreatureState(actor) ||
-    !combatantCanTakeActions(actor)
+    !combatantCanTakeActions(input.state, actor)
   ) {
     return invalidResult(
       input.state,
@@ -1736,7 +1906,7 @@ function isReleaseGrappleSubject(
 export function resolveBattleInterrupt(
   input: {
     readonly state: BattleState;
-    readonly battleBlindsight?: BattleBlindsight;
+    readonly battleObserverSenses?: BattleObserverSenses;
     readonly fill: Extract<BattleFill, { readonly kind: "interruptDecision" }>;
   },
   executionRegistry: SpellProcedureExecutionRegistry,
@@ -1747,7 +1917,7 @@ export function resolveBattleInterrupt(
     execution: interruptLifecycleExecution(
       executionRegistry,
       attackResolvers,
-      input.battleBlindsight,
+      input.battleObserverSenses,
     ),
   });
   return outcome.tag === "withoutInterruptRoute"

@@ -2,6 +2,613 @@
 
 ## 0.2.0 — unreleased
 
+- Castings of one damage-area spell no longer add up on a creature that is
+  in more than one of their areas at once ("Combining Spell Effects",
+  ASSUMPTIONS A107): of Conjure Woodland Beings, Spirit Guardians, Cloudkill
+  or Insect Plague castings holding the saver, only the one with the most
+  damage dice applies, or the most recent of equally potent ones, and the
+  creature saves against them once per turn. Breaking: when the battle has
+  another casting of the same spell that could affect the saver, the
+  `persistentAreaSaveDamageSave` subject must carry `sameSpellAreaMembership`
+  (whether each other casting's area holds the saver), and a Cloudkill
+  movement fill carries it per affected creature; without it the save is
+  refused. A fact about a casting that has since ended is set aside. Cloudkill and Insect Plague executions now carry the spell's
+  `spellCombiningKey`, so retained executions saved before this change no
+  longer decode.
+
+- Sight is one shared decision (`resolveObserverSight`,
+  `resolveObserverLocation`, `combatantSightOfTarget`). Conjure Woodland
+  Beings' save trigger goes through it: a Blinded caster with Blindsight, or a
+  caster whose Truesight reaches an Invisible target, now sees the target, and
+  Darkvision reads the light at the target. The `persistentAreaSaveDamageSave`
+  subject takes optional `casterSightFacts` (distance, cover, sight line,
+  light, magical Darkness or Heavy Obscurement, shared surface contact); when
+  only a special sense could decide and those facts are missing, the trigger
+  is refused with a request for them. Tremorsense alone never authorizes the
+  save. Attack rolls: Truesight within range now takes away an Invisible
+  creature's attack benefit against that observer. Breaking: the resolution
+  input's `battleBlindsight` callback is replaced by `battleObserverSenses`,
+  which returns the observer's senses. A character's passive species traits
+  now add their senses (such as Darkvision) to its perception projection.
+
+- Conjure Woodland Beings checks that its caster can see the target before
+  offering a triggered save. Its authored save gates, admitted lifecycle and
+  active effect carry `targetVisibility: "caster_can_see"`; Spirit Guardians
+  has no such restriction. Existing saved Conjure Woodland Beings executions
+  and active effects need that field added by hand before reuse. No saved
+  sessions are migrated automatically.
+
+- Breaking: Hit Point maximum drains. Harm is supported in battle: a failed
+  Constitution save takes its Necrotic damage and reduces the target's Hit
+  Point maximum by the damage taken (Temporary Hit Points' share included),
+  not below 1; a success takes half damage only. A save-gated damage spell's
+  `failedSavePostDamageRiders` may hold `hitPointMaximumDecrease`
+  (`amount: "damageTaken"`, `floor` 0 or 1). Battle creatures gain
+  `hitPointMaximumReduction`, what drains took in this battle: Hit Points
+  above the new maximum drop to it, and a creature whose maximum reaches 0
+  dies. Aura of Life now keeps the maximum of the creatures it protects. A
+  character's settlement adds the battle's reduction to its sheet's
+  `hitPointMaximumReduction`; a dead character's sheet may keep a maximum of 0
+  (the reduction equals its normal maximum), and Raise Dead refuses to revive
+  it. Reincarnate's result clears the target sheet's reduction. Saved battles
+  and Play Session continuations need `hitPointMaximumReduction: 0` on each
+  creature, by hand.
+
+- Breaking: a spell's damage on a weapon attack takes a spell damage roll
+  modifier. A weapon attack's damage roll hole (the attack's own, an
+  Opportunity Attack's, Cleave's or Horde Breaker's) now offers
+  `spellDamageRollAbilityModifiers` on each roll group that is a spell's own
+  damage: a smite's, Divine Favor's, Hex's or Hunter's Mark's, or Conjure
+  Minor Elementals' extra damage, when the caster's Elemental Affinity or
+  Empowered Evocation admits that spell. Each casting takes one modifier, on
+  this roll or a later one (a smite's burning). A spell that makes the attack
+  (True Strike) doesn't record the other spells' modifiers for its own
+  casting. The `spellWeaponDamageRider`, `spellMarkedDamageRider` and
+  `spellEmanationAura` effects and the `spellEmanationTargetDamageRider` gain
+  `castOn`, the turn the spell was cast on (a transferred mark keeps its
+  own), and a damage roll hole's `spellWeaponDamageRiders` entries gain
+  `castOn`, null for Enlarge/Reduce's change to the weapon's damage; saved
+  battles and Play Session continuations that hold one must be migrated by
+  hand.
+
+- Breaking: another spell's damage on a spell attack takes a spell damage
+  roll modifier. A spell attack's damage roll hole (a cast or released single
+  attack, each Scorching Ray ray, Ice Knife's attack) now offers
+  `spellDamageRollAbilityModifiers` on the Hex, Hunter's Mark or Conjure Minor
+  Elementals roll its hit carries, as that rider casting's one use, after the
+  attacking spell's own. Such an option, and the damage roll fill's choice of
+  it, carries `riderSourceProcedureRef`, the rider's casting; a choice without
+  it names the attacking spell's own roll. Chromatic Orb adds no riders to its
+  hits yet, so it offers none. Ice Knife's attack damage roll no longer fails
+  when its hit carries a rider.
+
+- Breaking: Conjure Minor Elementals. The spell is supported in battle as a
+  15-foot Emanation the table reports creatures in, its caster only if it
+  decides to be in it. Any attack the caster makes that hits a reported
+  creature asks a `damageTypeChoice` hole labelled "Emanation attack damage
+  type" (Acid, Cold, Fire or Lightning) before the damage roll, and adds 2d8
+  of the picked type (1d8 more per slot level above 4). Damage roll holes'
+  and attack roll records' `spellMarkedDamageRiders` is now
+  `spellTargetDamageRiders`, a union of the existing marked rider and the new
+  `spellEmanationTargetDamageRider`; saved battles and Play Session
+  continuations that hold one must be migrated by hand. The spell aura's
+  member grants gain `originAttackHitDamage`. As with a Hunter's Mark or Hex
+  rider, a spell attack's damage roll that carries the Emanation's extra
+  damage offers no Empowered Spell reroll. The Difficult Terrain for the
+  caster's enemies stays with the table.
+- Breaking: Conjure Woodland Beings. The spell is supported in battle as a
+  moving Emanation like Spirit Guardians. Its record now lists its three save
+  triggers with `saveApplication = caster_may_force_target_save`, and a
+  fourth operation that lets the caster take the Disengage action as a Bonus
+  Action while the spell lasts. The cast takes a `selfEmanationArea` area
+  fill and no damage type; the table runs `persistentAreaSaveDamageSave` for
+  each save the caster forces, once per creature per turn, for 5d8 Force
+  damage (1d8 more per slot level above 4), half on a success. The
+  `spellDashBonusAction` active effect is now `spellBonusActionStandardAction`
+  with an `action` of `dash` or `disengage`, and a `bonusActionStandardAction`
+  Disengage subject can carry the `sourceEffectRef` of that effect. The
+  moving Emanation's invocation now carries its `lifecycle`
+  (`unaffectedCreatures`, `memberSpeed`, and `saveApplication`:
+  `forcedOnEveryTrigger` or `casterMayForce`), its `damage` (a casting choice or
+  a fixed type) and its `casterBonusAction`, and its damage roll hole's
+  `damageType` is any damage type.
+- Wild Resurgence in battle. A character whose record has a no-action
+  resource exchange that, once on each of its own turns, spends a Spell Slot
+  to give one use of a use-count resource with no uses left (Druid Wild
+  Resurgence for Wild Shape) brings it into battle. On its own turn, while
+  it can act and the resource has no uses left (ASSUMPTIONS.md A103), Battle
+  offers the runtime command
+  `exchangeSpellSlotForFeatureUse` once for each Spell Slot level with an
+  unexpended slot; it costs no action or movement, is offered while Command's
+  Halt applies, expends the slot, gives one use and can't be made again
+  until the character's next turn. Settlement writes the slot and the use
+  back to the Character Sheet. The record's Long Rest exchange stays on the
+  Character Sheet. The ChatGPT surface offers it as
+  `spend_spell_slot_for_feature_use`.
+
+- Holy Aura. The spell joins the SRD unit catalog and is supported in battle
+  as a `spellEmanationAura` like Aura of Life. The creatures the table
+  reports in it with `reportEmanationAuraMembers` are the ones the caster
+  chose; the report may include the caster. They have Advantage on saving
+  throws, Death Saving Throws included, and attack rolls against them have
+  Disadvantage unless the attacker is reported in the same aura
+  (ASSUMPTIONS.md A101). The record's `holy_aura` Surface effect for that
+  Disadvantage now says `affects = rolls_against_self`. A Fiend or Undead
+  that hits a chosen creature with a melee attack roll, a weapon, Stat Block
+  or melee spell attack, makes a Constitution saving throw against the
+  caster's spell save DC at that hit, ordered with the hit's other effects;
+  on a failure it has the Blinded condition until the end of its next turn,
+  and the table can't decline the save. The save happens even when that
+  hit's damage ends the spell, and the Blinded condition outlasts the spell
+  (ASSUMPTIONS.md A102).
+
+- Aura of Life. The spell joins the SRD unit catalog and is supported in
+  battle: casting it starts a `spellEmanationAura` active effect on the
+  caster, listed with the battle's `emanationAuras`, and the creatures the
+  table reports in it with `reportEmanationAuraMembers` have Resistance to
+  Necrotic damage, as does the caster. A reported creature that starts its
+  turn with 0 Hit Points can regain 1 Hit Point; this is a start-of-turn
+  occurrence (`spellAuraTurnStartHealing`), so the table can order it before
+  the death saving throw. Two castings of the spell don't combine. The record's
+  protection for the Hit Point maximum stays unsupported, since no battle
+  mechanic reduces a creature's Hit Point maximum yet.
+
+- Spirit Guardians. An area attachment can carry `unaffectedCreatures`
+  (designated by the caster at casting), and Spirit Guardians' record now
+  lists its save triggers: the Emanation entering a creature's space, a
+  creature entering it, and a creature ending its turn there. Battle supports
+  the spell: the cast takes a `casterDesignatedSelfEmanationArea` area fill
+  with the designated creatures, and the damage type (Radiant or Necrotic).
+  The table submits each Wisdom save with the `persistentAreaSaveDamageSave`
+  command, once per creature per turn, for full damage on a failure and half
+  on a success; the caster and designated creatures make none, and casting
+  calls for no save (ASSUMPTIONS.md A99). The Emanation is listed with the
+  battle's `emanationAuras`, and the creatures the table reports in it with
+  `reportEmanationAuraMembers` have their Speed halved while there: each foot
+  they move costs 2 feet, so the movement they have left halves on entering
+  and doubles on leaving (ASSUMPTIONS.md A100); two castings of the spell
+  double it once. The table splits a move at the Emanation's edge and reports
+  the members in between.
+
+- Breaking: conditions read the battle. A combatant's conditions now depend on
+  the auras it benefits from, so `combatantConditions(battle, creature)` takes
+  the battle state first (`CombatantConditionsBattle`, the battle's
+  `combatants` and `emanationAuraMembers`). Pass `BATTLE_WITHOUT_AURAS` for a
+  creature outside a battle, as when its character takes conditions back to
+  its sheet. The battle queries built on conditions take the battle state as
+  their first argument too, among them `combatantPerceptionCommunicationProjection`,
+  `combatantD20AbilityModifier`, `combatantCanTakeActions` and
+  `combatantHasActiveDruidWildShape`.
+
+- Breaking: Emanation aura Immunities. An Emanation aura member grant can be
+  `condition_immunity` with a list of conditions, and a feature augment can add
+  `emanation_aura_member_grant` to another feature's aura. Paladin's Aura of
+  Courage (level 10, Frightened) is now such an augment of Aura of Protection
+  instead of a passive feature, and Oath of Devotion's Aura of Devotion (level
+  7, Charmed) is installed. While the aura is active, its Paladin and the
+  creatures reported benefiting from it can't be given those conditions, and
+  those they already have don't affect them; the conditions are kept and hold
+  again once the creature leaves the aura. Whether an aura is active reads its
+  Paladin's conditions apart from aura Immunities (ASSUMPTIONS.md A98).
+
+- Breaking: Emanation auras. The new `emanation_aura` class feature family
+  (`EmanationAuraMechanicsSchema`) gives a radius, the members it reaches
+  (`self_and_allies`), the condition that makes it inactive (`incapacitated`),
+  that a creature benefits from one aura of the feature at a time, and member
+  grants (`saving_throw_bonus` of the origin's ability modifier with a
+  minimum). A feature augment can add `emanation_aura_radius`. Paladin's Aura
+  of Protection (level 6) and Aura Expansion (level 18, 30 feet) are installed
+  and supported in battle. The battle doesn't measure Emanations: the
+  `reportEmanationAuraMembers` runtime command (MCP tool
+  `report_aura_members`), offered between subjects, reports the creatures
+  that benefit from an aura, and reporting a creature in one Paladin's aura
+  removes it from another's (ASSUMPTIONS.md A97). A Paladin benefits from its
+  own aura unless reported in another. Saving throw, Concentration and death
+  save holes show each active aura's bonus as an `emanationAura` term.
+  `BattleState` gains `emanationAuraMembers` and the battle snapshot gains
+  `emanationAuras`; saved battles and Play Session continuations must add
+  `emanationAuraMembers: []` by hand.
+- Battle runs Sear Undead. A level-5 Cleric's Turn Undead asks, with its
+  saves, whether to roll Sear Undead (`unitFeatureDecision`, use or decline);
+  on use it asks for the Wisdom-modifier d8s (at least one, `rolledDice`) and
+  deals the total as Radiant damage to each creature that failed the save,
+  before giving the Frightened and Incapacitated effect, so the damage doesn't
+  end it. A creature the damage destroys isn't turned.
+
+- `feature_augment` additions gain `optional_damage_roll_on_failed_save`: a
+  roll of `dice` (a `count` from an ability modifier with a `minimum`, and a
+  `dieSize`) the user may make when using the named feature, dealt as
+  `damageType` damage to each creature that fails its save against that use
+  without ending the feature's effect on it. Clerics gain Sear Undead
+  (`cleric_sear_undead`) at level 5, adding Wisdom-modifier d8s (minimum 1) of
+  Radiant damage to Turn Undead.
+
+- Breaking: the `abjure_foes` mechanics family is now
+  `magic_action_save_gated_condition`. Its `targetSelection` is either
+  `{ kind: "visible_creatures_within_range", rangeFeet, count }` (Abjure Foes)
+  or `{ kind: "chosen_creatures_of_type_within_range", rangeFeet,
+creatureTypes }`; `onFail` names its `conditions`, a `duration` with the
+  events that end it early (`endsOn`), and a `turnBehavior`
+  (`choose_only_one` of move, action or Bonus Action, or
+  `move_away_from_source`). Clerics gain Turn Undead (`cleric_turn_undead`) at
+  level 2, spending a Channel Divinity use: each Undead of the Cleric's choice
+  within 30 feet makes a Wisdom save or has the Frightened and Incapacitated
+  conditions for 1 minute and moves away.
+
+- Battle runs Turn Undead as a Magic action that spends a Channel Divinity
+  use: its saving throw hole offers every Undead, seen or not, and asks the
+  table for `unitFeatureTargetWithinRange` evidence (within 30 feet, no sight
+  needed) instead of Abjure Foes' `unitFeatureVisibleTargetWithinRange`. A
+  failed save gives Frightened and Incapacitated for 1 minute through a
+  condition effect ending `anyDamageOrSourceIncapacitatedOrDead`: it ends when
+  the creature takes damage, or once the Cleric has the Incapacitated
+  condition or is dead. The effect carries the new `moveAwayFromSource` turn
+  restriction: on each of its turns the creature is offered only
+  `executeCompelledFlee`, whose Movement fill gives the table's route as far
+  from the Cleric as it can get (any length up to its remaining movement, or
+  no fill when it can get no farther), and its turn then ends. Damage that
+  ends the effect mid-route, such as an Opportunity Attack, lets the creature
+  finish the route and keep the rest of its turn. A turned creature that also
+  has a Command order follows the order that turn where its Frightened
+  condition allows: the table's Approach or Flee route may be shorter or none,
+  and after an Approach that doesn't end its turn it moves away with the
+  movement it has left. ASSUMPTIONS.md A96 records
+  these readings. Dead creatures are no longer offered as targets of either
+  feature.
+
+- Breaking: the `spell_damage_roll_ability_modifier` family names the spells
+  it applies to as a `spellFilter`: `{ kind: "class_spell_school",
+spellSourceClassName, school }` (Empowered Evocation) or `{ kind:
+"deals_damage_type", damageType }`, and its `ability` may be any ability.
+  Draconic Sorcery gains Elemental Affinity (`sorcerer_elemental_affinity`) at
+  Sorcerer level 6: the `elemental_affinity` choice picks Acid, Cold, Fire,
+  Lightning or Poison, and each option is a `composite` of Resistance to that
+  type and that filter with Charisma. A class feature acquisition option may
+  now be a `composite`; the build retains it as a selected class choice and
+  folds in its passive parts' grants.
+
+- Battle admits a class feature's passive damage Resistance (its own passive
+  grants, or a composite's passive parts without an equipment condition or a
+  suppressor), as it already did a species trait's. A Draconic Sorcerer's
+  Elemental Affinity Resistance applies in battle.
+
+- A spell's damage roll hole (`rolledDice` with `sourceProcedureRef`) may
+  offer `spellDamageRollAbilityModifiers`: each names a feature procedure, the
+  `groupIndex` of the spell's damage roll it adds to, its ability, damage type
+  and current modifier. A `rolledDice` fill may add a feature's modifier to one
+  of the offered rolls once with `spellDamageRollAbilityModifiers: [{
+procedureRef, groupIndex }]`; the modifier is added to that roll once, not
+  doubled by a Critical Hit. Battle offers Elemental Affinity's Charisma
+  modifier on the initial damage roll of a cast spell attack that deals the
+  chosen type (Fire Bolt for Fire, also when a readied one is released), and
+  on either damage roll of a cast area
+  save spell that deals it (Fireball's one roll, which every creature in the
+  area takes; Flame Strike's Fire or Radiant roll), and on one attack's damage
+  roll of a spell attack sequence (one Scorching Ray ray: later rays stop
+  offering it once a roll takes it), on either damage roll of an
+  attack-then-burst spell (Ice Knife's Piercing attack roll or Cold burst
+  roll, once a Cold caster's spell deals Cold), and on one attack's damage
+  roll of a chained spell attack (Chromatic Orb's first orb or a leap; a leap
+  doesn't offer what an earlier orb's roll took). Elemental Affinity is now
+  supported as a profile subset; the entries below add more damage-roll
+  owners. ASSUMPTIONS.md A95 records which rolls count as the casting's.
+
+- Breaking: an offered `spellDamageRollAbilityModifiers` option no longer
+  carries `damageType`. Battle admits Empowered Evocation: a Wizard 10 Evoker
+  can add the Intelligence modifier to one damage roll of an Evocation spell
+  cast through the Wizard's Spellcasting feature (Cone of Cold, Fireball), on
+  the same damage-roll owners as Elemental Affinity. A spell of another school,
+  or one cast through another class's Spellcasting, offers nothing. Spell rule
+  facts carry the spell's `school`; saved battles and Play Session
+  continuations that hold a spell procedure execution must be migrated by hand
+  (add the spell's `school` to its spell rule facts).
+
+- Battle offers the spell damage roll modifiers (Elemental Affinity,
+  Empowered Evocation) on more damage rolls of a casting: a spell attack's
+  roll against an object (Fire Bolt at a crate), a Reaction save spell's roll
+  (Hellish Rebuke), one target's darts of an allocated-dice spell (Magic
+  Missile: the modifier joins that target's roll once, not once per dart), and
+  an object-contact spell's roll at casting (Heat Metal). The allocated-dice
+  damage roll hole (`allocatedDamageDice`) may now carry
+  `spellDamageRollAbilityModifiers`, one per feature for each target group. A persistent area's
+  per-creature rolls and a lasting spell's later-turn rolls still offer none.
+
+- Breaking: a persistent area's save damage rolls offer the spell damage roll
+  modifiers as damage rolls of its casting (ASSUMPTIONS.md A95): Cloudkill's
+  and Insect Plague's rolls when the area appears and on later turns, and
+  Spirit Guardians' rolls. Their `rolledDice` holes (`persistentAreaSaveDamage`
+  with the `stationary`, `translating` and `originAttached` topologies) may
+  carry `spellDamageRollAbilityModifiers`, and a roll that takes one records
+  the casting's use. Spirit Guardians' `persistentAreaSaveDamage` effect
+  (`originAttached`) carries `castOn`, the turn it was cast on; saved battles
+  that hold one must be migrated by hand.
+- Breaking: Moonbeam's and Flaming Sphere's save damage rolls (at the end of a
+  turn, when the area moves into a creature or a creature enters it, and a
+  Flaming Sphere ram) and Spike Growth's movement damage roll offer the spell
+  damage roll modifiers the same way. Their `rolledDice` holes (`movableZone`,
+  `areaMovementDistanceDamage`) may carry `spellDamageRollAbilityModifiers`.
+  The `movableZone` damage roll holes now encode their `damage` (their codec
+  wrongly required a `save` and dropped the hole's facts on a round trip), and
+  Moonbeam's damage roll hole has a codec of its own. Their effects
+  (`persistentAreaSaveDamage` with the `collisionReposition` and
+  `directedReposition` lifecycles, and `areaMovementDistanceDamage`) carry
+  `castOn`; saved battles that hold one must be migrated by hand.
+- Breaking: each exhalation Dragon's Breath grants is a damage roll of the
+  casting that granted it, so its roll offers the caster's spell damage roll
+  modifiers until one exhalation takes one; the modifier is added before a
+  successful save halves the damage. Its `rolledDice` hole
+  (`grantedAreaSaveDamageAction`) may carry `spellDamageRollAbilityModifiers`,
+  and its `grantedAreaSaveDamageAction` effect carries `castOn`; saved battles
+  that hold one must be migrated by hand. Glyph of Warding's explosive rune,
+  Spiritual Weapon's later attacks, a spell condition's start-of-turn damage
+  and a spell's damage added to a weapon attack's roll still offer none.
+
+- Breaking: the spell damage roll modifiers go on any one damage roll of a
+  casting, including a lasting spell's rolls on later turns (ASSUMPTIONS.md
+  A95 rewritten). Heat Metal's damage on a later turn, Acid Arrow's
+  end-of-turn damage and Searing Smite's start-of-turn damage offer a
+  feature's modifier until one of the casting's rolls takes it; their
+  `rolledDice` holes (`spellTurnEndDamage`, `spellTurnStartDamage`) may carry
+  `spellDamageRollAbilityModifiers`. A character's battle state records each
+  casting's use (`spellDamageRollAbilityModifierUses`: the feature procedure,
+  the spell procedure and the turn it was cast on), and the
+  `spellTurnEndDamage` and `spellTurnStartDamageAndSave` effects carry
+  `castOn`, the turn their spell was cast on. Saved battles that hold a
+  character or one of those effects must be migrated by hand (an empty
+  `spellDamageRollAbilityModifierUses`; the effect's `castOn`). A persistent
+  area's rolls and the other later-turn owners still offer none.
+
+- Breaking: Potent Cantrip's record names its trigger as two Spell Outcome
+  Triggers, `{ kind: "spell_outcome", on: "attack_missed" }` and
+  `{ kind: "spell_outcome", on: "saving_throw_succeeded" }`, each with the
+  filter `{ spellLevel: 0, target: "creature" }`, in a `triggers` list that
+  replaces `trigger` and `outcomes`; its damage is `half_spell_damage_if_any`.
+  Battle reads the triggers instead of fixed values, and Potent Cantrip now
+  also halves the damage of a missed Eldritch Blast beam (each attack of a
+  spell attack sequence), which before dealt nothing. A trigger whose filter
+  doesn't name a creature target is unsupported. The persisted Potent Cantrip
+  procedure execution becomes `{ triggers: [{ on, filter }],
+damage: "halfSpellDamageIfAny", additionalEffect }`; saved battles and Play
+  Session continuations that hold one must be migrated by hand.
+
+- Breaking: feature-owned resource exchanges. A `ResourceExchange` record
+  (`ResourceExchangeSchema`) names a no-action trade: the spend (a Spell Slot,
+  or one use of a named use-count resource), the gain (one expended use of a
+  named use-count resource, optionally only when none are unexpended, or a
+  created Spell Slot of a named level that vanishes on a Long Rest) and an
+  optional limit (once on each of the character's own turns, or once until a
+  Long Rest). Font of Inspiration's `spellSlotExchange` becomes `exchanges`,
+  and the new `resource_exchanges` family carries Druid Wild Resurgence
+  (level 5, ASSUMPTIONS.md A93). `exchangeCharacterSheetResource` replaces
+  `restoreUseCountResourceWithSpellSlot`: the caller names the spend
+  (`{ tag: "spellSlot", spellLevel, spellSlotSource? }` or
+  `{ tag: "classFeatureUse", resourceUnitId }`), which selects the exchange,
+  and passes `ownTurn: { exchangedThisTurn }` for an exchange limited to the
+  character's own turns. A Long Rest limit is kept as a `resourceExchange` rest
+  feature use. Created Spell Slot state now accepts any level an earned
+  feature can create, not only Font of Magic's; a level that only a Long
+  Rest-limited exchange creates is capped at that exchange's recorded uses.
+  Because created slots are no longer only Font of Magic's,
+  `FONT_OF_MAGIC_SPELL_SLOT_SOURCE_VALUES` and
+  `CharacterSheetFontOfMagicSpellSlotSource` are renamed
+  `SPELL_SLOT_SOURCE_VALUES` and `CharacterSheetSpellSlotSource`.
+
+- Breaking: Font of Magic's conversions are resource exchanges. The
+  `resource_pool` family's `operations` become `exchanges`, the shared
+  `ResourceExchange` list, and `SpellSlotToPointPoolOperationSchema`,
+  `PointPoolToSpellSlotOperationSchema`, `ResourcePoolOperationSchema` and the
+  `ResourcePoolOperation` type are removed. An exchange's `actionCost` may now
+  be `"bonus_action"`; its spend may be `{ kind: "class_feature_points",
+resourceUnitId }`; and its gain may be `{ kind: "class_feature_points",
+resourceUnitId, points: { kind: "equal_to_spent_spell_slot_level" } }` or
+  `{ kind: "created_spell_slot_by_point_cost", createdSlotExpiry, costs }`,
+  where each cost names a Spell Slot level, its point cost and the class level
+  it needs. Points gained for a level need a spent Spell Slot, and spent points
+  need a cost table. `exchangeCharacterSheetResource` makes both of Font of
+  Magic's exchanges; the caller spends points with `{ tag:
+"classFeaturePoints", resourceUnitId, createdSpellSlotLevel }` and owns the
+  Bonus Action. `convertFontOfMagicSpellSlotToSorceryPoints` and
+  `convertFontOfMagicSorceryPointsToSpellSlot` keep their inputs and call it,
+  so their failure messages are the shared exchange's.
+  `CharacterBuildSorcererFontOfMagicFacts` drops `spellSlotCreation`, and
+  `fontOfMagicSpellSlotCreationOption` is removed: the cost table is read from
+  the record. Saved battles and Play Session continuations hold Font of Magic's
+  record in their Sorcery Point resource, so ones saved with `operations` must
+  be migrated by hand to the two `exchanges`.
+
+- Breaking: one resource recovery record. A `ResourceRecovery`
+  (`ResourceRecoverySchema`) names when a feature recovers (a finished rest,
+  rolling Initiative, or a one-minute rite), whether the recovery is
+  optional, what it recovers (all expended uses of a named resource, expended
+  points up to half the class level, expended Spell Slots up to a combined
+  level of half the class level and below a named slot level, or expended Pact
+  Magic slots up to half the maximum, or all of them from a named class level)
+  and an optional once-until-a-Long-Rest limit. The new `resource_recovery`
+  family replaces `use_count_resource_recovery`, `rest_spell_slot_recovery`,
+  `sorcery_point_short_rest_recovery` and `pact_slot_recovery` (Font of
+  Inspiration, Arcane Recovery, Sorcerous Restoration, Magical Cunning), and
+  `circle_spell_recovery` (Natural Recovery) and `initiative_focus_recovery`
+  (Uncanny Metabolism) carry the same `recovery`. The Character Sheet reads
+  the caps and the limit from the record instead of fixed values. The
+  `spellSlotRecovery`, `magicalCunning`, `uncannyMetabolism` and
+  `sorcerousRestoration` rest feature uses become one
+  `{ tag: "resourceRecovery", featureUnitId, usedSinceLongRest }`; saved
+  Character Sheets that hold the old tags must be migrated by hand. The
+  removed record schemas and types are `RestSpellSlotRecoveryMechanicsSchema`,
+  `SorcererSorcerousRestorationMechanicsSchema`,
+  `UseCountResourceRecoveryMechanicsSchema`,
+  `WarlockPactSlotRecoveryMechanicsSchema` and their types. Each feature keeps
+  its own sheet operation.
+
+- Breaking: feature augments. A `feature_augment` record
+  (`FeatureAugmentMechanicsSchema`) names another feature by its Unit and
+  lists what it adds to it (`FeatureAugmentAdditionSchema`, one of each kind):
+  an `activation_alternate_cost` (activate it with no uses left by spending
+  points from a named point pool), `condition_immunity_while_active`,
+  `conditions_end_on_activation`, or `metamagic_options_per_spell_while_active`.
+  It replaces the `activation_alternate_cost` and
+  `ongoing_feature_condition_immunity` families and their schemas.
+  Barbarian Mindless Rage augments Rage (immune to and ends Charmed and
+  Frightened). Sorcerer Sorcery Incarnate (level 7) augments Innate Sorcery:
+  with no uses left, its Bonus Action activation spends 2 Sorcery Points
+  instead, and while it is active a spell can use two Metamagic options.
+  Character Battle init carries the cost as
+  `activationAlternateCosts: [{ featureUnitId, pointResourceUnitId, points }]`,
+  admitted only when the character has both resources; battle offers the
+  activation only while the pool has enough points, and spends a use first
+  when one is left. Empowered Spell and Seeking Spell no longer count toward
+  the Metamagic options on a spell (ASSUMPTIONS.md A94), so either can join a
+  spell that already used another option even when two are allowed. Careful
+  Spell and Heightened Spell can now apply to the same save together (their
+  selections were exclusive before). The persisted procedure execution `ongoingFeatureConditionImmunity`
+  becomes `{ kind: "ongoingFeatureAugment", ongoingFeatureRef, additions }`;
+  saved battles and Play Session continuations that hold one must be migrated
+  by hand.
+
+- Two Metamagic options chosen when a spell is cast now combine when a feature
+  allows two on each spell (Sorcery Incarnate during Innate Sorcery). Each
+  selected option is checked by its own support for the spell, so for example
+  Quickened Spell with Careful Spell (as a Bonus Action cast), Transmuted
+  Spell with Heightened Spell, or Careful Spell with Subtle Spell. Subtle,
+  Transmuted, Distant, Extended, and Twinned Spell, and Careful and
+  Heightened Spell, also accept the Bonus Action cast that Quickened Spell
+  makes. Battle discovery offers each admitted pair as its own act: each
+  discovered single-option cast with each other option the caster could add,
+  so a Quickened cast pairs even once the Magic action is spent. A pair asks
+  for the holes resolution asks for first and the spell-cast holes discovery
+  adds to any cast (such as the Reaction facts that open a Counterspell
+  window). Before, each of those options was admitted only on a spell that
+  used it alone.
+
+- Rest-triggered features fire at the rest their record names. The
+  `finish_rest` trigger of `rest_triggered_exhaustion_reduction` (Tireless) and
+  `rest_triggered_heroic_inspiration` (Resourceful) accepts either rest
+  (`RestFinishedTriggerSchema`), and both Short and Long Rest completion read
+  it, so a record naming a Long Rest reduces Exhaustion at a Long Rest and one
+  naming a Short Rest grants Heroic Inspiration at a Short Rest. A Short Rest
+  now reads the character's species traits, so it reports a missing species
+  trait Unit as a Long Rest already did.
+
+- A `class_cantrip_damage_ability_modifier` mechanic's `improvement` may also
+  be of kind `cantrip_damage_temporary_hit_points`: from `atClassLevel`, when
+  a cantrip of the class deals damage to a creature, the caster can grant
+  Temporary Hit Points equal to `abilityModifierMultiplier` times the
+  ability's modifier to themselves or another creature within
+  `recipientRangeFeet`. Cleric Blessed Strikes' Potent Spellcasting carries it
+  from Cleric level 14 (Improved Blessed Strikes: twice the Wisdom modifier,
+  60 feet). Battle asks the caster once per cast with a new
+  `cantripDamageTemporaryHitPointsRecipient` hole (decline, self, or another
+  creature with the table's distance), then a `temporaryHitPointChoice` hole
+  when the recipient already has Temporary Hit Points. The Battle profile
+  carries either improvement as `improvement`, with a `kind`.
+
+- A `class_cantrip_damage_ability_modifier` mechanic may carry an
+  `improvement` of kind `cantrip_range_increase`: from `atClassLevel`, the
+  class's cantrips with a range of at least `minimumRangeFeet` have their range
+  increased by `rangeIncreaseFeet`. Druid Elemental Fury's Potent Spellcasting
+  carries it from Druid level 15 (Improved Elemental Fury: +300 feet for
+  ranges of 10 feet or greater), and Battle admits those cantrips at the
+  increased range. A range that grows with level (Spare the Dying) grows at
+  every tier.
+
+- SRD Druid Elemental Fury (`druid_elemental_fury`, level 7) is in the Unit
+  catalog, with choice key `elemental_fury`: Potent Spellcasting (Wisdom
+  modifier added to Druid cantrip damage) or Primal Strike (an optional
+  once-per-turn rider of 1d8 Cold, Fire, Lightning or Thunder damage, 2d8 from
+  Druid level 15, on a hit with a weapon or with a Wild Shape Beast form's
+  attack). Drafts of a Druid at level 7 or above report the new open choice; a
+  build finalized before this change must be rebuilt, or advanced again from
+  level 6, to choose one.
+
+- An attack outcome filter may name `attackSource: "wild_shape_form_attack"`:
+  the attack of the Beast form its attacker assumed with Wild Shape, which has
+  no weapon facets. Battle's attack outcome facts report such an attack as
+  `wildShapeFormAttack`, apart from another creature's `statBlockAttack`. An
+  attack damage rider of the attack's own damage type still needs a trigger
+  that fires only for weapon attacks.
+
+- SRD Cleric Blessed Strikes (`cleric_blessed_strikes`, level 7) is in the
+  Unit catalog, with choice key `blessed_strikes`: Divine Strike (an optional
+  once-per-turn weapon-hit rider of 1d8 Necrotic or Radiant damage, 2d8 from
+  Cleric level 14) or Potent Spellcasting (Wisdom modifier added to Cleric
+  cantrip damage). Character creation offers both options, and a class level
+  gain now admits a class feature acquisition choice whose options are all
+  retained in the build, so the Cleric level 7 gain must choose one. Drafts of a
+  Cleric at level 7 or above report the new open choice. A build finalized
+  before this change carries neither option and nothing reports it: rebuild
+  it, or advance it again from level 6, to choose one.
+
+- New class feature mechanics `class_cantrip_damage_ability_modifier`
+  (`cantripSourceClassName`, `ability`): add the ability's modifier to the
+  damage a class's cantrips deal (Potent Spellcasting). It may be a
+  `class_feature_acquisition_choice` option's mechanics, retained and run in
+  battle like an on-hit option. Battle runs it as the `classCantripDamageModifier`
+  unit feature profile: a cantrip cast through that class's spellcasting adds
+  the caster's modifier to the flat of its primary damage, for attack, save,
+  held-light and multi-beam damage cantrips. The character-level cantrip
+  scaling facts gain `classCantripDamageBonus`.
+
+- A `class_feature_acquisition_choice` option's `mechanics` may be an
+  `on_hit_trigger` as well as `passive`. A character build retains such a
+  chosen option as a `selectedClassChoice` of the feature itself, with
+  `selectedOption: { kind: "classFeatureOption", optionId }`; a passive option
+  is folded into the build as before and retains nothing. Battle admission
+  runs the chosen on-hit option in place of the choice, and rejects an option
+  id its record does not have. `classFeatureAcquisitionOptionPassiveGrants`
+  reads an option's passive grants.
+
+- An optional attack damage rider (`on_hit_trigger` with class level dice)
+  may leave out Sneak Attack's roll `eligibility`, and its `damageType` may be
+  `{ kind: "choose_one_from", options }` with two or more distinct types.
+  Admission requires such a rider's trigger to fire only for a weapon hit on a
+  creature on its owner's turn. The hit offers it as a `triggeredUseDecision` hole whose choices
+  are its damage types and `decline`; the chosen type is the rider's damage
+  type. The attack damage rider execution profile gains `damageType`
+  (`sameAsAttack` or `chosenAtHit`) and an `anyMatchingHit` eligibility, and a
+  hit's saved work after its damage keeps each damage use's offered choices
+  (`damageUses` replaces `damageUseRefs`). Saved battles, character
+  executions and continuations that store `damageUseRefs`, or an optional
+  attack damage rider profile without `damageType`, must be migrated by hand.
+- Preserve object damage, ignition and dropped-object outcomes while an attack
+  resumes after a Reaction, including a further question or saved continuation.
+  Conflicting Reaction visibility facts for one procedure and range are now
+  rejected instead of selecting an arbitrary observation.
+
+- A creature failing the saving throw of a Cunning Strike effect (Poison or
+  Trip) at a weapon attack's hit now opens a `saveFailed` Reaction window, so a spell
+  Readied for a failed save can be released there (ASSUMPTIONS.md A90). The
+  effect "occurs immediately after the attack's damage is dealt", so the
+  window opens right after it, before a Reaction to the damage and the hit's
+  uses after the damage, which come once it closes. Its continuation is the
+  damage's `afterDamageSequenceWithPrimaryAttackFollowUp`. As with the other
+  uses at a hit, a Reaction attack's Cunning Strike opens none.
+
+- Breaking: the host fact `spellCastInterruptionTriggerCasterVisibleWithinRange`
+  is replaced by `spellCasterWithinReactionRange`: the caster is within the
+  range of the reactor's spell-cast Reaction (`sourceProcedureRef`,
+  `rangeFeet`), with `reactorCanSeeCaster`. A spell-cast interruption Reaction
+  now reads from its record whether the caster must be seen: Counterspell's
+  trigger says `requiresVisibleCaster`, so it is offered only when the reactor
+  can see the caster. A spell-cast interruption invocation carries
+  `triggerRequiresVisibleCaster`; saved battles and Play Session continuations
+  that hold such an invocation or the old fact must be migrated by hand.
+
+- Breaking: the host facts `retaliationDamagerWithinFiveFeet` and
+  `reactionSpellDamagerVisibleWithinRange` are replaced by one
+  `damageSourceWithinReactionRange` fact: the damage source is within the
+  range of the reactor's damage-taken Reaction (`sourceProcedureRef`,
+  `rangeFeet`), with `reactorCanSeeSource`. Each Reaction now checks the
+  trigger from its own record: Retaliation reads its 5-foot range (no sight
+  needed) instead of a fixed 5, and Hellish Rebuke needs the source seen.
+  A Reaction spell whose trigger is damage from a creature within a stated
+  range no greater than the spell's range is now supported, not only one at
+  60 feet. Persisted shapes change too: Retaliation's procedure execution
+  `trigger` is now `{ kind: "takesDamageFromCreature", rangeFeet,
+requiresVisibleSource }`, and a Reaction save-gated damage `castingTime`
+  carries its `trigger`. Saved battles and Play Session continuations that
+  hold a Retaliation binding, a Reaction save-gated damage spell, or either
+  old fact must be migrated by hand.
+
 - MCP tool guidance omits repeated schema and validation instructions while
   retaining task, ownership and discovery guidance. Accepted arguments and
   runtime behavior remain unchanged.

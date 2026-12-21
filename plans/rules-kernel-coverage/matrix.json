@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 219,
-    "covered": 203,
+    "total": 232,
+    "covered": 216,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 174,
+      "battle": 187,
       "character-creation": 20,
       "character-sheet": 20,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 203,
+      "covered": 216,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -21,16 +21,16 @@
     }
   },
   "battleHoleFrontierSummary": {
-    "total": 230,
+    "total": 236,
     "bySubject": {
-      "battle-hole-family": 113,
-      "battle-fill-kind": 72,
-      "battle-subject-kind": 45
+      "battle-hole-family": 117,
+      "battle-fill-kind": 73,
+      "battle-subject-kind": 46
     },
     "byClassification": {
-      "semantic-frontier": 171,
+      "semantic-frontier": 175,
       "deterministic-boundary-projection": 0,
-      "table-owned-fact": 59,
+      "table-owned-fact": 61,
       "unsupported-dead-branch": 0
     }
   },
@@ -75,6 +75,7 @@
         }
       ],
       "profiles": [
+        "spell.invocation-conjure-woodland-beings-moving-emanation",
         "spell.invocation-expeditious-retreat-dash",
         "spell.invocation-forced-reaction-movement",
         "spell.invocation-grease-ground-hazard",
@@ -612,6 +613,7 @@
         "packages/shared-algebras/proofs/rule-core/unit-feature-preserve-life-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-open-hand-technique-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-potent-cantrip-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-remarkable-athlete-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-rogue-steady-aim-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-stunning-strike-core.qnt",
@@ -623,7 +625,8 @@
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-fly-speed-grant-core.qnt",
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-size-change-core.qnt",
         "packages/shared-algebras/proofs/rule-core/second-wind-heroic-inspiration.qnt",
-        "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
+        "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt"
       ],
       "runtime": "battle",
       "runtimeOwners": [
@@ -6319,7 +6322,7 @@
       "parityWitnesses": [
         {
           "kind": "runtime-test",
-          "ownerPath": "packages/character-sheet-runtime/src/use-count-resource-recovery.test.ts"
+          "ownerPath": "packages/character-sheet-runtime/src/resource-exchange.test.ts"
         },
         {
           "kind": "runtime-test",
@@ -6340,7 +6343,7 @@
       "reason": "Typed Surface facts alter recovery of the existing Bardic Inspiration pool. Atomic no-action recovery spends an existing Spell Slot and reduces expended uses without storing a second pool.",
       "runtime": "character-sheet",
       "runtimeOwners": [
-        "packages/character-sheet-runtime/src/use-count-resource-recovery.ts",
+        "packages/character-sheet-runtime/src/resource-exchange.ts",
         "packages/character-sheet-runtime/src/resources.ts"
       ],
       "status": "covered",
@@ -6956,6 +6959,35 @@
         ".references/srd-5.2.1/equipment.md#Mastery Properties"
       ],
       "title": "Weapon Mastery Graze: a missed attack roll against a creature with an unlocked Graze weapon may deal the attack's ability modifier as the weapon's damage type"
+    },
+    {
+      "id": "BATTLE.FEATURE.WEAPON_MASTERY_NICK",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-weapon-mastery-nick.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.weapon-mastery-nick"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt"
+      ],
+      "reason": "The QNT owner models the Light property's extra attack routes: the Bonus Action route, and with an unlocked Nick mastery on the extra attack's weapon the Attack action route that keeps the Bonus Action. Either route spends the turn's one Light extra attack, and a later Light attack does not restore it. Battle offers the Nick route as its own attack subject, refuses the other route after either, and keeps the Light property's damage rule and Bonus Action attack behaviour unchanged.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/attack-offhand.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/battle-discovery.ts",
+        "packages/battle-runtime/src/procedure-admission/weapon-mastery.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/equipment.md#Nick",
+        ".references/srd-5.2.1/equipment.md#Light",
+        ".references/srd-5.2.1/equipment.md#Mastery Properties"
+      ],
+      "title": "Weapon Mastery Nick: the Light property's extra attack with an unlocked Nick weapon may be made as part of the Attack action instead of as a Bonus Action, once per turn"
     },
     {
       "id": "BATTLE.HELP.ABILITY_CHECK_ASSIST",
@@ -8086,15 +8118,43 @@
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/turn-undead.qnt"
       ],
-      "reason": "The rule core models one admitted nonempty use, the associated per-target Wisdom saves, linked effects and ending causes, and the optional Sear dice shared across failed targets. The authored Turn Undead and Sear executions, exact Battle continuation and an earned Cleric SDK witness are pending; whether a deliberately empty selection spends a use remains unresolved.",
+      "reason": "The rule core models one admitted nonempty use, the associated per-target Wisdom saves, linked effects and ending causes, and the optional Sear dice shared across failed targets. Battle runs the authored Turn Undead use: Channel Divinity and Magic action spend, Wisdom saves against the spell save DC, the linked Frightened and Incapacitated effect with its damage and source-linked ends, the move-away turns, and Sear Undead's optional roll from the same use, dealt to failed targets before the effect so it doesn't end it. An exact Battle continuation witness and an earned Cleric SDK witness are pending; whether a deliberately empty selection spends a use remains unresolved.",
       "runtime": "battle",
-      "runtimeOwners": [],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/unit-features.ts",
+        "packages/battle-runtime/src/battle-reducer/compelled-behavior-procedures.ts"
+      ],
       "status": "needs-parity-witness",
       "surfaceEvidence": [
         ".references/srd-5.2.1/classes.md#Level 2: Channel Divinity",
         ".references/srd-5.2.1/classes.md#Level 5: Sear Undead"
       ],
       "title": "Turn Undead spends Channel Divinity and applies linked failed-save effects, with Sear Undead damage from that use exempt from ending them"
+    },
+    {
+      "id": "BATTLE.FEATURE.FAILED_SAVE_DAMAGE_ROLL",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/sear-undead-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.feature-failed-save-damage-roll"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/turn-undead.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/feature-failed-save-damage-roll.ts",
+        "packages/battle-runtime/src/battle-reducer/unit-features.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 5: Sear Undead",
+        ".references/srd-5.2.1/classes.md#Level 2: Channel Divinity"
+      ],
+      "title": "A feature augment's optional damage roll on a save-gated feature use hits only the creatures that fail that use's save, without ending the effect that use gives"
     },
     {
       "id": "BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY",
@@ -8113,7 +8173,7 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/character-execution-admission.ts",
         "packages/battle-runtime/src/battle-reducer/unit-features.ts",
-        "packages/battle-runtime/src/battle-reducer/ongoing-feature-condition-immunity.ts",
+        "packages/battle-runtime/src/battle-reducer/ongoing-feature-augment.ts",
         "packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts"
       ],
       "status": "covered",
@@ -8163,6 +8223,358 @@
         ".references/srd-5.2.1/equipment.md#Mastery Properties"
       ],
       "title": "Weapon Mastery Vex grants Advantage on the wielder’s next attack roll against the damaged creature before the end of the wielder’s next turn"
+    },
+    {
+      "id": "BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "deterministicReplayRationale": "The closed damage table isolates Temporary HP absorption, positive HP, exact zero, Massive Damage, and chosen Knock Out against the same native spell cast.",
+          "kind": "deterministic-qnt-replay",
+          "ownerPath": "packages/battle-runtime/src/spell-damage-zero-hit-point-protection.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/spell-damage-zero-hit-point-protection.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-death-ward.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/death-ward-donor-oracle.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-damage-zero-hit-point-protection"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/damage-zero-hit-point-protection.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Death Ward",
+        ".references/srd-5.2.1/playing-the-game.md#Dropping-to-0-Hit-Points"
+      ],
+      "title": "Spell-owned damage protection prevents a positive-to-zero drop and consumes one occurrence"
+    },
+    {
+      "id": "BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST",
+      "kind": "resource-sequencing",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-class-action-features.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.activation-alternate-cost"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/activation-alternate-cost.ts",
+        "packages/battle-runtime/src/battle-reducer/unit-features.ts",
+        "packages/battle-runtime/src/character-battle-resources.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 7: Sorcery Incarnate",
+        ".references/srd-5.2.1/classes.md#Level 2: Font of Magic"
+      ],
+      "title": "A feature augment lets the battle activate a feature with no uses left by spending points from a point pool instead, spending a remaining use first"
+    },
+    {
+      "id": "BATTLE.FEATURE.METAMAGIC_OPTIONS_PER_SPELL",
+      "kind": "composition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/sorcery-incarnate-metamagic-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.ongoing-feature-metamagic-options-per-spell"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-metamagic-spell-modification-admission-core.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/ongoing-feature-augment.ts",
+        "packages/battle-runtime/src/battle-reducer/metamagic.ts",
+        "packages/battle-runtime/src/battle-reducer/metamagic-pair-discovery.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 7: Sorcery Incarnate",
+        ".references/srd-5.2.1/classes.md#Level 2: Metamagic"
+      ],
+      "title": "A feature augment raises the Metamagic options allowed on each spell while its linked Ongoing Feature is active; each selected option is checked by its own support gate and battle discovery offers the admitted pairs"
+    },
+    {
+      "id": "BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/aura-of-protection-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": [
+        "unit-feature.emanation-aura",
+        "unit-feature.emanation-aura-radius"
+      ],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/emanation-aura.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts",
+        "packages/battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 6: Aura of Protection",
+        ".references/srd-5.2.1/classes.md#Level 18: Aura Expansion",
+        ".references/srd-5.2.1/rules-glossary.md#Emanation [Area of Effect]"
+      ],
+      "title": "An active Emanation aura adds its origin's ability modifier, at least its minimum, to the saving throws of its origin and the creatures reported benefiting from it, one aura of a feature per creature"
+    },
+    {
+      "id": "BATTLE.FEATURE.EMANATION_AURA_CONDITION_IMMUNITY",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/aura-of-devotion-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.emanation-aura-member-grant"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts",
+        "packages/battle-runtime/src/battle-reducer/combatant-conditions.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-lapse.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 10: Aura of Courage",
+        ".references/srd-5.2.1/classes.md#Level 7: Aura of Devotion",
+        ".references/srd-5.2.1/rules-glossary.md#Immunity"
+      ],
+      "title": "An active Emanation aura's condition Immunity keeps those conditions from its origin and the creatures reported benefiting from it, and suppresses those they already have while they benefit"
+    },
+    {
+      "id": "BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/spirit-guardians-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": [
+        "spell.invocation-conjure-woodland-beings-moving-emanation",
+        "spell.invocation-spirit-guardians-moving-emanation"
+      ],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/origin-attached-persistent-area-save-damage.ts",
+        "packages/battle-runtime/src/battle-reducer/spells-resolve-area-effects.ts",
+        "packages/battle-runtime/src/battle-reducer/spells-active-effects.ts",
+        "packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts",
+        "packages/battle-runtime/src/battle-reducer/persistent-spatial-spell-procedures.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-path.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Spirit Guardians",
+        ".references/srd-5.2.1/spells.md#Combining Spell Effects",
+        ".references/srd-5.2.1/rules-glossary.md#Emanation [Area of Effect]",
+        "UBIQUITOUS_LANGUAGE.md#Area of Effect",
+        "UBIQUITOUS_LANGUAGE.md#Saving Throw",
+        "UBIQUITOUS_LANGUAGE.md#Spellcasting"
+      ],
+      "title": "Battle moving Emanation leaves its caster and designated creatures unaffected, doubles what each foot moves costs the creatures reported in it, and resolves table-triggered once-per-turn Wisdom saves for full or half damage until Concentration ends"
+    },
+    {
+      "id": "BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/aura-of-life-sdk-handoff.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-holy-aura.test.ts"
+        }
+      ],
+      "profiles": [
+        "spell.invocation-aura-of-life-emanation-aura",
+        "spell.invocation-conjure-minor-elementals-emanation-aura",
+        "spell.invocation-holy-aura-emanation-aura"
+      ],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-emanation-aura.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/spell-emanation-aura.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts",
+        "packages/battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-roll-mode-collector.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-melee-hit-save.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Aura of Life",
+        ".references/srd-5.2.1/spells.md#Holy Aura",
+        ".references/srd-5.2.1/spells.md#Combining Spell Effects",
+        ".references/srd-5.2.1/rules-glossary.md#Emanation [Area of Effect]",
+        ".references/srd-5.2.1/rules-glossary.md#Resistance",
+        "UBIQUITOUS_LANGUAGE.md#Area of Effect",
+        "UBIQUITOUS_LANGUAGE.md#Spellcasting"
+      ],
+      "title": "Battle spell aura gives the creatures the table reports in its Emanation, and its caster when the spell includes it, the spell's grants until Concentration ends: Resistance to a damage type, Hit Points regained by an ally that starts its turn there with 0 Hit Points, Advantage on saving throws, and Disadvantage on attack rolls against a member by an attacker that isn't one, and a saving throw for an attacker of a named creature type that hits a member with a melee attack roll, castings of one spell not combining"
+    },
+    {
+      "id": "BATTLE.HIT_POINTS.MAXIMUM_DECREASE",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-harm.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-failed-save-hit-point-maximum-decrease"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/hit-point-maximum.ts",
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-membership.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/playing-the-game.md#Hit Point Maximum of 0",
+        ".references/srd-5.2.1/spells.md#Harm",
+        ".references/srd-5.2.1/spells.md#Aura of Life"
+      ],
+      "title": "A drain reduces the creature's Hit Point maximum by the damage it took, not below the effect's floor, keeps its Hit Points within the new maximum, kills it when the maximum reaches 0, and does nothing to a creature whose maximum an aura protects"
+    },
+    {
+      "id": "BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE",
+      "kind": "resource-sequencing",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/druid-wild-resurgence-battle-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": ["unit-feature.spell-slot-feature-use-exchange"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core.qnt"
+      ],
+      "reason": "The QNT owner admits the exchange only on the character's own turn, not yet made that turn, with no uses of the feature left and an unexpended Spell Slot of the chosen level; it gives one use, expends the slot and marks the turn. Battle keeps the round of the character's turn it last made each exchange in, refuses other creatures' turns through the current-actor check, and offers one exchange for each Spell Slot level with an unexpended slot.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-slot-feature-use-exchange.ts",
+        "packages/battle-runtime/src/character-battle-resources.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/classes.md#Level 5: Wild Resurgence"
+      ],
+      "title": "A feature lets a character, once on each of its own turns and with no action, expend a Spell Slot to give itself one use of a feature that has no uses left"
+    },
+    {
+      "id": "BATTLE.PERCEPTION.OBSERVER_SIGHT",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/caster-sight.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-caster-sight.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/conjure-woodland-beings-caster-sight.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/observer-sight.qnt",
+        "packages/battle-runtime/battle-runtime-caster-sight.mbt.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/observer-sight.ts",
+        "packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-roll-mode-collector.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/rules-glossary.md#Blindsight",
+        ".references/srd-5.2.1/rules-glossary.md#Truesight",
+        ".references/srd-5.2.1/rules-glossary.md#Darkvision",
+        ".references/srd-5.2.1/rules-glossary.md#Tremorsense",
+        ".references/srd-5.2.1/spells.md#Conjure Woodland Beings"
+      ],
+      "title": "One observer-to-target sight decision: Blindsight within range short of Total Cover, Truesight against Invisibility and Darkness only through working eyes, Darkvision's light step, Tremorsense locating without sight, and missing table geometry never becoming a sighting; Conjure Woodland Beings' save trigger and attack rolls read it"
+    },
+    {
+      "id": "BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP",
+      "kind": "composition",
+      "parityWitnesses": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/same-spell-area-overlap.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-same-spell-area-overlap.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/same-spell-area-overlap.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap.qnt",
+        "packages/battle-runtime/battle-runtime-same-spell-area-overlap.mbt.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/same-spell-area-overlap.ts",
+        "packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Combining Spell Effects",
+        ".references/srd-5.2.1/spells.md#Conjure Woodland Beings",
+        ".references/srd-5.2.1/spells.md#Spirit Guardians",
+        ".references/srd-5.2.1/spells.md#Cloudkill",
+        ".references/srd-5.2.1/spells.md#Insect Plague"
+      ],
+      "title": "Of the castings of one damage-area spell whose areas hold a creature at the same moment, only the most potent makes it save, or the most recent of equally potent castings, once per turn; the table's membership facts for every other casting are required, and different spells still each apply"
     }
   ],
   "battleHoleFrontier": [
@@ -9004,6 +9416,15 @@
       "holeKind": "savingThrowOutcome",
       "id": "BattleProtectionRelevantEffectSavingThrowOutcomeHole",
       "reason": "Protection-related repeat saves decide whether relevant Charmed, Frightened, or possession effects persist; the creature-type protection obligation owns scoped-source Advantage and successful-save cleanup.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": ["BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS"],
+      "followUpTaskIds": [],
+      "holeKind": "savingThrowOutcome",
+      "id": "BattleEmanationAuraMeleeHitSavingThrowOutcomeHole",
+      "reason": "An attacker's Saving Throw outcome against a spell aura it hit with a melee attack roll drives the aura's failed-save condition on that attacker. Supported spell aura profiles map to the Emanation aura member grants obligation.",
       "subject": "battle-hole-family"
     },
     {
@@ -10553,6 +10974,18 @@
       "classification": "semantic-frontier",
       "coveredByObligationIds": [
         "BATTLE.PROTOCOL.HOLE_FAMILY_VOCABULARY",
+        "BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE"
+      ],
+      "followUpTaskIds": [],
+      "id": "runtimeSpellSlotForFeatureUseExchange",
+      "reason": "The admitted runtime command names the use-count resource's pool and the Spell Slot level. The owning transition expends the slot, gives one use and marks the character's turn, with no fills.",
+      "subject": "battle-subject-kind",
+      "subjectKind": "runtimeSpellSlotForFeatureUseExchange"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": [
+        "BATTLE.PROTOCOL.HOLE_FAMILY_VOCABULARY",
         "BATTLE.ITEM.HELD_CHARGE_HEALING",
         "BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION"
       ],
@@ -10631,6 +11064,30 @@
       "subject": "battle-fill-kind"
     },
     {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "cantripDamageTemporaryHitPointsRecipient",
+      "id": "BattleCantripDamageTemporaryHitPointsRecipientHole",
+      "reason": "Battle offers the Temporary Hit Points a caster's feature grants once a cantrip of that class deals damage to a creature. The caster gives them to themselves or another creature, or declines; the table supplies the distance to another creature.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"
+      ],
+      "fillKind": "cantripDamageTemporaryHitPointsRecipient",
+      "followUpTaskIds": [],
+      "id": "cantripDamageTemporaryHitPointsRecipient",
+      "reason": "The caster chooses themselves, another offered creature with its table-supplied distance, or no recipient. Battle owns the range bound, the once-per-cast grant and the Temporary Hit Point settlement.",
+      "subject": "battle-fill-kind"
+    },
+    {
       "classification": "semantic-frontier",
       "coveredByObligationIds": [
         "BATTLE.PROTOCOL.HOLE_FAMILY_VOCABULARY",
@@ -10641,6 +11098,32 @@
       "reason": "The admitted held-vial command binds one selected owned instance. Its recipient and roll frontiers qualify that occurrence before Battle spends the Bonus Action, consumes the vial, and applies healing.",
       "subject": "battle-subject-kind",
       "subjectKind": "runtimeCommandConsumeHeldHealingPotion"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.DAMAGE_SAVE_OR_ATTACK_PROCEDURE",
+        "BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "savingThrowOutcome",
+      "id": "BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole",
+      "reason": "Moving Emanation Wisdom saves consume table-triggered Emanation-enters-space, entry, or end-turn witnesses and drive save-for-half damage once per turn. Membership derivation stays table-owned; the moving Emanation owner covers who is affected, the once-per-turn ledger and damage sequencing.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": [
+        "SHARED.HIT_POINTS.POSITIVE_DAMAGE",
+        "BATTLE.DAMAGE.DISPOSITION_AND_ZERO_HP",
+        "BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "rolledDice",
+      "id": "BattleOriginAttachedPersistentAreaSaveDamageRollHole",
+      "reason": "Moving Emanation damage rolls give the Radiant or Necrotic total the caster picked after the Wisdom save outcome is known. Shared HP damage and damage disposition own its application; the moving Emanation owner covers its sequencing.",
+      "subject": "battle-hole-family"
     }
   ],
   "profileObligations": [
@@ -11532,6 +12015,10 @@
     },
     {
       "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+      "profileId": "unit-feature.spell-damage-roll-ability-modifier"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
       "profileId": "unit-feature.cunning-strike"
     },
     {
@@ -11567,6 +12054,10 @@
     {
       "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
       "profileId": "unit-feature.potent-cantrip"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+      "profileId": "unit-feature.class-cantrip-damage-modifier"
     },
     {
       "obligationIds": [
@@ -11649,6 +12140,13 @@
       "profileId": "unit-feature.weapon-mastery-graze"
     },
     {
+      "obligationIds": [
+        "BATTLE.FEATURE.WEAPON_MASTERY_NICK",
+        "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"
+      ],
+      "profileId": "unit-feature.weapon-mastery-nick"
+    },
+    {
       "obligationIds": ["BATTLE.FEATURE.COMBAT_TURN_START_HEROIC_INSPIRATION"],
       "profileId": "unit-feature.combat-turn-start-heroic-inspiration"
     },
@@ -11708,8 +12206,67 @@
       "profileId": "unit-feature.ongoing-feature-condition-immunity"
     },
     {
+      "obligationIds": ["BATTLE.FEATURE.FAILED_SAVE_DAMAGE_ROLL"],
+      "profileId": "unit-feature.feature-failed-save-damage-roll"
+    },
+    {
       "obligationIds": ["BATTLE.FEATURE.WEAPON_MASTERY_VEX"],
       "profileId": "unit-feature.weapon-mastery-vex"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION"],
+      "profileId": "spell.invocation-damage-zero-hit-point-protection"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST"],
+      "profileId": "unit-feature.activation-alternate-cost"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.METAMAGIC_OPTIONS_PER_SPELL"],
+      "profileId": "unit-feature.ongoing-feature-metamagic-options-per-spell"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS"],
+      "profileId": "unit-feature.emanation-aura"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS"],
+      "profileId": "unit-feature.emanation-aura-radius"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.EMANATION_AURA_CONDITION_IMMUNITY"],
+      "profileId": "unit-feature.emanation-aura-member-grant"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE"],
+      "profileId": "spell.invocation-spirit-guardians-moving-emanation"
+    },
+    {
+      "obligationIds": [
+        "BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE",
+        "BATTLE.MOVEMENT.FRONTIER_AND_RESOURCE_SPEND"
+      ],
+      "profileId": "spell.invocation-conjure-woodland-beings-moving-emanation"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS"],
+      "profileId": "spell.invocation-aura-of-life-emanation-aura"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS"],
+      "profileId": "spell.invocation-holy-aura-emanation-aura"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS"],
+      "profileId": "spell.invocation-conjure-minor-elementals-emanation-aura"
+    },
+    {
+      "obligationIds": ["BATTLE.HIT_POINTS.MAXIMUM_DECREASE"],
+      "profileId": "spell.invocation-failed-save-hit-point-maximum-decrease"
+    },
+    {
+      "obligationIds": ["BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE"],
+      "profileId": "unit-feature.spell-slot-feature-use-exchange"
     }
   ],
   "qntOwnerRoles": [
@@ -12044,6 +12601,7 @@
         "BATTLE.FEATURE.METAMAGIC_EMPOWERED_DAMAGE_DICE_REROLL",
         "BATTLE.FEATURE.METAMAGIC_EXTENDED_CAST_DURATION_CONCENTRATION",
         "BATTLE.FEATURE.METAMAGIC_HEIGHTENED_SAVE_DISADVANTAGE",
+        "BATTLE.FEATURE.METAMAGIC_OPTIONS_PER_SPELL",
         "BATTLE.FEATURE.METAMAGIC_QUICKENED_CAST_GOVERNOR",
         "BATTLE.FEATURE.METAMAGIC_SEEKING_SPELL_ATTACK_REROLL",
         "BATTLE.FEATURE.METAMAGIC_SUBTLE_COMPONENT_SUPPRESSION",
@@ -12983,7 +13541,10 @@
     },
     {
       "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core.qnt is the covered obligation QNT owner carrying feature Pool, Bonus Action turn-cost, self-healing, ability-check boost, innate activation, and Bonus Action Dash Temporary Hit Points semantics without importing authored Unit catalog rows.",
-      "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+      "obligationIds": [
+        "BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST",
+        "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"
+      ],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core.qnt",
       "profileScopes": [
         {
@@ -13919,6 +14480,24 @@
       "role": "proof-only"
     },
     {
+      "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt carries shared rule-core facts for unit-feature.spell-damage-roll-ability-modifier without importing authored Unit catalog rows or battle-runtime reducers.",
+      "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt",
+      "profileScopes": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+          "profileId": "unit-feature.spell-damage-roll-ability-modifier"
+        }
+      ],
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core-examples.qnt is proof/example evidence for the shared rule-core facts of unit-feature.spell-damage-roll-ability-modifier.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-cunning-strike-core.qnt carries shared rule-core facts for unit-feature.cunning-strike without importing authored Unit catalog rows or battle-runtime reducers.",
       "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-cunning-strike-core.qnt",
@@ -14064,6 +14643,24 @@
       "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-potent-cantrip-core-examples.qnt is proof/example evidence for the shared rule-core facts of unit-feature.potent-cantrip.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-potent-cantrip-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt carries shared rule-core facts for unit-feature.class-cantrip-damage-modifier without importing authored Unit catalog rows or battle-runtime reducers.",
+      "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt",
+      "profileScopes": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+          "profileId": "unit-feature.class-cantrip-damage-modifier"
+        }
+      ],
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core-examples.qnt is proof/example evidence for the shared rule-core facts of unit-feature.class-cantrip-damage-modifier.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core-examples.qnt",
       "role": "proof-only"
     },
     {
@@ -15620,6 +16217,24 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns which route the Light property's extra attack can take with and without an unlocked Nick mastery, and that either route spends the turn's one extra attack, independently of battle or authored identity.",
+      "obligationIds": ["BATTLE.FEATURE.WEAPON_MASTERY_NICK"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt",
+      "profileScopes": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.WEAPON_MASTERY_NICK"],
+          "profileId": "unit-feature.weapon-mastery-nick"
+        }
+      ],
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Executable closed examples cover the Nick route keeping the Bonus Action, its rejections (no Nick on the extra attack's weapon, no unlock, no prior Light attack, the same weapon), and one extra attack per turn by either route.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Owns Help's Assist an Ability Check admission, the Advantage it gives the ally's next check with the chosen skill, the use of every matching benefit by that check, expiry at the start of the helper's next turn, and the Wild Shape skill proficiency union, independently of battle or authored identity.",
       "obligationIds": ["BATTLE.HELP.ABILITY_CHECK_ASSIST"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/help-ability-check-core.qnt",
@@ -16050,7 +16665,10 @@
     },
     {
       "evidence": "Models Turn Undead action and resource payment, the linked per-target effect, and Sear damage on the same admitted use.",
-      "obligationIds": ["BATTLE.FEATURE.TURN_UNDEAD"],
+      "obligationIds": [
+        "BATTLE.FEATURE.FAILED_SAVE_DAMAGE_ROLL",
+        "BATTLE.FEATURE.TURN_UNDEAD"
+      ],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/turn-undead.qnt",
       "role": "semantic-core"
     },
@@ -16124,6 +16742,117 @@
         "BATTLE.REACTION.OFFER_DECLINE_RESUME"
       ],
       "ownerPath": "packages/battle-runtime/battle-runtime-hit-order-suspension.mbt.qnt",
+      "role": "mbt-fixture"
+    },
+    {
+      "evidence": "Pure SRD damage threshold and Ward protection result.",
+      "obligationIds": ["BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Executable examples exercise threshold, suppression and Knock Out.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models which Emanation auras a creature benefits from under table-reported membership, one aura of a feature per creature, the aura's size, its saving throw bonus and the condition Immunities it gives.",
+      "obligationIds": [
+        "BATTLE.FEATURE.EMANATION_AURA_CONDITION_IMMUNITY",
+        "BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS"
+      ],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for own-aura benefit, moving between two Paladins' auras, inactive origins, rejected reports, the bonus reaching a rolled save and condition Immunity suppressing and preventing conditions.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/emanation-aura-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models who a moving Emanation affects, its once-per-turn save for full or half damage, its slot-scaled dice, the members the table reports and the halved Speed they keep, with castings of one spell not combining.",
+      "obligationIds": ["BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for full and half damage, the once-per-turn save, the caster and designated creatures unaffected, end-turn saves on the creature's own turn, slot scaling, half Speed with spent movement counted, and two castings halving once.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/moving-emanation-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models who a spell aura's grants reach (its caster and the allies the table reports, or only the creatures the table reports the caster chose, the caster among them if it chose itself), the Resistance it gives, the Hit Points an ally with 0 Hit Points regains as it starts its turn there, Advantage on saving throws, Disadvantage on attack rolls against a member by an attacker that isn't one, the saving throw an attacker of a named creature type makes after hitting a member with a melee attack roll, and castings of one spell not combining.",
+      "obligationIds": ["BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-emanation-aura.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for the caster resisting from casting, reported allies resisting only the aura's damage type, the table unable to report the caster, an ally healed only at 0 Hit Points and only in the aura, and two castings healing once, and for a chosen-creature aura: the caster reportable, Advantage only for reported creatures, and Disadvantage only for attackers not reported, and one melee-hit save per spell for a Fiend or Undead attacker of a reported creature, none for other attackers or creatures.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-emanation-aura-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models a drain's Hit Point maximum reduction by the damage taken, its floor, Hit Points kept within the new maximum, death at maximum 0 and an aura's protection.",
+      "obligationIds": ["BATTLE.HIT_POINTS.MAXIMUM_DECREASE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for Harm's failed-save drain, Hit Points dropping to the new maximum, the floor of 1, death at maximum 0, Aura of Life's protection and drains adding up.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core.qnt is the covered obligation QNT owner for the once-per-own-turn no-action exchange of a Spell Slot for one use of a feature with no uses left, without importing authored Unit catalog rows.",
+      "obligationIds": ["BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Executable focused examples for the Spell Slot for feature use exchange core.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models the shared observer sight decision: Blindsight, Truesight, Darkvision, Tremorsense as location only, conditions, See Invisibility, and the table's spatial facts.",
+      "obligationIds": ["BATTLE.PERCEPTION.OBSERVER_SIGHT"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/observer-sight.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for state-only sight, missing geometry, Blindsight, Truesight, Darkness and Tremorsense.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/observer-sight-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Random Conjure Woodland Beings save triggers over senses, conditions, effects and spatial facts, checked against the shared sight model.",
+      "obligationIds": ["BATTLE.PERCEPTION.OBSERVER_SIGHT"],
+      "ownerPath": "packages/battle-runtime/battle-runtime-caster-sight.mbt.qnt",
+      "role": "mbt-fixture"
+    },
+    {
+      "evidence": "Models which casting of one damage-area spell makes a creature save when several hold it at once: potency, recency by casting turn, one save per turn across them, and required membership facts.",
+      "obligationIds": ["BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for single and different-spell controls, recency, potency, same-turn ties, membership facts and the shared turn limit.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Random pairs of Conjure Woodland Beings and Spirit Guardians castings, membership facts and earlier saves, checked against the overlap model through the real save command.",
+      "obligationIds": ["BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP"],
+      "ownerPath": "packages/battle-runtime/battle-runtime-same-spell-area-overlap.mbt.qnt",
       "role": "mbt-fixture"
     }
   ],
@@ -17731,6 +18460,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/emanation-aura-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/faithful-steed-examples.qnt",
       "role": "proof-only"
     },
@@ -17807,6 +18546,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/hit-point-damage.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease.qnt",
       "role": "semantic-core"
     },
     {
@@ -17896,6 +18645,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/moving-emanation-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/object-damage-transition-core.qnt",
       "role": "semantic-core"
     },
@@ -17912,6 +18671,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/object-interaction-cost-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/observer-sight-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/observer-sight.qnt",
       "role": "semantic-core"
     },
     {
@@ -17996,6 +18765,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/saving-throw-modifier-collector-core-examples.qnt",
       "role": "proof-only"
     },
@@ -18076,6 +18855,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-defensive-effect-core.qnt",
       "role": "semantic-core"
     },
@@ -18088,6 +18877,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-direct-damage-projection-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-emanation-aura-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-emanation-aura.qnt",
       "role": "semantic-core"
     },
     {
@@ -18198,6 +18997,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-expenditure.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core.qnt",
       "role": "semantic-core"
     },
     {
@@ -18518,6 +19327,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-cunning-strike-core-examples.qnt",
       "role": "proof-only"
     },
@@ -18773,6 +19592,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-studied-attacks-core.qnt",
       "role": "semantic-core"
     },
@@ -18835,6 +19664,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-graze-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt",
       "role": "semantic-core"
     },
     {
@@ -19022,6 +19861,16 @@
           "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
           "ownerPath": "packages/battle-runtime/battle-runtime-feature-bridge.qnt",
           "role": "bridge"
+        }
+      ]
+    },
+    {
+      "profileId": "unit-feature.class-cantrip-damage-modifier",
+      "qntOwners": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt",
+          "role": "semantic-core"
         }
       ]
     },
@@ -19411,6 +20260,16 @@
       ]
     },
     {
+      "profileId": "unit-feature.spell-damage-roll-ability-modifier",
+      "qntOwners": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt",
+          "role": "semantic-core"
+        }
+      ]
+    },
+    {
       "profileId": "unit-feature.spell-slot-healing-modifier",
       "qntOwners": [
         {
@@ -19466,6 +20325,16 @@
         {
           "obligationIds": ["BATTLE.FEATURE.WEAPON_MASTERY_GRAZE"],
           "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-graze-core.qnt",
+          "role": "semantic-core"
+        }
+      ]
+    },
+    {
+      "profileId": "unit-feature.weapon-mastery-nick",
+      "qntOwners": [
+        {
+          "obligationIds": ["BATTLE.FEATURE.WEAPON_MASTERY_NICK"],
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt",
           "role": "semantic-core"
         }
       ]
@@ -19936,6 +20805,7 @@
         "packages/shared-algebras/proofs/rule-core/unit-feature-preserve-life-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-open-hand-technique-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-potent-cantrip-core-examples.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-remarkable-athlete-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-rogue-steady-aim-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-stunning-strike-core-examples.qnt",
@@ -19944,7 +20814,8 @@
         "packages/shared-algebras/proofs/rule-core/unit-feature-initiative-activation-movement-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-fly-speed-grant-core-examples.qnt",
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-size-change-core-examples.qnt",
-        "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core-examples.qnt"
+        "packages/shared-algebras/proofs/rule-core/unit-feature-archery-core-examples.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core-examples.qnt"
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core.qnt",
@@ -19974,6 +20845,7 @@
         "packages/shared-algebras/proofs/rule-core/unit-feature-preserve-life-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-open-hand-technique-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-potent-cantrip-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-class-cantrip-damage-modifier-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-remarkable-athlete-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-rogue-steady-aim-core.qnt",
         "packages/shared-algebras/proofs/rule-core/unit-feature-stunning-strike-core.qnt",
@@ -19984,7 +20856,8 @@
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-fly-speed-grant-core.qnt",
         "packages/shared-algebras/proofs/rule-core/ongoing-feature-size-change-core.qnt",
         "packages/shared-algebras/proofs/rule-core/second-wind-heroic-inspiration.qnt",
-        "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt"
+        "packages/shared-algebras/proofs/rule-core/unit-feature-weapon-damage-dice-roll-choice-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/unit-feature-spell-damage-roll-ability-modifier-core.qnt"
       ],
       "status": "generation-subset-clean"
     },
@@ -20511,10 +21384,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20558,10 +21430,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20595,10 +21466,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20631,10 +21501,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20668,10 +21537,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20705,10 +21573,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20742,10 +21609,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -20779,10 +21645,9 @@
         "boolean-connective",
         "pattern-match",
         "set",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -22673,10 +23538,9 @@
         "pattern-match",
         "set",
         "set-operators",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -22709,10 +23573,9 @@
         "pattern-match",
         "set",
         "set-operators",
-        "map",
+        "filter",
         "fold",
         "forall",
-        "exists",
         "membership",
         "size"
       ],
@@ -24134,6 +24997,28 @@
       "blockedBy": [],
       "generatorSubset": [
         "record",
+        "record-update",
+        "pure-def",
+        "bool",
+        "boolean-connective",
+        "all-block",
+        "if-expression",
+        "variant",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.FEATURE.WEAPON_MASTERY_NICK",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/weapon-mastery-nick-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "record",
         "pure-def",
         "int",
         "bool",
@@ -24991,6 +25876,339 @@
         "packages/battle-runtime/battle-runtime-end-of-turn-rider-expiration.qnt"
       ],
       "status": "semantic-core-candidate"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "import",
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "all-block",
+        "arithmetic",
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "import",
+        "int",
+        "let-binding",
+        "membership",
+        "pure-def",
+        "record",
+        "record-update",
+        "set",
+        "variant"
+      ],
+      "obligationId": "BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-pool-cost-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "arithmetic",
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "filter",
+        "fold",
+        "forall",
+        "import",
+        "int",
+        "membership",
+        "pure-def",
+        "set",
+        "size"
+      ],
+      "obligationId": "BATTLE.FEATURE.METAMAGIC_OPTIONS_PER_SPELL",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-metamagic-spell-modification-admission-core-examples.qnt",
+        "packages/battle-runtime/battle-runtime-metamagic-options-and-quickened-restoration-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/unit-feature-metamagic-spell-modification-admission-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "exists",
+        "filter",
+        "fold",
+        "forall",
+        "if-expression",
+        "import",
+        "int",
+        "let-binding",
+        "list",
+        "membership",
+        "pure-def",
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "variant"
+      ],
+      "obligationId": "BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "exists",
+        "filter",
+        "fold",
+        "forall",
+        "if-expression",
+        "import",
+        "int",
+        "let-binding",
+        "list",
+        "membership",
+        "pure-def",
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "variant"
+      ],
+      "obligationId": "BATTLE.FEATURE.EMANATION_AURA_CONDITION_IMMUNITY",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/emanation-aura.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "forall",
+        "filter",
+        "fold",
+        "if-expression",
+        "import",
+        "int",
+        "let-binding",
+        "membership",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "variant",
+        "arithmetic",
+        "constant-val"
+      ],
+      "obligationId": "BATTLE.SPELL.MOVING_EMANATION_SAVE_DAMAGE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/moving-emanation-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "import",
+        "all-block",
+        "arithmetic",
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "constant-val",
+        "fold",
+        "forall",
+        "if-expression",
+        "int",
+        "let-binding",
+        "list",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "set",
+        "size",
+        "variant"
+      ],
+      "obligationId": "BATTLE.FEATURE.FAILED_SAVE_DAMAGE_ROLL",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/turn-undead-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/turn-undead.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "exists",
+        "filter",
+        "fold",
+        "if-expression",
+        "import",
+        "int",
+        "let-binding",
+        "membership",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "variant",
+        "arithmetic",
+        "constant-val",
+        "map"
+      ],
+      "obligationId": "BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-emanation-aura-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-emanation-aura.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "arithmetic",
+        "bool",
+        "comparison",
+        "if-expression",
+        "int",
+        "let-binding",
+        "pure-def",
+        "record"
+      ],
+      "obligationId": "BATTLE.HIT_POINTS.MAXIMUM_DECREASE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/hit-point-maximum-decrease.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "all-block",
+        "arithmetic",
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "int",
+        "pure-def",
+        "record",
+        "record-update"
+      ],
+      "obligationId": "BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-slot-feature-use-exchange-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "int",
+        "let-binding",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "variant"
+      ],
+      "obligationId": "BATTLE.PERCEPTION.OBSERVER_SIGHT",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/observer-sight-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/observer-sight.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "int",
+        "let-binding",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "variant",
+        "list",
+        "filter"
+      ],
+      "obligationId": "BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/same-spell-area-overlap.qnt"
+      ],
+      "status": "generation-subset-clean"
     }
   ],
   "generatorReadinessBacklog": [],
@@ -25207,6 +26425,7 @@
     "character-sheet.passwall-session-invocation",
     "character-sheet.prepared-spell-rest-replacement",
     "character-sheet.ranger-tireless",
+    "character-sheet.resource-exchange",
     "character-sheet.rest-triggered-heroic-inspiration",
     "character-sheet.restoration-death-spell-session",
     "character-sheet.scrying-session-invocation",
@@ -25238,6 +26457,7 @@
     "spell.invocation-after-hit-restraint-turn-start-damage",
     "spell.invocation-after-hit-timed-damage-save",
     "spell.invocation-attack-roll-advantage-save",
+    "spell.invocation-aura-of-life-emanation-aura",
     "spell.invocation-blur-attack-roll-defense",
     "spell.invocation-chained-attack-damage",
     "spell.invocation-chosen-damage-resistance",
@@ -25249,15 +26469,19 @@
     "spell.invocation-condition-immunity-turn-start-temporary-hit-points",
     "spell.invocation-condition-removal-protection",
     "spell.invocation-condition-save",
+    "spell.invocation-conjure-minor-elementals-emanation-aura",
+    "spell.invocation-conjure-woodland-beings-moving-emanation",
     "spell.invocation-creature-size-change",
     "spell.invocation-damage-reduction",
     "spell.invocation-damage-save-or-attack",
+    "spell.invocation-damage-zero-hit-point-protection",
     "spell.invocation-dancing-lights-movable-dim-light",
     "spell.invocation-direct-condition",
     "spell.invocation-direct-condition-removal",
     "spell.invocation-dragons-breath-granted-action",
     "spell.invocation-dragons-breath-initial",
     "spell.invocation-expeditious-retreat-dash",
+    "spell.invocation-failed-save-hit-point-maximum-decrease",
     "spell.invocation-feather-fall-mitigation",
     "spell.invocation-flaming-sphere-hazard-ram",
     "spell.invocation-fog-cloud-obscurement",
@@ -25272,6 +26496,7 @@
     "spell.invocation-haste-positive",
     "spell.invocation-held-light-emitter",
     "spell.invocation-hideous-laughter-repeat-save-lifecycle",
+    "spell.invocation-holy-aura-emanation-aura",
     "spell.invocation-hypnotic-pattern-control",
     "spell.invocation-independent-attack-sequence",
     "spell.invocation-insect-plague-area-hazard",
@@ -25307,6 +26532,7 @@
     "spell.invocation-spell-created-held-object",
     "spell.invocation-spell-hosted-weapon-attack",
     "spell.invocation-spike-growth-movement-hazard",
+    "spell.invocation-spirit-guardians-moving-emanation",
     "spell.invocation-spiritual-weapon-attack-proxy",
     "spell.invocation-warding-bond-linked-effect",
     "spell.invocation-weapon-attack-override",
@@ -25359,6 +26585,7 @@
     "table-caller.wall-of-stone-object-barrier-contract",
     "unit-feature.acrobatic-movement",
     "unit-feature.action-surge-resource",
+    "unit-feature.activation-alternate-cost",
     "unit-feature.alternate-action-cost",
     "unit-feature.attack-action-area-save-damage-replacement",
     "unit-feature.attack-action-attack-count-scaling",
@@ -25374,6 +26601,7 @@
     "unit-feature.bonus-action-healing-movement-rider",
     "unit-feature.bonus-action-ongoing-rage",
     "unit-feature.brutal-strike",
+    "unit-feature.class-cantrip-damage-modifier",
     "unit-feature.combat-turn-start-heroic-inspiration",
     "unit-feature.creature-space-movement-permission",
     "unit-feature.cunning-strike",
@@ -25382,8 +26610,12 @@
     "unit-feature.d20-test-feature-die",
     "unit-feature.d20-test-natural-one-reroll",
     "unit-feature.druid-wild-shape-known-form",
+    "unit-feature.emanation-aura",
+    "unit-feature.emanation-aura-member-grant",
+    "unit-feature.emanation-aura-radius",
     "unit-feature.enemy-zero-hit-point-temporary-hit-points",
     "unit-feature.failed-saving-throw-reroll",
+    "unit-feature.feature-failed-save-damage-roll",
     "unit-feature.fighter-tactical-master",
     "unit-feature.first-attack-roll-reckless-advantage",
     "unit-feature.grappler",
@@ -25411,6 +26643,7 @@
     "unit-feature.ongoing-feature-activation-movement-rider",
     "unit-feature.ongoing-feature-condition-immunity",
     "unit-feature.ongoing-feature-fly-speed-grant",
+    "unit-feature.ongoing-feature-metamagic-options-per-spell",
     "unit-feature.ongoing-feature-size-change",
     "unit-feature.open-hand-technique",
     "unit-feature.paladin-sacred-weapon",
@@ -25431,6 +26664,8 @@
     "unit-feature.self-bonus-action-healing",
     "unit-feature.self-restoration-end-turn",
     "unit-feature.spell-concentration-damage-protection",
+    "unit-feature.spell-damage-roll-ability-modifier",
+    "unit-feature.spell-slot-feature-use-exchange",
     "unit-feature.spell-slot-healing-caster-recovery",
     "unit-feature.spell-slot-healing-modifier",
     "unit-feature.stunning-strike",
@@ -25438,6 +26673,7 @@
     "unit-feature.weapon-damage-dice-roll-choice",
     "unit-feature.weapon-mastery-cleave",
     "unit-feature.weapon-mastery-graze",
+    "unit-feature.weapon-mastery-nick",
     "unit-feature.weapon-mastery-push",
     "unit-feature.weapon-mastery-sap",
     "unit-feature.weapon-mastery-slow",

@@ -76,11 +76,14 @@ import type {
 import type { SELF_RESTORATION_CONDITIONS } from "@dnd/shared/game-facts";
 import {
   type ChargePoolResource,
+  type ClassSpellSchoolSpellFilter,
   type CreatureType,
   type DamageType,
   type DruidCircleLandChoice,
   type PointPoolResource,
+  type ResourceExchangeSpend,
   type RestResetCadence,
+  type SpellDamageRollAbilityModifierMechanics,
   type UnitRecord,
   type UseCountResource,
 } from "@dnd/surface/surface/types";
@@ -135,16 +138,13 @@ export const CHARACTER_SHEET_POINT_POOL_RESOURCE_UNIT_IDS = [
 ] as const satisfies ReadonlyArray<UnitRecord["id"]>;
 export type CharacterSheetPointPoolResourceUnitId =
   (typeof CHARACTER_SHEET_POINT_POOL_RESOURCE_UNIT_IDS)[number];
-export const SPELL_SLOT_RECOVERY_REST_FEATURE_TAG =
-  "spellSlotRecovery" as const;
-export const MAGICAL_CUNNING_REST_FEATURE_TAG = "magicalCunning" as const;
-export const UNCANNY_METABOLISM_REST_FEATURE_TAG = "uncannyMetabolism" as const;
-export const SORCEROUS_RESTORATION_REST_FEATURE_TAG =
-  "sorcerousRestoration" as const;
+/** A Long Rest-limited resource recovery that a feature has used. */
+export const RESOURCE_RECOVERY_REST_FEATURE_TAG = "resourceRecovery" as const;
 export const SPELL_RECIPIENT_REST_LOCKOUT_TAG =
   "spellRecipientRestLockout" as const;
 export const COMMUNE_CASTING_REST_FEATURE_TAG =
   "communeCastingSinceLongRest" as const;
+export const RESOURCE_EXCHANGE_REST_FEATURE_TAG = "resourceExchange" as const;
 export const JACK_OF_ALL_TRADES_PROFICIENCY_BONUS_DIVISOR = 2;
 export const LAY_ON_HANDS_POISONED_REMOVAL_COST = resourceCount(5);
 export const RITUAL_ADDITIONAL_CASTING_TIME_MINUTES = 10;
@@ -207,12 +207,9 @@ export const CHARACTER_SHEET_CONDITIONS = CONDITIONS.filter(
   (condition): condition is CharacterSheetCondition =>
     condition !== "unconscious",
 );
-export const FONT_OF_MAGIC_SPELL_SLOT_SOURCE_VALUES = [
-  "ordinary",
-  "created",
-] as const;
-export type CharacterSheetFontOfMagicSpellSlotSource =
-  (typeof FONT_OF_MAGIC_SPELL_SLOT_SOURCE_VALUES)[number];
+export const SPELL_SLOT_SOURCE_VALUES = ["ordinary", "created"] as const;
+export type CharacterSheetSpellSlotSource =
+  (typeof SPELL_SLOT_SOURCE_VALUES)[number];
 
 const NonEmptyTrimmedStringSchema = Schema.Trimmed.pipe(
   Schema.check(Schema.isNonEmpty()),
@@ -698,9 +695,9 @@ export type CharacterSheetSelfRestoration = {
 export type CharacterSheetEmpoweredEvocation = {
   readonly sourceUnitId: UnitRecord["id"];
   readonly spellSourceUnitId: UnitRecord["id"];
-  readonly school: "evocation";
-  readonly damageRollAbility: "int";
-  readonly damageRollCount: 1;
+  readonly school: ClassSpellSchoolSpellFilter["school"];
+  readonly damageRollAbility: SpellDamageRollAbilityModifierMechanics["ability"];
+  readonly damageRollCount: SpellDamageRollAbilityModifierMechanics["damageRollCount"];
   readonly damageRollModifier: AbilityModifier;
 };
 
@@ -886,20 +883,8 @@ export type CharacterSheetHitPointRecoveryOverflow =
 
 export type CharacterSheetRestFeatureUse =
   | {
-      readonly tag: typeof SPELL_SLOT_RECOVERY_REST_FEATURE_TAG;
+      readonly tag: typeof RESOURCE_RECOVERY_REST_FEATURE_TAG;
       readonly featureUnitId: UnitRecord["id"];
-      readonly usedSinceLongRest: true;
-    }
-  | {
-      readonly tag: typeof MAGICAL_CUNNING_REST_FEATURE_TAG;
-      readonly usedSinceLongRest: true;
-    }
-  | {
-      readonly tag: typeof UNCANNY_METABOLISM_REST_FEATURE_TAG;
-      readonly usedSinceLongRest: true;
-    }
-  | {
-      readonly tag: typeof SORCEROUS_RESTORATION_REST_FEATURE_TAG;
       readonly usedSinceLongRest: true;
     }
   | {
@@ -911,6 +896,12 @@ export type CharacterSheetRestFeatureUse =
       readonly tag: typeof COMMUNE_CASTING_REST_FEATURE_TAG;
       readonly usedSinceLongRest: true;
       readonly castCount: ResourceCount;
+    }
+  | {
+      readonly tag: typeof RESOURCE_EXCHANGE_REST_FEATURE_TAG;
+      readonly featureUnitId: UnitRecord["id"];
+      readonly spend: ResourceExchangeSpend;
+      readonly usedSinceLongRest: true;
     };
 
 export type CharacterSheetTaggedResourceExpenditure = {
@@ -1037,7 +1028,7 @@ export type CharacterSheetFontOfMagicSlotToSorceryPointsInput<
   readonly sheet: CharacterSheet<History>;
   readonly unitLibrary: UnitCatalog;
   readonly spellLevel: SpellSlotLevel;
-  readonly spellSlotSource?: CharacterSheetFontOfMagicSpellSlotSource;
+  readonly spellSlotSource?: CharacterSheetSpellSlotSource;
 };
 
 export type CharacterSheetFontOfMagicSorceryPointsToSpellSlotInput<
@@ -1399,7 +1390,7 @@ export type CharacterSheetSpellRestBenefitInput<
   readonly spellId: UnitRecord["id"];
   readonly unitLibrary: UnitCatalog;
   readonly castLevel: SpellSlotLevel;
-  readonly spellSlotSource?: CharacterSheetFontOfMagicSpellSlotSource;
+  readonly spellSlotSource?: CharacterSheetSpellSlotSource;
   readonly recipients: ReadonlyNonEmptyArray<
     CharacterSheetSpellRestBenefitRecipient<History>
   >;

@@ -1,4 +1,7 @@
-import { combatantConditions } from "./active-effect/condition-ledger.ts";
+import {
+  BATTLE_WITHOUT_AURAS,
+  combatantConditions,
+} from "./battle-reducer/combatant-conditions.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
@@ -913,7 +916,7 @@ function withFamiliarHitPoints(
     ...battleCreatureStateWithoutKnockOut(
       combatant,
       currentHp,
-      combatantConditions(combatant),
+      combatantConditions(BATTLE_WITHOUT_AURAS, combatant),
     ),
     tempHp,
   };
@@ -1119,7 +1122,7 @@ function spellCastInterruptionReactionTriggerFactsFill(
     holeId: SPELL_CAST_REACTION_FACTS_HOLE_ID,
     spatialFacts: [
       {
-        kind: "spellCastInterruptionTriggerCasterVisibleWithinRange",
+        kind: "spellCasterWithinReactionRange",
         reactorId: enemyId,
         casterId,
         sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
@@ -1132,6 +1135,7 @@ function spellCastInterruptionReactionTriggerFactsFill(
           ),
         ),
         rangeFeet: movementFeet(60),
+        reactorCanSeeCaster: true,
       },
     ],
   };

@@ -1,3 +1,4 @@
+import { BATTLE_WITHOUT_AURAS } from "./condition-ledger.test-support.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
@@ -19,7 +20,7 @@ import {
   canSpendBonusAction,
 } from "@dnd/shared-algebras/action-economy-algebra";
 import { abilityModifier } from "@dnd/shared-algebras/armor-class-algebra";
-import { proficiencyBonus } from "@dnd/shared/types";
+import { proficiencyBonus, Round } from "@dnd/shared/types";
 import { Schema } from "effect";
 import * as Result from "effect/Result";
 import { describe, expect, test } from "vitest";
@@ -199,7 +200,7 @@ describe("Task 12 deterministic Slow active-penalties admission", () => {
         "everyCombatant",
       ).targetBonuses,
     ).toEqual([]);
-    expect(combatantCanTakeReactions(target)).toBe(false);
+    expect(combatantCanTakeReactions(BATTLE_WITHOUT_AURAS, target)).toBe(false);
     expect(requireCombatant(cast.state, spellCasterId).concentration).toEqual({
       sourceProcedureRef: act.subject.procedureRef,
       effectKind: "spellEffect",
@@ -247,7 +248,7 @@ describe("Task 12 deterministic Slow active-penalties admission", () => {
     );
     expect(slowEffect).toBeDefined();
     expect(Number(effectiveWalkSpeed(cast, slowed))).toBe(15);
-    expect(combatantCanTakeReactions(slowed)).toBe(false);
+    expect(combatantCanTakeReactions(BATTLE_WITHOUT_AURAS, slowed)).toBe(false);
 
     const casterTurnEnded = endTurn({ state: cast, actorId: spellCasterId });
     if (casterTurnEnded.tag !== "resolved") {
@@ -322,7 +323,7 @@ describe("Task 12 deterministic Slow active-penalties admission", () => {
     const target = requireCombatant(saved.state, spellTargetId);
     expect(target.activeEffects).toEqual([]);
     expect(Number(effectiveWalkSpeed(saved.state, target))).toBe(30);
-    expect(combatantCanTakeReactions(target)).toBe(true);
+    expect(combatantCanTakeReactions(BATTLE_WITHOUT_AURAS, target)).toBe(true);
     expect(
       savingThrowTargetModifiers(
         saved.state,
@@ -1225,6 +1226,7 @@ function syntheticTargetOwnedFlamingSphereInteraction(
     lifecycle: "collisionReposition",
     sourceProcedureRef,
     sourceCombatantId: spellTargetId,
+    castOn: { actorId: spellTargetId, round: Round(1) },
     areaId: flamingSphereAreaId,
     expiresAt: {
       kind: "concentration",

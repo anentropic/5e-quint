@@ -52,7 +52,10 @@ import {
   d20TestFeatureDieOwnUse,
   shortRestExhaustionActivation,
 } from "@dnd/surface/surface/mechanics-admission";
-import { SKILLS } from "@dnd/surface/surface/types";
+import {
+  classFeatureAcquisitionOptionPassiveGrants,
+  SKILLS,
+} from "@dnd/surface/surface/types";
 import type {
   Ability,
   ArmorTrainingCategory,
@@ -2449,6 +2452,10 @@ function characterBuildMechanics(
   const buildFeatures: readonly CharacterBuildFeature[] = [
     ...finalizedClassChoiceFeaturesForSupportedChoices(
       input.supportedSelections.unitChoices,
+    ),
+    ...classFeatureAcquisitionOptionFeatures(
+      input.supportedSelections.unitChoices,
+      input.unitLibrary,
     ),
     ...bonusFeatures.success,
   ];
@@ -4908,6 +4915,73 @@ function selectedSorcererMetamagicOptionFeatures(input: {
   });
 }
 
+/**
+ * The option chosen for a class feature acquisition choice whose mechanics the
+ * build cannot fold in (an on-hit trigger, a damage modifier or a composite),
+ * retained as a selected class choice so that they reach the battle. A passive
+ * option's grants are folded into the build where it is finalized, and nothing
+ * more is retained.
+ */
+export function classFeatureAcquisitionOptionFeatures(
+  unitChoices: readonly UnitChoiceSelection[],
+  unitLibrary: UnitCatalog,
+): readonly CharacterBuildFeature[] {
+  return unitChoices.flatMap((selection): readonly CharacterBuildFeature[] => {
+    const mechanics = classFeatureAcquisitionChoiceMechanicsForSource(
+      selection.source,
+      unitLibrary,
+    );
+    if (mechanics === undefined) return [];
+    const optionIds = new Set(choiceSelectionOptionIds(selection));
+    return mechanics.options
+      .filter(
+        (option) =>
+          optionIds.has(creationChoiceOptionId(option.id)) &&
+          isRetainedClassFeatureAcquisitionOption(option),
+      )
+      .map((option) =>
+        classFeatureOptionFeature(
+          selection.source,
+          creationChoiceOptionId(option.id),
+        ),
+      );
+  });
+}
+
+/**
+ * Whether a chosen acquisition option is retained in the build as a selected
+ * class choice: its mechanics (an on-hit trigger, a damage modifier or a
+ * composite with such a part) run in battle. A passive option's grants are
+ * folded into the build instead.
+ */
+function isRetainedClassFeatureAcquisitionOption(
+  option: ClassFeatureAcquisitionChoiceMechanics["options"][number],
+): boolean {
+  return Match.value(option.mechanics).pipe(
+    Match.discriminatorsExhaustive("family")({
+      passive: () => false,
+      on_hit_trigger: () => true,
+      class_cantrip_damage_ability_modifier: () => true,
+      composite: () => true,
+    }),
+  );
+}
+
+function classFeatureOptionFeature(
+  source: UnitChoiceSelection["source"],
+  optionId: CreationChoiceOptionId,
+): CharacterBuildFeature {
+  return {
+    kind: "selectedClassChoice",
+    unitId: source.unitId,
+    selectedFromUnitId: source.unitId,
+    ...(source.grantLevel === undefined
+      ? {}
+      : { selectedFromGrantLevel: source.grantLevel }),
+    selectedOption: { kind: "classFeatureOption", optionId },
+  };
+}
+
 function finalizedClassFeatureAcquisitionAbilityCheckBonusFeatures(
   unitChoices: readonly UnitChoiceSelection[],
   unitLibrary: UnitCatalog,
@@ -4915,8 +4989,8 @@ function finalizedClassFeatureAcquisitionAbilityCheckBonusFeatures(
   const features: CharacterBuildFeature[] = [];
   const issues: CharacterBuildProjectionIssue[] = [];
   for (const selection of unitChoices) {
-    const mechanics = classFeatureAcquisitionChoiceMechanicsForSelection(
-      selection,
+    const mechanics = classFeatureAcquisitionChoiceMechanicsForSource(
+      selection.source,
       unitLibrary,
     );
     if (mechanics === undefined) {
@@ -4929,7 +5003,7 @@ function finalizedClassFeatureAcquisitionAbilityCheckBonusFeatures(
         continue;
       }
 
-      for (const grant of option.mechanics.grants) {
+      for (const grant of classFeatureAcquisitionOptionPassiveGrants(option)) {
         if (grant.kind !== "modify_roll_numeric") {
           continue;
         }
@@ -6248,8 +6322,8 @@ function decodedUnitProficiencySubjects(
     }
 
     if (
-      classFeatureAcquisitionChoiceMechanicsForSelection(
-        selection,
+      classFeatureAcquisitionChoiceMechanicsForSource(
+        selection.source,
         unitLibrary,
       ) !== undefined
     ) {
@@ -6475,11 +6549,46 @@ type ClassFeatureAcquisitionChoiceMechanics = Extract<
   { readonly family: "class_feature_acquisition_choice" }
 >;
 
-function classFeatureAcquisitionChoiceMechanicsForSelection(
-  selection: UnitChoiceSelection,
+/**
+ * Passive grant kinds that no build path folds in: the battle reads them from
+ * the retained feature itself, so a level-up need not carry them.
+ */
+const RETAINED_FEATURE_PASSIVE_GRANT_KINDS = ["grant_resistance"] as const;
+
+/**
+ * Whether a choice source is a class feature acquisition choice whose every
+ * option is retained in the build as a selected class choice (an on-hit
+ * trigger, a damage modifier, or a composite of those), and whose options
+ * carry no passive grant that the build would have to fold in. Such a choice
+ * can be gained on a class level-up as it stands.
+ */
+export function isRetainedClassFeatureAcquisitionChoice(
+  source: Pick<UnitChoiceSelection["source"], "unitId" | "choiceKey">,
+  unitLibrary: UnitCatalog,
+): boolean {
+  const mechanics = classFeatureAcquisitionChoiceMechanicsForSource(
+    source,
+    unitLibrary,
+  );
+  return (
+    mechanics !== undefined &&
+    mechanics.options.every(
+      (option) =>
+        isRetainedClassFeatureAcquisitionOption(option) &&
+        classFeatureAcquisitionOptionPassiveGrants(option).every((grant) =>
+          RETAINED_FEATURE_PASSIVE_GRANT_KINDS.some(
+            (kind) => kind === grant.kind,
+          ),
+        ),
+    )
+  );
+}
+
+function classFeatureAcquisitionChoiceMechanicsForSource(
+  source: Pick<UnitChoiceSelection["source"], "unitId" | "choiceKey">,
   unitLibrary: UnitCatalog,
 ): ClassFeatureAcquisitionChoiceMechanics | undefined {
-  const feature = unitLibrary.getUnit(selection.source.unitId);
+  const feature = unitLibrary.getUnit(source.unitId);
   if (Option.isNone(feature)) {
     return undefined;
   }
@@ -6494,7 +6603,7 @@ function classFeatureAcquisitionChoiceMechanicsForSelection(
   const mechanics = projection.value.facts.mechanics;
   const featureChoiceKey = unitChoiceKey(mechanics.choiceKey);
   return Result.isSuccess(featureChoiceKey) &&
-    featureChoiceKey.success === selection.source.choiceKey
+    featureChoiceKey.success === source.choiceKey
     ? mechanics
     : undefined;
 }
@@ -6503,8 +6612,8 @@ function classFeatureAcquisitionFixedProficiencySubjects(
   selection: UnitChoiceSelection,
   unitLibrary: UnitCatalog,
 ): readonly ParsedProficiencyGrantSubject[] {
-  const mechanics = classFeatureAcquisitionChoiceMechanicsForSelection(
-    selection,
+  const mechanics = classFeatureAcquisitionChoiceMechanicsForSource(
+    selection.source,
     unitLibrary,
   );
   /* v8 ignore start -- @preserve -- The caller invokes this projection only after matching the selection to acquisition-choice mechanics. */
@@ -6516,7 +6625,7 @@ function classFeatureAcquisitionFixedProficiencySubjects(
   return mechanics.options
     .filter((option) => optionIds.has(creationChoiceOptionId(option.id)))
     .flatMap((option) =>
-      option.mechanics.grants.flatMap((grant) =>
+      classFeatureAcquisitionOptionPassiveGrants(option).flatMap((grant) =>
         grant.kind === "grant_proficiency"
           ? fixedProficiencySubjects(grant.proficiency)
           : [],

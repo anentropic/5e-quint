@@ -1,4 +1,5 @@
 import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
+import type { DamageTakenReactionTrigger } from "../damage-taken-reaction-trigger.ts";
 import type { SpellInvocationCastingFacts } from "./spell-invocation-casting-facts.ts";
 import type { SpellCombiningKey } from "./spell-combining-key.ts";
 import type { ElapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
@@ -7,6 +8,7 @@ import type { CreatureType } from "@dnd/shared/game-facts";
 import type {
   AbilityModifier,
   AttackBonus,
+  Condition,
   DamageDieSize,
   DifficultyClass,
   MovementFeet,
@@ -203,7 +205,11 @@ export type AfterHitTimedDamageAndSaveSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
-    readonly activeEffect: SpellActiveEffectTemplate<"spellTurnStartDamageAndSave">;
+    /** The effect's facts; the casting's turn is bound when it is cast. */
+    readonly activeEffect: Omit<
+      SpellActiveEffectTemplate<"spellTurnStartDamageAndSave">,
+      "castOn"
+    >;
     readonly immediateDamage: {
       readonly expr: DiceExpr;
       readonly damageType: DamageType;
@@ -305,6 +311,8 @@ export type SourceTurnTranslationPersistentAreaSaveDamageSpellProcedureExecution
       readonly expr: DiceExpr;
       readonly damageType: Extract<DamageType, "poison">;
     };
+    /** The spell, for "Combining Spell Effects" between overlapping castings. */
+    readonly spellCombiningKey: SpellCombiningKey;
     readonly dc: DcSource;
     readonly durationTicks: ElapsedTimeTicks;
     readonly procedure: "persistentAreaSaveDamage";
@@ -355,6 +363,17 @@ export type ConditionImmunityAndTurnStartTemporaryHitPointsSpellProcedureExecuti
     };
   };
 
+export type SpellDamageZeroHitPointProtectionProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly procedure: "spellDamageZeroHitPointProtection";
+    readonly actionCost: "magicAction" | "bonusAction";
+    readonly activeEffect: SpellActiveEffectTemplate<"spellDamageZeroHitPointProtection">;
+    readonly rangeFeet: MovementFeet;
+    readonly targeting: SpellTargetListTargeting;
+  };
+
 export type ConditionRemovalProtectionSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
@@ -385,6 +404,7 @@ export type SpellCastInterruptionReactionSpellProcedureExecution =
     readonly rangeFeet: MovementFeet;
     readonly resource: LeveledSpellInvocationResource;
     readonly triggerComponents: readonly SpellComponent[];
+    readonly triggerRequiresVisibleCaster: boolean;
     readonly targeting: { readonly kind: "singleCombatant" };
   };
 
@@ -544,9 +564,10 @@ export type GrantedAreaSaveDamageActionSpellProcedureExecution =
     readonly access: LeveledSpellAccess;
     readonly actionCost: typeof GRANTED_AREA_SAVE_DAMAGE_EXECUTION_FACTS.actionCost;
     readonly ability: typeof GRANTED_AREA_SAVE_DAMAGE_EXECUTION_FACTS.ability;
+    /** The effect's facts; the casting's turn is bound when it is cast. */
     readonly activeEffect: Omit<
       SpellActiveEffectTemplate<"grantedAreaSaveDamageAction">,
-      "damageType"
+      "damageType" | "castOn"
     >;
     readonly dc: DcSource;
     readonly coneLengthFeet: MovementFeet &
@@ -569,7 +590,9 @@ export type GrantedAlternateActionCostSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
-    readonly activeEffect: SpellActiveEffectTemplate<"spellDashBonusAction">;
+    readonly activeEffect: SpellActiveEffectTemplate<"spellBonusActionStandardAction"> & {
+      readonly action: "dash";
+    };
     readonly procedure: "grantedAlternateActionCost";
     readonly resource: LeveledSpellInvocationResource;
   };
@@ -792,6 +815,8 @@ export type StationaryPersistentAreaSaveDamageSpellProcedureExecution =
     readonly durationTicks: ElapsedTimeTicks;
     readonly procedure: "persistentAreaSaveDamage";
     readonly lifecycle: { readonly kind: "stationary" };
+    /** The spell, for "Combining Spell Effects" between overlapping castings. */
+    readonly spellCombiningKey: SpellCombiningKey;
     readonly rangeFeet: MovementFeet;
     readonly resource: LeveledSpellInvocationResource;
     readonly targeting: {
@@ -799,6 +824,85 @@ export type StationaryPersistentAreaSaveDamageSpellProcedureExecution =
       readonly radiusFeet: MovementFeet;
     };
   };
+
+// A self-origin Emanation that moves with its caster (Spirit Guardians): the
+// caster designates creatures it leaves unaffected and picks one of the damage
+// types at casting; every other creature in it has its Speed multiplied by
+// the ratio and saves when the Emanation enters its space, it enters the
+// Emanation, or it ends its turn there.
+export type OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly ability: "wis";
+    readonly access: LeveledSpellAccess;
+    readonly damage: OriginAttachedPersistentAreaDamage;
+    readonly dc: DcSource;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: OriginAttachedPersistentAreaLifecycle;
+    /** A standard action the caster can take as a Bonus Action while the spell lasts. */
+    readonly casterBonusAction: OriginAttachedPersistentAreaCasterBonusAction;
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: {
+      readonly kind: "selfOriginEmanation";
+      readonly radiusFeet: MovementFeet;
+    };
+    /** The spell, for "Combining Spell Effects" with its halved Speed. */
+    readonly spellCombiningKey: SpellCombiningKey;
+  };
+
+/**
+ * A moving Emanation's save damage: the caster picks its type at casting
+ * (Spirit Guardians), or the spell fixes it (Conjure Woodland Beings).
+ */
+export type OriginAttachedPersistentAreaDamage =
+  | {
+      readonly kind: "castingChoice";
+      readonly expr: DiceExpr;
+      readonly damageTypeChoices: readonly [
+        Extract<DamageType, "radiant">,
+        Extract<DamageType, "necrotic">,
+      ];
+    }
+  | {
+      readonly kind: "fixed";
+      readonly expr: DiceExpr;
+      readonly damageType: DamageType;
+    };
+
+/**
+ * Whether each trigger of a moving Emanation forces the creature's save, or
+ * the caster may force it ("you can force that creature to make a ... save").
+ */
+export const ORIGIN_ATTACHED_PERSISTENT_AREA_SAVE_APPLICATIONS = [
+  "forcedOnEveryTrigger",
+  "casterMayForce",
+] as const;
+
+/**
+ * How a moving Emanation treats the creatures in it: whether the caster
+ * designates creatures it leaves unaffected at casting, whether the others'
+ * Speed is halved in it, and whether its triggers force the save or let the
+ * caster force it.
+ */
+export type OriginAttachedPersistentAreaLifecycle = {
+  readonly targetVisibility?: "caster_can_see";
+  readonly kind: "originAttached";
+  readonly unaffectedCreatures: "casterDesignatesAtCasting" | "noneDesignated";
+  readonly memberSpeed:
+    | {
+        readonly kind: "ratio";
+        readonly numerator: 1;
+        readonly denominator: 2;
+      }
+    | { readonly kind: "unchanged" };
+  readonly saveApplication: (typeof ORIGIN_ATTACHED_PERSISTENT_AREA_SAVE_APPLICATIONS)[number];
+};
+
+/** The standard action, if any, a moving Emanation lets its caster take as a Bonus Action. */
+export type OriginAttachedPersistentAreaCasterBonusAction =
+  | { readonly kind: "none" }
+  | { readonly kind: "standardAction"; readonly action: "disengage" };
 
 export type FixedCostMovementReplacementSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
@@ -1132,6 +1236,14 @@ export type SaveGatedConditionImmunitySpellProcedureExecution =
     };
   };
 
+/** A save-gated damage spell's casting time; a Reaction carries its trigger. */
+export type SaveGatedDamageCastingTime =
+  | { readonly kind: "action" }
+  | {
+      readonly kind: "reaction";
+      readonly trigger: DamageTakenReactionTrigger;
+    };
+
 export type SaveGatedDamageClassCantripSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly ability: Ability;
@@ -1140,9 +1252,7 @@ export type SaveGatedDamageClassCantripSpellProcedureExecution =
       readonly expr: DiceExpr;
       readonly damageType: DamageType;
     }[];
-    readonly castingTime:
-      | { readonly kind: "action" }
-      | { readonly kind: "reaction" };
+    readonly castingTime: SaveGatedDamageCastingTime;
     readonly damage: {
       readonly expr: DiceExpr;
       readonly damageType: DamageType;
@@ -1169,9 +1279,7 @@ export type SaveGatedDamagePreparedSpellProcedureExecution =
       readonly expr: DiceExpr;
       readonly damageType: DamageType;
     }[];
-    readonly castingTime:
-      | { readonly kind: "action" }
-      | { readonly kind: "reaction" };
+    readonly castingTime: SaveGatedDamageCastingTime;
     readonly damage: {
       readonly expr: DiceExpr;
       readonly damageType: DamageType;
@@ -1554,7 +1662,11 @@ export type WeaponDamageRiderSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
-    readonly activeEffect: SpellActiveEffectTemplate<"spellWeaponDamageRider">;
+    /** The rider's facts; the casting's turn is bound when it is cast. */
+    readonly activeEffect: Omit<
+      SpellActiveEffectTemplate<"spellWeaponDamageRider">,
+      "castOn"
+    >;
     readonly procedure: "weaponDamageRider";
     readonly resource: LeveledSpellInvocationResource;
   };
@@ -1625,6 +1737,96 @@ export type SpawnedCompanionLifecycleExecutionFacts = {
   };
 };
 
+/**
+ * What a member of a spell's aura gains: Resistance to a damage type, a Hit
+ * Point maximum that can't be reduced, and, for a member that starts its turn
+ * with 0 Hit Points, Hit Points it regains (Aura of Life); Advantage on its
+ * saving throws, Disadvantage on attack rolls against it, and a saving throw
+ * that an attacker of the listed creature types makes when it hits the member
+ * with a melee attack roll, on a failure having the condition until the end
+ * of its next turn (Holy Aura); and extra damage, of a type the caster picks
+ * for each attack, when the caster hits the member with an attack (Conjure
+ * Minor Elementals).
+ */
+export type SpellEmanationAuraMemberGrant =
+  | { readonly kind: "resistedDamageType"; readonly damageType: DamageType }
+  | { readonly kind: "hitPointMaximumProtection" }
+  | {
+      readonly kind: "zeroHitPointTurnStartHealing";
+      readonly hitPoints: PositiveInteger;
+    }
+  | { readonly kind: "savingThrowAdvantage" }
+  | { readonly kind: "attackRollDisadvantageAgainst" }
+  | {
+      readonly kind: "meleeHitAttackerSave";
+      readonly attackerCreatureTypes: readonly [
+        CreatureType,
+        ...CreatureType[],
+      ];
+      readonly ability: Ability;
+      readonly failedSaveCondition: Condition;
+    }
+  | {
+      readonly kind: "originAttackHitDamage";
+      readonly damage: {
+        readonly expr: DiceExpr;
+        readonly damageTypeChoices: readonly [DamageType, ...DamageType[]];
+      };
+    };
+
+/**
+ * How a spell's Emanation treats its own caster: always one of its members
+ * (Aura of Life's "you and your allies"), a member when the table reports the
+ * caster among the creatures it chose (Holy Aura's "creatures of your
+ * choice"), or never affected (Spirit Guardians).
+ */
+export const SPELL_EMANATION_AURA_ORIGIN_ROLES = [
+  "member",
+  "reported",
+  "unaffected",
+] as const;
+
+/** How a spell's Emanation treats its own caster. */
+export type SpellEmanationAuraOriginRole =
+  (typeof SPELL_EMANATION_AURA_ORIGIN_ROLES)[number];
+
+/**
+ * The roles of the caster of a spell aura that gives its members grants: the
+ * caster is a member always or when reported.
+ */
+export const SPELL_EMANATION_AURA_GRANTING_ORIGIN_ROLES = [
+  "member",
+  "reported",
+] as const satisfies readonly SpellEmanationAuraOriginRole[];
+
+// A Concentration aura in a self-origin Emanation that moves with its caster
+// and gives its members the grants (Aura of Life, Holy Aura). The table
+// reports the members.
+export type SpellEmanationAuraSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly actionCost: "magicAction" | "bonusAction";
+    readonly originRole: (typeof SPELL_EMANATION_AURA_GRANTING_ORIGIN_ROLES)[number];
+    readonly expiresAt: {
+      readonly kind: "concentration";
+      readonly combatantId: CombatantId;
+      readonly durationTicks: ElapsedTimeTicks;
+    };
+    readonly memberGrants: readonly [
+      SpellEmanationAuraMemberGrant,
+      ...SpellEmanationAuraMemberGrant[],
+    ];
+    readonly procedure: "spellEmanationAura";
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: {
+      readonly kind: "selfOriginEmanation";
+      readonly radiusFeet: MovementFeet;
+    };
+    /** The spell, since castings of one spell don't combine. */
+    readonly spellCombiningKey: SpellCombiningKey;
+  };
+
 export interface SpellProcedureExecutionByProcedure {
   readonly abilityD20TestRollModeSaveGate: AbilityD20TestRollModeSaveGateSpellProcedureExecution;
   readonly afterHitDamage: AfterHitDamageSpellProcedureExecution;
@@ -1636,14 +1838,17 @@ export interface SpellProcedureExecutionByProcedure {
   readonly perceptionGatedAttackRollDefense: PerceptionGatedAttackRollDefenseSpellProcedureExecution;
   readonly chainedSpellAttackDamage: ChainedSpellAttackDamageSpellProcedureExecution;
   readonly chosenDamageResistance: ChosenDamageResistanceSpellProcedureExecution;
+  readonly spellEmanationAura: SpellEmanationAuraSpellProcedureExecution;
   readonly persistentAreaSaveDamage:
     | StationaryPersistentAreaSaveDamageSpellProcedureExecution
     | SourceTurnTranslationPersistentAreaSaveDamageSpellProcedureExecution
+    | OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution
     | CollisionRepositionPersistentAreaSaveDamageSpellProcedureExecution
     | DirectedRepositionPersistentAreaSaveDamageSpellProcedureExecution;
   readonly compelledNextTurnBehavior: CompelledNextTurnBehaviorSpellProcedureExecution;
   readonly conditionImmunityAndTurnStartTemporaryHitPoints: ConditionImmunityAndTurnStartTemporaryHitPointsSpellProcedureExecution;
   readonly conditionRemovalProtection: ConditionRemovalProtectionSpellProcedureExecution;
+  readonly spellDamageZeroHitPointProtection: SpellDamageZeroHitPointProtectionProcedureExecution;
   readonly spellCastInterruptionReaction: SpellCastInterruptionReactionSpellProcedureExecution;
   readonly creatureSizeDecrease: CreatureSizeDecreaseSpellProcedureExecution;
   readonly creatureSizeIncrease: CreatureSizeIncreaseSpellProcedureExecution;
@@ -1787,6 +1992,22 @@ type AnySpellProcedureExecution =
   SpellProcedureExecutionByProcedure[SpellProcedureKey];
 type AnyBattleSpellProcedureExecution =
   SpellProcedureExecutionByProcedure[BattleSpellProcedureKey];
+/**
+ * The executions of the given procedures, read one procedure at a time.
+ * Code generic in the procedure uses this rather than indexing
+ * SpellProcedureExecutionByProcedure: relating a value to an index by a
+ * generic procedure makes TypeScript intersect every procedure's executions,
+ * a cross product of their variants that outgrows what it can represent. The
+ * property is read by inference, so no index by a generic procedure remains.
+ */
+export type SpellProcedureExecutionsOf<P extends SpellProcedureKey> =
+  P extends SpellProcedureKey
+    ? SpellProcedureExecutionByProcedure extends {
+        readonly [Procedure in P]: infer Execution;
+      }
+      ? Execution
+      : never
+    : never;
 export type SpellProcedureInput<
   P extends SpellProcedureKey = SpellProcedureKey,
 > =
@@ -1815,7 +2036,7 @@ export type CorrelatedSpellExecution<Execution> = Execution extends {
     >
   : Execution;
 type SpellProcedureExecutionForInput<Input extends SpellProcedureInput> =
-  SpellProcedureExecutionByProcedure[Input["procedure"]] extends infer Execution
+  SpellProcedureExecutionsOf<Input["procedure"]> extends infer Execution
     ? Execution extends { readonly access: infer ExecutionAccess }
       ? Input extends { readonly access: infer InputAccess }
         ? InputAccess extends ExecutionAccess

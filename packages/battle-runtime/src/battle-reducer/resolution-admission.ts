@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-conjure-woodland-beings-moving-emanation
+import type { SpellBonusActionStandardAction } from "../active-effect/types.ts";
 import { creatureSpellProcedure } from "../creature-spell-procedure.ts";
 import {
   characterUnitProcedureQueryForSubject,
@@ -47,6 +49,7 @@ export function admitBattleResolutionInput(
       action: () => admitWithoutCharacterBinding(input),
       companionAttack: () => admitWithoutCharacterBinding(input),
       bonusAction: () => admitWithoutCharacterBinding(input),
+      attackActionOffHandAttack: () => admitWithoutCharacterBinding(input),
       monkFocusFlurryOfBlowsStrike: () => admitWithoutCharacterBinding(input),
       companionLifecycle: () => admitWithoutCharacterBinding(input),
       spawnedCompanionSharedSenses: () => admitWithoutCharacterBinding(input),
@@ -256,7 +259,7 @@ function admitGrantedAlternateActionCost(
     subject.procedureRef,
     actor,
   );
-  if (spellProcedure?.procedure !== "grantedAlternateActionCost") {
+  if (spellProcedure === undefined) {
     return { tag: "staleCharacterProcedure" };
   }
   if (!grantedAlternateActionCostEffectIsActive(actor, subject)) {
@@ -280,16 +283,17 @@ function grantedAlternateActionCostEffectIsActive(
     UnitProcedureSubject,
     { readonly tag: "bonusActionStandardAction" }
   >,
-): subject is Extract<typeof subject, { readonly action: "dash" }> {
-  return (
-    subject.action === "dash" &&
-    actor.activeEffects.some(
-      (effect) =>
-        effect.kind === "spellDashBonusAction" &&
-        effect.effectRef === subject.sourceEffectRef &&
-        effect.sourceProcedureRef === subject.procedureRef &&
-        effect.sourceCombatantId === actor.combatantId,
-    )
+): subject is Extract<
+  typeof subject,
+  { readonly action: SpellBonusActionStandardAction }
+> {
+  return actor.activeEffects.some(
+    (effect) =>
+      effect.kind === "spellBonusActionStandardAction" &&
+      effect.action === subject.action &&
+      effect.effectRef === subject.sourceEffectRef &&
+      effect.sourceProcedureRef === subject.procedureRef &&
+      effect.sourceCombatantId === actor.combatantId,
   );
 }
 
