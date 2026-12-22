@@ -1,12 +1,7 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test magic-item.weapon-bonus-template
 import assert from "node:assert/strict";
 import { combatantId, resolveBattleSubject } from "@dnd/battle-runtime";
-import {
-  characterEquipmentItemId,
-  characterEquipmentItemUnitId,
-  characterEquipmentMagicVariantId,
-  type CharacterEquipmentItemId,
-} from "@dnd/character-creation-runtime";
+import type { CharacterEquipmentItemId } from "@dnd/character-creation-runtime";
 import {
   characterSheetEquipmentLoadoutIssueMessage,
   setCharacterSheetEquipmentLoadout,
@@ -22,6 +17,7 @@ import {
   attackTargetFill,
   battleSessionFromSheets,
   characterSheet,
+  equipmentItemIdForTest,
   levelFiveMartialBuild,
   monsterBattleInput,
   requireCombatant,
@@ -35,10 +31,7 @@ import defenderInput from "../../surface/content/magic_item_defender.json";
 const fighterId = combatantId("plus-one-fighter");
 const goblinId = combatantId("plus-one-goblin");
 
-const plainLongsword = characterEquipmentItemId({
-  slot: "main",
-  unitId: requireSuccess(characterEquipmentItemUnitId("weapon_longsword")),
-});
+const plainLongsword = equipmentItemIdForTest("main", "weapon_longsword");
 
 function fighterOwning(itemId: CharacterEquipmentItemId) {
   const fighter = levelFiveMartialBuild({
@@ -65,26 +58,12 @@ function fighterOwning(itemId: CharacterEquipmentItemId) {
   };
 }
 
-function magicItemId<const Slot extends "main" | "armor" | "shield">(
-  slot: Slot,
-  baseUnitId: string,
-  magicVariantId: string,
-): CharacterEquipmentItemId<Slot> {
-  return characterEquipmentItemId({
-    slot,
-    unitId: requireSuccess(characterEquipmentItemUnitId(baseUnitId)),
-    magicVariantId: requireSuccess(
-      characterEquipmentMagicVariantId(magicVariantId),
-    ),
-  });
-}
-
 describe("an owned Weapon, +1 from the published catalog", () => {
   test("adds 1 to the attack roll made with that Longsword", () => {
     expect(unitLibrary.requireUnit("magic_item_weapon_1_2_or_3")).toMatchObject(
       { kind: "weapon_template" },
     );
-    const plusOne = magicItemId(
+    const plusOne = equipmentItemIdForTest(
       "main",
       "weapon_longsword",
       "magic_item_weapon_plus_1",
@@ -143,8 +122,8 @@ describe("an owned Weapon, +1 from the published catalog", () => {
     expect(Number(roll.attackBonus)).toBe(7);
   });
 
-  test("the sheet refuses a variant no weapon template defines, and one on armor", () => {
-    const unknown = magicItemId(
+  test("the sheet refuses a variant no magic template defines, and a weapon's on armor", () => {
+    const unknown = equipmentItemIdForTest(
       "main",
       "weapon_longsword",
       "magic_item_weapon_plus_9",
@@ -158,10 +137,10 @@ describe("an owned Weapon, +1 from the published catalog", () => {
     expect(
       unknownResult.failure.map(characterSheetEquipmentLoadoutIssueMessage),
     ).toEqual([
-      "Equipment item main:weapon_longsword+magic_item_weapon_plus_9 names magic variant magic_item_weapon_plus_9, which no single weapon template defines.",
+      "Equipment item main:weapon_longsword+magic_item_weapon_plus_9 names magic variant magic_item_weapon_plus_9, which no single magic template defines.",
     ]);
 
-    const armor = magicItemId(
+    const armor = equipmentItemIdForTest(
       "armor",
       "armor_chain_mail",
       "magic_item_weapon_plus_1",
@@ -175,7 +154,7 @@ describe("an owned Weapon, +1 from the published catalog", () => {
     expect(
       armorResult.failure.map(characterSheetEquipmentLoadoutIssueMessage),
     ).toEqual([
-      "Equipment item armor:armor_chain_mail+magic_item_weapon_plus_1 names magic variant magic_item_weapon_plus_1, but only a weapon takes a magic variant.",
+      "Equipment item armor:armor_chain_mail+magic_item_weapon_plus_1 names magic variant magic_item_weapon_plus_1, but template magic_item_weapon_1_2_or_3 doesn't apply to that item.",
     ]);
   });
 
@@ -194,7 +173,7 @@ describe("an owned Weapon, +1 from the published catalog", () => {
       variantId: string,
       grip: "one_handed" | "two_handed",
     ) => {
-      const itemId = magicItemId("main", baseUnitId, variantId);
+      const itemId = equipmentItemIdForTest("main", baseUnitId, variantId);
       const build = fighterOwning(itemId);
       return () =>
         battleSessionFromSheets({
@@ -225,12 +204,12 @@ describe("an owned Weapon, +1 from the published catalog", () => {
     expect(
       startWith("weapon_longsword", "magic_item_weapon_plus_9", "one_handed"),
     ).toThrow(
-      "Magic variant magic_item_weapon_plus_9 on weapon weapon_longsword names no single weapon template in the Unit catalog.",
+      "Magic variant magic_item_weapon_plus_9 on weapon_longsword names no single magic template in the Unit catalog.",
     );
     expect(
       startWith("weapon_longbow", "magic_item_defender", "two_handed"),
     ).toThrow(
-      "Magic variant magic_item_defender of magic_item_defender doesn't apply to weapon weapon_longbow.",
+      "Magic variant magic_item_defender of magic_item_defender doesn't apply to weapon_longbow.",
     );
     expect(
       startWith("weapon_longsword", "magic_item_defender", "one_handed"),
@@ -243,9 +222,13 @@ describe("an owned Weapon, +1 from the published catalog", () => {
     ["armor", "armor_chain_mail"],
     ["shield", "equipment_shield"],
   ] as const)(
-    "battle init refuses a magic variant in the %s slot",
+    "battle init refuses a weapon's magic variant in the %s slot",
     (slot, baseUnitId) => {
-      const itemId = magicItemId(slot, baseUnitId, "magic_item_weapon_plus_1");
+      const itemId = equipmentItemIdForTest(
+        slot,
+        baseUnitId,
+        "magic_item_weapon_plus_1",
+      );
       const build = fighterOwning(itemId);
       expect(() =>
         battleSessionFromSheets({
@@ -267,7 +250,7 @@ describe("an owned Weapon, +1 from the published catalog", () => {
           monsters: [],
         }),
       ).toThrow(
-        `Equipment item ${itemId} names magic variant magic_item_weapon_plus_1, but only a weapon takes a magic variant.`,
+        `Magic variant magic_item_weapon_plus_1 of magic_item_weapon_1_2_or_3 doesn't apply to ${baseUnitId}.`,
       );
     },
   );
