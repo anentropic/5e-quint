@@ -1,3 +1,4 @@
+import type { TimeSpanUnit } from "@dnd/shared/elapsed-time";
 import type { Brand } from "effect";
 
 import type {
@@ -131,6 +132,34 @@ type StatBlockTurnConditionEffect = {
   readonly expiresAt: StatBlockConditionExpiration;
   /** "Until this poison ends, the target can't regain Hit Points." */
   readonly preventsHitPointRegain?: true;
+};
+
+type StatBlockConditionDuration = {
+  readonly unit: TimeSpanUnit;
+  readonly amount: PositiveInteger;
+};
+
+/** A condition until the save its target repeats, and what a second failure gives. */
+type StatBlockConditionUntilRepeatedSaveEffect = {
+  readonly kind: "apply_condition_until_repeated_save";
+  readonly condition: SurfaceCondition;
+  readonly repeatsSaveAt: { readonly kind: "target_next_turn_end" };
+  /** The second failure's condition replaces the first one's. */
+  readonly onSecondFailure: {
+    readonly condition: SurfaceCondition;
+    readonly duration: StatBlockConditionDuration;
+  };
+};
+
+/** A condition for a time, and another that the target has while it lasts. */
+type StatBlockConditionForDurationEffect = {
+  readonly kind: "apply_condition_for_duration";
+  readonly condition: SurfaceCondition;
+  readonly duration: StatBlockConditionDuration;
+  readonly whileAffected: {
+    readonly condition: SurfaceCondition;
+    readonly endsEarlyOn: "any_damage";
+  };
 };
 
 type StatBlockProcedureApplyConditionEffect =
@@ -272,7 +301,11 @@ type StatBlockProcedureEffect =
       readonly unaffectedCreatureTypes?: ReadonlyNonEmptyArray<CreatureType>;
       /** Elf is a species, which no creature type tells. */
       readonly elvesAreUnaffected?: true;
-      readonly onFail: StatBlockTurnConditionEffect;
+      readonly onFail:
+        | StatBlockTurnConditionEffect
+        | StatBlockConditionUntilRepeatedSaveEffect;
+      /** What a failure by 5 or more gives, in place of `onFail`. */
+      readonly onFailByFiveOrMore?: StatBlockConditionForDurationEffect;
     };
 
 type StatBlockSaveSuccessOutcome =
