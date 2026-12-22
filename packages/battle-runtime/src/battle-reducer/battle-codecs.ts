@@ -233,6 +233,7 @@ import {
   DcSourceSchema,
   DifficultyClass,
   MovementFeet,
+  PositiveIntegerSchema,
   MechanicalSupportedAttackActionOptionSchema,
   SpellSlotLevel,
   SupportedAttackActionOptionSchema,
@@ -244,6 +245,7 @@ import {
 } from "../unit-feature-support.ts";
 import {
   ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES,
+  BATTLE_SPIRIT_DECISIONS,
   BONUS_ACTION_HEALING_MOVEMENT_ORDER_CHOICES,
   WEAPON_CHANGE_AFTER_ATTACK_STATES,
   BARDIC_INSPIRATION_DIE_EFFECT_KIND,
@@ -352,10 +354,6 @@ const GrantedAreaSaveDamageConeLengthFeetSchema = Schema.Literal(
 ).pipe(Schema.brand("MovementFeet"));
 const GrantedAreaSaveDamageDieSizeSchema = Schema.Literal(
   GRANTED_AREA_SAVE_DAMAGE_DIE_SIZE,
-);
-const PositiveIntegerSchema = Schema.Number.pipe(
-  Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  Schema.brand("PositiveInteger"),
 );
 const InitiativeScoreSchema = Schema.Number.pipe(
   Schema.check(Schema.isInt()),
@@ -1064,6 +1062,13 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     casterId: CombatantId,
     targetId: CombatantId,
     sourceProcedureRef: BattleProcedureExecutionRef,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("spellTargetSpiritDecision"),
+    casterId: CombatantId,
+    targetId: CombatantId,
+    sourceProcedureRef: BattleProcedureExecutionRef,
+    decision: Schema.Literals(BATTLE_SPIRIT_DECISIONS),
   }),
   Schema.Struct({
     kind: Schema.Literal("heightenedStepOfTheWindCarryEligible"),
@@ -3119,6 +3124,7 @@ const BattleHolePayloadMembers = [
           "notSpecifiedByProcedure",
         ]),
         requiresKnownWillingTarget: Schema.optionalKey(Schema.Literal(true)),
+        requiresSpiritDecision: Schema.optionalKey(Schema.Literal(true)),
         requiresExactDistance: Schema.optionalKey(Schema.Literal(true)),
         requiresEnemyProximityQualification: Schema.optionalKey(
           Schema.Literal(true),
@@ -4483,6 +4489,7 @@ const BattleHolePayloadMembers = [
           "notSpecifiedByProcedure",
         ]),
         requiresKnownWillingTarget: Schema.optionalKey(Schema.Literal(true)),
+        requiresSpiritDecision: Schema.optionalKey(Schema.Literal(true)),
         requiresExactDistance: Schema.optionalKey(Schema.Literal(true)),
         requiresEnemyProximityQualification: Schema.optionalKey(
           Schema.Literal(true),
