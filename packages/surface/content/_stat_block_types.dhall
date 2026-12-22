@@ -46,10 +46,52 @@ let conditionExpirationRecord :
 
 let ExtraDamage : Type = { damageType : Text, amount : Amount }
 
+let AlternativeDamageCondition : Type =
+      < source_is_bloodied
+      | target_is_bloodied
+      | source_moved_straight_toward_target : { minimumMovementFeet : Natural }
+      >
+
+let AlternativeDamageConditionRecord : Type =
+      { kind : Text, minimumMovementFeet : Optional Natural }
+
+let sourceIsBloodied : AlternativeDamageCondition =
+      AlternativeDamageCondition.source_is_bloodied
+
+let targetIsBloodied : AlternativeDamageCondition =
+      AlternativeDamageCondition.target_is_bloodied
+
+let sourceMovedStraightTowardTarget =
+      AlternativeDamageCondition.source_moved_straight_toward_target
+
+let alternativeDamageConditionRecord :
+      AlternativeDamageCondition -> AlternativeDamageConditionRecord =
+      λ(condition : AlternativeDamageCondition) ->
+        merge
+          { source_is_bloodied =
+              { kind = "source_is_bloodied"
+              , minimumMovementFeet = None Natural
+              }
+          , target_is_bloodied =
+              { kind = "target_is_bloodied"
+              , minimumMovementFeet = None Natural
+              }
+          , source_moved_straight_toward_target =
+              λ(move : { minimumMovementFeet : Natural }) ->
+                { kind = "source_moved_straight_toward_target"
+                , minimumMovementFeet = Some move.minimumMovementFeet
+                }
+          }
+          condition
+
+let AlternativeDamage : Type =
+      { when : AlternativeDamageConditionRecord, amount : Amount }
+
 let Effect : Type =
       { kind : Text
       , damageType : Optional Text
       , amount : Optional Amount
+      , alternative : Optional AlternativeDamage
       , condition : Optional Text
       , expiresAt : Optional ConditionExpirationRecord
       , preventsHitPointRegain : Optional Bool
@@ -68,6 +110,7 @@ let defaultEffect : Effect =
       { kind = ""
       , damageType = None Text
       , amount = None Amount
+      , alternative = None AlternativeDamage
       , condition = None Text
       , expiresAt = None ConditionExpirationRecord
       , preventsHitPointRegain = None Bool
@@ -209,6 +252,25 @@ let vulnerabilityList =
           }
           input
 
+let RolledAmountInput : Type =
+      { dice : Natural
+      , dieSize : Natural
+      , flat : Optional Integer
+      , static : Natural
+      }
+
+let rolledAmount : RolledAmountInput -> Amount =
+      λ(input : RolledAmountInput) ->
+        defaultAmount
+        //  { kind = "fixed"
+            , expr = Some input.{ dice, dieSize, flat }
+            , static = Some input.static
+            }
+
+let staticAmount : Natural -> Amount =
+      λ(static : Natural) ->
+        defaultAmount // { kind = "fixed", static = Some static }
+
 let DamageInput : Type =
       { damageType : Text
       , dice : Natural
@@ -220,12 +282,7 @@ let DamageInput : Type =
 let damage : DamageInput -> Effect =
       λ(input : DamageInput) ->
         defaultEffect
-        //  { amount = Some
-                (defaultAmount
-                 // { kind = "fixed"
-                    , expr = Some { dice = input.dice, dieSize = input.dieSize, flat = input.flat }
-                    , static = Some input.static
-                    })
+        //  { amount = Some (rolledAmount input.(RolledAmountInput))
             , damageType = Some input.damageType
             , kind = "damage"
             }
@@ -235,12 +292,7 @@ let StaticDamageInput : Type = { damageType : Text, static : Natural }
 let staticDamage : StaticDamageInput -> Effect =
       λ(input : StaticDamageInput) ->
         defaultEffect
-        //  { amount = Some
-                (defaultAmount
-                 // { kind = "fixed"
-                    , expr = None DiceExpr
-                    , static = Some input.static
-                    })
+        //  { amount = Some (staticAmount input.static)
             , damageType = Some input.damageType
             , kind = "damage"
             }
@@ -248,18 +300,32 @@ let staticDamage : StaticDamageInput -> Effect =
 let advantageDamage : DamageInput -> Effect =
       λ(input : DamageInput) ->
         defaultEffect
-        //  { amount = Some
-                (defaultAmount
-                 // { kind = "fixed"
-                    , expr = Some { dice = input.dice, dieSize = input.dieSize, flat = input.flat }
-                    , static = Some input.static
-                    })
+        //  { amount = Some (rolledAmount input.(RolledAmountInput))
             , damageType = Some input.damageType
             , kind = "conditional_bonus_damage"
             , when = Some
                 { kind = "attack_roll_had_advantage"
                 , types = None (List Text)
                 }
+            }
+
+let DamageWithAlternativeInput : Type =
+      { damageType : Text
+      , printed : Amount
+      , alternative : Amount
+      , when : AlternativeDamageCondition
+      }
+
+let damageWithAlternative : DamageWithAlternativeInput -> Effect =
+      λ(input : DamageWithAlternativeInput) ->
+        defaultEffect
+        //  { alternative = Some
+                { when = alternativeDamageConditionRecord input.when
+                , amount = input.alternative
+                }
+            , amount = Some input.printed
+            , damageType = Some input.damageType
+            , kind = "damage_with_alternative"
             }
 
 let applyCondition :
@@ -302,16 +368,7 @@ let straightMovementRider : StraightMovementRiderInput -> Effect =
                       λ(extra : DamageInput) ->
                         Some
                           { damageType = extra.damageType
-                          , amount =
-                              defaultAmount
-                              //  { kind = "fixed"
-                                  , expr = Some
-                                      { dice = extra.dice
-                                      , dieSize = extra.dieSize
-                                      , flat = extra.flat
-                                      }
-                                  , static = Some extra.static
-                                  }
+                          , amount = rolledAmount extra.(RolledAmountInput)
                           }
                   }
                   input.extraDamage
@@ -1213,6 +1270,12 @@ in  { Effect
     , applyCondition
     , applyConditionPreventingHitPointRegain
     , conditionIfSize
+    , damageWithAlternative
+    , rolledAmount
+    , staticAmount
+    , sourceIsBloodied
+    , targetIsBloodied
+    , sourceMovedStraightTowardTarget
     , straightMovementRider
     , grappleTarget
     , defaultGrappleTarget
