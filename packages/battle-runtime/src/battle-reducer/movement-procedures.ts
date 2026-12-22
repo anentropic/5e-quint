@@ -4,6 +4,10 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
 
 import { combatantConditions } from "./combatant-conditions.ts";
+import {
+  frightenedSourceApproachIssue,
+  type FrightenedRouteLimit,
+} from "./frightened-approach.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { spellActiveEffectExecutionRef } from "../effect-execution-ref.ts";
 import {
@@ -41,6 +45,7 @@ import type {
   BattleFill,
   BattleFixedCostMovementReplacementFact,
   BattleMovementFillValue,
+  BattleMovementFillValueCommon,
   BattleOpportunityAttackThreat,
   BattleResolutionInput,
   BattleResolutionInputForSubject,
@@ -532,13 +537,16 @@ type BattleMovementParseMode =
       readonly kind: "budgetedMovement";
       readonly movementBudgetFeet: MovementFeet;
       readonly spendsTurnMovement: boolean;
+      readonly frightenedLimit?: FrightenedRouteLimit;
     }
   | {
       readonly kind: "fixedCostMovementReplacement";
       readonly effect: FixedCostMovementReplacementEffect;
     }
-  | { readonly kind: "compelledApproach" }
-  | { readonly kind: "compelledFlee" }
+  | {
+      readonly kind: "compelledApproach" | "compelledFlee";
+      readonly frightenedLimit: FrightenedRouteLimit;
+    }
   | {
       readonly kind: "brutalStrikeForcefulBlow";
       readonly targetId: CombatantId;
@@ -681,15 +689,14 @@ export function parseBattleMovement(
   }
   /* v8 ignore stop -- @preserve */
   const movementCostFeet = fixedCostMovementReplacement.costFeet;
-  const placementIssue = carriedCreaturePlacementIssue(
+  const routeIssue = movementRouteIssue(
     state,
     moverId,
     mode,
     fill.value,
     pathCost.distanceFeet,
   );
-  if (placementIssue !== null)
-    return { tag: "invalid", message: placementIssue };
+  if (routeIssue !== null) return { tag: "invalid", message: routeIssue };
 
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (Number(movementCostFeet) > Number(movementBudgetFeet)) {
@@ -741,6 +748,39 @@ export function parseBattleMovement(
       ),
     },
   };
+}
+
+/** Why the table's route is one the mover can't take, or carry another on. */
+function movementRouteIssue(
+  state: BattleState,
+  moverId: CombatantId,
+  mode: BattleMovementParseMode,
+  value: BattleMovementFillValue,
+  distanceFeet: MovementFeet,
+): string | null {
+  return (
+    movementFrightenedIssue(state, moverId, mode, value) ??
+    carriedCreaturePlacementIssue(state, moverId, mode, value, distanceFeet)
+  );
+}
+
+function movementFrightenedIssue(
+  state: BattleState,
+  moverId: CombatantId,
+  mode: BattleMovementParseMode,
+  value: BattleMovementFillValueCommon,
+): string | null {
+  const limit: FrightenedRouteLimit = ("frightenedLimit" in mode
+    ? mode.frightenedLimit
+    : undefined) ?? { kind: "check" };
+  return limit.kind === "answered"
+    ? null
+    : frightenedSourceApproachIssue({
+        state,
+        moverId,
+        facts: value.frightenedSourceApproaches,
+        fleesFromId: limit.fleesFromId,
+      });
 }
 
 function validateMovementOpportunityThreats(
