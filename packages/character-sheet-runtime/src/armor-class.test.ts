@@ -6,18 +6,17 @@
 // UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection L13UG-A15 sorcerer_draconic_resilience
 import { unitId as authoredUnitId } from "@dnd/shared/game-facts";
 import { baseArmorClassValue } from "@dnd/shared-algebras/armor-class-algebra";
-import {
-  characterEquipmentItemId,
-  characterEquipmentItemUnitId,
-  characterEquipmentMagicVariantId,
-} from "@dnd/character-creation-runtime";
 import { decodeUnitRecordSync } from "@dnd/surface/surface/schema";
 import type { UnitRecord } from "@dnd/surface/surface/types";
-import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog-core";
 import { Option } from "effect";
 import { describe, expect, test } from "vitest";
+import {
+  equipmentItemIdForTest,
+  unitCatalogWith,
+} from "../../character-creation-runtime/src/magic-item.test-support.ts";
 import armorTemplateInput from "../../surface/content/magic_item_armor_1_2_or_3.json";
 import sentinelShieldInput from "../../surface/content/magic_item_sentinel_shield.json";
+import shieldTemplateInput from "../../surface/content/magic_item_shield_1_2_or_3.json";
 import {
   Result,
   abilityScoreAssignment,
@@ -33,6 +32,9 @@ import {
   unitLibrary,
 } from "./test-support.test-support.ts";
 import { characterSheetSelectedEquipmentFacts } from "./armor-class.ts";
+import type { CharacterSheetInput } from "./sheet-types.ts";
+
+type FixtureEquipment = CharacterSheetInput<undefined>["build"]["equipment"];
 
 /** An item's base Unit id, then the magic variant it carries, if any. */
 type MagicItem = readonly [unitId: string, variantId?: string];
@@ -40,25 +42,6 @@ type MagicLoadout = {
   readonly armor?: MagicItem;
   readonly shield?: MagicItem;
 };
-
-function equipmentItem<const Slot extends "armor" | "shield">(
-  slot: Slot,
-  [baseUnitId, variantId]: MagicItem,
-) {
-  return characterEquipmentItemId({
-    slot,
-    unitId: expectSuccess(
-      characterEquipmentItemUnitId(authoredUnitId(baseUnitId)),
-    ),
-    ...(variantId === undefined
-      ? {}
-      : {
-          magicVariantId: expectSuccess(
-            characterEquipmentMagicVariantId(variantId),
-          ),
-        }),
-  });
-}
 
 function magicLoadoutInput(
   { armor, shield }: MagicLoadout,
@@ -74,26 +57,14 @@ function magicLoadoutInput(
           ...build.equipment.loadout,
           ...(armor === undefined
             ? {}
-            : { armor: equipmentItem("armor", armor) }),
+            : { armor: equipmentItemIdForTest("armor", ...armor) }),
           ...(shield === undefined
             ? {}
-            : { shield: equipmentItem("shield", shield) }),
+            : { shield: equipmentItemIdForTest("shield", ...shield) }),
         },
       },
     },
     unitLibrary,
-  };
-}
-
-function unitLibraryWith(units: readonly UnitRecord[]): UnitCatalog {
-  return {
-    ...unitLibrary,
-    getUnit: (id) =>
-      Option.orElse(
-        Option.fromNullishOr(units.find((unit) => unit.id === id)),
-        () => unitLibrary.getUnit(id),
-      ),
-    listUnits: () => [...unitLibrary.listUnits(), ...units],
   };
 }
 
@@ -521,7 +492,7 @@ describe("Character Sheet runtime / armor class", () => {
       const { build } = magicLoadoutInput(loadout);
       const result = characterSheetArmorClassState({
         build,
-        unitLibrary: unitLibraryWith(extraUnits ?? []),
+        unitLibrary: unitCatalogWith(unitLibrary, extraUnits ?? []),
       });
       if (Result.isSuccess(result)) throw new Error("Expected a refusal.");
       return result.failure.message;
@@ -545,29 +516,101 @@ describe("Character Sheet runtime / armor class", () => {
     ).toBe(
       "The mechanics of magic_item_sentinel_shield variant magic_item_sentinel_shield aren't supported on a Shield.",
     );
-    // +1 armor that asks for Attunement: nothing tracks Attunement yet.
-    const attunedVariant = "synthetic_attuned_armor";
-    const [plusOne] = armorTemplateInput.variants;
+  });
+
+  test("magic armor and a magic Shield that require Attunement keep only their nonmagical benefits while unattuned", () => {
+    const [plusOneArmor] = armorTemplateInput.variants;
     const attunedArmor = decodeUnitRecordSync({
       ...armorTemplateInput,
-      id: attunedVariant,
+      id: "synthetic_attuned_armor",
       variants: [
         {
-          ...plusOne,
-          id: attunedVariant,
+          ...plusOneArmor,
+          id: "synthetic_attuned_armor",
           magic: {
-            ...plusOne?.magic,
+            ...plusOneArmor?.magic,
             attunement: { requiresAttunement: true },
           },
         },
       ],
     });
+    const loadout = {
+      armor: ["armor_chain_mail", "synthetic_attuned_armor"],
+      shield: ["equipment_shield", "synthetic_attuned_shield"],
+    } as const satisfies MagicLoadout;
+    const [plusOneShield] = shieldTemplateInput.variants;
+    const attunedShield = decodeUnitRecordSync({
+      ...shieldTemplateInput,
+      id: "synthetic_attuned_shield",
+      variants: [
+        {
+          ...plusOneShield,
+          id: "synthetic_attuned_shield",
+          magic: {
+            ...plusOneShield?.magic,
+            attunement: { requiresAttunement: true },
+          },
+        },
+      ],
+    });
+    const armorAttunement = {
+      kind: "catalogItem",
+      itemId: equipmentItemIdForTest("armor", ...loadout.armor),
+    } as const;
+    const shieldAttunement = {
+      kind: "catalogItem",
+      itemId: equipmentItemIdForTest("shield", ...loadout.shield),
+    } as const;
+    const wearing = (
+      attunements?: FixtureEquipment["attunements"],
+    ): Parameters<typeof characterSheetArmorClass>[0] => {
+      const { build } = magicLoadoutInput(loadout);
+      return {
+        build: {
+          ...build,
+          equipment: {
+            ...build.equipment,
+            ...(attunements === undefined ? {} : { attunements }),
+          },
+        },
+        unitLibrary: unitCatalogWith(unitLibrary, [
+          attunedArmor,
+          attunedShield,
+        ]),
+      };
+    };
+    // Chain Mail's 16 and a Shield's normal +2.
+    expect(characterSheetArmorClass(wearing())).toEqual(Result.succeed(18));
+    expect(characterSheetArmorClass(wearing([armorAttunement]))).toEqual(
+      Result.succeed(19),
+    );
+    expect(characterSheetArmorClass(wearing([shieldAttunement]))).toEqual(
+      Result.succeed(19),
+    );
     expect(
-      failureOf({ armor: ["armor_chain_mail", attunedVariant] }, [
-        attunedArmor,
-      ]),
-    ).toBe(
-      "The mechanics of synthetic_attuned_armor variant synthetic_attuned_armor aren't supported on a suit of armor.",
+      characterSheetArmorClass(wearing([armorAttunement, shieldAttunement])),
+    ).toEqual(Result.succeed(20));
+
+    // Unattuned, each is still a magic item, and the armor keeps its burdens.
+    expect(characterSheetSelectedEquipmentFacts(wearing())).toEqual(
+      Result.succeed({
+        armor: {
+          strengthRequirement: 13,
+          stealthDisadvantage: true,
+          magic: {
+            kind: "unattunedTemplate",
+            templateUnitId: "synthetic_attuned_armor",
+            variantId: "synthetic_attuned_armor",
+          },
+        },
+        shield: {
+          magic: {
+            kind: "unattunedTemplate",
+            templateUnitId: "synthetic_attuned_shield",
+            variantId: "synthetic_attuned_shield",
+          },
+        },
+      }),
     );
   });
 
