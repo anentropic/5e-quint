@@ -2,6 +2,30 @@
 
 ## 0.2.0 — unreleased
 
+- A Stat Block attack whose printed bonus fits more than one ability now
+  uses Strength in melee and Dexterity at range, or the spellcasting ability
+  for a ranged attack Dexterity doesn't fit (ASSUMPTIONS A108). 37 such SRD
+  attacks that were text-only become executable, among them the Harpy's
+  Claw, the Hobgoblins' weapons and the Priest's Mace and Radiant Flame, and
+  so do 9 Multiattacks built from them. Harpy, Hobgoblin Captain, Knight,
+  Manticore, Priest, Sahuagin Warrior and Spirit Naga now run them in
+  battles; the Black and Green Dragon Wyrmlings, Spy and Sphinx of Lore still
+  can't start a battle (breath weapons, Cunning Action, lair-dependent
+  Legendary Actions). The Djinni's Storm Bolt now uses Charisma instead of
+  Strength.
+
+- Stat Block Multiattacks can offer a choice between named attacks ("makes
+  N attacks, using X or Y in any combination"). 13 SRD
+  Multiattacks now run in battles: Bandit Captain, Centaur Trooper, Djinni,
+  Drider, Druid, Earth Elemental, Efreeti, Goblin Boss, Scout, Stone Giant,
+  Warrior Veteran, Unicorn and Xorn. Each choice is made when its attack is
+  made (ASSUMPTIONS A44). Breaking: an authored Multiattack dispatch is either
+  `procedureOrdinal` or a `procedureOrdinals` choice; a battle's Multiattack
+  procedure lists `dispatchOccurrences` (each one procedure or a choice)
+  instead of `dispatchProcedureRefs`, and a choice opens a `listedChoice`
+  action resource. Stored play sessions that hold a Multiattack binding saved
+  before this change no longer decode.
+
 - Castings of one damage-area spell no longer add up on a creature that is
   in more than one of their areas at once ("Combining Spell Effects",
   ASSUMPTIONS A107): of Conjure Woodland Beings, Spirit Guardians, Cloudkill
