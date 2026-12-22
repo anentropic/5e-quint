@@ -1,7 +1,7 @@
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.attack-procedure
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.druid-wild-shape-known-form
-// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE BATTLE.STAT_BLOCK.MELEE_OR_RANGED_ATTACK
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE BATTLE.STAT_BLOCK.MELEE_OR_RANGED_ATTACK BATTLE.STAT_BLOCK.STRAIGHT_MOVEMENT_RIDER
 import { optionalProperty } from "./optional-property.ts";
 import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import type {
@@ -10,6 +10,7 @@ import type {
 } from "@dnd/surface/surface/types";
 import { Brand, Result, Match } from "effect";
 import type {
+  FixedStatBlockDamageAmount,
   SelectedStatBlockAttackDamage,
   SelectedStatBlockAttackDamageComponent,
   SelectedStatBlockAttackDamageComponents,
@@ -28,7 +29,13 @@ import {
   supportedStatBlockAttackHitPointMaximumDecreases,
 } from "./statblock-attack-hit-point-maximum-support.ts";
 import {
+  statBlockAttackHitEffectIsStraightMovementRider,
+  statBlockAttackStraightMovementRider,
+  supportedStatBlockAttackStraightMovementRiderEffects,
+} from "./statblock-attack-straight-movement-support.ts";
+import {
   statBlockAdvantageBonusDamageComponentRef,
+  statBlockStraightMovementBonusDamageComponentRef,
   statBlockAttackDamageComponentRefsMatchSelectionRoles,
   parseStatBlockBaseDamageComponentOrdinal,
   statBlockBaseDamageComponentRef,
@@ -96,6 +103,11 @@ export function supportedStatBlockAttackDamage(
   if (effects === null) return null;
   const baseComponents = referencedStatBlockBaseDamageComponents(effects);
   if (baseComponents === null) return null;
+  const straightMovementBonus =
+    supportedStatBlockStraightMovementBonusDamage(attack);
+  if (straightMovementBonus !== undefined) {
+    return { baseComponents, straightMovementBonus };
+  }
   const advantageBonus = supportedStatBlockAdvantageBonusDamage(
     effects,
     baseComponents[0].damageType,
@@ -127,15 +139,34 @@ function supportedStatBlockAttackDamageEffects(
 }
 
 /**
- * A supported hit effect that follows the damage: a size-gated condition or a
- * drain. The attack's damage walk skips it, and attack admission accepts it.
+ * The extra damage of the hit's straight-movement rider. Its rider follows
+ * base damage alone, so it never stands beside an Advantage bonus.
+ */
+function supportedStatBlockStraightMovementBonusDamage(
+  attack: CreatureAttackHitEffects,
+): StatBlockAttackDamageComponent | undefined {
+  const extraDamage =
+    supportedStatBlockAttackStraightMovementRiderEffects(attack)?.[0]
+      ?.extraDamage;
+  return extraDamage === undefined
+    ? undefined
+    : withStatBlockDamageComponentRef(
+        statBlockDamageComponent(extraDamage.amount, extraDamage.damageType),
+        statBlockStraightMovementBonusDamageComponentRef,
+      );
+}
+
+/**
+ * A supported hit effect that follows the damage: a size-gated condition, a
+ * drain or a straight-movement rider. The attack's damage walk skips it, and attack admission accepts it.
  */
 export function statBlockAttackHitEffectIsRider(
   effect: CreatureAttackRollMechanics["onHit"][number],
 ): boolean {
   return (
     supportedStatBlockAttackHitConditionRiderEffect(effect) !== null ||
-    statBlockAttackHitEffectIsHitPointMaximumDecrease(effect)
+    statBlockAttackHitEffectIsHitPointMaximumDecrease(effect) ||
+    statBlockAttackHitEffectIsStraightMovementRider(effect)
   );
 }
 
@@ -233,10 +264,6 @@ function supportedStatBlockBaseDamageEffect(
   ) {
     return null;
   }
-
-  if (!("expr" in effect.amount)) {
-    return { static: effect.amount.static, damageType: effect.damageType };
-  }
   return statBlockDamageComponent(effect.amount, effect.damageType);
 }
 
@@ -251,21 +278,14 @@ function supportedStatBlockAdvantageBonusDamageEffect(
   ) {
     return null;
   }
-
-  if (!("expr" in effect.amount)) {
-    return { static: effect.amount.static, damageType: effect.damageType };
-  }
   return statBlockDamageComponent(effect.amount, effect.damageType);
 }
 
 function statBlockDamageComponent(
-  amount: {
-    readonly kind: "fixed";
-    readonly expr: DiceExpr;
-    readonly static?: number;
-  },
+  amount: FixedStatBlockDamageAmount,
   damageType: StatBlockAttackDamageComponent["damageType"],
 ): UnreferencedStatBlockAttackDamageComponent {
+  if (!("expr" in amount)) return { static: amount.static, damageType };
   const staticDamage = printedStatBlockDamageAmount(amount);
   return {
     expr: amount.expr,
@@ -291,11 +311,16 @@ export function selectedStatBlockAttackRollOptions(
   const [conditionRider] = supportedStatBlockAttackHitConditionRiders(attack);
   const [hitPointMaximumDecrease] =
     supportedStatBlockAttackHitPointMaximumDecreases(attack);
+  const [straightMovementRider] =
+    supportedStatBlockAttackStraightMovementRiderEffects(attack).map(
+      statBlockAttackStraightMovementRider,
+    );
   return selectedStatBlockAttackDamageOptions(damage).flatMap(
     (selectedDamage): readonly SelectedStatBlockAttackRollMechanics[] => {
       const onHit = {
         damage: selectedDamage,
         ...optionalProperty("conditionRider", conditionRider),
+        ...optionalProperty("straightMovementRider", straightMovementRider),
         ...optionalProperty("hitPointMaximumDecrease", hitPointMaximumDecrease),
       };
       const common = {
@@ -360,24 +385,40 @@ export function selectedStatBlockAttackDamageOptions(
       ),
     firstComponentOptions.map((component) => [component]),
   );
-  const advantageBonus = damage.advantageBonus;
   const options: readonly SelectedStatBlockAttackDamageComponents[] =
-    advantageBonus === undefined
-      ? baseOptions.map((baseComponents) => ({ baseComponents }))
-      : baseOptions.flatMap((baseComponents) =>
-          selectedStatBlockDamageComponentOptions(advantageBonus).map(
-            (advantageBonus) => ({
-              baseComponents,
-              advantageBonus,
-            }),
-          ),
-        );
+    baseOptions.flatMap((baseComponents) =>
+      selectedStatBlockBonusDamageOptions(damage).map((bonus) => ({
+        baseComponents,
+        ...bonus,
+      })),
+    );
   return deduplicatedSelectedStatBlockAttackDamageOptions(
     options.flatMap((option) => {
       const parsed = parseSelectedStatBlockAttackDamage(option);
       return Result.isSuccess(parsed) ? [parsed.success] : [];
     }),
   );
+}
+
+/** The notations offered for the attack's one bonus, or no bonus at all. */
+function selectedStatBlockBonusDamageOptions({
+  advantageBonus,
+  straightMovementBonus,
+}: StatBlockAttackDamage): readonly Omit<
+  SelectedStatBlockAttackDamageComponents,
+  "baseComponents"
+>[] {
+  if (advantageBonus !== undefined) {
+    return selectedStatBlockDamageComponentOptions(advantageBonus).map(
+      (component) => ({ advantageBonus: component }),
+    );
+  }
+  if (straightMovementBonus !== undefined) {
+    return selectedStatBlockDamageComponentOptions(straightMovementBonus).map(
+      (component) => ({ straightMovementBonus: component }),
+    );
+  }
+  return [{}];
 }
 
 function deduplicatedSelectedStatBlockAttackDamageOptions(
@@ -446,15 +487,34 @@ function selectedStatBlockDamageComponent(
 export function selectedStatBlockAttackDamageHasCanonicalComponentRefs(
   damage: SelectedStatBlockAttackDamageComponents,
 ): boolean {
+  const { advantageBonus, straightMovementBonus } = damage;
   const [firstBaseComponent, ...remainingBaseComponents] =
     damage.baseComponents;
-  return statBlockAttackDamageComponentRefsMatchSelectionRoles([
-    firstBaseComponent.componentRef,
-    ...remainingBaseComponents.map(({ componentRef }) => componentRef),
-    ...(damage.advantageBonus === undefined
-      ? []
-      : [damage.advantageBonus.componentRef]),
-  ]);
+  return (
+    bonusFillsItsOwnRole(
+      advantageBonus,
+      statBlockAdvantageBonusDamageComponentRef,
+    ) &&
+    bonusFillsItsOwnRole(
+      straightMovementBonus,
+      statBlockStraightMovementBonusDamageComponentRef,
+    ) &&
+    statBlockAttackDamageComponentRefsMatchSelectionRoles([
+      firstBaseComponent.componentRef,
+      ...remainingBaseComponents.map(({ componentRef }) => componentRef),
+      ...(advantageBonus === undefined ? [] : [advantageBonus.componentRef]),
+      ...(straightMovementBonus === undefined
+        ? []
+        : [straightMovementBonus.componentRef]),
+    ])
+  );
+}
+
+function bonusFillsItsOwnRole(
+  bonus: SelectedStatBlockAttackDamageComponent | undefined,
+  { kind }: StatBlockAttackDamageComponentRef,
+): boolean {
+  return bonus === undefined || bonus.componentRef.kind === kind;
 }
 
 function withStatBlockDamageComponentRef<

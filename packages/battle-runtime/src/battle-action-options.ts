@@ -9,6 +9,7 @@ import type {
   AbilityModifier,
   AttackBonus,
   DamageDieSize,
+  MovementFeet,
   ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
 import type {
@@ -150,20 +151,20 @@ type LiteralStatBlockValue = Extract<
   { readonly kind: "literal" }
 >;
 
+/** A printed damage amount: dice, usually with their average, or a number. */
+export type FixedStatBlockDamageAmount =
+  | {
+      readonly kind: "fixed";
+      readonly expr: DiceExpr;
+      readonly static?: number;
+    }
+  | { readonly kind: "fixed"; readonly static: number };
+
 type SupportedStatBlockBaseDamageEffect = Extract<
   CreatureAttackRollMechanics["onHit"][number],
   { readonly kind: "damage" }
 > & {
-  readonly amount:
-    | {
-        readonly kind: "fixed";
-        readonly expr: DiceExpr;
-        readonly static?: number;
-      }
-    | {
-        readonly kind: "fixed";
-        readonly static: number;
-      };
+  readonly amount: FixedStatBlockDamageAmount;
   readonly damageType: DamageType;
 };
 
@@ -172,16 +173,7 @@ type SupportedStatBlockAdvantageBonusDamageEffect = Extract<
   { readonly kind: "conditional_bonus_damage" }
 > & {
   readonly when: { readonly kind: "attack_roll_had_advantage" };
-  readonly amount:
-    | {
-        readonly kind: "fixed";
-        readonly expr: DiceExpr;
-        readonly static?: number;
-      }
-    | {
-        readonly kind: "fixed";
-        readonly static: number;
-      };
+  readonly amount: FixedStatBlockDamageAmount;
   readonly damageType: DamageType;
 };
 
@@ -197,6 +189,14 @@ type SupportedStatBlockAttackHitPointMaximumDecreaseEffect = Extract<
   CreatureAttackRollMechanics["onHit"][number],
   { readonly kind: "decrease_hit_point_maximum_by_damage_taken" }
 >;
+
+/** Extra damage and Prone after a straight move at the target (Ram). */
+type SupportedStatBlockAttackStraightMovementRiderEffect = Extract<
+  CreatureAttackRollMechanics["onHit"][number],
+  { readonly kind: "straight_movement_rider" }
+> & {
+  readonly condition: "prone";
+};
 
 type SupportedStatBlockBaseDamageEffectList =
   ReadonlyNonEmptyArray<SupportedStatBlockBaseDamageEffect>;
@@ -221,6 +221,10 @@ type SupportedStatBlockAttackEffectList =
   | readonly [
       ...SupportedStatBlockAttackDamageEffectList,
       SupportedStatBlockAttackHitPointMaximumDecreaseEffect,
+    ]
+  | readonly [
+      ...SupportedStatBlockBaseDamageEffectList,
+      SupportedStatBlockAttackStraightMovementRiderEffect,
     ];
 
 export type SupportedCreatureAttackRollMechanics = Omit<
@@ -285,6 +289,18 @@ export type StatBlockAttackHitTargetSizeConditionRider = {
   readonly targetSizePredicate: StatBlockAttackHitTargetSizePredicate;
 };
 
+/**
+ * "If the target is a Large or smaller creature and the elk moved 20+ feet
+ * straight toward it immediately before the hit, the target takes an extra 3
+ * (1d6) Bludgeoning damage and has the Prone condition." The extra damage is
+ * the selected damage's `straightMovementBonus`.
+ */
+export type StatBlockAttackStraightMovementRider = {
+  readonly minimumMovementFeet: MovementFeet;
+  readonly targetSizePredicate: StatBlockAttackHitTargetSizePredicate;
+  readonly condition: "prone";
+};
+
 export const STAT_BLOCK_ATTACK_ROLL_ADVANTAGE_PREDICATES = [
   "nonIncapacitatedAllyWithin5FeetOfTarget",
 ] as const;
@@ -314,6 +330,12 @@ export type StatBlockAttackActionOption = {
    */
   readonly meleeOrRanged?: true;
   readonly traitAttackRollModes?: ReadonlyNonEmptyArray<StatBlockTraitAttackRollMode>;
+  /**
+   * Set once the attack has its target: the target and the attacker's move
+   * meet the attack's straight-movement rider, so a hit deals its extra damage
+   * and applies its condition. An offered option never has it.
+   */
+  readonly straightMovementRiderApplies?: true;
 };
 
 export type SupportedAttackActionOption =
@@ -521,6 +543,7 @@ export type StatBlockAttackDamageComponent =
 export type StatBlockAttackDamage = {
   readonly baseComponents: ReadonlyNonEmptyArray<StatBlockAttackDamageComponent>;
   readonly advantageBonus?: StatBlockAttackDamageComponent;
+  readonly straightMovementBonus?: StatBlockAttackDamageComponent;
 };
 
 export type SelectedStatBlockAttackDamageComponent =
@@ -540,6 +563,7 @@ export type SelectedStatBlockAttackDamageComponent =
 export type SelectedStatBlockAttackDamageComponents = {
   readonly baseComponents: ReadonlyNonEmptyArray<SelectedStatBlockAttackDamageComponent>;
   readonly advantageBonus?: SelectedStatBlockAttackDamageComponent;
+  readonly straightMovementBonus?: SelectedStatBlockAttackDamageComponent;
 };
 
 export type SelectedStatBlockAttackDamage =
@@ -552,6 +576,7 @@ const statBlockAttackDamageSelectionFromSelectedDamage =
 export type SelectedStatBlockAttackHitEffects = {
   readonly damage: SelectedStatBlockAttackDamage;
   readonly conditionRider?: StatBlockAttackHitTargetSizeConditionRider;
+  readonly straightMovementRider?: StatBlockAttackStraightMovementRider;
   /** The hit drains the target's Hit Point maximum by the damage it takes. */
   readonly hitPointMaximumDecrease?: HitPointMaximumDecrease;
 };
@@ -574,6 +599,11 @@ export function statBlockAttackDamageSelectionForDamage(
     ...(damage.advantageBonus === undefined
       ? []
       : [statBlockAttackDamageComponentSelection(damage.advantageBonus)]),
+    ...(damage.straightMovementBonus === undefined
+      ? []
+      : [
+          statBlockAttackDamageComponentSelection(damage.straightMovementBonus),
+        ]),
   ]);
 }
 
