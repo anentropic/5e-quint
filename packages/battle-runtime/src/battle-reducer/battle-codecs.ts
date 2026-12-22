@@ -154,6 +154,7 @@ import {
   battleSubjectProcedureRefs,
   BattleAttackExecutionAbilitySchema,
   BattleAttackExecutionSelectionSchema,
+  StatBlockChosenAttackTypeSchema,
   WeaponAttackDeliverySchema,
   BattleReadyResponseSnapshotSchema,
   BattleReadyResponseSchema,
@@ -992,6 +993,7 @@ const BattleTargetSpatialFactSchema = Schema.Union([
       attackDamageType: Schema.optionalKey(Schema.Never),
       attackName: Schema.optionalKey(Schema.Never),
       statBlockDamageSelection: StatBlockAttackDamageSelection,
+      statBlockAttackType: Schema.optionalKey(StatBlockChosenAttackTypeSchema),
       distanceFeet: MovementFeet,
       cover: Schema.optionalKey(Schema.Literals(RULED_COVER_TYPES)),
       attackerCover: Schema.optionalKey(Schema.Literals(COVER_TYPES)),
@@ -7793,6 +7795,12 @@ const StatBlockResourcePoolStateSchema = Schema.Union([
     usesMax: ResourceCount,
     usesRemaining: ResourceCount,
   }),
+  Schema.Struct({
+    resourcePoolRef: BattleResourcePoolExecutionRef,
+    kind: Schema.Literal("thrownWeapon"),
+    usesMax: ResourceCount,
+    usesRemaining: ResourceCount,
+  }),
 ]);
 
 const SupportedStatBlockAttackRollMechanicsSchema: Schema.refine<
@@ -7826,6 +7834,9 @@ type StatBlockAttackProcedureCodec = Schema.Struct<{
   readonly traitAttackRollModes: Schema.optionalKey<
     Schema.NonEmptyArray<typeof StatBlockTraitAttackRollModeSchema>
   >;
+  readonly thrownWeaponPoolRef: Schema.optionalKey<
+    typeof BattleResourcePoolExecutionRef
+  >;
 }>;
 
 const StatBlockAttackProcedureSchema: StatBlockAttackProcedureCodec =
@@ -7837,6 +7848,7 @@ const StatBlockAttackProcedureSchema: StatBlockAttackProcedureCodec =
     traitAttackRollModes: Schema.optionalKey(
       Schema.NonEmptyArray(StatBlockTraitAttackRollModeSchema),
     ),
+    thrownWeaponPoolRef: Schema.optionalKey(BattleResourcePoolExecutionRef),
   });
 
 type StatBlockUnarmedStrikeProcedureCodec = Schema.Struct<{
@@ -8231,6 +8243,7 @@ function statBlockProcedureBindingGraphIsValid(input: {
     statBlockProcedureResourceRefsAreUnique(input.binding) &&
     pools.length === resourcePoolRefs.length &&
     statBlockProcedurePoolShapeIsValid(input.binding, pools) &&
+    thrownWeaponPoolRefIsValid(input.binding, input.resourcePoolsByRef) &&
     legendaryProcedurePoolOwnershipIsValid(
       input.binding,
       input.legendaryPool,
@@ -8268,7 +8281,12 @@ function statBlockProcedurePoolShapeIsValid(
   const legendaryPoolCount = pools.filter(
     (pool) => pool.kind === "legendaryActions",
   ).length;
-  const limitedUsePoolCount = pools.length - legendaryPoolCount;
+  // Checked by thrownWeaponPoolRefIsValid; it limits no use of the attack.
+  const thrownWeaponPoolCount = pools.filter(
+    (pool) => pool.kind === "thrownWeapon",
+  ).length;
+  const limitedUsePoolCount =
+    pools.length - legendaryPoolCount - thrownWeaponPoolCount;
   if (statBlockProcedureRequiresNoResourcePools(binding.procedure.kind)) {
     return pools.length === 0;
   }
@@ -8288,6 +8306,35 @@ function statBlockProcedurePoolShapeIsValid(
   return legendaryPoolCount <= 1 && limitedUsePoolCount <= 1;
 }
 
+/**
+ * An attack's thrown-weapon pool is the only thrown-weapon pool it names, and
+ * it names it apart from the pools every use of the attack spends.
+ */
+function thrownWeaponPoolRefIsValid(
+  binding: StatBlockProcedureBindingInvariantInput,
+  resourcePoolsByRef: ReadonlyMap<
+    BattleResourcePoolExecutionRef,
+    StatBlockResourcePoolInvariantInput
+  >,
+): boolean {
+  const isThrownWeaponPool = (ref: BattleResourcePoolExecutionRef) =>
+    resourcePoolsByRef.get(ref)?.kind === "thrownWeapon";
+  const thrownWeaponPoolRef = statBlockThrownWeaponPoolRef(binding);
+  return (
+    !binding.resourcePoolRefs.some(isThrownWeaponPool) &&
+    (thrownWeaponPoolRef === undefined ||
+      isThrownWeaponPool(thrownWeaponPoolRef))
+  );
+}
+
+function statBlockThrownWeaponPoolRef(
+  binding: StatBlockProcedureBindingInvariantInput,
+): BattleResourcePoolExecutionRef | undefined {
+  return isStatBlockAttackProcedureBindingInvariantInput(binding)
+    ? binding.procedure.thrownWeaponPoolRef
+    : undefined;
+}
+
 function statBlockProcedureRequiresNoResourcePools(
   kind: StatBlockProcedureBindingInvariantInput["procedure"]["kind"],
 ): boolean {
@@ -8297,12 +8344,16 @@ function statBlockProcedureRequiresNoResourcePools(
 function statBlockProcedureResourcePoolRefs(
   binding: StatBlockProcedureBindingInvariantInput,
 ): readonly BattleResourcePoolExecutionRef[] {
+  const thrownWeaponPoolRef = statBlockThrownWeaponPoolRef(binding);
   return binding.procedure.kind === "spellcasting"
     ? [
         ...binding.resourcePoolRefs,
         ...binding.procedure.groups.flatMap(statBlockSpellcastingGroupPoolRefs),
       ]
-    : binding.resourcePoolRefs;
+    : [
+        ...binding.resourcePoolRefs,
+        ...(thrownWeaponPoolRef === undefined ? [] : [thrownWeaponPoolRef]),
+      ];
 }
 
 function statBlockProcedureResourceRefsAreUnique(
@@ -8429,13 +8480,14 @@ function resourcePoolStateGraphIsValid(
   const count = bindingCountByPoolRef.get(pool.resourcePoolRef) ?? 0;
   if (!resourcePoolUsageBoundsAreValid(pool)) return false;
   if (pool.kind === "legendaryActions") return true;
+  if (pool.kind === "thrownWeapon") return count >= 1;
   return pool.ownership === "shared" ? count >= 1 : count === 1;
 }
 
 function resourcePoolUsageBoundsAreValid(
   pool: StatBlockResourcePoolInvariantInput,
 ): boolean {
-  if (pool.kind !== "daily" && pool.kind !== "legendaryActions") return true;
+  if (!("usesMax" in pool)) return true;
   return (
     Number(pool.usesMax) >= 1 &&
     Number(pool.usesRemaining) >= 0 &&

@@ -1426,7 +1426,6 @@ function companionAttackActs(
       return [];
     }
     const targetHole = attackTargetHole(state, familiarId, attack);
-    const selection = attackExecutionSelectionForOption(attack);
     return targetHole.choices.length === 0
       ? []
       : [
@@ -1435,8 +1434,7 @@ function companionAttackActs(
               tag: "companionAttack" as const,
               actorId,
               familiarId,
-              procedureRef: attack.procedureRef,
-              statBlockDamageSelection: selection.statBlockDamageSelection,
+              ...attackExecutionSelectionForOption(attack),
             },
             initialHoles: [targetHole],
           },
