@@ -1,6 +1,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-failed-save-hit-point-maximum-decrease
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.HIT_POINTS.MAXIMUM_DECREASE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.TIMED_CONDITION_ON_HIT
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION
@@ -34,7 +35,13 @@
 
 import type { ConditionActiveEffect } from "../active-effect/types.ts";
 import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
-import { isConditionActiveEffectEndingBy } from "../active-effect/condition-ledger.ts";
+import {
+  combatantConditionsApartFromAuras,
+  isConditionActiveEffect,
+  isConditionActiveEffectEndingBy,
+} from "../active-effect/condition-ledger.ts";
+import type { StatBlockAttackTimedConditions } from "../battle-action-options.ts";
+import { battleWithStatBlockAttackTimedConditions } from "./stat-block-timed-condition.ts";
 import {
   combatantConditions,
   type CombatantConditionsBattle,
@@ -274,6 +281,18 @@ export function breakBattleConcentration(
       broken.spellEndTargetStatePromotionIds,
     );
   return battleStateWithReconciledCurrentActorTurnConstraint(promotedState);
+}
+
+export function breakConcentrationIfCombatantIsIncapacitated(
+  state: BattleState,
+  combatantId: CombatantId,
+): BattleState {
+  const combatant = state.combatants.get(combatantId);
+  return combatant !== undefined &&
+    combatant.concentration !== null &&
+    hasCondition(combatantConditions(state, combatant), "incapacitated")
+    ? breakBattleConcentration(state, combatantId)
+    : state;
 }
 
 export function breakBattleConcentrationAfterDamage(input: {
@@ -1218,6 +1237,8 @@ export type AttackDamageApplication = {
   readonly attackDamageRiders: readonly AttackDamageRider[];
   /** The hit's damage also drains the target's maximum (Life Drain). */
   readonly hitPointMaximumDecrease?: HitPointMaximumDecrease | undefined;
+  /** The conditions the hit gives until a turn, once its damage is dealt. */
+  readonly timedConditions?: StatBlockAttackTimedConditions | undefined;
   readonly weaponDamageDiceRollChoice?:
     | WeaponDamageDiceRollChoiceFill
     | undefined;
@@ -1273,7 +1294,7 @@ export function finishAttackDamageApplication(
 ): BattleState {
   return normalizeBattleGrapples(
     recordAttackDamageUnitsUsed(
-      afterDamage,
+      battleAfterHitTimedConditions(input, afterDamage),
       input.attackDamageRiders.map((rider) => ({
         ...rider,
         attackerId: input.attackerId,
@@ -1287,6 +1308,27 @@ export function finishAttackDamageApplication(
             },
           ],
     ),
+  );
+}
+
+/**
+ * The hit's damage and its conditions are one step, so a Reaction to the
+ * damage dealt finds the target with them (ASSUMPTIONS A112). Concentration
+ * ends when they leave the target Incapacitated.
+ */
+function battleAfterHitTimedConditions(
+  input: AttackDamageApplication,
+  afterDamage: BattleState,
+): BattleState {
+  if (input.timedConditions === undefined) return afterDamage;
+  return breakConcentrationIfCombatantIsIncapacitated(
+    battleWithStatBlockAttackTimedConditions({
+      state: afterDamage,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      timedConditions: input.timedConditions,
+    }),
+    input.targetId,
   );
 }
 
@@ -1767,7 +1809,23 @@ export function hitPointRegainPrevented(
   combatant: BattleCreatureState,
 ): boolean {
   return combatant.activeEffects.some(
-    (effect) => effect.kind === "hitPointRegainPrevented",
+    (effect) =>
+      effect.kind === "hitPointRegainPrevented" ||
+      conditionPreventsHitPointRegain(combatant, effect),
+  );
+}
+
+/** A condition effect's clause holds while its condition affects the creature. */
+function conditionPreventsHitPointRegain(
+  combatant: BattleCreatureState,
+  effect: BattleActiveEffect,
+): boolean {
+  return (
+    isConditionActiveEffect(effect) &&
+    effect.preventsHitPointRegain === true &&
+    effect.conditions.some((condition) =>
+      hasCondition(combatantConditionsApartFromAuras(combatant), condition),
+    )
   );
 }
 
@@ -1889,6 +1947,7 @@ export function applyStartTurnDeathSavingThrow(
   const deathSavingThrow = resolveDeathSavingThrow(
     combatant.zeroHpLifecycle.deathSaves,
     roll,
+    hitPointRegainPrevented(combatant) ? "prevented" : "possible",
   );
   const recoveredHitPoint = deathSavingThrowRegainedHitPoint(
     deathSavingThrow.outcome,

@@ -338,6 +338,21 @@ function traceCreatureAttackEffect(
   if (effect.kind === "grapple_target") {
     return traceGrappleTarget(effect, nodes, ids);
   }
+  if (effect.kind === "apply_condition" && "expiresAt" in effect) {
+    return traceTimedCondition(effect, nodes, ids);
+  }
+  return traceDamageOrScalingAttackEffect(effect, nodes, edges, ids);
+}
+
+function traceDamageOrScalingAttackEffect(
+  effect:
+    | Parameters<typeof traceCreatureAttackDamage>[0]
+    | Parameters<typeof traceConditionalBonusDamage>[0]
+    | Parameters<typeof traceScalingAttackEffect>[0],
+  nodes: TraceNode[],
+  edges: TraceEdge[],
+  ids: IdGen,
+): AttackEffectEntry | null {
   if (effect.kind === "damage") {
     return traceCreatureAttackDamage(effect, nodes, edges, ids);
   }
@@ -361,6 +376,28 @@ function traceTargetSizeCondition(
     category: "effect",
     atomKind: effect.kind,
     label: `${effect.kind}\n${effect.condition}\ntarget size <= ${effect.maxCreatureSize}`,
+  });
+  return { effectId, scalingEffect: null };
+}
+
+function traceTimedCondition(
+  effect: Extract<
+    CreatureAttackEffect,
+    { readonly kind: "apply_condition"; readonly expiresAt: unknown }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): AttackEffectEntry {
+  const effectId = ids("eff");
+  const regain =
+    effect.preventsHitPointRegain === undefined
+      ? ""
+      : "\ncan't regain Hit Points";
+  nodes.push({
+    id: effectId,
+    category: "effect",
+    atomKind: effect.kind,
+    label: `${effect.kind}\n${effect.condition}\nuntil ${effect.expiresAt.kind}${regain}`,
   });
   return { effectId, scalingEffect: null };
 }
