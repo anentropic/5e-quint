@@ -7379,7 +7379,11 @@ export type BattleAbilityD20TestRollModeEndTurnSavingThrowOutcomeHole = {
     readonly targetId: CombatantId;
     readonly sourceProcedureRef: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
-    readonly affectedAbility: Ability;
+    /**
+     * The ability whose D20 Tests the spell affects, or its attack rolls and
+     * ability checks whatever their ability.
+     */
+    readonly affectedAbility: Ability | "attackRollsAndAbilityChecks";
     readonly save: SpellConditionRepeatSave;
   };
   readonly ability: Ability;
