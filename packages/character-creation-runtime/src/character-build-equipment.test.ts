@@ -1,6 +1,9 @@
 import { unitId } from "@dnd/shared/game-facts";
+import { decodeUnitRecordSync } from "@dnd/surface/surface/schema";
+
+import defenderInput from "../../surface/content/magic_item_defender.json";
 import { PositiveInteger } from "@dnd/shared/types";
-import { Result } from "effect";
+import { Option, Result } from "effect";
 import { expect, test } from "vitest";
 import {
   characterBuildEquipmentLoadoutIssueMessage,
@@ -12,6 +15,7 @@ import { buildFor, unitLibrary } from "./repeated-feat-grants.test-support.ts";
 import {
   characterEquipmentItemId,
   characterEquipmentItemUnitId,
+  characterEquipmentMagicVariantId,
   type CharacterEquipmentItemSlot,
 } from "./types.ts";
 
@@ -31,6 +35,20 @@ const mainDagger = item("main", "weapon_dagger");
 const offDagger = item("off", "weapon_dagger");
 const mainGreataxe = item("main", "weapon_greataxe");
 const offGreataxe = item("off", "weapon_greataxe");
+
+function magicItem<const Slot extends CharacterEquipmentItemSlot>(
+  slot: Slot,
+  id: string,
+  variantId: string,
+) {
+  return characterEquipmentItemId({
+    slot,
+    unitId: Result.getOrThrow(characterEquipmentItemUnitId(unitId(id))),
+    magicVariantId: Result.getOrThrow(
+      characterEquipmentMagicVariantId(variantId),
+    ),
+  });
+}
 
 function catalogItem(itemId: ReturnType<typeof item>, quantity = 1) {
   return {
@@ -176,4 +194,108 @@ test("reports unavailable armor training for an unknown starting class", () => {
   expect(characterBuildEquipmentLoadoutIssueMessage(issue)).toContain(
     startingClass,
   );
+});
+
+test("counts a +1 Dagger apart from a plain Dagger", () => {
+  const plusOneDagger = magicItem(
+    "main",
+    "weapon_dagger",
+    "magic_item_weapon_plus_1",
+  );
+  const offPlusOneDagger = magicItem(
+    "off",
+    "weapon_dagger",
+    "magic_item_weapon_plus_1",
+  );
+  expect(
+    validate(
+      {
+        weapon: { itemId: plusOneDagger, grip: "one_handed" },
+        offHandWeapon: { itemId: offDagger },
+      },
+      [catalogItem(plusOneDagger), catalogItem(mainDagger)],
+    ),
+  ).toEqual(Result.succeed(undefined));
+  // Both hands draw on one weapon stock, and each reports its shortfall.
+  const shortfall = {
+    tag: "equipmentQuantityInsufficient",
+    itemId: offPlusOneDagger,
+    required: 2,
+    available: 1,
+  };
+  expect(
+    issues(
+      validate(
+        {
+          weapon: { itemId: plusOneDagger, grip: "one_handed" },
+          offHandWeapon: { itemId: offPlusOneDagger },
+        },
+        [catalogItem(plusOneDagger), catalogItem(mainDagger, 2)],
+      ),
+    ),
+  ).toEqual([shortfall, shortfall]);
+});
+
+test("refuses a magic variant whose template doesn't apply to the weapon", () => {
+  // Defender is a melee-weapon template; it isn't published, so add it.
+  const defender = decodeUnitRecordSync(defenderInput);
+  const withDefender = {
+    ...unitLibrary,
+    getUnit: (id: string) =>
+      id === defender.id ? Option.some(defender) : unitLibrary.getUnit(id),
+    listUnits: () => [...unitLibrary.listUnits(), defender],
+  };
+  const longbow = magicItem("main", "weapon_longbow", "magic_item_defender");
+  const result = validateCharacterBuildEquipmentLoadout({
+    build: buildFor("fighter", 1),
+    equipment: {
+      loadout: { weapon: { itemId: longbow, grip: "two_handed" } },
+      owned: [catalogItem(longbow)],
+    },
+    unitLibrary: withDefender,
+  });
+  expect(
+    issues(result).map(characterBuildEquipmentLoadoutIssueMessage),
+  ).toEqual([
+    `Equipment item ${longbow} names magic variant magic_item_defender, but template magic_item_defender doesn't apply to that weapon.`,
+  ]);
+});
+
+test("refuses a variant no weapon template defines, and one on armor", () => {
+  const plusNine = magicItem(
+    "main",
+    "weapon_dagger",
+    "magic_item_weapon_plus_9",
+  );
+  const magicChainMail = magicItem(
+    "armor",
+    "armor_chain_mail",
+    "magic_item_weapon_plus_1",
+  );
+  expect(
+    issues(
+      validate({}, [catalogItem(plusNine), catalogItem(magicChainMail)]),
+    ).map(characterBuildEquipmentLoadoutIssueMessage),
+  ).toEqual([
+    `Equipment item ${plusNine} names magic variant magic_item_weapon_plus_9, which no single weapon template defines.`,
+    `Equipment item ${magicChainMail} names magic variant magic_item_weapon_plus_1, but only a weapon takes a magic variant.`,
+  ]);
+});
+
+test("leaves the variant of an item with an unknown base Unit to the loadout checks", () => {
+  const unknown = magicItem(
+    "main",
+    "weapon_synthetic_unknown",
+    "magic_item_weapon_plus_1",
+  );
+  expect(validate({}, [catalogItem(unknown)])).toEqual(
+    Result.succeed(undefined),
+  );
+  expect(
+    issues(
+      validate({ weapon: { itemId: unknown, grip: "one_handed" } }, [
+        catalogItem(unknown),
+      ]),
+    ).map(({ tag }) => tag),
+  ).toEqual(["equipmentItemUnknown"]);
 });
