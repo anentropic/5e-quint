@@ -7,6 +7,7 @@ import {
   validateRetainedCharacterEquipment,
   characterBuildEquipmentIssueMessage,
   type CharacterBuildEquipment,
+  characterBuildWornItems,
 } from "@dnd/character-creation-runtime/consumer-protocol";
 import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import type { BattleSheetHistory } from "./battle-creature-init.ts";
@@ -16,6 +17,7 @@ import type { BattleSheetHistory } from "./battle-creature-init.ts";
 import {
   combatantKnockedOutUnconscious,
   battleObjectIsOnGround,
+  characterEffectiveLoadoutFromOrigin,
   heldItemBattleObjectId,
   admitCharacterBattleResourceForUnit,
   combatantHasActiveDruidWildShape,
@@ -48,6 +50,7 @@ import {
   characterSheetSpellSlotSourceState,
   characterSheetSpellSlots,
   characterSheetHitPoints,
+  characterSheetWithEquipment,
   characterSheetWithoutAttunementsIfDead,
   isCharacterSheetPointPoolResourceUnitId,
   isCharacterSheetUseCountResourceUnitId,
@@ -81,6 +84,7 @@ import {
   deathSaveStateIsStable,
   deathSaveStateSuccesses,
 } from "@dnd/shared-algebras/death-saves-algebra";
+import type { WornItem } from "@dnd/shared-algebras/worn-item-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import type { UnitRecord } from "@dnd/surface/surface/types";
@@ -368,15 +372,24 @@ export function settleCharacterSheetFromBattle<
     runtimeContext,
   });
   if (Result.isFailure(settledCharacter)) return settledCharacter;
-  const settledHolding = settleHeldItemFromBattle({
-    sheet: settledCharacter.success,
-    state,
-    combatant,
-    unitLibrary: input.unitLibrary,
-  });
-  if (Result.isFailure(settledHolding)) return settledHolding;
+  const settledItems = Result.flatMap(
+    settleHeldItemFromBattle({
+      sheet: settledCharacter.success,
+      state,
+      combatant,
+      unitLibrary: input.unitLibrary,
+    }),
+    (sheet) =>
+      settleWornItemsFromBattle({
+        sheet,
+        state,
+        combatant,
+        unitLibrary: input.unitLibrary,
+      }),
+  );
+  if (Result.isFailure(settledItems)) return settledItems;
   return settleCompanionFromBattle({
-    sheet: characterSheetWithoutAttunementsIfDead(settledHolding.success),
+    sheet: characterSheetWithoutAttunementsIfDead(settledItems.success),
     state,
     ownerCombatantId: combatant.combatantId,
     unitLibrary: input.unitLibrary,
@@ -452,14 +465,68 @@ function settleHeldItemFromBattle<History extends BattleSheetHistory>(input: {
         characterBuildEquipmentIssueMessage(issue.causes[0]),
       ),
     onSuccess: () => {
-      // Narrow the Sheet before rebuilding so its build and spell state stay paired.
-      const settled: CharacterSheet<History> =
-        sheet.spellSlotExpenditures === undefined
-          ? { ...sheet, build: { ...sheet.build, equipment: updated } }
-          : { ...sheet, build: { ...sheet.build, equipment: updated } };
-      return Result.succeed(settled);
+      return Result.succeed(characterSheetWithEquipment(sheet, updated));
     },
   });
+}
+
+/**
+ * The items worn in the battle must be the ones its opening Sheet wears, with
+ * the benefits their records give. The battle keeps the Attunement it started
+ * with; the Sheet's may have changed since.
+ */
+export function validateCharacterBattleWornItems(input: {
+  readonly origin: CharacterBattleCreatureState["origin"];
+  readonly equipment: CharacterBuildEquipment;
+  readonly unitLibrary: UnitCatalog;
+}): Result.Result<void, CharacterSheetBattleHandoffIssue> {
+  const { origin, equipment, unitLibrary } = input;
+  const bindings = (items: readonly WornItem[]) =>
+    canonicalStructuralKey(
+      items.map(({ instanceId, unitId, benefits }) => ({
+        instanceId,
+        unitId,
+        benefits,
+      })),
+    );
+  const opening = characterBuildWornItems({ equipment, unitLibrary });
+  return Result.isSuccess(opening) &&
+    bindings(opening.success) ===
+      bindings(origin.selectedLoadout.wornItems ?? [])
+    ? Result.succeed(undefined)
+    : characterBattleHandoffValidationIssue(
+        "wornItemOwnershipMismatch",
+        "Battle worn items do not match the Character Sheet loadout.",
+      );
+}
+
+/** An item that fell to the ground in the battle is still owned, not worn. */
+function settleWornItemsFromBattle<History extends BattleSheetHistory>(input: {
+  readonly sheet: CharacterSheet<History>;
+  readonly state: BattleRuntimeSession["state"];
+  readonly combatant: CharacterBattleCreatureState;
+  readonly unitLibrary: UnitCatalog;
+}): Result.Result<CharacterSheet<History>, CharacterSheetBattleHandoffIssue> {
+  const { sheet, state, combatant, unitLibrary } = input;
+  const { origin, combatantId } = combatant;
+  const { equipment } = sheet.build;
+  return Result.map(
+    validateCharacterBattleWornItems({ origin, equipment, unitLibrary }),
+    () => {
+      const { wornItems: _opening, ...loadout } = equipment.loadout;
+      const [first, ...rest] = (
+        characterEffectiveLoadoutFromOrigin(state, combatantId, origin)
+          .wornItems ?? []
+      ).map(({ instanceId }) => instanceId);
+      return characterSheetWithEquipment(sheet, {
+        ...equipment,
+        loadout:
+          first === undefined
+            ? loadout
+            : { ...loadout, wornItems: [first, ...rest] },
+      });
+    },
+  );
 }
 
 type HeldItemSettlement = {
