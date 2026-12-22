@@ -567,6 +567,21 @@ const AttackEffectProjectionSchema = Schema.Union([
           }),
         }),
       }),
+      Schema.Struct({
+        kind: Schema.Literal("receive_wound"),
+        wound: Schema.Literal("infernal"),
+        onePerCreature: Schema.Literal(true),
+        duration: ConditionDurationProjectionSchema,
+        turnStartHitPointLoss: DamageAmountProjectionSchema,
+        closesOnSpellHealing: Schema.Literal(true),
+        stanch: Schema.Struct({
+          cost: Schema.Literal("action"),
+          actor: Schema.Literal("target_or_creature_within_5_feet"),
+          ability: Schema.Literal("wis"),
+          skill: Schema.Literal("medicine"),
+          dc: PositiveIntegerSchema,
+        }),
+      }),
     ]),
     onFailByFiveOrMore: exactOptional(
       Schema.Struct({
@@ -3451,6 +3466,32 @@ const parsedDamageFlat = (
   return { flat: Number(match[5]) * sign };
 };
 
+const parsedDice = (
+  issueContext: ProjectionIssueContext,
+  dice: string,
+  dieSize: string,
+  field: string,
+) => ({
+  dice: decodeEvidenceValue(
+    issueContext,
+    PositiveIntegerSchema,
+    Number(dice),
+    dice,
+    `${field}.dice`,
+    "a positive integer damage die count",
+    1,
+  ),
+  dieSize: decodeEvidenceValue(
+    issueContext,
+    DamageDieSizeSchema,
+    Number(dieSize),
+    dieSize,
+    `${field}.dieSize`,
+    "a canonical damage die size",
+    4,
+  ),
+});
+
 const parsedDamageAmount = (
   issueContext: ProjectionIssueContext,
   match: RegExpMatchArray,
@@ -3464,24 +3505,7 @@ const parsedDamageAmount = (
     kind: "dice_expression",
     static: staticDamage,
     expr: {
-      dice: decodeEvidenceValue(
-        issueContext,
-        PositiveIntegerSchema,
-        Number(match[2]),
-        match[2],
-        `${field}.dice`,
-        "a positive integer damage die count",
-        1,
-      ),
-      dieSize: decodeEvidenceValue(
-        issueContext,
-        DamageDieSizeSchema,
-        Number(match[3]),
-        match[3],
-        `${field}.dieSize`,
-        "a canonical damage die size",
-        4,
-      ),
+      ...parsedDice(issueContext, match[2], match[3], field),
       ...parsedDamageFlat(match),
     },
   };
@@ -4107,11 +4131,20 @@ const TARGET_SAVING_THROW_TEXT = new RegExp(
   String.raw`(?:(?:, and the target is|If the target is a (?:non-(?<spared>[A-Z][a-z]+) creature|creature that isn't an? (?<except>[A-Z][a-z]+)(?<orElf> or elf)?|creature), it is) subjected to the following effect|If the target is a creature, it must make the following saving throw)\. (?<ability>[A-Z][a-z]+) Saving Throw: DC (?<dc>\d+)\. (?:${FAILURE_UNTIL_TURN_TEXT}(?:${FAILURE_BY_FIVE_OR_MORE_TEXT})?|${FIRST_AND_SECOND_FAILURE_TEXT}|${FAILURE_UNTIL_END_TURN_SAVE_TEXT})$`,
 );
 
+/** The Bearded Devil's Infernal Glaive. */
+const WOUND_SAVING_THROW_TEXT = new RegExp(
+  String.raw`If the target is a creature and doesn't already have an infernal wound, it is subjected to the following effect\. (?<ability>[A-Z][a-z]+) Saving Throw: DC (?<dc>\d+)\. Failure: The target receives an infernal wound\. While wounded, the target loses (?<staticLoss>\d+) \((?<lossDice>\d+)d(?<lossDieSize>\d+)\) Hit Points at the start of each of its turns\. The wound closes after ${durationText("woundAmount", "woundUnit")}, after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a DC (?<stanchDc>\d+) Wisdom \(Medicine\) check$`,
+);
+
 type TargetSavingThrowProjection = Extract<
   AttackEffectProjection,
   { readonly kind: "target_saving_throw" }
 >;
 type TargetSavingThrowGroups = NonNullable<RegExpMatchArray["groups"]>;
+type TargetSavingThrowText = {
+  readonly failure: "condition" | "wound";
+  readonly groups: TargetSavingThrowGroups;
+};
 
 const conditionDuration = (
   issueContext: ProjectionIssueContext,
@@ -4133,12 +4166,54 @@ const targetSavingThrowCondition =
       `${field}.condition`,
     );
 
-/** What the first printed failure does. */
-const targetSavingThrowFailure = (
+const receivedWound = (
   issueContext: ProjectionIssueContext,
   groups: TargetSavingThrowGroups,
   field: string,
 ): TargetSavingThrowProjection["onFail"] => {
+  const { staticLoss = "", lossDice = "", lossDieSize = "" } = groups;
+  const lossField = `${field}.turnStartHitPointLoss`;
+  return {
+    kind: "receive_wound",
+    wound: "infernal",
+    onePerCreature: true,
+    duration: conditionDuration(
+      issueContext,
+      `${field}.duration`,
+      groups.woundAmount,
+      groups.woundUnit,
+    ),
+    turnStartHitPointLoss: {
+      kind: "dice_expression",
+      static: positiveIntegerEvidence(
+        issueContext,
+        staticLoss,
+        `${lossField}.static`,
+      ),
+      expr: parsedDice(issueContext, lossDice, lossDieSize, lossField),
+    },
+    closesOnSpellHealing: true,
+    stanch: {
+      cost: "action",
+      actor: "target_or_creature_within_5_feet",
+      ability: "wis",
+      skill: "medicine",
+      dc: positiveIntegerEvidence(
+        issueContext,
+        groups.stanchDc ?? "",
+        `${field}.stanchDc`,
+      ),
+    },
+  };
+};
+
+/** What the first printed failure does. */
+const targetSavingThrowFailure = (
+  issueContext: ProjectionIssueContext,
+  { failure, groups }: TargetSavingThrowText,
+  field: string,
+): TargetSavingThrowProjection["onFail"] => {
+  if (failure === "wound") return receivedWound(issueContext, groups, field);
   const condition = targetSavingThrowCondition(issueContext, field);
   const turnStartDamage = parseDamage(
     issueContext,
@@ -4213,14 +4288,26 @@ const targetSavingThrowFailureByFiveOrMore = (
   };
 };
 
+const targetSavingThrowText = (
+  hit: string,
+): TargetSavingThrowText | undefined => {
+  const condition = hit.match(TARGET_SAVING_THROW_TEXT)?.groups;
+  if (condition !== undefined) {
+    return { failure: "condition", groups: condition };
+  }
+  const wound = hit.match(WOUND_SAVING_THROW_TEXT)?.groups;
+  return wound === undefined ? undefined : { failure: "wound", groups: wound };
+};
+
 /** The saving throw a hit calls for, as its last sentences. */
 const targetSavingThrowAttackEffect = (
   issueContext: ProjectionIssueContext,
   hit: string,
   entryName: string,
 ): readonly AttackEffectProjection[] => {
-  const groups = hit.match(TARGET_SAVING_THROW_TEXT)?.groups;
-  if (groups === undefined) return [];
+  const text = targetSavingThrowText(hit);
+  if (text === undefined) return [];
+  const { groups } = text;
   const field = `procedures.${entryName}.targetSavingThrow`;
   const { ability = "", dc = "" } = groups;
   const unaffectedCreatureType = groups.spared ?? groups.except;
@@ -4244,7 +4331,7 @@ const targetSavingThrowAttackEffect = (
       ...(groups.orElf === undefined
         ? {}
         : { elvesAreUnaffected: true as const }),
-      onFail: targetSavingThrowFailure(issueContext, groups, field),
+      onFail: targetSavingThrowFailure(issueContext, text, field),
       ...targetSavingThrowFailureByFiveOrMore(issueContext, groups, field),
     },
   ];
@@ -4273,6 +4360,7 @@ const attackConditionEffects = (
 const attackHitResidual = (hit: string): string =>
   hit
     .replace(TARGET_SAVING_THROW_TEXT, "")
+    .replace(WOUND_SAVING_THROW_TEXT, "")
     .replace(ALTERNATIVE_DAMAGE_TEXT, "")
     .replace(STRAIGHT_MOVEMENT_RIDER_TEXT, "")
     .replace(GRAPPLE_TARGET_TEXT, "")
@@ -4417,7 +4505,8 @@ const parseSimpleAttack = (
     issueContext,
     hit
       .replace(STRAIGHT_MOVEMENT_RIDER_TEXT, "")
-      .replace(TARGET_SAVING_THROW_TEXT, ""),
+      .replace(TARGET_SAVING_THROW_TEXT, "")
+      .replace(WOUND_SAVING_THROW_TEXT, ""),
     entry.name,
   );
   if (parsedDamages === undefined) return undefined;
@@ -5635,13 +5724,15 @@ type AttackConditionalDamage = Extract<
   { readonly kind: "conditional_bonus_damage" }
 >;
 
-const projectDamageFields = (
+/** An authored amount; `printed` says what it is an amount of. */
+const projectRolledAmount = (
   issueContext: ProjectionIssueContext,
-  damage: Pick<AttackDamage | AttackConditionalDamage, "damageType" | "amount">,
+  amount: AttackDamage["amount"],
+  printed: string,
   field: string,
-): Omit<DamageProjection, "kind"> => {
-  const fixedAmount = Match.value(damage.amount).pipe(
-    Match.when({ kind: "fixed" }, (amount) => amount),
+): DamageAmountProjection => {
+  const fixedAmount = Match.value(amount).pipe(
+    Match.when({ kind: "fixed" }, (fixed) => fixed),
     Match.exhaustive,
   );
   const expression = "expr" in fixedAmount ? fixedAmount.expr : undefined;
@@ -5650,34 +5741,42 @@ const projectDamageFields = (
     return missingEvidence(
       issueContext,
       `${field}.static`,
-      `authored ${damage.damageType} static damage`,
-      { damageType: damage.damageType, amount: { kind: "static", static: 1 } },
+      `authored ${printed}`,
+      { kind: "static", static: 1 },
     );
   }
-  return {
-    damageType: damage.damageType,
-    amount:
-      expression === undefined
-        ? { kind: "static", static: staticDamage }
-        : {
-            kind: "dice_expression",
-            static: staticDamage,
-            expr: {
-              dice: expression.dice,
-              dieSize: expression.dieSize,
-              ...(expression.flat === undefined
-                ? {}
-                : { flat: expression.flat }),
-              ...(expression.spellcastingMod === undefined
-                ? {}
-                : { spellcastingMod: expression.spellcastingMod }),
-              ...(expression.abilityModifier === undefined
-                ? {}
-                : { abilityModifier: expression.abilityModifier }),
-            },
-          },
-  };
+  return expression === undefined
+    ? { kind: "static", static: staticDamage }
+    : {
+        kind: "dice_expression",
+        static: staticDamage,
+        expr: {
+          dice: expression.dice,
+          dieSize: expression.dieSize,
+          ...(expression.flat === undefined ? {} : { flat: expression.flat }),
+          ...(expression.spellcastingMod === undefined
+            ? {}
+            : { spellcastingMod: expression.spellcastingMod }),
+          ...(expression.abilityModifier === undefined
+            ? {}
+            : { abilityModifier: expression.abilityModifier }),
+        },
+      };
 };
+
+const projectDamageFields = (
+  issueContext: ProjectionIssueContext,
+  damage: Pick<AttackDamage | AttackConditionalDamage, "damageType" | "amount">,
+  field: string,
+): Omit<DamageProjection, "kind"> => ({
+  damageType: damage.damageType,
+  amount: projectRolledAmount(
+    issueContext,
+    damage.amount,
+    `${damage.damageType} static damage`,
+    field,
+  ),
+});
 
 const projectDamage = (
   issueContext: ProjectionIssueContext,
@@ -5718,6 +5817,15 @@ const projectSavingThrowFailure = (
             `${field}.turnStartDamage`,
           ),
         },
+      }),
+      receive_wound: (failure) => ({
+        ...failure,
+        turnStartHitPointLoss: projectRolledAmount(
+          issueContext,
+          failure.turnStartHitPointLoss,
+          "static Hit Point loss",
+          `${field}.turnStartHitPointLoss`,
+        ),
       }),
     }),
   );
