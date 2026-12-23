@@ -1103,7 +1103,10 @@ let lairBonusUses
         }
 
 let TraitEffect : Type =
-      { kind : Text, uses : Optional TraitUses }
+      { kind : Text
+      , radiusFeet : Optional Natural
+      , uses : Optional TraitUses
+      }
 
 let Trait : Type =
       { name : Text
@@ -1121,10 +1124,33 @@ let trait : TraitInput -> Trait =
         , effect =
             merge
               { None = None TraitEffect
-              , Some = λ(effectKind : Text) ->
-                  Some { kind = effectKind, uses = None TraitUses }
+              , Some =
+                  λ(effectKind : Text) ->
+                    Some
+                      { kind = effectKind
+                      , radiusFeet = None Natural
+                      , uses = None TraitUses
+                      }
               }
               input.effectKind
+        }
+
+let EmanationTraitInput : Type =
+      { name : Text
+      , description : Text
+      , effectKind : Text
+      , radiusFeet : Natural
+      }
+
+let emanationTrait : EmanationTraitInput -> Trait =
+      λ(input : EmanationTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+          { kind = input.effectKind
+          , radiusFeet = Some input.radiusFeet
+          , uses = None TraitUses
+          }
         }
 
 let SucceedOnFailedSaveInput : Type =
@@ -1136,6 +1162,7 @@ let succeedOnFailedSave : SucceedOnFailedSaveInput -> Trait =
         , description = input.description
         , effect = Some
           { kind = "choose_success_on_failed_saving_throw"
+          , radiusFeet = None Natural
           , uses = Some input.uses
           }
         }
@@ -1199,6 +1226,7 @@ in  { Effect
     , textOnly
     , resourceTextOnly
     , trait
+    , emanationTrait
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

@@ -3976,8 +3976,8 @@
     "procedureReference": 89
   },
   "dispositionCounts": {
-    "executable": 1563,
-    "textOnly": 752,
+    "executable": 1571,
+    "textOnly": 744,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -22735,8 +22735,12 @@
     {
       "rowId": "stat-block-142:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_disadvantage_in_bright_light\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 142,
         "statBlockId": "stat_block_cloaker",
@@ -28768,8 +28772,12 @@
     {
       "rowId": "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 161,
         "statBlockId": "stat_block_drider",
@@ -39935,8 +39943,12 @@
     {
       "rowId": "stat-block-211:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"emanation_attack_roll_and_saving_throw_advantage\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Emanation aura",
+        "runtimeShape": "emanationAura"
+      },
       "witness": {
         "recordOrdinal": 211,
         "statBlockId": "stat_block_hobgoblin_captain",
@@ -41819,8 +41831,12 @@
     {
       "rowId": "stat-block-221:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 221,
         "statBlockId": "stat_block_kobold_warrior",
@@ -56249,8 +56265,12 @@
     {
       "rowId": "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"d20_test_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 276,
         "statBlockId": "stat_block_shadow",
@@ -59223,8 +59243,12 @@
     {
       "rowId": "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 287,
         "statBlockId": "stat_block_specter",
@@ -67900,8 +67924,12 @@
     {
       "rowId": "stat-block-322:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 322,
         "statBlockId": "stat_block_wight",
@@ -68426,8 +68454,12 @@
     {
       "rowId": "stat-block-326:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
       "witness": {
         "recordOrdinal": 326,
         "statBlockId": "stat_block_wraith",
@@ -81206,6 +81238,35 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait Emanation aura\",\"runtimeShape\":\"emanationAura\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"emanation_attack_roll_and_saving_throw_advantage\\\",\\\"radiusFeet\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"emanation_attack_roll_and_saving_throw_advantage\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Emanation aura",
+        "runtimeShape": "emanationAura"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-211:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 211,
+          "statBlockId": "stat_block_hobgoblin_captain",
+          "statBlockName": "Hobgoblin Captain",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 9453,
+            "lastLine": 9529
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait failed-saving-throw success\",\"runtimeShape\":\"failedSavingThrowSuccess\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"choose_success_on_failed_saving_throw\\\",\\\"uses\\\":{\\\"additionalUsesInLair\\\":\\\"number\\\",\\\"kind\\\":\\\"lair_bonus\\\",\\\"usesOutsideLair\\\":\\\"number\\\"}}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"choose_success_on_failed_saving_throw\",\"uses\":{\"additionalUsesInLair\":\"number\",\"kind\":\"lair_bonus\",\"usesOutsideLair\":\"number\"}}}",
@@ -81513,6 +81574,63 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait state roll mode\",\"runtimeShape\":\"stateRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"attack_roll_and_ability_check_disadvantage_in_sunlight\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
+      "occurrenceCount": 5,
+      "statBlockCount": 5,
+      "memberRowIds": [
+        "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-221:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-322:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-326:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 161,
+          "statBlockId": "stat_block_drider",
+          "statBlockName": "Drider",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 5361,
+            "lastLine": 5447
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        },
+        {
+          "recordOrdinal": 221,
+          "statBlockId": "stat_block_kobold_warrior",
+          "statBlockName": "Kobold Warrior",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 10284,
+            "lastLine": 10358
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        },
+        {
+          "recordOrdinal": 287,
+          "statBlockId": "stat_block_specter",
+          "statBlockName": "Specter",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 15818,
+            "lastLine": 15893
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait state roll mode\",\"runtimeShape\":\"stateRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"attack_roll_and_saving_throw_advantage_while_bloodied\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_and_saving_throw_advantage_while_bloodied\"}}",
@@ -81538,6 +81656,64 @@
             "lastLine": 1495
           },
           "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait state roll mode\",\"runtimeShape\":\"stateRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"attack_roll_disadvantage_in_bright_light\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_disadvantage_in_bright_light\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-142:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 142,
+          "statBlockId": "stat_block_cloaker",
+          "statBlockName": "Cloaker",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 3811,
+            "lastLine": 3897
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait state roll mode\",\"runtimeShape\":\"stateRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"d20_test_disadvantage_in_sunlight\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"d20_test_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait state roll mode",
+        "runtimeShape": "stateRollMode"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 276,
+          "statBlockId": "stat_block_shadow",
+          "statBlockName": "Shadow",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 14894,
+            "lastLine": 14977
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
         }
       ]
     },
@@ -82329,8 +82505,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 248,
-      "statBlockCount": 168,
+      "occurrenceCount": 240,
+      "statBlockCount": 164,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82416,7 +82592,6 @@
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-142:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-145:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-150:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82425,7 +82600,6 @@
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-159:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-163:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-164:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82471,7 +82645,6 @@
         "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-209:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-211:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-212:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-213:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-214:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82483,7 +82656,6 @@
         "stat-block-218:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-221:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-224:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82527,7 +82699,6 @@
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -82535,7 +82706,6 @@
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-289:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-290:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-291:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82570,12 +82740,10 @@
         "stat-block-319:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-320:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-321:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-322:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-323:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-323:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-323:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-326:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-326:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-328:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-328:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-329:{\"kind\":\"trait\",\"traitOrdinal\":1}",

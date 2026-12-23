@@ -228,6 +228,9 @@ const traits = fc.oneof(
       "attack_roll_and_saving_throw_advantage_while_bloodied" as const,
       "attack_roll_advantage_against_creature_missing_hit_points" as const,
       "attack_roll_against_self_disadvantage_unless_incapacitated" as const,
+      "attack_roll_and_ability_check_disadvantage_in_sunlight" as const,
+      "d20_test_disadvantage_in_sunlight" as const,
+      "attack_roll_disadvantage_in_bright_light" as const,
     )
     .map((kind) => [
       {
@@ -236,6 +239,16 @@ const traits = fc.oneof(
         effect: { kind },
       },
     ]),
+  fc.constantFrom(5, 10, 60).map((radiusFeet) => [
+    {
+      name: "Synthetic Trait",
+      description: "Synthetic comparison evidence.",
+      effect: {
+        kind: "emanation_attack_roll_and_saving_throw_advantage" as const,
+        radiusFeet,
+      },
+    },
+  ]),
 );
 
 const sizeAndSwarm = fc.oneof(
@@ -565,6 +578,28 @@ function expectIndependentProjectionInvariants(
         {
           kind: "attack_roll_against_self_disadvantage_unless_incapacitated",
         },
+        () => undefined,
+      ),
+      Match.when(
+        {
+          kind: "attack_roll_and_ability_check_disadvantage_in_sunlight",
+        },
+        () => undefined,
+      ),
+      Match.when(
+        {
+          kind: "d20_test_disadvantage_in_sunlight",
+        },
+        () => undefined,
+      ),
+      Match.when(
+        {
+          kind: "attack_roll_disadvantage_in_bright_light",
+        },
+        () => undefined,
+      ),
+      Match.when(
+        { kind: "emanation_attack_roll_and_saving_throw_advantage" },
         () => undefined,
       ),
       Match.when(

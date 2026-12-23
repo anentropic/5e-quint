@@ -129,6 +129,7 @@ import {
 } from "./action-resource-kinds.ts";
 import {
   AttackActionAreaSaveDamageReplacementProcedureExecutionSchema,
+  EmanationAuraSchema,
   UnitFeatureProcedureExecutionSchema,
   UnitSupportProcedureExecutionSchema,
 } from "./procedure-execution-codecs.ts";
@@ -8323,6 +8324,11 @@ const EffectOccurrenceSourceProcedureSchema = Schema.Struct({
   effectKind: Schema.Literals(EFFECT_OCCURRENCE_SOURCE_KINDS),
 });
 
+const StatBlockEmanationAuraProcedureSchema = Schema.Struct({
+  kind: Schema.Literal("emanationAura"),
+  aura: EmanationAuraSchema,
+});
+
 const StatBlockSpellcastingProcedureSchema = Schema.Struct({
   kind: Schema.Literal("spellcasting"),
   section: Schema.Literals(["actions", "bonusActions"]),
@@ -8415,6 +8421,14 @@ const StatBlockEffectOccurrenceSourceProcedureBindingSnapshotMember: StatBlockPr
   procedure: EffectOccurrenceSourceProcedureSchema,
   resourcePoolRefs: Schema.Tuple([]),
 });
+const StatBlockEmanationAuraProcedureBindingSnapshotMember: StatBlockProcedureBindingSnapshotMemberCodec<
+  typeof StatBlockEmanationAuraProcedureSchema,
+  Schema.Tuple<[]>
+> = Schema.Struct({
+  procedureRef: BattleStatBlockProcedureExecutionRef,
+  procedure: StatBlockEmanationAuraProcedureSchema,
+  resourcePoolRefs: Schema.Tuple([]),
+});
 
 const StatBlockProcedureBindingSnapshotMembers = [
   StatBlockAttackProcedureBindingSnapshotMember,
@@ -8422,6 +8436,7 @@ const StatBlockProcedureBindingSnapshotMembers = [
   StatBlockMultiattackProcedureBindingSnapshotMember,
   StatBlockBonusActionOptionProcedureBindingSnapshotMember,
   StatBlockSpellcastingProcedureBindingSnapshotMember,
+  StatBlockEmanationAuraProcedureBindingSnapshotMember,
   StatBlockEffectOccurrenceSourceProcedureBindingSnapshotMember,
 ] as const;
 type StatBlockProcedureBindingSnapshotCodec = Schema.Union<
@@ -8705,7 +8720,11 @@ function statBlockThrownWeaponPoolRef(
 function statBlockProcedureRequiresNoResourcePools(
   kind: StatBlockProcedureBindingInvariantInput["procedure"]["kind"],
 ): boolean {
-  return kind === "unarmedStrike" || kind === "effectOccurrenceSource";
+  return (
+    kind === "unarmedStrike" ||
+    kind === "emanationAura" ||
+    kind === "effectOccurrenceSource"
+  );
 }
 
 function statBlockProcedureResourcePoolRefs(
@@ -8832,6 +8851,11 @@ function runtimeProcedureOrdinalKey(
   if (procedure.kind === "unarmedStrike") return "actions:unarmedStrike";
   if (procedure.kind === "effectOccurrenceSource") {
     return `effectOccurrenceSource:${procedure.effectRef}`;
+  }
+  // A trait has no procedure ordinal. No SRD Stat Block has two aura traits,
+  // and two with the same facts would be one trait printed twice.
+  if (procedure.kind === "emanationAura") {
+    return `traits:emanationAura:${JSON.stringify(procedure.aura)}`;
   }
   const section =
     procedure.kind === "attack"
@@ -11038,6 +11062,7 @@ function serializedRuntimeCommandReferencePolicy(
       replaceSelfTransformationMode: actorOwned,
       reportReadyTrigger: actorOwned,
       reportEmanationAuraMembers: (command) => combatantOwned(command.originId),
+      reportLightExposure: (command) => combatantOwned(command.creatureId),
       retaliationAttack: (
         command,
       ): SerializedRuntimeCommandReferencePolicy => ({

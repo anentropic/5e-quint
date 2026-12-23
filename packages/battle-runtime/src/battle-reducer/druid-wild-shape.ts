@@ -434,6 +434,17 @@ export function combatantStatBlockStateAttackRollModes(
         .stateAttackRollModes ?? []);
 }
 
+/** The ability check roll modes its own or its form's Stat Block gives. */
+export function combatantStatBlockAbilityCheckRollModes(
+  state: CombatantConditionsBattle,
+  combatant: BattleCreatureState,
+): BattleStatBlockCombatantMechanics["abilityCheckRollModes"] {
+  return combatant.origin.kind === "statBlock"
+    ? combatant.origin.mechanics.abilityCheckRollModes
+    : (activeDruidWildShapeForm(state, combatant)?.statBlock
+        .abilityCheckRollModes ?? []);
+}
+
 export function removeEndedDruidWildShapeEffects(
   state: CombatantConditionsBattle,
   combatant: BattleCreatureState,
@@ -473,13 +484,16 @@ export function assumeDruidWildShapeForm(input: {
       expiresAt: { kind: "duration", durationTicks: durationTicks.success },
     },
   });
+  // A light reported for an earlier form says nothing about this one: the
+  // table can't correct it while no trait names that light.
+  const { inLights: _earlierFormLights, ...owner } = allocation.owner;
   const nextActor: CharacterBattleCreatureState = {
-    ...allocation.owner,
+    ...owner,
     tempHp: Hp(
       Math.max(Number(input.actor.tempHp), Number(input.profile.classLevel)),
     ),
     activeEffects: activeEffectsWithShapeShiftOwnerReplaced(
-      allocation.owner.activeEffects,
+      owner.activeEffects,
       allocation.effect,
     ),
   };

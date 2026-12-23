@@ -555,6 +555,46 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     ["protocol-array-member"],
     "light names the illumination mechanic",
   ),
+  // The sunlight or Bright Light a Stat Block trait names, which the table
+  // reports a creature in.
+  ...exactCollision(
+    "light",
+    "reportLightExposure",
+    DISCRIMINANT_ROLES,
+    "light names the illumination a creature is in",
+  ),
+  ...[
+    "BattleTraitLight",
+    "ReportLightExposureSubject",
+    "StatBlockTraitInLightRollMode",
+    "combatantIsInLight",
+    "combatantWithLightExposure",
+    "disadvantageWhileInLight",
+    "inLight",
+    "reportLightExposureActs",
+    "resolveLightExposureReport",
+  ].flatMap((identifier) =>
+    exactCollision(
+      "light",
+      identifier,
+      ["declaration-identifier"],
+      "light names the illumination a creature is in",
+    ),
+  ),
+  ...exactCollision(
+    "light",
+    "attack_roll_disadvantage_in_bright_light",
+    ["registry-key"],
+    "Bright Light is the illumination a Stat Block trait names",
+  ),
+  ...["light-exposure", "light-exposure-report"].flatMap((identifier) =>
+    exactCollision(
+      "light",
+      identifier,
+      ["execution-filename"],
+      "light names the illumination a creature is in",
+    ),
+  ),
   ...["magicalDarknessArea", "spellMagicalDarknessZone"].flatMap((identifier) =>
     exactCollision(
       "darkness",
@@ -2923,9 +2963,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "e264bfbd0389420bf7de1d4fb24271e2d0a78fccc9416deff557806632b1c9f1",
-  siteCount: 1841,
-  violationCount: 1993,
+  sha256: "125cfc9c68dbf7e7057c979fed19369970744f8c2e5defa42e9f039abcc71297",
+  siteCount: 1885,
+  violationCount: 2039,
 };
 
 function escapeForRegExp(text) {

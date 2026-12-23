@@ -825,6 +825,19 @@ type CreatureTrait = {
         readonly kind: "attack_roll_against_self_disadvantage_unless_incapacitated";
       }
     | {
+        readonly kind: "attack_roll_and_ability_check_disadvantage_in_sunlight";
+      }
+    | {
+        readonly kind: "d20_test_disadvantage_in_sunlight";
+      }
+    | {
+        readonly kind: "attack_roll_disadvantage_in_bright_light";
+      }
+    | {
+        readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
+        readonly radiusFeet: PositiveInteger;
+      }
+    | {
         readonly kind: "choose_success_on_failed_saving_throw";
         readonly uses: StatBlockUses;
       }
