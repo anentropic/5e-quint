@@ -352,10 +352,15 @@ function expectIndependentAttackEffect(effect: ProjectionAttackEffect): void {
     }),
     Match.when(
       { kind: "decrease_hit_point_maximum_by_damage_taken" },
-      (drain) => {
-        expect(Object.keys(drain)).toEqual(["kind"]);
+      ({ kind, damageType, ...otherFacts }) => {
+        expect(kind).toBe("decrease_hit_point_maximum_by_damage_taken");
+        expect([undefined, "acid"]).toContain(damageType);
+        expect(otherFacts).toEqual({});
       },
     ),
+    Match.when({ kind: "damage_of_chosen_resistance_type" }, ({ amount }) => {
+      expectIndependentDamageAmount(amount);
+    }),
     Match.when(
       { kind: "straight_movement_rider" },
       ({ condition, extraDamage, maxCreatureSize, minimumMovementFeet }) => {
