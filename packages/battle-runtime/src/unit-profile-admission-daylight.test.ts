@@ -213,6 +213,30 @@ function withDarkness(
   );
 }
 
+function withFog(session: BattleRuntimeSession): BattleRuntimeSession {
+  const act = spellAct({ session, spellId: "fog_cloud", slotLevel: 2 });
+  return withState(
+    session,
+    requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: act.subject,
+        fills: [
+          {
+            kind: "spellAreaChoice",
+            holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
+            value: {
+              kind: "persistentAreaTraitArea",
+              areaId: battleAreaId("fog-area"),
+              originAnchor: { kind: "tableSelectedPoint" },
+            },
+          },
+        ],
+      }),
+    ).state,
+  );
+}
+
 function darknessEffects(state: BattleState, casterId = spellCasterId) {
   return requireCombatant(state, casterId).activeEffects.filter(
     ({ kind }) => kind === "magicalDarknessPointOrigin",
@@ -260,11 +284,8 @@ function spentSlots(state: BattleState, spellLevel: SlotLevel): number {
   return Number(slot.expended);
 }
 
-/** The Darkness as a glyph releases it: its full duration, no Concentration. */
-function withDarknessReleasedByGlyph(
-  session: BattleRuntimeSession,
-): BattleRuntimeSession {
-  const cast = withDarkness(session);
+/** The area as a glyph releases it: its full duration, no Concentration. */
+function asReleasedByGlyph(cast: BattleRuntimeSession): BattleRuntimeSession {
   const caster = requireCombatant(cast.state, spellCasterId);
   return withState(cast, {
     ...cast.state,
@@ -272,7 +293,8 @@ function withDarknessReleasedByGlyph(
       ...caster,
       concentration: null,
       activeEffects: caster.activeEffects.map((effect) =>
-        effect.kind === "magicalDarknessPointOrigin"
+        effect.kind === "magicalDarknessPointOrigin" ||
+        effect.kind === "persistentAreaTrait"
           ? {
               ...effect,
               expiresAt: {
@@ -589,30 +611,7 @@ describe("Daylight cast over magical Darkness", () => {
   });
 
   test("refuses an unknown effect, another spell's area and a repeated one", () => {
-    const fog = battle();
-    const act = spellAct({ session: fog, spellId: "fog_cloud", slotLevel: 2 });
-    const foggy = nextCasterTurn(
-      withState(
-        fog,
-        requireResolved(
-          resolveBattleSubject({
-            state: fog.state,
-            subject: act.subject,
-            fills: [
-              {
-                kind: "spellAreaChoice",
-                holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
-                value: {
-                  kind: "persistentAreaTraitArea",
-                  areaId: battleAreaId("fog-area"),
-                  originAnchor: { kind: "tableSelectedPoint" },
-                },
-              },
-            ],
-          }),
-        ).state,
-      ),
-    );
+    const foggy = nextCasterTurn(withFog(battle()));
     const [fogEffect] = requireCombatant(
       foggy.state,
       spellCasterId,
@@ -630,31 +629,9 @@ describe("Daylight cast over magical Darkness", () => {
   });
 
   test("ends a glyph's Darkness and nothing its caster concentrates on", () => {
-    const dark = nextCasterTurn(withDarknessReleasedByGlyph(battle()));
+    const dark = nextCasterTurn(asReleasedByGlyph(withDarkness(battle())));
     const glyphDarkness = darknessRef(dark.state);
-    const act = spellAct({ session: dark, spellId: "fog_cloud", slotLevel: 2 });
-    const concentrating = nextCasterTurn(
-      withState(
-        dark,
-        requireResolved(
-          resolveBattleSubject({
-            state: dark.state,
-            subject: act.subject,
-            fills: [
-              {
-                kind: "spellAreaChoice",
-                holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
-                value: {
-                  kind: "persistentAreaTraitArea",
-                  areaId: battleAreaId("fog-area"),
-                  originAnchor: { kind: "tableSelectedPoint" },
-                },
-              },
-            ],
-          }),
-        ).state,
-      ),
-    );
+    const concentrating = nextCasterTurn(withFog(dark));
     const before = requireCombatant(concentrating.state, spellCasterId);
     expect(before.concentration).not.toBeNull();
     const { state } = withDaylight(concentrating, {
@@ -664,6 +641,29 @@ describe("Daylight cast over magical Darkness", () => {
     expect(darknessEffects(state)).toEqual([]);
     expect(after.concentration).toEqual(before.concentration);
     expect(after.activeEffects).toHaveLength(1);
+  });
+
+  test("a strong wind ends a glyph's fog and nothing its caster concentrates on", () => {
+    const foggy = nextCasterTurn(asReleasedByGlyph(withFog(battle())));
+    const concentrating = withDarkness(foggy).state;
+    const { concentration } = requireCombatant(concentrating, spellCasterId);
+    expect(concentration).not.toBeNull();
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: concentrating,
+        subject: {
+          tag: "runtimeCommand",
+          actorId: spellCasterId,
+          command: "endPersistentAreaTraitForEnvironment",
+          areaId: battleAreaId("fog-area"),
+        },
+        fills: [],
+      }),
+    );
+    const after = requireCombatant(state, spellCasterId);
+    expect(after.concentration).toEqual(concentration);
+    expect(after.activeEffects).toEqual(darknessEffects(state));
+    expect(darknessEffects(state)).toHaveLength(1);
   });
 });
 
@@ -770,7 +770,7 @@ describe("Daylight reaching magical Darkness later", () => {
     expect(endDarknessAct(dusk)).toBeUndefined();
 
     const later = nextCasterTurn(
-      withDaylight(nextCasterTurn(withDarknessReleasedByGlyph(battle()))),
+      withDaylight(nextCasterTurn(asReleasedByGlyph(withDarkness(battle())))),
     );
     expect(endDarknessAct(later.state)).toBeDefined();
     const field = spellAct({
