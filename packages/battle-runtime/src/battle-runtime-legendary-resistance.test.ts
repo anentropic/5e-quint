@@ -117,6 +117,7 @@ function acidSplashSave(
     readonly succeeded: boolean;
     readonly withoutRoll?: true;
     readonly naturalD20?: number;
+    readonly rollMode?: "advantage";
   },
   decision?: BattleFailedSavingThrowSuccessDecision,
 ): Extract<BattleFill, { readonly kind: "savingThrowOutcome" }> {
@@ -454,7 +455,12 @@ describe("Legendary Resistance", () => {
 
   test("comes after the dice added to the roll", () => {
     const inspired = withBardicInspirationDie(base.state, balorId);
-    const rolled = { succeeded: false, naturalD20: 5 } as const;
+    // The Balor's Magic Resistance gives this save Advantage.
+    const rolled = {
+      succeeded: false,
+      naturalD20: 5,
+      rollMode: "advantage",
+    } as const;
     expect(
       requireHole(
         acidSplash(inspired, [acidSplashSave(inspired, rolled)]),

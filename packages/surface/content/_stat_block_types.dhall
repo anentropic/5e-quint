@@ -1167,6 +1167,7 @@ in  { Effect
     , executable
     , NonSpellProcedure
     , ThrownWeapon
+    , Trait
     , thrownFromGear
     , thrownAndReturnsTo
     , resourceExecutable
