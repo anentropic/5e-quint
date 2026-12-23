@@ -1802,7 +1802,7 @@ export type BattleMeleeHitRetaliatoryDamageFrame = {
 };
 /**
  * The damage a Stat Block trait of the creature whose turn it is deals as that
- * turn starts or ends (ASSUMPTIONS.md A162).
+ * turn starts or ends (ASSUMPTIONS.md A163).
  */
 export type BattleTraitTurnDamageFrame = {
   readonly kind: "traitTurnDamage";

@@ -2384,7 +2384,7 @@ turn it is choose the order. The SRD doesn't say what a Troll at 0 Hit Points is
 [0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [Turn start](packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts).
 
-## A162: Auras, spiny hide, sunlight and running water at a turn's start or end
+## A163: Auras, spiny hide, sunlight and running water at a turn's start or end
 
 **Assumption:** Some Stat Block traits deal damage as the creature's own turn
 starts (Barbed Hide, a vampire's Sunlight) or ends (Fire Aura, Heat Aura, a

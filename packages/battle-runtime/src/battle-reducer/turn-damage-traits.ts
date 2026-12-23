@@ -2,7 +2,7 @@
 //
 // Stat Block traits that deal damage as one of the creature's own turns starts
 // or ends. The battle opens a frame for each one due, which its own command
-// resolves (ASSUMPTIONS.md A162).
+// resolves (ASSUMPTIONS.md A163).
 // RAW: .references/srd-5.2.1/monsters-A-Z.md, "Azer Sentinel", "Balor" and
 // "Salamander", Fire Aura; "Remorhaz", Heat Aura; "Barbed Devil", Barbed Hide;
 // "Vampire" and "Vampire Spawn", Running Water and Sunlight.

@@ -6,7 +6,7 @@
   Fire Aura of the Azer Sentinel, Balor and Salamander, the Remorhaz's Heat Aura,
   the Barbed Devil's Barbed Hide, and Running Water and Sunlight for the Vampire
   and the Vampire Spawn. In sunlight these two also have Disadvantage on attack
-  rolls and ability checks (ASSUMPTIONS.md A162).
+  rolls and ability checks (ASSUMPTIONS.md A163).
 - Breaking: these traits have the new effect kinds `emanation_damage_at_turn_end`,
   `damage_to_grappled_and_grappling_creatures_at_turn_start`,
   `takes_damage_at_turn_end_in_running_water` and

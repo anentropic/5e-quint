@@ -12,7 +12,7 @@
 //   damage if it ends its turn in running water." Sunlight: "The vampire takes
 //   20 Radiant damage if it starts its turn in sunlight. While in sunlight, it
 //   has Disadvantage on attack rolls and ability checks."
-// ASSUMPTIONS.md A162 says how these are read.
+// ASSUMPTIONS.md A163 says how these are read.
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { statBlockId } from "@dnd/shared/game-facts";
 import { difficultyClass, movementFeet } from "@dnd/shared/types";
