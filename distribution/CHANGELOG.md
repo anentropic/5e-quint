@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- Daylight runs in battle, through a new spell procedure, `sunlightEmission`.
+  Its area fill, `sunlightArea`, names the point or the object that the sunlight
+  comes from and the magical Darkness of level 3 or lower that it reaches, which
+  the cast ends. The light is a `spellLightEmitter` for an hour, without
+  Concentration. Its `emission` has `sunlight: true`; its `attachment` can be the
+  new kind `area`, a point, which opaque cover doesn't block. Dispel Magic and
+  Antimagic Field work on it. Darkness of level 3 or lower cast into it names the
+  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. When the two
+  come to overlap later, `endPersistentAreaTraitForEnvironment` ends the
+  Darkness (ASSUMPTIONS A160). That command also no longer ends its caster's
+  Concentration on another spell when the area came from a Glyph of Warding.
 - Breaking: Black Tentacles joins the SRD unit catalog and runs in battle, through
   `persistentAreaSaveDamage`. Its cast takes the table's 20-foot square of
   ground with the caster's view of it (`unanchoredPointOriginGroundSquareArea`,

@@ -794,7 +794,8 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "applyHeldLightEffect",
     "activeMovableLightEffect",
     "applyObjectLightEffect",
-    "objectLightSpellEffectOccurrenceId",
+    "nextSpellLightEffectOccurrenceId",
+    "stateAfterMagicalDarknessDispelsLight",
     "applySpellLightEmitterEffects",
     "applyMovableLightSpellEffect",
     "repositionMovableLightSpellEffect",
@@ -843,17 +844,53 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
       "resistance names the damage relationship mechanic",
     ),
   ),
+  ...[
+    "applyMagicalDarknessPointOriginCastEffect",
+    "BattleSpellCreatedDarknessAreaOverlap",
+    "SpellCreatedDarknessEffect",
+    "dispelledSpellCreatedDarknessMaxSpellLevel",
+    "endsSpellCreatedDarkness",
+    "isSupportedEndOfDarkness",
+    "spellCreatedDarknessEffects",
+    "spellCreatedDarknessIsDispelledAt",
+    "spellCreatedDarknessOverlaps",
+    "stateAfterMagicalDarknessDispelsLight",
+    "sunlightDispelledDarknessMaxSpellLevel",
+    "sunlightDispelsCastDarkness",
+    "sunlightEndsSpellCreatedDarkness",
+  ].flatMap((identifier) =>
+    exactCollision(
+      "darkness",
+      identifier,
+      ["declaration-identifier"],
+      "darkness names a visibility trait projected from generic area facts",
+    ),
+  ),
   ...exactCollision(
     "darkness",
-    "applyMagicalDarknessPointOriginCastEffect",
-    ["declaration-identifier"],
+    "spellCreatedDarknessOverlapsArea",
+    ["discriminant-literal", "schema-discriminant-literal"],
     "darkness names a visibility trait projected from generic area facts",
+  ),
+  ...exactCollision(
+    "darkness",
+    "sunlight-and-darkness",
+    ["execution-filename"],
+    "darkness names a visibility trait projected from generic area facts",
+  ),
+  ...exactCollision(
+    "light",
+    "spell-light-effect-occurrence",
+    ["execution-filename"],
+    "light names the illumination mechanic",
   ),
   ...[
     "Darkness uses one table-supplied magical Darkness area fill.",
     "Darkness area id must be a non-empty magical Darkness area.",
     "Darkness spell-light overlap must reference a tracked ongoing spell light.",
-    "Darkness can only dispel overlapping spell-created light at or below its supported spell level limit.",
+    "A Darkness overlap must name spell-created light that the Darkness dispels, or sunlight that dispels the Darkness.",
+    "A sunlight overlap must name each area of Darkness once.",
+    "A sunlight overlap must name spell-created Darkness of a level the sunlight dispels.",
   ].flatMap((identifier) =>
     exactCollision(
       "darkness",
@@ -2923,9 +2960,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "d0176bb7ad3c3fa5c03699cc4e8f319087a87dacceaec70b3c53df36062c5d79",
-  siteCount: 1841,
-  violationCount: 1993,
+  sha256: "88aa22d49bd0c630fe16938833060f7ebf465e1298901a8eb5e6d70334392c48",
+  siteCount: 1882,
+  violationCount: 2034,
 };
 
 function escapeForRegExp(text) {

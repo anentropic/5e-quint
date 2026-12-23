@@ -2239,3 +2239,30 @@ remains; its caster may be nowhere near.
 
 [Hold](packages/battle-runtime/src/battle-reducer/persistent-area-save-damage.ts) ·
 [Area](packages/battle-runtime/src/battle-reducer/spells-resolve-area-effects.ts).
+
+## A160: Daylight dispels Darkness that its sunlight reaches, and the table says when
+
+**Assumption:** The area of Daylight that can overlap an area of Darkness is
+its sunlight, the 60-foot Sphere or Emanation of Bright Light, and not the Dim
+Light around it. A spell of level 3 or lower whose Darkness shares any of that
+area is dispelled, whichever was cast first and even if they come to overlap
+later, as when somebody carries the lit object into the Darkness. The table
+reports the overlap at each of those moments: with the Daylight, with the
+Darkness, or later with the command that ends the Darkness. Darkness cast into
+the sunlight is spent and dispelled at once; it still dispels the weaker light
+that it reaches. Darkness cast with a higher slot and Daylight leave each
+other alone, and the table decides how bright the shared area is. The object
+only has to be out of anybody's hands while the spell is cast; it can be picked
+up afterwards.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Daylight": "The
+sunlight's area is Bright Light and sheds Dim Light for an additional 60 feet",
+so the Dim Light is outside "the sunlight's area"; "you cast the spell on an
+object that isn't being worn or carried"; "If any of this spell's area overlaps
+with an area of Darkness created by a spell of level 3 or lower, that other
+spell is dispelled." The entry sets no moment for the overlap. It says nothing
+about Darkness of a higher level, and "Darkness" says only that "nonmagical
+light can't illuminate it" and that it dispels light of level 2 or lower.
+
+[Overlap](packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts) ·
+[Casting](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/sunlight-emission.ts).

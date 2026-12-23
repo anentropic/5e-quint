@@ -1760,6 +1760,10 @@ const BattleLightEmitterAttachmentSchema = Schema.Union([
     positionId: BattleTablePositionId,
     form: Schema.Literals(["separateLights", "combinedMediumForm"]),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("area"),
+    areaId: BattleAreaId,
+  }),
 ]);
 
 const BattleOngoingSpellIlluminationEmitterRefSchema = Schema.Struct({
@@ -4090,6 +4094,10 @@ const BattleHolePayloadMembers = [
         radiusFeet: MovementFeet,
       }),
       Schema.Struct({
+        kind: Schema.Literal("pointOrObjectOriginSphere"),
+        radiusFeet: MovementFeet,
+      }),
+      Schema.Struct({
         kind: Schema.Literal("pointOriginSphereDiameter"),
         diameterFeet: MovementFeet,
       }),
@@ -5721,6 +5729,20 @@ type BattleFillEncoded =
             }[];
           }
         | {
+            readonly kind: "sunlightArea";
+            readonly origin:
+              | { readonly kind: "point"; readonly areaId: string }
+              | {
+                  readonly kind: "object";
+                  readonly objectId: string;
+                  readonly wornOrCarried: false;
+                };
+            readonly spellCreatedDarknessOverlaps: readonly {
+              readonly kind: "spellCreatedDarknessOverlapsArea";
+              readonly effectRef: string;
+            }[];
+          }
+        | {
             readonly kind: "casterDesignatedSelfEmanationArea";
             readonly areaId: string;
             readonly unaffectedCreatureIds: readonly string[];
@@ -7194,6 +7216,26 @@ export const BattleFillSchema: Schema.Codec<
           spellCreatedLightOverlaps: Schema.Array(
             Schema.Struct({
               kind: Schema.Literal("spellCreatedLightOverlapsArea"),
+              effectRef: BattleEffectExecutionRef,
+            }),
+          ),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("sunlightArea"),
+          origin: Schema.Union([
+            Schema.Struct({
+              kind: Schema.Literal("point"),
+              areaId: BattleAreaId,
+            }),
+            Schema.Struct({
+              kind: Schema.Literal("object"),
+              objectId: BattleObjectId,
+              wornOrCarried: Schema.Literal(false),
+            }),
+          ]),
+          spellCreatedDarknessOverlaps: Schema.Array(
+            Schema.Struct({
+              kind: Schema.Literal("spellCreatedDarknessOverlapsArea"),
               effectRef: BattleEffectExecutionRef,
             }),
           ),
