@@ -762,7 +762,7 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "resolveReleaseReadiedSpellCommand",
     "resolveReleaseReadiedMovementCommand",
     "resolveReportReadyTriggerCommand",
-    "resolveDispersePersistentAreaTraitCommand",
+    "resolveDispersePersistentAreaCommand",
     "resolveDisperseTranslatingPersistentAreaCommand",
     "resolveLinkedDefenseResistanceDamageShareSeparationCommand",
     "resolveReleaseSpellCreatedHeldObjectCommand",
@@ -2838,7 +2838,7 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "5de41c47d36a67fbdd6a649d21d714f3f4df009805110f37cd9e5aa3282a40fc",
+  sha256: "2cc2e305a4d6817a9a2715ee2becaffbefa8c6ac76fede16fc855ade2b9d2ada",
   siteCount: 1794,
   violationCount: 1937,
 };
