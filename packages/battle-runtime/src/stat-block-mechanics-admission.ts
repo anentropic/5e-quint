@@ -26,6 +26,8 @@ import type {
   AuthoredStatBlockReactionTrigger,
   StandaloneStatBlock,
 } from "@dnd/surface/surface/stat-block-types";
+import { multiattackDispatchProcedureOrdinals } from "@dnd/surface/surface/stat-block-types";
+import type { AuthoredMultiattackDispatch } from "@dnd/surface/surface/stat-block-types";
 
 import { statBlockTraitSupport } from "./statblock-action-execution-support.ts";
 import {
@@ -319,7 +321,7 @@ function inspectTraits(
   for (const [index, trait] of traits.entries()) {
     const traitPath = path(occurrenceAt("trait", index));
     const support = statBlockTraitSupport(trait);
-    if (support.kind !== "supported") {
+    if (support.kind === "textOnly" || support.kind === "unsupported") {
       addIssue(
         issues,
         "unsupported_mechanics",
@@ -558,9 +560,7 @@ function authoredAttackMechanics(attack: AttackProcedure) {
 function inspectMultiattackDispatches(
   source: StandaloneStatBlock,
   section: Section,
-  dispatches: readonly {
-    readonly procedureOrdinal: StatBlockProcedureOrdinal;
-  }[],
+  dispatches: readonly AuthoredMultiattackDispatch[],
   entryPath: StatBlockMechanicsPath,
   issues: AdmissionIssue[],
 ): void {
@@ -582,7 +582,9 @@ function inspectMultiattackDispatches(
     });
     if (
       section.section !== "actions" ||
-      !supportedAttackOrdinals.has(dispatch.procedureOrdinal)
+      !multiattackDispatchProcedureOrdinals(dispatch).every(
+        (procedureOrdinal) => supportedAttackOrdinals.has(procedureOrdinal),
+      )
     ) {
       addIssue(
         issues,

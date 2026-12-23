@@ -24,11 +24,24 @@
     },
     "actions": [
       {
-        "description": "The efreeti makes three attacks, using Heated Blade or Hurl Flame in any combination.",
-        "kind": "textOnly",
-        "name": "Multiattack",
+        "kind": "executable",
+        "procedure": {
+          "dispatches": [
+            {
+              "count": {
+                "kind": "literal",
+                "value": 3
+              },
+              "procedureOrdinals": [
+                2,
+                3
+              ]
+            }
+          ],
+          "kind": "multiattack",
+          "name": "Multiattack"
+        },
         "procedureOrdinal": 1,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }
@@ -279,6 +292,9 @@
       },
       {
         "description": "The efreeti has Advantage on saving throws against spells and other magical effects.",
+        "effect": {
+          "kind": "saving_throw_advantage_against_spell_or_other_magical_effect"
+        },
         "name": "Magic Resistance"
       },
       {

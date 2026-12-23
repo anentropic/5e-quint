@@ -17,7 +17,15 @@
 //   - UBIQUITOUS_LANGUAGE.md: Spell Effect, Ability Check, Saving Throw,
 //     Damage Type, Area of Effect, Concentration, and table-owned spatial facts.
 
+import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
+import {
+  resolveSpellDamageRollWithCurses,
+  type SpellCurseDamage,
+  spellCurseDamageRidersForTargets,
+  spellCurseDamageTo,
+  withSpellCurseDamageRiders,
+} from "./spell-curse-damage.ts";
 import { optionalProperty } from "../optional-property.ts";
 import type { FeatureSpeedModifier } from "../active-effect/speed-modifier.ts";
 import {
@@ -54,6 +62,7 @@ import type {
   GlyphWardingOccurrence,
   GlyphWardingSpellGlyphBranch,
   GlyphWardingTrigger,
+  SpellSchool,
 } from "@dnd/surface/surface/types";
 import { Result, Match } from "effect";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
@@ -94,6 +103,7 @@ import type {
   BattleGlyphExplosiveRuneDamageRollHole,
   BattleGlyphExplosiveRuneSavingThrowOutcomeHole,
   BattleHoleId,
+  BattleInterruptedProcedure,
   BattleSaveGatedConditionRepeatSavingThrowOutcomeHole,
   BattleSpellDamageReductionRollHole,
   BattleSpellTargetListSpatialFact,
@@ -166,6 +176,7 @@ import {
   damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   spellDamageReductionRollHole,
+  damageByTypeWithCurseDamage,
 } from "./damage-helpers.ts";
 import { spellSaveDcForCaster } from "./spell-save-dc.ts";
 import { applySaveDamageResult } from "./spells-damage-fills.ts";
@@ -175,6 +186,12 @@ import {
   spellTargetListHoleId,
 } from "./spells-holes-fills.ts";
 import { spellFillSet } from "./spells-resolve-fill-set.ts";
+import {
+  glyphExplosiveRuneDamageRollAbilityModifierAmount,
+  glyphExplosiveRuneDamageRollAbilityModifierOptions,
+  type GlyphExplosiveRuneDamageRollSource,
+} from "./glyph-explosive-rune-damage-roll-ability-modifier.ts";
+import { withSpellDamageRollAbilityModifierOptions } from "./spell-damage-roll-ability-modifier.ts";
 import { spellAttackRequiresExactDistance } from "./spells-targeting.ts";
 import { invalidResult } from "./result-helpers.ts";
 import {
@@ -316,6 +333,11 @@ export type GlyphDurableOccurrenceProfile = {
 
 export type GlyphExplosiveRuneReleaseProfile = {
   readonly kind: "glyphExplosiveRuneReleaseProfile";
+  /**
+   * Glyph of Warding's school, which a spell damage roll modifier's filter
+   * reads (Empowered Evocation admits only Evocation spells).
+   */
+  readonly school: SpellSchool;
   readonly area: {
     readonly kind: "sphere";
     readonly radiusFeet: MovementFeet;
@@ -639,7 +661,10 @@ export function admitGlyphDurableOccurrenceMechanics(
   if (minimumSpellLevel === null) {
     return { tag: "notRepresented" };
   }
-  const explosiveRune = glyphExplosiveRuneReleaseProfile(mechanics);
+  const explosiveRune = glyphExplosiveRuneReleaseProfile(
+    mechanics,
+    source.spellDefinitionRuleFacts.school,
+  );
   const spellGlyph = glyphStoredSpellReleaseProfile();
   return {
     tag: "supported",
@@ -696,8 +721,9 @@ export function admitGlyphDurableOccurrenceMechanics(
           spellGlyphReleasePath(),
           spellGlyphExplosiveReleasePath(),
           spellGlyphStoredReleasePath(),
+          spellMechanicsHeaderPath("school"),
         ],
-        unowned: [spellMechanicsHeaderPath("school")],
+        unowned: [],
       },
     },
   };
@@ -705,9 +731,11 @@ export function admitGlyphDurableOccurrenceMechanics(
 
 function glyphExplosiveRuneReleaseProfile(
   mechanics: GlyphWardingMechanics,
+  school: SpellSchool,
 ): GlyphExplosiveRuneReleaseProfile {
   return {
     kind: "glyphExplosiveRuneReleaseProfile",
+    school,
     area: {
       kind: "sphere",
       radiusFeet: movementFeet(mechanics.release.explosiveRune.area.radiusFeet),
@@ -872,7 +900,7 @@ export function glyphExplosiveRuneSavingThrowOutcomeHole(input: {
     targetIds: input.targetIds,
     ...savingThrowTargetModifiers(
       input.state,
-      { ability: "dex" },
+      { ability: "dex", against: SPELL_MAGICAL_EFFECT_SOURCE },
       "everyCombatant",
     ),
   };
@@ -921,18 +949,19 @@ export function releaseGlyphExplosiveRune(input: {
     witness: input.witness,
   });
   /* v8 ignore start -- @preserve -- Malformed release witness: trigger discovery binds the occurrence, branch, target geometry, and source identities that this defensive validator rejects. */
-  if (validation !== null) {
+  if (Result.isFailure(validation)) {
     return {
       tag: "invalidWitness",
       state: input.state,
       sourceEffectId,
-      reason: validation,
+      reason: validation.failure,
     };
   }
   /* v8 ignore stop -- @preserve */
+  const effect = validation.success;
   const savingThrow = glyphExplosiveRuneSavingThrowCheck({
     state: input.state,
-    effect: ref.effect,
+    effect,
     witness: input.witness,
   });
   /* v8 ignore start -- @preserve -- Malformed saving-throw witness: the discovered Glyph holes fix target membership, outcome cardinality, and relationship facts before this release is called. */
@@ -956,11 +985,10 @@ export function releaseGlyphExplosiveRune(input: {
   const lifecycle = glyphExplosiveRuneDamageLifecycleCheck({
     state: input.state,
     profile: input.profile,
-    effect: ref.effect,
+    effect,
     witness: input.witness,
     savingThrowOutcomes: savingThrow.outcomes,
   });
-  /* v8 ignore start -- @preserve -- Malformed damage-lifecycle witness: discovered reduction, concentration, and repeat-save holes are the only fills forwarded to this private check. */
   if (lifecycle.tag === "invalid") {
     return {
       tag: "invalidWitness",
@@ -969,7 +997,6 @@ export function releaseGlyphExplosiveRune(input: {
       reason: lifecycle.reason,
     };
   }
-  /* v8 ignore stop -- @preserve */
   if (lifecycle.tag === "needsHoles") {
     return {
       tag: "needsHoles",
@@ -981,7 +1008,7 @@ export function releaseGlyphExplosiveRune(input: {
   return releasedGlyphExplosiveRune({
     state: input.state,
     witness: input.witness,
-    effect: ref.effect,
+    effect,
     afterRollUses: savingThrow.afterRollUses,
     lifecycle: lifecycle.lifecycle,
     sourceEffectId,
@@ -1136,7 +1163,7 @@ export function releaseGlyphStoredSpell(input: {
       (pending) =>
         ({
           tag: "needsHoles",
-          state: pending.state,
+          state: stateAfterStoredAttackBurstCompletion(pending.state, effect),
           sourceEffectId,
           frontier: pending.frontier,
           ...optionalProperty("checkpointBoundary", pending.checkpointBoundary),
@@ -1175,6 +1202,40 @@ export function releaseGlyphStoredSpell(input: {
       } satisfies ReleaseGlyphStoredSpellResult;
     }),
     Match.exhaustive,
+  );
+}
+
+/** The stored burst has discharged before its last damage's Reactions finish. */
+function stateAfterStoredAttackBurstCompletion(
+  state: BattleState,
+  effect: StoredGlyphDurableOccurrenceEffect,
+): BattleState {
+  const checkpoint = state.interruptStack.at(-1);
+  if (checkpoint?.kind !== "interruptCheckpoint") return state;
+  return storedAttackBurstCompletedForGlyph(
+    state,
+    effect,
+    checkpoint.frame.continuation,
+  )
+    ? battleStateWithoutGlyphOccurrence(state, effect.effectRef)
+    : state;
+}
+
+function storedAttackBurstCompletedForGlyph(
+  state: BattleState,
+  effect: GlyphDurableOccurrenceActiveEffect,
+  continuation: BattleInterruptedProcedure,
+): boolean {
+  if (
+    continuation.kind !== "afterDamageSequence" ||
+    continuation.resumeSpellFills !== undefined
+  )
+    return false;
+  const progress = continuation.acceptedAttackBurstAttack;
+  return (
+    progress?.castResourcesSpent === false &&
+    progress.actorId === effect.sourceCombatantId &&
+    progress.sourceProcedureRef === glyphStoredSpellProcedureRef(state, effect)
   );
 }
 
@@ -2257,6 +2318,7 @@ type GlyphStoredSpellFullDurationEffect = Exclude<
       readonly kind:
         | "condition"
         | "spellConcentrationDuration"
+        | "attackAndAbilityCheckRollModeEndTurnSave"
         | "spatialMeleeSpellAttackProxy"
         | "persistentAreaTrait"
         | "magicalDarknessPointOrigin"
@@ -2269,6 +2331,7 @@ type GlyphStoredSpellFullDurationEffect = Exclude<
         | "spellArmorClassBonus"
         | "spellArmorClassFloor"
         | "hitPointMaximumIncrease"
+        | "damageResistance"
         | "d20RollModifier"
         | "abilityCheckRollMode"
         | "spellCreatureSizeChange"
@@ -2379,11 +2442,9 @@ function glyphStoredSpellFullDurationEffectSupportsExpiration(
     effect.kind === "directionalPersistentArea" ||
     isGlyphStoredSpellSpeedModifierEffect(effect) ||
     effect.kind === "specialSpeedGrant" ||
-    effect.kind === "spellArmorClassBonus" ||
-    effect.kind === "spellArmorClassFloor" ||
-    effect.kind === "hitPointMaximumIncrease" ||
+    isGlyphStoredSpellDefenseEffect(effect) ||
     effect.kind === "d20RollModifier" ||
-    effect.kind === "abilityCheckRollMode" ||
+    isGlyphStoredSpellRollModeEffect(effect) ||
     effect.kind === "spellCreatureSizeChange" ||
     effect.kind === "controlledVerticalSuspension" ||
     effect.kind === "creatureTypeProtection" ||
@@ -2393,6 +2454,42 @@ function glyphStoredSpellFullDurationEffectSupportsExpiration(
     effect.kind === "conditionImmunity" ||
     effect.kind === "turnStartTemporaryHitPoints" ||
     effect.kind === "selfTransformation"
+  );
+}
+
+function isGlyphStoredSpellRollModeEffect(
+  effect: BattleActiveEffect,
+): effect is Extract<
+  BattleActiveEffect,
+  {
+    readonly kind:
+      | "abilityCheckRollMode"
+      | "attackAndAbilityCheckRollModeEndTurnSave";
+  }
+> {
+  return (
+    effect.kind === "abilityCheckRollMode" ||
+    effect.kind === "attackAndAbilityCheckRollModeEndTurnSave"
+  );
+}
+
+function isGlyphStoredSpellDefenseEffect(
+  effect: BattleActiveEffect,
+): effect is Extract<
+  BattleActiveEffect,
+  {
+    readonly kind:
+      | "spellArmorClassBonus"
+      | "spellArmorClassFloor"
+      | "hitPointMaximumIncrease"
+      | "damageResistance";
+  }
+> {
+  return (
+    effect.kind === "spellArmorClassBonus" ||
+    effect.kind === "spellArmorClassFloor" ||
+    effect.kind === "hitPointMaximumIncrease" ||
+    effect.kind === "damageResistance"
   );
 }
 
@@ -2486,18 +2583,21 @@ function glyphExplosiveRuneReleaseWitnessValidation(input: {
   readonly profile: GlyphExplosiveRuneReleaseProfile;
   readonly effect: StoredGlyphDurableOccurrenceEffect;
   readonly witness: GlyphExplosiveRuneReleaseWitness;
-}): GlyphExplosiveRuneReleaseWitnessValidationFailure | null {
+}): Result.Result<
+  GlyphExplosiveRuneOccurrenceActiveEffect,
+  GlyphExplosiveRuneReleaseWitnessValidationFailure
+> {
   const occurrenceReleaseValidation =
     glyphExplosiveRuneOccurrenceReleaseValidation(
       input.effect,
       input.witness.triggerOccurrence,
     );
   if (Result.isFailure(occurrenceReleaseValidation)) {
-    return occurrenceReleaseValidation.failure;
+    return occurrenceReleaseValidation;
   }
   const effect = occurrenceReleaseValidation.success;
   if (input.witness.coveredAreaId !== effect.coveredAreaId) {
-    return "coveredAreaMismatch";
+    return Result.fail("coveredAreaMismatch");
   }
   if (
     !glyphExplosiveRuneDamageTypeSupported(
@@ -2505,19 +2605,19 @@ function glyphExplosiveRuneReleaseWitnessValidation(input: {
       input.profile,
     )
   ) {
-    return "storedReleaseDamageTypeUnsupported";
+    return Result.fail("storedReleaseDamageTypeUnsupported");
   }
   const affectedTargetIds = affectedGlyphExplosiveRuneTargetIds(input.witness);
   if (new Set(affectedTargetIds).size !== affectedTargetIds.length) {
-    return "duplicateAffectedTarget";
+    return Result.fail("duplicateAffectedTarget");
   }
   if (
     affectedTargetIds.some((targetId) => !input.state.combatants.has(targetId))
   ) {
-    return "affectedTargetNotFound";
+    return Result.fail("affectedTargetNotFound");
   }
   if (input.witness.areaMembership.kind === "noCreaturesInArea") {
-    return null;
+    return Result.succeed(effect);
   }
   const damageRollHole = glyphExplosiveRuneDamageRollHole({
     profile: input.profile,
@@ -2525,19 +2625,42 @@ function glyphExplosiveRuneReleaseWitnessValidation(input: {
   });
   const damageRoll = input.witness.areaMembership.damageRoll;
   if (damageRoll === undefined) {
-    return null;
+    return Result.succeed(effect);
   }
   if (damageRoll.holeId !== damageRollHole.holeId) {
-    return "damageRollMismatch";
+    return Result.fail("damageRollMismatch");
   }
-  return validateRolledDiceForDiceExpr(
-    damageRoll.value,
-    glyphExplosiveRuneDamageExpr(input.profile, effect),
-  ) === null
-    ? null
-    : "damageRollMismatch";
+  const damageExpr = glyphExplosiveRuneDamageExpr(input.profile, effect);
+  return resolveSpellDamageRollWithCurses(
+    damageRoll,
+    spellCurseDamageRidersForTargets(
+      input.state,
+      effect.sourceCombatantId,
+      affectedTargetIds,
+    ),
+    (ownRoll) => {
+      const issue = validateRolledDiceForDiceExpr(ownRoll.value, damageExpr);
+      return issue === null
+        ? { tag: "resolved" as const }
+        : { tag: "invalid" as const, message: issue.reason };
+    },
+  ).tag === "resolved"
+    ? Result.succeed(effect)
+    : Result.fail("damageRollMismatch");
 }
 /* v8 ignore stop -- @preserve */
+
+/** The rune's damage roll: the glyph's caster, school and chosen damage type. */
+function glyphExplosiveRuneDamageRollSource(
+  profile: GlyphExplosiveRuneReleaseProfile,
+  effect: GlyphExplosiveRuneOccurrenceActiveEffect,
+): GlyphExplosiveRuneDamageRollSource {
+  return {
+    sourceCombatantId: effect.sourceCombatantId,
+    school: profile.school,
+    damageType: effect.release.damageType,
+  };
+}
 
 function affectedGlyphExplosiveRuneTargetIds(
   witness: GlyphExplosiveRuneReleaseWitness,
@@ -2752,10 +2875,81 @@ function savingThrowOutcomesExactlyMatchTargets(
   );
 }
 
+/**
+ * The rune's damage roll total with the modifiers its fill names and the extra
+ * damage of the caster's curses, the hole (with the modifiers and curse dice it
+ * takes) while the roll is missing, or why the fill doesn't match it.
+ */
+function glyphExplosiveRuneDamageRollCheck(input: {
+  readonly state: BattleState;
+  readonly source: GlyphExplosiveRuneDamageRollSource;
+  readonly hole: GlyphExplosiveRuneDamageRollHole;
+  readonly targetIds: readonly CombatantId[];
+  readonly damageRoll:
+    | Extract<BattleFill, { readonly kind: "rolledDice" }>
+    | undefined;
+}):
+  | Exclude<GlyphExplosiveRuneDamageLifecycleCheck, { readonly tag: "ok" }>
+  | {
+      readonly tag: "rolled";
+      readonly damageRoll: Extract<BattleFill, { readonly kind: "rolledDice" }>;
+      readonly damageRollTotal: number;
+      readonly curseDamage: readonly SpellCurseDamage[];
+    } {
+  const { damageRoll } = input;
+  const curseRiders = spellCurseDamageRidersForTargets(
+    input.state,
+    input.source.sourceCombatantId,
+    input.targetIds,
+  );
+  if (damageRoll === undefined) {
+    return {
+      tag: "needsHoles",
+      holes: [
+        withSpellCurseDamageRiders(
+          withSpellDamageRollAbilityModifierOptions(
+            input.hole,
+            glyphExplosiveRuneDamageRollAbilityModifierOptions(
+              input.state,
+              input.source,
+            ),
+          ),
+          curseRiders,
+        ),
+      ],
+    };
+  }
+  const resolution = resolveSpellDamageRollWithCurses(
+    damageRoll,
+    curseRiders,
+    (ownRoll) => {
+      const modifier = glyphExplosiveRuneDamageRollAbilityModifierAmount(
+        input.state,
+        input.source,
+        ownRoll,
+      );
+      return modifier.tag === "invalid"
+        ? modifier
+        : {
+            tag: "resolved" as const,
+            damageRollTotal: rolledDiceTotal(ownRoll.value) + modifier.amount,
+          };
+    },
+  );
+  return resolution.tag === "invalid"
+    ? { tag: "invalid", reason: "damageRollMismatch" }
+    : {
+        tag: "rolled",
+        damageRoll,
+        damageRollTotal: resolution.damageRollTotal,
+        curseDamage: resolution.curseDamage,
+      };
+}
+
 function glyphExplosiveRuneDamageLifecycleCheck(input: {
   readonly state: BattleState;
   readonly profile: GlyphExplosiveRuneReleaseProfile;
-  readonly effect: StoredGlyphDurableOccurrenceEffect;
+  readonly effect: GlyphExplosiveRuneOccurrenceActiveEffect;
   readonly witness: GlyphExplosiveRuneReleaseWitness;
   readonly savingThrowOutcomes: GlyphExplosiveRuneSavingThrowOutcomes;
 }): GlyphExplosiveRuneDamageLifecycleCheck {
@@ -2777,16 +2971,21 @@ function glyphExplosiveRuneDamageLifecycleCheck(input: {
       },
     };
   }
-  const damageRoll = areaMembership.damageRoll;
-  if (damageRoll === undefined) {
-    return { tag: "needsHoles", holes: [damageRollHole] };
-  }
-  const damageRollTotal = rolledDiceTotal(damageRoll.value);
+  const rolled = glyphExplosiveRuneDamageRollCheck({
+    state: input.state,
+    source: glyphExplosiveRuneDamageRollSource(input.profile, input.effect),
+    hole: damageRollHole,
+    targetIds: areaMembership.affectedTargetIds,
+    damageRoll: areaMembership.damageRoll,
+  });
+  if (rolled.tag !== "rolled") return rolled;
+  const { damageRoll, damageRollTotal, curseDamage } = rolled;
   const damageTargets = glyphExplosiveRuneDamageTargets({
     state: input.state,
     effect: input.effect,
     witness: input.witness,
     damageRollTotal,
+    curseDamage,
     savingThrowOutcomes: input.savingThrowOutcomes,
   });
   const spellDamageReductionHoles = glyphExplosiveRuneSpellDamageReductionHoles(
@@ -3021,6 +3220,7 @@ function glyphExplosiveRuneDamageTargets(input: {
   readonly effect: GlyphDurableOccurrenceActiveEffect;
   readonly witness: GlyphExplosiveRuneReleaseWitness;
   readonly damageRollTotal: number;
+  readonly curseDamage: readonly SpellCurseDamage[];
   readonly savingThrowOutcomes: GlyphExplosiveRuneSavingThrowOutcomes;
 }): readonly BattleDamageTarget<ReadonlyMap<DamageType, number>>[] {
   if (input.witness.areaMembership.kind === "noCreaturesInArea") {
@@ -3040,10 +3240,14 @@ function glyphExplosiveRuneDamageTargets(input: {
   }).flatMap(({ target, damage: savingThrowOutcome }) => {
     if (savingThrowOutcome === undefined) return [];
     const saveDamageResult = savingThrowOutcome.succeeded ? "half" : "full";
-    const damageByType = addDamageAmountForType(
-      new Map(),
-      release.damageType,
-      applySaveDamageResult(input.damageRollTotal, saveDamageResult),
+    const damageByType = damageByTypeWithCurseDamage(
+      input.state,
+      addDamageAmountForType(
+        new Map(),
+        release.damageType,
+        applySaveDamageResult(input.damageRollTotal, saveDamageResult),
+      ),
+      spellCurseDamageTo(input.curseDamage, target.combatantId),
     );
     return [{ target, damage: damageByType }];
   });

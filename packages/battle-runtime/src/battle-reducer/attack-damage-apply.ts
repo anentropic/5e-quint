@@ -1,7 +1,9 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.ITEM.WEAPON_BONUS_TEMPLATE
+// UNIT-PROFILE-COVERAGE: runtime-owner magic-item.weapon-bonus-template magic-item.ammunition-bonus-template
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_NICK
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-nick
 // KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
-import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
+import { characterAbilityScores } from "../character-creature-execution-facts.ts";
 import { loadingWeaponFireAllowedForAttackAction } from "./loading-weapon.ts";
 import { loadoutWeaponSlot } from "./battle-object-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.ACTION.ATTACK_WEAPON_CHANGE BATTLE.ATTACK.THROWN_WEAPON_ATTACK
@@ -63,6 +65,7 @@ import type {
   CharacterWeaponAttackAbilityChoice,
   CharacterUnarmedStrikeActionOption,
   CharacterWeaponAttackActionOption,
+  CharacterWeaponAttackExecutionWeapon,
   SupportedAttackActionOption,
 } from "../battle-action-options.ts";
 import { attackDamageAbilityModifierChoiceProcedureRefs } from "./attack-damage-ability-modifier-choice.ts";
@@ -127,13 +130,19 @@ import { statBlockProcedureResourcesAvailable } from "../stat-block-execution-st
 import {
   acceptedAttackAmmunitionWasSpent,
   ammunitionForAttackIsReady,
+  ammunitionMagicBonusInEffect,
+  weaponAttackAmmunitionOptions,
 } from "../battle-ammunition.ts";
 import { sameBattleSubject } from "../battle-subjects.ts";
 import {
   activeDruidWildShape,
   activeDruidWildShapeEffect,
-  combatantD20AbilityModifier,
 } from "./druid-wild-shape.ts";
+import {
+  unarmedStrikeWithRaisedStrength,
+  weaponAttackWithAbilityScoresInEffect,
+  weaponAttackWithRaisedStrength,
+} from "./character-attack-ability-scores.ts";
 import {
   wildShapeWornLoadoutObjectForUse,
   type WildShapeLoadoutObjectRef,
@@ -499,13 +508,11 @@ export function attackActionOptionForSubject(
     { readonly tag: "action"; readonly action: "attack" }
   >,
 ): BoundSupportedAttackActionOption | undefined {
-  const phase = state.subjectResolutionPhase;
-  const sameContinuation =
-    phase.kind === "subjectContinuation" &&
-    sameBattleSubject(phase.subject, subject);
-  const wasAlreadyFired = (attack: BoundSupportedAttackActionOption) =>
-    sameContinuation &&
-    acceptedAttackAmmunitionWasSpent(state, subject.actorId, attack);
+  const wasAlreadyFired = attackWasAlreadyFired(
+    state,
+    subject,
+    subject.actorId,
+  );
   return attackActionOptions(state, subject.actorId, wasAlreadyFired).find(
     (attack) =>
       boundAttackExecutionSelectionMatchesOption(subject, attack) &&
@@ -515,6 +522,37 @@ export function attackActionOptionForSubject(
           subject.actorId,
           attack,
         )),
+  );
+}
+
+/**
+ * Whether the subject being continued already spent what the attack uses up:
+ * the attack goes on to its damage, even with its last ammunition or weapon.
+ */
+function attackWasAlreadyFired(
+  state: BattleState,
+  subject: BattleSubject,
+  attackerId: CombatantId,
+): (attack: BoundSupportedAttackActionOption) => boolean {
+  const phase = state.subjectResolutionPhase;
+  const sameContinuation =
+    phase.kind === "subjectContinuation" &&
+    sameBattleSubject(phase.subject, subject);
+  return (attack) =>
+    sameContinuation &&
+    acceptedAttackAmmunitionWasSpent(state, attackerId, attack);
+}
+
+/** The reactor's attacks, with the one this reaction has already made. */
+export function attackActionOptionsForReaction(
+  state: BattleState,
+  subject: BattleSubject,
+  reactorId: CombatantId,
+): readonly BoundSupportedAttackActionOption[] {
+  return attackActionOptions(
+    state,
+    reactorId,
+    attackWasAlreadyFired(state, subject, reactorId),
   );
 }
 
@@ -609,7 +647,7 @@ function characterAttackActionOptions(
 ): readonly BoundSupportedAttackActionOption[] {
   const unarmedStrike = unarmedStrikeWithActiveSelfTransformationOverride(
     actor,
-    actor.origin.unarmedStrike,
+    unarmedStrikeWithRaisedStrength(state, actor),
   );
   return [
     ...mainWeaponAttackOptions(state, actor, equipment),
@@ -767,7 +805,7 @@ export function offHandAttackActionOptionsForActor(
   const offHandAttack =
     activeWildShapeEffect === null
       ? offHand
-      : wildShapeWornWeaponAttackWithFormStatistics(state, actor, offHand);
+      : weaponAttackWithAbilityScoresInEffect(state, actor, offHand);
   return weaponAttackOptionsForActor(
     state,
     actor,
@@ -808,7 +846,7 @@ export function offHandWeaponOrdinaryAttackOption(
     actor,
     activeWildShapeEffect === null
       ? offHand
-      : wildShapeWornWeaponAttackWithFormStatistics(state, actor, offHand),
+      : weaponAttackWithAbilityScoresInEffect(state, actor, offHand),
     offHandWeaponItemIdForAttack(state, actor, offHand),
   ).find((attack) =>
     boundAttackExecutionSelectionMatchesOption(selection, attack),
@@ -857,7 +895,7 @@ function wildShapeWornWeaponAttackOption(input: {
         ...weaponAttackOptionsForActor(
           input.state,
           input.actor,
-          wildShapeWornWeaponAttackWithFormStatistics(
+          weaponAttackWithAbilityScoresInEffect(
             input.state,
             input.actor,
             input.attack,
@@ -885,109 +923,6 @@ function wildShapeWornLoadoutWeaponObjectForAttack(
   });
 }
 
-function wildShapeWornWeaponAttackWithFormStatistics(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  attack: BoundCharacterWeaponAttackActionOption,
-): BoundCharacterWeaponAttackActionOption;
-function wildShapeWornWeaponAttackWithFormStatistics(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  attack: CharacterWeaponAttackActionOption,
-): CharacterWeaponAttackActionOption;
-function wildShapeWornWeaponAttackWithFormStatistics(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  attack: CharacterWeaponAttackActionOption,
-): CharacterWeaponAttackActionOption {
-  const projectedAbilityModifier = wildShapeWornWeaponAbilityModifier(
-    state,
-    actor,
-    attack.ability,
-  );
-  return {
-    ...attack,
-    abilityModifier: projectedAbilityModifier,
-    ...(attack.attackBonus === undefined
-      ? {}
-      : {
-          attackBonus: wildShapeWornWeaponAttackBonus({
-            originalAttackBonus: attack.attackBonus,
-            originalAbilityModifier: attack.abilityModifier,
-            projectedAbilityModifier,
-          }),
-        }),
-    ...(attack.damageAbilityModifier === undefined
-      ? {}
-      : { damageAbilityModifier: projectedAbilityModifier }),
-    ...(attack.alternateAbilityChoices === undefined
-      ? {}
-      : {
-          alternateAbilityChoices: wildShapeWornWeaponAlternateAbilityChoices(
-            state,
-            actor,
-            attack.alternateAbilityChoices,
-          ),
-        }),
-  };
-}
-
-function wildShapeWornWeaponAlternateAbilityChoices(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
-): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
-  const [first, ...rest] = choices;
-  return [
-    wildShapeWornWeaponAbilityChoice(state, actor, first),
-    ...rest.map((choice) =>
-      wildShapeWornWeaponAbilityChoice(state, actor, choice),
-    ),
-  ];
-}
-
-function wildShapeWornWeaponAbilityChoice(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  choice: CharacterWeaponAttackAbilityChoice,
-): CharacterWeaponAttackAbilityChoice {
-  const projectedAbilityModifier = wildShapeWornWeaponAbilityModifier(
-    state,
-    actor,
-    choice.ability,
-  );
-  return {
-    ...choice,
-    abilityModifier: projectedAbilityModifier,
-    attackBonus: wildShapeWornWeaponAttackBonus({
-      originalAttackBonus: choice.attackBonus,
-      originalAbilityModifier: choice.abilityModifier,
-      projectedAbilityModifier,
-    }),
-    damageAbilityModifier: projectedAbilityModifier,
-  };
-}
-
-function wildShapeWornWeaponAbilityModifier(
-  state: CombatantConditionsBattle,
-  actor: CharacterBattleCreatureState,
-  ability: CharacterWeaponAttackActionOption["ability"],
-): CharacterWeaponAttackActionOption["abilityModifier"] {
-  return abilityModifier(combatantD20AbilityModifier(state, actor, ability));
-}
-
-function wildShapeWornWeaponAttackBonus(input: {
-  readonly originalAttackBonus: CharacterWeaponAttackAbilityChoice["attackBonus"];
-  readonly originalAbilityModifier: CharacterWeaponAttackAbilityChoice["abilityModifier"];
-  readonly projectedAbilityModifier: CharacterWeaponAttackAbilityChoice["abilityModifier"];
-}): CharacterWeaponAttackAbilityChoice["attackBonus"] {
-  return attackBonus(
-    Number(input.originalAttackBonus) -
-      Number(input.originalAbilityModifier) +
-      Number(input.projectedAbilityModifier),
-  );
-}
-
 function isCharacterBattleCreatureState(
   actor: BattleCreatureState | undefined,
 ): actor is CharacterBattleCreatureState {
@@ -1009,9 +944,14 @@ function weaponAttackOptionsForActor(
   abilityMode: WeaponAttackAbilityMode = { kind: "ordinary" },
   equipment: BattleEquipmentQuery = state,
 ): readonly BoundCharacterWeaponAttackActionOption[] {
-  return characterWeaponAttackDeliveryOptions(attack)
+  return characterWeaponAttackDeliveryOptions(
+    weaponAttackWithRaisedStrength(state, actor, attack),
+  )
     .filter((delivery) =>
       weaponAttackHasRequiredHands(equipment, actor, delivery),
+    )
+    .flatMap((delivery) =>
+      weaponAttackAmmunitionOptions(delivery, actor.ammunitionStocks),
     )
     .flatMap((delivery) => {
       const projected = weaponAttackWithActiveSpellEffects(
@@ -1279,7 +1219,7 @@ function weaponAttackWithActiveSacredWeapon(
   }
   const sacredWeaponAttackBonus = Math.max(
     profile.sacredWeapon.attackRollBonus.minimum,
-    scoreModifier(actor.origin.d20Statistics.abilityScores.cha),
+    scoreModifier(characterAbilityScores(actor.origin).cha),
   );
   return {
     ...attack,
@@ -1454,33 +1394,38 @@ function activeSpellWeaponAttackOverrideEffectForWeapon(
   );
 }
 
-function weaponAttackWithWeaponAttackDamageEnhancement(
+/**
+ * Adds the bonus the weapon has now, from its own magic or from Magic Weapon,
+ * and the bonus of the magic ammunition it fires, to its attack and damage
+ * rolls. Every attack made with a weapon goes through here, an attack a spell
+ * hosts (True Strike) included.
+ */
+export function weaponAttackWithWeaponAttackDamageEnhancement(
   state: BattleState,
   holderCombatantId: CombatantId,
   attack: BoundCharacterWeaponAttackActionOption,
   attachedWeaponItemId: BattleObjectId | undefined,
 ): BoundCharacterWeaponAttackActionOption;
-function weaponAttackWithWeaponAttackDamageEnhancement(
+export function weaponAttackWithWeaponAttackDamageEnhancement(
   state: BattleState,
   holderCombatantId: CombatantId,
   attack: CharacterWeaponAttackActionOption,
   attachedWeaponItemId: BattleObjectId | undefined,
 ): CharacterWeaponAttackActionOption;
-function weaponAttackWithWeaponAttackDamageEnhancement(
+export function weaponAttackWithWeaponAttackDamageEnhancement(
   state: BattleState,
   holderCombatantId: CombatantId,
   attack: CharacterWeaponAttackActionOption,
   attachedWeaponItemId: BattleObjectId | undefined,
 ): CharacterWeaponAttackActionOption {
-  if (attachedWeaponItemId === undefined) {
-    return attack;
-  }
-  const bonus = battleWeaponItemWeaponAttackDamageEnhancementBonus(
-    state,
-    holderCombatantId,
-    attachedWeaponItemId,
-  );
-  if (bonus === null) {
+  const bonus =
+    weaponBonusInEffect(
+      state,
+      holderCombatantId,
+      attack,
+      attachedWeaponItemId,
+    ) + (ammunitionMagicBonusInEffect(attack) ?? 0);
+  if (bonus === 0) {
     return attack;
   }
   return {
@@ -1502,9 +1447,41 @@ function weaponAttackWithWeaponAttackDamageEnhancement(
   };
 }
 
+function weaponBonusInEffect(
+  state: BattleState,
+  holderCombatantId: CombatantId,
+  attack: CharacterWeaponAttackActionOption,
+  attachedWeaponItemId: BattleObjectId | undefined,
+): number {
+  // Magic Weapon refuses a magic weapon, so at most one of these applies.
+  const bonus =
+    weaponMagicBonusInEffect(attack.weapon) ??
+    (attachedWeaponItemId === undefined
+      ? null
+      : battleWeaponItemWeaponAttackDamageEnhancementBonus(
+          state,
+          holderCombatantId,
+          attachedWeaponItemId,
+        ));
+  return bonus ?? 0;
+}
+
+/**
+ * The bonus a magic weapon's template adds to its attack and damage rolls
+ * now. SRD 5.2.1 magic-items.md "Weapon, +1, +2, or +3": "You have a bonus to
+ * attack rolls and damage rolls made with this magic weapon." A weapon whose
+ * wielder lacks the Attunement it requires adds nothing. Nothing suppresses
+ * the bonus yet; Antimagic Field's suppression of magic items would.
+ */
+export function weaponMagicBonusInEffect(
+  weapon: CharacterWeaponAttackExecutionWeapon,
+): WeaponAttackDamageEnhancementBonus | null {
+  return weapon.magic?.kind === "bonusTemplate" ? weapon.magic.bonus : null;
+}
+
 function enhancedWeaponAlternateAbilityChoices(
   choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
-  bonus: WeaponAttackDamageEnhancementBonus,
+  bonus: number,
 ): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
   const [first, ...rest] = choices;
   return [
@@ -1515,7 +1492,7 @@ function enhancedWeaponAlternateAbilityChoices(
 
 function enhancedWeaponAbilityChoice(
   choice: CharacterWeaponAttackAbilityChoice,
-  bonus: WeaponAttackDamageEnhancementBonus,
+  bonus: number,
 ): CharacterWeaponAttackAbilityChoice {
   return {
     ...choice,
@@ -1804,8 +1781,7 @@ export function martialArtsBonusUnarmedStrikeActionOptionForActor(
 ): BoundCharacterUnarmedStrikeActionOption | undefined {
   const actor = state.combatants.get(actorId);
   if (
-    actor === undefined ||
-    actor.origin.kind !== "character" ||
+    !isCharacterBattleCreatureState(actor) ||
     martialArtsAttackProjectionForActor(actor) === undefined ||
     !martialArtsLoadoutEligible(state, actor.combatantId, actor.origin)
   ) {
@@ -1813,7 +1789,7 @@ export function martialArtsBonusUnarmedStrikeActionOptionForActor(
   }
   return unarmedStrikeWithActiveSelfTransformationOverride(
     actor,
-    actor.origin.unarmedStrike,
+    unarmedStrikeWithRaisedStrength(state, actor),
   );
 }
 

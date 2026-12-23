@@ -1,3 +1,4 @@
+import { statBlockMultiattackListedProcedureRefs } from "./stat-block-execution-state.ts";
 import { BATTLE_WITHOUT_AURAS } from "./condition-ledger.test-support.ts";
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
@@ -49,7 +50,10 @@ import {
   concentrationSavingThrowHole,
 } from "./battle-reducer/damage-apply.ts";
 import { effectiveWalkSpeed } from "./battle-reducer/movement-speed.ts";
-import { savingThrowTargetModifiers } from "./battle-reducer/saving-throw-modifier-collector.ts";
+import {
+  AGAINST_NONMAGICAL_EFFECT,
+  savingThrowTargetModifiers,
+} from "./battle-reducer/saving-throw-modifier-collector.ts";
 import { SAVE_GATED_TURN_CONSTRAINT_SOMATIC_FAILURE_PERCENT } from "./battle-reducer/domain-constants.ts";
 import {
   discoverBattleActs,
@@ -1683,7 +1687,7 @@ function saveGatedTurnConstraintBundleProjection(
   const dexteritySavingThrowDelta =
     savingThrowTargetModifiers(
       state.battle.state,
-      { ability: "dex" },
+      { ability: "dex", against: AGAINST_NONMAGICAL_EFFECT },
       "everyCombatant",
     ).targetBonuses.flatMap((projection) =>
       projection.targetId === spellTargetId &&
@@ -1811,11 +1815,12 @@ function slowStatBlockMultiattackProjection(
   if (actor?.origin.kind !== "statBlock" || binding === undefined) {
     throw new Error("Expected bound slowed Stat Block Multiattack resources.");
   }
-  const [firstListedProcedureRef] = binding.procedure.dispatchProcedureRefs;
-  const alternateListedProcedureRef =
-    binding.procedure.dispatchProcedureRefs.find(
-      (procedureRef) => procedureRef !== firstListedProcedureRef,
-    );
+  const [firstListedProcedureRef] = statBlockMultiattackListedProcedureRefs(
+    binding.procedure,
+  );
+  const alternateListedProcedureRef = statBlockMultiattackListedProcedureRefs(
+    binding.procedure,
+  ).find((procedureRef) => procedureRef !== firstListedProcedureRef);
   if (alternateListedProcedureRef === undefined) {
     throw new Error(
       "Expected two distinct procedure executions in the Multiattack fixture.",
@@ -1837,7 +1842,7 @@ function slowStatBlockMultiattackProjection(
     throw new Error("Expected slowed Multiattack dispatch resources.");
   }
   const pendingProcedureRefs = resources.flatMap((resource) =>
-    resource.dispatch.kind === "oneListedChoice"
+    resource.dispatch.kind !== "listedOccurrence"
       ? resource.dispatch.attackProcedureRefs.map((procedureRef) =>
           syntheticProcedureRef(String(procedureRef)),
         )
@@ -1846,7 +1851,7 @@ function slowStatBlockMultiattackProjection(
   return {
     statBlockMultiattackResourceCount: resources.length,
     statBlockMultiattackDispatchKind:
-      dispatchKind === "listedOccurrence" ? "listedOccurrences" : dispatchKind,
+      dispatchKind === "oneListedChoice" ? dispatchKind : "listedOccurrences",
     statBlockMultiattackPendingProcedureRefs: pendingProcedureRefs,
     statBlockMultiattackSourceOwnerMatches: resources.every(
       (resource) => resource.sourceOwnerId === String(slowMultiattackTargetId),

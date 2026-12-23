@@ -1,4 +1,5 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
+import { characterAbilityScores } from "../character-creature-execution-facts.ts";
 import {
   abilityModifier,
   abilityScoreToMod,
@@ -126,7 +127,7 @@ export function spellDamageRollAbilityModifierOptions(
   // The filter reads the damage type the spell deals after Transmuted Spell
   // (ASSUMPTIONS.md A95).
   if (caster?.origin.kind !== "character") return null;
-  const abilityScores = caster.origin.d20Statistics.abilityScores;
+  const abilityScores = characterAbilityScores(caster.origin);
   const options = spellDamageRollAbilityModifierBindings(
     caster.origin.execution,
   ).flatMap(({ procedureRef, modifier }) =>
@@ -294,9 +295,9 @@ export function spellDamageRollWithAbilityModifiers<
 /**
  * The spell's damage with the caster's chosen ability modifiers added to its
  * damage rolls' flat bonuses: a spell attack's one roll, an attack
- * sequence part's, attack-burst attack's or chained attack's roll, or an area
- * save's primary or additional damage roll. A Critical Hit doubles only the
- * dice.
+ * sequence part's, attack-burst attack's, chained attack's or Spiritual
+ * Weapon attack's roll, or an area save's primary or additional damage roll.
+ * A Critical Hit doubles only the dice.
  */
 export function spellDamageWithRollAbilityModifiers<
   I extends RuntimeSpellProcedure,
@@ -321,11 +322,12 @@ export function spellDamageWithRollAbilityModifiers<
   if (
     invocation.procedure === "spellAttackSequence" ||
     invocation.procedure === "attackBurstSaveDamage" ||
-    invocation.procedure === "chainedSpellAttackDamage"
+    invocation.procedure === "chainedSpellAttackDamage" ||
+    invocation.procedure === "spatialMeleeSpellAttackProxy"
   ) {
-    // As above: the guard establishes the attack sequence, attack-burst or
-    // chained attack member, and the spread changes only its attack's damage
-    // roll flat bonus.
+    // As above: the guard establishes the attack sequence, attack-burst,
+    // chained attack or Spiritual Weapon member, and the spread changes only
+    // its attack's damage roll flat bonus.
     return {
       ...invocation,
       damage: spellDamageRollWithAbilityModifiers(
