@@ -40,7 +40,10 @@ import {
   supportedStatBlockAttackOrdinals,
   type AuthoredExecutableProcedureEntry,
 } from "./procedure-admission/stat-block-procedure-execution-decision.ts";
-import { statBlockFailedSavingThrowSuccessUses } from "./statblock-action-execution-support.ts";
+import {
+  statBlockFailedSavingThrowSuccessUses,
+  statBlockTraitSavingThrowRollModes,
+} from "./statblock-action-execution-support.ts";
 import { optionalProperty } from "./optional-property.ts";
 import { mapReadonlyNonEmptyArray } from "./readonly-non-empty-array.ts";
 import type {
@@ -294,6 +297,7 @@ function runtimeStatBlockProjection(
     initiativeModifier: Integer(source.initiative.modifier),
     initiativeScore: NonNegativeInteger(source.initiative.score),
     passivePerception: NonNegativeInteger(source.passivePerception),
+    savingThrowRollModes: statBlockTraitSavingThrowRollModes(source.traits),
     ...(source.savingThrowModifiers === undefined
       ? {}
       : { savingThrowModifiers: source.savingThrowModifiers }),

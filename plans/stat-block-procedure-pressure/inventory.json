@@ -3976,12 +3976,12 @@
     "procedureReference": 89
   },
   "dispositionCounts": {
-    "executable": 1523,
-    "textOnly": 791,
+    "executable": 1558,
+    "textOnly": 757,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
-    "missingOwner": 274,
+    "missingOwner": 273,
     "malformed": 0
   },
   "occurrences": [
@@ -13059,8 +13059,12 @@
     {
       "rowId": "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 107,
         "statBlockId": "stat_block_balor",
@@ -13532,8 +13536,12 @@
     {
       "rowId": "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":3}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 110,
         "statBlockId": "stat_block_barbed_devil",
@@ -13817,8 +13825,12 @@
     {
       "rowId": "stat-block-112:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 112,
         "statBlockId": "stat_block_bearded_devil",
@@ -17667,8 +17679,12 @@
     {
       "rowId": "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 125,
         "statBlockId": "stat_block_bone_devil",
@@ -21942,8 +21958,12 @@
     {
       "rowId": "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 138,
         "statBlockId": "stat_block_chain_devil",
@@ -22513,8 +22533,12 @@
     {
       "rowId": "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 141,
         "statBlockId": "stat_block_clay_golem",
@@ -26804,8 +26828,12 @@
     {
       "rowId": "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 156,
         "statBlockId": "stat_block_deva",
@@ -27407,8 +27435,12 @@
     {
       "rowId": "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 157,
         "statBlockId": "stat_block_djinni",
@@ -29689,8 +29721,12 @@
     {
       "rowId": "stat-block-163:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 163,
         "statBlockId": "stat_block_dryad",
@@ -30355,8 +30391,12 @@
     {
       "rowId": "stat-block-165:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 165,
         "statBlockId": "stat_block_efreeti",
@@ -30916,8 +30956,12 @@
     {
       "rowId": "stat-block-166:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 166,
         "statBlockId": "stat_block_erinyes",
@@ -31764,8 +31808,12 @@
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":5}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 171,
         "statBlockId": "stat_block_flesh_golem",
@@ -33099,8 +33147,12 @@
     {
       "rowId": "stat-block-181:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 181,
         "statBlockId": "stat_block_glabrezu",
@@ -33411,12 +33463,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 181,
@@ -39372,8 +39421,12 @@
     {
       "rowId": "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 207,
         "statBlockId": "stat_block_hezrou",
@@ -40125,8 +40178,12 @@
     {
       "rowId": "stat-block-213:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 213,
         "statBlockId": "stat_block_horned_devil",
@@ -40433,8 +40490,12 @@
     {
       "rowId": "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 215,
         "statBlockId": "stat_block_ice_devil",
@@ -40601,8 +40662,12 @@
     {
       "rowId": "stat-block-216:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 216,
         "statBlockId": "stat_block_imp",
@@ -41346,8 +41411,12 @@
     {
       "rowId": "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":3}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 219,
         "statBlockId": "stat_block_iron_golem",
@@ -44470,8 +44539,12 @@
     {
       "rowId": "stat-block-227:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 227,
         "statBlockId": "stat_block_archmage",
@@ -45678,8 +45751,12 @@
     {
       "rowId": "stat-block-230:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 230,
         "statBlockId": "stat_block_marilith",
@@ -47605,8 +47682,12 @@
     {
       "rowId": "stat-block-241:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 241,
         "statBlockId": "stat_block_mummy_lord",
@@ -48198,8 +48279,12 @@
     {
       "rowId": "stat-block-242:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 242,
         "statBlockId": "stat_block_nalfeshnee",
@@ -48525,8 +48610,12 @@
     {
       "rowId": "stat-block-243:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 243,
         "statBlockId": "stat_block_night_hag",
@@ -50703,8 +50792,12 @@
     {
       "rowId": "stat-block-255:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 255,
         "statBlockId": "stat_block_pit_fiend",
@@ -50977,8 +51070,12 @@
     {
       "rowId": "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":3}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 256,
         "statBlockId": "stat_block_planetar",
@@ -52170,8 +52267,12 @@
     {
       "rowId": "stat-block-259:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 259,
         "statBlockId": "stat_block_pseudodragon",
@@ -52499,8 +52600,12 @@
     {
       "rowId": "stat-block-261:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 261,
         "statBlockId": "stat_block_quasit",
@@ -55657,8 +55762,12 @@
     {
       "rowId": "stat-block-273:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 273,
         "statBlockId": "stat_block_satyr",
@@ -58550,8 +58659,12 @@
     {
       "rowId": "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 286,
         "statBlockId": "stat_block_solar",
@@ -59178,8 +59291,12 @@
     {
       "rowId": "stat-block-288:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 288,
         "statBlockId": "stat_block_sphinx_of_wonder",
@@ -61848,8 +61965,12 @@
     {
       "rowId": "stat-block-296:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 296,
         "statBlockId": "stat_block_stone_golem",
@@ -62705,8 +62826,12 @@
     {
       "rowId": "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 299,
         "statBlockId": "stat_block_tarrasque",
@@ -63826,8 +63951,12 @@
     {
       "rowId": "stat-block-305:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 305,
         "statBlockId": "stat_block_unicorn",
@@ -65081,8 +65210,12 @@
     {
       "rowId": "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
       "witness": {
         "recordOrdinal": 309,
         "statBlockId": "stat_block_vrock",
@@ -70050,7 +70183,7 @@
         },
         "failedFacts": ["unsupportedProfile"]
       },
-      "occurrenceCount": 170,
+      "occurrenceCount": 169,
       "statBlockCount": 44,
       "memberRowIds": [
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -70130,7 +70263,6 @@
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
-        "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-189:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-189:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
@@ -80741,7 +80873,7 @@
         "owner": "battle-runtime Stat Block spell invocation",
         "runtimeShape": "spellInvocation"
       },
-      "occurrenceCount": 77,
+      "occurrenceCount": 78,
       "statBlockCount": 39,
       "memberRowIds": [
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
@@ -80779,6 +80911,7 @@
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
+        "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-189:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-197:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -81185,6 +81318,92 @@
             "lastLine": 15814
           },
           "location": { "kind": "trait", "traitOrdinal": 3 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait saving-throw mode\",\"runtimeShape\":\"conditionalSavingThrowRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"saving_throw_advantage_against_spell_or_other_magical_effect\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving-throw mode",
+        "runtimeShape": "conditionalSavingThrowRollMode"
+      },
+      "occurrenceCount": 34,
+      "statBlockCount": 34,
+      "memberRowIds": [
+        "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":3}",
+        "stat-block-112:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-163:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-165:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-166:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":5}",
+        "stat-block-181:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-213:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-216:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":3}",
+        "stat-block-227:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-230:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-241:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-242:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-243:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-255:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":3}",
+        "stat-block-259:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-261:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-273:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-288:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-296:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-305:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 107,
+          "statBlockId": "stat_block_balor",
+          "statBlockName": "Balor",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 850,
+            "lastLine": 940
+          },
+          "location": { "kind": "trait", "traitOrdinal": 4 }
+        },
+        {
+          "recordOrdinal": 110,
+          "statBlockId": "stat_block_barbed_devil",
+          "statBlockName": "Barbed Devil",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1095,
+            "lastLine": 1179
+          },
+          "location": { "kind": "trait", "traitOrdinal": 3 }
+        },
+        {
+          "recordOrdinal": 112,
+          "statBlockId": "stat_block_bearded_devil",
+          "statBlockName": "Bearded Devil",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1258,
+            "lastLine": 1335
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
         }
       ]
     },
@@ -81949,8 +82168,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 287,
-      "statBlockCount": 179,
+      "occurrenceCount": 253,
+      "statBlockCount": 171,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-10:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82016,11 +82235,8 @@
         "stat-block-106:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-112:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-114:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-115:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-116:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82030,7 +82246,6 @@
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-130:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-131:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-132:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82038,35 +82253,28 @@
         "stat-block-134:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-135:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-142:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-145:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-150:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-159:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-161:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-163:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-163:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-164:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-164:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-165:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-165:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-165:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-166:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-166:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-166:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-167:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-167:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -82078,7 +82286,6 @@
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
-        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":5}",
         "stat-block-175:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -82088,7 +82295,6 @@
         "stat-block-180:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-180:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-181:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-181:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-187:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-188:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-189:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82105,34 +82311,27 @@
         "stat-block-201:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-204:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-207:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-209:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-211:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-212:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-213:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-213:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-214:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-214:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-214:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-216:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-217:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-218:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-218:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-221:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-224:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-225:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-227:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-228:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-230:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-230:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-230:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-232:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-233:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82142,12 +82341,9 @@
         "stat-block-236:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-237:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-238:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-241:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-241:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-242:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-242:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-243:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-243:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-243:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-244:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-244:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -82159,13 +82355,9 @@
         "stat-block-252:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-255:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-255:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-255:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-259:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-260:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-261:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-262:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-262:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-267:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82175,7 +82367,6 @@
         "stat-block-271:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-271:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-272:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-273:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -82187,18 +82378,14 @@
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-287:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-288:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-289:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-290:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-291:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-296:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-296:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-297:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-298:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-302:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82206,7 +82393,6 @@
         "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-305:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-306:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -82222,7 +82408,6 @@
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":7}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":8}",
         "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-318:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -82290,9 +82475,9 @@
         "restrictionPresence": "absent"
       },
       "failedFacts": ["unsupportedProfile"],
-      "occurrenceCount": 171,
+      "occurrenceCount": 170,
       "statBlockCount": 44,
-      "pressureScore": 215,
+      "pressureScore": 214,
       "memberRowIds": [
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
@@ -82372,7 +82557,6 @@
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":6}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
-        "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-189:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-189:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
@@ -84391,7 +84575,7 @@
     {
       "rowId": "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
@@ -88877,10 +89061,10 @@
       "distinctDefinitionCount": 101,
       "unresolvedDefinitionCount": 0,
       "definitionStatus": { "shipped": 286, "unresolved": 0 },
-      "profileStatus": { "profiled": 113, "unprofiled": 173 },
+      "profileStatus": { "profiled": 114, "unprofiled": 172 },
       "primaryPartition": {
-        "shippedProfiled": 113,
-        "shippedUnprofiled": 173,
+        "shippedProfiled": 114,
+        "shippedUnprofiled": 172,
         "unresolved": 0
       },
       "facets": { "longCasting": 36, "shippedConcentration": 126 }

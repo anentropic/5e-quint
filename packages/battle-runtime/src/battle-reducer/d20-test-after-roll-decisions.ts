@@ -4,7 +4,7 @@
 // (d20-test-outcome-rerolls.ts), then the dice added to the roll the rerolls
 // leave (d20-test-added-dice.ts, ASSUMPTIONS.md A68), then on a saving throw
 // that still stands failed, its creature's choice to succeed instead
-// (failed-saving-throw-success.ts, ASSUMPTIONS.md A140). A roller with a reroll
+// (failed-saving-throw-success.ts, ASSUMPTIONS.md A145). A roller with a reroll
 // source to decide on is asked for that first; the hole asks for the added
 // dice only once every reroll is decided. Each owner that checks a saving
 // throw, a Death Saving Throw or an ability check before it resolves goes

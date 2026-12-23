@@ -6,7 +6,7 @@ module statBlockFailedSavingThrowSuccessCore {
   // - monsters-A-Z.md, Legendary Resistance: "Legendary Resistance (4/Day, or
   //   5/Day in Lair). If the [monster] fails a saving throw, it can choose to
   //   succeed instead."
-  // - ASSUMPTIONS.md A140: the choice comes once the save's rerolls and added
+  // - ASSUMPTIONS.md A145: the choice comes once the save's rerolls and added
   //   dice are decided, a save failed without a roll has it too, and the uses
   //   are full when the battle starts.
   //

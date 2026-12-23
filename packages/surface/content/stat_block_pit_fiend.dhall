@@ -224,7 +224,8 @@ in  { challengeRating = 20
           { name = "Magic Resistance"
           , description =
               "The pit fiend has Advantage on saving throws against spells and other magical effects."
-          , effectKind = None Text
+          , effectKind = Some
+              "saving_throw_advantage_against_spell_or_other_magical_effect"
           }
     ]
   }

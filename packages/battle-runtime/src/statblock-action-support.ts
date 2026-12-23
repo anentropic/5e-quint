@@ -27,6 +27,7 @@ const WILD_SHAPE_FORM_EXECUTABLE_ACTION_SURFACE_CATEGORIES = [
   "simpleLiteralAttackSingleDamage",
   "multiDamageComponentsOnHit",
   "traitDerivedConditionalAttackRollAdvantage",
+  "traitDerivedConditionalSavingThrowAdvantage",
   ...WILD_SHAPE_FORM_EXECUTABLE_ATTACK_HIT_RIDER_CATEGORIES,
 ] as const;
 
@@ -278,6 +279,8 @@ function addStatBlockTraitCategory(
         categories.add("traitDerivedConditionalAttackRollAdvantage"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),
+      savingThrowRollMode: () =>
+        categories.add("traitDerivedConditionalSavingThrowAdvantage"),
       textOnly: () => categories.add("tableOrProseOnlyTrait"),
       unsupported: () => categories.add("tableOrProseOnlyTrait"),
     }),

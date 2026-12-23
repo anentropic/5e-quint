@@ -4,7 +4,7 @@
 // throw, it can choose to succeed instead." The trait's uses are a pool on the
 // Stat Block's execution state, full when the battle starts. The choice comes
 // after the save's rerolls and added dice, on the outcome they leave, and a
-// save failed without a roll has it too (ASSUMPTIONS.md A140).
+// save failed without a roll has it too (ASSUMPTIONS.md A145).
 
 import { Match } from "effect";
 

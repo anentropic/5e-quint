@@ -219,15 +219,18 @@ const traits = fc.oneof(
       effect: { kind: "choose_success_on_failed_saving_throw" as const, uses },
     },
   ]),
-  fc.constant([
-    {
-      name: "Synthetic Trait",
-      description: "Synthetic comparison evidence.",
-      effect: {
-        kind: "attack_roll_advantage_when_non_incapacitated_ally_within_5_feet_of_target" as const,
+  fc
+    .constantFrom(
+      "attack_roll_advantage_when_non_incapacitated_ally_within_5_feet_of_target" as const,
+      "saving_throw_advantage_against_spell_or_other_magical_effect" as const,
+    )
+    .map((kind) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect: { kind },
       },
-    },
-  ]),
+    ]),
 );
 
 const sizeAndSwarm = fc.oneof(
@@ -530,6 +533,12 @@ function expectIndependentProjectionInvariants(
             uses.kind === "fixed" ? uses.uses : uses.usesOutsideLair,
           ).toBeGreaterThan(0);
         },
+      ),
+      Match.when(
+        {
+          kind: "saving_throw_advantage_against_spell_or_other_magical_effect",
+        },
+        () => undefined,
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {
         expect(chosenFrom).toBe("resistances_list");

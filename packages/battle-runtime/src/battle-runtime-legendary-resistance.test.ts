@@ -1,7 +1,7 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.STAT_BLOCK.FAILED_SAVING_THROW_SUCCESS
 // RAW: .references/srd-5.2.1/monsters-A-Z.md, "Legendary Resistance (3/Day)":
 // "If the balor fails a saving throw, it can choose to succeed instead."
-// ASSUMPTIONS.md A140 says when it chooses, and which saving throws it is for.
+// ASSUMPTIONS.md A145 says when it chooses, and which saving throws it is for.
 import { statBlockId } from "@dnd/shared/game-facts";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import type { StatBlockRecord } from "@dnd/surface/surface/types";

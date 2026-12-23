@@ -13,6 +13,7 @@ import type {
 import { Match } from "effect";
 import type {
   StatBlockTraitAttackRollMode,
+  StatBlockTraitSavingThrowRollMode,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
 import { creatureAttackRollMechanicsAreSupported } from "./statblock-attack-execution-mechanics.ts";
@@ -71,6 +72,10 @@ export type StatBlockTraitSupport =
       readonly uses: StatBlockUses;
     }
   | {
+      readonly kind: "savingThrowRollMode";
+      readonly savingThrowRollMode: StatBlockTraitSavingThrowRollMode;
+    }
+  | {
       readonly kind: "unsupported";
       readonly effect: CreatureTraitEffect;
     };
@@ -92,6 +97,13 @@ export function statBlockTraitSupport(
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
+      }),
+      saving_throw_advantage_against_spell_or_other_magical_effect: () => ({
+        kind: "savingThrowRollMode" as const,
+        savingThrowRollMode: {
+          mode: "advantage" as const,
+          predicate: "againstSpellOrOtherMagicalEffect" as const,
+        },
       }),
       caster_shared_resistance: (effect) => ({
         kind: "unsupported" as const,
@@ -125,4 +137,15 @@ export function statBlockFailedSavingThrowSuccessUses(
     if (support.kind === "failedSavingThrowSuccess") return support.uses;
   }
   return undefined;
+}
+
+export function statBlockTraitSavingThrowRollModes(
+  traits: StandaloneStatBlock["traits"],
+): readonly StatBlockTraitSavingThrowRollMode[] {
+  return (traits ?? []).flatMap((trait) => {
+    const support = statBlockTraitSupport(trait);
+    return support.kind === "savingThrowRollMode"
+      ? [support.savingThrowRollMode]
+      : [];
+  });
 }

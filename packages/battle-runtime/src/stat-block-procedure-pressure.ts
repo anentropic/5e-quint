@@ -88,6 +88,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_EXECUTION_OWNERS = [
   "battle-runtime Stat Block resource pool",
   "battle-runtime Stat Block trait attack-roll mode",
   "battle-runtime Stat Block trait failed-saving-throw success",
+  "battle-runtime Stat Block trait saving-throw mode",
   "battle-runtime delegated Bonus Action procedure",
   "battle-runtime generic Stat Block Multiattack control",
   "battle-runtime generic Stat Block attack procedure",
@@ -108,6 +109,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_RUNTIME_SHAPES = [
   "bonusActionOption",
   "bonusActions",
   "conditionalAttackRollMode",
+  "conditionalSavingThrowRollMode",
   "daily",
   "failedSavingThrowSuccess",
   "legendaryActions",
@@ -1229,6 +1231,11 @@ function traitDisposition(
       owner:
         "battle-runtime Stat Block trait failed-saving-throw success" as const,
       runtimeShape: "failedSavingThrowSuccess" as const,
+    })),
+    Match.when({ kind: "savingThrowRollMode" }, () => ({
+      kind: "executable" as const,
+      owner: "battle-runtime Stat Block trait saving-throw mode" as const,
+      runtimeShape: "conditionalSavingThrowRollMode" as const,
     })),
     Match.when({ kind: "unsupported" }, ({ effect }) => ({
       kind: "missingOwner" as const,

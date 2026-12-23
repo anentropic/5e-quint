@@ -811,6 +811,9 @@ type CreatureTrait = {
         readonly uses: StatBlockUses;
       }
     | {
+        readonly kind: "saving_throw_advantage_against_spell_or_other_magical_effect";
+      }
+    | {
         readonly kind: "caster_shared_resistance";
         readonly chosenFrom: "resistances_list";
       }
