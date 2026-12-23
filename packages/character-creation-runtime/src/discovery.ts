@@ -452,8 +452,16 @@ function wizardPreparedSpellHoleForSelectedSpellbook(
         : [],
     ),
   );
+  return preparedSpellHoleFromSpellbook(hole, selectedSpellbookOptionIds);
+}
+
+/** The prepared-spell hole with only spellbook spells, unless the spellbook holds too few. */
+export function preparedSpellHoleFromSpellbook(
+  hole: ChoiceCreationHole,
+  spellbookOptionIds: ReadonlySet<CreationChoiceOptionId>,
+): ChoiceCreationHole {
   const options = hole.options.filter((option) =>
-    selectedSpellbookOptionIds.has(option.optionId),
+    spellbookOptionIds.has(option.optionId),
   );
   return options.length >= choiceCardinalityMax(hole.cardinality)
     ? { ...hole, options }
@@ -3289,7 +3297,7 @@ function magicInitiateFeatUsesAnySpellList(
   return facts.tag === "readable" && spellLists.includes(facts.value.spellList);
 }
 
-function proficiencyGrantChoiceHoles(
+export function proficiencyGrantChoiceHoles(
   sourceUnitId: UnitRecord["id"],
   proficiency: ProficiencyGrant,
   ownedSkillProficiencies: readonly Skill[] = [],
