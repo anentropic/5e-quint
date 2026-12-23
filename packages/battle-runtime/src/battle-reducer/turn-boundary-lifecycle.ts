@@ -4804,6 +4804,7 @@ function tickCombatantDurationEffects(input: {
       grantedFlightEndFallCleanupFramesForExpiredEffects(
         input.id,
         partition.expiringEffects,
+        partition.activeEffects,
       ),
     spellEndTargetStatePromotionIds:
       input.context !== undefined &&
@@ -4920,11 +4921,15 @@ function expireConcentrationDurationSourceWithFlySpeedGrantEndFallCleanupFrames(
       ) {
         spellEndTargetStatePromotionIds.push(id);
       }
-      grantedFlightEndFallCleanupFrames.push(
-        ...grantedFlightEndFallCleanupFramesForExpiredEffects(id, expiring),
-      );
       const activeEffects = combatant.activeEffects.filter(
         (effect) => !expiring.includes(effect),
+      );
+      grantedFlightEndFallCleanupFrames.push(
+        ...grantedFlightEndFallCleanupFramesForExpiredEffects(
+          id,
+          expiring,
+          activeEffects,
+        ),
       );
       const concentrationExpired =
         id === source.combatantId &&

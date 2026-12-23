@@ -8,7 +8,12 @@ import {
   battleGroundObjectState,
   battleObjectIsOnGround,
 } from "./battle-reducer/object-custody-queries.ts";
-import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
+import {
+  battleProcedureExecutionRefForTest,
+  battleResolutionHolesForTest,
+  battleStateWithAllocatedEffectForTest,
+} from "./battle-runtime.test-support.ts";
+import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
   statBlockId,
@@ -1204,6 +1209,27 @@ test.each(["falls", "merges", "worn"] as const)(
   },
 );
 
+/** A Riding Horse whose Stat Block prints a Strength save and Athletics. */
+function ridingHorseWithPrintedStrengthModifiers() {
+  const ridingHorse = assertStatBlockForTest(statBlockCatalog, ridingHorseId);
+  return druidWildShapeKnownFormsReplacingRidingHorse({
+    ...ridingHorse,
+    statBlock: {
+      ...ridingHorse.statBlock,
+      savingThrowModifiers: [{ ability: "str", modifier: Integer(5) }],
+      skillModifiers: [{ skill: "athletics", modifier: Integer(7) }],
+    },
+  });
+}
+
+function printedStrengthModifiers(state: BattleState) {
+  const druid = requireCharacter(state, druidId);
+  return {
+    save: combatantSavingThrowModifier(state, druid, "str"),
+    athletics: combatantSkillModifier(state, druid, "athletics"),
+  };
+}
+
 // RAW: .references/srd-5.2.1/magic-items.md, "Gauntlets of Ogre Power" ("Your
 // Strength is 19 while you wear these gauntlets") and "Headband of Intellect";
 // classes.md, Druid, Wild Shape, "Objects." The gauntlets can't fall: the
@@ -1232,6 +1258,7 @@ test.each(["merges", "worn"] as const)(
       grip: "one_handed",
     } as const;
     const initial = druidWildShapeBattle({
+      knownForms: ridingHorseWithPrintedStrengthModifiers(),
       attack: weakTrueFormWeaponAttack("weapon_quarterstaff", "canonical"),
       selectedLoadout: {
         weapon: quarterstaff,
@@ -1327,8 +1354,56 @@ test.each(["merges", "worn"] as const)(
         ? { str: 19, int: 19, weaponAttackBonus: 2 + 4 }
         : { str: 16, int: ownIntelligence, weaponAttackBonus: 2 + 3 },
     );
+    // Worn gauntlets raise the horse's printed modifiers too (A135).
+    expect(printedStrengthModifiers(state)).toEqual(
+      disposition === "worn"
+        ? { save: 6, athletics: 8 }
+        : { save: 5, athletics: 7 },
+    );
   },
 );
+
+// RAW: .references/srd-5.2.1/magic-items.md, "Potion of Giant Strength" ("The
+// potion has no effect on you if your Strength is equal to or greater than
+// that score"); classes.md, Druid, Wild Shape: "If a skill or saving throw
+// modifier in the Beast's stat block is higher than yours, use the one in the
+// stat block."
+test("a Potion of Giant Strength raises a Wild Shape form's Strength", () => {
+  const initial = druidWildShapeBattle({
+    knownForms: ridingHorseWithPrintedStrengthModifiers(),
+  });
+  const { state: assumed } = requireResolved(
+    resolveDruidWildShapeWithoutLoadoutEquipment(
+      initial,
+      wildShapeSubject(initial, {
+        action: "assumeForm",
+        formStatBlockId: ridingHorseId,
+      }),
+    ),
+  );
+  const strengthWith = (score: number) => {
+    const state = battleStateWithAllocatedEffectForTest({
+      state: assumed,
+      ownerId: druidId,
+      effect: {
+        kind: "abilityScoreFloor",
+        ability: "str",
+        score: abilityScore(score),
+        sourceCombatantId: druidId,
+        sourceProcedureRef: battleProcedureExecutionRefForTest("potion"),
+        expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(600) },
+      },
+    });
+    const druid = requireCharacter(state, druidId);
+    return {
+      score: combatantD20AbilityScore(state, druid, "str"),
+      ...printedStrengthModifiers(state),
+    };
+  };
+  // The horse's own Strength is 16.
+  expect(strengthWith(15)).toEqual({ score: 16, save: 5, athletics: 7 });
+  expect(strengthWith(21)).toEqual({ score: 21, save: 7, athletics: 9 });
+});
 
 test.each(["falls", "merges", "worn"] as const)(
   "Wild Shape gives a carried spare weapon its own %s choice without equipping it",
