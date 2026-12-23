@@ -79,7 +79,10 @@ import {
   statBlockProcedurePresentations,
   type StatBlockProcedurePresentation,
 } from "./stat-block-presentation.ts";
-import { projectAuthoredStatBlock } from "./stat-block-authored-projection.ts";
+import {
+  projectAuthoredStatBlock,
+  resolveAuthoredStatBlockLairPresence,
+} from "./stat-block-authored-projection.ts";
 import { admitSpawnedCompanionReappearance } from "./companion-admission.ts";
 import { resolveAdmittedCompanionReappearanceSubject } from "./battle-reducer/companion-lifecycle-procedures.ts";
 
@@ -5220,6 +5223,7 @@ export function statBlockCreatureInit(input: {
   readonly initiative: number;
   readonly currentHp?: number;
   readonly tempHp?: number;
+  readonly inLair?: boolean;
   readonly ammunitionStocks?: AuthoredStatBlockBattleInitInput["ammunitionStocks"];
 }): AuthoredStatBlockBattleInitInput {
   const statBlock = input.statBlock ?? statBlockRecord();
@@ -5227,7 +5231,11 @@ export function statBlockCreatureInit(input: {
     input.statBlockName === undefined
       ? statBlock
       : { ...statBlock, name: input.statBlockName };
-  const projected = Result.getOrThrow(projectAuthoredStatBlock(namedStatBlock));
+  const projected = Result.getOrThrow(
+    projectAuthoredStatBlock(
+      resolveAuthoredStatBlockLairPresence(namedStatBlock, input.inLair),
+    ),
+  );
   if (projected.runtime.statBlock.hp.kind !== "literal") {
     throw new Error(
       "Battle runtime test Stat Block fixture must use literal HP.",
@@ -5250,6 +5258,7 @@ export function statBlockCreatureInit(input: {
     tempHp: Hp(input.tempHp ?? 0),
     ammunitionStocks,
     conditions: [],
+    ...(input.inLair === undefined ? {} : { inLair: input.inLair }),
   };
 }
 

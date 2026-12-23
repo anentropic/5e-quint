@@ -138,6 +138,7 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   resolveFallDamageLanding: "neither",
   resolveGrantedFlightEnd: "neither",
   resolveMeleeHitRetaliatoryDamage: "neither",
+  resolveTraitTurnDamage: "neither",
   creatureFalls: "neither",
 } as const satisfies Record<BattleRuntimeCommand, TurnPart>;
 

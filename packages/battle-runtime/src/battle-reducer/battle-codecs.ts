@@ -959,6 +959,17 @@ const UnitFeatureAreaInputRequestSchema = Schema.Struct({
     AttackActionAreaSaveDamageReplacementProcedureExecutionSchema.fields.breath
       .fields.area.fields.shapeChoice,
 });
+const TraitEmanationDamageTargetsRequestFields = {
+  kind: Schema.Literal("traitEmanationDamageTargets"),
+  sourceCombatantId: CombatantId,
+  radiusFeet: MovementFeet,
+  affects: Schema.Literals(["eachCreature", "creaturesOfItsChoice"]),
+};
+const CreatureInHarmfulPlaceRequestFields = {
+  kind: Schema.Literal("creatureInHarmfulPlace"),
+  creatureId: CombatantId,
+  place: Schema.Literals(["runningWater", "sunlight"]),
+};
 const ThrownWeaponLandingFactSchema = Schema.Struct({
   kind: Schema.Literal("thrownWeaponLanding"),
   attackerId: CombatantId,
@@ -1144,6 +1155,14 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     attackerId: CombatantId,
     targetId: CombatantId,
     distanceFeet: MovementFeet,
+  }),
+  Schema.Struct({
+    ...TraitEmanationDamageTargetsRequestFields,
+    targetIds: Schema.Array(CombatantId),
+  }),
+  Schema.Struct({
+    ...CreatureInHarmfulPlaceRequestFields,
+    inPlace: Schema.Boolean,
   }),
   Schema.Struct({
     kind: Schema.Literal("linkedEffectCreaturesDistance"),
@@ -3393,6 +3412,15 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("targetSpatialFacts"),
+    traitTurnDamageRequest: Schema.Union([
+      Schema.Struct(TraitEmanationDamageTargetsRequestFields),
+      Schema.Struct(CreatureInHarmfulPlaceRequestFields),
+    ]),
+    requiresTableSpatialFact: Schema.Literal(true),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("targetSpatialFacts"),
     linkedEffectSeparation: Schema.Struct({
       sourceCombatantId: CombatantId,
       targetId: CombatantId,
@@ -3931,6 +3959,15 @@ const BattleHolePayloadMembers = [
     },
     SpellDamageRollWithCursesHoleOptionsFields,
   ),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("rolledDice"),
+    traitTurnDamage: Schema.Struct({
+      sourceCombatantId: CombatantId,
+      targetIds: Schema.NonEmptyArray(CombatantId),
+      damage: SpellTurnDamageSchema,
+    }),
+  }),
   pairedBattleHoleMemberWithFields(
     {
       ...BattleHoleBaseFieldsSchema,
@@ -10606,6 +10643,7 @@ function serializedBattleHoleExecutionReferences(
         ...procedureSource(hole.meleeHitRetaliatoryDamage),
         ...spellTargetDamageRiderReferences(hole.spellTargetDamageRiders),
       ]),
+      Match.when({ traitTurnDamage: Match.any }, () => []),
       Match.when({ rolledTurnBehavior: Match.any }, (hole) =>
         activeOccurrenceSource(
           hole.rolledTurnBehavior,
@@ -10732,6 +10770,7 @@ function serializedBattleHoleExecutionReferences(
             ),
           ]),
           Match.when({ meleeAttackerDistanceRequest: Match.any }, () => []),
+          Match.when({ traitTurnDamageRequest: Match.any }, () => []),
           Match.when({ linkedEffectSeparation: Match.any }, (hole) => [
             source(
               hole.linkedEffectSeparation.sourceProcedureRef,
@@ -11124,6 +11163,7 @@ function serializedRuntimeCommandReferencePolicy(
       resolveFallDamageLanding: actorOwned,
       resolveGrantedFlightEnd: actorOwned,
       resolveMeleeHitRetaliatoryDamage: actorOwned,
+      resolveTraitTurnDamage: actorOwned,
       creatureFalls: actorOwned,
       creatureTypeProtectionConditionAttempt: actorOwned,
       creatureTypeProtectionPossessionAttempt: actorOwned,

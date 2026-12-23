@@ -10,6 +10,11 @@ import {
 } from "./emanation-aura-membership.ts";
 import { combatantIsInLight, combatantTraitLights } from "./light-exposure.ts";
 import {
+  traitTurnDamageInitialHoles,
+  traitTurnDamageSubject,
+  turnHasOnlyItsEndLeft,
+} from "./turn-damage-traits.ts";
+import {
   awayFromBattlefieldSubjectIssue,
   combatantIdsOnBattlefield,
   combatantIsAwayFromBattlefield,
@@ -363,11 +368,27 @@ function discoverStandaloneFrameAct(
       },
     ];
   }
-  if (frame?.kind === "meleeHitRetaliatoryDamage") {
+  return frame === null ? null : creatureDamageFrameAct(state, frame);
+}
+
+/** The act that deals the damage a frame of its own holds. */
+function creatureDamageFrameAct(
+  state: BattleState,
+  frame: NonNullable<ReturnType<typeof currentInterruptFrame>>,
+): readonly BattleActDiscoveryCandidate[] | null {
+  if (frame.kind === "meleeHitRetaliatoryDamage") {
     return [
       {
         subject: meleeHitRetaliatoryDamageSubject(state, frame),
         initialHoles: [meleeHitRetaliatoryDamageInitialHole(state, frame)],
+      },
+    ];
+  }
+  if (frame.kind === "traitTurnDamage") {
+    return [
+      {
+        subject: traitTurnDamageSubject(frame),
+        initialHoles: traitTurnDamageInitialHoles(state, frame),
       },
     ];
   }
@@ -853,6 +874,13 @@ function compelledTurnActs(
     : (compelledBehaviorPendingActs(input) ?? compelledHaltActs(input));
 }
 
+function releaseGrappleActsOutsideMultiattack(
+  state: BattleState,
+  multiattackIsOpen: boolean,
+): readonly BattleActDiscoveryCandidate[] {
+  return multiattackIsOpen ? [] : releaseGrappleActs(state);
+}
+
 function discoverBattleActsWithoutRouteEvents(
   state: BattleState,
   executionRegistry: SpellProcedureExecutionRegistry | null,
@@ -875,10 +903,16 @@ function discoverBattleActsWithoutRouteEvents(
     ...reportEmanationAuraMembersActs(state, actorId),
     ...reportLightExposureActs(state, actorId),
   ];
-  const acts: BattleActDiscoveryCandidate[] =
-    hasOpenStatBlockMultiattackDispatch
-      ? [...tableEventActs]
-      : [...releaseGrappleActs(state), ...tableEventActs];
+  if (turnHasOnlyItsEndLeft(state)) {
+    return [...tableEventActs, endTurnAct(actorId)];
+  }
+  const acts: BattleActDiscoveryCandidate[] = [
+    ...releaseGrappleActsOutsideMultiattack(
+      state,
+      hasOpenStatBlockMultiattackDispatch,
+    ),
+    ...tableEventActs,
+  ];
   acts.push(...spellMitigatedFallLandingActs(state, actorId));
   const actor = state.combatants.get(actorId);
   if (actor === undefined) {

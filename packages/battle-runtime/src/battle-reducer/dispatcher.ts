@@ -62,6 +62,11 @@ import {
 } from "./environmental-fall-procedures.ts";
 import { currentInterruptFrame, snapshotBattle } from "./battle-snapshot.ts";
 import { resolveMeleeHitRetaliatoryDamage } from "./melee-hit-retaliatory-damage.ts";
+import {
+  resolveTraitTurnDamage,
+  subjectAllowedAfterTurnEndTraitDamage,
+  turnHasOnlyItsEndLeft,
+} from "./turn-damage-traits.ts";
 import { withEndedOngoingFeatureFlightFallCleanup } from "./ended-ongoing-feature-flight-fall-cleanup.ts";
 export {
   attackDamageContinuationConcentrationFrame,
@@ -272,6 +277,7 @@ import type {
   BattleFill,
   BattleResolutionResult,
   BattleMeleeHitRetaliatoryDamageFrame,
+  BattleTraitTurnDamageFrame,
   BattleState,
 } from "../battle-state-execution.ts";
 import { bonusActionDashTemporaryHitPointsProfilesForActor } from "./hole-helpers.ts";
@@ -742,8 +748,12 @@ function resolveStandaloneFrameCheckpoint(
   input: AdmittedBattleResolutionInput,
   frame:
     | BattleMeleeHitRetaliatoryDamageFrame
+    | BattleTraitTurnDamageFrame
     | Parameters<typeof resolveFallInterruptCheckpoint>[1],
 ): BattleResolutionResult {
+  if (frame.kind === "traitTurnDamage") {
+    return resolveTraitTurnDamageFrame(input, frame);
+  }
   if (frame.kind !== "meleeHitRetaliatoryDamage") {
     return resolveFallInterruptCheckpoint(input, frame);
   }
@@ -755,6 +765,20 @@ function resolveStandaloneFrameCheckpoint(
         state,
         "staleSubject",
         "The damage dealt back for a melee hit must be resolved before other battle subjects.",
+      );
+}
+
+function resolveTraitTurnDamageFrame(
+  { state, subject, fills }: AdmittedBattleResolutionInput,
+  frame: BattleTraitTurnDamageFrame,
+): BattleResolutionResult {
+  return subject.tag === "runtimeCommand" &&
+    subject.command === "resolveTraitTurnDamage"
+    ? resolveTraitTurnDamage({ state, subject, fills, frame })
+    : invalidResult(
+        state,
+        "staleSubject",
+        "The damage a trait deals this turn must be resolved before other battle subjects.",
       );
 }
 
@@ -1090,6 +1114,15 @@ function battleSubjectObligationAdmissionResult(
   if (turnStartIssue !== null) {
     return invalidResult(input.state, "staleSubject", turnStartIssue);
   }
+  if (turnHasOnlyItsEndLeft(input.state)) {
+    return subjectAllowedAfterTurnEndTraitDamage(input.subject)
+      ? null
+      : invalidResult(
+          input.state,
+          "staleSubject",
+          "The turn must end once its end has dealt a trait's damage.",
+        );
+  }
   const awayFromBattlefieldIssue = awayFromBattlefieldAdmissionResult(input);
   if (awayFromBattlefieldIssue !== null) return awayFromBattlefieldIssue;
   // What a creature can still do off the battlefield waits for no obligation
@@ -1335,6 +1368,16 @@ function routeImmediateBattleSubject(
           input.state,
           "staleSubject",
           "There is no damage dealt back for a melee hit to resolve.",
+        ),
+      } as const;
+    }
+    if (subject.command === "resolveTraitTurnDamage") {
+      return {
+        kind: "immediate",
+        result: invalidResult(
+          input.state,
+          "staleSubject",
+          "There is no damage from a trait to resolve.",
         ),
       } as const;
     }

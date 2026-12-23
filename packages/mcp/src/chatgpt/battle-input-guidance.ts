@@ -5,6 +5,10 @@ import {
   type BattleHole,
   type BattleAllocatedSpellDamageRollHole,
 } from "@dnd/battle-runtime";
+import {
+  spatialFactRequest,
+  traitTurnDamageInstructions,
+} from "./battle-spatial-fact-request.ts";
 import { Match, Option, Schema } from "effect";
 import {
   isJsonSchemaObject as schemaObject,
@@ -169,36 +173,19 @@ function contextualInputInstructions(
       : []),
   ];
 }
-/** The spatial fact a hole asks for, and how many answers it takes. */
-function spatialFactRequest(hole: BattleHole) {
-  const exactly = (n: number) => ({ minItems: n, maxItems: n });
-  if ("sphereFactRequest" in hole)
-    return { request: hole.sphereFactRequest, count: exactly(1) };
-  if ("sizeChangeSpaceRequest" in hole)
-    return { request: hole.sizeChangeSpaceRequest, count: exactly(1) };
-  if ("meleeAttackerDistanceRequest" in hole)
-    return { request: hole.meleeAttackerDistanceRequest, count: exactly(1) };
-
-  return {
-    request:
-      "targetSpatialFactRequest" in hole
-        ? hole.targetSpatialFactRequest
-        : undefined,
-    count: { minItems: 1 },
-  };
-}
-
 function requestedSpatialFacts(
   schema: McpOutputSchema,
   hole: BattleHole,
   definitions: McpOutputSchema,
 ): McpOutputSchema | undefined {
-  const { request, count } = spatialFactRequest(hole);
+  const { request, count, alsoAccepts } = spatialFactRequest(hole);
   if (request === undefined) return undefined;
   const array = resolveLocalSchemaReference(schema, definitions);
-  const facts = alternatives(record(array.items), definitions).filter((fact) =>
-    hasKind(fact, request.kind, definitions),
-  );
+  const factsOfKind = (kind: string) =>
+    alternatives(record(array.items), definitions).filter((fact) =>
+      hasKind(fact, kind, definitions),
+    );
+  const facts = factsOfKind(request.kind);
   if (facts.length === 0)
     throw new Error(
       "The canonical spatial fill must contain its requested fact.",
@@ -207,18 +194,21 @@ function requestedSpatialFacts(
     ...array,
     ...count,
     items: {
-      anyOf: facts.map((fact) => ({
-        ...fact,
-        properties: {
-          ...record(fact.properties),
-          ...Object.fromEntries(
-            Object.entries(request).map(([key, value]) => [
-              key,
-              { const: value },
-            ]),
-          ),
-        },
-      })),
+      anyOf: [
+        ...facts.map((fact) => ({
+          ...fact,
+          properties: {
+            ...record(fact.properties),
+            ...Object.fromEntries(
+              Object.entries(request).map(([key, value]) => [
+                key,
+                { const: value },
+              ]),
+            ),
+          },
+        })),
+        ...(alsoAccepts === undefined ? [] : factsOfKind(alsoAccepts)),
+      ],
     },
   };
 }
@@ -236,6 +226,8 @@ function spatialFactInstructions(hole: BattleHole): readonly string[] {
     return [
       "Supply exactly one spatialFacts entry matching meleeAttackerDistanceRequest, with distanceFeet the table's distance between the two creatures.",
     ];
+  if ("traitTurnDamageRequest" in hole)
+    return traitTurnDamageInstructions(hole.traitTurnDamageRequest);
   if (
     "targetSpatialFactRequest" in hole &&
     hole.targetSpatialFactRequest !== undefined

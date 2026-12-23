@@ -102,6 +102,36 @@ const blindnessProcedureRef = requireCharacterSpellProcedureRefForTest(
   spellSlotInvocationRef("blindness_deafness", 2, "saveGatedCondition"),
 );
 
+/** Ends the Balor's turn as far as its Fire Aura, which nobody is in. */
+function stateAfterFireAuraReachesNobody(state: BattleState): BattleState {
+  const due = requireResolved(endTurn({ state, actorId: balorId })).state;
+  const resolve = (fills: readonly BattleFill[]) =>
+    resolveBattleSubject({
+      state: due,
+      subject: {
+        tag: "runtimeCommand",
+        actorId: balorId,
+        command: "resolveTraitTurnDamage",
+      },
+      fills,
+    });
+  const hole = requireHole(resolve([]), "targetSpatialFacts");
+  if (
+    !("traitTurnDamageRequest" in hole) ||
+    hole.traitTurnDamageRequest.kind !== "traitEmanationDamageTargets"
+  )
+    throw new Error("Expected the Fire Aura's targets to be asked.");
+  return requireResolved(
+    resolve([
+      {
+        kind: "targetSpatialFacts",
+        holeId: hole.holeId,
+        spatialFacts: [{ ...hole.traitTurnDamageRequest, targetIds: [] }],
+      },
+    ]),
+  ).state;
+}
+
 function acidSplash(state: BattleState, fills: readonly BattleFill[]) {
   return resolveBattleSubject({
     session: battleRuntimeSessionForTest({ state, context: base.context }),
@@ -333,9 +363,9 @@ describe("Legendary Resistance", () => {
         speed: null,
       },
     });
-    const balorTurn = requireResolved(
-      endTurn({ state: blinded, actorId: wizardId }),
-    ).state;
+    const balorTurn = stateAfterFireAuraReachesNobody(
+      requireResolved(endTurn({ state: blinded, actorId: wizardId })).state,
+    );
     const repeatSave = requireHole(
       endTurn({ state: balorTurn, actorId: balorId }),
       "savingThrowOutcome",

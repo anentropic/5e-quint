@@ -311,6 +311,7 @@ function interruptFrameSubject(
       grantedFlightEndFallCleanup: resumesNoProcedure,
       fallDamageLandingMitigation: resumesNoProcedure,
       meleeHitRetaliatoryDamage: resumesNoProcedure,
+      traitTurnDamage: resumesNoProcedure,
       replayContinuation: resumedSubject,
       attackDamageContinuationConcentration: resumedSubject,
       attackDamageContinuationRepeatSave: resumedSubject,

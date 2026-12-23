@@ -254,7 +254,8 @@ import {
   replayParentContinuationFor,
   type ReplayParentContinuation,
 } from "./replay-continuation.ts";
-import { invalidResult } from "./result-helpers.ts";
+import { invalidResult, resolvedResult } from "./result-helpers.ts";
+import { stateWithDueTurnEndTraitDamage } from "./turn-damage-traits.ts";
 import {
   battleStateWithReconciledCurrentActorTurnConstraint,
   saveGatedTurnConstraintBundleEffects,
@@ -5746,6 +5747,11 @@ function resolveEndTurnForParent(
     });
   }
 
+  const traitDamageDue = stateWithDueTurnEndTraitDamage(input.state);
+  if (traitDamageDue !== null) {
+    return resolveTurnEndTraitDamageDue(input, traitDamageDue);
+  }
+
   return Match.value(endTurnAdvance(input.state)).pipe(
     Match.when({ tag: "living" }, (nextTurn) =>
       resolveEndTurnCommandForParent(input, parent, nextTurn),
@@ -5755,6 +5761,23 @@ function resolveEndTurnForParent(
     ),
     Match.exhaustive,
   );
+}
+
+/**
+ * The turn stays where it is until the damage its actor's traits deal as it
+ * ends is resolved. A second End Turn then ends it, and asks what that asks.
+ */
+function resolveTurnEndTraitDamageDue(
+  input: EndTurnResolutionInput,
+  state: BattleState,
+): BattleResolutionResult {
+  return input.fills.length > 0
+    ? invalidResult(
+        input.state,
+        "invalidFill",
+        "Resolve the damage of the actor's traits before answering what the end of its turn asks.",
+      )
+    : resolvedResult(state);
 }
 
 function resolveEndTurnWithNobodyAlive(

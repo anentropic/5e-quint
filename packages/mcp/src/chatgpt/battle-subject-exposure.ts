@@ -67,6 +67,7 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "runtimeCommand.resolveMeleeHitRetaliatoryDamage": tool(
     "resolve_retaliatory_damage",
   ),
+  "runtimeCommand.resolveTraitTurnDamage": tool("resolve_trait_damage"),
   "runtimeCommand.creatureFalls": tool("report_creature_fall"),
   "runtimeCommand.dropProne": tool("drop_prone"),
   "runtimeCommand.escapeGrappleWithMovement": tool("escape_grapple"),

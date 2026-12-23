@@ -112,6 +112,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   linkedDefenseResistanceDamageShareSeparation: true,
   resolveFallDamageLanding: true,
   resolveMeleeHitRetaliatoryDamage: true,
+  resolveTraitTurnDamage: true,
   resolveGrantedFlightEnd: true,
   startSpellCasting: false,
   continueSpellCasting: false,

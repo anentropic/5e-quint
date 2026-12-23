@@ -801,6 +801,18 @@ export type StatBlockCommunication =
       readonly telepathy?: StatBlockTelepathy;
     };
 
+type TraitFixedDamage = {
+  readonly damageType: DamageType;
+  readonly static: PositiveInteger;
+};
+
+type TraitRolledDamage = TraitFixedDamage & {
+  readonly expr: {
+    readonly dice: PositiveInteger;
+    readonly dieSize: DamageDieSize;
+  };
+};
+
 type CreatureTrait = {
   readonly name: string;
   readonly description: string;
@@ -872,6 +884,25 @@ type CreatureTrait = {
         readonly kind: "regain_hit_points_at_turn_start_and_die_only_without_it";
         readonly hitPoints: PositiveInteger;
         readonly preventedByDamageTypes: ReadonlyNonEmptyArray<DamageType>;
+      }
+    | {
+        readonly kind: "emanation_damage_at_turn_end";
+        readonly radiusFeet: PositiveInteger;
+        readonly affects: "each_creature" | "creatures_of_its_choice";
+        readonly inactiveWhileOriginHas?: "incapacitated";
+        readonly damage: TraitRolledDamage;
+      }
+    | {
+        readonly kind: "damage_to_grappled_and_grappling_creatures_at_turn_start";
+        readonly damage: TraitRolledDamage;
+      }
+    | {
+        readonly kind: "takes_damage_at_turn_end_in_running_water";
+        readonly damage: TraitFixedDamage;
+      }
+    | {
+        readonly kind: "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight";
+        readonly damage: TraitFixedDamage;
       }
     | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";

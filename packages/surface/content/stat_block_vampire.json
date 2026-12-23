@@ -244,6 +244,13 @@
       },
       {
         "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+        "effect": {
+          "damage": {
+            "damageType": "acid",
+            "static": 20
+          },
+          "kind": "takes_damage_at_turn_end_in_running_water"
+        },
         "name": "Running Water"
       },
       {
@@ -252,6 +259,13 @@
       },
       {
         "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+        "effect": {
+          "damage": {
+            "damageType": "radiant",
+            "static": 20
+          },
+          "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight"
+        },
         "name": "Sunlight"
       }
     ]

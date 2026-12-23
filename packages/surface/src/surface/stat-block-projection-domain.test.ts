@@ -210,6 +210,18 @@ const traitUses = fc.oneof(
   }),
 );
 
+const SYNTHETIC_TRAIT_ROLLED_DAMAGE = fc
+  .record({
+    damageType: fc.constantFrom("fire" as const, "piercing" as const),
+    dice: fc.constantFrom(1, 3),
+    dieSize: fc.constantFrom(6 as const, 10 as const),
+  })
+  .map(({ damageType, dice, dieSize }) => ({
+    damageType,
+    expr: { dice, dieSize },
+    static: Math.floor((dice * (dieSize + 1)) / 2),
+  }));
+
 const traits = fc.oneof(
   fc.constant([]),
   traitUses.map((uses) => [
@@ -272,6 +284,55 @@ const traits = fc.oneof(
           kind: "regain_hit_points_at_turn_start_and_die_only_without_it" as const,
           ...regeneration,
         },
+      },
+    ]),
+  fc
+    .record({
+      radiusFeet: fc.constantFrom(5, 10),
+      affects: fc.constantFrom(
+        "each_creature" as const,
+        "creatures_of_its_choice" as const,
+      ),
+      inactive: fc.constantFrom(
+        {},
+        { inactiveWhileOriginHas: "incapacitated" as const },
+      ),
+      damage: SYNTHETIC_TRAIT_ROLLED_DAMAGE,
+    })
+    .map(({ inactive, ...emanation }) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect: {
+          kind: "emanation_damage_at_turn_end" as const,
+          ...emanation,
+          ...inactive,
+        },
+      },
+    ]),
+  SYNTHETIC_TRAIT_ROLLED_DAMAGE.map((damage) => [
+    {
+      name: "Synthetic Trait",
+      description: "Synthetic comparison evidence.",
+      effect: {
+        kind: "damage_to_grappled_and_grappling_creatures_at_turn_start" as const,
+        damage,
+      },
+    },
+  ]),
+  fc
+    .record({
+      kind: fc.constantFrom(
+        "takes_damage_at_turn_end_in_running_water" as const,
+        "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight" as const,
+      ),
+      damageType: fc.constantFrom("acid" as const, "radiant" as const),
+    })
+    .map(({ kind, damageType }) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect: { kind, damage: { damageType, static: 20 } },
       },
     ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
@@ -624,6 +685,17 @@ function expectIndependentProjectionInvariants(
         ({ hitPoints, preventedByDamageTypes }) => {
           expect(hitPoints).toBeGreaterThan(0);
           expect(preventedByDamageTypes.length).toBeGreaterThan(0);
+        },
+      ),
+      Match.whenOr(
+        { kind: "emanation_damage_at_turn_end" },
+        { kind: "damage_to_grappled_and_grappling_creatures_at_turn_start" },
+        { kind: "takes_damage_at_turn_end_in_running_water" },
+        {
+          kind: "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+        },
+        ({ damage }) => {
+          expect(damage.static).toBeGreaterThan(0);
         },
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {

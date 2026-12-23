@@ -8,6 +8,7 @@ export function resetBattleTurnResources(
   const {
     lightWeaponAttackMade: _lightWeaponAttackMade,
     markedDamageSecondaryTargetUses: _markedDamageSecondaryTargetUses,
+    traitDamageDealtAt: _traitDamageDealtAt,
     ...base
   } = resetTurnActionEconomy(resources);
   return {

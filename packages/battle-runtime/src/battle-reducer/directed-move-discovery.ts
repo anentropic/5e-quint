@@ -273,6 +273,7 @@ const HELD_BACK_BY_DIRECTED_MOVE = {
   resolveFallDamageLanding: false,
   resolveGrantedFlightEnd: false,
   resolveMeleeHitRetaliatoryDamage: false,
+  resolveTraitTurnDamage: false,
   creatureFalls: false,
 } as const satisfies Record<BattleRuntimeCommand, boolean>;
 

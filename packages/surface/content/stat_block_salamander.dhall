@@ -40,10 +40,7 @@ in
     , { feet = { kind = "literal", value = 30 }, kind = "climb" }
     ]
   , traits =
-    [ { description =
-          "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage."
-      , name = "Fire Aura"
-      }
+    [ T.emanationDamageTrait { name = "Fire Aura", description = "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage.", radiusFeet = 5, affects = < each_creature | creatures_of_its_choice >.creatures_of_its_choice, inactiveWhileIncapacitated = False, damage = { damageType = "fire", dice = 2, dieSize = 6, static = 7 } }
     ]
   , vulnerabilities = { damageTypes = [ "cold" ], kind = "fixed" }
   }

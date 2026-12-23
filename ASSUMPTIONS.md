@@ -2383,3 +2383,46 @@ turn it is choose the order. The SRD doesn't say what a Troll at 0 Hit Points is
 [Regeneration](packages/battle-runtime/src/battle-reducer/regeneration.ts) ·
 [0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [Turn start](packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts).
+
+## A162: Auras, spiny hide, sunlight and running water at a turn's start or end
+
+**Assumption:** Some Stat Block traits deal damage as the creature's own turn
+starts (Barbed Hide, a vampire's Sunlight) or ends (Fire Aura, Heat Aura, a
+vampire's Running Water):
+
+- Damage at the start of a turn comes last among what happens then, right before
+  the creature acts. A grapple that began during the turn has to wait for the
+  next one.
+- Damage at the end of a turn comes first among what happens then. Once the
+  creature said its turn is over, it can only end it.
+- Whether the azer is Incapacitated counts when its turn ends.
+- The table names the creatures in an aura: within its distance, and not behind
+  Total Cover from its creature. Where the creature chooses, it names only the
+  chosen ones. The creature itself is never one of them.
+- One damage roll counts for all the creatures an aura or a hide damages at once.
+- A creature can react to an aura with a spell such as Hellish Rebuke. Barbed
+  Hide asks the table nothing, so there is no report of who is in range for one.
+- No creature deals the damage of sunlight or running water, so nothing can
+  react to its source.
+- The table says whether a vampire ends its turn in running water. It says the
+  same of sunlight as the vampire's turn starts, unless it already reported the
+  vampire in sunlight (A148). A yes counts as that report too, so the vampire has
+  Disadvantage from then on, until the table reports it out of the light.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Azer Sentinel":
+"At the end of each of the azer's turns, each creature of the azer's choice in a
+5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the
+azer has the Incapacitated condition." "Barbed Devil": "At the start of each of
+its turns, the devil deals 5 (1d10) Piercing damage to any creature it is
+grappling or any creature grappling it." "Vampire": "The vampire takes 20 Acid
+damage if it ends its turn in running water." and "The vampire takes 20 Radiant
+damage if it starts its turn in sunlight." `rules-glossary.md`, "Simultaneous
+Effects", lets the person whose turn it is choose the order of what happens at
+the same time; the battle settles on one order here. "Emanation" leaves its
+origin out unless its creator decides otherwise. `playing-the-game.md`, "Damage
+against Multiple Targets", rolls once for targets that make saving throws at the
+same time; it doesn't mention damage without a saving throw. The battle has no
+positions, weather or water.
+
+[Trait damage](packages/battle-runtime/src/battle-reducer/turn-damage-traits.ts) ·
+[Damage to one creature](packages/battle-runtime/src/battle-reducer/creature-damage-application.ts).

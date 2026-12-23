@@ -886,6 +886,7 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   resolveFallDamageLanding: "Resolve the fall landing",
   resolveGrantedFlightEnd: "Resolve the end of a granted Fly Speed",
   resolveMeleeHitRetaliatoryDamage: "Resolve the damage dealt back for a hit",
+  resolveTraitTurnDamage: "Resolve the damage a trait deals this turn",
   creatureFalls: "Fall",
 } as const satisfies Record<
   Extract<BattleSubject, { readonly tag: "runtimeCommand" }>["command"],

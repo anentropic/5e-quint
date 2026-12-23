@@ -144,11 +144,12 @@ in  { challengeRating = 13
               "The vampire can't enter a residence without an invitation from an occupant."
           , effectKind = None Text
           }
-    , T.trait
+    , T.runningWaterDamageTrait
           { name = "Running Water"
           , description =
               "The vampire takes 20 Acid damage if it ends its turn in running water."
-          , effectKind = None Text
+          , damageType = "acid"
+          , static = 20
           }
     , T.trait
           { name = "Stake to the Heart"
@@ -156,11 +157,12 @@ in  { challengeRating = 13
               "If a weapon that deals Piercing damage is driven into the vampire's heart while the vampire has the Incapacitated condition in its resting place, the vampire has the Paralyzed condition until the weapon is removed."
           , effectKind = None Text
           }
-    , T.trait
+    , T.sunlightDamageTrait
           { name = "Sunlight"
           , description =
               "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
-          , effectKind = None Text
+          , damageType = "radiant"
+          , static = 20
           }
     ]
   }

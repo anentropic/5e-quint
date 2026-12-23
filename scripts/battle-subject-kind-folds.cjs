@@ -86,6 +86,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "resolveFallDamageLanding":
     case "resolveGrantedFlightEnd":
     case "resolveMeleeHitRetaliatoryDamage":
+    case "resolveTraitTurnDamage":
       return "runtimeTableDecision";
     case "releaseGrapple":
       return "runtimeLinkRelease";

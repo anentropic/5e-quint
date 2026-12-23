@@ -1,4 +1,6 @@
-{ challengeRating = 5
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 5
 , id = "stat_block_vampire_spawn"
 , kind = "statBlock"
 , name = "Vampire Spawn"
@@ -72,29 +74,44 @@
     ]
   , speeds = [ { feet = { kind = "literal", value = 30 }, kind = "walk" } ]
   , traits =
-    [ { description =
-          "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check."
-      , name = "Spider Climb"
-      }
-    , { description = "The vampire has these weaknesses:"
-      , name = "Vampire Weakness"
-      }
-    , { description =
-          "The vampire can't enter a residence without an invitation from an occupant."
-      , name = "Forbiddance"
-      }
-    , { description =
-          "The vampire takes 20 Acid damage if it ends its turn in running water."
-      , name = "Running Water"
-      }
-    , { description =
-          "The vampire is destroyed if a weapon that deals Piercing damage is driven into the vampire's heart while the vampire has the Incapacitated condition."
-      , name = "Stake to the Heart"
-      }
-    , { description =
-          "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
-      , name = "Sunlight"
-      }
+    [ T.trait
+          { name = "Spider Climb"
+          , description =
+              "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+          , effectKind = None Text
+          }
+    , T.trait
+          { name = "Vampire Weakness"
+          , description =
+              "The vampire has these weaknesses:"
+          , effectKind = None Text
+          }
+    , T.trait
+          { name = "Forbiddance"
+          , description =
+              "The vampire can't enter a residence without an invitation from an occupant."
+          , effectKind = None Text
+          }
+    , T.runningWaterDamageTrait
+          { name = "Running Water"
+          , description =
+              "The vampire takes 20 Acid damage if it ends its turn in running water."
+          , damageType = "acid"
+          , static = 20
+          }
+    , T.trait
+          { name = "Stake to the Heart"
+          , description =
+              "The vampire is destroyed if a weapon that deals Piercing damage is driven into the vampire's heart while the vampire has the Incapacitated condition."
+          , effectKind = None Text
+          }
+    , T.sunlightDamageTrait
+          { name = "Sunlight"
+          , description =
+              "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+          , damageType = "radiant"
+          , static = 20
+          }
     ]
   }
 }

@@ -188,11 +188,14 @@ export function removeCombatantsFromBattle(input: {
               entry.memberIds.filter((id) => !removeIds.has(id)),
             ),
       ),
-      // Open procedures end, but damage due for a hit is still dealt.
+      // Open procedures end, but damage due for a hit, or from a trait as the
+      // turn starts or ends, is still dealt.
       interruptStack: input.state.interruptStack.filter(
         (frame) =>
-          frame.kind === "meleeHitRetaliatoryDamage" &&
-          retaliatesBetweenRemaining(frame),
+          (frame.kind === "meleeHitRetaliatoryDamage" &&
+            retaliatesBetweenRemaining(frame)) ||
+          (frame.kind === "traitTurnDamage" &&
+            !removeIds.has(frame.creatureId)),
       ),
       pendingMeleeHitRetaliatoryDamage:
         input.state.pendingMeleeHitRetaliatoryDamage.filter(
