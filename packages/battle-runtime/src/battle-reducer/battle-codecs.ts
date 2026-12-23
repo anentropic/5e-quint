@@ -11120,6 +11120,7 @@ function serializedRuntimeCommandReferencePolicy(
       endBurningForEnvironment: actorOwned,
       detachFromCreature: actorOwned,
       endAttachment: actorOwned,
+      destroyGrapplingPart: actorOwned,
       grantedAreaSaveDamageAction: actorOwned,
       endConcentration: actorOwned,
       endOngoingFeature: actorOwned,

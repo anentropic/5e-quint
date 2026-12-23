@@ -223,6 +223,7 @@ import {
   detachMonsterRequest,
   selfDetachableAttachments,
 } from "./detach-monster-policy.ts";
+import { grapplesWithDestructiblePart } from "./stat-block-grapple.ts";
 import { standFromProneCostFeet } from "./stand-from-prone-policy.ts";
 import { movementHole, ordinaryMoveHole } from "./movement-holes.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
@@ -571,6 +572,7 @@ function compelledHaltActs(input: {
   );
   input.acts.push(...endBurningForEnvironmentActs(input.state, input.actorId));
   input.acts.push(...endAttachmentActs(input.state, input.actorId));
+  input.acts.push(...destroyGrapplingPartActs(input.state, input.actorId));
   input.acts.push(
     ...persistentAreaSaveConditionEscapeAreaRemovalActs(
       input.state,
@@ -1110,6 +1112,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...environmentEndedPersistentAreaSaveDamageActs(state, actorId));
   acts.push(...endBurningForEnvironmentActs(state, actorId));
   acts.push(...endAttachmentActs(state, actorId));
+  acts.push(...destroyGrapplingPartActs(state, actorId));
   acts.push(
     ...persistentAreaSaveConditionEscapeAreaRemovalActs(state, actorId),
   );
@@ -2596,6 +2599,7 @@ const STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS = [
   "executeDirectedMove",
   "standFromProne",
   "detachFromCreature",
+  "destroyGrapplingPart",
   "dropProne",
   "escapeGrappleWithMovement",
   ...OBJECT_INTERACTION_COMMANDS,
@@ -2710,6 +2714,22 @@ function endAttachmentActs(
 ): readonly BattleActDiscoveryCandidate[] {
   return battleAttachments(state).map((attachment) => ({
     subject: attachmentRuntimeSubject(actorId, "endAttachment", attachment),
+    initialHoles: [],
+  }));
+}
+
+/** The table's rulings that a part holding a creature has been destroyed. */
+function destroyGrapplingPartActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return grapplesWithDestructiblePart(state).map(({ targetId }) => ({
+    subject: {
+      tag: "runtimeCommand",
+      actorId,
+      command: "destroyGrapplingPart",
+      targetId,
+    },
     initialHoles: [],
   }));
 }

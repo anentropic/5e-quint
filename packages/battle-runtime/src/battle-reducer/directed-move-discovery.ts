@@ -240,6 +240,7 @@ const HELD_BACK_BY_DIRECTED_MOVE = {
   releaseGrapple: false,
   detachFromCreature: false,
   endAttachment: false,
+  destroyGrapplingPart: false,
   opportunityAttack: false,
   retaliationAttack: false,
   persistentAreaSaveConditionSave: false,

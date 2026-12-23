@@ -2,6 +2,15 @@
 
 ## 0.2.0 — unreleased
 
+- The Roper's Tentacle runs, the first Stat Block attack whose hit deals no
+  damage. It holds up to six creatures, each Poisoned until its grapple ends. The
+  table reports a destroyed tentacle with the new `destroyGrapplingPart` command:
+  the creature is freed, and the Roper has one tentacle fewer until its next turn
+  starts (ASSUMPTIONS A162). Breaking: an authored `grapple_target`, the attack
+  option's `grappleRider` and a grapple can have `destructiblePart`, and their
+  `conditionWhileGrappled` can be `poisoned`; the `baseComponents` of an attack's
+  damage and a `statBlockDamageSelection` can be empty; and an active effect's
+  `kind` can be `grapplingPartDestroyed`.
 - Two more Stat Block attacks that grapple run: the Animated Rug of Smothering's
   Smother and the Tarrasque's Bite, with the Tarrasque's Multiattack. A Smother
   that hits a Medium or smaller creature asks the attacker, with a

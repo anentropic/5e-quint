@@ -381,6 +381,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   burning: nonSpatialActiveEffectOccurrence,
   attachedMonster: nonSpatialActiveEffectOccurrence,
   smotheringGrapple: nonSpatialActiveEffectOccurrence,
+  grapplingPartDestroyed: nonSpatialActiveEffectOccurrence,
   spellCurse: nonSpatialActiveEffectOccurrence,
   spellWeaponAttackOverride: nonSpatialActiveEffectOccurrence,
   spellWeaponDamageRider: nonSpatialActiveEffectOccurrence,

@@ -86,6 +86,9 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "runtimeCommand.directionalPersistentAreaSave": tool("resolve_spell_save"),
   "runtimeCommand.detachFromCreature": tool("detach_self"),
   "runtimeCommand.endAttachment": tool("report_monster_detached"),
+  "runtimeCommand.destroyGrapplingPart": tool(
+    "report_grappling_part_destroyed",
+  ),
   "runtimeCommand.endBurningForEnvironment": tool("report_fire_out"),
   "runtimeCommand.endConcentration": tool("end_concentration"),
   "runtimeCommand.endOngoingFeature": tool("end_ongoing_feature"),

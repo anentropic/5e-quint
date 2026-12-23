@@ -532,6 +532,15 @@ const AttackEffectProjectionSchema = Schema.Union([
         halvesDamageAndTargetTakesTheSame: Schema.Literal(true),
       }),
     ),
+    destructiblePart: exactOptional(
+      Schema.Struct({
+        armorClass: PositiveIntegerSchema,
+        hitPoints: PositiveIntegerSchema,
+        damageImmunities: Schema.NonEmptyArray(DamageTypeSchema),
+        damageToSource: Schema.Literal("none"),
+        regrowsAt: Schema.Literal("source_next_turn_start"),
+      }),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal("forced_movement"),
@@ -4116,6 +4125,7 @@ const GRAPPLING_BODY_PART_COUNTS: ReadonlyMap<string | undefined, number> =
   new Map([
     ["two", 2],
     ["four", 4],
+    ["six", 6],
     ["ten", 10],
   ]);
 
@@ -4168,6 +4178,52 @@ const grappleTargetAttackEffect = (
       ...(escapeDisadvantage === undefined
         ? {}
         : { escapeCheckRollMode: "disadvantage" as const }),
+    },
+  ];
+};
+
+/** The Roper's Tentacle: a hit that grapples and deals no damage. */
+const TENTACLE_GRAPPLE_TEXT =
+  /^The target has the Grappled condition \(escape DC (?<escapeDc>\d+)\) from one of (?<parts>six) (?<part>[a-z]+)s, and the target has the (?<condition>[A-Z][a-z]+) condition until the grapple ends\. The \k<part> can be damaged, freeing a creature it has Grappled when destroyed \(AC (?<armorClass>\d+), HP (?<hitPoints>\d+), Immunity to (?<firstImmunity>[A-Z][a-z]+) and (?<secondImmunity>[A-Z][a-z]+) damage\)\. Damaging the \k<part> deals no damage to the (?<source>[a-z]+), and a destroyed \k<part> regrows at the start of the \k<source>'s next turn$/;
+
+/** What such a hit does, if the text is one. */
+const tentacleGrappleOnHit = (
+  issueContext: ProjectionIssueContext,
+  hit: string,
+  entryName: string,
+): ReadonlyNonEmptyArray<AttackEffectProjection> | undefined => {
+  const groups = hit.match(TENTACLE_GRAPPLE_TEXT)?.groups;
+  if (groups === undefined) return undefined;
+  const field = `procedures.${entryName}.grapple`;
+  const integer = (printed = "", name: string) =>
+    positiveIntegerEvidence(issueContext, printed, `${field}.${name}`);
+  const immunity = (printed = "") =>
+    parsedLiteral(
+      issueContext,
+      DAMAGE_TYPES,
+      printed.toLowerCase(),
+      `${field}.destructiblePart.damageImmunities`,
+    );
+  return [
+    {
+      kind: "grapple_target",
+      escapeDc: integer(groups.escapeDc, "escapeDc"),
+      creatureLimit: GRAPPLING_BODY_PART_COUNTS.get(groups.parts) ?? 1,
+      conditionWhileGrappled: printedCondition(
+        issueContext,
+        groups.condition,
+        `${field}.condition`,
+      ),
+      destructiblePart: {
+        armorClass: integer(groups.armorClass, "destructiblePart.armorClass"),
+        hitPoints: integer(groups.hitPoints, "destructiblePart.hitPoints"),
+        damageImmunities: [
+          immunity(groups.firstImmunity),
+          immunity(groups.secondImmunity),
+        ],
+        damageToSource: "none",
+        regrowsAt: "source_next_turn_start",
+      },
     },
   ];
 };
@@ -5217,6 +5273,53 @@ const matchedSimpleAttack = (printed: string) => {
   };
 };
 
+/** What a hit that deals damage does, or nothing if part of it isn't read. */
+const damagingAttackOnHit = (
+  issueContext: ProjectionIssueContext,
+  printedHit: string,
+  entryName: string,
+): ReadonlyNonEmptyArray<AttackEffectProjection> | undefined => {
+  const { immediate, attach } = splitAttachText(
+    issueContext,
+    printedHit,
+    entryName,
+  );
+  const { immediate: hit, smother } = splitSmotherText(
+    issueContext,
+    immediate,
+    entryName,
+  );
+  const parsedDamages = parsedAttackDamages(
+    issueContext,
+    hit
+      .replace(STRAIGHT_MOVEMENT_RIDER_TEXT, "")
+      .replace(TARGET_SAVING_THROW_TEXT, "")
+      .replace(WOUND_SAVING_THROW_TEXT, ""),
+    entryName,
+  );
+  if (parsedDamages === undefined) return undefined;
+  const projectedOnHit = projectedAttackOnHit(
+    issueContext,
+    hit,
+    parsedDamages,
+    entryName,
+  );
+  if (projectedOnHit === undefined) return undefined;
+  const onHit = [
+    ...projectedOnHit,
+    ...attackConditionEffects(issueContext, hit, entryName),
+    ...smother,
+    ...attach,
+  ];
+  if (attackHitResidual(hit) !== "") return undefined;
+  return nonEmptyValues(
+    issueContext,
+    onHit,
+    `procedures.${entryName}.onHit`,
+    parsedDamages[0],
+  );
+};
+
 const parseSimpleAttack = (
   issueContext: ProjectionIssueContext,
   entry: RawEntry,
@@ -5232,39 +5335,10 @@ const parseSimpleAttack = (
   const attack = matchedSimpleAttack(entry.description);
   if (attack === undefined) return undefined;
   const { match, attackType, advantage, hitText } = attack;
-  const { immediate, attach } = splitAttachText(
-    issueContext,
-    attack.hit,
-    entry.name,
-  );
-  const { immediate: hit, smother } = splitSmotherText(
-    issueContext,
-    immediate,
-    entry.name,
-  );
-  const parsedDamages = parsedAttackDamages(
-    issueContext,
-    hit
-      .replace(STRAIGHT_MOVEMENT_RIDER_TEXT, "")
-      .replace(TARGET_SAVING_THROW_TEXT, "")
-      .replace(WOUND_SAVING_THROW_TEXT, ""),
-    entry.name,
-  );
-  if (parsedDamages === undefined) return undefined;
-  const projectedOnHit = projectedAttackOnHit(
-    issueContext,
-    hit,
-    parsedDamages,
-    entry.name,
-  );
-  if (projectedOnHit === undefined) return undefined;
-  const onHit = [
-    ...projectedOnHit,
-    ...attackConditionEffects(issueContext, hit, entry.name),
-    ...smother,
-    ...attach,
-  ];
-  if (attackHitResidual(hit) !== "") return undefined;
+  const onHit =
+    tentacleGrappleOnHit(issueContext, attack.hit, entry.name) ??
+    damagingAttackOnHit(issueContext, attack.hit, entry.name);
+  if (onHit === undefined) return undefined;
   const attackAbility = attackAbilityEvidence(
     rawAttackAbilityCandidates(
       generalFacts.abilityScores,
@@ -5286,12 +5360,7 @@ const parseSimpleAttack = (
     attackBonus: signedNumber(matchCapture(match, 2)),
     ...advantage,
     attackAbilityEvidence: attackAbility,
-    onHit: nonEmptyValues(
-      issueContext,
-      onHit,
-      `procedures.${entry.name}.onHit`,
-      parsedDamages[0],
-    ),
+    onHit,
     resourceLimits: parseRawResourceLimits(issueContext, entry.name),
   };
   return Match.value(attackType).pipe(

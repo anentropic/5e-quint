@@ -102,6 +102,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "endPersistentAreaTraitForEnvironment":
     case "endBurningForEnvironment":
     case "endAttachment":
+    case "destroyGrapplingPart":
     case "endPersistentAreaSaveDamageForEnvironment":
     case "linkedDefenseResistanceDamageShareSeparation":
     case "endConcentration":

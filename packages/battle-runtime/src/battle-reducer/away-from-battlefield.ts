@@ -138,6 +138,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   // An attachment ends as soon as either creature leaves the battlefield.
   detachFromCreature: false,
   endAttachment: false,
+  destroyGrapplingPart: false,
   opportunityAttack: false,
   retaliationAttack: false,
   persistentAreaSaveConditionSave: false,

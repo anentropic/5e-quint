@@ -1,5 +1,6 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.GRAPPLE_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SMOTHERING_GRAPPLE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DESTRUCTIBLE_GRAPPLING_PART
 // A grapple that a stat block attack's hit starts, and what it keeps its
 // grappler from targeting while it holds.
 // RAW: .references/srd-5.2.1/rules-glossary.md, "Grappling": "Some stat blocks
@@ -18,10 +19,12 @@ import type {
   BattleState,
   BattleStatBlockAttackGrappleLink,
 } from "../battle-state-execution.ts";
+import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
 import type { CombatantId } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { statBlockProcedureBinding } from "../stat-block-execution-state.ts";
 import { creatureSizeIsAtMost } from "../statblock-attack-hit-condition-support.ts";
+import { battleWithCreature } from "./battle-with-creature.ts";
 import { grappledBy } from "./creature-state-leaves.ts";
 import { combatantEffectiveSize } from "./druid-wild-shape.ts";
 import { battleWithSmotheredCreature } from "./monster-holds.ts";
@@ -79,6 +82,7 @@ export function battleWithStatBlockAttackGrapple(input: {
     ...optionalProperty("barredProcedureOrdinal", rider.barredProcedureOrdinal),
     ...optionalProperty("escapeCheckRollMode", rider.escapeCheckRollMode),
     ...optionalProperty("preventsTeleportation", rider.preventsTeleportation),
+    ...optionalProperty("destructiblePart", rider.destructiblePart),
   };
   const grappled = { ...state, grapples: [...state.grapples, link] };
   return rider.smothering === undefined
@@ -106,7 +110,8 @@ export function grapplePreventsTeleportation(
 /**
  * Whether the grapples the attacker's own stat block attacks hold let this
  * attack target the creature. An attack whose body parts all hold a creature
- * can target only one of those (ASSUMPTIONS A128), and a grapple can keep
+ * can target only one of those (ASSUMPTIONS A128), a destroyed one is no use
+ * until it regrows (ASSUMPTIONS A162), and a grapple can keep
  * another attack off the creature it holds ("can't be targeted by the
  * crocodile's Tail"). An attack that smothers can't be made at all while it
  * does: "While grappling the target, the rug can't take this action."
@@ -130,12 +135,64 @@ export function grapplesLetAttackTarget(input: {
   return (
     (smothering === undefined || heldByAttack.length === 0) &&
     (creatureLimit === undefined ||
-      heldByAttack.length < creatureLimit ||
+      heldByAttack.length + destroyedPartsOfAttack(state, attackerId, attack) <
+        creatureLimit ||
       heldByAttack.some(holdsTarget)) &&
     !held
       .filter(holdsTarget)
       .some((link) => grappleBarsAttack(state, link, attack))
   );
+}
+
+/** The grapples whose body part can be destroyed to free the creature. */
+export function grapplesWithDestructiblePart(
+  state: Pick<BattleState, "grapples">,
+): readonly BattleStatBlockAttackGrappleLink[] {
+  return state.grapples
+    .filter(isStatBlockAttackGrappleLink)
+    .filter(({ destructiblePart }) => destructiblePart !== undefined);
+}
+
+/**
+ * The battle once the part that holds the creature is destroyed: the grapple
+ * ends, and the grappler has one part fewer until its next turn starts.
+ */
+export function battleWithGrapplingPartDestroyed(
+  state: BattleState,
+  destroyed: BattleStatBlockAttackGrappleLink,
+): BattleState {
+  const freed = {
+    ...state,
+    grapples: state.grapples.filter((link) => link !== destroyed),
+  };
+  const grappler = state.combatants.get(destroyed.grapplerId);
+  if (grappler === undefined) return freed;
+  const { owner, effect } = allocateBattleEffectOccurrenceForCreature({
+    owner: grappler,
+    effect: {
+      kind: "grapplingPartDestroyed",
+      sourceProcedureRef: destroyed.attackProcedureRef,
+      sourceCombatantId: destroyed.grapplerId,
+      expiresAt: { kind: "startOfSourceTurn" },
+    },
+  });
+  return battleWithCreature(freed, {
+    ...owner,
+    activeEffects: [...owner.activeEffects, effect],
+  });
+}
+
+function destroyedPartsOfAttack(
+  { combatants }: Pick<BattleState, "combatants">,
+  attackerId: CombatantId,
+  attack: StatBlockAttackActionOption,
+): number {
+  const effects = combatants.get(attackerId)?.activeEffects ?? [];
+  return effects.filter(
+    (effect) =>
+      effect.kind === "grapplingPartDestroyed" &&
+      effect.sourceProcedureRef === attack.procedureRef,
+  ).length;
 }
 
 function isStatBlockAttackGrappleLink(

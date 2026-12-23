@@ -6,7 +6,10 @@ import type {
   CreatureSizeChangeSpellInvocation,
   SpellAttackDamageComponent,
 } from "../battle-state-execution.ts";
-import type { SupportedAttackActionOption } from "../battle-action-options.ts";
+import type {
+  StatBlockAttackActionOption,
+  SupportedAttackActionOption,
+} from "../battle-action-options.ts";
 import { attackDamage } from "./statblock-attacks.ts";
 
 export type SpellCreatureSizeChangeEffect = Extract<
@@ -79,7 +82,7 @@ export function creatureSizeChangeProcedure(
 
 export function creatureSizeChangeAttackDamageComponent(
   effect: SpellCreatureSizeChangeEffect,
-  attack: SupportedAttackActionOption,
+  attack: Exclude<SupportedAttackActionOption, StatBlockAttackActionOption>,
 ): SpellAttackDamageComponent {
   const decrease = effect.direction === "decrease";
   return {

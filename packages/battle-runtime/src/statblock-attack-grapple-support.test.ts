@@ -3,6 +3,7 @@ import type { CreatureAttackRollMechanics } from "@dnd/surface/surface/types";
 import { describe, expect, test } from "vitest";
 
 import { statBlockAttackMechanicsSupport } from "./statblock-attack-execution-mechanics.ts";
+import { supportedStatBlockAttackDamage } from "./statblock-attack-damage-support.ts";
 import { supportedStatBlockAttackGrappleRiders } from "./statblock-attack-grapple-support.ts";
 
 type HitEffect = CreatureAttackRollMechanics["onHit"][number];
@@ -119,6 +120,56 @@ describe("Stat Block grapple-on-hit support", () => {
     ]);
   });
 
+  test("a hit can grapple without dealing damage", () => {
+    const attack = attackWith([
+      {
+        kind: "grapple_target",
+        escapeDc: PositiveInteger(14),
+        creatureLimit: PositiveInteger(6),
+        conditionWhileGrappled: "poisoned",
+        destructiblePart: {
+          armorClass: PositiveInteger(20),
+          hitPoints: PositiveInteger(10),
+          damageImmunities: ["poison", "psychic"],
+          damageToSource: "none",
+          regrowsAt: "source_next_turn_start",
+        },
+      },
+    ]);
+
+    expect(statBlockAttackMechanicsSupport(attack)).toEqual({
+      kind: "supported",
+    });
+    expect(supportedStatBlockAttackDamage(attack)).toEqual({
+      baseComponents: [],
+    });
+    expect(supportedStatBlockAttackGrappleRiders(attack)).toEqual([
+      {
+        escapeDc: 14,
+        reachFeet: 10,
+        creatureLimit: 6,
+        conditionWhileGrappled: "poisoned",
+        destructiblePart: {
+          armorClass: 20,
+          hitPoints: 10,
+          damageImmunities: ["poison", "psychic"],
+        },
+      },
+    ]);
+  });
+
+  test.each([
+    ["smothering instead of damage there isn't", [{ ...grapple, smothering }]],
+    ["two grapples", [grapple, grapple]],
+    ["a drain of damage there isn't", [drain]],
+    ["a drain beside the grapple", [drain, grapple]],
+  ] as const)("without damage, refuses %s", (_what, onHit) => {
+    const attack = attackWith([...onHit]);
+
+    expect(statBlockAttackMechanicsSupport(attack).kind).toBe("unsupported");
+    expect(supportedStatBlockAttackDamage(attack)).toBeNull();
+  });
+
   test("refuses smothering under another condition than Blinded", () => {
     expect(
       statBlockAttackMechanicsSupport(
@@ -158,10 +209,7 @@ describe("Stat Block grapple-on-hit support", () => {
   test("refuses a condition while Grappled that the battle can't apply", () => {
     expect(
       statBlockAttackMechanicsSupport(
-        attackWith([
-          damage,
-          { ...grapple, conditionWhileGrappled: "poisoned" },
-        ]),
+        attackWith([damage, { ...grapple, conditionWhileGrappled: "blinded" }]),
       ),
     ).toMatchObject({
       kind: "unsupported",

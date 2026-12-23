@@ -23,6 +23,7 @@ import {
 import {
   CONDITIONS as ALL_CONDITIONS,
   AbilityModifier,
+  ArmorClass,
   AttackBonus,
   DamageAmount,
   DamageDieSizeSchema,
@@ -389,9 +390,7 @@ const StatBlockAttackAlternativeDamageConditionSchema = Schema.Union([
 ]);
 
 const SelectedStatBlockAttackDamageSchema = Schema.Struct({
-  baseComponents: Schema.NonEmptyArray(
-    SelectedStatBlockAttackDamageComponentSchema,
-  ),
+  baseComponents: Schema.Array(SelectedStatBlockAttackDamageComponentSchema),
   advantageBonus: Schema.optionalKey(
     SelectedStatBlockAttackDamageComponentSchema,
   ),
@@ -452,6 +451,13 @@ const StatBlockAttackGrappleRiderSchema = Schema.Struct({
   barredProcedureOrdinal: Schema.optionalKey(StatBlockProcedureOrdinalSchema),
   escapeCheckRollMode: Schema.optionalKey(Schema.Literal("disadvantage")),
   preventsTeleportation: Schema.optionalKey(Schema.Literal(true)),
+  destructiblePart: Schema.optionalKey(
+    Schema.Struct({
+      armorClass: ArmorClass,
+      hitPoints: PositiveIntegerSchema,
+      damageImmunities: Schema.NonEmptyArray(DamageTypeSchema),
+    }),
+  ),
   smothering: Schema.optionalKey(
     Schema.Struct({
       condition: Schema.Literal("blinded"),

@@ -501,7 +501,7 @@ function weaponAttackWithDamageType(
   };
 }
 
-export function attackDamage(attack: SupportedAttackActionOption):
+type AttackDamage =
   | {
       readonly dice: number;
       readonly dieSize: number;
@@ -511,7 +511,29 @@ export function attackDamage(attack: SupportedAttackActionOption):
   | {
       readonly static: number;
       readonly damageType: DamageType;
-    } {
+    };
+
+/** Whether this attack's hit deals no damage at all, from any source. */
+export function attackDealsNoDamage(
+  attack: SupportedAttackActionOption,
+): boolean {
+  return (
+    attack.kind === "statBlockAttack" &&
+    (attack.smothersInsteadOfDamage === true ||
+      statBlockAttackDamage(attack).baseComponents.length === 0)
+  );
+}
+
+/** The attack's own first damage, if its hit deals any. */
+export function attackDamage(
+  attack: Exclude<SupportedAttackActionOption, StatBlockAttackActionOption>,
+): AttackDamage;
+export function attackDamage(
+  attack: SupportedAttackActionOption,
+): AttackDamage | undefined;
+export function attackDamage(
+  attack: SupportedAttackActionOption,
+): AttackDamage | undefined {
   return Match.value(attack).pipe(
     Match.when({ kind: "weapon" }, (weaponAttack) => {
       const damage = weaponAttack.weapon.damage;
@@ -526,6 +548,7 @@ export function attackDamage(attack: SupportedAttackActionOption):
     ),
     Match.when({ kind: "statBlockAttack" }, (statBlockAttack) => {
       const [damage] = statBlockAttackDamage(statBlockAttack).baseComponents;
+      if (damage === undefined) return undefined;
       return Match.value(damage).pipe(
         Match.discriminatorsExhaustive("kind")({
           fixed: (fixedDamage) => ({
@@ -769,6 +792,16 @@ export function frenzyDamageTypeSelection(input: {
     : { tag: "invalid", reason: "outsideOfferedTypes" };
 }
 
+/** An attack Frenzy adds nothing to, for which no type can be selected. */
+function withoutFrenzyDamageType(
+  selectedDamageType: DamageType | undefined,
+  message: string,
+): FrenzyDamageTypeDecision {
+  return selectedDamageType === undefined
+    ? { tag: "notApplicable" }
+    : { tag: "invalid", message };
+}
+
 export function frenzyDamageTypeDecision(input: {
   readonly state: BattleState;
   readonly attackerId: CombatantId;
@@ -779,14 +812,18 @@ export function frenzyDamageTypeDecision(input: {
   readonly selectedDamageType: DamageType | undefined;
 }): FrenzyDamageTypeDecision {
   const attacker = input.state.combatants.get(input.attackerId);
-  if (!input.hitWithAttackRoll || !isCharacterBattleCreatureState(attacker)) {
-    return input.selectedDamageType === undefined
-      ? { tag: "notApplicable" }
-      : {
-          tag: "invalid",
-          message:
-            "Frenzy damage type can be selected only for an eligible character attack.",
-        };
+  const [firstDamageType, ...otherDamageTypes] = attackBaseDamageTypes(
+    input.attack,
+  );
+  if (
+    !input.hitWithAttackRoll ||
+    !isCharacterBattleCreatureState(attacker) ||
+    firstDamageType === undefined
+  ) {
+    return withoutFrenzyDamageType(
+      input.selectedDamageType,
+      "Frenzy damage type can be selected only for an eligible character attack.",
+    );
   }
   const bindings = attacker.origin.execution.procedureBindings.filter(
     (binding) =>
@@ -809,13 +846,10 @@ export function frenzyDamageTypeDecision(input: {
       }),
   );
   if (bindings.length === 0) {
-    return input.selectedDamageType === undefined
-      ? { tag: "notApplicable" }
-      : {
-          tag: "invalid",
-          message:
-            "Frenzy damage type is not available for this attack resolution.",
-        };
+    return withoutFrenzyDamageType(
+      input.selectedDamageType,
+      "Frenzy damage type is not available for this attack resolution.",
+    );
   }
   const [binding] = bindings;
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -826,10 +860,9 @@ export function frenzyDamageTypeDecision(input: {
     };
   }
   /* v8 ignore stop -- @preserve */
-  const choices = attackBaseDamageTypes(input.attack);
   return Match.value(
     frenzyDamageTypeSelection({
-      authoredDamageTypes: choices,
+      authoredDamageTypes: [firstDamageType, ...otherDamageTypes],
       selectedDamageType: input.selectedDamageType,
     }),
   ).pipe(
@@ -879,15 +912,16 @@ function requireMultipleDistinctDamageTypes(
 
 function attackBaseDamageTypes(
   attack: SupportedAttackActionOption,
-): readonly [DamageType, ...DamageType[]] {
+): readonly DamageType[] {
   if (attack.kind === "weapon") {
     return [attack.weapon.damage.damageType];
   }
   if (attack.kind === "unarmedStrike") {
     return [attack.effect.damage.damageType];
   }
-  const [first, ...rest] = attack.attack.onHit.damage.baseComponents;
-  return [first.damageType, ...rest.map((component) => component.damageType)];
+  return statBlockAttackDamage(attack).baseComponents.map(
+    ({ damageType }) => damageType,
+  );
 }
 
 export function targetHasAdjacentNonIncapacitatedAlly(
@@ -1359,12 +1393,10 @@ export function activeStatBlockDamageComponents(
 ): readonly SelectedStatBlockAttackDamageComponent[] {
   const { baseComponents, advantageBonus, straightMovementBonus, alternative } =
     statBlockAttackDamage(attack);
-  const [printed, ...otherComponents] = baseComponents;
   return [
-    attack.alternativeDamageApplies === true && alternative !== undefined
-      ? alternative.component
-      : printed,
-    ...otherComponents,
+    ...(attack.alternativeDamageApplies === true && alternative !== undefined
+      ? [alternative.component, ...baseComponents.slice(1)]
+      : baseComponents),
     ...(attackRoll !== undefined &&
     d20TestRollMode(attackRoll.d20TestRoll) === "advantage" &&
     advantageBonus !== undefined
@@ -1855,6 +1887,11 @@ export function selectedAttackDamageDieFloorChoice(
   return eligibleProcedureRefs.includes(choice.procedureRef) ? choice : null;
 }
 
+/** Nothing for an attack that has no damage of its own. */
+function damageTypeSuffix(damage: AttackDamage | undefined): string {
+  return damage === undefined ? "" : `-${damage.damageType}`;
+}
+
 export function weaponAttackDamageExpression(
   attack: SupportedAttackActionOption,
   critical = false,
@@ -1901,7 +1938,7 @@ export function weaponAttackDamageExpression(
       const dice = `${component.expr.dice}d${component.expr.dieSize}`;
       return index === 0 && sign === "+" ? dice : `${sign}${dice}`;
     })
-    .join("")}${modifier}-${damage.damageType}`;
+    .join("")}${modifier}${damageTypeSuffix(damage)}`;
 }
 
 function damageComponentFlatModifier(

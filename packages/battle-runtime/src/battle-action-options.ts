@@ -7,6 +7,7 @@ import type { AdmittedVersatileMeleeDamage } from "./weapon-melee-grip-damage.ts
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE
 import type {
   AbilityModifier,
+  ArmorClass,
   AttackBonus,
   DamageDieSize,
   DifficultyClass,
@@ -399,6 +400,7 @@ type SupportedStatBlockAttackDamageEffectList =
 
 type SupportedStatBlockAttackEffectList =
   | SupportedStatBlockAttackDamageEffectList
+  | readonly [StatBlockAttackGrappleEffect]
   | readonly [
       ...SupportedStatBlockAttackDamageEffectList,
       SupportedStatBlockAttackHitTargetSizeConditionEffect,
@@ -529,9 +531,22 @@ export type StatBlockAttackStraightMovementRider = {
 };
 
 /** A condition a creature can have for as long as an attack's grapple holds it. */
-export const STAT_BLOCK_ATTACK_GRAPPLE_CONDITIONS = ["restrained"] as const;
+export const STAT_BLOCK_ATTACK_GRAPPLE_CONDITIONS = [
+  "restrained",
+  "poisoned",
+] as const;
 export type StatBlockAttackGrappleCondition =
   (typeof STAT_BLOCK_ATTACK_GRAPPLE_CONDITIONS)[number];
+
+/**
+ * "The tentacle can be damaged, freeing a creature it has Grappled when
+ * destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage)."
+ */
+export type StatBlockAttackDestructiblePart = {
+  readonly armorClass: ArmorClass;
+  readonly hitPoints: PositiveInteger;
+  readonly damageImmunities: ReadonlyNonEmptyArray<DamageType>;
+};
 
 /** What an attack's grapple does to the creature for as long as it holds. */
 export type StatBlockAttackGrappleHold = {
@@ -542,6 +557,8 @@ export type StatBlockAttackGrappleHold = {
   readonly escapeCheckRollMode?: "disadvantage";
   /** "Until the grapple ends, the target [...] can't teleport." */
   readonly preventsTeleportation?: true;
+  /** The part that holds the creature, if it can be destroyed to free it. */
+  readonly destructiblePart?: StatBlockAttackDestructiblePart;
 };
 
 /**
@@ -1082,7 +1099,8 @@ type StatBlockAttackAlternativeDamage<Component> = {
 };
 
 export type StatBlockAttackDamage = {
-  readonly baseComponents: ReadonlyNonEmptyArray<StatBlockAttackDamageComponent>;
+  /** Empty for a hit that deals no damage (the Roper's Tentacle). */
+  readonly baseComponents: readonly StatBlockAttackDamageComponent[];
   readonly advantageBonus?: StatBlockAttackDamageComponent;
   readonly straightMovementBonus?: StatBlockAttackDamageComponent;
   readonly alternative?: StatBlockAttackAlternativeDamage<StatBlockAttackDamageComponent>;
@@ -1103,7 +1121,7 @@ export type SelectedStatBlockAttackDamageComponent =
     };
 
 export type SelectedStatBlockAttackDamageComponents = {
-  readonly baseComponents: ReadonlyNonEmptyArray<SelectedStatBlockAttackDamageComponent>;
+  readonly baseComponents: readonly SelectedStatBlockAttackDamageComponent[];
   readonly advantageBonus?: SelectedStatBlockAttackDamageComponent;
   readonly straightMovementBonus?: SelectedStatBlockAttackDamageComponent;
   readonly alternative?: StatBlockAttackAlternativeDamage<SelectedStatBlockAttackDamageComponent>;
@@ -1145,11 +1163,8 @@ export type SelectedStatBlockAttackRollMechanics = OmitEach<
 export function statBlockAttackDamageSelectionForDamage(
   damage: SelectedStatBlockAttackDamage,
 ): StatBlockAttackDamageSelection {
-  const [firstBaseComponent, ...remainingBaseComponents] =
-    damage.baseComponents;
   return statBlockAttackDamageSelectionFromSelectedDamage([
-    statBlockAttackDamageComponentSelection(firstBaseComponent),
-    ...remainingBaseComponents.map(statBlockAttackDamageComponentSelection),
+    ...damage.baseComponents.map(statBlockAttackDamageComponentSelection),
     ...(damage.advantageBonus === undefined
       ? []
       : [statBlockAttackDamageComponentSelection(damage.advantageBonus)]),
