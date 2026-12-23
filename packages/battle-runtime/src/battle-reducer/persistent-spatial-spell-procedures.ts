@@ -48,7 +48,6 @@ import type {
   BattleOrdinaryNeedsHolesResult,
   BattleDirectedRepositionPersistentAreaSaveDamageRollHole,
   BattleDirectedRepositionPersistentAreaSaveDamageTrigger,
-  BattleMovableZoneRepositionMovementHole,
   BattleResolutionInput,
   BattleResolutionInputForSubject,
   BattleResolutionResult,
@@ -82,11 +81,11 @@ import {
   ramMovablePersistentAreaDamageAfterSave,
   ramMovablePersistentAreaMoveDistanceAccepted,
 } from "./collision-reposition-area-hazard.ts";
+import { movablePersistentAreaDamageAfterSave } from "./directed-reposition-area.ts";
+import { resolveCasterMovedPackReposition } from "./caster-move-reposition.ts";
+import { repositionMovementFillIssue } from "./reposition-movement-fill.ts";
 import {
-  movablePersistentAreaDamageAfterSave,
-  movablePersistentAreaMoveDistanceAccepted,
-} from "./directed-reposition-area.ts";
-import {
+  resolveCasterMoveRepositionPersistentAreaSaveDamage,
   resolveOriginAttachedPersistentAreaAreaSaveDamage,
   resolveSpatialManifestationPersistentAreaAreaSaveDamage,
   resolveTranslatingPersistentAreaAreaSaveDamage,
@@ -388,6 +387,14 @@ export function resolvePersistentSpatialSpellProcedureCommand(
           ...input,
           subject,
         });
+      }
+      const bound = boundPersistentAreaSaveDamageEffectForArea(
+        input.state,
+        subject.effectRef,
+        subject.areaId,
+      );
+      if (bound?.kind === "casterMoveReposition") {
+        return resolveCasterMovedPackReposition({ ...input, subject });
       }
       return resolveMovablePersistentAreaRepositionCommand({
         ...input,
@@ -1079,6 +1086,7 @@ function persistentAreaSaveDamageLifecycleFor(
   | "stationary"
   | "sourceTurnTranslation"
   | "originAttached"
+  | "casterMoveReposition"
   | "spatialManifestation"
   | undefined {
   const binding = boundPersistentAreaSaveDamageEffectForArea(
@@ -1129,13 +1137,21 @@ function resolvePersistentAreaSaveDamageCommand(
       ...input,
       subject: { ...input.subject, areaMembershipTrigger },
     });
+  type MovingAreaTrigger = Exclude<
+    BattleTranslatingPersistentAreaSaveDamageMembershipTrigger,
+    { readonly kind: "appearsInArea" }
+  >;
   const originAttached = (
-    areaMembershipTrigger: Exclude<
-      BattleTranslatingPersistentAreaSaveDamageMembershipTrigger,
-      { readonly kind: "appearsInArea" }
-    >,
+    areaMembershipTrigger: MovingAreaTrigger,
   ): BattleResolutionResult =>
     resolveOriginAttachedPersistentAreaAreaSaveDamage({
+      ...input,
+      subject: { ...input.subject, areaMembershipTrigger },
+    });
+  const casterMoveReposition = (
+    areaMembershipTrigger: MovingAreaTrigger,
+  ): BattleResolutionResult =>
+    resolveCasterMoveRepositionPersistentAreaSaveDamage({
       ...input,
       subject: { ...input.subject, areaMembershipTrigger },
     });
@@ -1196,6 +1212,23 @@ function resolvePersistentAreaSaveDamageCommand(
         Match.when({ kind: "areaMovesIntoSpace" }, originAttached),
         Match.when({ kind: "firstEntryOnTurn" }, originAttached),
         Match.when({ kind: "turnEndInArea" }, originAttached),
+        Match.when({ kind: "enemyFirstEntryOnTurn" }, enemyOnly),
+        Match.when({ kind: "enemyTurnStartInArea" }, enemyOnly),
+        Match.exhaustive,
+      ),
+    ),
+    // A pack its caster moves gives no save when it appears (ASSUMPTIONS
+    // A150).
+    Match.when("casterMoveReposition", () =>
+      Match.value(trigger).pipe(
+        Match.when({ kind: "appearsInArea" }, () =>
+          staleSubject(
+            "A pack its caster moves gives no save when it appears.",
+          ),
+        ),
+        Match.when({ kind: "areaMovesIntoSpace" }, casterMoveReposition),
+        Match.when({ kind: "firstEntryOnTurn" }, casterMoveReposition),
+        Match.when({ kind: "turnEndInArea" }, casterMoveReposition),
         Match.when({ kind: "enemyFirstEntryOnTurn" }, enemyOnly),
         Match.when({ kind: "enemyTurnStartInArea" }, enemyOnly),
         Match.exhaustive,
@@ -1694,29 +1727,6 @@ function validateRamMovablePersistentAreaRamMovement(
     : "Movable zone ram movement distance exceeds the spell's maximum.";
 }
 
-/* v8 ignore start -- @preserve -- Malformed ram-movable persistent area reposition fill: discovery fixes the movement hole and offers positive whole-foot movement no greater than the active spell maximum. */
-function validateRamMovablePersistentAreaRepositionMovement(
-  fill: Extract<BattleFill, { readonly kind: "movableZoneRepositionMovement" }>,
-  hole: BattleMovableZoneRepositionMovementHole,
-): string | null {
-  if (fill.holeId !== hole.holeId) {
-    return "Movable zone reposition movement must use the selected sphere movement hole.";
-  }
-  if (
-    Number(fill.value.moveFeet) <= 0 ||
-    !Number.isInteger(fill.value.moveFeet)
-  ) {
-    return "Movable zone reposition movement distance must be a positive integer.";
-  }
-  return ramMovablePersistentAreaMoveDistanceAccepted({
-    moveFeet: Number(fill.value.moveFeet),
-    maxMoveFeet: Number(hole.movableZone.maxMoveFeet),
-  })
-    ? null
-    : "Movable zone reposition movement distance exceeds the spell's maximum.";
-}
-/* v8 ignore stop -- @preserve */
-
 function ramMovablePersistentAreaAdjustedDamage(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
@@ -2157,7 +2167,7 @@ function resolveRamMovablePersistentAreaRepositionCommand(
   if (movementFill === undefined) {
     return needsHolesResult(input.state, input.subject, [movementHole]);
   }
-  const movementValidation = validateRamMovablePersistentAreaRepositionMovement(
+  const movementValidation = repositionMovementFillIssue(
     movementFill,
     movementHole,
   );
@@ -2756,28 +2766,6 @@ function validateMovablePersistentAreaSavingThrowOutcome(
   return "Movable zone saving throw outcome must match the triggering target.";
 }
 
-/* v8 ignore start -- @preserve -- Malformed MovablePersistentArea reposition fill: discovery fixes the movement hole and offers positive whole-foot movement no greater than the active spell maximum. */
-function validateMovablePersistentAreaRepositionMovement(
-  fill: Extract<BattleFill, { readonly kind: "movableZoneRepositionMovement" }>,
-  hole: BattleMovableZoneRepositionMovementHole,
-): string | null {
-  if (fill.holeId !== hole.holeId) {
-    return "Movable zone reposition movement must use the selected movement hole.";
-  }
-  if (!Number.isInteger(fill.value.moveFeet)) {
-    return "Movable zone reposition movement distance must be a positive integer.";
-  }
-  return movablePersistentAreaMoveDistanceAccepted({
-    moveFeet: Number(fill.value.moveFeet),
-    maxMoveFeet: Number(hole.movableZone.maxMoveFeet),
-  })
-    ? null
-    : Number(fill.value.moveFeet) > 0
-      ? "Movable zone reposition movement distance exceeds the spell's maximum."
-      : "Movable zone reposition movement distance must be a positive integer.";
-}
-/* v8 ignore stop -- @preserve */
-
 function movablePersistentAreaAdjustedDamage(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
@@ -3349,7 +3337,7 @@ function resolveMovablePersistentAreaRepositionCommand(
   if (movementFill === undefined) {
     return needsHolesResult(input.state, input.subject, [movementHole]);
   }
-  const movementValidation = validateMovablePersistentAreaRepositionMovement(
+  const movementValidation = repositionMovementFillIssue(
     movementFill,
     movementHole,
   );
