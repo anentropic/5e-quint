@@ -170,12 +170,12 @@ import {
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  adjustedDamageAmounts,
   damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
+  damageTakenWithLinkedAmount,
 } from "./damage-helpers.ts";
 import type { MissedSpellAttackRerollSource } from "./attack-roll-d20-test-rerolls.ts";
 import {
@@ -3771,14 +3771,14 @@ function resolveSpellActInternal(
   const linkedDamage =
     linkedDamageType === undefined
       ? undefined
-      : adjustedDamageAmounts(
+      : damageTakenWithLinkedAmount(
           spellDamageBaseState,
           spellReduction.target,
           spellReduction.damageByType,
           linkedDamageType,
         );
   const spellDamageAmount =
-    linkedDamage?.total ??
+    linkedDamage?.taken.damageAmount ??
     damageAmountByTypeAfterTargetAdjustments(
       input.state,
       spellReduction.target,
@@ -3916,7 +3916,7 @@ function resolveSpellActInternal(
           spellDamageBaseState,
           {
             targetId: target.combatantId,
-            damageAmount: linkedDamage.total,
+            ...linkedDamage.taken,
             spellDamageReductionConsumption: spellReduction.consumption,
           },
           critical,
