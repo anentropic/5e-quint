@@ -290,6 +290,7 @@ import {
   resetAllTranslatingPersistentAreaSavedThisTurn,
   resetAllOriginAttachedPersistentAreaSavedThisTurn,
   resetAllStationaryPersistentAreaSavedThisTurn,
+  resetAllSpatialManifestationPersistentAreaSavedThisTurn,
   resetAllMovablePersistentAreaSavedThisTurn,
   resetAllPersistentAreaSaveCompositeSavedThisTurn,
   resetAllPersistentAreaSaveConditionEscapeSavedThisTurn,
@@ -721,13 +722,8 @@ function persistentAreaSourceTurnTranslationAffectedCombatantIssue(
     : null;
 }
 
-type TranslatingPersistentAreaMovementSaveSubject = Extract<
-  BattleSubject,
-  {
-    readonly tag: "runtimeCommand";
-    readonly command: "persistentAreaSaveDamageSave";
-  }
->;
+type TranslatingPersistentAreaMovementSaveSubject =
+  TranslatingPersistentAreaMovementSaveDamageRequest["subject"];
 
 function persistentAreaSourceTurnTranslationSaveSubject(
   targetId: CombatantId,
@@ -1502,7 +1498,9 @@ function prepareStartingTurn(state: BattleState): BattleState {
           resetAllPersistentAreaSaveCompositeSavedThisTurn(
             resetAllPersistentAreaSaveConditionEscapeSavedThisTurn(
               resetAllMovablePersistentAreaSavedThisTurn(
-                stateAfterStartTimings.combatants,
+                resetAllSpatialManifestationPersistentAreaSavedThisTurn(
+                  stateAfterStartTimings.combatants,
+                ),
               ),
             ),
           ),
