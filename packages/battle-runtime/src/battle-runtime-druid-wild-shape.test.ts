@@ -1,5 +1,6 @@
 import { firstMeleeAttack } from "./attack-roll-spatial.test-support.ts";
 import { attackRollModeContributions } from "./battle-reducer/attack-roll-mode-collector.ts";
+import { opportunityAttackExecutionCandidates } from "./battle-reducer/movement-speed.ts";
 import { savingThrowContributions } from "./battle-reducer/saving-throw-modifier-collector.ts";
 import { BATTLE_WITHOUT_AURAS } from "./condition-ledger.test-support.ts";
 import {
@@ -3994,6 +3995,67 @@ test("a form's Bloodied trait reads the druid's Hit Points while it is in the fo
   ]);
 });
 
+test.each([
+  {
+    trait: {
+      name: "Agile",
+      description:
+        "The form doesn't provoke an Opportunity Attack when it moves out of an enemy's reach.",
+      effect: { kind: "movement_does_not_provoke_opportunity_attacks" },
+    },
+    inForm: { walk: false, fly: false },
+  },
+  {
+    trait: {
+      name: "Flyby",
+      description:
+        "The form doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      effect: { kind: "flying_does_not_provoke_opportunity_attacks" },
+    },
+    inForm: { walk: true, fly: false },
+  },
+] as const)(
+  "a form's $trait.name decides whether the druid provokes Opportunity Attacks as long as the form lasts",
+  ({ trait, inForm }) => {
+    const initial = druidWildShapeSession({
+      knownForms: druidWildShapeKnownFormsReplacingRidingHorse(
+        syntheticCoordinatedShape([trait]),
+      ),
+    }).state;
+    const provokes = (state: BattleState) => {
+      const provokesWith = (speedKind: "walk" | "fly") =>
+        opportunityAttackExecutionCandidates(
+          state,
+          goblinId,
+          druidId,
+          undefined,
+          speedKind,
+        ).length > 0;
+      return { walk: provokesWith("walk"), fly: provokesWith("fly") };
+    };
+    const assumed = requireResolved(
+      resolveDruidWildShapeWithoutLoadoutEquipment(
+        initial,
+        wildShapeSubject(initial, {
+          action: "assumeForm",
+          formStatBlockId: syntheticCoordinatedShapeId,
+        }),
+      ),
+    ).state;
+    const dismissTurn = restoreBonusAction(assumed);
+    const dismissed = requireResolved(
+      resolveDruidWildShape(
+        dismissTurn,
+        wildShapeSubject(dismissTurn, { action: "dismiss" }),
+      ),
+    ).state;
+
+    expect(provokes(initial)).toEqual({ walk: true, fly: true });
+    expect(provokes(assumed)).toEqual(inForm);
+    expect(provokes(dismissed)).toEqual({ walk: true, fly: true });
+  },
+);
+
 test("a new form is in no light until the table reports it", () => {
   const form = syntheticCoordinatedShape([
     {
@@ -4191,8 +4253,12 @@ test("classifies eligible Wild Shape Beast action surfaces without making ids th
         }),
       }),
       expect.objectContaining({
-        category: "tableOrProseOnlyTrait",
+        category: "traitDerivedUnprovokingMovement",
         exampleStatBlockIds: expect.arrayContaining([ratId]),
+      }),
+      expect.objectContaining({
+        category: "tableOrProseOnlyTrait",
+        exampleStatBlockIds: expect.arrayContaining([spiderId]),
       }),
       expect.objectContaining({
         category: "statBlockActionMultiattack",
