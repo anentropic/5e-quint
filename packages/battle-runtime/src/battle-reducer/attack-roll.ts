@@ -217,6 +217,7 @@ import {
   type AttackRollModeContribution,
   type AttackRollModeMeans,
 } from "./attack-roll-mode-collector.ts";
+import { rolledTurnBehaviorAllowsOnlyOneMeleeAttack } from "./rolled-turn-behavior.ts";
 
 type SelectedWeaponMasteryProperty = {
   readonly attack: CharacterWeaponAttackActionOption;
@@ -1367,6 +1368,18 @@ export function recordHuntersPreyHordeBreakerUsed(
       };
 }
 
+/** Whether an attack on the target can be followed by one on another creature. */
+function followUpAttackIsAllowed(
+  state: BattleState,
+  attackerId: CombatantId,
+  targetId: CombatantId,
+): boolean {
+  return (
+    state.combatants.has(targetId) &&
+    !rolledTurnBehaviorAllowsOnlyOneMeleeAttack(state, attackerId)
+  );
+}
+
 /**
  * The Horde Breaker attack that may follow the attacker's attack, or null.
  * `state` has the ammunition of the attack it follows already spent.
@@ -1387,7 +1400,7 @@ export function huntersPreyHordeBreakerSelection(
     // Action, and the attack Horde Breaker follows has fired it (SRD
     // "Loading").
     attackFiresLoadingWeapon(attack) ||
-    !state.combatants.has(targetId)
+    !followUpAttackIsAllowed(state, attackerId, targetId)
   ) {
     return null;
   }
@@ -1525,7 +1538,7 @@ export function weaponMasteryCleaveSelection(
   grantedBy: AttackGrant,
 ): FollowUpAttackSelection | null {
   if (
-    !state.combatants.has(targetId) ||
+    !followUpAttackIsAllowed(state, attackerId, targetId) ||
     state.currentTurnResources.weaponMasteryCleaveAttackersUsedThisTurn.includes(
       attackerId,
     )

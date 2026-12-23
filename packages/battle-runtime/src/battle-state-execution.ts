@@ -4387,6 +4387,22 @@ type SupportedSpellInvocationShape =
   | {
       readonly access: LeveledSpellAccess;
       readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "saveGatedRolledTurnBehavior";
+      readonly turnBehavior: RolledTurnBehaviorTable;
+      readonly spell: BattleSpellAdmissionSource;
+      readonly actionCost: "magicAction";
+      readonly ability: Extract<Ability, "wis">;
+      readonly dc: DcSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "pointOriginSphere" }
+      >;
+      readonly rangeFeet: MovementFeet;
+      readonly durationTicks: ElapsedTimeTicks;
+    }
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
       readonly procedure: "saveGatedTurnConstraintBundle";
       readonly constraints: SaveGatedTurnConstraintFacts;
       readonly spell: BattleSpellAdmissionSource;
@@ -4892,6 +4908,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "saveGatedConditionWithRepeat"
       | "saveGatedAreaControl"
       | "saveGatedTurnConstraintBundle"
+      | "saveGatedRolledTurnBehavior"
       | "compelledNextTurnBehavior"
       | "persistentAreaSaveCondition"
       | "persistentAreaSaveConditionEscape"
@@ -4999,6 +5016,8 @@ export type BattleTurnResources = ActionEconomyState & {
   readonly actionResources: readonly RuntimeActionResource[];
   readonly currentHasBonusAction: boolean;
   readonly compelledHalt: BattleCompelledHaltTurnSuppression | null;
+  /** What the current actor rolled to do this turn. */
+  readonly rolledTurnBehavior: RolledTurnBehavior | null;
   readonly jumpDistanceMultiplier: BattleJumpDistanceMultiplier | null;
   readonly heightenedStepOfTheWindCarriedCreatures: readonly HeightenedStepOfTheWindCarriedCreature[];
   readonly spellSlotUsesThisTurn: readonly BattleTurnSpellSlotUse[];
@@ -7064,6 +7083,22 @@ export type BattleSpellTurnStartDamageRollHole = Extract<
   /** The modifiers the caster's features can add to this later roll. */
   readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
 };
+/**
+ * The roll for a creature's behavior on the turn it is starting, or, when that
+ * roll has it move in a random direction, the roll for the direction.
+ */
+export type BattleRolledTurnBehaviorRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly rolledTurnBehavior: {
+    readonly targetId: CombatantId;
+    readonly effectRef: BattleEffectExecutionRef;
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly sourceCombatantId: CombatantId;
+    readonly roll: RolledTurnBehaviorRoll;
+  };
+};
 export type BattleSpellTurnEndDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
@@ -8632,6 +8667,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "spellAuraTurnStartHealing",
   "conditionTurnStartDamage",
   "spellTurnStartDamageAndSave",
+  "rolledTurnBehavior",
   "persistentAreaSourceTurnTranslation",
 ] as const;
 export type BattleStartTurnOccurrenceKind =
@@ -8976,6 +9012,7 @@ export type BattleHole =
   | BattleSpellDamageReductionRollHole
   | BattleSourceDamageRollPenaltyRollHole
   | BattleDuplicateHitInterceptionRollHole
+  | BattleRolledTurnBehaviorRollHole
   | BattleSpellTurnStartDamageRollHole
   | BattleSpellTurnEndDamageRollHole
   | BattleMeleeHitRetaliatoryDamageRollHole
@@ -9674,6 +9711,11 @@ export type BattleFill =
     };
 
 import type { BattleObserverSenses } from "./battle-reducer/observer-sight.ts";
+import type {
+  RolledTurnBehavior,
+  RolledTurnBehaviorRoll,
+  RolledTurnBehaviorTable,
+} from "./procedure-execution/rolled-turn-behavior.ts";
 export type { BattleObserverSenses };
 
 export type BattleResolutionCandidateInput = {
@@ -10377,6 +10419,9 @@ export type BattleTurnSnapshot = {
   readonly actionTakenThisTurn: boolean;
   /** The current turn's unspent Bonus Action quota, not discovered action availability. */
   readonly bonusActionQuotaAvailable: boolean;
+  /** What the current actor's roll for its turn makes it do, while that lasts. */
+  /** What the current actor rolled to do this turn. */
+  readonly rolledTurnBehavior: RolledTurnBehavior | null;
   /** The current turn's free object interaction. */
   readonly objectInteraction: ObjectInteractionState;
   readonly jumpDistanceMultiplier: BattleJumpDistanceMultiplier | null;
