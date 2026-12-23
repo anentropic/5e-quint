@@ -41,6 +41,17 @@ function invocationSourceRef(invocation: AuthoredSpellInvocation) {
     : { tag: "classSpellcasting" as const };
 }
 
+/** The length of the Cone the spell is cast in, where its item prints one. */
+function itemPrintedConeLengthFeet(invocation: AuthoredSpellInvocation) {
+  const { castingSource } = invocation.spell;
+  return castingSource.tag === "spellAccess" &&
+    castingSource.printedConeLengthFeet !== undefined &&
+    "targeting" in invocation &&
+    invocation.targeting.kind === "selfOriginCone"
+    ? invocation.targeting.lengthFeet
+    : undefined;
+}
+
 export function supportedSpellInvocationRef(
   invocation: AuthoredSpellInvocation,
 ): SpellInvocationRef {
@@ -75,6 +86,7 @@ export function supportedSpellInvocationRef(
             castLevel,
             value.procedure,
             invocationSourceRef(value),
+            itemPrintedConeLengthFeet(value),
           ),
         ),
         Match.when({ tag: "spellSlot" }, (resource) =>
