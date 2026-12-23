@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "schemaSha256": "42d55c33c61ad2c2de2802636ced7bee78e99bf2d452f9a8fe64273c415caeaf",
+  "schemaSha256": "ae0f25af9f94686d0cd4e97fd0b9dcb32141217eb6d71ad57e72a9c6a6728022",
   "dependencyContractSha256": "0c4bd2e3e907456580b352eed7dd7080c82fb09ef710c53574530fca24def618",
   "cases": [
     {
       "name": "valid published aggregate",
-      "inputSha256": "dcda865dfa5ce8d7ebd348d368e8d1d26a4930f96f2726a6c16d2d39bc7fb44d",
+      "inputSha256": "c7f6758488416cf65044e1fe37a87b977878b6440b50330df102e2bcd273a317",
       "expected": {
         "tag": "accepted"
       }
@@ -2396,7 +2396,7 @@
     },
     {
       "name": "canonical dependency role: unit.mechanics.creature.normalForms[].statBlockId",
-      "inputSha256": "e811819f3006da4203f4d528eed496ac58572d55993755b55ab1bca4b0815b86",
+      "inputSha256": "756ad495d523408239e64a1dd6bcd95169508e7c642d9a3ad45496b7c926c841",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -2482,7 +2482,7 @@
     },
     {
       "name": "canonical dependency role: unit.mechanics.deathAftermath[].statBlockId",
-      "inputSha256": "a350df2155842389455a3b0d18ac2ac5afcbf59b5280bbd054e38397af854ddb",
+      "inputSha256": "c8474de13ee37af570ab798081f718537be2cdaf7c1228c2cf73972237a88357",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -2599,7 +2599,7 @@
     },
     {
       "name": "canonical dependency role: unit.mechanics.menu[].options[].monsterId",
-      "inputSha256": "7a02bb8fbdef0997b0d058246844b0e950d51fe1c894a8bd62333ebc611ee26b",
+      "inputSha256": "710d866060cd680fff4f85f40bce635844dc11ceba6b553e6940685781608706",
       "expected": {
         "tag": "rejected",
         "issues": [

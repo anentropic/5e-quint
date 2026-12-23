@@ -2,7 +2,11 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.activation-alternate-cost
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.ongoing-feature-condition-immunity
-import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
+import {
+  combatantHalfHitPointMaximum,
+  combatantIsBloodied,
+  effectiveHitPointMaximum,
+} from "./hit-point-maximum.ts";
 import { battleCreatureWithActiveEffects } from "../active-effect/condition-ledger.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
 import { conditionsEndedOnOngoingFeatureEntry } from "./ongoing-feature-augment.ts";
@@ -173,8 +177,6 @@ import {
   bardicInspirationGrantTargetHoleId,
   bardicInspirationTargetCanPerceiveSurroundings,
   characterTotalLevel,
-  combatantHalfHitPointMaximum,
-  combatantIsBloodied,
   diceExprLabel,
   magicActionAreaSaveDamageHealingDamageRollHole,
   magicActionAreaSaveDamageHealingDamageRollHoleId,
