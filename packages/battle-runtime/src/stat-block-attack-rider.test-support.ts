@@ -36,6 +36,7 @@ import {
   unitLibrary,
 } from "./battle-runtime.test-support.ts";
 import {
+  discoverBattleActCandidates,
   initiativeScore,
   snapshotBattle,
   type BattleFill,
@@ -91,14 +92,25 @@ const ammunitionStocksFor = ({ statBlock }: StatBlockRecord) => {
   }));
 };
 
-/** For a monster whose other sections the battle can't start with yet. */
+/**
+ * For a monster whose other sections, or whose saving throw actions (the Iron
+ * Golem's Poison Breath), the battle can't start with yet.
+ */
 const withOnlyItsActions = (statBlock: StatBlockRecord): StatBlockRecord => {
   const {
     bonusActions: _bonusActions,
     legendaryActions: _legendaryActions,
+    actions = [],
     ...rest
   } = statBlock.statBlock;
-  return { ...statBlock, statBlock: rest };
+  const [first, ...others] = actions.filter(
+    (entry) => entry.kind !== "executable" || entry.procedure.kind !== "save",
+  );
+  if (first === undefined) throw new Error("Expected an action.");
+  return {
+    ...statBlock,
+    statBlock: { ...rest, actions: [first, ...others] },
+  };
 };
 
 /**
@@ -251,6 +263,18 @@ export const battleAfterAttack = (
   input: Omit<Parameters<typeof rolledAttack>[0], "notation">,
 ): BattleState =>
   requireResolved(rolledAttack({ ...input, notation: "static" }).result).state;
+
+/** The battle once the monster has taken its Multiattack action. */
+export const afterMultiattack = (state: BattleState): BattleState => {
+  const multiattack = discoverBattleActCandidates(state).find(
+    ({ subject }) =>
+      subject.tag === "action" && subject.action === "multiattack",
+  );
+  if (multiattack === undefined) throw new Error("Expected Multiattack.");
+  return requireResolved(
+    resolveBattleSubject({ state, subject: multiattack.subject, fills: [] }),
+  ).state;
+};
 
 export const combatantHasCondition = (
   state: BattleState,
