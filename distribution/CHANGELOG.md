@@ -2,6 +2,20 @@
 
 ## 0.2.0 — unreleased
 
+- Regeneration runs in battles. The Oni and the Shield Guardian regain 10 Hit
+  Points at the start of each of their turns while they have at least 1. The Troll
+  regains 15 and the Troll Limb 5, unless Acid or Fire damage stopped it for that
+  turn. A Troll that drops to 0 Hit Points no longer dies there: it is
+  Unconscious until its turn starts, and then regenerates or dies
+  (ASSUMPTIONS.md A161).
+- Breaking: Regeneration has the new effect kinds
+  `regain_hit_points_at_turn_start_above_zero` and
+  `regain_hit_points_at_turn_start_and_die_only_without_it`, and is a new kind of
+  start-turn occurrence, `regeneration`. A creature's `zeroHpLifecycle` can have
+  the new policy `diesAtTurnStartAtZeroHp`, whose `dead` says whether it died: at
+  0 Hit Points it is alive until then. A Troll needs `regeneration` in its
+  execution state, so Play Session continuations saved before this change with
+  one no longer decode.
 - The Hydra's heads run in battles. A head dies when the damage of one turn
   reaches 25, and the Hydra dies with its last one. At the end of its turn it
   grows two heads for each that died and regains 20 Hit Points, unless it took

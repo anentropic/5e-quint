@@ -362,15 +362,15 @@ type SnapshotCombatant = Extract<
 >["snapshot"]["combatants"][number];
 
 function targetIsDead(target: SnapshotCombatant): boolean {
-  return target.zeroHpLifecycle.policy === "diesAtZeroHp"
-    ? target.zeroHpLifecycle.dead
-    : deathSaveStateIsDead(target.zeroHpLifecycle.deathSaves);
+  return target.zeroHpLifecycle.policy === "usesDeathSavingThrows"
+    ? deathSaveStateIsDead(target.zeroHpLifecycle.deathSaves)
+    : target.zeroHpLifecycle.dead;
 }
 
 function targetDeathSavingThrowFailures(target: SnapshotCombatant): number {
-  return target.zeroHpLifecycle.policy === "diesAtZeroHp"
-    ? 0
-    : Number(deathSaveStateFailures(target.zeroHpLifecycle.deathSaves));
+  return target.zeroHpLifecycle.policy === "usesDeathSavingThrows"
+    ? Number(deathSaveStateFailures(target.zeroHpLifecycle.deathSaves))
+    : 0;
 }
 
 function normalizeQuintState(raw: unknown): Projection {

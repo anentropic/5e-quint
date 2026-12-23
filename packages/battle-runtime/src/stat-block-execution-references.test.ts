@@ -3037,6 +3037,66 @@ describe("Stat Block execution references", () => {
     ]);
   });
 
+  test("restores what stops a troll's Regeneration", () => {
+    const actorId = combatantId("combatant:regeneration-restoration");
+    const statBlocks = [
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_troll"),
+      ),
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_oni"),
+      ),
+    ] as const;
+    const [troll, oni] = isolatedStatBlockAdmissions(actorId, statBlocks);
+    if (troll === undefined || oni === undefined) {
+      throw new Error("Expected two admitted Stat Blocks.");
+    }
+    const trollSnapshot = statBlockExecutionSnapshot(troll.execution);
+    const { regeneration, ...withoutRegeneration } = trollSnapshot;
+    expect(regeneration).toEqual({
+      preventedThisTurn: false,
+      preventedNextTurn: false,
+    });
+    const oniSnapshot = statBlockExecutionSnapshot(oni.execution);
+    expect(oniSnapshot).not.toHaveProperty("regeneration");
+    const restore = (
+      trollState: typeof trollSnapshot,
+      oniState: typeof oniSnapshot,
+    ) =>
+      restoreStatBlockExecutionAdmissions(isolatedExecutionBattleId, actorId, [
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[0]),
+          snapshot: trollState,
+        },
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[1]),
+          snapshot: oniState,
+        },
+      ]);
+
+    const burned = { preventedThisTurn: false, preventedNextTurn: true };
+    const restored = restore(
+      { ...trollSnapshot, regeneration: burned },
+      oniSnapshot,
+    );
+    if (Result.isFailure(restored)) throw new Error("Expected a restoration.");
+    expect(restored.success[0]?.execution.regeneration).toEqual(burned);
+
+    const mismatched = restore(withoutRegeneration, {
+      ...oniSnapshot,
+      regeneration: burned,
+    });
+    if (Result.isSuccess(mismatched)) {
+      throw new Error("Expected each mismatch to be reported.");
+    }
+    expect(mismatched.failure).toMatchObject([
+      { restorationIndex: 0, reason: "regenerationMismatch" },
+      { restorationIndex: 1, reason: "regenerationMismatch" },
+    ]);
+  });
+
   test("restores an ordered cohort without resetting later-form execution scopes", () => {
     const actorId = combatantId("execution-ref-restored-cohort");
     const firstForm = monsterResourceStatBlock();

@@ -59,6 +59,7 @@ import {
   type BattleStatBlockRuntimeThrownGear,
   type BattleStatBlockRuntimeResource,
   type StatBlockMultipleHeadsState,
+  type StatBlockRegenerationState,
   type BattleStatBlockRuntimeSpellcastingGroup,
   type StatBlockSpellcastingGroup,
   type StatBlockExecutionState,
@@ -103,7 +104,8 @@ export type StatBlockExecutionRestoreIssue = {
     | "invalidLegendaryActionUses"
     | "procedureBindingsMismatch"
     | "resourcePoolsMismatch"
-    | "multipleHeadsMismatch";
+    | "multipleHeadsMismatch"
+    | "regenerationMismatch";
 };
 
 type ExecutionReferenceAllocator = {
@@ -231,6 +233,9 @@ export type AdmittedStatBlockOccurrences = {
   readonly emanationAuras: BattleStatBlockCombatantSource["statBlock"]["emanationAuras"];
   readonly multipleHeads?: NonNullable<
     BattleStatBlockCombatantSource["statBlock"]["multipleHeads"]
+  >;
+  readonly regeneration?: NonNullable<
+    BattleStatBlockCombatantSource["statBlock"]["regeneration"]
   >;
   readonly resources: readonly BattleStatBlockRuntimeResource[];
 };
@@ -401,6 +406,7 @@ function admitStatBlock(
       spellcastings,
       emanationAuras: statBlock.statBlock.emanationAuras,
       ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
+      ...optionalProperty("regeneration", statBlock.statBlock.regeneration),
       resources: statBlock.resources,
     },
   };
@@ -701,6 +707,10 @@ function allocateStatBlockExecution(
         "multipleHeads",
         startingHeads(admitted.multipleHeads),
       ),
+      ...optionalProperty(
+        "regeneration",
+        startingRegeneration(admitted.regeneration),
+      ),
     }),
     procedureRefs,
   };
@@ -718,6 +728,15 @@ function startingHeads(
     growthPrevented: false,
     opportunityAttackReactionsSpent: NonNegativeInteger(0),
   };
+}
+
+/** Nothing has stopped the Regeneration yet of a creature that damage can stop. */
+function startingRegeneration(
+  trait: AdmittedStatBlockOccurrences["regeneration"],
+): StatBlockRegenerationState | undefined {
+  return trait?.kind === "diesOnlyWithoutIt"
+    ? { preventedThisTurn: false, preventedNextTurn: false }
+    : undefined;
 }
 
 /** A full pool for uses the Stat Block does not list among its resources. */
@@ -1030,6 +1049,23 @@ function validateStatBlockExecutionRestoration<
   });
 }
 
+/** The state of a trait the creature lacks, or a trait's state that is missing. */
+function statBlockTraitStateMismatch(
+  snapshot: StatBlockExecutionSnapshot,
+  expected: StatBlockExecutionState,
+): "multipleHeadsMismatch" | "regenerationMismatch" | null {
+  if (
+    (snapshot.multipleHeads === undefined) !==
+    (expected.multipleHeads === undefined)
+  ) {
+    return "multipleHeadsMismatch";
+  }
+  return (snapshot.regeneration === undefined) ===
+    (expected.regeneration === undefined)
+    ? null
+    : "regenerationMismatch";
+}
+
 function restoreStatBlockExecutionAdmissionAtIndex<
   TStatBlock extends BattleStatBlockExecutionSource,
 >(
@@ -1126,15 +1162,16 @@ function restoreStatBlockExecutionAdmissionAtIndex<
       ),
     );
   }
-  if (
-    (snapshot.multipleHeads === undefined) !==
-    (expected.execution.multipleHeads === undefined)
-  ) {
+  const traitStateMismatch = statBlockTraitStateMismatch(
+    snapshot,
+    expected.execution,
+  );
+  if (traitStateMismatch !== null) {
     return Result.fail(
       statBlockExecutionRestoreIssue(
         restorationIndex,
         snapshot.scopeRef,
-        "multipleHeadsMismatch",
+        traitStateMismatch,
       ),
     );
   }
@@ -1149,6 +1186,7 @@ function restoreStatBlockExecutionAdmissionAtIndex<
         ],
         resourcePools: restoredResourcePools,
         ...optionalProperty("multipleHeads", snapshot.multipleHeads),
+        ...optionalProperty("regeneration", snapshot.regeneration),
       }),
     }),
   );

@@ -246,6 +246,34 @@ const traits = fc.oneof(
         effect: { kind },
       },
     ]),
+  fc.constantFrom(5, 10, 15).map((hitPoints) => [
+    {
+      name: "Synthetic Trait",
+      description: "Synthetic comparison evidence.",
+      effect: {
+        kind: "regain_hit_points_at_turn_start_above_zero" as const,
+        hitPoints,
+      },
+    },
+  ]),
+  fc
+    .record({
+      hitPoints: fc.constantFrom(5, 10, 15),
+      preventedByDamageTypes: fc.constantFrom(
+        ["acid", "fire"] as const,
+        ["radiant"] as const,
+      ),
+    })
+    .map((regeneration) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect: {
+          kind: "regain_hit_points_at_turn_start_and_die_only_without_it" as const,
+          ...regeneration,
+        },
+      },
+    ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
     {
       name: "Synthetic Trait",
@@ -585,6 +613,19 @@ function expectIndependentProjectionInvariants(
       Match.when({ kind: "multiple_heads" }, ({ heads }) => {
         expect(heads).toBeGreaterThan(1);
       }),
+      Match.when(
+        { kind: "regain_hit_points_at_turn_start_above_zero" },
+        ({ hitPoints }) => {
+          expect(hitPoints).toBeGreaterThan(0);
+        },
+      ),
+      Match.when(
+        { kind: "regain_hit_points_at_turn_start_and_die_only_without_it" },
+        ({ hitPoints, preventedByDamageTypes }) => {
+          expect(hitPoints).toBeGreaterThan(0);
+          expect(preventedByDamageTypes.length).toBeGreaterThan(0);
+        },
+      ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {
         expect(chosenFrom).toBe("resistances_list");
       }),

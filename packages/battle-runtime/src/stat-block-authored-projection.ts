@@ -48,6 +48,7 @@ import {
   statBlockTraitGivesAutomaticMagicDefense,
   statBlockTraitGivesOpportunityAttackReactionPerExtraHead,
   statBlockTraitMultipleHeads,
+  statBlockTraitRegeneration,
   statBlockTraitGivesReactionOnEveryTurn,
   statBlockTraitSaveDamageReplacements,
   statBlockTraitStateAttackRollModes,
@@ -324,6 +325,10 @@ function runtimeStatBlockProjection(
     ),
     opportunityAttackReactionPerExtraHead:
       statBlockTraitGivesOpportunityAttackReactionPerExtraHead(source.traits),
+    ...optionalProperty(
+      "regeneration",
+      statBlockTraitRegeneration(source.traits),
+    ),
     ...(source.savingThrowModifiers === undefined
       ? {}
       : { savingThrowModifiers: source.savingThrowModifiers }),

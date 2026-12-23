@@ -7944,7 +7944,7 @@ export const BattleFillSchema: Schema.Codec<
 
 const BattleCreatureZeroHpLifecycleSnapshotSchema = Schema.Union([
   Schema.Struct({
-    policy: Schema.Literal("diesAtZeroHp"),
+    policy: Schema.Literals(["diesAtZeroHp", "diesAtTurnStartAtZeroHp"]),
     dead: Schema.Boolean,
   }),
   Schema.Struct({
@@ -8458,6 +8458,11 @@ const StatBlockMultipleHeadsStateSchema = Schema.Struct({
   opportunityAttackReactionsSpent: HeadCountSchema,
 });
 
+const StatBlockRegenerationStateSchema = Schema.Struct({
+  preventedThisTurn: Schema.Boolean,
+  preventedNextTurn: Schema.Boolean,
+});
+
 const StatBlockBonusActionOptionProcedureSchema = Schema.Struct({
   kind: Schema.Literal("bonusActionOption"),
   section: Schema.Literal("bonusActions"),
@@ -8559,6 +8564,9 @@ type StatBlockExecutionSnapshotShapeCodec = Schema.Struct<{
   readonly multipleHeads: Schema.optionalKey<
     typeof StatBlockMultipleHeadsStateSchema
   >;
+  readonly regeneration: Schema.optionalKey<
+    typeof StatBlockRegenerationStateSchema
+  >;
 }>;
 
 const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCodec =
@@ -8567,6 +8575,7 @@ const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCode
     procedureBindings: Schema.Array(StatBlockProcedureBindingSnapshotSchema),
     resourcePools: Schema.Array(StatBlockResourcePoolStateSchema),
     multipleHeads: Schema.optionalKey(StatBlockMultipleHeadsStateSchema),
+    regeneration: Schema.optionalKey(StatBlockRegenerationStateSchema),
   });
 
 export const StatBlockExecutionSnapshotSchema: Schema.Codec<

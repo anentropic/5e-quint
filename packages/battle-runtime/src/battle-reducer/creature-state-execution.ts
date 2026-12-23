@@ -556,6 +556,7 @@ export function combatantZeroHpLifecycleSnapshot(
       policy: lifecycle.policy,
       dead: combatant.hp === 0,
     })),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, (lifecycle) => lifecycle),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) => ({
       policy: lifecycle.policy,
       deathSaves: lifecycle.deathSaves,

@@ -55,6 +55,10 @@ import {
   creatureHeadsAfterRevival,
 } from "./multiple-heads.ts";
 import {
+  creatureRegenerationAfterDamage,
+  turnStartRegenerationHitPoints,
+} from "./regeneration.ts";
+import {
   applyCondition,
   hasCondition,
   removeCondition,
@@ -510,13 +514,7 @@ function battleCreatureStateAfterHitPointIncrease(
         nextHp,
         removeCondition(combatant.standaloneConditions, "unconscious"),
       ),
-      zeroHpLifecycle:
-        combatant.zeroHpLifecycle.policy === "usesDeathSavingThrows"
-          ? {
-              ...combatant.zeroHpLifecycle,
-              deathSaves: resetDeathSaveRuntimeState(),
-            }
-          : combatant.zeroHpLifecycle,
+      zeroHpLifecycle: zeroHpLifecycleAboveZero(combatant.zeroHpLifecycle),
     };
   }
   if (combatant.positiveHpUnconscious !== null) {
@@ -530,6 +528,22 @@ function battleCreatureStateAfterHitPointIncrease(
     combatant,
     nextHp,
     combatant.standaloneConditions,
+  );
+}
+
+/** The lifecycle of a creature that has Hit Points again. */
+function zeroHpLifecycleAboveZero(lifecycle: ZeroHpLifecycle): ZeroHpLifecycle {
+  return Match.value(lifecycle).pipe(
+    Match.when({ policy: "diesAtZeroHp" }, (same) => same),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, (same) => ({
+      ...same,
+      dead: false,
+    })),
+    Match.when({ policy: "usesDeathSavingThrows" }, (same) => ({
+      ...same,
+      deathSaves: resetDeathSaveRuntimeState(),
+    })),
+    Match.exhaustive,
   );
 }
 
@@ -724,7 +738,10 @@ function creatureWithHitPointMaximumReduction(
     : reduced;
 }
 
-/** The creature killed outright, its Hit Points at 0. */
+/**
+ * The creature killed outright, its Hit Points at 0. One that dies only when it
+ * doesn't regenerate stays there until its turn starts.
+ */
 function creatureDeadAtZeroHitPoints(
   creature: BattleCreatureState,
 ): BattleCreatureState {
@@ -1514,7 +1531,7 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     return { damaged: resolved, targetReducedToZeroHitPoints: false };
   }
   const { creature: damaged, allHeadsDied } = creatureHeadsAfterDamage(
-    resolved,
+    creatureRegenerationAfterDamage(resolved, input),
     input,
   );
   if (allHeadsDied) {
@@ -1856,6 +1873,25 @@ export function creatureAfterHeadsGrow(
   return applyHpHealing(grown.creature, grown.hitPointsRegained);
 }
 
+/**
+ * The creature once its Regeneration did what it does as its turn starts. One
+ * that dies only without it dies if it is still at 0 Hit Points.
+ */
+export function creatureAfterTurnStartRegeneration(
+  creature: BattleCreatureState,
+): BattleCreatureState {
+  const hitPoints = turnStartRegenerationHitPoints(creature);
+  if (hitPoints === null) return creature;
+  const regenerated = applyHpHealing(creature, hitPoints);
+  return Number(regenerated.hp) === 0 &&
+    regenerated.zeroHpLifecycle.policy === "diesAtTurnStartAtZeroHp"
+    ? {
+        ...regenerated,
+        zeroHpLifecycle: { ...regenerated.zeroHpLifecycle, dead: true },
+      }
+    : regenerated;
+}
+
 /** Whether an effect keeps the creature from regaining Hit Points. */
 export function hitPointRegainPrevented(
   combatant: BattleCreatureState,
@@ -1882,15 +1918,29 @@ export function applyInitialZeroHpLifecycle<
     Match.when({ policy: "diesAtZeroHp" }, () =>
       withoutConcentration(combatant),
     ),
-    Match.when({ policy: "usesDeathSavingThrows" }, () => ({
-      ...battleCreatureStateWithKnockOutPreservedConditions(
-        combatant,
-        applyCondition(combatant.standaloneConditions, "unconscious"),
-      ),
-    })),
+    Match.whenOr(
+      { policy: "diesAtTurnStartAtZeroHp" },
+      { policy: "usesDeathSavingThrows" },
+      () => ({
+        ...battleCreatureStateWithKnockOutPreservedConditions(
+          combatant,
+          applyCondition(combatant.standaloneConditions, "unconscious"),
+        ),
+      }),
+    ),
     Match.exhaustive,
   );
   return { ...lifecycleState, origin: combatant.origin };
+}
+
+function creatureUnconsciousAtZeroHitPoints(
+  combatant: BattleCreatureState,
+): BattleCreatureState {
+  return battleCreatureStateWithoutKnockOut(
+    withoutConcentration(combatant),
+    combatant.hp,
+    applyCondition(combatant.standaloneConditions, "unconscious"),
+  );
 }
 
 function applyDropToZeroHpLifecycle(
@@ -1904,12 +1954,11 @@ function applyDropToZeroHpLifecycle(
         combatant.standaloneConditions,
       ),
     })),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, () =>
+      creatureUnconsciousAtZeroHitPoints(combatant),
+    ),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) => ({
-      ...battleCreatureStateWithoutKnockOut(
-        withoutConcentration(combatant),
-        combatant.hp,
-        applyCondition(combatant.standaloneConditions, "unconscious"),
-      ),
+      ...creatureUnconsciousAtZeroHitPoints(combatant),
       zeroHpLifecycle: {
         ...lifecycle,
         deathSaves: resetDeathSaveRuntimeState(),
@@ -1931,12 +1980,11 @@ function applyDamageAtZeroHp(
         combatant.standaloneConditions,
       ),
     })),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, () =>
+      creatureUnconsciousAtZeroHitPoints(combatant),
+    ),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) => ({
-      ...battleCreatureStateWithoutKnockOut(
-        withoutConcentration(combatant),
-        combatant.hp,
-        applyCondition(combatant.standaloneConditions, "unconscious"),
-      ),
+      ...creatureUnconsciousAtZeroHitPoints(combatant),
       zeroHpLifecycle: {
         ...lifecycle,
         deathSaves: addDeathFailures(
@@ -2191,12 +2239,11 @@ function applyInstantDeath(
         combatant.standaloneConditions,
       ),
     })),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, () =>
+      creatureUnconsciousAtZeroHitPoints(combatant),
+    ),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) => ({
-      ...battleCreatureStateWithoutKnockOut(
-        withoutConcentration(combatant),
-        combatant.hp,
-        applyCondition(combatant.standaloneConditions, "unconscious"),
-      ),
+      ...creatureUnconsciousAtZeroHitPoints(combatant),
       zeroHpLifecycle: {
         ...lifecycle,
         deathSaves: addDeathFailures(lifecycle.deathSaves, deathSaveCount(3)),

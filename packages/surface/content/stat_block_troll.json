@@ -167,6 +167,14 @@
       },
       {
         "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+        "effect": {
+          "hitPoints": 15,
+          "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+          "preventedByDamageTypes": [
+            "acid",
+            "fire"
+          ]
+        },
         "name": "Regeneration"
       }
     ]

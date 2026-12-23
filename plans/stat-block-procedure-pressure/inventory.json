@@ -3976,8 +3976,8 @@
     "procedureReference": 90
   },
   "dispositionCounts": {
-    "executable": 1588,
-    "textOnly": 728,
+    "executable": 1592,
+    "textOnly": 724,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -49654,8 +49654,12 @@
     {
       "rowId": "stat-block-248:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_above_zero\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
       "witness": {
         "recordOrdinal": 248,
         "statBlockId": "stat_block_oni",
@@ -56602,8 +56606,12 @@
     {
       "rowId": "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_above_zero\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
       "witness": {
         "recordOrdinal": 278,
         "statBlockId": "stat_block_shield_guardian",
@@ -63764,8 +63772,12 @@
     {
       "rowId": "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_and_die_only_without_it\",\"preventedByDamageTypes\":[\"acid\",\"fire\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
       "witness": {
         "recordOrdinal": 303,
         "statBlockId": "stat_block_troll",
@@ -63930,8 +63942,12 @@
     {
       "rowId": "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_and_die_only_without_it\",\"preventedByDamageTypes\":[\"acid\",\"fire\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
       "witness": {
         "recordOrdinal": 304,
         "statBlockId": "stat_block_troll_limb",
@@ -81670,6 +81686,90 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait Regeneration\",\"runtimeShape\":\"regeneration\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"hitPoints\\\":\\\"number\\\",\\\"kind\\\":\\\"regain_hit_points_at_turn_start_above_zero\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_above_zero\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-248:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 248,
+          "statBlockId": "stat_block_oni",
+          "statBlockName": "Oni",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 12570,
+            "lastLine": 12658
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        },
+        {
+          "recordOrdinal": 278,
+          "statBlockId": "stat_block_shield_guardian",
+          "statBlockName": "Shield Guardian",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 15063,
+            "lastLine": 15147
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait Regeneration\",\"runtimeShape\":\"regeneration\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"hitPoints\\\":\\\"number\\\",\\\"kind\\\":\\\"regain_hit_points_at_turn_start_and_die_only_without_it\\\",\\\"preventedByDamageTypes\\\":[\\\"acid\\\",\\\"fire\\\"]}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"hitPoints\":\"number\",\"kind\":\"regain_hit_points_at_turn_start_and_die_only_without_it\",\"preventedByDamageTypes\":[\"acid\",\"fire\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait Regeneration",
+        "runtimeShape": "regeneration"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 303,
+          "statBlockId": "stat_block_troll",
+          "statBlockName": "Troll",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17182,
+            "lastLine": 17264
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        },
+        {
+          "recordOrdinal": 304,
+          "statBlockId": "stat_block_troll_limb",
+          "statBlockName": "Troll Limb",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17266,
+            "lastLine": 17339
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait save damage replacement\",\"runtimeShape\":\"saveDamageReplacement\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"dexterity_save_for_half_damage_takes_none_or_half_unless_incapacitated\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"dexterity_save_for_half_damage_takes_none_or_half_unless_incapacitated\"}}",
@@ -82901,8 +83001,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 225,
-      "statBlockCount": 154,
+      "occurrenceCount": 221,
+      "statBlockCount": 153,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83060,7 +83160,6 @@
         "stat-block-244:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-246:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-246:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-248:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-252:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-252:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-252:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -83082,7 +83181,6 @@
         "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -83097,8 +83195,6 @@
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-302:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-306:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":1}",

@@ -12,6 +12,13 @@ export type ZeroHpLifecycle =
       readonly policy: "diesAtZeroHp";
     }
   | {
+      // Stat Block runtime policy for a creature whose Regeneration has it die
+      // only when it starts its turn with 0 Hit Points and doesn't regenerate
+      // (the Troll). Until then it is Unconscious at 0 Hit Points.
+      readonly policy: "diesAtTurnStartAtZeroHp";
+      readonly dead: boolean;
+    }
+  | {
       // Character Build runtime policy. The battle reducer owns drop-to-zero,
       // damage-at-zero, critical damage-at-zero, and massive-damage consequences.
       // Start-turn death-save rolls and post-battle durable handoff preserve
@@ -31,6 +38,7 @@ export function zeroHpLifecycleIsTerminal(combatant: {
 }): boolean {
   return Match.value(combatant.zeroHpLifecycle).pipe(
     Match.when({ policy: "diesAtZeroHp" }, () => combatant.hp === 0),
+    Match.when({ policy: "diesAtTurnStartAtZeroHp" }, ({ dead }) => dead),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) =>
       deathSaveStateIsDead(lifecycle.deathSaves),
     ),

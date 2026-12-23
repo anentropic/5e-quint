@@ -20,6 +20,7 @@ import type {
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
   StatBlockTraitMultipleHeads,
+  StatBlockTraitRegeneration,
   StatBlockTraitUnprovokingMovement,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
@@ -109,6 +110,10 @@ export type StatBlockTraitSupport =
       readonly multipleHeads: StatBlockTraitMultipleHeads;
     }
   | { readonly kind: "opportunityAttackReactionPerExtraHead" }
+  | {
+      readonly kind: "regeneration";
+      readonly regeneration: StatBlockTraitRegeneration;
+    }
   | {
       readonly kind: "failedSavingThrowSuccess";
       readonly uses: StatBlockUses;
@@ -247,6 +252,21 @@ export function statBlockTraitSupport(
       opportunity_attack_reaction_per_head_beyond_first: () => ({
         kind: "opportunityAttackReactionPerExtraHead" as const,
       }),
+      regain_hit_points_at_turn_start_above_zero: ({ hitPoints }) => ({
+        kind: "regeneration" as const,
+        regeneration: { kind: "aboveZeroHitPoints" as const, hitPoints },
+      }),
+      regain_hit_points_at_turn_start_and_die_only_without_it: ({
+        hitPoints,
+        preventedByDamageTypes,
+      }) => ({
+        kind: "regeneration" as const,
+        regeneration: {
+          kind: "diesOnlyWithoutIt" as const,
+          hitPoints,
+          preventedByDamageTypes,
+        },
+      }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -380,6 +400,16 @@ export function statBlockTraitGivesOpportunityAttackReactionPerExtraHead(
       statBlockTraitSupport(trait).kind ===
       "opportunityAttackReactionPerExtraHead",
   );
+}
+
+export function statBlockTraitRegeneration(
+  traits: StandaloneStatBlock["traits"],
+): StatBlockTraitRegeneration | undefined {
+  for (const trait of traits ?? []) {
+    const support = statBlockTraitSupport(trait);
+    if (support.kind === "regeneration") return support.regeneration;
+  }
+  return undefined;
 }
 
 /** How often its traits let a creature succeed on a saving throw it failed. */

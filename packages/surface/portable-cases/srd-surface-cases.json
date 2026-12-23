@@ -87408,7 +87408,11 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 }
               ]
             },
@@ -93565,7 +93569,11 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 },
                 {
                   "name": "Spell Storing",
@@ -99493,7 +99501,15 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 }
               ]
             },
@@ -99620,7 +99636,15 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 5,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 },
                 {
                   "name": "Troll Spawn",
@@ -173338,7 +173362,11 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 }
               ]
             },
@@ -179495,7 +179523,11 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 },
                 {
                   "name": "Spell Storing",
@@ -185423,7 +185455,15 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 }
               ]
             },
@@ -185550,7 +185590,15 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 5,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 },
                 {
                   "name": "Troll Spawn",
@@ -238275,7 +238323,11 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 }
               ]
             },
@@ -244432,7 +244484,11 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 },
                 {
                   "name": "Spell Storing",
@@ -250360,7 +250416,15 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 }
               ]
             },
@@ -250487,7 +250551,15 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 5,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 },
                 {
                   "name": "Troll Spawn",
@@ -304287,7 +304359,11 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 }
               ]
             },
@@ -310444,7 +310520,11 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
+                  "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_above_zero",
+                    "hitPoints": 10
+                  }
                 },
                 {
                   "name": "Spell Storing",
@@ -316184,7 +316264,15 @@
                 },
                 {
                   "name": "Regeneration",
-                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 }
               ]
             },
@@ -316311,7 +316399,15 @@
               "traits": [
                 {
                   "name": "Regeneration",
-                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+                  "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 5,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
                 },
                 {
                   "name": "Troll Spawn",

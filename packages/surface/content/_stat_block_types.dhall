@@ -1114,7 +1114,9 @@ let TraitEffect : Type =
       , headDiesAtDamageInTurn : Optional Natural
       , heads : Optional Natural
       , headsGrownPerDeadHead : Optional Natural
+      , hitPoints : Optional Natural
       , hitPointsRegainedOnGrowth : Optional Natural
+      , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
       , uses : Optional TraitUses
       }
@@ -1126,7 +1128,9 @@ let traitEffect : Text -> TraitEffect =
         , headDiesAtDamageInTurn = None Natural
         , heads = None Natural
         , headsGrownPerDeadHead = None Natural
+        , hitPoints = None Natural
         , hitPointsRegainedOnGrowth = None Natural
+        , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
         , uses = None TraitUses
         }
@@ -1211,6 +1215,40 @@ let multipleHeads : MultipleHeadsInput -> Trait =
             )
         }
 
+let RegenerationAboveZeroInput : Type =
+      { name : Text, description : Text, hitPoints : Natural }
+
+let regenerationAboveZero : RegenerationAboveZeroInput -> Trait =
+      λ(input : RegenerationAboveZeroInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect "regain_hit_points_at_turn_start_above_zero"
+             // { hitPoints = Some input.hitPoints }
+            )
+        }
+
+let RegenerationDiesOnlyWithoutItInput : Type =
+      { name : Text
+      , description : Text
+      , hitPoints : Natural
+      , preventedByDamageTypes : NonEmpty Text
+      }
+
+let regenerationDiesOnlyWithoutIt : RegenerationDiesOnlyWithoutItInput -> Trait =
+      λ(input : RegenerationDiesOnlyWithoutItInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "regain_hit_points_at_turn_start_and_die_only_without_it"
+             // { hitPoints = Some input.hitPoints
+                , preventedByDamageTypes = Some
+                    (nonEmptyToList Text input.preventedByDamageTypes)
+                }
+            )
+        }
+
 in  { Effect
     , Trait
     , Dispatch
@@ -1254,6 +1292,8 @@ in  { Effect
     , noConcentrationRequirement
     , noTransformationTemporaryHitPoints
     , recharge
+    , regenerationAboveZero
+    , regenerationDiesOnlyWithoutIt
     , resource
     , restrictedSpellRef
     , rest

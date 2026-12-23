@@ -364,6 +364,7 @@ export type PlayerCombatantProjection = {
   }[];
   readonly zeroHitPointLifecycle:
     | { readonly policy: "diesAtZeroHp" }
+    | { readonly policy: "diesAtTurnStartAtZeroHp"; readonly dead: boolean }
     | {
         readonly policy: "usesDeathSavingThrows";
         readonly deathSaves:
@@ -783,6 +784,11 @@ function zeroHitPointLifecycleProjection(
 ): PlayerCombatantProjection["zeroHitPointLifecycle"] | undefined {
   if (!isJsonObject(value)) return undefined;
   if (value.policy === "diesAtZeroHp") return { policy: "diesAtZeroHp" };
+  if (value.policy === "diesAtTurnStartAtZeroHp") {
+    return typeof value.dead === "boolean"
+      ? { policy: "diesAtTurnStartAtZeroHp", dead: value.dead }
+      : undefined;
+  }
   if (value.policy !== "usesDeathSavingThrows") return undefined;
   const deathSaves = isJsonObject(value.deathSaves)
     ? value.deathSaves
