@@ -50,7 +50,9 @@ import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-suppo
 import {
   damageRollFillWithGroups,
   requireCombatant,
+  requireResultHole,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import { resolveBattleSubject } from "./unit-profile-admission.test-support.ts";
 import { singleTargetSavingThrowOutcomeFill } from "./unit-profile-admission-spell-fill.test-support.ts";
 
 // The saver is in both casters' areas.
@@ -106,6 +108,20 @@ const SG_4: Casting = ["spirit_guardians", 4];
 const IP_5: Casting = ["insect_plague", 5];
 const IP_6: Casting = ["insect_plague", 6];
 const BT_4: Casting = ["black_tentacles", 4];
+const WALL_4: Casting = ["wall_of_fire", 4];
+const WALL_5: Casting = ["wall_of_fire", 5];
+
+/** The damage a wall deals without a save, with every die rolling 1. */
+function burn(state: BattleState, subject: ReturnType<typeof saveSubject>) {
+  const asked = resolveBattleSubject({ state, subject, fills: [] });
+  if (asked.tag !== "needsHoles") return asked;
+  const damage = requireResultHole(asked, "rolledDice");
+  return resolveBattleSubject({
+    state,
+    subject,
+    fills: [damageRollFillWithGroups(damage, [[1, 1, 1, 1, 1]])],
+  });
+}
 
 describe("castings of one damage-area spell holding a creature don't combine", () => {
   test("controls: one casting, and two different spells, each deal their damage", () => {
@@ -309,6 +325,63 @@ describe("castings of one damage-area spell holding a creature don't combine", (
         ({ sourceCombatantId }) => sourceCombatantId,
       ),
     ).toEqual([firstCasterId]);
+  });
+
+  test("two walls of fire burn a creature once a turn, the more recent of equals", () => {
+    const { state } = castings(WALL_4, WALL_4);
+    expect(burn(state, inBoth(state, firstCasterId))).toMatchObject({
+      tag: "invalid",
+      message: expect.stringMatching(OUTRANKED),
+    });
+    const burned = burn(state, inBoth(state, secondCasterId));
+    if (burned.tag !== "resolved") throw new Error(burned.tag);
+    expect(saverHp(burned.state)).toBe(TARGET_HP - 5);
+    expect(
+      burn(burned.state, inBoth(burned.state, firstCasterId)),
+    ).toMatchObject({
+      tag: "invalid",
+      message: expect.stringMatching(/already damaged it this turn/),
+    });
+  });
+
+  test("a wall's burning side holds the creature whose turn ends near it", () => {
+    const { state } = castings(WALL_4, WALL_4);
+    const entered = burn(
+      state,
+      saveSubject(
+        state,
+        secondCasterId,
+        membership(state, [[firstCasterId, false]]),
+        "firstEntryOnTurn",
+      ),
+    );
+    if (entered.tag !== "resolved") throw new Error(entered.tag);
+    // It walked out of the second wall and ends its turn near the first one's
+    // burning side, with the second one's side near it or not.
+    const endsNearFirst = (nearSecond: boolean) =>
+      burn(
+        entered.state,
+        saveSubject(
+          entered.state,
+          firstCasterId,
+          membership(entered.state, [[secondCasterId, nearSecond]]),
+        ),
+      );
+    expect(endsNearFirst(true)).toMatchObject({
+      tag: "invalid",
+      message: expect.stringMatching(/already damaged it this turn/),
+    });
+    const burnedAgain = endsNearFirst(false);
+    if (burnedAgain.tag !== "resolved") throw new Error(burnedAgain.tag);
+    expect(saverHp(burnedAgain.state)).toBe(TARGET_HP - 10);
+  });
+
+  test("a more potent wall of fire burns over a more recent one", () => {
+    const { state } = castings(WALL_5, WALL_4);
+    expect(burn(state, inBoth(state, secondCasterId))).toMatchObject({
+      tag: "invalid",
+      message: expect.stringMatching(OUTRANKED),
+    });
   });
 
   test("without the table's membership facts, no casting is assumed to hold the creature", () => {
