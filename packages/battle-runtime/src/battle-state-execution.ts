@@ -2255,6 +2255,8 @@ export type BattleTargetSpatialFact =
       readonly cover: CoverType;
       readonly armorClass: ArmorClass;
       readonly damageDisposition: BattleObjectDamageDisposition;
+      /** Whether the object can burn, for an attack that starts fires. */
+      readonly flammability?: BattleObjectFlammability;
     }
   | {
       readonly kind: "cleaveSecondTargetWithin5FeetOfFirstTarget";
@@ -5876,6 +5878,11 @@ export type BattleTargetChoiceHole = Extract<
   };
   readonly attack?: BattleAttackTargetRequest & {
     readonly acceptsObjectTarget?: true;
+    /**
+     * The attack starts fires: an object's attackObjectTarget fact needs its
+     * flammability.
+     */
+    readonly requiresObjectFlammability?: true;
     /** The attack throws its weapon: the fill needs a thrownWeaponLanding fact. */
     readonly requiresThrownWeaponLanding?: true;
     /**
@@ -6269,10 +6276,19 @@ export type BattleObjectDamageDisposition =
   | {
       readonly kind: "tableResolved";
     };
+/** Whether a spell sets the object on fire: never one that is worn or carried. */
 export type BattleObjectIgnitionDisposition =
   | { readonly kind: "flammableUnattended" }
   | { readonly kind: "notFlammable" }
   | { readonly kind: "wornOrCarried" };
+/**
+ * Whether an attack can set the object on fire. Some monsters' attacks also
+ * light what is worn or carried, so here the table says if such an object is
+ * flammable, which a spell's `BattleObjectIgnitionDisposition` leaves out.
+ */
+export type BattleObjectFlammability =
+  | Exclude<BattleObjectIgnitionDisposition, { readonly kind: "wornOrCarried" }>
+  | { readonly kind: "flammableWornOrCarried" };
 export type BattleObjectDamageComponent = {
   readonly damageType: DamageType;
   readonly rolledDamage: DamageAmount;
@@ -7036,7 +7052,8 @@ export type BattleSpellTurnStartDamageRollHole = Extract<
           readonly kind: "saveToEnd";
           readonly ability: Ability;
           readonly dc: DcSource;
-        };
+        }
+      | { readonly kind: "burning" };
     readonly damage: SpellTurnStartDamage;
   };
   /** The modifiers the caster's features can add to this later roll. */
@@ -8637,6 +8654,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "conditionTurnStartDamage",
   "spellTurnStartDamageAndSave",
   "woundHitPointLoss",
+  "burningDamage",
   "persistentAreaSourceTurnTranslation",
 ] as const;
 export type BattleStartTurnOccurrenceKind =
@@ -9993,6 +10011,13 @@ export type StanchWoundBattleResolutionInput = BattleResolutionInputForSubject<
     { readonly tag: "action"; readonly action: "stanchWound" }
   >
 >;
+export type ExtinguishFireBattleResolutionInput =
+  BattleResolutionInputForSubject<
+    Extract<
+      BattleSubject,
+      { readonly tag: "action"; readonly action: "extinguishFire" }
+    >
+  >;
 export type ActionSpellBattleResolutionInput = BattleResolutionInputForSubject<
   Extract<BattleSubject, { readonly tag: "actionSpell" }>
 > &
