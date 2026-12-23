@@ -1,0 +1,8 @@
+fix/battle-observer-senses	feat(battle-runtime): count Elven Lineage and Devil's Sight senses in battles	battle-observer-senses.md
+fix/blur-mirror-image-sight	feat(battle-runtime): Blur and Mirror Image read the attacker's own senses	blur-mirror-image-sight.md
+fix/mirror-image-extra-attacks	fix(battle-runtime): roll Mirror Image's duplicates on every weapon attack	mirror-image-extra-attacks.md
+fix/opportunity-attack-sight	feat(battle-runtime): Opportunity Attacks read the reactor's own senses	opportunity-attack-sight.md
+fix/reaction-sight	feat(battle-runtime): Cutting Words and Uncanny Dodge read the responder's senses	reaction-sight.md
+fix/visible-creature-choices	feat(battle-runtime): choices of a creature you can see read the chooser's senses	visible-creature-choices.md
+fix/faerie-fire-sight	feat(battle-runtime): attack rolls ask whether the attacker sees its target	faerie-fire-sight.md
+fix/frightened-sight	feat(battle-runtime): Frightened creatures heed the source of their fear	frightened-sight.md
