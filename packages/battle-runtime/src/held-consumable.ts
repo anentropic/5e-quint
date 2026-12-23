@@ -1,4 +1,8 @@
-import { PositiveElapsedTimeTicksSchema } from "@dnd/shared-algebras/elapsed-time-algebra";
+import { AttackOnceOrDashDisengageHideUtilizeActionRestrictionSchema } from "@dnd/shared-algebras/action-economy-algebra";
+import {
+  PositiveElapsedTimeTicksSchema,
+  TIME_SPAN_UNITS,
+} from "@dnd/shared-algebras/elapsed-time-algebra";
 import { CONDITIONS, UnitId } from "@dnd/shared/game-facts";
 import { STRICT_OBJECT_PARSE_OPTIONS } from "@dnd/shared/json-schema";
 import {
@@ -53,6 +57,27 @@ const HeldConsumableTimedEffectSchema = Schema.Union([
     ability: Schema.Literal("str"),
     score: AbilityScore,
   }),
+  Schema.Struct({
+    /** One size larger or smaller, with what that does to Strength and hits. */
+    kind: Schema.Literal("creatureSizeChange"),
+    direction: Schema.Literals(["increase", "decrease"]),
+  }),
+  Schema.Struct({
+    /** Everything Haste does while it lasts. */
+    kind: Schema.Literal("compositeTargetBuff"),
+    spellCombiningKey: SpellCombiningKeySchema,
+    speedRatio: Schema.Struct({
+      numerator: PositiveWholeNumberSchema,
+      denominator: PositiveWholeNumberSchema,
+    }),
+    armorClassBonus: PositiveWholeNumberSchema,
+    savingThrowAdvantage: Schema.Struct({
+      ability: Schema.Literal("dex"),
+      mode: Schema.Literal("advantage"),
+    }),
+    actionRestriction:
+      AttackOnceOrDashDisengageHideUtilizeActionRestrictionSchema,
+  }),
 ]);
 export type HeldConsumableTimedEffect =
   typeof HeldConsumableTimedEffectSchema.Type;
@@ -63,6 +88,23 @@ const RolledAmountSchema = Schema.Struct({
   flat: Schema.optionalKey(Schema.Int),
 });
 
+const HeldConsumableDurationSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("fixed"),
+    ticks: PositiveElapsedTimeTicksSchema,
+  }),
+  Schema.Struct({
+    /** Rolled when somebody takes the item: "for 1d4 hours". */
+    kind: Schema.Literal("rolled"),
+    amount: Schema.Struct({
+      dice: PositiveWholeNumberSchema,
+      dieSize: PositiveWholeNumberSchema,
+    }),
+    unit: Schema.Literals(TIME_SPAN_UNITS),
+  }),
+]);
+export type HeldConsumableDuration = typeof HeldConsumableDurationSchema.Type;
+
 const HeldConsumableOutcomeSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("healing"),
@@ -70,7 +112,7 @@ const HeldConsumableOutcomeSchema = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("timedEffects"),
-    durationTicks: PositiveElapsedTimeTicksSchema,
+    duration: HeldConsumableDurationSchema,
     effects: Schema.NonEmptyArray(HeldConsumableTimedEffectSchema),
   }),
   Schema.Struct({
