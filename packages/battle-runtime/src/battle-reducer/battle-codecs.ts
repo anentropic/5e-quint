@@ -113,6 +113,7 @@ import {
 import { Match, Schema, type Brand } from "effect";
 import { SpellExecutionFactsSchema } from "./spell-execution-facts-codec.ts";
 import { battleActiveEffectOccurrenceSpatialClass } from "./creature-state-execution.ts";
+import { grantedAttackProcedureRef } from "./stat-block-hit-granted-attack.ts";
 import {
   actionResourceCollectionOwnershipActivityAndUniquenessAreValid,
   statBlockMultiattackContinuationActionResourcesAreValid,
@@ -7662,6 +7663,14 @@ export const RuntimeActionResourceSchema = Schema.Union([
     sourceOwnerId: CreatureId,
     sourceProcedureRef: BattleProcedureExecutionRef,
   }),
+  Schema.Struct({
+    kind: Schema.Literal("action"),
+    source: Schema.Literal("statBlockHitGrantedAttack"),
+    sourceOwnerId: CreatureId,
+    sourceProcedureRef: BattleStatBlockProcedureExecutionRef,
+    attackProcedureRef: BattleStatBlockProcedureExecutionRef,
+    targetId: CreatureId,
+  }),
 ]);
 
 const BattleTurnUnitExcludedUsageSchema = Schema.Struct({
@@ -11964,6 +11973,33 @@ function serializedStoredLightEmitterIsValid(
   );
 }
 
+/** Whether each granted attack is the one its hit names, against a combatant. */
+function hitGrantedAttackResourcesAreValid(
+  snapshot: BattleSnapshotInvariantInput,
+  actor: BattleSnapshotInvariantInput["combatants"][number],
+): boolean {
+  const executions =
+    actor.origin.kind === "statBlock"
+      ? [actor.origin.execution]
+      : actor.origin.druidWildShapeAvailableForms.map(
+          ({ execution }) => execution,
+        );
+  return snapshot.turn.actionResources.every(
+    (resource) =>
+      resource.source !== "statBlockHitGrantedAttack" ||
+      (snapshot.combatants.some(
+        ({ combatantId }) => combatantId === resource.targetId,
+      ) &&
+        executions.some(
+          (execution) =>
+            grantedAttackProcedureRef(
+              execution,
+              resource.sourceProcedureRef,
+            ) === resource.attackProcedureRef,
+        )),
+  );
+}
+
 function battleSnapshotActionResourcesAreValid(
   snapshot: BattleSnapshotInvariantInput,
 ): boolean {
@@ -11980,6 +12016,7 @@ function battleSnapshotActionResourcesAreValid(
   ) {
     return false;
   }
+  if (!hitGrantedAttackResourcesAreValid(snapshot, actor)) return false;
   const hasMultiattackContinuation = snapshot.turn.actionResources.some(
     (resource) => resource.source === "statBlockMultiattack",
   );
