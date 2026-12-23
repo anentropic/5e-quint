@@ -5285,7 +5285,7 @@ type BattleCreatureStateCommon = {
   readonly armorClass: ArmorClassState;
   readonly size: Size;
   readonly zeroHpLifecycle: ZeroHpLifecycle;
-  /** The creature's Exhaustion level, which no battle procedure changes. */
+  /** The creature's Exhaustion level, which only an item removes in a battle. */
   readonly exhaustionLevel: BattleExhaustionLevel;
   readonly reactionAvailable: boolean;
   readonly movementSpentFeet: MovementFeet;
@@ -8893,7 +8893,8 @@ export type BattleAttackDamageDispositionHole = {
   readonly kind: "attackDamageDisposition";
   readonly label: string;
   readonly damageOccurrence: BattleDamageOccurrenceSource;
-  readonly attackerId: CombatantId;
+  /** The creature that deals the damage. Absent when none does. */
+  readonly attackerId?: CombatantId;
   readonly targetId: CombatantId;
   readonly choices: readonly BattleAttackDamageDisposition[];
 };
