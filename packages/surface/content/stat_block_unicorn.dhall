@@ -1,4 +1,5 @@
-{ challengeRating = 5
+let T = ./_stat_block_types.dhall
+in  { challengeRating = 5
 , id = "stat_block_unicorn"
 , kind = "statBlock"
 , name = "Unicorn"
@@ -9,112 +10,10 @@
     { cha = 16, con = 15, dex = 14, int = 11, str = 18, wis = 17 }
   , ac.value = { kind = "literal", value = 12 }
   , actions =
-    [ { description = Some
-          "The unicorn makes one Hooves attack and one Radiant Horn attack."
-      , kind = "textOnly"
-      , name = Some "Multiattack"
-      , procedure =
-          None
-            { attackAbility : Text
-            , attackBonus : { kind : Text, value : Natural }
-            , attackType : Text
-            , kind : Text
-            , name : Text
-            , onHit :
-                List
-                  { amount :
-                      { expr :
-                          { dice : Natural, dieSize : Natural, flat : Natural }
-                      , kind : Text
-                      , static : Natural
-                      }
-                  , damageType : Text
-                  , kind : Text
-                  }
-            , reachFeet : Natural
-            }
-      , procedureOrdinal = 1
-      , reason = Some "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
-    , { description = None Text
-      , kind = "executable"
-      , name = None Text
-      , procedure = Some
-        { attackAbility = "str"
-        , attackBonus = { kind = "literal", value = 7 }
-        , attackType = "melee"
-        , kind = "attack_roll"
-        , name = "Hooves"
-        , onHit =
-          [ { amount =
-              { expr = { dice = 2, dieSize = 6, flat = 4 }
-              , kind = "fixed"
-              , static = 11
-              }
-            , damageType = "bludgeoning"
-            , kind = "damage"
-            }
-          ]
-        , reachFeet = 5
-        }
-      , procedureOrdinal = 2
-      , reason = None Text
-      , resourceRefs.kind = "none"
-      }
-    , { description = None Text
-      , kind = "executable"
-      , name = None Text
-      , procedure = Some
-        { attackAbility = "str"
-        , attackBonus = { kind = "literal", value = 7 }
-        , attackType = "melee"
-        , kind = "attack_roll"
-        , name = "Radiant Horn"
-        , onHit =
-          [ { amount =
-              { expr = { dice = 1, dieSize = 10, flat = 4 }
-              , kind = "fixed"
-              , static = 9
-              }
-            , damageType = "radiant"
-            , kind = "damage"
-            }
-          ]
-        , reachFeet = 5
-        }
-      , procedureOrdinal = 3
-      , reason = None Text
-      , resourceRefs.kind = "none"
-      }
-    , { description = Some
-          "The unicorn casts one of the following spells, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 14): At Will: Detect Evil and Good, Druidcraft 1/Day Each: Calm Emotions, Dispel Evil and Good, Entangle, Pass without Trace, Word of Recall"
-      , kind = "textOnly"
-      , name = Some "Spellcasting"
-      , procedure =
-          None
-            { attackAbility : Text
-            , attackBonus : { kind : Text, value : Natural }
-            , attackType : Text
-            , kind : Text
-            , name : Text
-            , onHit :
-                List
-                  { amount :
-                      { expr :
-                          { dice : Natural, dieSize : Natural, flat : Natural }
-                      , kind : Text
-                      , static : Natural
-                      }
-                  , damageType : Text
-                  , kind : Text
-                  }
-            , reachFeet : Natural
-            }
-      , procedureOrdinal = 4
-      , reason = Some "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
+    [ T.executable { procedureOrdinal = 1, procedure = T.multiattack { name = "Multiattack", dispatches = { first = { procedureOrdinal = 2, count = { kind = "literal", value = +1 } }, rest = [ { procedureOrdinal = 3, count = { kind = "literal", value = +1 } } ] : List T.Dispatch } } }
+    , T.executable { procedureOrdinal = 2, procedure = T.meleeAttack { name = "Hooves", attackAbility = "str", attackBonus = +7, reachFeet = 5, onHit = { first = T.damage { damageType = "bludgeoning", dice = 2, dieSize = 6, flat = Some +4, static = 11 }, rest = [] : List T.Effect } } }
+    , T.executable { procedureOrdinal = 3, procedure = T.meleeAttack { name = "Radiant Horn", attackAbility = "str", attackBonus = +7, reachFeet = 5, onHit = { first = T.damage { damageType = "radiant", dice = 1, dieSize = 10, flat = Some +4, static = 9 }, rest = [] : List T.Effect } } }
+    , T.textOnly { procedureOrdinal = 4, name = "Spellcasting", description = "The unicorn casts one of the following spells, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 14): At Will: Detect Evil and Good, Druidcraft 1/Day Each: Calm Emotions, Dispel Evil and Good, Entangle, Pass without Trace, Word of Recall", reason = "unsupported_action_shape" }
     ]
   , alignment = { morality = "good", order = "lawful" }
   , bonusActions =
@@ -180,14 +79,19 @@
   , size = "large"
   , speeds = [ { feet = { kind = "literal", value = 50 }, kind = "walk" } ]
   , traits =
-    [ { description =
-          "If the unicorn fails a saving throw, it can choose to succeed instead."
-      , name = "Legendary Resistance (3/Day)"
-      }
-    , { description =
-          "The unicorn has Advantage on saving throws against spells and other magical effects."
-      , name = "Magic Resistance"
-      }
+    [ T.trait
+          { name = "Legendary Resistance (3/Day)"
+          , description =
+              "If the unicorn fails a saving throw, it can choose to succeed instead."
+          , effectKind = None Text
+          }
+    , T.trait
+          { name = "Magic Resistance"
+          , description =
+              "The unicorn has Advantage on saving throws against spells and other magical effects."
+          , effectKind = Some
+              "saving_throw_advantage_against_spell_or_other_magical_effect"
+          }
     ]
   }
 }

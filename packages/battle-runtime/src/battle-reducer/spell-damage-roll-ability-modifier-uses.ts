@@ -2,7 +2,10 @@
 import type { DamageType } from "@dnd/shared/types";
 import type { DiceExpr } from "@dnd/surface/surface/types";
 
-import type { BattleTurnAnchor } from "../active-effect/types.ts";
+import type {
+  BattleTurnAnchor,
+  SpatialMeleeSpellAttackProxyActiveEffect,
+} from "../active-effect/types.ts";
 import {
   type BattleCreatureState,
   type BattleFill,
@@ -13,7 +16,11 @@ import {
   type BattleState,
   validateRolledDiceFillForDiceExpr,
 } from "../battle-state-execution.ts";
-import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
+import type {
+  BattleEffectExecutionRef,
+  BattleProcedureExecutionRef,
+  CombatantId,
+} from "../identity.ts";
 import {
   characterRetainedSpellProcedureExecution,
   characterSpellProcedureExecution,
@@ -128,25 +135,55 @@ function stateWithCastingFeatureUses(
 }
 
 /**
- * Whether the subject's procedure casts the spell: a lasting spell's own
- * later procedure (Heat Metal's Bonus Action repeat) and a mark's transfer
- * aren't castings; a later procedure's owner records its roll against the
- * casting its effect came from.
+ * The casting whose damage rolls the subject's procedure makes: the spell it
+ * casts on the current turn, or for Spiritual Weapon's later attack, the
+ * casting that created the force. Another lasting spell's own later procedure
+ * (Heat Metal's Bonus Action repeat) and a mark's transfer aren't castings;
+ * their owners record their rolls against the casting their effect came from.
  */
-function procedureCastsSpell(
-  caster: BattleCreatureState | undefined,
-  procedureRef: BattleProcedureExecutionRef,
-): boolean {
-  if (caster?.origin.kind !== "character") return false;
+function subjectProcedureCasting(
+  state: BattleState,
+  subject: {
+    readonly actorId: CombatantId;
+    readonly procedureRef: BattleProcedureExecutionRef;
+  },
+): BattleSpellCasting | undefined {
+  const caster = state.combatants.get(subject.actorId);
+  if (caster?.origin.kind !== "character") return undefined;
   const procedure = characterSpellProcedureExecution(
     caster.origin.execution,
-    procedureRef,
+    subject.procedureRef,
   );
-  return (
-    procedure !== undefined &&
-    "access" in procedure &&
-    procedure.access.tag !== "spellEffect"
+  if (procedure === undefined) return undefined;
+  if ("access" in procedure) {
+    return procedure.access.tag === "spellEffect"
+      ? undefined
+      : spellCastingOnCurrentTurn(state, subject.procedureRef);
+  }
+  return procedure.procedure === "spatialMeleeSpellAttackProxy" &&
+    procedure.operation === "repositionAndAttack"
+    ? spatialMeleeSpellAttackProxyRepeatCasting(
+        caster,
+        procedure.activeEffectRef,
+      )
+    : undefined;
+}
+
+/** The casting that created the force a Spiritual Weapon repeat moves. */
+function spatialMeleeSpellAttackProxyRepeatCasting(
+  caster: BattleCreatureState,
+  forceRef: BattleEffectExecutionRef,
+): BattleSpellCasting | undefined {
+  const force = caster.activeEffects.find(
+    (effect): effect is SpatialMeleeSpellAttackProxyActiveEffect =>
+      effect.kind === "spatialMeleeSpellAttackProxy" &&
+      effect.effectRef === forceRef,
   );
+  return force === undefined
+    ? undefined
+    : laterSpellDamageRollCasting(
+        spatialMeleeSpellAttackProxyDamageRollSource(force),
+      );
 }
 
 /**
@@ -176,7 +213,8 @@ function castResultHoldsItsDamage(
 
 /**
  * A cast's result with the modifiers its damage rolls took recorded against
- * the casting: the cast subject's spell procedure on the current turn.
+ * the casting: the cast subject's spell procedure on the current turn, or the
+ * casting a Spiritual Weapon's later attack belongs to.
  */
 export function castResultWithSpellDamageRollAbilityModifierUses(
   result: BattleResolutionResult,
@@ -188,21 +226,15 @@ export function castResultWithSpellDamageRollAbilityModifierUses(
     readonly fills: readonly BattleFill[];
   },
 ): BattleResolutionResult {
-  if (
-    !castResultHoldsItsDamage(result) ||
-    !procedureCastsSpell(
-      result.state.combatants.get(cast.subject.actorId),
-      cast.subject.procedureRef,
-    )
-  ) {
-    return result;
-  }
+  if (!castResultHoldsItsDamage(result)) return result;
+  const casting = subjectProcedureCasting(result.state, cast.subject);
+  if (casting === undefined) return result;
   return {
     ...result,
     state: stateWithSpellDamageRollAbilityModifierUses(
       result.state,
       cast.subject.actorId,
-      spellCastingOnCurrentTurn(result.state, cast.subject.procedureRef),
+      casting,
       cast.fills,
     ),
   };
@@ -224,6 +256,20 @@ function laterSpellDamageRollCasting(
   return {
     spellProcedureRef: source.sourceProcedureRef,
     castOn: source.castOn,
+  };
+}
+
+/**
+ * A Spiritual Weapon force's later attack's damage roll source: the casting
+ * that created the force, on the turn it started.
+ */
+export function spatialMeleeSpellAttackProxyDamageRollSource(
+  force: SpatialMeleeSpellAttackProxyActiveEffect,
+): LaterSpellDamageRollSource {
+  return {
+    sourceCombatantId: force.sourceCombatantId,
+    sourceProcedureRef: force.sourceProcedureRef,
+    castOn: force.startedOn,
   };
 }
 
@@ -311,40 +357,6 @@ export function validateLaterSpellDamageRollFill(
   if (additions.tag === "invalid") return additions.message;
   const { spellDamageRollAbilityModifiers: _modifiers, ...rolledDice } = roll;
   return validateRolledDiceFillForDiceExpr(rolledDice, damage.expr);
-}
-
-/**
- * Why one of a turn's later damage rolls doesn't match its hole, checked in
- * order with each earlier roll's modifiers recorded for its casting, so two
- * rolls of one casting can't both take a feature's modifier.
- */
-export function laterSpellDamageRollsIssue(
-  state: BattleState,
-  rolls: readonly {
-    readonly source: LaterSpellDamageRollSource;
-    readonly damage: {
-      readonly expr: DiceExpr;
-      readonly damageType: DamageType;
-    };
-    readonly roll: BattleRolledDiceFill;
-  }[],
-): string | null {
-  let checked = state;
-  for (const { source, damage, roll } of rolls) {
-    const issue = validateLaterSpellDamageRollFill(
-      checked,
-      source,
-      damage,
-      roll,
-    );
-    if (issue !== null) return issue;
-    checked = stateWithLaterSpellDamageRollAbilityModifierUses(
-      checked,
-      source,
-      roll,
-    );
-  }
-  return null;
 }
 
 /** The state with a later damage roll's modifiers recorded for its casting. */

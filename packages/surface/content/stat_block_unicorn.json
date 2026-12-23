@@ -24,11 +24,28 @@
     },
     "actions": [
       {
-        "description": "The unicorn makes one Hooves attack and one Radiant Horn attack.",
-        "kind": "textOnly",
-        "name": "Multiattack",
+        "kind": "executable",
+        "procedure": {
+          "dispatches": [
+            {
+              "count": {
+                "kind": "literal",
+                "value": 1
+              },
+              "procedureOrdinal": 2
+            },
+            {
+              "count": {
+                "kind": "literal",
+                "value": 1
+              },
+              "procedureOrdinal": 3
+            }
+          ],
+          "kind": "multiattack",
+          "name": "Multiattack"
+        },
         "procedureOrdinal": 1,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }
@@ -250,6 +267,9 @@
       },
       {
         "description": "The unicorn has Advantage on saving throws against spells and other magical effects.",
+        "effect": {
+          "kind": "saving_throw_advantage_against_spell_or_other_magical_effect"
+        },
         "name": "Magic Resistance"
       }
     ]

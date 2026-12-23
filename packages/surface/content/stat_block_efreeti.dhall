@@ -8,7 +8,7 @@ in  { challengeRating = 11
         { abilityScores = { str = 22, dex = 12, con = 24, int = 16, wis = 15, cha = 19 }
         , ac = { value = { kind = "literal", value = 17 } }
         , actions =
-            [ T.textOnly { procedureOrdinal = 1, name = "Multiattack", description = "The efreeti makes three attacks, using Heated Blade or Hurl Flame in any combination.", reason = "unsupported_action_shape" }
+            [ T.executable { procedureOrdinal = 1, procedure = T.multiattackWithChoices { name = "Multiattack", dispatches = { first = T.DispatchChoice.Choice { procedureOrdinals = { first = 2, second = 3, rest = [] : List Natural }, count = { kind = "literal", value = +3 } }, rest = [] : List T.DispatchChoice } } }
             , T.executable
                 { procedureOrdinal = 2
                 , procedure = T.meleeAttack
@@ -65,7 +65,7 @@ in  { challengeRating = 11
             ]
         , traits =
             [ T.trait { name = "Elemental Restoration", description = "If the efreeti dies outside the Elemental Plane of Fire, its body dissolves into ash, and it gains a new body in 1d4 days, reviving with all its Hit Points somewhere on the Plane of Fire.", effectKind = None Text }
-            , T.trait { name = "Magic Resistance", description = "The efreeti has Advantage on saving throws against spells and other magical effects.", effectKind = None Text }
+            , T.trait { name = "Magic Resistance", description = "The efreeti has Advantage on saving throws against spells and other magical effects.", effectKind = Some "saving_throw_advantage_against_spell_or_other_magical_effect" }
             , T.trait { name = "Wishes", description = "The efreeti has a 30 percent chance of knowing the Wish spell. If the efreeti knows it, the efreeti can cast it only on behalf of a non-genie creature who communicates a wish in a way the efreeti can understand. If the efreeti casts the spell for the creature, the efreeti suffers none of the spell's stress. Once the efreeti has cast it three times, the efreeti can't do so again for 365 days.", effectKind = None Text }
             ]
         , alignment = { order = "neutral", morality = "neutral" }

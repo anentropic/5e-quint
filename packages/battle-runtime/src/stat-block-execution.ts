@@ -17,7 +17,7 @@ import { admitStatBlockSpellInvocations } from "./stat-block-spell-invocation-ad
 import { statBlockSpellDispatchBindingsAreValid } from "./stat-block-spell-invocation-selection.ts";
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-MULTIATTACK-001 RAW-STAT-BLOCK-SPELLCASTING-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties stat-block.multiattack stat-block.spellcasting.procedure
-// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK BATTLE.STAT_BLOCK.SPELLCASTING_PROCEDURE
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MELEE_OR_RANGED_ATTACK BATTLE.STAT_BLOCK.MULTIATTACK BATTLE.STAT_BLOCK.SPELLCASTING_PROCEDURE
 import { optionalProperty } from "./optional-property.ts";
 import {
   NonNegativeInteger,
@@ -55,6 +55,7 @@ import {
   type BattleStatBlockClosedResourceGraph,
   type BattleStatBlockExecutionSource,
   type BattleStatBlockRuntimeProcedure,
+  type BattleStatBlockRuntimeThrownGear,
   type BattleStatBlockRuntimeResource,
   type BattleStatBlockRuntimeSpellcastingGroup,
   type StatBlockSpellcastingGroup,
@@ -144,6 +145,7 @@ export type AdmittedAttackOccurrence = {
     BattleStatBlockRuntimeProcedure,
     { readonly kind: "attack" }
   >["traitAttackRollModes"];
+  readonly thrownGear?: BattleStatBlockRuntimeThrownGear;
   readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
 };
 
@@ -162,12 +164,9 @@ export type AdmittedMultiattackOccurrence = {
     { readonly kind: "multiattack" }
   >["procedureOrdinal"];
   readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
+  /** Each dispatch's `count` attacks may each use any of its `attacks`. */
   readonly dispatches: ReadonlyNonEmptyArray<{
-    readonly attack: AdmittedAttackOccurrence;
-    readonly procedureOrdinal: Extract<
-      BattleStatBlockRuntimeProcedure,
-      { readonly kind: "multiattack" }
-    >["dispatches"][number]["procedureOrdinal"];
+    readonly attacks: ReadonlyNonEmptyArray<AdmittedAttackOccurrence>;
     readonly count: PositiveInteger;
   }>;
 };
@@ -317,6 +316,7 @@ function admitStatBlock(
         "traitAttackRollModes",
         procedure.traitAttackRollModes,
       ),
+      ...optionalProperty("thrownGear", procedure.thrownGear),
     };
     attacks.push(occurrence);
   }
@@ -462,15 +462,20 @@ function admittedMultiattackDispatch(
   >["dispatches"][number],
   actionAttacks: readonly AdmittedAttackOccurrence[],
 ): AdmittedMultiattackDispatch | null {
-  const candidate = actionAttacks.find(
-    (attack) => attack.procedureOrdinal === dispatch.procedureOrdinal,
-  );
-  if (candidate === undefined) return null;
-  return {
-    attack: candidate,
-    procedureOrdinal: dispatch.procedureOrdinal,
-    count: dispatch.count,
-  };
+  const attacks = dispatch.procedureOrdinals.flatMap((procedureOrdinal) => {
+    const candidate = actionAttacks.find(
+      (attack) => attack.procedureOrdinal === procedureOrdinal,
+    );
+    return candidate === undefined ? [] : [candidate];
+  });
+  const [firstAttack, ...remainingAttacks] = attacks;
+  if (
+    firstAttack === undefined ||
+    attacks.length !== dispatch.procedureOrdinals.length
+  ) {
+    return null;
+  }
+  return { attacks: [firstAttack, ...remainingAttacks], count: dispatch.count };
 }
 
 function allocateStatBlockExecution(
@@ -510,12 +515,22 @@ function allocateStatBlockExecution(
     StatBlockProcedureResourceOrdinal,
     StatBlockResourcePoolState
   >();
+  const thrownWeaponPoolRefs = new Map<
+    BattleStatBlockRuntimeThrownGear["gearOrdinal"],
+    BattleResourcePoolExecutionRef
+  >();
   for (const occurrence of admitted.attacks) {
     const resourcePoolRefs = allocateProcedureResourcePools(
       allocator,
       admitted.resources,
       occurrence.resourceRefs,
       sharedResourcePools,
+      resourcePools,
+    );
+    const thrownWeaponPoolRef = allocateThrownWeaponPool(
+      allocator,
+      occurrence.thrownGear,
+      thrownWeaponPoolRefs,
       resourcePools,
     );
     const procedureRef = allocateProcedureRef(allocator);
@@ -532,6 +547,7 @@ function allocateStatBlockExecution(
           "traitAttackRollModes",
           occurrence.traitAttackRollModes,
         ),
+        ...optionalProperty("thrownWeaponPoolRef", thrownWeaponPoolRef),
       },
       resourcePoolRefs: [
         ...resourcePoolRefs,
@@ -556,11 +572,13 @@ function allocateStatBlockExecution(
   });
 
   for (const multiattack of admitted.multiattacks) {
-    const dispatchProcedureRefs = flatMapNonEmpty(
+    const dispatchOccurrences = flatMapNonEmpty(
       multiattack.dispatches,
       (dispatch) =>
         repeatedNonEmpty(
-          requireAllocatedAttackRef(attackProcedureRefs, dispatch.attack),
+          mapReadonlyNonEmptyArray(dispatch.attacks, (attack) =>
+            requireAllocatedAttackRef(attackProcedureRefs, attack),
+          ),
           dispatch.count,
         ),
     );
@@ -579,7 +597,7 @@ function allocateStatBlockExecution(
         kind: "multiattack",
         section: "actions",
         procedureOrdinal: multiattack.procedureOrdinal,
-        dispatchProcedureRefs,
+        dispatchOccurrences,
       },
       resourcePoolRefs,
     });
@@ -1148,7 +1166,7 @@ function resourcePoolStateIsOutOfBounds(
   pool: StatBlockResourcePoolState,
 ): boolean {
   return (
-    (pool.kind === "daily" || pool.kind === "legendaryActions") &&
+    "usesMax" in pool &&
     (Number(pool.usesMax) < 1 ||
       Number(pool.usesRemaining) < 0 ||
       Number(pool.usesRemaining) > Number(pool.usesMax))
@@ -1326,8 +1344,34 @@ function resourcePoolStructuresMatch(
       legendaryActions: (pool) =>
         expected.kind === "legendaryActions" &&
         pool.usesMax === expected.usesMax,
+      thrownWeapon: (pool) =>
+        expected.kind === "thrownWeapon" && pool.usesMax === expected.usesMax,
     }),
   );
+}
+
+/** Attacks that throw from the same Gear entry share its weapons. */
+function allocateThrownWeaponPool(
+  allocator: ExecutionReferenceAllocator,
+  thrownGear: BattleStatBlockRuntimeThrownGear | undefined,
+  poolRefsByGearOrdinal: Map<
+    BattleStatBlockRuntimeThrownGear["gearOrdinal"],
+    BattleResourcePoolExecutionRef
+  >,
+  resourcePools: StatBlockResourcePoolState[],
+): BattleResourcePoolExecutionRef | undefined {
+  if (thrownGear === undefined) return undefined;
+  const existing = poolRefsByGearOrdinal.get(thrownGear.gearOrdinal);
+  if (existing !== undefined) return existing;
+  const resourcePoolRef = allocateResourcePoolRef(allocator);
+  resourcePools.push({
+    resourcePoolRef,
+    kind: "thrownWeapon",
+    usesMax: resourceCount(thrownGear.quantity),
+    usesRemaining: resourceCount(thrownGear.quantity),
+  });
+  poolRefsByGearOrdinal.set(thrownGear.gearOrdinal, resourcePoolRef);
+  return resourcePoolRef;
 }
 
 function sameMembers<T>(actual: readonly T[], expected: readonly T[]): boolean {

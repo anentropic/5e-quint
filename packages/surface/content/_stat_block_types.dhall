@@ -722,6 +722,69 @@ let Dispatch : Type =
       , procedureOrdinal : Natural
       }
 
+let ChoiceDispatch : Type =
+      { count : { kind : Text, value : Integer }
+      , procedureOrdinals : AtLeastTwo Natural
+      }
+
+let DispatchChoice : Type = < Fixed : Dispatch | Choice : ChoiceDispatch >
+
+let ProcedureDispatch : Type =
+      { count : { kind : Text, value : Integer }
+      , procedureOrdinal : Optional Natural
+      , procedureOrdinals : Optional (List Natural)
+      }
+
+let fixedDispatch : Dispatch -> ProcedureDispatch =
+      λ(dispatch : Dispatch) ->
+        { count = dispatch.count
+        , procedureOrdinal = Some dispatch.procedureOrdinal
+        , procedureOrdinals = None (List Natural)
+        }
+
+let procedureDispatch : DispatchChoice -> ProcedureDispatch =
+      λ(dispatch : DispatchChoice) ->
+        merge
+          { Fixed = fixedDispatch
+          , Choice =
+              λ(choice : ChoiceDispatch) ->
+                { count = choice.count
+                , procedureOrdinal = None Natural
+                , procedureOrdinals = Some
+                    (   [ choice.procedureOrdinals.first
+                        , choice.procedureOrdinals.second
+                        ]
+                      # choice.procedureOrdinals.rest
+                    )
+                }
+          }
+          dispatch
+
+let procedureDispatches =
+      λ(input : Type) ->
+      λ(project : input -> ProcedureDispatch) ->
+      λ(dispatches : NonEmpty input) ->
+        List/fold
+          input
+          (nonEmptyToList input dispatches)
+          (List ProcedureDispatch)
+          ( λ(dispatch : input) ->
+            λ(projected : List ProcedureDispatch) ->
+              [ project dispatch ] # projected
+          )
+          ([] : List ProcedureDispatch)
+
+let ThrownWeapon : Type =
+      { gearOrdinal : Optional Natural, kind : Text, to : Optional Text }
+
+let thrownFromGear : { gearOrdinal : Natural } -> ThrownWeapon =
+      λ(input : { gearOrdinal : Natural }) ->
+        { gearOrdinal = Some input.gearOrdinal, kind = "gear", to = None Text }
+
+let thrownAndReturnsTo : Text -> ThrownWeapon =
+      λ(to : Text) ->
+        { gearOrdinal = None Natural, kind = "returns", to = Some to }
+
 let Procedure : Type =
       { ability : Optional Text
       , ammunition : Optional Text
@@ -731,7 +794,7 @@ let Procedure : Type =
       , attackType : Optional Text
       , components : Optional Components
       , dc : Optional { kind : Text, dc : Natural }
-      , dispatches : Optional (List Dispatch)
+      , dispatches : Optional (List ProcedureDispatch)
       , groups : Optional (List Group)
       , kind : Text
       , name : Text
@@ -743,6 +806,7 @@ let Procedure : Type =
       , reachFeet : Optional Natural
       , spellAttackBonus : Optional { kind : Text, value : Integer }
       , spellSaveDc : Optional { kind : Text, dc : Natural }
+      , thrownWeapon : Optional ThrownWeapon
       }
 
 let defaultProcedure : Procedure =
@@ -754,7 +818,7 @@ let defaultProcedure : Procedure =
       , attackType = None Text
       , components = None Components
       , dc = None { kind : Text, dc : Natural }
-      , dispatches = None (List Dispatch)
+      , dispatches = None (List ProcedureDispatch)
       , groups = None (List Group)
       , kind = ""
       , name = ""
@@ -766,6 +830,7 @@ let defaultProcedure : Procedure =
       , reachFeet = None Natural
       , spellAttackBonus = None { kind : Text, value : Integer }
       , spellSaveDc = None { kind : Text, dc : Natural }
+      , thrownWeapon = None ThrownWeapon
       }
 
 let MeleeAttack : Type =
@@ -810,6 +875,30 @@ let rangedAttack : RangedAttack -> Procedure =
             , rangeFeet = Some input.rangeFeet
             }
 
+let MeleeOrRangedAttack : Type =
+      { name : Text
+      , attackAbility : Text
+      , attackBonus : Integer
+      , reachFeet : Natural
+      , rangeFeet : Range
+      , thrownWeapon : Optional ThrownWeapon
+      , onHit : NonEmpty Effect
+      }
+
+let meleeOrRangedAttack : MeleeOrRangedAttack -> Procedure =
+      λ(input : MeleeOrRangedAttack) ->
+        defaultProcedure
+        //  { attackAbility = Some input.attackAbility
+            , attackBonus = Some { kind = "literal", value = input.attackBonus }
+            , attackType = Some "melee_or_ranged"
+            , kind = "attack_roll"
+            , name = input.name
+            , onHit = Some (nonEmptyToList Effect input.onHit)
+            , rangeFeet = Some input.rangeFeet
+            , reachFeet = Some input.reachFeet
+            , thrownWeapon = input.thrownWeapon
+            }
+
 let SaveArea : Type =
       { name : Text
       , ability : Text
@@ -836,7 +925,25 @@ let Multiattack : Type = { name : Text, dispatches : NonEmpty Dispatch }
 let multiattack : Multiattack -> Procedure =
       λ(input : Multiattack) ->
         defaultProcedure
-        //  { dispatches = Some (nonEmptyToList Dispatch input.dispatches)
+        //  { dispatches =
+                Some (procedureDispatches Dispatch fixedDispatch input.dispatches)
+            , kind = "multiattack"
+            , name = input.name
+            }
+
+let MultiattackWithChoices : Type =
+      { name : Text, dispatches : NonEmpty DispatchChoice }
+
+let multiattackWithChoices : MultiattackWithChoices -> Procedure =
+      λ(input : MultiattackWithChoices) ->
+        defaultProcedure
+        //  { dispatches =
+                Some
+                  ( procedureDispatches
+                      DispatchChoice
+                      procedureDispatch
+                      input.dispatches
+                  )
             , kind = "multiattack"
             , name = input.name
             }
@@ -899,6 +1006,7 @@ let executable : Executable -> Entry =
 let NonSpellProcedure : Type =
       < actionOption : ActionOption
       | meleeAttack : MeleeAttack
+      | meleeOrRangedAttack : MeleeOrRangedAttack
       | multiattack : Multiattack
       | rangedAttack : RangedAttack
       | saveArea : SaveArea
@@ -909,6 +1017,7 @@ let nonSpellProcedure : NonSpellProcedure -> Procedure =
         merge
           { actionOption
           , meleeAttack
+          , meleeOrRangedAttack
           , multiattack
           , rangedAttack
           , saveArea
@@ -992,6 +1101,7 @@ let trait : TraitInput -> Trait =
 
 in  { Effect
     , Dispatch
+    , DispatchChoice
     , InvocationDelta
     , FlySpeed
     , SpeedAlternative
@@ -1002,6 +1112,7 @@ in  { Effect
     , advantageDamage
     , actionOption
     , meleeAttack
+    , meleeOrRangedAttack
     , rangedAttack
     , atWill
     , beastOrHumanoidTransformationForms
@@ -1014,11 +1125,15 @@ in  { Effect
     , endsWhenSameInvokerRecastsSpell
     , executable
     , NonSpellProcedure
+    , ThrownWeapon
+    , thrownFromGear
+    , thrownAndReturnsTo
     , resourceExecutable
     , limited
     , largeOrMediumBipedAppearance
     , line
     , multiattack
+    , multiattackWithChoices
     , noComponents
     , noMaterialComponents
     , noConcentrationRequirement

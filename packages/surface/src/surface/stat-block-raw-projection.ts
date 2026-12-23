@@ -81,6 +81,11 @@ import type {
   StatBlockCommunication,
   StatBlockProcedureEntry,
 } from "./stat-block-types.ts";
+import {
+  multiattackDispatchProcedureOrdinals,
+  STAT_BLOCK_THROWN_WEAPON_RETURNS,
+  statBlockThrownWeaponProperty,
+} from "./stat-block-types.ts";
 
 /**
  * Identity-free projector for comparing parser-bounded local SRD spans with
@@ -521,6 +526,18 @@ const RangedAttackRangeSchema = Schema.Struct({
   ),
 );
 
+const ThrownWeaponProjectionSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("gear"),
+    item: NonEmptyStringSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("returns"),
+    to: Schema.Literals(STAT_BLOCK_THROWN_WEAPON_RETURNS),
+  }),
+]);
+type ThrownWeaponProjection = typeof ThrownWeaponProjectionSchema.Type;
+
 const ProcedureProjectionSchema = Schema.Union([
   Schema.Struct({
     ...ProcedureBaseFields,
@@ -554,6 +571,19 @@ const ProcedureProjectionSchema = Schema.Union([
   }),
   Schema.Struct({
     ...ProcedureBaseFields,
+    kind: Schema.Literal("attack_roll"),
+    attackType: Schema.Literal("melee_or_ranged"),
+    attackBonus: SignedIntegerSchema,
+    attackAbilityEvidence: AttackAbilityEvidenceSchema,
+    multiattackCount: exactOptional(PositiveIntegerSchema),
+    reachFeet: PositiveIntegerSchema,
+    rangeFeet: RangedAttackRangeSchema,
+    thrownWeapon: exactOptional(ThrownWeaponProjectionSchema),
+    ammunition: exactOptional(ForbiddenValueSchema),
+    onHit: nonEmpty(AttackEffectProjectionSchema),
+  }),
+  Schema.Struct({
+    ...ProcedureBaseFields,
     kind: Schema.Literal("save"),
     ability: AbilitySchema,
     dc: PositiveIntegerSchema,
@@ -576,10 +606,19 @@ const ProcedureProjectionSchema = Schema.Union([
     ...ProcedureBaseFields,
     kind: Schema.Literal("multiattack"),
     dispatches: nonEmpty(
-      Schema.Struct({
-        procedureName: NonEmptyStringSchema,
-        count: PositiveIntegerSchema,
-      }),
+      Schema.Union([
+        Schema.Struct({
+          procedureName: NonEmptyStringSchema,
+          count: PositiveIntegerSchema,
+        }),
+        Schema.Struct({
+          procedureNames: Schema.TupleWithRest(
+            Schema.Tuple([NonEmptyStringSchema, NonEmptyStringSchema]),
+            [NonEmptyStringSchema],
+          ),
+          count: PositiveIntegerSchema,
+        }),
+      ]),
     ),
   }),
   Schema.Struct({
@@ -804,6 +843,31 @@ const rawAttackAbilityCandidates = (
         statBlockProficiencyBonusForChallengeRating(challengeRating) ===
       attackBonus,
   );
+
+type AuthoredAttackType = Extract<
+  ProcedureProjection,
+  { readonly kind: "attack_roll" }
+>["attackType"];
+
+/**
+ * The ability a Stat Block attack uses when its printed bonus fits two or more
+ * abilities (ASSUMPTIONS.md A113): a melee attack, or a "Melee or Ranged" one,
+ * uses Strength, else Dexterity; a ranged attack uses Dexterity, else the one
+ * fitting ability other than Strength (in the SRD, always the spellcasting
+ * ability). Undefined when that picks none.
+ */
+const tiedAttackAbility = (
+  attackType: AuthoredAttackType,
+  candidates: readonly AttackAbility[],
+): AttackAbility | undefined => {
+  const fits = (ability: AttackAbility) => candidates.includes(ability);
+  if (attackType !== "ranged") {
+    return fits("str") ? "str" : fits("dex") ? "dex" : undefined;
+  }
+  if (fits("dex")) return "dex";
+  const [magic, ...others] = candidates.filter((ability) => ability !== "str");
+  return others.length === 0 ? magic : undefined;
+};
 
 const attackAbilityEvidence = (
   candidates: readonly AttackAbility[],
@@ -3159,16 +3223,32 @@ const appendRawEntryContinuation = (
   }
 };
 
+const RAW_TRAIT_EFFECTS: ReadonlyArray<{
+  readonly pattern: RegExp;
+  readonly effect: NonNullable<
+    StatBlockScopedFidelityProjection["traits"][number]["effect"]
+  >;
+}> = [
+  {
+    pattern:
+      /^The .+ has Advantage on (?:an )?attack rolls? against a creature if at least one of the .+'s allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition\.$/,
+    effect: {
+      kind: "attack_roll_advantage_when_non_incapacitated_ally_within_5_feet_of_target",
+    },
+  },
+  {
+    pattern:
+      /^The .+ has Advantage on saving throws against spells and other magical effects\.$/,
+    effect: {
+      kind: "saving_throw_advantage_against_spell_or_other_magical_effect",
+    },
+  },
+];
+
 const parseRawTraitEffect = (
   description: string,
 ): StatBlockScopedFidelityProjection["traits"][number]["effect"] =>
-  /^The .+ has Advantage on (?:an )?attack rolls? against a creature if at least one of the .+'s allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition\.$/.test(
-    description,
-  )
-    ? {
-        kind: "attack_roll_advantage_when_non_incapacitated_ally_within_5_feet_of_target",
-      }
-    : undefined;
+  RAW_TRAIT_EFFECTS.find(({ pattern }) => pattern.test(description))?.effect;
 
 const rawEntryName = (entry: RawEntry): string =>
   Match.value(entry.section).pipe(
@@ -3666,10 +3746,39 @@ const attackHitResidual = (hit: string): string =>
 
 const parsedAttackType = (
   match: RegExpMatchArray,
-): "melee" | "ranged" | undefined => {
+): AuthoredAttackType | undefined => {
   const attackType = matchCapture(match, 1).toLowerCase();
   if (attackType === "melee" || attackType === "ranged") return attackType;
-  return undefined;
+  return attackType === "melee or ranged" ? "melee_or_ranged" : undefined;
+};
+
+const THROWN_WEAPON_RETURN_TEXT =
+  / Hit or Miss: The [a-z]+ magically returns to the [a-z]+'s hand( or hovers within 5 feet of the [a-z]+)? immediately after a ranged attack$/;
+
+/**
+ * The weapon a "Melee or Ranged" attack throws: one its "Hit or Miss" sentence
+ * returns, else the Gear item it is named for (Javelin). An attack with neither
+ * throws no weapon (Arcane Burst).
+ */
+const parsedThrownWeapon = (
+  description: string,
+  procedureName: string,
+  gear: ScopedGeneralFacts["gear"],
+): { readonly thrownWeapon?: ThrownWeaponProjection } => {
+  const returns = description.match(THROWN_WEAPON_RETURN_TEXT);
+  if (returns !== null) {
+    return {
+      thrownWeapon: {
+        kind: "returns",
+        to:
+          returns[1] === undefined ? "hand" : "hand_or_hovering_within_5_feet",
+      },
+    };
+  }
+  const item = procedureName.replace(/ \([A-Za-z ]+ Form Only\)$/, "");
+  return gear.some((entry) => entry.item === item)
+    ? { thrownWeapon: { kind: "gear", item } }
+    : {};
 };
 
 const rangedAttackRange = (
@@ -3714,6 +3823,28 @@ const attackAmmunition = (
   return ammunitionByWeapon.get(procedureName);
 };
 
+/**
+ * The printed attack roll, its reach and range, and its hit text: `hit` is what
+ * `hitText` says without the sentence that returns a thrown weapon.
+ */
+const matchedSimpleAttack = (description: string) => {
+  const match =
+    description.match(
+      /^(Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (?:(?:reach (\d+) (?:ft|feet)\.)|(?:range (\d+)(?:\/(\d+))? (?:ft|feet)\.)) Hit: (.+)\.$/,
+    ) ??
+    description.match(
+      /^(Melee or Ranged) Attack Roll: ([+−-]\d+), reach (\d+) ft\.? or range (\d+)(?:\/(\d+))? ft\. Hit: (.+)\.$/,
+    );
+  const attackType = match === null ? undefined : parsedAttackType(match);
+  if (match === null || attackType === undefined) return undefined;
+  const hitText = matchCapture(match, 6);
+  const hit =
+    attackType === "melee_or_ranged"
+      ? hitText.replace(THROWN_WEAPON_RETURN_TEXT, "")
+      : hitText;
+  return { match, attackType, hitText, hit };
+};
+
 const parseSimpleAttack = (
   issueContext: ProjectionIssueContext,
   entry: RawEntry,
@@ -3726,11 +3857,9 @@ const parseSimpleAttack = (
   const section = procedureSection(entry.section);
   /* v8 ignore next -- @preserve -- parseRawProcedure establishes a procedure section before calling this parser */
   if (section === undefined) return undefined;
-  const match = entry.description.match(
-    /^(Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (?:(?:reach (\d+) (?:ft|feet)\.)|(?:range (\d+)(?:\/(\d+))? (?:ft|feet)\.)) Hit: (.+)\.$/,
-  );
-  if (match === null) return undefined;
-  const hit = matchCapture(match, 6);
+  const attack = matchedSimpleAttack(entry.description);
+  if (attack === undefined) return undefined;
+  const { match, attackType, hitText, hit } = attack;
   const parsedDamages = parsedAttackDamages(issueContext, hit, entry.name);
   if (parsedDamages === undefined) return undefined;
   const projectedOnHit = projectedAttackOnHit(hit, parsedDamages);
@@ -3740,8 +3869,6 @@ const parseSimpleAttack = (
     ...attackConditionEffects(issueContext, hit, entry.name),
   ];
   if (attackHitResidual(hit) !== "") return undefined;
-  const attackType = parsedAttackType(match);
-  if (attackType === undefined) return undefined;
   const attackAbility = attackAbilityEvidence(
     rawAttackAbilityCandidates(
       generalFacts.abilityScores,
@@ -3785,6 +3912,17 @@ const parseSimpleAttack = (
       attackType,
       rangeFeet: rangedAttackRange(issueContext, match, entry.name),
       ...(ammunition === undefined ? {} : { ammunition }),
+    })),
+    Match.when("melee_or_ranged", (attackType) => ({
+      ...commonAttack,
+      attackType,
+      reachFeet: positiveIntegerEvidence(
+        issueContext,
+        matchCapture(match, 3),
+        `procedures.${entry.name}.reachFeet`,
+      ),
+      rangeFeet: rangedAttackRange(issueContext, match, entry.name),
+      ...parsedThrownWeapon(hitText, procedureName, generalFacts.gear),
     })),
     Match.exhaustive,
   );
@@ -3905,7 +4043,7 @@ const parseSingleMultiattack = (
   section: ProcedureSection,
 ): ProcedureProjection | undefined => {
   const match = entry.description.match(
-    /^The .+ makes (one|two|three) (.+) attacks\.$/,
+    /^The .+ makes (one|two|three|four) (.+) attacks\.$/,
   );
   if (match === null || match[2]?.includes(" or ") === true) return undefined;
   const count = numberWordValue(match[1]);
@@ -3920,6 +4058,91 @@ const parseSingleMultiattack = (
   };
 };
 
+type MultiattackDispatchProjection = Extract<
+  ProcedureProjection,
+  { readonly kind: "multiattack" }
+>["dispatches"][number];
+
+/**
+ * Procedure names of one "X or Y" / "X, Y, or Z" / "X and Y" list, sorted so
+ * the RAW order and the authored ordinal order project identically.
+ */
+const multiattackChoiceNames = (
+  list: string,
+): readonly [string, string, ...string[]] | undefined => {
+  const names = list
+    .split(/, (?:or |and )?| or | and /)
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0)
+    .sort();
+  const [first, second, ...rest] = names;
+  return first === undefined || second === undefined
+    ? undefined
+    : [first, second, ...rest];
+};
+
+/** The number words and names of a choice Multiattack's sentence. */
+type ChoiceMultiattackWords = {
+  readonly fixedCount?: string | undefined;
+  readonly fixedName?: string | undefined;
+  readonly choiceCount: string;
+  readonly choiceList: string;
+};
+
+const choiceMultiattackWords = (
+  description: string,
+): ChoiceMultiattackWords | undefined => {
+  const [, fixedCount, fixedName, choiceCount, choiceList] =
+    description.match(
+      /^The .+? makes (?:(one|two|three|four) ([^,]+?) attacks? and )?(one|two|three|four) (?:other )?attacks, using (.+) in any combination\.$/,
+    ) ?? [];
+  if (choiceCount !== undefined && choiceList !== undefined) {
+    return { fixedCount, fixedName, choiceCount, choiceList };
+  }
+  const [, eitherCount, eitherList] =
+    description.match(
+      /^The .+? makes (one|two|three|four) ([^,]+? or [^,]+?) attacks\.$/,
+    ) ?? [];
+  return eitherCount === undefined || eitherList === undefined
+    ? undefined
+    : { choiceCount: eitherCount, choiceList: eitherList };
+};
+
+/** Projects "makes N X or Y attacks" and "makes N attacks, using X or Y in any combination". */
+const parseChoiceMultiattack = (
+  issueContext: ProjectionIssueContext,
+  entry: RawEntry,
+  section: ProcedureSection,
+): ProcedureProjection | undefined => {
+  const words = choiceMultiattackWords(entry.description);
+  if (words === undefined) return undefined;
+  const choiceCount = numberWordValue(words.choiceCount);
+  const choiceNames = multiattackChoiceNames(words.choiceList);
+  if (choiceCount === undefined || choiceNames === undefined) return undefined;
+  const choice: MultiattackDispatchProjection = {
+    procedureNames: choiceNames,
+    count: choiceCount,
+  };
+  const fixedCount = numberWordValue(words.fixedCount);
+  return {
+    section,
+    name: normalizedProcedureName(entry.name),
+    kind: "multiattack",
+    dispatches:
+      fixedCount === undefined || words.fixedName === undefined
+        ? [choice]
+        : [{ procedureName: words.fixedName, count: fixedCount }, choice],
+    resourceLimits: parseRawResourceLimits(issueContext, entry.name),
+  };
+};
+
+const multiattackDispatchProcedureNames = (
+  dispatch: MultiattackDispatchProjection,
+): readonly string[] =>
+  "procedureNames" in dispatch
+    ? dispatch.procedureNames
+    : [dispatch.procedureName];
+
 const parseSimpleMultiattack = (
   issueContext: ProjectionIssueContext,
   entry: RawEntry,
@@ -3927,6 +4150,8 @@ const parseSimpleMultiattack = (
   const section = procedureSection(entry.section);
   /* v8 ignore next -- @preserve -- parseRawProcedure establishes a procedure section before calling this parser */
   if (section === undefined) return undefined;
+  const choice = parseChoiceMultiattack(issueContext, entry, section);
+  if (choice !== undefined) return choice;
   if (entry.description.includes(",")) return undefined;
   const pair = entry.description.match(
     /^The .+ makes (one|two|three) (.+?) attacks? and (one|two|three) (.+?) attacks?\.$/,
@@ -4730,7 +4955,9 @@ const projectRawStatBlockUnsafe = (
         Match.when({ kind: "multiattack" }, (multiattack) => {
           if (
             multiattack.dispatches.every((dispatch) =>
-              structurallyPresentNames.has(dispatch.procedureName),
+              multiattackDispatchProcedureNames(dispatch).every((name) =>
+                structurallyPresentNames.has(name),
+              ),
             )
           ) {
             return multiattack;
@@ -5094,15 +5321,20 @@ const projectExecutableProcedure = (
             undefined,
           );
         }
+        const ruled =
+          evidence.kind === "unresolved"
+            ? tiedAttackAbility(attack.attackType, candidates)
+            : undefined;
+        const allowed = ruled === undefined ? candidates : [ruled];
         if (
           !isAttackAbility(attack.attackAbility) ||
-          !candidates.includes(attack.attackAbility)
+          !allowed.includes(attack.attackAbility)
         ) {
           return unsupportedEvidence(
             issueContext,
             `procedures.${attack.name}.attackAbility`,
             attack.attackAbility,
-            candidates.join(", "),
+            allowed.join(", "),
             undefined,
           );
         }
@@ -5160,6 +5392,20 @@ const projectExecutableProcedure = (
           rangeFeet,
           ...(ammunition === undefined ? {} : { ammunition }),
         })),
+        Match.when(
+          { attackType: "melee_or_ranged" },
+          ({ reachFeet, rangeFeet, thrownWeapon }) => ({
+            ...commonAttack,
+            attackType: "melee_or_ranged" as const,
+            reachFeet,
+            rangeFeet,
+            ...statBlockThrownWeaponProperty(
+              record.statBlock.gear,
+              thrownWeapon,
+              ({ kind, item }): ThrownWeaponProjection => ({ kind, item }),
+            ),
+          }),
+        ),
         Match.exhaustive,
       );
     }),
@@ -5263,24 +5509,34 @@ const projectExecutableProcedure = (
       kind: "multiattack" as const,
       dispatches: nonEmptyValues(
         issueContext,
-        multiattack.dispatches.map((dispatch) => {
-          const procedureName = namesByOrdinal.get(dispatch.procedureOrdinal);
-          if (procedureName === undefined) {
-            return unresolvedReference(
-              issueContext,
-              `procedures.${multiattack.name}.dispatches`,
-              `procedure ordinal ${dispatch.procedureOrdinal}`,
-              {
-                procedureName: normalizedProcedureName(multiattack.name),
-                count: 1,
-              },
+        multiattack.dispatches.map(
+          (dispatch): MultiattackDispatchProjection => {
+            const ordinals = multiattackDispatchProcedureOrdinals(dispatch);
+            const names = ordinals.flatMap((procedureOrdinal) => {
+              const name = namesByOrdinal.get(procedureOrdinal);
+              return name === undefined ? [] : [normalizedProcedureName(name)];
+            });
+            const [first, second, ...rest] = names.sort();
+            const unresolvedOrdinals = ordinals.filter(
+              (procedureOrdinal) => !namesByOrdinal.has(procedureOrdinal),
             );
-          }
-          return {
-            procedureName: normalizedProcedureName(procedureName),
-            count: literalValue(dispatch.count),
-          };
-        }),
+            if (unresolvedOrdinals.length > 0 || first === undefined) {
+              return unresolvedReference(
+                issueContext,
+                `procedures.${multiattack.name}.dispatches`,
+                `procedure ordinal ${unresolvedOrdinals.join(", ")}`,
+                {
+                  procedureName: normalizedProcedureName(multiattack.name),
+                  count: 1,
+                },
+              );
+            }
+            const count = literalValue(dispatch.count);
+            return second === undefined
+              ? { procedureName: first, count }
+              : { procedureNames: [first, second, ...rest], count };
+          },
+        ),
         `procedures.${multiattack.name}.dispatches`,
         {
           procedureName: normalizedProcedureName(multiattack.name),
