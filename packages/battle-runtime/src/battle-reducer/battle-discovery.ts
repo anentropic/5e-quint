@@ -121,7 +121,11 @@ import { readyDeclarationHole, readyResponseChoices } from "./ready.ts";
 import { attackExecutionSelectionForOption } from "../battle-action-options.ts";
 import { helpAbilityCheckActCandidates } from "./help-ability-check.ts";
 import { helpAttackAllyChoices, helpAttackAllyHole } from "./help-attack.ts";
-import { currentActorId, grappledBy } from "./creature-state-leaves.ts";
+import {
+  currentActorId,
+  grappledBy,
+  procedureIsOpen,
+} from "./creature-state-leaves.ts";
 import {
   endTurnAdvance,
   participantTakesNoTurns,
@@ -874,13 +878,6 @@ function compelledTurnActs(
     : (compelledBehaviorPendingActs(input) ?? compelledHaltActs(input));
 }
 
-function releaseGrappleActsOutsideMultiattack(
-  state: BattleState,
-  multiattackIsOpen: boolean,
-): readonly BattleActDiscoveryCandidate[] {
-  return multiattackIsOpen ? [] : releaseGrappleActs(state);
-}
-
 function discoverBattleActsWithoutRouteEvents(
   state: BattleState,
   executionRegistry: SpellProcedureExecutionRegistry | null,
@@ -891,10 +888,7 @@ function discoverBattleActsWithoutRouteEvents(
   const hasOpenStatBlockMultiattackDispatch =
     currentActorHasOpenStatBlockMultiattackDispatch(state);
   const interruptTableEventActs = reportReadyTriggerActs(state, actorId);
-  if (state.interruptStack.length > 0) return interruptTableEventActs;
-  if (state.subjectResolutionPhase.kind === "subjectContinuation") {
-    return interruptTableEventActs;
-  }
+  if (procedureIsOpen(state)) return interruptTableEventActs;
   // Aura members and the light a creature is in are reported only between
   // subjects: a report changes the bonuses and roll modes that holes already
   // offered would show.
@@ -904,13 +898,14 @@ function discoverBattleActsWithoutRouteEvents(
     ...reportLightExposureActs(state, actorId),
   ];
   if (turnHasOnlyItsEndLeft(state)) {
-    return [...tableEventActs, endTurnAct(actorId)];
+    return [
+      ...tableEventActs,
+      endTurnAct(actorId),
+      ...readiedSpellReleaseActs(state, actorId),
+    ];
   }
   const acts: BattleActDiscoveryCandidate[] = [
-    ...releaseGrappleActsOutsideMultiattack(
-      state,
-      hasOpenStatBlockMultiattackDispatch,
-    ),
+    ...(hasOpenStatBlockMultiattackDispatch ? [] : releaseGrappleActs(state)),
     ...tableEventActs,
   ];
   acts.push(...spellMitigatedFallLandingActs(state, actorId));

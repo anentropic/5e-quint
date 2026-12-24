@@ -41,21 +41,33 @@ import {
   battleId,
   battleProcedureExecutionRefForTest,
   battleResolutionHolesForTest,
+  cantripSpellInvocationRef,
   characterSeed,
   concentrationSavingThrowFill,
   damageRollFillWithGroups,
   discoverBattleActCandidates,
   endTurn,
   fighterId,
+  findAct,
   goblinId,
+  interruptDecisionFill,
+  movementFill,
+  readyDeclarationFillForTest,
   removeBattleCombatantsRight,
+  requireCharacterSpellProcedureRefForTest,
   requireResolved,
+  resolveBattleInterrupt,
   resolveBattleSubject,
+  resolveReadySpellForTest,
+  savingThrowOutcomeFill,
   snapshotBattle,
   startBattleRight,
+  startBattleSessionRight,
   statBlockCatalog,
   statBlockCreatureInit,
   testBattleCreatureStateWithConditions,
+  wizardId,
+  wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
 import { combatantId, type CombatantId } from "./identity.ts";
 import {
@@ -563,6 +575,155 @@ describe("an aura that burns as the creature's turn ends", () => {
     if (result.tag !== "needsHoles") throw new Error("Expected the window.");
     const window = battleFrontierInterruptDecisionForState(result.state);
     expect(window).toMatchObject({ trigger: "afterDamage" });
+    const choice = window?.choices.find(
+      (candidate) =>
+        candidate.kind === "nestedProcedure" &&
+        candidate.subject.tag === "runtimeCommand" &&
+        candidate.subject.command === "castTriggeredReactionSpell",
+    );
+    if (window === null || choice === undefined)
+      throw new Error("Expected Hellish Rebuke's choice.");
+    const rebuked = requireResolved(
+      resolveBattleInterrupt({
+        state: result.state,
+        fill: interruptDecisionFill(window.decisionHole, {
+          kind: "resolve",
+          responderId: spellTargetId,
+          choice: {
+            kind: "castTriggeredReactionSpell",
+            procedureRef: rebuke,
+            fills: choice.initialHoles.flatMap((hole): readonly BattleFill[] =>
+              hole.kind === "savingThrowOutcome"
+                ? [
+                    savingThrowOutcomeFill(hole, [
+                      {
+                        targetId: monsterId,
+                        succeeded: false,
+                        withoutRoll: true,
+                      },
+                    ]),
+                  ]
+                : [damageRollFillWithGroups(hole, [[2, 3]])],
+            ),
+          },
+        }),
+      }),
+    ).state;
+    // The Salamander is immune to Fire damage.
+    expect(hp(rebuked, monsterId)).toBe(hp(due, monsterId));
+    expect(requireCombatant(rebuked, spellTargetId).reactionAvailable).toBe(
+      false,
+    );
+    expect(offeredCommands(rebuked)).toEqual(["endTurn"]);
+    expect(currentActorId(endTurnOf(rebuked, monsterId))).not.toBe(monsterId);
+  });
+
+  test("a readied response can answer the damage", () => {
+    const state = battle("balor");
+    const readySubject = {
+      tag: "action" as const,
+      actorId: fighterId,
+      action: "ready" as const,
+    };
+    const [declaration] = findAct(state, readySubject).initialHoles;
+    if (declaration === undefined) throw new Error("Expected a declaration.");
+    const readied = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject: readySubject,
+        fills: [
+          readyDeclarationFillForTest(declaration, "the balor burns me", {
+            kind: "movement",
+          }),
+        ],
+      }),
+    ).state;
+    const after = dealt(endTurnOf(monstersTurn(readied), monsterId), {
+      targetIds: [fighterId],
+      dice: [1, 1, 1],
+    });
+    expect(offeredCommands(after)).toEqual(["reportReadyTrigger", "endTurn"]);
+    const reported = resolveBattleSubject({
+      state: after,
+      subject: {
+        tag: "runtimeCommand",
+        actorId: monsterId,
+        command: "reportReadyTrigger",
+        readiedActorId: fighterId,
+      },
+      fills: [],
+    });
+    if (reported.tag !== "needsHoles") throw new Error("Expected the window.");
+    const window = battleFrontierInterruptDecisionForState(reported.state);
+    const movement = window?.choices[0]?.initialHoles[0];
+    if (window === null || movement === undefined)
+      throw new Error("Expected the readied movement.");
+    const moved = requireResolved(
+      resolveBattleInterrupt({
+        state: reported.state,
+        fill: interruptDecisionFill(window.decisionHole, {
+          kind: "resolve",
+          responderId: fighterId,
+          choice: {
+            kind: "releaseReadiedMovement",
+            fills: [
+              movementFill(movement, {
+                distanceFeet: 5,
+                provokedOpportunityAttacks: [],
+              }),
+            ],
+          },
+        }),
+      }),
+    ).state;
+    expect(requireCombatant(moved, fighterId).reactionAvailable).toBe(false);
+    expect(currentActorId(endTurnOf(moved, monsterId))).toBe(goblinId);
+  });
+
+  test("a readied spell can answer the damage", () => {
+    const session = startBattleSessionRight({
+      battleId: battleId("battle:turn-damage-readied-spell"),
+      combatants: [
+        characterSeed({
+          combatantId: wizardId,
+          initiative: 20,
+          attack: null,
+          spellcasting: wizardSpellcasting(),
+        }),
+        statBlockCreatureInit({
+          combatantId: monsterId,
+          statBlock: statBlock("balor"),
+          initiative: 10,
+        }),
+      ],
+    });
+    const readied = requireResolved(
+      resolveReadySpellForTest({
+        state: session.state,
+        actorId: wizardId,
+        procedureRef: requireCharacterSpellProcedureRefForTest(
+          session,
+          wizardId,
+          cantripSpellInvocationRef("ray_of_frost", "spellAttackDamage"),
+        ),
+        trigger: "attackHit",
+      }),
+    ).state;
+    const after = dealt(endTurnOf(endTurnOf(readied, wizardId), monsterId));
+    expect(offeredCommands(after)).toEqual(["endTurn", "releaseReadiedSpell"]);
+    const release = discoverBattleActCandidates(after).find(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" &&
+        subject.command === "releaseReadiedSpell",
+    );
+    if (release === undefined) throw new Error("Expected the readied spell.");
+    expect(
+      resolveBattleSubject({
+        state: after,
+        subject: release.subject,
+        fills: [],
+      }).tag,
+    ).toBe("needsHoles");
   });
 
   test("a battle saved with the damage due, or dealt, reads back", () => {
@@ -579,6 +740,21 @@ describe("an aura that burns as the creature's turn ends", () => {
     const gone = without(monsterId);
     expect(gone.interruptStack).toEqual([]);
     expect(gone.currentTurnResources.traitDamageDealtAt).toBeUndefined();
+  });
+});
+
+describe("a turn that begins because the last creature left the battle", () => {
+  test("opens with the damage due at its start", () => {
+    const state = battle("vampire");
+    const left = removeBattleCombatantsRight({
+      state,
+      combatantIds: [fighterId],
+    });
+    expect(currentActorId(left)).toBe(monsterId);
+    expect(offeredCommands(left)).toEqual(["resolveTraitTurnDamage"]);
+    const burned = dealt(left, { inPlace: true });
+    expect(hp(burned, monsterId)).toBe(hp(state, monsterId) - 20);
+    expect(offeredCommands(burned)).not.toContain("resolveTraitTurnDamage");
   });
 });
 

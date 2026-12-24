@@ -112,6 +112,14 @@ export function seeInvisibleRevealsEtherealWitness(
   );
 }
 
+/** Whether a subject's resolution, or an interruption of it, isn't over yet. */
+export function procedureIsOpen(state: BattleState): boolean {
+  return (
+    state.interruptStack.length > 0 ||
+    state.subjectResolutionPhase.kind === "subjectContinuation"
+  );
+}
+
 export function currentActorId(state: BattleState): CombatantId {
   return currentActing(state.initiative);
 }

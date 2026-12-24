@@ -1,4 +1,9 @@
-import type { BattleHole } from "@dnd/battle-runtime";
+import type { BattleFill, BattleHole } from "@dnd/battle-runtime";
+
+type SpatialFactKind = Extract<
+  BattleFill,
+  { readonly kind: "targetSpatialFacts" }
+>["spatialFacts"][number]["kind"];
 
 /**
  * The creatures an aura damages can react to it, so the table may add who is in
@@ -14,7 +19,7 @@ function traitTurnDamageFactRequest(
     ? {
         request,
         count: { minItems: 1 },
-        alsoAccepts: "damageSourceWithinReactionRange",
+        alsoAccepts: "damageSourceWithinReactionRange" as const,
       }
     : { request, count: { minItems: 1, maxItems: 1 } };
 }
@@ -24,7 +29,7 @@ export function spatialFactRequest(hole: BattleHole): {
   readonly request: { readonly kind: string } | undefined;
   readonly count: { readonly minItems: number; readonly maxItems?: number };
   /** A kind of fact the table may add to its answer. */
-  readonly alsoAccepts?: string;
+  readonly alsoAccepts?: SpatialFactKind;
 } {
   const exactly = (n: number) => ({ minItems: n, maxItems: n });
   if ("sphereFactRequest" in hole)

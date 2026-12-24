@@ -2396,7 +2396,8 @@ vampire's Running Water):
   the creature acts. A grapple that began during the turn has to wait for the
   next one.
 - Damage at the end of a turn comes first among what happens then. Once the
-  creature said its turn is over, it can only end it.
+  creature said its turn is over, it can only end it. Others can still take
+  Reactions to that damage, readied ones too.
 - Whether the azer is Incapacitated counts when its turn ends.
 - The table names the creatures in an aura: within its distance, and not behind
   Total Cover from its creature. Where the creature chooses, it names only the

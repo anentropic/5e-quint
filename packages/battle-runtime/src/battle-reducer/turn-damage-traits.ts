@@ -49,7 +49,7 @@ import {
   withoutCurrentFrame,
 } from "./creature-damage-application.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
-import { currentActorId } from "./creature-state-leaves.ts";
+import { currentActorId, procedureIsOpen } from "./creature-state-leaves.ts";
 import { damageAmountByTypeEntriesToMap } from "./damage-helpers.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
 import { combatantWithLightExposure } from "./light-exposure-report.ts";
@@ -160,8 +160,7 @@ export function stateWithDueTurnStartTraitDamage(
 ): BattleState {
   if (
     state.currentTurnStart !== "started" ||
-    state.subjectResolutionPhase.kind !== "subjectSelection" ||
-    state.interruptStack.length > 0 ||
+    procedureIsOpen(state) ||
     state.currentTurnResources.traitDamageDealtAt !== undefined
   ) {
     return state;
@@ -214,6 +213,7 @@ const SUBJECTS_AFTER_TURN_END_TRAIT_DAMAGE: ReadonlySet<BattleRuntimeCommand> =
   new Set([
     "endTurn",
     "endConcentration",
+    "releaseReadiedSpell",
     "reportReadyTrigger",
     "reportEmanationAuraMembers",
     "reportLightExposure",
