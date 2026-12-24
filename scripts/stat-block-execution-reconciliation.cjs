@@ -102,6 +102,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.multiattack",
   ],
   [
+    "battle-runtime generic Stat Block save-gated damage procedure",
+    "stat-block.save-procedure",
+  ],
+  [
     "battle-runtime Stat Block Multiattack dispatch graph",
     "stat-block.multiattack",
   ],
@@ -316,6 +320,16 @@ const semanticFamilyDefinitions = [
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.OPPORTUNITY_ATTACK_REACTION_PER_HEAD",
   },
+  {
+    id: "stat-block.save-procedure",
+    title: "Stat Block save-gated procedure",
+    state: "executable",
+    formalEvidenceState: "needs-qnt-owner",
+    proofFollowUpIssueNumber: 421,
+    rawRequirementIds: ["RAW-STAT-BLOCK-SAVE-PROCEDURE-001"],
+    profileId: "stat-block.save-procedure",
+    obligationId: "BATTLE.STAT_BLOCK.SAVE_PROCEDURE",
+  },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.
   {
@@ -359,15 +373,6 @@ const missingOwnerDefinitions = [
     rawRequirementIds: ["RAW-STAT-BLOCK-SPELLCASTING-LIMITED-GROUP-001"],
     profileId: "stat-block.spellcasting.limited-group",
     obligationId: "BATTLE.STAT_BLOCK.SPELLCASTING_LIMITED_GROUP",
-  },
-  {
-    rank: 3,
-    id: "stat-block.save-procedure",
-    title: "Stat Block save-gated procedure",
-    issueNumber: 421,
-    rawRequirementIds: ["RAW-STAT-BLOCK-SAVE-PROCEDURE-001"],
-    profileId: "stat-block.save-procedure",
-    obligationId: "BATTLE.STAT_BLOCK.SAVE_PROCEDURE",
   },
   {
     rank: 4,
@@ -1372,6 +1377,16 @@ async function runSelfTest() {
     "stat-block.action-lifecycle covered formal ownership is incomplete",
   );
 
+  const hiddenFormalGapCoverage = structuredClone(realCoverage);
+  hiddenFormalGapCoverage.obligations.find(
+    ({ id }) => id === "BATTLE.STAT_BLOCK.SAVE_PROCEDURE",
+  ).status = "covered";
+  assertThrowsWith(
+    "hidden saving throw formal gap",
+    () => validateCoverageJoin(realReconciliation, hiddenFormalGapCoverage),
+    "does not expose formal gap GH-421 exactly",
+  );
+
   const missingCoveredProfileCoverage = structuredClone(realCoverage);
   missingCoveredProfileCoverage.profiles =
     missingCoveredProfileCoverage.profiles.filter(
@@ -1548,13 +1563,13 @@ async function runSelfTest() {
 
   const brokenRuntimeTrackerCoverage = structuredClone(realCoverage);
   brokenRuntimeTrackerCoverage.rawTrackerClaims.find(
-    ({ trackerId }) => trackerId === "GH-421",
+    ({ trackerId }) => trackerId === "GH-423",
   ).requirementIds = [];
   assertThrowsWith(
     "broken missing-runtime tracker join",
     () =>
       validateCoverageJoin(realReconciliation, brokenRuntimeTrackerCoverage),
-    "does not join exactly to tracker task GH-421",
+    "does not join exactly to tracker task GH-423",
   );
 
   const missingAttackFormalOwnershipCoverage = structuredClone(realCoverage);

@@ -440,6 +440,17 @@ type AdmittedExecutableStatBlockProcedureProjection =
       readonly kind: "executable";
       readonly runtime: Extract<
         BattleStatBlockRuntimeProcedure,
+        { readonly kind: "saveGatedDamage" }
+      >;
+      readonly presentation: Extract<
+        BattleStatBlockAuthoredProcedurePresentation,
+        { readonly kind: "saveGatedDamage" }
+      >;
+    }
+  | {
+      readonly kind: "executable";
+      readonly runtime: Extract<
+        BattleStatBlockRuntimeProcedure,
         { readonly kind: "spellcasting" }
       >;
       readonly presentation: Extract<
@@ -572,6 +583,22 @@ function admittedProcedureProjection(
             executableEntry,
             executableEntry.procedure,
           ),
+        }),
+    ),
+    Match.when(
+      { kind: "executable", procedureKind: "save" },
+      ({ entry: executableEntry, runtime }) =>
+        Result.succeed({
+          kind: "executable" as const,
+          runtime,
+          presentation: {
+            ...procedurePresentationBase(
+              section,
+              executableEntry,
+              executableEntry.procedure.name,
+            ),
+            kind: "saveGatedDamage" as const,
+          },
         }),
     ),
     Match.when(

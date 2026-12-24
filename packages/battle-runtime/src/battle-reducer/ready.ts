@@ -148,6 +148,7 @@ export function readyActionSubject(
   }
   return subject.action !== "attack" &&
     subject.action !== "multiattack" &&
+    subject.action !== "statBlockAreaSaveDamage" &&
     subject.action !== "ready"
     ? subject
     : null;

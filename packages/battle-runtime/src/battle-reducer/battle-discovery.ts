@@ -119,7 +119,11 @@ import { attackExecutionSelectionForOption } from "../battle-action-options.ts";
 import { helpAbilityCheckActCandidates } from "./help-ability-check.ts";
 import { helpAttackAllyChoices, helpAttackAllyHole } from "./help-attack.ts";
 import { casterMovedPackRepositionActs } from "./caster-move-reposition.ts";
-import { currentActorId, grappledBy } from "./creature-state-leaves.ts";
+import {
+  currentActorId,
+  grappledBy,
+  isStatBlockBattleCreatureState,
+} from "./creature-state-leaves.ts";
 import {
   endTurnAdvance,
   participantTakesNoTurns,
@@ -233,6 +237,7 @@ import {
   freeDestructibleGrapplingParts,
   grapplesWithDestructiblePart,
 } from "./stat-block-grapple.ts";
+import { statBlockSaveGatedDamageActs } from "./stat-block-save-gated-damage-discovery.ts";
 import { standFromProneCostFeet } from "./stand-from-prone-policy.ts";
 import { movementHole, ordinaryMoveHole } from "./movement-holes.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
@@ -275,7 +280,6 @@ import type {
   BattleCreatureState,
   BattleExecutableSpellInvocation,
   BattleState,
-  StatBlockBattleCreatureState,
 } from "../battle-state-execution.ts";
 import type { SelfTransformationModeKind } from "./domain-constants.ts";
 import {
@@ -933,6 +937,7 @@ function discoverBattleActsWithoutRouteEvents(
     return actsWithPendingDirectedMove(state, actorId, acts);
   }
   acts.push(...statBlockMultiattackActs(state, actorId));
+  acts.push(...statBlockSaveGatedDamageActs(state, actorId));
   if (
     combatantCanTakeActions(state, state.combatants.get(actorId)) &&
     canSpendAction(state.currentTurnResources, "dash")
@@ -2781,12 +2786,6 @@ export function spendTurnAction<T extends ActionEconomyState>(
   return Result.succeed(
     spendActionResourceAtIndex(state, turnActionResourceIndex),
   );
-}
-
-export function isStatBlockBattleCreatureState(
-  combatant: BattleCreatureState | undefined,
-): combatant is StatBlockBattleCreatureState {
-  return combatant?.origin.kind === "statBlock";
 }
 
 // KERNEL-COVERAGE: runtime-owner BATTLE.RELATIONSHIP_DISCOVERY

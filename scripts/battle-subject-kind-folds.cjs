@@ -159,6 +159,7 @@ function subjectKindFromDiscriminators(tag, discriminator, discriminatorValue) {
       switch (discriminatorValue) {
         case "attack":
         case "multiattack":
+        case "statBlockAreaSaveDamage":
           return "actionAttack";
         case "dash":
           return "actionMovement";

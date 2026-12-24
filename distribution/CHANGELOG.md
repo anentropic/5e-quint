@@ -2,6 +2,18 @@
 
 ## 0.2.0 — unreleased
 
+- Monsters' breaths run: the 48 actions that damage each creature in a Cone or a
+  Line, halved by a successful saving throw. They are the breaths of the
+  chromatic and metallic dragons, the Behir, the Chimera, the Hell Hound, the Ice
+  and Magma Mephits, the Iron Golem and the Winter Wolf, and the Ankheg's Acid
+  Spray. A battle can now start with each of these monsters. The table says which
+  creatures are in the area and how each one saves, then rolls the damage once
+  for all of them; the printed number isn't offered in place of the roll. Other
+  saving throw actions, a breath that is part of a Multiattack and a Readied
+  breath don't run yet. Breaking: a battle act's `action` can be
+  `statBlockAreaSaveDamage`, a Stat Block procedure's `kind` in a battle can be
+  `saveGatedDamage`, and `savingThrowOutcome` and `rolledDice` holes can have
+  `statBlockSaveGatedDamage`.
 - Multiattacks that can replace one attack with another run: the Roc's (Talons
   for a Beak), the Ice Devil's (Tail for an Ice Spear) and the Dragon Turtle's
   (Tail for a Bite). Any one of the attacks can be the replacement, chosen when

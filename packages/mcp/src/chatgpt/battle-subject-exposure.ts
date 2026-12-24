@@ -25,6 +25,7 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "action.shakeAwakeFromStagedCondition": tool("shake_awake"),
   "action.shove": tool("shove"),
   "action.stanchWound": tool("stanch_wound"),
+  "action.statBlockAreaSaveDamage": tool("use_stat_block_area_damage_action"),
   "actionSpell.cast": refine("spellOperations"),
   "actionSpell.ready": tool("ready_spell"),
   "actionSpell.repeatSiphon": tool("repeat_melee_spell_attack"),

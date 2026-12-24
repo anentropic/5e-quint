@@ -5,6 +5,7 @@ import {
   canSpendAction,
   canSpendBonusAction,
   canSpendUnarmedStrikeActionResource,
+  canSpendUnlistedAction,
 } from "@dnd/shared-algebras/action-economy-algebra";
 import type { StandardActionKind } from "@dnd/shared/game-facts";
 import { Match, Option } from "effect";
@@ -62,6 +63,7 @@ type ActionEligibilityFacts =
   | { readonly tag: "familiarForbiddenAttackAction" }
   | { readonly tag: "familiarForbiddenUnarmedStrike" }
   | { readonly tag: "escapeGrappleAction" }
+  | { readonly tag: "unlistedAction" }
   | { readonly tag: "heldWeaponActivation" };
 
 const byTag = Match.discriminator("tag");
@@ -238,6 +240,7 @@ function familiarCannotUseActionFacts(facts: ActionEligibilityFacts): boolean {
     byTag("magicAction", () => false),
     byTag("standardAction", () => false),
     byTag("escapeGrappleAction", () => false),
+    byTag("unlistedAction", () => false),
     byTag("heldWeaponActivation", () => false),
     Match.exhaustive,
   );
@@ -292,6 +295,11 @@ function actionResourceEligibilityIssue(
         ? null
         : ACTION_ELIGIBILITY_ISSUES.unavailable,
     ),
+    byTag("unlistedAction", () =>
+      canSpendUnlistedAction(resources)
+        ? null
+        : ACTION_ELIGIBILITY_ISSUES.unavailable,
+    ),
     byTag("heldWeaponActivation", () =>
       canSpendAction(resources, "attack")
         ? null
@@ -340,6 +348,7 @@ function actorUnavailableIssue(
       () => ACTION_ELIGIBILITY_ISSUES.unavailable,
     ),
     byTag("escapeGrappleAction", () => ACTION_ELIGIBILITY_ISSUES.unavailable),
+    byTag("unlistedAction", () => ACTION_ELIGIBILITY_ISSUES.unavailable),
     byTag(
       "heldWeaponActivation",
       () => ACTION_ELIGIBILITY_ISSUES.heldWeaponActivationUnavailable,
@@ -382,8 +391,9 @@ function actionSubjectEligibilityFacts(
   const standard = (action: StandardActionKind) =>
     ({ tag: "standardAction", action }) as const;
   const facts = Match.value(subject.action).pipe(
-    Match.when(
+    Match.whenOr(
       "attack",
+      "multiattack",
       () =>
         ({
           tag: "familiarForbiddenAttackAction",
@@ -396,11 +406,8 @@ function actionSubjectEligibilityFacts(
     Match.when("helpAbilityCheck", () => standard("help")),
     Match.when("hide", () => standard("hide")),
     Match.when(
-      "multiattack",
-      () =>
-        ({
-          tag: "familiarForbiddenAttackAction",
-        }) as const,
+      "statBlockAreaSaveDamage",
+      () => ({ tag: "unlistedAction" }) as const,
     ),
     Match.when("ready", () => standard("ready")),
     Match.when("search", () => standard("search")),

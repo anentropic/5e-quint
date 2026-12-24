@@ -37,6 +37,7 @@ import type {
   BattleStatBlockRuntimeMultiattackDispatch,
   BattleStatBlockRuntimeProcedure,
   BattleStatBlockRuntimeThrownGear,
+  StatBlockSaveGatedDamageMechanics,
 } from "../stat-block-execution-state.ts";
 import { parseStatBlockPositiveIntegerLiteral } from "../stat-block-execution-state.ts";
 import type { StatBlockProcedureSection } from "../procedure-execution/stat-block-procedure-sections.ts";
@@ -123,6 +124,15 @@ export type AuthoredStatBlockProcedureExecutionDecision =
       readonly runtime: Extract<
         BattleStatBlockRuntimeProcedure,
         { readonly kind: "bonusActionOption" }
+      >;
+    }
+  | {
+      readonly kind: "executable";
+      readonly procedureKind: "save";
+      readonly entry: AuthoredExecutableProcedureEntryByKind<"save">;
+      readonly runtime: Extract<
+        BattleStatBlockRuntimeProcedure,
+        { readonly kind: "saveGatedDamage" }
       >;
     }
   | {
@@ -237,11 +247,36 @@ export function authoredStatBlockProcedureExecutionDecision(
             failedFacts: actionOptionExecutionFailedFacts(section, procedure),
           };
     }),
-    Match.when({ kind: "save" }, () => ({
-      kind: "missingOwner" as const,
-      entry,
-      failedFacts: ["missingSaveProcedureOwner"] as const,
-    })),
+    Match.when({ kind: "save" }, (procedure) => {
+      const narrowedEntry: AuthoredExecutableProcedureEntryByKind<"save"> = {
+        ...entry,
+        procedure,
+      };
+      const mechanics = saveGatedDamageMechanics(procedure);
+      return section === "actions" && mechanics !== null
+        ? {
+            kind: "executable" as const,
+            procedureKind: "save" as const,
+            entry: narrowedEntry,
+            runtime: {
+              kind: "saveGatedDamage" as const,
+              section,
+              procedureOrdinal: entry.procedureOrdinal,
+              ...mechanics,
+              resourceRefs: procedureResourceRefs(entry),
+            },
+          }
+        : {
+            kind: "missingOwner" as const,
+            entry: narrowedEntry,
+            failedFacts: nonEmptyFailedFacts([
+              ...(section === "actions" ? [] : ["unsupportedSection" as const]),
+              ...(mechanics === null
+                ? ["missingSaveProcedureOwner" as const]
+                : []),
+            ]),
+          };
+    }),
     Match.when({ kind: "support" }, () => ({
       kind: "missingOwner" as const,
       entry,
@@ -473,6 +508,48 @@ function runtimeBonusActionBinding(
     : Result.fail(
         procedureBindingIssue("bonusActions", entry.procedureOrdinal),
       );
+}
+
+/**
+ * The one shape of saving-throw procedure that runs: damage dice in a Cone or
+ * Line, halved on a success. Any other shape gives null.
+ */
+function saveGatedDamageMechanics(
+  procedure: AuthoredExecutableProcedureEntryByKind<"save">["procedure"],
+): StatBlockSaveGatedDamageMechanics | null {
+  const damage = plainDamageDice(procedure.onFail);
+  if (
+    !("area" in procedure) ||
+    (procedure.area.kind !== "cone" && procedure.area.kind !== "line") ||
+    procedure.multiattackCount !== undefined ||
+    procedure.onSuccess.kind !== "half_damage" ||
+    damage === null
+  ) {
+    return null;
+  }
+  return {
+    ability: procedure.ability,
+    dc: procedure.dc.dc,
+    area: procedure.area,
+    damage,
+  };
+}
+
+/** The effect as damage dice with nothing added to them, or null. */
+function plainDamageDice(
+  effect: AuthoredExecutableProcedureEntryByKind<"save">["procedure"]["onFail"],
+): StatBlockSaveGatedDamageMechanics["damage"] | null {
+  if (
+    effect.kind !== "damage" ||
+    effect.resistanceNotGrantedBy !== undefined ||
+    !("expr" in effect.amount)
+  ) {
+    return null;
+  }
+  const { dice, dieSize, ...added } = effect.amount.expr;
+  return Object.values(added).every((term) => term === undefined)
+    ? { dice, dieSize, damageType: effect.damageType }
+    : null;
 }
 
 function runtimeSpellcastingBinding(

@@ -84,7 +84,7 @@ export type BattleStatBlockProcedurePresentation =
     }
   | {
       readonly procedureRef: BattleStatBlockProcedureExecutionRef;
-      readonly kind: "multiattack" | "bonusActionOption";
+      readonly kind: "multiattack" | "bonusActionOption" | "saveGatedDamage";
       readonly label: string;
     }
   | {
@@ -109,6 +109,9 @@ export type BattleStatBlockAuthoredProcedurePresentation =
     })
   | (BattleStatBlockProcedurePresentationBase & {
       readonly kind: "bonusActionOption";
+    })
+  | (BattleStatBlockProcedurePresentationBase & {
+      readonly kind: "saveGatedDamage";
     })
   | (BattleStatBlockProcedurePresentationBase & {
       readonly kind: "spellcasting";

@@ -130,6 +130,7 @@ type AllocatedStatBlockExecution = {
     | AdmittedUnarmedStrikeOccurrence
     | AdmittedMultiattackOccurrence
     | AdmittedBonusActionOccurrence
+    | AdmittedSaveGatedDamageOccurrence
     | AdmittedSpellcastingOccurrence,
     BattleStatBlockProcedureExecutionRef
   >;
@@ -194,6 +195,11 @@ export type AdmittedBonusActionOccurrence = {
   readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
 };
 
+export type AdmittedSaveGatedDamageOccurrence = Extract<
+  BattleStatBlockRuntimeProcedure,
+  { readonly kind: "saveGatedDamage" }
+>;
+
 export type AdmittedSpellcastingOccurrence = {
   readonly kind: "spellcasting";
   readonly procedureOrdinal: Extract<
@@ -233,6 +239,7 @@ export type AdmittedStatBlockOccurrences = {
   readonly unarmedStrike: AdmittedUnarmedStrikeOccurrence;
   readonly multiattacks: readonly AdmittedMultiattackOccurrence[];
   readonly bonusActions: readonly AdmittedBonusActionOccurrence[];
+  readonly saveGatedDamages: readonly AdmittedSaveGatedDamageOccurrence[];
   readonly spellcastings: readonly AdmittedSpellcastingOccurrence[];
   readonly emanationAuras: BattleStatBlockCombatantSource["statBlock"]["emanationAuras"];
   readonly multipleHeads?: NonNullable<
@@ -393,6 +400,10 @@ function admitStatBlock(
       unarmedStrike: admittedUnarmedStrike(statBlock),
       multiattacks,
       bonusActions,
+      saveGatedDamages: statBlock.procedures.filter(
+        (procedure): procedure is AdmittedSaveGatedDamageOccurrence =>
+          procedure.kind === "saveGatedDamage",
+      ),
       spellcastings,
       emanationAuras: statBlock.statBlock.emanationAuras,
       ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
@@ -557,6 +568,7 @@ function allocateStatBlockExecution(
     | AdmittedUnarmedStrikeOccurrence
     | AdmittedMultiattackOccurrence
     | AdmittedBonusActionOccurrence
+    | AdmittedSaveGatedDamageOccurrence
     | AdmittedSpellcastingOccurrence,
     BattleStatBlockProcedureExecutionRef
   >();
@@ -714,6 +726,21 @@ function allocateStatBlockExecution(
 
   // Auras come last, so every other procedure keeps its reference.
   procedureBindings.push(
+    ...admitted.saveGatedDamages.map(
+      (occurrence): StatBlockProcedureBinding => {
+        const { resourceRefs, ...procedure } = occurrence;
+        const resourcePoolRefs = allocateProcedureResourcePools(
+          allocator,
+          admitted.resources,
+          resourceRefs,
+          sharedResourcePools,
+          resourcePools,
+        );
+        const procedureRef = allocateProcedureRef(allocator);
+        procedureRefs.set(occurrence, procedureRef);
+        return { procedureRef, procedure, resourcePoolRefs };
+      },
+    ),
     ...admitted.emanationAuras.map(
       (aura): StatBlockProcedureBinding => ({
         procedureRef: allocateProcedureRef(allocator),

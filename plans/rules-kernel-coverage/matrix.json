@@ -21,14 +21,14 @@
     }
   },
   "battleHoleFrontierSummary": {
-    "total": 254,
+    "total": 256,
     "bySubject": {
-      "battle-hole-family": 131,
+      "battle-hole-family": 133,
       "battle-fill-kind": 76,
       "battle-subject-kind": 47
     },
     "byClassification": {
-      "semantic-frontier": 189,
+      "semantic-frontier": 191,
       "deterministic-boundary-projection": 0,
       "table-owned-fact": 65,
       "unsupported-dead-branch": 0
@@ -7041,12 +7041,20 @@
       "followUpTaskIds": ["GH-421"],
       "id": "BATTLE.STAT_BLOCK.SAVE_PROCEDURE",
       "kind": "profile-procedure",
-      "parityWitnesses": [],
+      "parityWitnesses": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/stat-block-save-gated-damage.test.ts"
+        }
+      ],
       "profiles": ["stat-block.save-procedure"],
       "qntOwners": [],
-      "reason": "GitHub #421 owns the bounded generic missing-owner family from #350.",
+      "reason": "Production runtime executes the 48 checked saving-throw procedures: a Cone or a Line of damage, halved by a successful save. GitHub #421 owns the missing QNT semantics and parity.",
       "runtime": "battle",
-      "runtimeOwners": [],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/stat-block-save-gated-damage-discovery.ts",
+        "packages/battle-runtime/src/battle-reducer/stat-block-save-gated-damage.ts"
+      ],
       "status": "needs-qnt-owner",
       "surfaceEvidence": [
         "plans/stat-block-procedure-pressure/inventory.json",
@@ -11206,6 +11214,28 @@
       "holeKind": "rolledDice",
       "id": "BattleGlyphExplosiveRuneDamageRollHole",
       "reason": "Glyph explosive-rune damage rolls provide the slot-scaled damage total after triggered area membership and Dexterity save outcomes; the Glyph explosive-rune release obligation owns the rolled-dice hole, save-for-half application, spell-damage reduction roll fills, normal damage lifecycle fills, and occurrence cleanup.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": ["BATTLE.TABLE.HOLE_FACT_BOUNDARIES"],
+      "followUpTaskIds": ["GH-421"],
+      "holeKind": "savingThrowOutcome",
+      "id": "BattleStatBlockSaveGatedDamageSavingThrowOutcomeHole",
+      "reason": "A Stat Block's saving throw action (a dragon's breath) asks which creatures are in its Cone or Line and how each one saves. The table owns the area's membership; #421 owns the missing QNT semantics of the action.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": [
+        "SHARED.HIT_POINTS.POSITIVE_DAMAGE",
+        "BATTLE.DAMAGE.SAVE_DAMAGE_REPLACEMENT",
+        "BATTLE.DAMAGE.DISPOSITION_AND_ZERO_HP"
+      ],
+      "followUpTaskIds": ["GH-421"],
+      "holeKind": "rolledDice",
+      "id": "BattleStatBlockSaveGatedDamageRollHole",
+      "reason": "The one damage roll for every creature in the area of a Stat Block's saving throw action, whole on a failed save and half on a success. Shared HP damage, the replacement Evasion makes and generic damage disposition own its application; #421 owns the missing QNT semantics of the action.",
       "subject": "battle-hole-family"
     },
     {

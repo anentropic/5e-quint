@@ -356,6 +356,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "action.statBlockAreaSaveDamage": account(
+      "operation",
+      "action.statBlockAreaSaveDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/stat-block-save-gated-damage.ts",
+        "resolveStatBlockSaveGatedDamage",
+      ),
+      REASONS.admittedSubject,
+    ),
     "action.ready": account(
       "operation",
       "action.ready",
@@ -5500,6 +5509,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/dispatcher.ts",
         "resolveMultiattackSubject",
+      ),
+      REASONS.statBlockBinding,
+    ),
+    saveGatedDamage: account(
+      "operation",
+      "saveGatedDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/stat-block-save-gated-damage.ts",
+        "resolveStatBlockSaveGatedDamage",
       ),
       REASONS.statBlockBinding,
     ),

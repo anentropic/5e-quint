@@ -11,6 +11,7 @@ import { fighterLevelPathScenario } from "../../character-creation-runtime/src/f
 import { barbarianLevelPathScenario } from "../../character-creation-runtime/src/barbarian-level-path-scenario.test-support.ts";
 import {
   CLASS_CANTRIP_CHOICE_KEY,
+  CLASS_PREPARED_SPELL_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
@@ -55,6 +56,7 @@ import {
   SATYR,
   SECOND_OGRE,
   WARLOCK,
+  WOLF,
 } from "./damage-reaction-table.test-support.ts";
 
 /** Whether the sheet has the history of its creation, which a session keeps. */
@@ -283,6 +285,58 @@ export function berserkerAndCaster(
     monsters: [],
   });
 }
+
+/** A Warlock 5 who has Hellish Rebuke prepared. */
+function hellishRebukeWarlock() {
+  const warlock = classUnitId(unitId("class_warlock"));
+  const finalized = finalizeCharacterDraft({
+    draft: completeSupportedProgressionDraft({
+      draftId: "draft:hellish-rebuke-warlock",
+      unitLibrary,
+      fixtureOptionIds: manifestFixtureOptionIds,
+      progression: testProgression(unitLibrary, warlock, 5),
+      preferredOptionIdsBySource: {
+        [testUnitChoiceSourceKey(warlock, CLASS_PREPARED_SPELL_CHOICE_KEY)]: [
+          "hellish_rebuke",
+          "charm_person",
+          "hex",
+          "hold_person",
+          "invisibility",
+          "misty_step",
+        ].map(creationChoiceOptionId),
+      },
+    }),
+    unitLibrary,
+  });
+  if (finalized.tag !== "ready") throw new Error("Expected a legal Warlock.");
+  return finalized.build;
+}
+
+/**
+ * A Winter Wolf, on its turn before those of a Berserker 10 and a Warlock 5,
+ * who can both answer damage with a Reaction.
+ */
+export const wolfAndTwoAnswerers = () =>
+  battleOf({
+    battleIdText: "battle:breath",
+    characters: [
+      barbarian(10),
+      characterSheet({
+        characterIdText: "character:warlock",
+        combatantId: combatantId(WARLOCK),
+        build: hellishRebukeWarlock(),
+        initiative: 5,
+        unitLibrary,
+      }),
+    ],
+    monsters: [
+      monsterBattleInput(
+        combatantId(WOLF),
+        20,
+        srdStatBlock(statBlockId("stat_block_winter_wolf")),
+      ),
+    ],
+  });
 
 /** How the ogre attacks with its Greatclub, on its own turn or as a Reaction. */
 const greatclubSelection = () =>
