@@ -4,8 +4,8 @@
 
 - Breaking: `characterSheetResources` lists each recovery that works once until a Long
   Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
-  resource with its `count` and `expended`. MCP's character output carries the
-  same row. Code that matches every resource `tag` needs a case for it.
+  resource with its `count` and `expended`, which MCP's character output shows
+  too. Code that matches every resource `tag` needs a case for it.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,
