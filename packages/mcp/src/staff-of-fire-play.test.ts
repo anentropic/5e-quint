@@ -1,6 +1,9 @@
 // A table that plays a Staff of Fire as a host does: from the acts the tools
 // offer to the saved sheet, answering only what they ask.
-// RAW: .references/srd-5.2.1/magic-items.md, "Staff of Fire".
+// RAW: .references/srd-5.2.1/magic-items.md, "Staff of Fire": Resistance to Fire
+// damage; Burning Hands costs 1 charge, Fireball 3 and Wall of Fire 4; "If you
+// expend the last charge, roll 1d20. On a 1, the staff crumbles into cinders and
+// is destroyed."
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import {
@@ -10,11 +13,15 @@ import {
   holderId,
   wizard,
 } from "../../character-battle-runtime/src/charged-item-sdk.test-support.ts";
-import { keepsConcentration } from "./damage-reaction-answers.test-support.ts";
+import {
+  attacksFrom,
+  keepsConcentration,
+} from "./damage-reaction-answers.test-support.ts";
 import { savedSheet } from "./damage-reaction-battle.test-support.ts";
 import {
   casts,
   hitPointsOf,
+  reactionIsAvailable,
   SURFACES,
   Table,
   type Answer,
@@ -79,6 +86,12 @@ const FIREBALL_ON_ENEMY = {
   originAnchor: { kind: "combatant", combatantId: enemyId },
   objectIgnitionFacts: [],
 };
+
+/** Hits the holder's Armor Class of 12, but not the 17 that Shield makes it. */
+const rollsFifteen: Answer = (hole) =>
+  hole.kind === "attackRoll"
+    ? { value: { total: 15, d20TestRoll: { tag: "single", naturalD20: 8 } } }
+    : undefined;
 
 type Offered = Awaited<ReturnType<Table["acts"]>>[number];
 
@@ -171,6 +184,19 @@ describe.each(SURFACES)("a Staff of Fire on the %s surface", (surface) => {
             rollsOnes(5),
           ]),
         ).toEqual({ holder: 2, enemy: 5 });
+
+        // The enemy's attack would hit, so the holder casts Shield.
+        const struck = await table.act(
+          casts("Take the Attack action with Longsword"),
+          [attacksFrom(holderId, 5), rollsFifteen],
+        );
+        const shielded = await table.react(
+          struck,
+          "castTriggeredReactionSpell",
+          [],
+        );
+        expect(hitPointsOf(shielded, holderId)).toBe(hitPoints.holder - 2);
+        expect(reactionIsAvailable(shielded, holderId)).toBe(false);
         await table.endTurn();
 
         // Fireball, 3 charges: 8 damage, of which its holder takes half.
