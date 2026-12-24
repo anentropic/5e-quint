@@ -140,7 +140,9 @@ the creature choose among named attacks ("using Slam or Rock Launch in any
 combination"), each such attack is chosen when it is made, and it uses up one
 of those choice occurrences. Where it lets the creature make some attacks or
 others ("one Claws attack and one Tail attack, or it makes two Hurl Flame
-attacks"), its first attack, hit or miss, picks between the two.
+attacks"), its first attack, hit or miss, picks between the two. Where it can
+replace one attack with another ("It can replace one attack with a Tail
+attack"), any one of its attacks can be the other one, chosen when it is made.
 
 **Rules basis / gap:** SRD 5.2.1 `monsters.md`, Multiattack, makes its listed
 attacks and abilities part of the Attack action. `rules-glossary.md`, Attack and

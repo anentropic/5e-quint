@@ -1047,6 +1047,33 @@ describe("whole-lane SRD Stat Block scoped fidelity", () => {
     });
     // The second option has a condition the projection doesn't keep.
     expect(projectMultiattack("Clay Golem")).toBeUndefined();
+    expect(projectMultiattack("Roc")).toMatchObject({
+      dispatches: [
+        { procedureName: "Beak", count: 1 },
+        { procedureNames: ["Beak", "Talons"], count: 1 },
+      ],
+    });
+    for (const name of ["Dragon Turtle", "Ice Devil"]) {
+      const attack = name === "Ice Devil" ? "Ice Spear" : "Bite";
+      expect(projectMultiattack(name)).toMatchObject({
+        dispatches: [
+          { procedureName: attack, count: 2 },
+          { procedureNames: [attack, "Tail"], count: 1 },
+        ],
+      });
+    }
+    // What replaces the attack isn't an attack, or it replaces two.
+    for (const replacement of [
+      "It can replace one attack with a use of Ice Wall.",
+      "It can replace two attacks with a Tail attack.",
+    ]) {
+      expect(
+        projectMultiattack(
+          "Ice Devil",
+          `The devil makes three Ice Spear attacks. ${replacement}`,
+        ),
+      ).toBeUndefined();
+    }
     expect(projectMultiattack("Tarrasque")).toMatchObject({
       dispatches: [
         { procedureName: "Bite", count: 1 },

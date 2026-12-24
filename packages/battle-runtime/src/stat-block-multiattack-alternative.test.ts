@@ -10,7 +10,6 @@ import { StatBlockProcedureResourceOrdinalSchema } from "@dnd/surface/surface/sc
 import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
-import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
 import {
   BattleSnapshotSchema,
   StatBlockExecutionSnapshotSchema,
@@ -25,11 +24,12 @@ import {
   requireResolved,
   resolveBattleSubject,
   startBattleRight,
-  statBlockProcedurePresentationsForStateForTest,
 } from "./battle-runtime.test-support.ts";
-import { snapshotBattle, type BattleState } from "./index.ts";
+import { snapshotBattle } from "./index.ts";
 import {
+  afterAttacks,
   afterMultiattack,
+  attackNames,
   attackSubject,
   battleAfterAttack,
   battleWith,
@@ -39,29 +39,6 @@ import {
   snapshotRoundTrip,
 } from "./stat-block-attack-rider.test-support.ts";
 import { statBlockExecutionSnapshot } from "./stat-block-execution.ts";
-
-/** The names of the attacks the monster can make now. */
-const attackNames = (state: BattleState) => {
-  const offered = new Set(
-    attackActionOptionsForActor(state, goblinId).map((option) =>
-      option.kind === "statBlockAttack" ? option.procedureRef : undefined,
-    ),
-  );
-  return statBlockProcedurePresentationsForStateForTest(
-    state,
-    goblinId,
-  ).flatMap((presentation) =>
-    "name" in presentation && offered.has(presentation.procedureRef)
-      ? [presentation.name]
-      : [],
-  );
-};
-
-const afterAttacks = (state: BattleState, ...names: readonly string[]) =>
-  names.reduce(
-    (before, attackName) => battleAfterAttack({ state: before, attackName }),
-    state,
-  );
 
 /** The monster, with an attack it can make once a day. */
 const withLimitedAttack = (slug: string, attackName: string) => {

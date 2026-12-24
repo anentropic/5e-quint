@@ -2,6 +2,12 @@
 
 ## 0.2.0 — unreleased
 
+- Multiattacks that can replace one attack with another run: the Roc's (Talons
+  for a Beak), the Ice Devil's (Tail for an Ice Spear) and the Dragon Turtle's
+  (Tail for a Bite). Any one of the attacks can be the replacement, chosen when
+  it is made (ASSUMPTIONS A44). Breaking: two `dispatches` of an authored
+  Multiattack, and two `dispatchOccurrences` of a battle's, can now list the same
+  attack, if the later one offers every attack of the earlier one.
 - The Rotting Fist of the Mummy and the Mummy Lord runs. Its hit curses the
   target, which can't regain Hit Points for the rest of the battle, and a target
   it reduces to 0 Hit Points dies and turns to dust, so Revivify can't target it.
@@ -19,8 +25,7 @@
   Block execution can have `alternativeOccurrences`.
 - The Ice Devil's Ice Spear runs. Until the end of its next turn, its target
   can't take Bonus Actions or Reactions, has 10 feet less Speed, and can move or
-  take one action on its turn, not both (ASSUMPTIONS A177). The devil's
-  Multiattack, which can replace a spear with a Tail attack, doesn't run yet.
+  take one action on its turn, not both (ASSUMPTIONS A177).
   Breaking: an authored `onHit` effect's `kind` can be `limit_to_move_or_action`;
   the attack option's `limitRider` and an active effect can have the `kind`
   `limitedToMoveOrAction`.

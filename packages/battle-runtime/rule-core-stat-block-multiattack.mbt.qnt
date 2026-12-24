@@ -7,9 +7,9 @@ module ruleCoreStatBlockMultiattackMbt {
 
   // Fixture bounds:
   // - one Stat Block actor and one target; the Multiattack makes one Claw
-  //   attack (procedure 0) and two other attacks using Spine (1) or Tail (2) in
-  //   any combination, so it has one fixed occurrence and two equal choice
-  //   occurrences;
+  //   attack (procedure 0), two attacks using Spine (1) or Tail (2) in any
+  //   combination, and one attack using any of the three, so it has one fixed
+  //   occurrence, two equal choice occurrences and one wider than all of them;
   // - dispatch attacks are resolved as misses so attack damage, reactions, and
   //   limited-use resource branches stay outside this focused tracer;
   // - Legendary Actions are intentionally excluded for a later tracer.
@@ -77,7 +77,7 @@ module ruleCoreStatBlockMultiattackMbt {
 
   action doStartMultiattack = {
     val profile = {
-      dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)),
+      dispatchOccurrences: List(List(0), List(1, 2), List(1, 2), List(0, 1, 2)),
       alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(

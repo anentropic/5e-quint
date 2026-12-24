@@ -465,12 +465,12 @@ describe("Stat Block extracted composition coverage", () => {
     });
   });
 
-  test("leaves a slowed Multiattack one attack of either of its options", () => {
+  test.each([
+    ["stat_block_barbed_devil", ["Claws", "Tail", "Hurl Flame"]],
+    ["stat_block_ice_devil", ["Ice Spear", "Tail"]],
+  ])("leaves a slowed %s one of its Multiattack's attacks", (id, attacks) => {
     const state = statBlockMultiattackBattle(
-      assertStatBlockForTest(
-        statBlockCatalog,
-        statBlockId("stat_block_barbed_devil"),
-      ),
+      assertStatBlockForTest(statBlockCatalog, statBlockId(id)),
     );
     const slowed = afterMultiattack(
       battleStateWithAllocatedEffectForTest({
@@ -481,7 +481,7 @@ describe("Stat Block extracted composition coverage", () => {
     );
 
     expect(slowed.currentTurnResources.actionResources).toHaveLength(1);
-    for (const attackName of ["Claws", "Tail", "Hurl Flame"]) {
+    for (const attackName of attacks) {
       expect(
         battleAfterAttack({ state: slowed, attackName, roll: MISS })
           .currentTurnResources.actionResources,

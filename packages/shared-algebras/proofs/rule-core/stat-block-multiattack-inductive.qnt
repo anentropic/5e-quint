@@ -18,10 +18,10 @@ module statBlockMultiattackInductive {
 
   pure def qProcedureRefDomain: Set[StatBlockProcedureRef] = 0.to(2)
 
-  // Fixed occurrences of each procedure and one choice between procedures 1
-  // and 2, the occurrences the profiles below can leave pending.
+  // Fixed occurrences of each procedure and two choices, the occurrences the
+  // profiles below can leave pending.
   pure def qOccurrenceDomain: Set[List[StatBlockProcedureRef]] =
-    Set(List(0), List(1), List(2), List(1, 2))
+    Set(List(0), List(1), List(2), List(0, 1), List(1, 2))
 
   pure def qPendingOccurrencesDomain: Set[List[List[StatBlockProcedureRef]]] =
     Set(List())
@@ -50,6 +50,10 @@ module statBlockMultiattackInductive {
     },
     {
       dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)),
+      alternativeOccurrences: List(),
+    },
+    {
+      dispatchOccurrences: List(List(0), List(0), List(0, 1)),
       alternativeOccurrences: List(),
     },
     {

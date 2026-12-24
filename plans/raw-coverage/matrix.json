@@ -52170,6 +52170,14 @@
       ]
     },
     {
+      "evidenceId": "SB-MULTIATTACK-REPLACEMENT-RUNTIME-TEST",
+      "coverageMetric": "runtime-test",
+      "ownerPath": "packages/battle-runtime/src/stat-block-multiattack-replacement.test.ts",
+      "requirementIds": [
+        "RAW-STAT-BLOCK-MULTIATTACK-001"
+      ]
+    },
+    {
       "evidenceId": "SB-SELF-ONLY-AT-WILL-CONDITION-PROOF",
       "coverageMetric": "qnt-proof",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-self-only-at-will-condition-examples.qnt",
@@ -81357,7 +81365,8 @@
         "SB-ACTIONS-RUNTIME-TEST",
         "SB-MULTIATTACK-MBT",
         "SB-MULTIATTACK-PRONE-RUNTIME-TEST",
-        "SB-MULTIATTACK-ALTERNATIVE-RUNTIME-TEST"
+        "SB-MULTIATTACK-ALTERNATIVE-RUNTIME-TEST",
+        "SB-MULTIATTACK-REPLACEMENT-RUNTIME-TEST"
       ],
       "trackerClaims": []
     },

@@ -653,6 +653,21 @@ export function multiattackDispatchProcedureOrdinals(
     : [dispatch.procedureOrdinal];
 }
 
+/**
+ * Whether a Multiattack can list `later` after `earlier`: they share no attack,
+ * or `later` offers every attack of `earlier` ("three Bite attacks. It can
+ * replace one attack with a Tail attack": Bite twice, then Bite or Tail). An
+ * attack uses up the first dispatch that offers it, so the wider choices stay
+ * open the longest.
+ */
+export function multiattackChoiceCanFollow<TProcedure>(
+  earlier: readonly TProcedure[],
+  later: readonly TProcedure[],
+): boolean {
+  const shared = earlier.filter((procedure) => later.includes(procedure));
+  return shared.length === 0 || shared.length === earlier.length;
+}
+
 type MultiattackWithOptions<TDispatch> = {
   readonly dispatches: ReadonlyNonEmptyArray<TDispatch>;
   readonly alternativeDispatches?: ReadonlyNonEmptyArray<TDispatch> | undefined;

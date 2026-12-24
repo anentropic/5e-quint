@@ -654,7 +654,8 @@ export type StatBlockMultiattackProcedure = {
   readonly procedureOrdinal: StatBlockProcedureOrdinal;
   /**
    * One entry per attack the Multiattack grants: the attack procedures that
-   * may fill it. Distinct entries are equal or share no procedure.
+   * may fill it. An entry shares no procedure with a later one, or the later
+   * one has all of its procedures: an attack uses up the first entry it can.
    */
   readonly dispatchOccurrences: ReadonlyNonEmptyArray<
     ReadonlyNonEmptyArray<BattleStatBlockProcedureExecutionRef>
@@ -711,7 +712,9 @@ export function statBlockMultiattackOptionsForHeads(
   const options = statBlockMultiattackOptions(procedure);
   return procedure.perLivingHead === true
     ? options.map((occurrences) =>
-        Array.from({ length: heads }, () => occurrences).flat(),
+        occurrences.flatMap((occurrence) =>
+          Array.from({ length: heads }, () => occurrence),
+        ),
       )
     : options;
 }
