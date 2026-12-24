@@ -32,7 +32,10 @@ import {
 } from "./battle-lifecycle-tool-input.ts";
 
 import {
+  DAMAGE_TAKEN_REACTION_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
+  IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
+  IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
@@ -96,6 +99,9 @@ export const fillBattleHoleInputSchema = mcpObjectJsonSchemaWithCopiedObjects(
       "An Opportunity Attack doesn't ask for that move: send the fact in choice.fills, as a targetSpatialFacts fill with holeId battle:attack:target.",
       FORCED_MOVEMENT_INSTRUCTION,
       PROJECTILE_DEFLECTION_INSTRUCTION,
+      DAMAGE_TAKEN_REACTION_INSTRUCTION,
+      IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
+      IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
       "Copy a hole's helperReachRequest or attachedMonsterReachRequest into spatialFacts when the table confirms it; without it the fill is refused.",
       STOPPED_WALK_INSTRUCTION,
     ].join(" "),
