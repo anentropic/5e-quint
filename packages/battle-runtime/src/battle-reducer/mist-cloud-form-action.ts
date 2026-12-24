@@ -10,7 +10,6 @@ import type {
   BattleResolutionResult,
   EndMistCloudFormBattleResolutionInput,
 } from "../battle-state-execution.ts";
-import { battleStateWithFlySpeedGrantEndFallCleanupFrames } from "./granted-flight-end-fall-cleanup.ts";
 import { battleWithoutMistCloudForm } from "./mist-cloud-form-end.ts";
 import { invalidResult, resolvedResult } from "./result-helpers.ts";
 
@@ -40,7 +39,6 @@ export function resolveEndMistCloudForm(
       { ...state, currentTurnResources: spent.success },
       subject.actorId,
       form,
-      battleStateWithFlySpeedGrantEndFallCleanupFrames,
     ),
   );
 }
