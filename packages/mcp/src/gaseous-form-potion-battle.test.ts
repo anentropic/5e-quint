@@ -92,6 +92,13 @@ describe.each(SURFACES)(
         expect(speedOf(misty, OGRE)).toBe(10);
         expect(speedOf(misty, BARBARIAN)).toBe(40);
         await table.endTurn();
+        await table.endTurn();
+        // The holder has its Bonus Action again, but the form isn't its own.
+        expect((await table.acts()).map(({ label }) => label)).toContain(
+          "Rage",
+        );
+        expect(await offersFormEnd(table)).toBe(false);
+        await table.endTurn();
         await table.act(casts(END_FORM), []);
         await table.act(casts("granted Fly Speed"), [
           landsOnEnd({ kind: "cannotStopFall", reactionSpellTargetFacts: [] }),
