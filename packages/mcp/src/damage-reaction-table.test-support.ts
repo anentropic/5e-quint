@@ -124,7 +124,7 @@ export class Table {
     surface: Surface,
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
-    return Table.#host(surface, (table) => game(table));
+    return Table.#host(surface, game);
   }
 
   static play(
@@ -199,10 +199,17 @@ export class Table {
     return { refused: result.isError === true, text, json };
   }
 
-  async played(name: string, args: Json): Promise<Played> {
+  /** Calls a tool that must not refuse, and gives what it answers. */
+  async accepted(name: string, args: Json): Promise<unknown> {
     const { refused, text, json } = await this.call(name, args);
     if (refused) throw new Error(`${name}: ${text}`);
-    return Schema.decodeUnknownSync(PlayedSchema)(json);
+    return json;
+  }
+
+  async played(name: string, args: Json): Promise<Played> {
+    return Schema.decodeUnknownSync(PlayedSchema)(
+      await this.accepted(name, args),
+    );
   }
 
   async acts() {
@@ -327,8 +334,7 @@ export class Table {
   /** The table can go on: this turn ends, and then the battle does. */
   async goesOn(): Promise<void> {
     await this.endTurn();
-    const { refused, text } = await this.call("end_battle", {});
-    if (refused) throw new Error(`end_battle: ${text}`);
+    await this.accepted("end_battle", {});
   }
 }
 
