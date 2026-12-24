@@ -3729,7 +3729,7 @@ const BattleHolePayloadMembers = [
         targetIds: Schema.Array(CombatantId),
       }),
       ability: Schema.Literal("con"),
-      dc: Schema.Struct({ kind: Schema.Literal("caster_spell_save_dc") }),
+      dc: DcSourceSchema,
       areaChoices: Schema.Tuple([]),
       targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
       targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
@@ -3858,7 +3858,7 @@ const BattleHolePayloadMembers = [
     kind: Schema.Literal("spellTargetList"),
     sourceProcedureRef: BattleProcedureExecutionRef,
     procedure: Schema.optionalKey(Schema.Never),
-    minTargets: Schema.Literal(1),
+    minTargets: Schema.Literals([0, 1]),
     maxTargets: Schema.Finite,
     spatialTargeting: Schema.Union([
       Schema.Struct({ kind: Schema.Literal("individualTargets") }),
