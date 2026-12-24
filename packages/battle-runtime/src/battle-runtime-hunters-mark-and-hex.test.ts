@@ -643,7 +643,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
       target: marked.combatants.get(goblinId)!,
       damageAmount: 99,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 99]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: fighterId,
     });
@@ -1378,7 +1378,7 @@ describe("battle runtime: Hunter's Mark and Hex", () => {
       target: nextFighterTurn.combatants.get(goblinId)!,
       damageAmount: 1,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 1]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: fighterId,
     });

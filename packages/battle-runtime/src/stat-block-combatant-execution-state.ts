@@ -23,6 +23,14 @@ import type {
   StatBlockExecutionState,
 } from "./stat-block-execution-state.ts";
 
+/**
+ * How the creature loses limbs, with the combatant that each one it can lose
+ * becomes, in the order it loses them.
+ */
+export type BattleSeverableLimbs = NonNullable<
+  BattleStatBlockRuntimeFacts["severableLimbs"]
+> & { readonly limbs: readonly AdmittedBattleStatBlockCombatant[] };
+
 /** Authored-free mechanical facts queried after a Stat Block combatant commits. */
 export type BattleStatBlockCombatantMechanics = {
   readonly creatureType: import("@dnd/shared/game-facts").CreatureType;
@@ -56,6 +64,7 @@ export type BattleStatBlockCombatantMechanics = {
   readonly weaponCorrosion?: NonNullable<
     BattleStatBlockRuntimeFacts["weaponCorrosion"]
   >;
+  readonly severableLimbs?: BattleSeverableLimbs;
   readonly skillModifiers: readonly CreatureSkillModifier[];
   readonly vulnerabilities: readonly DamageType[];
   readonly resistances: readonly DamageType[];

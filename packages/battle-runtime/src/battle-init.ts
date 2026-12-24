@@ -94,6 +94,7 @@ import {
   statBlockInitialConditionImmunityIssue,
   type BattleStatBlockCombatantSource,
   type StatBlockResourceGraphCombatantAdmissionIssue,
+  type BattleStatBlockSeveredLimbSource,
 } from "./stat-block-combatant-admission.ts";
 import type { CharacterZeroHpLifecycleInit } from "./zero-hp-lifecycle.ts";
 import { statBlockTraitsAreSupported } from "./statblock-action-support.ts";
@@ -693,6 +694,11 @@ export type AuthoredStatBlockBattleInitInput = {
    * more uses of something there.
    */
   readonly inLair?: boolean;
+  /**
+   * The Stat Block that the creature's severed limbs become, which
+   * `severedLimbStatBlock` finds. Required only when its own names one.
+   */
+  readonly severedLimbStatBlock?: StatBlockRecord;
   // defaults to max
   readonly currentHp?: Hp;
   readonly tempHp?: Hp;
@@ -708,6 +714,8 @@ export type AuthoredStatBlockBattleInitIssue =
   | {
       readonly tag: "statBlockProjectionFailure";
       readonly failure: BattleStatBlockProjectionFailure;
+      /** Given when it isn't the creature's own Stat Block that failed. */
+      readonly ownerField?: "severedLimbStatBlock";
     };
 
 export type StatBlockBattleInitIssue = Extract<
@@ -814,15 +822,59 @@ export function projectAuthoredStatBlockBattleInit(
   }
   const source = battleStatBlockCombatantSource(projected.success.runtime);
   if (Result.isFailure(source)) return Result.fail(source.failure);
+  const severedLimb = projectSeveredLimb(
+    projected.success.runtime,
+    input.severedLimbStatBlock,
+  );
+  if (Result.isFailure(severedLimb)) return Result.fail(severedLimb.failure);
   return battleCreatureInitFromRuntimeStatBlock({
     ...input,
-    statBlock: source.success,
-    presentation: projected.success.presentation,
+    statBlock: {
+      ...source.success,
+      ...optionalProperty("severedLimb", severedLimb.success?.source),
+    },
+    presentation: {
+      ...projected.success.presentation,
+      ...optionalProperty("severedLimb", severedLimb.success?.presentation),
+    },
     spellInvocationAdmissionPlan: statBlockSpellInvocationAdmissionPlan(
       statBlock,
       input.unitCatalog,
     ),
   });
+}
+
+/**
+ * What the creature's severed limbs become. A creature without such limbs has no
+ * use for the Stat Block, so the table may give it for any creature; admission
+ * refuses one with them that lacks it.
+ */
+function projectSeveredLimb(
+  creature: AuthoredStatBlockProjection["runtime"],
+  record: StatBlockRecord | undefined,
+): Result.Result<
+  | {
+      readonly source: BattleStatBlockSeveredLimbSource;
+      readonly presentation: BattleStatBlockPresentationSource;
+    }
+  | undefined,
+  AuthoredStatBlockBattleInitIssue
+> {
+  if (record === undefined || creature.statBlock.severableLimbs === undefined)
+    return Result.succeed(undefined);
+  const projected = projectAuthoredStatBlock(record);
+  if (Result.isFailure(projected)) {
+    return Result.fail({
+      tag: "statBlockProjectionFailure",
+      failure: projected.failure,
+      ownerField: "severedLimbStatBlock",
+    });
+  }
+  const { runtime, presentation } = projected.success;
+  return Result.map(battleStatBlockCombatantSource(runtime), (source) => ({
+    source,
+    presentation,
+  }));
 }
 
 function battleCreatureInitFromRuntimeStatBlock(

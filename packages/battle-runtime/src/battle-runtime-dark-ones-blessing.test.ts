@@ -241,7 +241,7 @@ describe("Dark One's Blessing zero-HP Temporary Hit Points", () => {
               target,
               damageAmount,
               absorbedDamage: 0,
-              damageTypes: ["slashing"],
+              damageByType: new Map([["slashing", damageAmount]]),
               deathFailuresAtZeroHp: 1,
               damageSourceId: allyId,
               spatialFacts,
@@ -692,7 +692,11 @@ describe("Dark One's Blessing zero-HP Temporary Hit Points", () => {
     const result = applyPreparedSlotSpellDamage(
       state,
       enemyId,
-      { damageAmount: 5, absorbedDamage: 0, damageTypes: ["slashing"] },
+      {
+        damageAmount: 5,
+        absorbedDamage: 0,
+        damageByType: new Map([["slashing", 5]]),
+      },
       {
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
         damageSourceId: allyId,
@@ -718,7 +722,11 @@ describe("Dark One's Blessing zero-HP Temporary Hit Points", () => {
     const result = applyChainedSpellDamage(
       state,
       target,
-      { damageAmount: 5, absorbedDamage: 0, damageTypes: ["slashing"] },
+      {
+        damageAmount: 5,
+        absorbedDamage: 0,
+        damageByType: new Map([["slashing", 5]]),
+      },
       false,
       {
         concentrationSavingThrow: undefined,
@@ -775,7 +783,7 @@ describe("Dark One's Blessing zero-HP Temporary Hit Points", () => {
       target,
       damageAmount: 5,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 5]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: allyId,
       spatialFacts: [
@@ -858,7 +866,7 @@ function damageEnemyToZero(input: {
     target,
     damageAmount: 5,
     absorbedDamage: 0,
-    damageTypes: ["slashing"],
+    damageByType: new Map([["slashing", 5]]),
     deathFailuresAtZeroHp: 1,
     damageSourceId: input.damageSourceId,
     spatialFacts,

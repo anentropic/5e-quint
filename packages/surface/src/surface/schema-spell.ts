@@ -7840,6 +7840,18 @@ export const CreatureTraitEffectSchema = Schema.Union([
     meleeHitDamage: optionalExact(TraitRolledDamageSchema),
   }),
   Schema.Struct({
+    kind: Schema.Literal(
+      "bloodied_creature_loses_limb_at_turn_end_after_damage",
+    ),
+    damageType: DamageTypeSchema,
+    damageInTurn: BrandedPositiveIntegerSchema,
+    usesPerDay: BrandedPositiveIntegerSchema,
+    limbStatBlockId: surfaceStatBlockDependency(
+      Schema.Trimmed.check(Schema.isNonEmpty()),
+      "stat-block-reference",
+    ),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
     radiusFeet: BrandedPositiveIntegerSchema,
   }),

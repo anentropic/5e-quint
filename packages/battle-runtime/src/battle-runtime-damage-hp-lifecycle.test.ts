@@ -681,7 +681,7 @@ describe("damage and hit point lifecycle helpers", () => {
       target,
       damageAmount: 0,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 0]]),
       deathFailuresAtZeroHp: 1,
     });
     expect(zeroDamage.combatants.get(goblinId)).toBe(target);
@@ -694,7 +694,7 @@ describe("damage and hit point lifecycle helpers", () => {
         targetId: combatantId("missing-target"),
         damageAmount: damageAmount(1),
         absorbedDamage: 0,
-        damageTypes: ["slashing"],
+        damageByType: new Map([["slashing", damageAmount(1)]]),
         deathFailuresAtZeroHp: 1,
         damageDisposition: { kind: "ordinaryDamage" },
         attackDamageRiders: [],

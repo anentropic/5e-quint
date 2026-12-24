@@ -46,7 +46,7 @@ type SharedDamage = {
   readonly target: BattleCreatureState;
   /** What it takes, and so what each creature that shares it takes. */
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   /** Two for a Critical Hit against the target. */
   readonly deathFailuresAtZeroHp: BattleHitPointDamageApplication["deathFailuresAtZeroHp"];
   /** What was already chosen for the target's own drop to 0 Hit Points. */
@@ -145,7 +145,7 @@ function zeroHitPointSavingThrowHole(
     state: damage.state,
     target: damaged,
     damageAmount: damage.damageAmount,
-    damageTypes: damage.damageTypes,
+    damageByType: damage.damageByType,
     ...hit,
   });
   return savingThrow === null

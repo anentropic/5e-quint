@@ -1238,7 +1238,7 @@ type MovementDamage = {
   readonly subject: BattleSubject;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly absorbedDamage: number;
   /** The fills that this move's damage has used, which each damage adds to. */
   readonly consumedFills: Set<BattleFill>;
@@ -1291,7 +1291,7 @@ function movementDamageDispositions(
     subject,
     target,
     damageAmount,
-    damageTypes,
+    damageByType,
     absorbedDamage,
     consumedFills,
   }: MovementDamage,
@@ -1335,7 +1335,7 @@ function movementDamageDispositions(
     state: damagedState,
     target,
     damageAmount,
-    damageTypes,
+    damageByType,
     deathFailuresAtZeroHp: 1,
     damageEventHoleId: source.damageEventHoleId,
     fills: dispositionFills,
@@ -1498,7 +1498,7 @@ export function resolveMovementEffectsAfterMovement(input: {
       subject: input.subject,
       target,
       damageAmount,
-      damageTypes: damage.damageTypes,
+      damageByType: damage.damageByType,
       absorbedDamage: damage.absorbedDamage,
       consumedFills,
     };

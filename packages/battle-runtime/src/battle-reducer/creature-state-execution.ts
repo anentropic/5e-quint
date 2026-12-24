@@ -78,6 +78,7 @@ import {
   activeOngoingFeatureOccurrencesForCombatant,
   isCharacterBattleCreatureState,
 } from "./creature-state-queries.ts";
+import { creatureExhaustionLevel } from "./severed-limbs.ts";
 export {
   activeOngoingFeatureOccurrencesForCombatant,
   isCharacterBattleCreatureState,
@@ -448,7 +449,7 @@ export function combatantSnapshot(
     }),
     armorClass: collectedArmorClass(state, combatant),
     size: combatantEffectiveSize(state, combatant),
-    exhaustionLevel: combatant.exhaustionLevel,
+    exhaustionLevel: creatureExhaustionLevel(combatant),
     zeroHpLifecycle: combatantZeroHpLifecycleSnapshot(combatant),
     conditions: activeConditions(
       combatantConditions(state, combatant),

@@ -1841,6 +1841,7 @@ let TraitEffect : Type =
       { kind : Text
       , affects : Optional Text
       , damage : Optional TraitDamage
+      , damageInTurn : Optional Natural
       , damageType : Optional Text
       , dcBase : Optional Natural
       , growthPreventedByDamageType : Optional Text
@@ -1850,12 +1851,14 @@ let TraitEffect : Type =
       , hitPoints : Optional Natural
       , hitPointsRegainedOnGrowth : Optional Natural
       , inactiveWhileOriginHas : Optional Text
+      , limbStatBlockId : Optional Text
       , meleeHitDamage : Optional TraitDamage
       , preventedByDamageType : Optional Text
       , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
       , reductionFeet : Optional Natural
       , uses : Optional TraitUses
+      , usesPerDay : Optional Natural
       , weaponDestroyedAtPenalty : Optional Natural
       }
 
@@ -1864,6 +1867,7 @@ let traitEffect : Text -> TraitEffect =
         { kind
         , affects = None Text
         , damage = None TraitDamage
+        , damageInTurn = None Natural
         , damageType = None Text
         , dcBase = None Natural
         , growthPreventedByDamageType = None Text
@@ -1873,12 +1877,14 @@ let traitEffect : Text -> TraitEffect =
         , hitPoints = None Natural
         , hitPointsRegainedOnGrowth = None Natural
         , inactiveWhileOriginHas = None Text
+        , limbStatBlockId = None Text
         , meleeHitDamage = None TraitDamage
         , preventedByDamageType = None Text
         , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
         , reductionFeet = None Natural
         , uses = None TraitUses
+        , usesPerDay = None Natural
         , weaponDestroyedAtPenalty = None Natural
         }
 
@@ -2164,6 +2170,30 @@ let weaponCorrosionTrait : WeaponCorrosionTraitInput -> Trait =
             )
         }
 
+let SeveredLimbTraitInput : Type =
+      { name : Text
+      , description : Text
+      , damageType : Text
+      , damageInTurn : Natural
+      , usesPerDay : Natural
+      , limbStatBlockId : Text
+      }
+
+let severedLimbTrait : SeveredLimbTraitInput -> Trait =
+      λ(input : SeveredLimbTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "bloodied_creature_loses_limb_at_turn_end_after_damage"
+             // { damageInTurn = Some input.damageInTurn
+                , damageType = Some input.damageType
+                , limbStatBlockId = Some input.limbStatBlockId
+                , usesPerDay = Some input.usesPerDay
+                }
+            )
+        }
+
 in  { Effect
     , Trait
     , Dispatch
@@ -2281,6 +2311,7 @@ in  { Effect
     , speedReductionAfterDamageTrait
     , zeroHitPointSavingThrowTrait
     , weaponCorrosionTrait
+    , severedLimbTrait
     , RolledTraitDamage
     , fixedUses
     , lairBonusUses

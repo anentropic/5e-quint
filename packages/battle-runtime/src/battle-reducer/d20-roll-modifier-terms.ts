@@ -35,6 +35,7 @@ import { combinedSpellEffects } from "./combining-spell-effects.ts";
 import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
 import { exhaustionD20TestPenalty } from "./exhaustion.ts";
 import { wornItemAbilityCheckTerms } from "./worn-items.ts";
+import { creatureExhaustionLevel } from "./severed-limbs.ts";
 
 /** The D20 Test a roll modifier effect may reach. */
 export type D20RollModifierRoll =
@@ -94,7 +95,7 @@ function doubledPotency(effect: D20RollModifierEffect): number {
 function exhaustionTerms(
   roller: BattleCreatureState,
 ): readonly BattleD20RollModifierTerm[] {
-  const amount = exhaustionD20TestPenalty(roller.exhaustionLevel);
+  const amount = exhaustionD20TestPenalty(creatureExhaustionLevel(roller));
   return amount === undefined
     ? []
     : [

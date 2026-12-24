@@ -13,6 +13,12 @@ import { battleAfterCreatureDies } from "./battle-reducer/damage-apply.ts";
 import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
 import { effectiveWalkSpeed } from "./battle-reducer/movement-speed.ts";
 import {
+  creatureAfterLimbSevered,
+  creatureWithSeverableLimbs,
+} from "./battle-reducer/severed-limbs.ts";
+import { battleAfterTurnSuffocating } from "./battle-reducer/suffocation.ts";
+import type { BattleCreatureState } from "./battle-state-execution.ts";
+import {
   attackDamageDispositionFill,
   attackRollFill,
   attackTargetFill,
@@ -502,9 +508,33 @@ describe("battle runtime: a cloaker on its target", () => {
       ),
     ).toEqual({
       damageAmount: 6,
-      damageTypes: ["slashing", "radiant"],
+      // Each type is rounded down, the whole only once.
+      damageByType: new Map([
+        ["slashing", 3],
+        ["radiant", 2],
+      ]),
       absorbedDamage: 0,
     });
+  });
+
+  test("half of 1 damage of a type still counts as damage of that type", () => {
+    const turn = afterTurnOf(attached("cloaker"), goblinId);
+
+    expect(
+      damageTakenByTarget(
+        turn,
+        requireCombatant(turn, goblinId),
+        new Map([
+          ["slashing", 20],
+          ["fire", 1],
+        ]),
+      ).damageByType,
+    ).toEqual(
+      new Map([
+        ["slashing", 10],
+        ["fire", 0],
+      ]),
+    );
   });
 
   test("the target's own Resistance doesn't lower what it takes", () => {
@@ -727,6 +757,41 @@ describe("battle runtime: a darkmantle that covers its target", () => {
     expect(isAttached(after)).toBe(false);
     expect(exhaustion(last)).toBe(5);
     expect(exhaustion(after)).toBe(4);
+  });
+
+  test("the limbs a troll is missing count toward the sixth level", () => {
+    const [covering] = attachments(covered());
+    if (covering === undefined) return failNoEffect();
+    const { effectRef: _effectRef, ...copied } = covering;
+    const state = battle("darkmantle", { monster: "troll" });
+    const limbed = creatureWithSeverableLimbs(
+      requireCombatant(state, fighterId),
+    );
+    if (limbed === null) throw new Error("Expected a troll.");
+    const hitPointsAfterTurn = (creature: BattleCreatureState) => {
+      const suffocating = battleStateWithAllocatedEffectForTest({
+        state: {
+          ...state,
+          combatants: new Map(state.combatants).set(fighterId, {
+            ...creature,
+            exhaustionLevel: 4,
+          }),
+        },
+        ownerId: fighterId,
+        effect: copied,
+      });
+      return requireCombatant(
+        battleAfterTurnSuffocating(suffocating, fighterId),
+        fighterId,
+      ).hp;
+    };
+
+    expect(hitPointsAfterTurn(limbed.creature)).toBe(94);
+    expect(
+      hitPointsAfterTurn(
+        creatureAfterLimbSevered(limbed, combatantId("severed-limb")),
+      ),
+    ).toBe(0);
   });
 
   test("Death Ward negates that death once, and ends", () => {

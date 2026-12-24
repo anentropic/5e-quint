@@ -60,7 +60,10 @@ import {
   requiredAmmunitionKinds,
 } from "./battle-ammunition.ts";
 import type { BattleAmmunitionStock } from "./battle-state-execution.ts";
-import { projectAuthoredStatBlock } from "./stat-block-authored-projection.ts";
+import {
+  projectAuthoredStatBlock,
+  severedLimbStatBlock,
+} from "./stat-block-authored-projection.ts";
 import { statBlockAttackDamageSelectionUsesOnlyComponentNotation } from "./stat-block-attack-damage-selection.ts";
 import {
   spellCasterId,
@@ -353,6 +356,7 @@ export function statBlockCreature(input: {
   const attacks = projected.runtime.procedures.flatMap((procedure) =>
     procedure.kind === "attack" ? [procedure.attack] : [],
   );
+  const limb = severedLimbStatBlock(input.statBlock, statBlockCatalog);
   return {
     combatantId: input.combatantId,
     initiative: initiativeScore(input.initiative),
@@ -362,6 +366,7 @@ export function statBlockCreature(input: {
       battleAmmunitionStock(ammunition, 20),
     ),
     conditions: [],
+    ...(limb === undefined ? {} : { severedLimbStatBlock: limb }),
   };
 }
 

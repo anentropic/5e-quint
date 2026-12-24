@@ -3486,3 +3486,45 @@ becomes a magic weapon".
 [Penalties](packages/battle-runtime/src/battle-reducer/weapon-attack-penalty.ts) ·
 [Acid damage](packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts) ·
 [Destroyed weapons](packages/battle-runtime/src/battle-reducer/owned-weapon-custody.ts).
+
+## A186: When a Troll loses a limb, and what the limb and the loss do
+
+**Assumption:** For the Troll's Loathsome Limbs:
+
+- Slashing damage counts as the Troll takes it, after Resistance and the like,
+  also what Temporary Hit Points take in its place. Damage at the end of a turn
+  still belongs to that turn. A Troll that takes half of another creature's damage
+  counts half of each type, rounded down. Half of 1 Fire damage is still Fire
+  damage for its Regeneration.
+- As any creature's turn ends, a living Troll that is Bloodied then loses one limb
+  at most, however much damage it took. A Troll at 0 Hit Points is Bloodied and
+  alive (A161), so it can lose one. One that is off the battlefield, in a
+  demiplane for example, loses none.
+- The limb joins the battle whole, with its Reaction, and with the Troll's
+  Initiative directly after it. When the Troll's own turn severs it, it takes the
+  next turn. Otherwise it waits for the Troll's next turn. Of several limbs, the
+  last severed acts first.
+- The levels that missing limbs bring add to the Troll's other Exhaustion.
+  Nothing removes them but limbs that grow back. The limbs grow back when the
+  Troll regains at least 1 Hit Point, and not when it returns to life. The severed
+  limbs stay as they are.
+- At 6 levels the Troll drops to 0 Hit Points, and dies as its turn starts if it
+  doesn't regenerate then, as with anything that would kill it (A161). Regenerating
+  grows the limbs back. If something such as Death Ward keeps it alive, it has 5
+  levels.
+- The table chooses the limb's side and where in the Troll's space it is, and
+  runs what happens 24 hours later (Troll Spawn).
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Troll": "If the
+troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of
+the troll's limbs is severed, falls into the troll's space, and becomes a **Troll
+Limb**. The limb acts immediately after the troll's turn. The troll has 1
+Exhaustion level for each missing limb, and it grows replacement limbs the next
+time it regains Hit Points." It doesn't say which severed limb acts first, what the
+limb's Initiative is, or how its Exhaustion combines with other levels.
+`rules-glossary.md`, "Bloodied": "A creature is Bloodied while it has half its Hit
+Points or fewer remaining." "Exhaustion": "You die if your Exhaustion level is 6."
+
+[Limbs](packages/battle-runtime/src/battle-reducer/severed-limbs.ts) ·
+[Severed limbs in the battle](packages/battle-runtime/src/battle-reducer/severed-limb-combatants.ts) ·
+[Turn end](packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts).

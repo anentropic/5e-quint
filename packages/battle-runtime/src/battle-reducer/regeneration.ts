@@ -71,14 +71,14 @@ export function creatureRegenerationAfterDamage(
   creature: BattleCreatureState,
   damage: {
     readonly damageAmount: number;
-    readonly damageTypes: readonly DamageType[];
+    readonly damageByType: ReadonlyMap<DamageType, number>;
   },
 ): BattleCreatureState {
   const regenerating = creatureDamageStopsRegenerating(creature);
   return regenerating !== null &&
     damage.damageAmount >= 1 &&
     regenerating.trait.preventedByDamageTypes.some((damageType) =>
-      damage.damageTypes.includes(damageType),
+      damage.damageByType.has(damageType),
     )
     ? withRegeneration(regenerating.creature, {
         ...regenerating.regeneration,

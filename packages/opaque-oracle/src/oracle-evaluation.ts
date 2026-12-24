@@ -24,6 +24,7 @@ import {
   startBattle,
   initiativeScore,
   settleBattleRuntimeTransaction,
+  severedLimbStatBlock,
   snapshotBattle,
   type BattlePendingTransaction,
   type BattleRuntimeSession,
@@ -528,6 +529,7 @@ function resolveBattleRoster(input: {
       });
       continue;
     }
+    const limb = severedLimbStatBlock(statBlock.value, input.statBlockCatalog);
     entries.push({
       kind: "statBlock",
       source: {
@@ -535,6 +537,7 @@ function resolveBattleRoster(input: {
         input: {
           combatantId: entry.combatantId,
           statBlock: statBlock.value,
+          ...(limb === undefined ? {} : { severedLimbStatBlock: limb }),
           unitCatalog: input.unitLibrary,
           initiative: initiativeScore(entry.initiative),
           ammunitionStocks,

@@ -2239,7 +2239,7 @@ export function resolveSaveGateDamageSpellAct(input: {
         {
           targetId,
           damageAmount: resolvedDamage.damageAmount,
-          damageTypes: resolvedDamage.damageTypes,
+          damageByType: resolvedDamage.damageByType,
           absorbedDamage: resolvedDamage.absorbedDamage,
           spellDamageReductionConsumption:
             resolvedDamage.spellDamageReductionConsumption,

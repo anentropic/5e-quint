@@ -412,6 +412,26 @@ const traits = fc.oneof(
         },
       },
     ]),
+  fc
+    .record({
+      kind: fc.constant(
+        "bloodied_creature_loses_limb_at_turn_end_after_damage" as const,
+      ),
+      damageType: fc.constantFrom("piercing" as const, "slashing" as const),
+      damageInTurn: fc.constantFrom(10, 15),
+      usesPerDay: fc.constantFrom(2, 4),
+      limbStatBlockId: fc.constantFrom(
+        "stat_block_synthetic_arm",
+        "stat_block_synthetic_leg",
+      ),
+    })
+    .map((effect) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect,
+      },
+    ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
     {
       name: "Synthetic Trait",
@@ -893,6 +913,14 @@ function expectIndependentProjectionInvariants(
           expect(weaponDestroyedAtPenalty).toBeGreaterThan(0);
           if (meleeHitDamage !== undefined)
             expect(meleeHitDamage.static).toBeGreaterThan(0);
+        },
+      ),
+      Match.when(
+        { kind: "bloodied_creature_loses_limb_at_turn_end_after_damage" },
+        ({ damageInTurn, usesPerDay, limbStatBlockId }) => {
+          expect(damageInTurn).toBeGreaterThan(0);
+          expect(usesPerDay).toBeGreaterThan(0);
+          expect(limbStatBlockId).not.toBe("");
         },
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {

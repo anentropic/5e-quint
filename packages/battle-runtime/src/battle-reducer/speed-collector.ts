@@ -63,6 +63,7 @@ import { activeOngoingFeatureSpeedBonusFeet } from "./creature-state-queries.ts"
 import { speedReductionFeetAfterDamage } from "./damage-response-traits.ts";
 import { exhaustionSpeedReductionFeet } from "./exhaustion.ts";
 import { combinedSpellEffects } from "./combining-spell-effects.ts";
+import { creatureExhaustionLevel } from "./severed-limbs.ts";
 import { unhinderedMovementEffect } from "../active-effect/unhindered-movement.ts";
 import {
   SPEED_REDUCTION_CAP_FEET,
@@ -422,7 +423,7 @@ function deltaContributions(
     ...delta("heavyArmorStrength", heavyArmorStrengthDelta(state, combatant)),
     ...delta(
       "exhaustion",
-      -exhaustionSpeedReductionFeet(combatant.exhaustionLevel),
+      -exhaustionSpeedReductionFeet(creatureExhaustionLevel(combatant)),
     ),
     ...delta("statBlockTrait", -speedReductionFeetAfterDamage(combatant)),
   ];

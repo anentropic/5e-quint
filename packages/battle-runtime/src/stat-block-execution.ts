@@ -66,6 +66,7 @@ import {
   type StatBlockMultipleHeadsState,
   type StatBlockPenaltyAfterDamageState,
   type StatBlockRegenerationState,
+  type StatBlockSeveredLimbsState,
   type BattleStatBlockRuntimeSpellcastingGroup,
   type StatBlockSpellcastingGroup,
   type StatBlockExecutionState,
@@ -112,7 +113,8 @@ export type StatBlockExecutionRestoreIssue = {
     | "resourcePoolsMismatch"
     | "multipleHeadsMismatch"
     | "regenerationMismatch"
-    | "penaltyAfterDamageMismatch";
+    | "penaltyAfterDamageMismatch"
+    | "severedLimbsMismatch";
 };
 
 type ExecutionReferenceAllocator = {
@@ -246,6 +248,9 @@ export type AdmittedStatBlockOccurrences = {
   >;
   readonly penaltyAfterDamage?: NonNullable<
     BattleStatBlockCombatantSource["statBlock"]["penaltyAfterDamage"]
+  >;
+  readonly severableLimbs?: NonNullable<
+    BattleStatBlockCombatantSource["statBlock"]["severableLimbs"]
   >;
   readonly resources: readonly BattleStatBlockRuntimeResource[];
 };
@@ -421,6 +426,7 @@ function admitStatBlock(
         "penaltyAfterDamage",
         statBlock.statBlock.penaltyAfterDamage,
       ),
+      ...optionalProperty("severableLimbs", statBlock.statBlock.severableLimbs),
       resources: statBlock.resources,
     },
   };
@@ -729,6 +735,10 @@ function allocateStatBlockExecution(
         "penaltyAfterDamage",
         startingPenaltyAfterDamage(admitted.penaltyAfterDamage),
       ),
+      ...optionalProperty(
+        "severedLimbs",
+        startingSeveredLimbs(admitted.severableLimbs),
+      ),
     }),
     procedureRefs,
   };
@@ -764,6 +774,19 @@ function startingPenaltyAfterDamage(
   return trait === undefined
     ? undefined
     : { lastsThroughThisTurn: false, lastsThroughNextTurn: false };
+}
+
+/** A creature starts a battle with all its limbs. */
+function startingSeveredLimbs(
+  trait: AdmittedStatBlockOccurrences["severableLimbs"],
+): StatBlockSeveredLimbsState | undefined {
+  return trait === undefined
+    ? undefined
+    : {
+        damageTakenThisTurn: NonNegativeInteger(0),
+        missingLimbs: NonNegativeInteger(0),
+        severedLimbIds: [],
+      };
 }
 
 /** A full pool for uses the Stat Block does not list among its resources. */
@@ -1080,6 +1103,7 @@ const STAT_BLOCK_TRAIT_STATE_MISMATCHES = [
   ["multipleHeads", "multipleHeadsMismatch"],
   ["regeneration", "regenerationMismatch"],
   ["penaltyAfterDamage", "penaltyAfterDamageMismatch"],
+  ["severedLimbs", "severedLimbsMismatch"],
 ] as const;
 
 /** The state of a trait the creature lacks, or a trait's state that is missing. */
@@ -1216,6 +1240,7 @@ function restoreStatBlockExecutionAdmissionAtIndex<
         ...optionalProperty("multipleHeads", snapshot.multipleHeads),
         ...optionalProperty("regeneration", snapshot.regeneration),
         ...optionalProperty("penaltyAfterDamage", snapshot.penaltyAfterDamage),
+        ...optionalProperty("severedLimbs", snapshot.severedLimbs),
       }),
     }),
   );

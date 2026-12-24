@@ -1008,7 +1008,7 @@ function settleMarkedSecondaryHit(
     state,
     target: reduced.target,
     damageAmount: amount,
-    damageTypes: damage.damageTypes,
+    damageByType: damage.damageByType,
     absorbedDamage: damage.absorbedDamage,
   };
   const repeat = readSecondaryDamageRepeatSaves(answers, hit, application);

@@ -31,14 +31,14 @@ export function zeroHitPointSavingThrow({
   state,
   target,
   damageAmount,
-  damageTypes,
+  damageByType,
   fromCriticalHit,
   damageDisposition,
 }: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly fromCriticalHit: boolean;
   /** What the attacker chose: a Knock Out keeps the creature from dropping. */
   readonly damageDisposition: BattleAttackDamageDisposition | undefined;
@@ -50,7 +50,7 @@ export function zeroHitPointSavingThrow({
   if (
     trait === undefined ||
     fromCriticalHit ||
-    damageTypes.includes(trait.preventedByDamageType) ||
+    damageByType.has(trait.preventedByDamageType) ||
     projectPositiveHpDamageOutcome({
       state,
       target,

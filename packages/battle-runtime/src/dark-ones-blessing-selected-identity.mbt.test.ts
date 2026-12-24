@@ -252,7 +252,7 @@ function damageEnemyToZero(input: {
     target,
     damageAmount: 5,
     absorbedDamage: 0,
-    damageTypes: ["slashing"],
+    damageByType: new Map([["slashing", 5]]),
     deathFailuresAtZeroHp: 1,
     damageSourceId: input.damageSourceId,
     spatialFacts: (input.spatialRelationships ?? []).map((relationship) =>

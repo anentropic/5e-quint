@@ -8858,17 +8858,17 @@ const StatBlockMultiattackProcedureSchema = Schema.Struct({
   perLivingHead: Schema.optionalKey(Schema.Literal(true)),
 });
 
-const HeadCountSchema = Schema.Number.pipe(
+const StatBlockStateCountSchema = Schema.Number.pipe(
   Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
   Schema.brand("NonNegativeInteger"),
 );
 const StatBlockMultipleHeadsStateSchema = Schema.Struct({
-  livingHeads: HeadCountSchema,
-  headsDiedSinceLastTurn: HeadCountSchema,
-  damageTakenThisTurn: HeadCountSchema,
+  livingHeads: StatBlockStateCountSchema,
+  headsDiedSinceLastTurn: StatBlockStateCountSchema,
+  damageTakenThisTurn: StatBlockStateCountSchema,
   growthPrevented: Schema.Boolean,
-  opportunityAttackReactionsSpent: HeadCountSchema,
-  headsAtMultiattack: HeadCountSchema,
+  opportunityAttackReactionsSpent: StatBlockStateCountSchema,
+  headsAtMultiattack: StatBlockStateCountSchema,
 });
 
 const StatBlockRegenerationStateSchema = Schema.Struct({
@@ -8879,6 +8879,12 @@ const StatBlockRegenerationStateSchema = Schema.Struct({
 const StatBlockPenaltyAfterDamageStateSchema = Schema.Struct({
   lastsThroughThisTurn: Schema.Boolean,
   lastsThroughNextTurn: Schema.Boolean,
+});
+
+const StatBlockSeveredLimbsStateSchema = Schema.Struct({
+  damageTakenThisTurn: StatBlockStateCountSchema,
+  missingLimbs: StatBlockStateCountSchema,
+  severedLimbIds: Schema.Array(CombatantId),
 });
 
 const StatBlockBonusActionOptionProcedureSchema = Schema.Struct({
@@ -8988,6 +8994,9 @@ type StatBlockExecutionSnapshotShapeCodec = Schema.Struct<{
   readonly penaltyAfterDamage: Schema.optionalKey<
     typeof StatBlockPenaltyAfterDamageStateSchema
   >;
+  readonly severedLimbs: Schema.optionalKey<
+    typeof StatBlockSeveredLimbsStateSchema
+  >;
 }>;
 
 const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCodec =
@@ -9000,6 +9009,7 @@ const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCode
     penaltyAfterDamage: Schema.optionalKey(
       StatBlockPenaltyAfterDamageStateSchema,
     ),
+    severedLimbs: Schema.optionalKey(StatBlockSeveredLimbsStateSchema),
   });
 
 export const StatBlockExecutionSnapshotSchema: Schema.Codec<

@@ -437,7 +437,7 @@ test("a Potion of Invisibility ends when the creature deals damage", () => {
       target,
       damageAmount,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", damageAmount]]),
       deathFailuresAtZeroHp: 1,
       saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
       ...source,

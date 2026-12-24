@@ -220,6 +220,7 @@ import {
   type LivingTurnAdvance,
   type ParticipantTurn,
 } from "./turn-order-advance.ts";
+import { battleAfterTurnSeversLimbs } from "./severed-limb-combatants.ts";
 import { savingThrowOutcomeFillThatStands } from "./d20-test-rolls-that-stand.ts";
 import {
   applyHitPointMaximumIncreaseExpiration,
@@ -1731,11 +1732,14 @@ function advanceInitiative(
  * Pass an actor that takes no more turns, being dead or on another plane for
  * good, after its current resolution has completed.
  */
-export function advancePastActorWithoutTurns(state: BattleState): BattleState {
-  const actorId = currentActorId(state);
-  if (!participantTakesNoTurns(state, actorId)) return state;
+export function advancePastActorWithoutTurns(
+  resolved: BattleState,
+): BattleState {
+  const actorId = currentActorId(resolved);
+  if (!participantTakesNoTurns(resolved, actorId)) return resolved;
+  const state = battleAfterTurnSeversLimbs(resolved);
   const nextTurn = endTurnAdvance(state);
-  if (nextTurn.tag === "noLivingParticipant") return state;
+  if (nextTurn.tag === "noLivingParticipant") return resolved;
 
   const turn = { actorId, round: state.initiative.round };
   const afterPassedTurn =
@@ -3641,7 +3645,7 @@ function resolveStartTurnDamageRoll(input: {
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
 }> {
   const rollHole = spellTurnStartDamageRollHole(
     input.input.state,
@@ -3689,7 +3693,7 @@ function resolveStartTurnDamageRoll(input: {
       result: invalidResult(input.input.resultState, "invalidFill", issue),
     };
   }
-  const { damageAmount, damageTypes } = spellTurnStartDamage(
+  const { damageAmount, damageByType } = spellTurnStartDamage(
     input.input.state,
     input.target,
     input.effect,
@@ -3697,7 +3701,7 @@ function resolveStartTurnDamageRoll(input: {
   );
   return {
     tag: "resolved",
-    value: { rollHole, roll, damageAmount, damageTypes },
+    value: { rollHole, roll, damageAmount, damageByType },
   };
 }
 
@@ -3983,7 +3987,7 @@ function applyResolvedStartTurnDamageOccurrence(input: {
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly concentrationHoles: readonly BattleConcentrationSavingThrowHole[];
   readonly exactConcentrationFills: readonly StartTurnDamageConcentrationFill[];
   readonly dispositionHoles: readonly BattleAttackDamageDispositionHole[];
@@ -4035,7 +4039,7 @@ function applyResolvedStartTurnDamageOccurrence(input: {
       state: input.input.state,
       target: input.target,
       damageAmount: input.damageAmount,
-      damageTypes: input.damageTypes,
+      damageByType: input.damageByType,
       deathFailuresAtZeroHp: 1,
       damageEventHoleId: input.roll.holeId,
       fills: input.exactDispositionFills,
@@ -4163,7 +4167,7 @@ function projectEndTurnSpellDamageOccurrence(
         state,
         target,
         damageAmount,
-        damageTypes: damage.damageTypes,
+        damageByType: damage.damageByType,
         deathFailuresAtZeroHp: 1,
         damageEventHoleId: roll.holeId,
       }),
@@ -4232,7 +4236,7 @@ function applyEndTurnSpellDamageOccurrence(
       state,
       target: occurrence.target,
       damageAmount: damage.damageAmount,
-      damageTypes: damage.damageTypes,
+      damageByType: damage.damageByType,
       deathFailuresAtZeroHp: 1,
       damageEventHoleId: occurrence.roll.holeId,
       fills: rawDispositionFills,
@@ -5481,7 +5485,7 @@ function startTurnDamageDispositionHoles(
   const occurrenceId =
     spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
   const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
-  const { damageAmount, damageTypes, absorbedDamage } = spellTurnStartDamage(
+  const { damageAmount, damageByType, absorbedDamage } = spellTurnStartDamage(
     state,
     target,
     effect,
@@ -5505,7 +5509,7 @@ function startTurnDamageDispositionHoles(
       state,
       target,
       damageAmount,
-      damageTypes,
+      damageByType,
       deathFailuresAtZeroHp: 1,
       damageEventHoleId: roll.holeId,
     }),
@@ -8385,9 +8389,11 @@ function endTurnFillIdentities(
 function resolveStartTurnAfterEndTurn(
   input: EndTurnResolutionInput,
   parent: ReplayParentContinuation,
-  outgoing: BattleState,
+  settledTurn: BattleState,
   outgoingFills: readonly EndTurnFillIdentity[],
 ): BattleResolutionResult {
+  // A limb severed now can take the next turn, so it joins before the order moves.
+  const outgoing = battleAfterTurnSeversLimbs(settledTurn);
   const settledNextTurn = endTurnAdvance(outgoing);
   if (settledNextTurn.tag === "noLivingParticipant") {
     return input.fills.some(

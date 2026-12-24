@@ -593,12 +593,15 @@ describe("Stat Block combatant admission capability", () => {
     ]);
   });
 
-  test("a Troll added at 0 Hit Points is Unconscious, not dead (A161)", () => {
-    const destinationBattleId = battleId("troll-added-at-zero");
+  test("a Troll Limb added at 0 Hit Points is Unconscious, not dead (A161)", () => {
+    const destinationBattleId = battleId("troll-limb-added-at-zero");
     const { admission } = admittedFor(
       destinationBattleId,
       admittedCombatantId,
-      assertStatBlockForTest(statBlockCatalog, statBlockId("stat_block_troll")),
+      assertStatBlockForTest(
+        statBlockCatalog,
+        statBlockId("stat_block_troll_limb"),
+      ),
     );
     const added = addBattleStatBlockCombatant({
       state: destinationState(destinationBattleId),
@@ -609,10 +612,10 @@ describe("Stat Block combatant admission capability", () => {
     });
     if (Result.isFailure(added))
       throw new Error(battleStateInitIssueMessage(added.failure));
-    const troll = snapshotBattle(added.success).combatants.find(
+    const limb = snapshotBattle(added.success).combatants.find(
       (creature) => creature.combatantId === admittedCombatantId,
     );
-    expect(troll).toMatchObject({
+    expect(limb).toMatchObject({
       zeroHpLifecycle: { policy: "diesAtTurnStartAtZeroHp", dead: false },
       conditions: expect.arrayContaining(["unconscious"]),
     });

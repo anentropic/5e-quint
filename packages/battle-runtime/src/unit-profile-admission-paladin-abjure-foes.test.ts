@@ -417,7 +417,7 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
       target: requireCombatant(dodged, spellTargetId),
       damageAmount: damageAmount(1),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", damageAmount(1)]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: secondTargetId,
     });
@@ -441,7 +441,7 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
       target: failedTarget,
       damageAmount: damageAmount(1),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", damageAmount(1)]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: secondTargetId,
     });

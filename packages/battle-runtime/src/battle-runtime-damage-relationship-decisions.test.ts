@@ -174,7 +174,7 @@ describe("damage relationship decision protocol", () => {
           target: damageTarget,
           damageAmount: damageAmount(1),
           absorbedDamage: 0,
-          damageTypes: ["slashing"],
+          damageByType: new Map([["slashing", damageAmount(1)]]),
           deathFailuresAtZeroHp: 1,
           damageSourceId: combatantId("synthetic-ally-damager"),
           saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },

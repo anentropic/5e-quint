@@ -2109,7 +2109,7 @@ function resolvePersistentAreaDispositionStage(input: {
     state: resolution.state,
     target,
     damageAmount: input.adjustedDamage.damageAmount,
-    damageTypes: input.adjustedDamage.damageTypes,
+    damageByType: input.adjustedDamage.damageByType,
     deathFailuresAtZeroHp: 1,
     damageEventHoleId: input.damageOccurrenceHoleId,
     fills: resolution.fills,

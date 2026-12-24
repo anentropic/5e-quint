@@ -11,12 +11,15 @@ import type {
 } from "./battle-state-execution.ts";
 import {
   battleExecutionScopeCursor,
+  battleExecutionScopeInitialOrNextOrdinal,
+  combatantId,
   type BattleExecutionScopeOrdinal,
   type CombatantId,
   type StatBlockSpellInvocationRef,
 } from "./identity.ts";
 import type {
   AdmittedBattleStatBlockCombatant,
+  BattleSeverableLimbs,
   BattleStatBlockCombatantInitialization,
 } from "./stat-block-combatant-execution-state.ts";
 import {
@@ -34,7 +37,7 @@ import { statBlockExecutionAdmissionCohort } from "./stat-block-execution.ts";
 const AdmittedBattleStatBlockCombatant =
   Brand.nominal<AdmittedBattleStatBlockCombatant>();
 
-export type BattleStatBlockCombatantSource = {
+type BattleStatBlockCombatantSourceData = {
   readonly id: BattleStatBlockExecutionSource["id"];
   readonly challengeRating: BattleStatBlockExecutionSource["challengeRating"];
   readonly statBlock: BattleStatBlockCombatantFacts;
@@ -46,7 +49,18 @@ export type BattleStatBlockCombatantSource = {
   readonly failedSavingThrowSuccessUses?: NonNullable<
     BattleStatBlockExecutionSource["failedSavingThrowSuccessUses"]
   >;
-} & Brand.Brand<"BattleStatBlockCombatantSource">;
+};
+
+/** What a severed limb becomes: a combatant that has no such limbs itself. */
+export type BattleStatBlockSeveredLimbSource =
+  BattleStatBlockCombatantSourceData &
+    Brand.Brand<"BattleStatBlockCombatantSource">;
+
+export type BattleStatBlockCombatantSource =
+  BattleStatBlockSeveredLimbSource & {
+    /** Required when a trait of the creature has its limbs severed. */
+    readonly severedLimb?: BattleStatBlockSeveredLimbSource;
+  };
 
 const BattleStatBlockCombatantSource =
   Brand.nominal<BattleStatBlockCombatantSource>();
@@ -139,6 +153,9 @@ export function admitBattleStatBlockCombatantSource(input: {
       },
     );
   }
+  const severableLimbs = admittedSeverableLimbs(input);
+  if (Result.isFailure(severableLimbs))
+    return Result.fail(severableLimbs.failure);
   const from = input.startingScopeOrdinal;
   const statBlocks: readonly [typeof statBlock] = [statBlock];
   const cohort = statBlockExecutionAdmissionCohort(
@@ -157,6 +174,7 @@ export function admitBattleStatBlockCombatantSource(input: {
         mechanics: statBlockCombatantMechanics(
           statBlock.statBlock,
           statBlock.statBlock.resistances?.damageTypes ?? [],
+          severableLimbs.success,
         ),
         execution: allocation.execution,
       },
@@ -170,6 +188,67 @@ export function admitBattleStatBlockCombatantSource(input: {
         to: battleExecutionScopeCursor(cohort.nextScopeOrdinal),
       },
     }),
+  );
+}
+
+/**
+ * How the creature loses limbs, with each limb admitted as the combatant it
+ * becomes, so that the battle adds it without anything more from the table.
+ */
+function admittedSeverableLimbs({
+  source,
+  ...destination
+}: Parameters<typeof admitBattleStatBlockCombatantSource>[0]): Result.Result<
+  BattleSeverableLimbs | undefined,
+  StatBlockCombatantAdmissionIssue
+> {
+  const trait = source.statBlock.severableLimbs;
+  if (trait === undefined) return Result.succeed(undefined);
+  const limb = source.severedLimb;
+  if (limb?.id !== trait.limbStatBlockId) {
+    return issue(
+      `Battle runtime requires the Stat Block ${trait.limbStatBlockId} that the creature's severed limbs become.`,
+      {
+        kind: "statBlockCombatantInvalid",
+        combatantId: destination.combatantId,
+        constraint: "severedLimbStatBlockRequired",
+      },
+    );
+  }
+  if (limb.procedures.some(procedureNeedsMoreThanAdmission)) {
+    return issue(
+      "Battle runtime supports no severed limb that casts spells or needs ammunition.",
+      {
+        kind: "statBlockCombatantInvalid",
+        combatantId: destination.combatantId,
+        constraint: "severedLimbStatBlockSupported",
+      },
+    );
+  }
+  return Result.map(
+    Result.all(
+      Array.from({ length: trait.usesPerDay }, (_, index) =>
+        admitBattleStatBlockCombatantSource({
+          battleId: destination.battleId,
+          combatantId: combatantId(
+            `${destination.combatantId}-severed-limb-${index + 1}`,
+          ),
+          source: limb,
+          startingScopeOrdinal:
+            battleExecutionScopeInitialOrNextOrdinal(undefined),
+        }),
+      ),
+    ),
+    (limbs) => ({ ...trait, limbs }),
+  );
+}
+
+function procedureNeedsMoreThanAdmission(
+  procedure: BattleStatBlockCombatantSource["procedures"][number],
+): boolean {
+  return (
+    procedure.kind === "spellcasting" ||
+    (procedure.kind === "attack" && procedure.attack.ammunition !== undefined)
   );
 }
 
@@ -215,6 +294,7 @@ export function statBlockArmorClassInitializationEvidence(input: {
 function statBlockCombatantMechanics(
   statBlock: BattleStatBlockCombatantFacts,
   resistances: AdmittedBattleStatBlockCombatant["origin"]["mechanics"]["resistances"],
+  severableLimbs: BattleSeverableLimbs | undefined,
 ): AdmittedBattleStatBlockCombatant["origin"]["mechanics"] {
   return {
     creatureType: statBlock.creatureType,
@@ -242,6 +322,7 @@ function statBlockCombatantMechanics(
       statBlock.zeroHitPointSavingThrow,
     ),
     ...optionalProperty("weaponCorrosion", statBlock.weaponCorrosion),
+    ...optionalProperty("severableLimbs", severableLimbs),
     skillModifiers: statBlock.skillModifiers ?? [],
     vulnerabilities: statBlock.vulnerabilities?.damageTypes ?? [],
     resistances,

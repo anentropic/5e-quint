@@ -353,7 +353,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       target,
       damageAmount: Number(target.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(target.hp)]]),
       deathFailuresAtZeroHp: 1,
     });
     const zeroHpTarget = defeated.combatants.get(goblinId);
@@ -367,7 +367,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       target: zeroHpTarget,
       damageAmount: 1,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 1]]),
       deathFailuresAtZeroHp: 1,
     });
 

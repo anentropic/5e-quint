@@ -7,9 +7,9 @@
     "occurrenceCount": 2712
   },
   "stateCounts": {
-    "executable": 1830,
+    "executable": 1831,
     "missingOwner": 267,
-    "textOnly": 558,
+    "textOnly": 557,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -9946,7 +9946,7 @@
     },
     {
       "rowId": "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.severed-limbs"
     },
     {
       "rowId": "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -12945,6 +12945,25 @@
       ]
     },
     {
+      "id": "stat-block.trait.severed-limbs",
+      "title": "Stat Block trait whose creature loses limbs that fight on",
+      "state": "executable",
+      "formalEvidenceState": "covered",
+      "obligationId": "BATTLE.STAT_BLOCK.SEVERED_LIMBS",
+      "occurrenceCount": 1,
+      "dispositionCounts": {
+        "executable": 1,
+        "missingOwner": 0,
+        "textOnly": 0,
+        "tableOwned": 0,
+        "initializationOwned": 0,
+        "tableWorldContinuation": 0,
+        "malformed": 0
+      },
+      "statBlockCount": 1,
+      "memberRowIds": ["stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}"]
+    },
+    {
       "id": "stat-block.trait.failed-saving-throw-success",
       "title": "Stat Block trait choice to succeed on a failed saving throw",
       "state": "executable",
@@ -14095,17 +14114,17 @@
       "id": "stat-block.text-only.trait",
       "title": "Text-only Stat Block trait presentation",
       "state": "textOnly",
-      "occurrenceCount": 195,
+      "occurrenceCount": 194,
       "dispositionCounts": {
         "executable": 0,
         "missingOwner": 0,
-        "textOnly": 195,
+        "textOnly": 194,
         "tableOwned": 0,
         "initializationOwned": 0,
         "tableWorldContinuation": 0,
         "malformed": 0
       },
-      "statBlockCount": 143,
+      "statBlockCount": 142,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -14278,7 +14297,6 @@
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-302:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-306:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":1}",

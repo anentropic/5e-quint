@@ -3976,8 +3976,8 @@
     "procedureReference": 156
   },
   "dispositionCounts": {
-    "executable": 1830,
-    "textOnly": 558,
+    "executable": 1831,
+    "textOnly": 557,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -65689,8 +65689,12 @@
     {
       "rowId": "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageInTurn\":\"number\",\"damageType\":\"slashing\",\"kind\":\"bloodied_creature_loses_limb_at_turn_end_after_damage\",\"limbStatBlockId\":\"stat_block_troll_limb\",\"usesPerDay\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait severed limbs",
+        "runtimeShape": "severableLimbs"
+      },
       "witness": {
         "recordOrdinal": 303,
         "statBlockId": "stat_block_troll",
@@ -87521,6 +87525,35 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait severed limbs\",\"runtimeShape\":\"severableLimbs\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageInTurn\\\":\\\"number\\\",\\\"damageType\\\":\\\"slashing\\\",\\\"kind\\\":\\\"bloodied_creature_loses_limb_at_turn_end_after_damage\\\",\\\"limbStatBlockId\\\":\\\"stat_block_troll_limb\\\",\\\"usesPerDay\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageInTurn\":\"number\",\"damageType\":\"slashing\",\"kind\":\"bloodied_creature_loses_limb_at_turn_end_after_damage\",\"limbStatBlockId\":\"stat_block_troll_limb\",\"usesPerDay\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait severed limbs",
+        "runtimeShape": "severableLimbs"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 303,
+          "statBlockId": "stat_block_troll",
+          "statBlockName": "Troll",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17182,
+            "lastLine": 17264
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait state roll mode\",\"runtimeShape\":\"stateRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"attack_roll_advantage_against_creature_missing_hit_points\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"attack_roll_advantage_against_creature_missing_hit_points\"}}",
@@ -88768,8 +88801,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 195,
-      "statBlockCount": 143,
+      "occurrenceCount": 194,
+      "statBlockCount": 142,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -88942,7 +88975,6 @@
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-299:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-302:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-303:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-304:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-306:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":1}",

@@ -2,7 +2,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.spellcasting.procedure
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SPELLCASTING_PROCEDURE
 import * as Result from "effect/Result";
-import { Match } from "effect";
+import { Match, Option } from "effect";
 import {
   Integer,
   NonNegativeInteger,
@@ -13,6 +13,7 @@ import type {
   ReadonlyNonEmptyArray,
   Size,
 } from "@dnd/shared/types";
+import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import type {
   StatBlockProcedureEntry,
   StatBlockProcedureOrdinal,
@@ -57,6 +58,7 @@ import {
   statBlockTraitAbsorbedDamageTypes,
   statBlockTraitPenaltyAfterDamage,
   statBlockTraitPreventsGainingHitPoints,
+  statBlockTraitSeverableLimbs,
   statBlockTraitWeaponCorrosion,
   statBlockTraitZeroHitPointSavingThrow,
   statBlockTraitGivesReactionOnEveryTurn,
@@ -179,6 +181,21 @@ export function resolveAuthoredStatBlockLairPresence(
  */
 export function statBlockUsesDependOnLair(record: StatBlockRecord): boolean {
   return Result.isFailure(settledCreatureUses(record.statBlock));
+}
+
+/**
+ * The Stat Block that the creature's severed limbs become, which battle
+ * initialization needs from the caller's catalog. A creature without such limbs
+ * needs none.
+ */
+export function severedLimbStatBlock(
+  record: StatBlockRecord,
+  catalog: Pick<StatBlockCatalog, "getStatBlock">,
+): StatBlockRecord | undefined {
+  const limbs = statBlockTraitSeverableLimbs(record.statBlock.traits);
+  return limbs === undefined
+    ? undefined
+    : Option.getOrUndefined(catalog.getStatBlock(limbs.limbStatBlockId));
 }
 
 function usesForLairPresence(
@@ -382,6 +399,10 @@ function runtimeStatBlockProjection(
     ...optionalProperty(
       "weaponCorrosion",
       statBlockTraitWeaponCorrosion(source.traits),
+    ),
+    ...optionalProperty(
+      "severableLimbs",
+      statBlockTraitSeverableLimbs(source.traits),
     ),
     ...(source.savingThrowModifiers === undefined
       ? {}

@@ -77,6 +77,7 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_CATEGORIES = [
   "traitDerivedCannotGainHitPoints",
   "traitDerivedZeroHitPointSavingThrow",
   "traitDerivedWeaponCorrosion",
+  "traitDerivedSeverableLimbs",
   "traitDerivedTurnDamage",
   "tableOrProseOnlyTrait",
 ] as const;
@@ -230,6 +231,11 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime Stat Block trait weapon corrosion",
     reason:
       "Corroding the weapons that damage it belongs to a creature's own Stat Block, and no Beast a Druid can become does it.",
+  },
+  traitDerivedSeverableLimbs: {
+    owner: "battle-runtime Stat Block trait severed limbs",
+    reason:
+      "Limbs that become creatures belong to a creature's own Stat Block, and no Beast a Druid can become has them.",
   },
   traitDerivedTurnDamage: {
     owner: "battle-runtime Stat Block trait turn damage",
@@ -392,6 +398,7 @@ function addStatBlockTraitCategory(
       zeroHitPointSavingThrow: () =>
         categories.add("traitDerivedZeroHitPointSavingThrow"),
       weaponCorrosion: () => categories.add("traitDerivedWeaponCorrosion"),
+      severableLimbs: () => categories.add("traitDerivedSeverableLimbs"),
       turnDamage: () => categories.add("traitDerivedTurnDamage"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),

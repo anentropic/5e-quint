@@ -184,6 +184,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.weapon-corrosion",
   ],
   [
+    "battle-runtime Stat Block trait severed limbs",
+    "stat-block.trait.severed-limbs",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -396,6 +400,13 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.WEAPON_CORROSION",
+  },
+  {
+    id: "stat-block.trait.severed-limbs",
+    title: "Stat Block trait whose creature loses limbs that fight on",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.SEVERED_LIMBS",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

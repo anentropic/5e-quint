@@ -429,6 +429,7 @@ function dependencyFailureInput(
 function dependencyRoleFailureInput(
   publication: JsonObject,
   role: PortableDependencyRole,
+  dependencyFreeUnit: JsonObject,
 ): JsonObject {
   const sourceFamily = role.sourceKind === "unit" ? "units" : "statBlocks";
   const targetFamily = role.targetKind === "unit" ? "units" : "statBlocks";
@@ -448,9 +449,8 @@ function dependencyRoleFailureInput(
       !targetIds.has(String(record.id)) ||
       (sourceFamily === targetFamily && record === sourceRecord),
   );
-  const otherFamily = sourceFamily === "units" ? "statBlocks" : "units";
-  const otherFamilyFirst = records(publication, otherFamily)[0];
-  if (otherFamilyFirst === undefined || targetRecords.length === 0) {
+  const firstStatBlock = records(publication, "statBlocks")[0];
+  if (firstStatBlock === undefined || targetRecords.length === 0) {
     throw new Error(
       "Dependency role fixture requires non-empty record families",
     );
@@ -460,11 +460,11 @@ function dependencyRoleFailureInput(
         ...publication,
         units: [sourceRecord],
         statBlocks:
-          targetFamily === "statBlocks" ? targetRecords : [otherFamilyFirst],
+          targetFamily === "statBlocks" ? targetRecords : [firstStatBlock],
       }
     : {
         ...publication,
-        units: targetFamily === "units" ? targetRecords : [otherFamilyFirst],
+        units: targetFamily === "units" ? targetRecords : [dependencyFreeUnit],
         statBlocks: [sourceRecord],
       };
 }
@@ -627,10 +627,12 @@ function buildDocument(repositoryRoot: string): PortableCaseDocument {
     throw new Error("Published Surface has no dependency-free unit fixture");
   }
   const statBlockRole = contract.find(
-    (role) => role.targetKind === "statBlock",
+    (role) => role.sourceKind === "unit" && role.targetKind === "statBlock",
   );
   if (statBlockRole === undefined) {
-    throw new Error("Dependency contract must include a stat-block role");
+    throw new Error(
+      "Dependency contract must include a unit's stat-block role",
+    );
   }
   const dependencySourceUnit = units.find((record) =>
     valuesAtPath(record, statBlockRole.path).some(
@@ -849,7 +851,13 @@ function buildDocument(repositoryRoot: string): PortableCaseDocument {
       makeCase(
         independentExpectations,
         `canonical dependency role: ${role.sourceKind}.${role.path}`,
-        { input: dependencyRoleFailureInput(publication, role) },
+        {
+          input: dependencyRoleFailureInput(
+            publication,
+            role,
+            dependencyFreeUnit,
+          ),
+        },
       ),
     ),
   ];

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { statBlockId } from "@dnd/shared/game-facts";
 import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 
@@ -494,6 +495,28 @@ describe("traits that respond to damage or healing", () => {
       ],
       "Gray Ooze": [{ name: "Corrosive Form", effect: corrosion }],
     });
+  });
+
+  test("Loathsome Limbs says what the SRD prints, and names a Stat Block", () => {
+    const limbStatBlockId = statBlockId("stat_block_troll_limb");
+    expectPrintedTraits({
+      Troll: [
+        {
+          name: "Loathsome Limbs (4/Day)",
+          effect: {
+            kind: "bloodied_creature_loses_limb_at_turn_end_after_damage",
+            damageType: "slashing",
+            damageInTurn: 15,
+            usesPerDay: 4,
+            limbStatBlockId,
+          },
+        },
+      ],
+    });
+    expect(
+      srdStatBlockCollection.statBlocks.find(({ id }) => id === limbStatBlockId)
+        ?.name,
+    ).toBe("Troll Limb");
   });
 });
 

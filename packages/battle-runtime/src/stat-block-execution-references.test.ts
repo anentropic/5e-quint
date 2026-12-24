@@ -3097,6 +3097,71 @@ describe("Stat Block execution references", () => {
     ]);
   });
 
+  test("restores the limbs a troll lost", () => {
+    const actorId = combatantId("combatant:severed-limbs-restoration");
+    const statBlocks = [
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_troll"),
+      ),
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_troll_limb"),
+      ),
+    ] as const;
+    const [troll, limb] = isolatedStatBlockAdmissions(actorId, statBlocks);
+    if (troll === undefined || limb === undefined) {
+      throw new Error("Expected two admitted Stat Blocks.");
+    }
+    const trollSnapshot = statBlockExecutionSnapshot(troll.execution);
+    const { severedLimbs, ...withoutLimbs } = trollSnapshot;
+    expect(severedLimbs).toEqual({
+      damageTakenThisTurn: 0,
+      missingLimbs: 0,
+      severedLimbIds: [],
+    });
+    const limbSnapshot = statBlockExecutionSnapshot(limb.execution);
+    expect(limbSnapshot).not.toHaveProperty("severedLimbs");
+    const restore = (
+      trollState: typeof trollSnapshot,
+      limbState: typeof limbSnapshot,
+    ) =>
+      restoreStatBlockExecutionAdmissions(isolatedExecutionBattleId, actorId, [
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[0]),
+          snapshot: trollState,
+        },
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[1]),
+          snapshot: limbState,
+        },
+      ]);
+
+    const maimed = {
+      damageTakenThisTurn: NonNegativeInteger(3),
+      missingLimbs: NonNegativeInteger(1),
+      severedLimbIds: [combatantId("combatant:severed-limb")],
+    };
+    const restored = restore(
+      { ...trollSnapshot, severedLimbs: maimed },
+      limbSnapshot,
+    );
+    if (Result.isFailure(restored)) throw new Error("Expected a restoration.");
+    expect(restored.success[0]?.execution.severedLimbs).toEqual(maimed);
+
+    const mismatched = restore(withoutLimbs, {
+      ...limbSnapshot,
+      severedLimbs: maimed,
+    });
+    if (Result.isSuccess(mismatched)) {
+      throw new Error("Expected each mismatch to be reported.");
+    }
+    expect(mismatched.failure).toMatchObject([
+      { restorationIndex: 0, reason: "severedLimbsMismatch" },
+      { restorationIndex: 1, reason: "severedLimbsMismatch" },
+    ]);
+  });
+
   test("restores the penalty that damage brought on a creature", () => {
     const actorId = combatantId("combatant:penalty-after-damage-restoration");
     const statBlocks = [
