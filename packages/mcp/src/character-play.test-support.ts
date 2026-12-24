@@ -1,18 +1,17 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Schema } from "effect";
-import type { Json, Surface } from "./battle-surface-client.test-support.ts";
-import { createMcpApplicationServices } from "./composition-root.ts";
-import { PlaySessionIdSchema } from "./play-session.ts";
-import { createDndMcpProtocolServer } from "./protocol-server.ts";
+import {
+  OGRE,
+  Table,
+  type Json,
+  type Surface,
+} from "./damage-reaction-table.test-support.ts";
+
+/** The character in the battles that it is taken to. */
+export const CHARACTER = "character";
 
 /** Preferred option ids, by the end of the id of the choice they answer. */
 export type Answers = Readonly<Record<string, readonly string[]>>;
 
-const TextContentSchema = Schema.Struct({
-  isError: Schema.optionalKey(Schema.Boolean),
-  content: Schema.Tuple([Schema.Struct({ text: Schema.String })]),
-});
 const OperationSchema = Schema.Struct({
   operation: Schema.Struct({
     result: Schema.Record(Schema.String, Schema.Unknown),
@@ -88,54 +87,58 @@ export type CharacterPlan = {
   readonly answers: Answers;
 };
 
+type LevelToGain = { readonly characterId: string; readonly levelGain: Json };
+
 const ADVANCE_TOOL = {
   regular: "apply_character_session_operation",
   chatgpt: "advance_class_level",
 } as const satisfies Record<Surface, string>;
 
-/** One Play Session of a surface, reached only through its MCP tools. */
-export async function connectPlayer(surface: Surface) {
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const host = createDndMcpProtocolServer(
-    createMcpApplicationServices(),
-    undefined,
-    { toolSurface: surface, requestIdentity: { tag: "localProcess" } },
-  );
-  const client = new Client({ name: "character-play", version: "0.1.0" });
-  await host.server.connect(serverTransport);
-  await client.connect(clientTransport);
+/** Characters made and levelled at a table, only through its MCP tools. */
+export const playCharacters = (
+  surface: Surface,
+  game: (player: Player) => Promise<void>,
+): Promise<void> =>
+  Table.open(surface, (table) => game(characterPlayer(surface, table)));
 
-  const callRaw = async (name: string, args: Json) => {
-    const { content, isError } = Schema.decodeUnknownSync(TextContentSchema)(
-      await client.callTool({ name, arguments: args }),
-    );
-    return { payload: JSON.parse(content[0].text), isError: isError === true };
-  };
-  const { playSessionId } = Schema.decodeUnknownSync(
-    Schema.Struct({ playSessionId: PlaySessionIdSchema }),
-  )((await callRaw("create_play_session", {})).payload);
+export type Player = ReturnType<typeof characterPlayer>;
 
-  /** Calls a tool of this Play Session, whether it accepts or refuses. */
+function characterPlayer(surface: Surface, table: Table) {
+  /** Calls a tool, whether it accepts or refuses. */
   const attempt = async (name: string, args: Json = {}) => {
-    const { payload, isError } = await callRaw(name, {
-      playSessionId,
-      ...args,
-    });
-    const operation = Schema.decodeUnknownOption(OperationSchema)(payload);
-    if (operation._tag === "None") {
-      throw new Error(`${name}: ${JSON.stringify(payload)}`);
-    }
-    return { isError, result: operation.value.operation.result };
+    const { refused, json } = await table.call(name, args);
+    return {
+      refused,
+      result: Schema.decodeUnknownSync(OperationSchema)(json).operation.result,
+    };
   };
   const call = async (name: string, args: Json = {}): Promise<Json> => {
-    const { isError, result } = await attempt(name, args);
-    if (isError) throw new Error(`${name}: ${JSON.stringify(result)}`);
+    const { refused, result } = await attempt(name, args);
+    if (refused) throw new Error(`${name}: ${JSON.stringify(result)}`);
     return result;
+  };
+  const submitLevel = async (
+    { characterId, levelGain }: LevelToGain,
+    gainedChoices: readonly Json[],
+  ) => {
+    const { refused, result } = await attempt(ADVANCE_TOOL[surface], {
+      characterId,
+      operation: {
+        kind: "advanceClassLevel",
+        levelGain: {
+          ...levelGain,
+          ...(gainedChoices.length === 0 ? {} : { gainedChoices }),
+        },
+      },
+    });
+    if (!refused) return undefined;
+    const { message, openChoices = [] } =
+      Schema.decodeUnknownSync(RefusedGainSchema)(result).details;
+    return { message, openChoices };
   };
 
   return {
-    attempt,
+    table,
     call,
     /** Creates a character by answering one offered choice at a time. */
     async create(plan: CharacterPlan): Promise<string> {
@@ -176,36 +179,25 @@ export async function connectPlayer(surface: Surface) {
       if (created === undefined) throw new Error("No character was created.");
       return created.characterId;
     },
+    /** Submits a level with these gained choices: what is still open, or nothing once it is taken. */
+    submitLevel,
     /**
      * Gains a level by submitting it, and answering the choices that each
      * refusal lists until the level is taken. Gives the choices as they came.
      */
-    async gainLevel(input: {
-      readonly characterId: string;
-      readonly levelGain: Json;
-      readonly answers: Answers;
-    }): Promise<readonly Json[]> {
+    async gainLevel(
+      input: LevelToGain & { readonly answers: Answers },
+    ): Promise<readonly Json[]> {
       const gainedChoices: Json[] = [];
       for (;;) {
-        const { isError, result } = await attempt(ADVANCE_TOOL[surface], {
-          characterId: input.characterId,
-          operation: {
-            kind: "advanceClassLevel",
-            levelGain: {
-              ...input.levelGain,
-              ...(gainedChoices.length === 0 ? {} : { gainedChoices }),
-            },
-          },
-        });
-        if (!isError) return gainedChoices;
-        const { message, openChoices = [] } =
-          Schema.decodeUnknownSync(RefusedGainSchema)(result).details;
-        const [open] = openChoices;
-        if (open === undefined) throw new Error(message);
+        const refusal = await submitLevel(input, gainedChoices);
+        if (refusal === undefined) return gainedChoices;
+        const [open] = refusal.openChoices;
+        if (open === undefined) throw new Error(refusal.message);
         gainedChoices.push(gainedChoice(open, input.answers));
       }
     },
-    /** Starts a battle against a Rat, the character first. */
+    /** Starts a battle against an Ogre, the character first. */
     startBattle: (characterId: string, characterFacts: Json = {}) =>
       attempt("start_battle", {
         battleId: `battle:${characterId}`,
@@ -216,23 +208,20 @@ export async function connectPlayer(surface: Surface) {
             kind: "characterSession",
             ammunitionStocks: [],
             characterId,
-            combatantId: "character",
+            combatantId: CHARACTER,
             initiative: 18,
             ...characterFacts,
           },
           {
             kind: "statBlock",
             ammunitionStocks: [],
-            statBlockId: "stat_block_rat",
-            combatantId: "rat",
+            statBlockId: "stat_block_ogre",
+            combatantId: OGRE,
             initiative: 7,
             admissionSource: { kind: "encounterParticipant" },
           },
         ],
       }),
-    async close() {
-      await Promise.allSettled([client.close(), host.server.close()]);
-    },
   };
 }
 
@@ -243,23 +232,19 @@ const BattleSchema = Schema.Struct({
         Schema.Struct({
           combatantId: Schema.String,
           armorClass: Schema.Number,
-          hp: Schema.Number,
         }),
       ),
     }),
   }),
 });
 
-/** A combatant as a battle tool's result shows it. */
-export function shownCombatant(result: Json, combatantId: string) {
-  const { combatants } =
-    Schema.decodeUnknownSync(BattleSchema)(result).envelope.checkpoint;
-  const shown = combatants.find(
-    (combatant) => combatant.combatantId === combatantId,
-  );
-  if (shown === undefined) throw new Error(`${combatantId} isn't there.`);
-  return shown;
-}
+/** The character's Armor Class, as a battle tool's result shows it. */
+export const shownArmorClass = (result: Json) =>
+  Schema.decodeUnknownSync(BattleSchema)(
+    result,
+  ).envelope.checkpoint.combatants.find(
+    ({ combatantId }) => combatantId === CHARACTER,
+  )?.armorClass;
 
 function creationFill(
   { kind, holeId, options = [], cardinality }: CreationHole,
@@ -283,7 +268,8 @@ function creationFill(
   };
 }
 
-function gainedChoice(open: OpenChoice, answers: Answers): Json {
+/** A right answer to an open choice of a level gain. */
+export function gainedChoice(open: OpenChoice, answers: Answers): Json {
   if ("optionIds" in open) {
     const { featureUnitId, choiceKey } = open.gainedChoice;
     const optionIds = chosen(
@@ -300,6 +286,31 @@ function gainedChoice(open: OpenChoice, answers: Answers): Json {
     answers,
   );
   return { ...open.gainedChoice, selectedFeatUnitId };
+}
+
+/** Every kind of wrong answer to an open choice of a level gain. */
+export function wrongAnswers(open: OpenChoice): readonly Json[] {
+  if ("selectedFeatUnitId" in open) {
+    return [
+      { ...open.gainedChoice, selectedFeatUnitId: "not_offered" },
+      { ...gainedChoice(open, {}), grantLevel: 20 },
+      { ...gainedChoice(open, {}), featureUnitId: "not_asked" },
+    ];
+  }
+  const { options, cardinality } = open.optionIds;
+  const count = cardinality.count ?? cardinality.min ?? 1;
+  const [first = ""] = options;
+  const optionIds = (ids: readonly string[]) => ({
+    ...open.gainedChoice,
+    optionIds: ids,
+  });
+  return [
+    optionIds([]),
+    optionIds(["not_offered", ...options.slice(1, count)]),
+    optionIds(options.slice(0, count + 1)),
+    optionIds(Array.from({ length: count + 1 }, () => first)),
+    { ...optionIds(options.slice(0, count)), featureUnitId: "not_asked" },
+  ];
 }
 
 /** The preferred options, which have to be offered, or else the first ones. */

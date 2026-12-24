@@ -322,7 +322,7 @@ export function gainedSelections(input: {
   const unmet: ChoiceCreationHole[] = [];
   for (const hole of holes) {
     if (isFeatHole(hole)) {
-      if (!hasFeatGain(hole, gainedChoices)) unmet.push(hole);
+      if (!hasLegalFeatGain(hole, gainedChoices, classLevel)) unmet.push(hole);
       continue;
     }
     const selection = gainedSelectionForHole(hole, gains);
@@ -454,15 +454,20 @@ export function isFeatHole({ source }: ChoiceCreationHole): boolean {
   );
 }
 
-function hasFeatGain(
-  { source }: ChoiceCreationHole,
+function hasLegalFeatGain(
+  { source, options }: ChoiceCreationHole,
   gains: readonly CharacterBuildChoiceGain[],
+  classLevel: CharacterClassLevel,
 ): boolean {
   return gains.some(
     (gain) =>
       gain.kind === "feat" &&
       source.tag === "unitChoice" &&
-      gain.featureUnitId === source.unitId,
+      gain.featureUnitId === source.unitId &&
+      gain.grantLevel === classLevel &&
+      options.some(
+        ({ unitRef }) => unitRef?.unitId === gain.selectedFeatUnitId,
+      ),
   );
 }
 
