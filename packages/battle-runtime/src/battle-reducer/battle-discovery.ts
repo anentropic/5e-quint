@@ -227,6 +227,10 @@ import {
   detachMonsterRequest,
   selfDetachableAttachments,
 } from "./detach-monster-policy.ts";
+import {
+  freeDestructibleGrapplingParts,
+  grapplesWithDestructiblePart,
+} from "./stat-block-grapple.ts";
 import { standFromProneCostFeet } from "./stand-from-prone-policy.ts";
 import { movementHole, ordinaryMoveHole } from "./movement-holes.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
@@ -554,6 +558,7 @@ function compelledHaltActs(input: {
   );
   input.acts.push(...endBurningForEnvironmentActs(input.state, input.actorId));
   input.acts.push(...endAttachmentActs(input.state, input.actorId));
+  input.acts.push(...destroyGrapplingPartActs(input.state, input.actorId));
   input.acts.push(
     ...persistentAreaSaveConditionEscapeAreaRemovalActs(
       input.state,
@@ -1075,6 +1080,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...environmentEndedPersistentAreaSaveDamageActs(state, actorId));
   acts.push(...endBurningForEnvironmentActs(state, actorId));
   acts.push(...endAttachmentActs(state, actorId));
+  acts.push(...destroyGrapplingPartActs(state, actorId));
   acts.push(
     ...persistentAreaSaveConditionEscapeAreaRemovalActs(state, actorId),
   );
@@ -2518,6 +2524,8 @@ const STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS = [
   "executeDirectedMove",
   "standFromProne",
   "detachFromCreature",
+  "destroyGrapplingPart",
+  "destroyFreeGrapplingPart",
   "dropProne",
   "escapeGrappleWithMovement",
   // The table's report of a readied trigger, not an act of the monster.
@@ -2637,6 +2645,36 @@ function endAttachmentActs(
 ): readonly BattleActDiscoveryCandidate[] {
   return battleAttachments(state).map((attachment) => ({
     subject: attachmentRuntimeSubject(actorId, "endAttachment", attachment),
+    initialHoles: [],
+  }));
+}
+
+/**
+ * The table's rulings that a body part a monster grapples with has been
+ * destroyed, whether or not it holds a creature.
+ */
+function destroyGrapplingPartActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  const holding = grapplesWithDestructiblePart(state).map(
+    ({ targetId }): BattleActDiscoveryCandidate["subject"] => ({
+      tag: "runtimeCommand",
+      actorId,
+      command: "destroyGrapplingPart",
+      targetId,
+    }),
+  );
+  const free = freeDestructibleGrapplingParts(state).map(
+    ({ grapplerId }): BattleActDiscoveryCandidate["subject"] => ({
+      tag: "runtimeCommand",
+      actorId,
+      command: "destroyFreeGrapplingPart",
+      grapplerId,
+    }),
+  );
+  return [...holding, ...free].map((subject) => ({
+    subject,
     initialHoles: [],
   }));
 }

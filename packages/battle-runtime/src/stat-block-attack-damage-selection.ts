@@ -1,7 +1,7 @@
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.attack-procedure
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE
-import type { PositiveInteger, ReadonlyNonEmptyArray } from "@dnd/shared/types";
+import type { PositiveInteger } from "@dnd/shared/types";
 import { Brand, Match, Schema } from "effect";
 import { semanticRefinement } from "@dnd/shared/semantic-refinement";
 
@@ -77,7 +77,8 @@ export const StatBlockAttackDamageComponentSelection = Schema.Struct({
 export type StatBlockAttackDamageComponentSelection =
   typeof StatBlockAttackDamageComponentSelection.Type;
 
-export const StatBlockAttackDamageSelection = Schema.NonEmptyArray(
+/** Empty for an attack whose hit deals no damage (the Roper's Tentacle). */
+export const StatBlockAttackDamageSelection = Schema.Array(
   StatBlockAttackDamageComponentSelection,
 )
   .pipe(
@@ -106,7 +107,7 @@ export function parseStatBlockAttackDamageSelection(input: unknown) {
 }
 
 export function statBlockAttackDamageSelection(
-  selections: ReadonlyNonEmptyArray<StatBlockAttackDamageComponentSelection>,
+  selections: readonly StatBlockAttackDamageComponentSelection[],
 ) {
   return decodeStatBlockAttackDamageSelection(selections);
 }
@@ -156,21 +157,21 @@ export function statBlockAttackDamageSelectionUsesOnlyComponentNotation(
 }
 
 function statBlockAttackDamageSelectionHasCanonicalComponentRoles(
-  selection: ReadonlyNonEmptyArray<StatBlockAttackDamageComponentSelection>,
+  selection: readonly StatBlockAttackDamageComponentSelection[],
 ): boolean {
-  const [firstSelection, ...remainingSelections] = selection;
-  return statBlockAttackDamageComponentRefsMatchSelectionRoles([
-    firstSelection.componentRef,
-    ...remainingSelections.map(({ componentRef }) => componentRef),
-  ]);
+  return statBlockAttackDamageComponentRefsMatchSelectionRoles(
+    selection.map(({ componentRef }) => componentRef),
+  );
 }
 
+/** No refs at all are the roles of an attack that deals no damage. */
 export function statBlockAttackDamageComponentRefsMatchSelectionRoles(
-  componentRefs: ReadonlyNonEmptyArray<StatBlockAttackDamageComponentRef>,
+  componentRefs: readonly StatBlockAttackDamageComponentRef[],
 ): boolean {
   const [firstComponentRef] = componentRefs;
   return (
-    firstComponentRef.kind === "baseDamageComponent" &&
+    (firstComponentRef === undefined ||
+      firstComponentRef.kind === "baseDamageComponent") &&
     componentRefs.every((componentRef, index) =>
       Match.value(componentRef).pipe(
         Match.discriminatorsExhaustive("kind")({

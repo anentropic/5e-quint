@@ -1,4 +1,4 @@
-{"toolCount":149,"totalBytes":262638,"definitionCount":166,"responseBytes":262672}
+{"toolCount":150,"totalBytes":264041,"definitionCount":163,"responseBytes":264075}
 {"name":"activate_held_magic_item","totalBytes":1365,"inputBytes":651,"outputBytes":0,"descriptionBytes":423,"definitionCount":0,"sha256":"ed0a561ac7076931a7ae00f275f96527c9005db126a90655bd31503cdbe3acb6"}
 {"name":"add_combatant","totalBytes":4121,"inputBytes":3738,"outputBytes":0,"descriptionBytes":114,"definitionCount":2,"sha256":"d6f8e43d8e4d82838228ea606a607f45713ea71a04098942b63ba57f52bad1bb"}
 {"name":"adjust_spell_altitude","totalBytes":1299,"inputBytes":651,"outputBytes":0,"descriptionBytes":363,"definitionCount":0,"sha256":"66f33678526f404d366582b4cd639fc9620ae9632239f061cae1a27196398dd0"}
@@ -11,7 +11,7 @@
 {"name":"apply_lay_on_hands","totalBytes":1261,"inputBytes":842,"outputBytes":0,"descriptionBytes":140,"definitionCount":1,"sha256":"3b6f8b0c61fb96df63c87e2cecd8e1dbdbca5431e70f0eab1f44334ba1e9ca3d"}
 {"name":"apply_spell_rest_benefit","totalBytes":2861,"inputBytes":2436,"outputBytes":0,"descriptionBytes":134,"definitionCount":6,"sha256":"51e98e36ce7c6f49303c95291601ab172018d9518a4a934c711cb0a7cf46406b"}
 {"name":"assume_beast_form","totalBytes":1277,"inputBytes":651,"outputBytes":0,"descriptionBytes":349,"definitionCount":0,"sha256":"eb7fbabeb3b2f72a1edb90cbaa71180cae1c7cbdd5251971f7aafc8df12536f6"}
-{"name":"attack","totalBytes":5419,"inputBytes":4779,"outputBytes":0,"descriptionBytes":385,"definitionCount":15,"sha256":"7d8671aefc77e1584b021b6573a76fc7ad42cfa0fa0859a216eee5afce3d3513"}
+{"name":"attack","totalBytes":5287,"inputBytes":4647,"outputBytes":0,"descriptionBytes":385,"definitionCount":12,"sha256":"1839448b509b90463f4483d0a7889d13a661e6661bfaac2d329eb40a8dd4f3ce"}
 {"name":"begin_flurry","totalBytes":1288,"inputBytes":651,"outputBytes":0,"descriptionBytes":370,"definitionCount":0,"sha256":"7692ad6ffc7357ad4ed95f2da19117c5343510cdc651c1ebbbbd4be53ae45d3b"}
 {"name":"cancel_battle_action","totalBytes":1547,"inputBytes":480,"outputBytes":0,"descriptionBytes":784,"definitionCount":0,"sha256":"d2e78c705634484970727031d3b7d39c2039b0326d7de7027ffbde28bebc285d"}
 {"name":"cast_find_familiar_ritual","totalBytes":4342,"inputBytes":3876,"outputBytes":0,"descriptionBytes":173,"definitionCount":4,"sha256":"9933760793207b814662ae24dc3b627b0ea0ad81f0743dad2c5d4d87f68fd106"}
@@ -114,8 +114,9 @@
 {"name":"report_area_removal","totalBytes":1261,"inputBytes":651,"outputBytes":0,"descriptionBytes":329,"definitionCount":0,"sha256":"124bc5b1f89191f6107cd0944f38fd28b5c08e666a280e2a8bbeefcfc0238290"}
 {"name":"report_aura_members","totalBytes":2175,"inputBytes":900,"outputBytes":0,"descriptionBytes":994,"definitionCount":0,"sha256":"bf2c35396fa65348b175bbbd3f98ca488a7d8155d886d9c63866cb1015273b66"}
 {"name":"report_condition_attempt","totalBytes":1309,"inputBytes":651,"outputBytes":0,"descriptionBytes":367,"definitionCount":0,"sha256":"12d3c84abb409b0a6b4bf627f8a1484f0885f7d2f38f67a7a3cd27908b0639cf"}
-{"name":"report_creature_fall","totalBytes":2208,"inputBytes":1525,"outputBytes":0,"descriptionBytes":400,"definitionCount":3,"sha256":"1760a9560232d17e8a845c17df849e71eb64a5a805a51ff7bff84f656ff7157c"}
+{"name":"report_creature_fall","totalBytes":2208,"inputBytes":1525,"outputBytes":0,"descriptionBytes":400,"definitionCount":3,"sha256":"558d9c906b410ca22ab643fd8852e9bab9ebebd0440c8ac7ddaaa73a3a71077f"}
 {"name":"report_fire_out","totalBytes":1266,"inputBytes":651,"outputBytes":0,"descriptionBytes":342,"definitionCount":0,"sha256":"81fdcc5df64047bfdc63dfecbf07767fd7154e069c3eddea203a5e29622a4778"}
+{"name":"report_grappling_part_destroyed","totalBytes":1534,"inputBytes":651,"outputBytes":0,"descriptionBytes":578,"definitionCount":0,"sha256":"335baa400a9f2024422500ff3317d40c77abed6c92813f4749f94ec4740d1fb2"}
 {"name":"report_light_exposure","totalBytes":1649,"inputBytes":771,"outputBytes":0,"descriptionBytes":593,"definitionCount":0,"sha256":"77ea558e40ac2337593dbd175c38ccb1b6aba8ae838ae90a0c7e2fbc81a39171"}
 {"name":"report_linked_defense_separation","totalBytes":1308,"inputBytes":651,"outputBytes":0,"descriptionBytes":350,"definitionCount":0,"sha256":"483bdbb04ff9c9662fb6a467054a3af6f4d7f89e6fd81a014b57b5abeff7174e"}
 {"name":"report_monster_detached","totalBytes":1301,"inputBytes":651,"outputBytes":0,"descriptionBytes":361,"definitionCount":0,"sha256":"0aca266530c9a2fdeaacd33905da53fb0ed9b983de25bd00f2e86a5f45ae9f49"}

@@ -150,6 +150,8 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   endPersistentAreaTraitForEnvironment: false,
   endBurningForEnvironment: false,
   endAttachment: false,
+  destroyGrapplingPart: false,
+  destroyFreeGrapplingPart: false,
   linkedDefenseResistanceDamageShareSeparation: false,
   fixedCostMovementReplacement: true,
   grantedAreaSaveDamageAction: false,

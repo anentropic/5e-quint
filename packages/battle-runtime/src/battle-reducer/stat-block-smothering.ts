@@ -89,12 +89,3 @@ function attackCanSmother(
     attackGrappleTakesHold(state, target, grappleRider)
   );
 }
-
-/** Whether the hit smothers its target, so it deals no damage at all. */
-export function attackSmothersInsteadOfDamage(
-  attack: SupportedAttackActionOption,
-): boolean {
-  return (
-    attack.kind === "statBlockAttack" && attack.smothersInsteadOfDamage === true
-  );
-}

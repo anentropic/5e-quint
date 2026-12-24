@@ -13,7 +13,6 @@ import { spendAmmunitionForAcceptedAttackPendingContinuation } from "../battle-a
 import { stateWithThrownWeaponReleasedPendingContinuation } from "./thrown-weapon-release.ts";
 import { attackWithSettledAlternativeDamage } from "./stat-block-alternative-damage.ts";
 import { attackWithSettledStraightMovementRider } from "./stat-block-straight-movement-rider.ts";
-import { attackSmothersInsteadOfDamage } from "./stat-block-smothering.ts";
 import { attackHitRiders } from "./stat-block-attack-hit-riders.ts";
 import { weaponLandingOrMovementFactIssue } from "./attack-forced-movement-fact.ts";
 // Opportunity attack resolution owns the movement-triggered Reaction procedure.
@@ -158,6 +157,7 @@ import {
   frenzyDamageTypeDecision,
   eligibleAttackDamageDieFloorProcedureRefs,
   eligibleWeaponDamageDiceRollChoiceProcedureRefs,
+  attackDealsNoDamage,
 } from "./statblock-attacks.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
 import type {
@@ -1674,7 +1674,7 @@ function resolveReactionAttackHitDamagePath(
   // A rider (Sneak Attack, Hunter's Mark) rolls its dice on top of a flat
   // weapon's fixed damage, as on the main attack path.
   const fixedDamageAmount =
-    !attackSmothersInsteadOfDamage(input.attack) &&
+    !attackDealsNoDamage(input.attack) &&
     (input.hitDamageRiders.length > 0 ||
       input.spellTargetDamageRiders.length > 0 ||
       input.spellWeaponDamageRiders.length > 0)

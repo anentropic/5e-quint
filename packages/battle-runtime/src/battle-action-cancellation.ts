@@ -176,6 +176,8 @@ const CHOSEN_COMMANDS = {
   creatureFalls: false,
   creatureTypeProtectionConditionAttempt: false,
   creatureTypeProtectionPossessionAttempt: false,
+  destroyFreeGrapplingPart: false,
+  destroyGrapplingPart: false,
   endAttachment: false,
   endBurningForEnvironment: false,
   endPersistentAreaSaveConditionEscapeForAreaRemoval: false,

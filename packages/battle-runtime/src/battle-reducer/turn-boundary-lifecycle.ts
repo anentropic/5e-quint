@@ -28,7 +28,6 @@ import { optionalProperty } from "../optional-property.ts";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import {
   battleCreatureWithActiveEffects,
-  combatantOwnConditions,
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
 import { activeEffectOutlivesSource } from "../active-effect/source.ts";
@@ -36,6 +35,7 @@ import { combatantAfterTransportsLastedFullDuration } from "./away-from-battlefi
 import {
   combatantConditions,
   type CombatantConditionsBattle,
+  combatantConditionsThatCanEnd,
 } from "./combatant-conditions.ts";
 import type {
   ConditionActiveEffect,
@@ -6196,6 +6196,17 @@ type SeededEndTurnResolution = {
   readonly damageEffects: readonly SpellTurnEndDamageOnceEffect[];
 };
 
+/** The conditions on the creature that Self-Restoration can end. */
+function selfRestorationConditions(
+  state: BattleState,
+  creature: BattleCreatureState,
+): readonly (typeof SELF_RESTORATION_CONDITIONS)[number][] {
+  const present = combatantConditionsThatCanEnd(state, creature);
+  return SELF_RESTORATION_CONDITIONS.filter((condition) =>
+    hasCondition(present, condition),
+  );
+}
+
 function seededSelfRestorationChoice(
   input: SeededEndTurnResolution,
 ): BattleSelfRestorationChoiceHole | undefined {
@@ -6210,12 +6221,7 @@ function seededSelfRestorationChoice(
   )?.procedureRef;
   if (sourceProcedureRef === undefined) return undefined;
   const { actorId, round } = sourceTurn;
-  // A condition an aura suppresses is still on the creature, so it can be
-  // removed.
-  const stored = combatantOwnConditions(actor);
-  const conditions = SELF_RESTORATION_CONDITIONS.filter((condition) =>
-    hasCondition(stored, condition),
-  );
+  const conditions = selfRestorationConditions(input.resolution.state, actor);
   if (!isReadonlyArrayNonEmpty(conditions)) return undefined;
   const choiceKey = JSON.stringify([
     "selfRestorationChoice",
@@ -6568,11 +6574,7 @@ function resolveSeededSelfRestorationChoice(
   const { actorId } = choice.sourceTurn;
   const target = state.combatants.get(actorId);
   const current =
-    target === undefined
-      ? []
-      : SELF_RESTORATION_CONDITIONS.filter((condition) =>
-          hasCondition(combatantOwnConditions(target), condition),
-        );
+    target === undefined ? [] : selfRestorationConditions(state, target);
   if (!isReadonlyArrayNonEmpty(current)) {
     return fills.length === 0
       ? { kind: "resolved", state, accepted: [] }

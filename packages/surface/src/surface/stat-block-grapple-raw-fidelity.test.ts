@@ -142,12 +142,50 @@ describe("grapple-on-hit RAW fidelity", () => {
     expect(authoredProcedureProjection(MONSTERS, ...at)).toEqual(raw);
   });
 
-  test("the Roper's Tentacle deals no damage and is itself a target, so it stays text-only", () => {
-    expect(rawProcedureProjection(MONSTERS, "Roper", "Tentacle")).toMatchObject(
-      { kind: "textOnly" },
-    );
+  test("the Roper's Tentacle only grapples, with a tentacle that can be destroyed", () => {
+    const at = ["Roper", "Tentacle"] as const;
+    const raw = rawProcedureProjection(MONSTERS, ...at);
+
+    expect(raw).toMatchObject({
+      kind: "attack_roll",
+      attackType: "melee",
+      reachFeet: 60,
+      onHit: [
+        {
+          kind: "grapple_target",
+          escapeDc: 14,
+          creatureLimit: 6,
+          conditionWhileGrappled: "poisoned",
+          destructiblePart: {
+            armorClass: 20,
+            hitPoints: 10,
+            damageImmunities: ["poison", "psychic"],
+            damageToSource: "none",
+            regrowsAt: "source_next_turn_start",
+          },
+        },
+      ],
+    });
+    expect(authoredProcedureProjection(MONSTERS, ...at)).toEqual(raw);
+  });
+
+  test.each([
+    [
+      "damage that reaches the roper",
+      "deals no damage to the roper",
+      "deals half damage to the roper",
+    ],
+    [
+      "another creature's tentacle regrowing",
+      "at the start of the roper's next turn",
+      "at the start of the target's next turn",
+    ],
+  ])("%s keeps Tentacle text-only", (_, printed, changed) => {
+    const source = MONSTERS.source.replaceAll(printed, changed);
+    expect(source).not.toBe(MONSTERS.source);
+
     expect(
-      authoredProcedureProjection(MONSTERS, "Roper", "Tentacle"),
+      rawProcedureProjection(MONSTERS, "Roper", "Tentacle", source),
     ).toMatchObject({ kind: "textOnly" });
   });
 

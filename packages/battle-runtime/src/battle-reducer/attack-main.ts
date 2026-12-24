@@ -285,7 +285,6 @@ import {
 import { attackMovementFactIssue } from "./attack-forced-movement-fact.ts";
 import { attackWithSettledAlternativeDamage } from "./stat-block-alternative-damage.ts";
 import { attackWithSettledStraightMovementRider } from "./stat-block-straight-movement-rider.ts";
-import { attackSmothersInsteadOfDamage } from "./stat-block-smothering.ts";
 import { attackHitRiders } from "./stat-block-attack-hit-riders.ts";
 import {
   attackRequiresObjectFlammability,
@@ -326,6 +325,7 @@ import {
   ADDITIONAL_WEAPON_ATTACK_GRANT,
   attackGrantForHostSubject,
   CREATURE_ATTACK_TARGET,
+  attackDealsNoDamage,
 } from "./statblock-attacks.ts";
 import {
   spendAmmunitionForAcceptedAttack,
@@ -1866,8 +1866,8 @@ function fixedDamageAfterTargetAdjustments(
 }
 
 /**
- * The hit's fixed damage. The roll settled it, unless the hit then smothers its
- * target instead of dealing damage.
+ * The hit's fixed damage. The roll settled it, unless the hit deals none, as
+ * when it then smothers its target instead.
  */
 function fixedDamageOfHit(
   state: BattleState,
@@ -1876,7 +1876,7 @@ function fixedDamageOfHit(
   attack: BoundSupportedAttackActionOption,
   rolled: ReturnType<typeof fixedDamageAfterTargetAdjustments>,
 ): ReturnType<typeof fixedDamageAfterTargetAdjustments> {
-  return attackSmothersInsteadOfDamage(attack)
+  return attackDealsNoDamage(attack)
     ? fixedDamageAfterTargetAdjustments(
         state,
         target,

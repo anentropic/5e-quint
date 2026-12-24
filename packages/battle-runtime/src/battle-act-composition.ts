@@ -538,6 +538,12 @@ function tableReportSummary(
     );
     return `Report which creatures the ${aura} of ${originId} reaches. Last report: ${memberIds.length === 0 ? "none" : memberIds.join(", ")}.`;
   }
+  if (subject.command === "destroyGrapplingPart") {
+    return `Report that the body part grappling ${subject.targetId} is destroyed, which frees ${subject.targetId}.`;
+  }
+  if (subject.command === "destroyFreeGrapplingPart") {
+    return `Report that a body part of ${subject.grapplerId} that can grapple, and holds nobody, is destroyed.`;
+  }
   return undefined;
 }
 
@@ -1022,6 +1028,8 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   endPersistentAreaTraitForEnvironment: "Disperse Area",
   endBurningForEnvironment: "Fire Goes Out",
   endAttachment: "Attached Monster Comes Off",
+  destroyGrapplingPart: "Grappling Body Part Destroyed",
+  destroyFreeGrapplingPart: "Free Grappling Body Part Destroyed",
   linkedDefenseResistanceDamageShareSeparation: "End Linked Effect",
   fixedCostMovementReplacement: "Jump",
   grantedAreaSaveDamageAction: "Use Granted Area Effect",

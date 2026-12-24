@@ -85,6 +85,7 @@ import {
   activeStatBlockDamageComponents,
   attackDamageComponents,
   attackDamageModifier,
+  attackDealsNoDamage,
   attackOutcomeFactsForAttack,
   attackPotentialDamageTypes,
   eligibleAttackDamageDieFloorProcedureRefsForAttacker,
@@ -167,7 +168,7 @@ export function fixedAttackDamageByTypeEntries(
       ];
     }),
     Match.when({ kind: "statBlockAttack" }, (statBlockAttack) => {
-      if (statBlockAttack.smothersInsteadOfDamage === true) return [];
+      if (attackDealsNoDamage(statBlockAttack)) return [];
       if (
         activeStatBlockDamageComponents(statBlockAttack, attackRoll).some(
           (component) => component.kind === "rolled",
@@ -1028,12 +1029,9 @@ export function activeSpellWeaponDamageRiders(
       effect.kind === "spellWeaponDamageRider" &&
       attackOutcomeTriggerFires(effect.trigger, "attackHit", facts),
   );
-  const sizeChangeEffect =
-    attack.kind === "weapon" || attack.kind === "unarmedStrike"
-      ? activeCreatureSizeChangeEffect(attacker)
-      : null;
+  const sizeChangeEffect = activeCreatureSizeChangeEffect(attacker);
   const sizeChangeDamage: readonly SpellAttackDamageComponent[] =
-    sizeChangeEffect === null
+    sizeChangeEffect === null || attack.kind === "statBlockAttack"
       ? []
       : [creatureSizeChangeAttackDamageComponent(sizeChangeEffect, attack)];
   return [...spellWeaponDamageRiders, ...sizeChangeDamage];

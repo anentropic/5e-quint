@@ -8,6 +8,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner table-caller.marked-creature-defenses
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CREATURE_TYPE_PROTECTION_AND_CONDITION_PREVENTION
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CONDITION_REMOVAL_AND_PROTECTION
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DESTRUCTIBLE_GRAPPLING_PART
 
 import {
   givesCondition,
@@ -58,6 +59,7 @@ import type {
   BattleCreatureState,
   BattlePossessionAttemptDisposition,
   BattleProtectionRelevantEffectSavingThrowOutcomeHole,
+  BattleGrappleLink,
   BattleSavingThrowOutcomeValue,
   BattleState,
   CreatureTypeProtectionPreventedCondition,
@@ -109,6 +111,30 @@ export function battleCreatureAfterConditionRemoval(
   );
 }
 
+/**
+ * The battle's grapples once something ends these conditions on the creature.
+ * A grapple that gave it one goes on holding it without that condition
+ * (ASSUMPTIONS A162).
+ */
+export function grapplesAfterConditionRemoval(
+  { grapples }: Pick<BattleState, "grapples">,
+  targetId: CombatantId,
+  removed: readonly Condition[],
+): readonly BattleGrappleLink[] {
+  return grapples.map((link) => {
+    if (
+      link.targetId !== targetId ||
+      !("attackProcedureRef" in link) ||
+      link.conditionWhileGrappled === undefined ||
+      !removed.includes(link.conditionWhileGrappled)
+    ) {
+      return link;
+    }
+    const { conditionWhileGrappled: _ended, ...stillHeld } = link;
+    return stillHeld;
+  });
+}
+
 export function battleAfterConditionRemoval(
   state: BattleState,
   targetId: CombatantId,
@@ -127,6 +153,7 @@ export function battleAfterConditionRemoval(
   ).set(targetId, battleCreatureAfterConditionRemoval(target, condition));
   return {
     ...state,
+    grapples: grapplesAfterConditionRemoval(state, targetId, [condition]),
     combatants: sources.reduce(
       combatantsAfterConcentrationSpellEffectsEndedIfNoEffects,
       combatants,
@@ -180,6 +207,7 @@ export function battleAfterEndingConditionContributions(
   ).set(targetId, nextTarget);
   return {
     ...state,
+    grapples: grapplesAfterConditionRemoval(state, targetId, conditions),
     combatants: sourceEffects.reduce(
       combatantsAfterConcentrationSpellEffectsEndedIfNoEffects,
       combatants,
