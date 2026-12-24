@@ -38,6 +38,7 @@ function characterSheetResourceSourceUnitId(resource: CharacterSheetSummary["res
     Match.when({ tag: "spellAccessFreeCast" }, ({ sourceUnitId }) => sourceUnitId),
     Match.when({ tag: "useCountResource" }, ({ unitId }) => unitId),
     Match.when({ tag: "pointPoolResource" }, ({ unitId }) => unitId),
+    Match.when({ tag: "resourceRecovery" }, ({ unitId }) => unitId),
     Match.exhaustive
   )
 }

@@ -13,6 +13,8 @@ import {
   Hp,
   SORCERER_FONT_OF_MAGIC_UNIT_ID,
   characterSheetId,
+  characterSheetResources,
+  completeLongRest,
   completeShortRest,
   rebuildCharacterSheetFixture,
   requireSuccess,
@@ -154,6 +156,48 @@ describe("Character Sheet runtime / resource recovery records", () => {
         usedSinceLongRest: true,
       },
     ]);
+  });
+
+  // SRD 5.2.1 classes.md:3985: Arcane Recovery can't be used again until you
+  // finish a Long Rest.
+  test("Arcane Recovery is a sheet resource spent by its use and restored by a Long Rest", () => {
+    const arcaneRecovery = (sheet: ReturnType<typeof levelThreeWizard>) =>
+      requireSuccess(characterSheetResources(sheet, unitLibrary)).filter(
+        ({ tag }) => tag === "resourceRecovery",
+      );
+    const available = {
+      tag: "resourceRecovery",
+      unitId: ARCANE_RECOVERY,
+      resetCadence: { kind: "long_rest" },
+      count: 1,
+      expended: 0,
+    };
+    const fresh = levelThreeWizard();
+    expect(arcaneRecovery(fresh)).toEqual([available]);
+
+    const used = requireSuccess(
+      arcaneRecoveryOfTwoLevelOneSlots(fresh, unitLibrary),
+    );
+    expect(arcaneRecovery(used)).toEqual([{ ...available, expended: 1 }]);
+
+    const shortRested = requireSuccess(
+      completeShortRest({ sheet: used, unitLibrary }),
+    );
+    expect(arcaneRecovery(shortRested)).toEqual([
+      { ...available, expended: 1 },
+    ]);
+
+    const longRested = requireSuccess(
+      completeLongRest({ sheet: shortRested, unitLibrary }),
+    );
+    expect(arcaneRecovery(longRested)).toEqual([available]);
+  });
+
+  test("a recovery without a limit is not a sheet resource", () => {
+    const unlimited = catalogWithRecovery(ARCANE_RECOVERY, withoutLimit);
+    expect(
+      requireSuccess(characterSheetResources(levelThreeWizard(), unlimited)),
+    ).not.toContainEqual(expect.objectContaining({ tag: "resourceRecovery" }));
   });
 
   test("a point recovery cap follows the record's rounding", () => {

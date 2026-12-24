@@ -2,6 +2,10 @@
 
 ## 0.2.0 — unreleased
 
+- `characterSheetResources` lists each recovery that works once until a Long
+  Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
+  resource with its `count` and `expended`. MCP's character output carries the
+  same row. Code that matches every resource `tag` needs a case for it.
 - Breaking: Black Tentacles joins the SRD unit catalog and runs in battle, through
   `persistentAreaSaveDamage`. Its cast takes the table's 20-foot square of
   ground with the caster's view of it (`unanchoredPointOriginGroundSquareArea`,

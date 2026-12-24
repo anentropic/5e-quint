@@ -966,7 +966,20 @@ export type CharacterSheetPointPoolResource = CharacterBuildResource & {
   >;
 };
 
+/** A feature's recovery that works once until a Long Rest. */
+export type CharacterSheetResourceRecoveryState = {
+  readonly tag: typeof RESOURCE_RECOVERY_REST_FEATURE_TAG;
+  readonly unitId: UnitRecord["id"];
+  readonly resetCadence: Extract<
+    RestResetCadence,
+    { readonly kind: "long_rest" }
+  >;
+  readonly count: ResourceCount;
+  readonly expended: ResourceCount;
+};
+
 export type CharacterSheetResourceState =
+  | CharacterSheetResourceRecoveryState
   | (CharacterSheetLayOnHandsResource & {
       readonly tag: "layOnHandsHealingPool";
       readonly count: ResourceCount;
