@@ -1872,30 +1872,34 @@ unmodelled are the separate model choices stated above.
 [Thrown Gear](packages/battle-runtime/src/procedure-admission/stat-block-procedure-execution-decision.ts) ·
 [Rule](packages/shared-algebras/proofs/rule-core/stat-block-melee-or-ranged-attack.qnt).
 
-## A132: A Chromatic Orb that hits a Mirror Image duplicate doesn't leap
+## A132: A Chromatic Orb that hits a Mirror Image duplicate can still leap
 
-**Status: to-revise — provisional ruling.**
+**Assumption:** When a duplicate takes the hit of a Chromatic Orb attack, the
+caster still rolls the orb's damage dice. The duplicate is destroyed and ignores
+the damage, and nobody else takes it, but the orb leaps if two or more of the
+d8s match. That leap is one of the slot's leaps. It is measured from the
+creature with Mirror Image, which counts as targeted by this casting. When the
+cast has no leap left, the dice can't change anything, so they aren't asked for.
 
-The operator prefers rolling the damage dice to determine a possible leap,
-even though the duplicate takes no damage. Until that reading is implemented
-and reviewed, the simpler behavior below is temporarily accepted for this rare
-case. It must not be presented as settled RAW. The provisional integration
-ruling and the preferred alternative are communicated in the PR discussion;
-follow-up #1082 tracks the revision.
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Chromatic Orb," says
+"On a hit, the target takes 3d8 damage of the chosen type. If you roll the same
+number on two or more of the d8s, the orb leaps to a different target of your
+choice within 30 feet of the target." "Mirror Image" says "one of the duplicates
+is hit instead of you, and the duplicate is destroyed. The duplicates otherwise
+ignore all other damage and effects." The attack still hits, and
+`.references/srd-5.2.1/playing-the-game.md`, "Making an Attack," has a hit roll
+damage unless the attack's rules say otherwise. Ignoring damage isn't a rule
+against rolling it. The rules don't settle this: they could also be read as
+rolling no damage against a duplicate, which would end the spell there. Other
+attacks ask for no damage roll against a duplicate, since only the orb reads
+anything but damage from the dice.
 
-**Assumption:** When a duplicate takes the hit of a Chromatic Orb attack, no
-damage is rolled, so the orb can't leap and the spell ends there, as it does on
-a miss.
-
-**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Mirror Image," says
-"one of the duplicates is hit instead of you, and the duplicate is destroyed.
-The duplicates otherwise ignore all other damage and effects." "Chromatic Orb"
-has the target take 3d8 damage on a hit, and leap "if you roll the same number
-on two or more of the d8s." The rules don't say whether the caster still rolls
-damage against a duplicate that ignores it, to see whether the orb leaps. The
-model asks for no damage roll against a duplicate, as for every other attack.
+The dice of a natural 20 are doubled here too. A Critical Hit that depends on
+the target's own conditions isn't one against the duplicate, which has none of
+them.
 
 [Chromatic Orb](packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts) ·
+[Rule](packages/battle-runtime/battle-runtime-chained-spell-attack.qnt) ·
 [Mirror Image](packages/battle-runtime/src/battle-reducer/duplicate-hit-interception.ts).
 
 ## A130: When Bestow Curse adds its 1d8 Necrotic damage, and what changes it

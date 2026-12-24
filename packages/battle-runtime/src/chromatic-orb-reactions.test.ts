@@ -4,6 +4,7 @@
 import { Match } from "effect";
 import { describe, expect, test } from "vitest";
 import { movementFeet } from "@dnd/shared/types";
+import { optionalProperty } from "./optional-property.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import { restoreBattleRuntimeContinuation } from "./battle-runtime-transaction.ts";
 import {
@@ -40,6 +41,7 @@ import {
 } from "./spell-cast-reactions.test-support.ts";
 import { spellTargetListFillForTest } from "./spell-target-list.test-support.ts";
 import {
+  mirrorImageUnitId,
   rayOfFrostUnitId,
   spellCasterId as wizardId,
   spellTargetId as attackerId,
@@ -53,6 +55,7 @@ import {
   spellTargetFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
+import { withDefense } from "./weapon-attack-routes.test-support.ts";
 
 const CHROMATIC_ORB = "chromatic_orb";
 const allyId = combatantId("chromatic-orb-reactions-ally");
@@ -63,6 +66,8 @@ const HIT = { total: 14, naturalD20: 10 } as const;
 /** By slot level: two d8s match, so the orb leaps if it can. */
 const DAMAGE = { 1: [1, 1, 2], 2: [1, 1, 1, 1] } as const;
 const HIT_DAMAGE = 4;
+/** Mirror Image's roll of one d6 per duplicate, which a 3 or more hands the hit. */
+const DUPLICATE_HIT = [6, 1, 1] as const;
 
 /** The attacker's turn. The orb can leap once, or twice from a level 2 slot. */
 function orbBattle({
@@ -84,7 +89,10 @@ function orbBattle({
     ...options,
     cantrips: [spellRecord(rayOfFrostUnitId)],
     preparedSpells: wizardSpells.map(spellRecord),
-    spellSlots: [{ spellLevel: 1, count: 2 }],
+    spellSlots: [
+      { spellLevel: 1, count: 2 },
+      { spellLevel: 2, count: 1 },
+    ],
     extraTargetIds: [allyId, guardId],
     extraTargetSpellcasting: wizardSpellcasting({
       cantrips: [],
@@ -189,7 +197,11 @@ function orbAnswers(chain: readonly ChainStep[]) {
         },
         attackRoll: (hole) => attackRollFill(hole, HIT),
         rolledDice: (hole) =>
-          damageRollFillWithGroups(hole, [DAMAGE[slotLevelFor(chain)]]),
+          damageRollFillWithGroups(hole, [
+            "duplicateHitInterceptionRoll" in hole
+              ? DUPLICATE_HIT
+              : DAMAGE[slotLevelFor(chain)],
+          ]),
         concentrationSavingThrow: (hole) =>
           concentrationSavingThrowFill(hole, true),
       }),
@@ -224,6 +236,7 @@ function castOrb({
     hitPoints(session.state, id) - hitPoints(state, id);
   return {
     ...cast,
+    ...optionalProperty("duplicates", wizardDuplicates(state)),
     damage: {
       wizard: damageTo(wizardId),
       ally: damageTo(allyId),
@@ -280,6 +293,25 @@ function ward(targetId: CombatantId) {
       }),
     ).state;
   };
+}
+
+/** The wizard casts Mirror Image. */
+function castMirrorImage(session: BattleRuntimeSession): BattleState {
+  return requireResolved(
+    resolveBattleSubject({
+      state: session.state,
+      subject: spellAct({ session, spellId: mirrorImageUnitId, slotLevel: 2 })
+        .subject,
+      fills: [],
+    }),
+  ).state;
+}
+
+function wizardDuplicates(state: BattleState): number | undefined {
+  return state.combatants
+    .get(wizardId)
+    ?.activeEffects.find((effect) => effect.kind === "duplicateHitInterception")
+    ?.remainingDuplicates;
 }
 
 const NO_DAMAGE = { wizard: 0, ally: 0, guard: 0 };
@@ -501,6 +533,95 @@ describe("Reactions to Chromatic Orb", () => {
   );
 });
 
+describe("Chromatic Orb past a duplicate, with Reactions and saves on the way", () => {
+  const mirrored = () =>
+    orbBattle({
+      wizardSpells: [mirrorImageUnitId, "shield"],
+      allySpells: ["shield"],
+      beforeTurn: castMirrorImage,
+    });
+  const cases = [
+    { name: "first target", chain: at(wizardId, allyId, guardId) },
+    { name: "leap", chain: at(allyId, wizardId, guardId) },
+  ];
+  // The hit on a duplicate isn't a hit on the wizard, who has no Reaction to it.
+  const settled = {
+    outcome: "settled",
+    windows: [allyId, guardId],
+    duplicates: 2,
+    damage: { wizard: 0, ally: HIT_DAMAGE, guard: HIT_DAMAGE },
+  };
+
+  test.each(cases)(
+    "destroys one duplicate and deals each hit's damage once: $name",
+    ({ chain }) => {
+      expect(castOrb({ session: mirrored(), chain })).toEqual(settled);
+    },
+  );
+
+  test.each(cases)("resumes at each question: $name", ({ chain }) => {
+    expect(
+      castOrb({
+        session: mirrored(),
+        chain,
+        reopen: (pending) => restoredCast(savedCast(pending)),
+      }),
+    ).toEqual(settled);
+  });
+
+  test("Shield at the leap leaves the duplicate destroyed once", () => {
+    expect(
+      castOrb({
+        session: mirrored(),
+        chain: at(wizardId, allyId),
+        decide: castShield,
+      }),
+    ).toEqual({
+      ...settled,
+      windows: [allyId],
+      damage: NO_DAMAGE,
+    });
+  });
+
+  test("resumes at each question after Sanctuary moves the orb onto a duplicate", () => {
+    expect(
+      castOrb({
+        session: orbBattle({
+          wizardSpells: [mirrorImageUnitId, "sanctuary"],
+          allySpells: ["shield"],
+          beforeTurn: (session) =>
+            withDefense(ward(allyId)(session), wizardId, "mirrorImage"),
+        }),
+        chain: [
+          { target: allyId, redirectedTo: wizardId },
+          { target: guardId },
+          { target: allyId },
+        ],
+        reopen: (pending) => restoredCast(savedCast(pending)),
+      }),
+    ).toEqual({ ...settled, windows: [guardId, allyId] });
+  });
+
+  test("is refused with a target it didn't aim at the duplicate of", () => {
+    expect(
+      restoreForged(
+        { session: mirrored(), chain: at(wizardId, allyId, guardId) },
+        { chainTargetIds: [guardId] },
+      ),
+    ).toMatchObject({
+      failure: "Saved spell attack sequence progress has no admitted attack.",
+    });
+  });
+
+  test("a creature whose duplicate took the hit isn't a target again", () => {
+    expect(() =>
+      castOrb({ session: mirrored(), chain: at(wizardId, allyId, wizardId) }),
+    ).toThrow(
+      "chosen-damage bouncing attack cannot target a creature more than once in the same casting.",
+    );
+  });
+});
+
 describe("a saved Chromatic Orb", () => {
   const session = orbBattle({
     wizardSpells: ["shield"],
@@ -521,28 +642,13 @@ describe("a saved Chromatic Orb", () => {
   test.each([
     { name: "a step past its slot's leaps", forged: { partIndex: 3 } },
     { name: "no damage before its leap", forged: { afterDamageEvents: [] } },
+    { name: "no target before its leap", forged: { chainTargetIds: [] } },
+    {
+      name: "damage to a creature it didn't target",
+      forged: { chainTargetIds: [guardId] },
+    },
   ])("is refused with $name", ({ forged }) => {
-    const archives: SavedCast[] = [];
-    castOrb({
-      session,
-      chain,
-      reopen: (pending) => {
-        archives.push(savedCast(pending));
-        return pending;
-      },
-    });
-    const progress = archives
-      .flatMap((archive) =>
-        openWindowProgress(archive.sessions).map((found) => ({
-          archive,
-          found,
-        })),
-      )
-      .find(({ found }) => found.partIndex === 1);
-    if (progress === undefined) throw new Error("Expected the leap's window.");
-    Object.assign(progress.found, forged);
-
-    expect(restoreBattleRuntimeContinuation(progress.archive)).toMatchObject({
+    expect(restoreForged({ session, chain }, forged)).toMatchObject({
       failure: "Saved spell attack sequence progress has no admitted attack.",
     });
   });
@@ -562,6 +668,32 @@ describe("a saved Chromatic Orb", () => {
     ).toThrow("Chained spell continuation does not match this cast.");
   });
 });
+
+/** Restores a cast saved in the first leap's window, with its progress forged. */
+function restoreForged(
+  cast: Pick<Parameters<typeof castOrb>[0], "session" | "chain">,
+  forged: object,
+) {
+  const archives: SavedCast[] = [];
+  castOrb({
+    ...cast,
+    reopen: (pending) => {
+      archives.push(savedCast(pending));
+      return pending;
+    },
+  });
+  const progress = archives
+    .flatMap((archive) =>
+      openWindowProgress(archive.sessions).map((found) => ({
+        archive,
+        found,
+      })),
+    )
+    .find(({ found }) => found.partIndex === 1);
+  if (progress === undefined) throw new Error("Expected the leap's window.");
+  Object.assign(progress.found, forged);
+  return restoreBattleRuntimeContinuation(progress.archive);
+}
 
 function openWindowProgress(
   sessions: readonly Pick<BattleRuntimeSession, "state">[],

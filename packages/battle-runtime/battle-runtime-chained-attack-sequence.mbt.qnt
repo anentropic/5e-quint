@@ -22,6 +22,9 @@ module battleRuntimeChainedAttackSequenceMbt {
   //   Spell Attack; on a hit roll 3d8 damage of the chosen type; duplicate d8
   //   faces allow a leap to a different target within 30 feet; higher-level
   //   slots increase damage dice and cap leap count at the slot level.
+  // - .references/srd-5.2.1/spells.md#Mirror Image: a duplicate that is hit
+  //   instead is destroyed and ignores the damage. The damage is still rolled
+  //   for the leap (ASSUMPTIONS A132), while the cast has a leap left.
   // - .references/srd-5.2.1/rules-glossary.md#Spell Attack.
   // - UBIQUITOUS_LANGUAGE.md: Spell Attack, Damage Roll, Damage Type, Spell
   //   Slot, and Cast Level.
@@ -35,6 +38,8 @@ module battleRuntimeChainedAttackSequenceMbt {
     qFirstTargetHp: int,
     qSecondTargetHp: int,
     qThirdTargetHp: int,
+    qFirstTargetDuplicates: int,
+    qSecondTargetDuplicates: int,
     qStep0AttackTotal: int,
     qStep0NaturalD20: int,
     qStep0DamageTotal: int,
@@ -58,6 +63,8 @@ module battleRuntimeChainedAttackSequenceMbt {
   pure def qFirstTargetHp: int = qState.qFirstTargetHp
   pure def qSecondTargetHp: int = qState.qSecondTargetHp
   pure def qThirdTargetHp: int = qState.qThirdTargetHp
+  pure def qFirstTargetDuplicates: int = qState.qFirstTargetDuplicates
+  pure def qSecondTargetDuplicates: int = qState.qSecondTargetDuplicates
   pure def qStep0AttackTotal: int = qState.qStep0AttackTotal
   pure def qStep0NaturalD20: int = qState.qStep0NaturalD20
   pure def qStep0DamageTotal: int = qState.qStep0DamageTotal
@@ -84,6 +91,11 @@ module battleRuntimeChainedAttackSequenceMbt {
   pure val damageRoll1Holes: Set[WitnessHole] = Set(DamageRoll1)
   pure val targetChoice2Holes: Set[WitnessHole] = Set(TargetChoice2)
   pure val targetFullHp: int = 12
+  pure val allDuplicates: int = 3
+  pure val duplicatesAfterOneIsHit: int = allDuplicates - 1
+
+  pure def hpAfterDamage(duplicates: int, damageTotal: int): int =
+    if (duplicates == allDuplicates) targetFullHp - damageTotal else targetFullHp
 
 
   action recordChainedAttackState(
@@ -96,6 +108,8 @@ module battleRuntimeChainedAttackSequenceMbt {
     firstTargetHp: int,
     secondTargetHp: int,
     thirdTargetHp: int,
+    firstTargetDuplicates: int,
+    secondTargetDuplicates: int,
     step0AttackTotal: int,
     step0NaturalD20: int,
     step0DamageTotal: int,
@@ -117,6 +131,8 @@ module battleRuntimeChainedAttackSequenceMbt {
       qFirstTargetHp: firstTargetHp,
       qSecondTargetHp: secondTargetHp,
       qThirdTargetHp: thirdTargetHp,
+      qFirstTargetDuplicates: firstTargetDuplicates,
+      qSecondTargetDuplicates: secondTargetDuplicates,
       qStep0AttackTotal: step0AttackTotal,
       qStep0NaturalD20: step0NaturalD20,
       qStep0DamageTotal: step0DamageTotal,
@@ -140,6 +156,8 @@ module battleRuntimeChainedAttackSequenceMbt {
     targetFullHp,
     targetFullHp,
     targetFullHp,
+    allDuplicates,
+    allDuplicates,
     0,
     0,
     0,
@@ -166,6 +184,8 @@ module battleRuntimeChainedAttackSequenceMbt {
         targetFullHp,
         targetFullHp,
         targetFullHp,
+        allDuplicates,
+        allDuplicates,
         0,
         0,
         0,
@@ -194,6 +214,8 @@ module battleRuntimeChainedAttackSequenceMbt {
         targetFullHp,
         targetFullHp,
         targetFullHp,
+        allDuplicates,
+        allDuplicates,
         0,
         0,
         0,
@@ -220,6 +242,8 @@ module battleRuntimeChainedAttackSequenceMbt {
       targetFullHp,
       targetFullHp,
       targetFullHp,
+      allDuplicates,
+      allDuplicates,
       0,
       0,
       0,
@@ -245,6 +269,35 @@ module battleRuntimeChainedAttackSequenceMbt {
       targetFullHp,
       targetFullHp,
       targetFullHp,
+      qFirstTargetDuplicates,
+      qSecondTargetDuplicates,
+      18,
+      12,
+      0,
+      false,
+      0,
+      0,
+      0,
+      false,
+      AwaitingStep0Damage,
+    witnessNeedsHoles(damageRoll0Holes),
+  ),
+  }
+
+  action doResolveStep0AttackHitsDuplicate = all {
+    protocolHoles == attackRoll0Holes,
+    recordChainedAttackState(
+      qDamageType,
+      qSlotLevel,
+      qTargeted,
+      qPreviousTarget,
+      qLeapsUsed,
+      0,
+      targetFullHp,
+      targetFullHp,
+      targetFullHp,
+      duplicatesAfterOneIsHit,
+      qSecondTargetDuplicates,
       18,
       12,
       0,
@@ -269,9 +322,11 @@ module battleRuntimeChainedAttackSequenceMbt {
         qPreviousTarget,
         0,
         0,
-        targetFullHp - damageTotal,
+        hpAfterDamage(qFirstTargetDuplicates, damageTotal),
         targetFullHp,
         targetFullHp,
+        qFirstTargetDuplicates,
+        qSecondTargetDuplicates,
         qStep0AttackTotal,
         qStep0NaturalD20,
         damageTotal,
@@ -297,9 +352,11 @@ module battleRuntimeChainedAttackSequenceMbt {
         firstTarget,
         0,
         0,
-        targetFullHp - damageTotal,
+        hpAfterDamage(qFirstTargetDuplicates, damageTotal),
         targetFullHp,
         targetFullHp,
+        qFirstTargetDuplicates,
+        qSecondTargetDuplicates,
         qStep0AttackTotal,
         qStep0NaturalD20,
         damageTotal,
@@ -328,6 +385,8 @@ module battleRuntimeChainedAttackSequenceMbt {
       qFirstTargetHp,
       targetFullHp,
       targetFullHp,
+      qFirstTargetDuplicates,
+      qSecondTargetDuplicates,
       qStep0AttackTotal,
       qStep0NaturalD20,
       qStep0DamageTotal,
@@ -353,6 +412,64 @@ module battleRuntimeChainedAttackSequenceMbt {
       qFirstTargetHp,
       targetFullHp,
       targetFullHp,
+      qFirstTargetDuplicates,
+      qSecondTargetDuplicates,
+      qStep0AttackTotal,
+      qStep0NaturalD20,
+      qStep0DamageTotal,
+      qStep0DamageHasDuplicate,
+      18,
+      12,
+      0,
+      false,
+      AwaitingStep1Damage,
+    witnessNeedsHoles(damageRoll1Holes),
+  ),
+  }
+
+  action doResolveStep1AttackHitsDuplicateSlot1Limit = all {
+    qSlotLevel == 1,
+    protocolHoles == attackRoll1Holes,
+    recordChainedAttackState(
+      qDamageType,
+      qSlotLevel,
+      qTargeted,
+      qPreviousTarget,
+      qLeapsUsed,
+      1,
+      qFirstTargetHp,
+      targetFullHp,
+      targetFullHp,
+      qFirstTargetDuplicates,
+      duplicatesAfterOneIsHit,
+      qStep0AttackTotal,
+      qStep0NaturalD20,
+      qStep0DamageTotal,
+      qStep0DamageHasDuplicate,
+      18,
+      12,
+      0,
+      false,
+      Slot1LeapLimitComplete,
+    witnessResolved(DamageTypeChoice),
+  ),
+  }
+
+  action doResolveStep1AttackHitsDuplicateSlot2 = all {
+    qSlotLevel == 2,
+    protocolHoles == attackRoll1Holes,
+    recordChainedAttackState(
+      qDamageType,
+      qSlotLevel,
+      qTargeted,
+      qPreviousTarget,
+      qLeapsUsed,
+      1,
+      qFirstTargetHp,
+      targetFullHp,
+      targetFullHp,
+      qFirstTargetDuplicates,
+      duplicatesAfterOneIsHit,
       qStep0AttackTotal,
       qStep0NaturalD20,
       qStep0DamageTotal,
@@ -377,8 +494,10 @@ module battleRuntimeChainedAttackSequenceMbt {
       1,
       1,
       qFirstTargetHp,
-      9,
+      hpAfterDamage(qSecondTargetDuplicates, 3),
       targetFullHp,
+      qFirstTargetDuplicates,
+      qSecondTargetDuplicates,
       qStep0AttackTotal,
       qStep0NaturalD20,
       qStep0DamageTotal,
@@ -403,8 +522,10 @@ module battleRuntimeChainedAttackSequenceMbt {
       1,
       1,
       qFirstTargetHp,
-      8,
+      hpAfterDamage(qSecondTargetDuplicates, 4),
       targetFullHp,
+      qFirstTargetDuplicates,
+      qSecondTargetDuplicates,
       qStep0AttackTotal,
       qStep0NaturalD20,
       qStep0DamageTotal,
@@ -423,10 +544,13 @@ module battleRuntimeChainedAttackSequenceMbt {
     doChooseDamageType,
     doChooseInitialTarget,
     doResolveStep0AttackHit,
+    doResolveStep0AttackHitsDuplicate,
     doResolveStep0DamageNoDuplicate,
     doResolveStep0DamageDuplicate,
     doChooseFirstLeapTarget,
     doResolveStep1AttackHit,
+    doResolveStep1AttackHitsDuplicateSlot1Limit,
+    doResolveStep1AttackHitsDuplicateSlot2,
     doResolveStep1DuplicateDamageSlot1Limit,
     doResolveStep1DuplicateDamageSlot2AllowsLeap,
   }

@@ -229,4 +229,43 @@ module battleRuntimeChainedSpellAttackTests {
     }
   }
 
+  run test_chromatic_orb_leaps_from_a_duplicate = {
+    val firstHit = ChainedNeedsDamageRoll({
+      slotLevel: 1,
+      selectedDamageType: ChromaticOrbLightning,
+      stepIndex: 0,
+      target: Goblin,
+      targeted: Set(Goblin),
+      leapsUsed: 0,
+      criticalHit: false,
+    })
+    val leapHit = ChainedNeedsDamageRoll({
+      slotLevel: 2,
+      selectedDamageType: ChromaticOrbLightning,
+      stepIndex: 1,
+      target: Fighter,
+      targeted: Set(Goblin, Fighter),
+      leapsUsed: 1,
+      criticalHit: false,
+    })
+    val lastHit = ChainedNeedsDamageRoll({
+      slotLevel: 1,
+      selectedDamageType: ChromaticOrbLightning,
+      stepIndex: 1,
+      target: Fighter,
+      targeted: Set(Goblin, Fighter),
+      leapsUsed: 1,
+      criticalHit: false,
+    })
+
+    all {
+      assert(chainedSpellAttackReplayAfterHit(ChainedStruckDuplicate, firstHit) == firstHit),
+      assert(chainedSpellAttackReplayAfterHit(ChainedStruckDuplicate, leapHit) == leapHit),
+      assert(chainedSpellAttackReplayAfterHit(ChainedStruckDuplicate, lastHit) == ChainedComplete),
+      assert(chainedSpellAttackReplayAfterHit(ChainedStruckTarget, lastHit) == lastHit),
+      assert(chainedSpellAttackReplayAfterHit(ChainedStruckDuplicate, ChainedNeedsDamageType) == ChainedNeedsDamageType),
+      assert(chainedSpellAttackDamageToTarget(ChainedStruckTarget, 9) == 9),
+      assert(chainedSpellAttackDamageToTarget(ChainedStruckDuplicate, 9) == 0),
+    }
+  }
 }

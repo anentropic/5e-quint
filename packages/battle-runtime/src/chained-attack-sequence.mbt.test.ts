@@ -6,6 +6,7 @@ import {
   battleActSpellSlotPresentation,
 } from "./battle-act-composition.ts";
 import { resolveBattleSubject } from "./battle-runtime.test-support.ts";
+import { withDefense } from "./weapon-attack-routes.test-support.ts";
 // UNIT-PROFILE-COVERAGE: verification-owner:focused-mbt spell.invocation-chained-attack-damage
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.CHAINED_ATTACK_SEQUENCE
 // RAW trace:
@@ -13,6 +14,9 @@ import { resolveBattleSubject } from "./battle-runtime.test-support.ts";
 //   damage-type choice, ranged Spell Attack, 3d8 chosen-type damage, duplicate
 //   d8 leap admission, 30-foot different-target leap, higher-slot damage dice,
 //   slot-level leap limit, and once-per-target-per-casting history.
+// - .references/srd-5.2.1/spells.md#Mirror Image: a duplicate that is hit
+//   instead ignores the damage, which is still rolled for the leap
+//   (ASSUMPTIONS A132).
 // - .references/srd-5.2.1/rules-glossary.md#Spell Attack.
 // - UBIQUITOUS_LANGUAGE.md: Spell Attack, Damage Roll, Damage Type, Spell
 //   Slot, and Cast Level.
@@ -131,6 +135,8 @@ type ChainedAttackSequenceState = {
   readonly firstTargetHp: number;
   readonly secondTargetHp: number;
   readonly thirdTargetHp: number;
+  readonly firstTargetDuplicates: number;
+  readonly secondTargetDuplicates: number;
   readonly step0AttackTotal: number;
   readonly step0NaturalD20: number;
   readonly step0DamageTotal: number;
@@ -199,10 +205,13 @@ const chainedAttackDriverSchema = {
   doChooseDamageType: { damageType: mbtPickSchemas.unknown },
   doChooseInitialTarget: {},
   doResolveStep0AttackHit: {},
+  doResolveStep0AttackHitsDuplicate: {},
   doResolveStep0DamageNoDuplicate: {},
   doResolveStep0DamageDuplicate: {},
   doChooseFirstLeapTarget: {},
   doResolveStep1AttackHit: {},
+  doResolveStep1AttackHitsDuplicateSlot1Limit: {},
+  doResolveStep1AttackHitsDuplicateSlot2: {},
   doResolveStep1DuplicateDamageSlot1Limit: {},
   doResolveStep1DuplicateDamageSlot2AllowsLeap: {},
   step: {},
@@ -281,6 +290,56 @@ const replaySequences = [
       secondTargetHp: 8,
       step1DamageTotal: 4,
       step1DamageHasDuplicate: true,
+      holes: ["TargetChoice2"],
+      lastResult: "awaitingSecondLeapTarget",
+    },
+  },
+  {
+    name: "level-1-duplicate-takes-the-last-hit-without-a-damage-roll",
+    slotLevel: 1,
+    actions: [
+      "doStartCast",
+      "doChooseDamageType",
+      "doChooseInitialTarget",
+      "doResolveStep0AttackHitsDuplicate",
+      "doResolveStep0DamageDuplicate",
+      "doChooseFirstLeapTarget",
+      "doResolveStep1AttackHitsDuplicateSlot1Limit",
+    ],
+    expected: {
+      targeted: ["first", "second"],
+      leapsUsed: 1,
+      firstTargetHp: 12,
+      secondTargetHp: 12,
+      firstTargetDuplicates: 2,
+      secondTargetDuplicates: 2,
+      step0DamageTotal: 9,
+      step1DamageTotal: 0,
+      holes: [],
+      lastResult: "slot1LeapLimitComplete",
+    },
+  },
+  {
+    name: "level-2-leap-from-a-duplicate-opens-second-leap-target",
+    slotLevel: 2,
+    actions: [
+      "doStartCast",
+      "doChooseDamageType",
+      "doChooseInitialTarget",
+      "doResolveStep0AttackHit",
+      "doResolveStep0DamageDuplicate",
+      "doChooseFirstLeapTarget",
+      "doResolveStep1AttackHitsDuplicateSlot2",
+      "doResolveStep1DuplicateDamageSlot2AllowsLeap",
+    ],
+    expected: {
+      targeted: ["first", "second"],
+      leapsUsed: 1,
+      firstTargetHp: 2,
+      secondTargetHp: 12,
+      firstTargetDuplicates: 3,
+      secondTargetDuplicates: 2,
+      step1DamageTotal: 4,
       holes: ["TargetChoice2"],
       lastResult: "awaitingSecondLeapTarget",
     },
@@ -412,6 +471,9 @@ function createChainedAttackSequenceDriver() {
       doResolveStep0AttackHit: () => {
         state = resolveStepAttackHit(state, 0);
       },
+      doResolveStep0AttackHitsDuplicate: () => {
+        state = resolveStepAttackHit(state, 0, "duplicate");
+      },
       doResolveStep0DamageNoDuplicate: () => {
         state = resolveStep0DamageNoDuplicate(state);
       },
@@ -423,6 +485,12 @@ function createChainedAttackSequenceDriver() {
       },
       doResolveStep1AttackHit: () => {
         state = resolveStepAttackHit(state, 1);
+      },
+      doResolveStep1AttackHitsDuplicateSlot1Limit: () => {
+        state = resolveLastAttackHitsDuplicate(state);
+      },
+      doResolveStep1AttackHitsDuplicateSlot2: () => {
+        state = resolveStepAttackHit(state, 1, "duplicate");
       },
       doResolveStep1DuplicateDamageSlot1Limit: () => {
         state = resolveStep1DuplicateDamageSlot1Limit(state);
@@ -457,6 +525,10 @@ async function replayChainedAttackDriverAction(
     await driver.actions.doResolveStep0AttackHit.handler({});
     return;
   }
+  if (actionName === "doResolveStep0AttackHitsDuplicate") {
+    await driver.actions.doResolveStep0AttackHitsDuplicate.handler({});
+    return;
+  }
   if (actionName === "doResolveStep0DamageNoDuplicate") {
     await driver.actions.doResolveStep0DamageNoDuplicate.handler({});
     return;
@@ -471,6 +543,16 @@ async function replayChainedAttackDriverAction(
   }
   if (actionName === "doResolveStep1AttackHit") {
     await driver.actions.doResolveStep1AttackHit.handler({});
+    return;
+  }
+  if (actionName === "doResolveStep1AttackHitsDuplicateSlot1Limit") {
+    await driver.actions.doResolveStep1AttackHitsDuplicateSlot1Limit.handler(
+      {},
+    );
+    return;
+  }
+  if (actionName === "doResolveStep1AttackHitsDuplicateSlot2") {
+    await driver.actions.doResolveStep1AttackHitsDuplicateSlot2.handler({});
     return;
   }
   if (actionName === "doResolveStep1DuplicateDamageSlot1Limit") {
@@ -496,10 +578,14 @@ function initialRuntimeState(): ChainedAttackRuntimeState {
     ],
     extraTargetIds: [secondTargetId, thirdTargetId],
   });
+  const baseBattle = [spellTargetId, secondTargetId].reduce(
+    (state, targetId) => withDefense(state, targetId, "mirrorImage"),
+    battle.state,
+  );
   return {
-    baseBattle: battle.state,
+    baseBattle,
     context: battle.context,
-    projectionBattle: battle.state,
+    projectionBattle: baseBattle,
     subject: null,
     fills: [],
     holes: [],
@@ -519,6 +605,19 @@ function initialRuntimeState(): ChainedAttackRuntimeState {
     step1DamageHasDuplicate: false,
     lastResult: "init",
   };
+}
+
+function remainingDuplicates(
+  state: BattleState,
+  targetId: CombatantId,
+): number {
+  return requireCombatant(state, targetId).activeEffects.reduce(
+    (count, effect) =>
+      effect.kind === "duplicateHitInterception"
+        ? count + effect.remainingDuplicates
+        : count,
+    0,
+  );
 }
 
 function startCast(
@@ -589,40 +688,100 @@ function chooseInitialTarget(
   };
 }
 
-function resolveStepAttackHit(
+const STEP_ATTACK_ROLL = { total: 18, naturalD20: 12 } as const;
+
+/** The dice for the target's three duplicates: any 3 or higher takes the hit. */
+const DUPLICATE_ROLL_FACES = {
+  target: [1, 2, 2],
+  duplicate: [1, 2, 3],
+} as const;
+
+type StruckByStep = keyof typeof DUPLICATE_ROLL_FACES;
+
+/** The step's attack hits, and its target or one of its duplicates is struck. */
+function resolveStepAttackRolls(
   state: ChainedAttackRuntimeState,
-  stepIndex: 0 | 1,
-): ChainedAttackRuntimeState {
+  struck: StruckByStep,
+): {
+  readonly fills: readonly BattleFill[];
+  readonly result: BattleResolutionResult;
+} {
   const subject = requireSubject(state);
-  const attackHole = requireHole(state.holes, "attackRoll");
-  const attackTotal = 18;
-  const naturalD20 = 12;
-  const fill = attackRollFill(attackHole, attackTotal, naturalD20);
-  const result = requireNeedsHoles(
+  const attackFills = [
+    ...state.fills,
+    attackRollFill(
+      requireHole(state.holes, "attackRoll"),
+      STEP_ATTACK_ROLL.total,
+      STEP_ATTACK_ROLL.naturalD20,
+    ),
+  ];
+  const duplicates = requireNeedsHoles(
     resolveBattleSubject({
       state: state.baseBattle,
       subject,
-      fills: [...state.fills, fill],
+      fills: attackFills,
     }),
+    "Expected the roll for the target's duplicates.",
+  );
+  const fills = [
+    ...attackFills,
+    damageRollFill(
+      requireHole(battleResolutionHolesForTest(duplicates), "rolledDice"),
+      DUPLICATE_ROLL_FACES[struck],
+    ),
+  ];
+  return {
+    fills,
+    result: resolveBattleSubject({ state: state.baseBattle, subject, fills }),
+  };
+}
+
+function resolveStepAttackHit(
+  state: ChainedAttackRuntimeState,
+  stepIndex: 0 | 1,
+  struck: StruckByStep = "target",
+): ChainedAttackRuntimeState {
+  const attack = resolveStepAttackRolls(state, struck);
+  const result = requireNeedsHoles(
+    attack.result,
     "Expected chained damage roll hole.",
   );
   return {
     ...state,
     projectionBattle: result.state,
-    fills: [...state.fills, fill],
+    fills: attack.fills,
     holes: battleResolutionHolesForTest(result),
     stepIndex,
     ...(stepIndex === 0
       ? {
-          step0AttackTotal: attackTotal,
-          step0NaturalD20: naturalD20,
+          step0AttackTotal: STEP_ATTACK_ROLL.total,
+          step0NaturalD20: STEP_ATTACK_ROLL.naturalD20,
           lastResult: "awaitingStep0Damage" as const,
         }
       : {
-          step1AttackTotal: attackTotal,
-          step1NaturalD20: naturalD20,
+          step1AttackTotal: STEP_ATTACK_ROLL.total,
+          step1NaturalD20: STEP_ATTACK_ROLL.naturalD20,
           lastResult: "awaitingStep1Damage" as const,
         }),
+  };
+}
+
+/** With no leap left, a duplicate's hit ends the spell without a damage roll. */
+function resolveLastAttackHitsDuplicate(
+  state: ChainedAttackRuntimeState,
+): ChainedAttackRuntimeState {
+  const { fills, result } = resolveStepAttackRolls(state, "duplicate");
+  if (result.tag !== "resolved") {
+    throw new Error(`Expected the spell to end, got ${result.tag}.`);
+  }
+  return {
+    ...state,
+    projectionBattle: result.state,
+    fills,
+    holes: [],
+    step1AttackTotal: STEP_ATTACK_ROLL.total,
+    step1NaturalD20: STEP_ATTACK_ROLL.naturalD20,
+    lastResult: "slot1LeapLimitComplete",
   };
 }
 
@@ -761,6 +920,14 @@ function chainedAttackSequenceProjection(
     firstTargetHp: combatantHp(state.projectionBattle, spellTargetId),
     secondTargetHp: combatantHp(state.projectionBattle, secondTargetId),
     thirdTargetHp: combatantHp(state.projectionBattle, thirdTargetId),
+    firstTargetDuplicates: remainingDuplicates(
+      state.projectionBattle,
+      spellTargetId,
+    ),
+    secondTargetDuplicates: remainingDuplicates(
+      state.projectionBattle,
+      secondTargetId,
+    ),
     step0AttackTotal: state.step0AttackTotal,
     step0NaturalD20: state.step0NaturalD20,
     step0DamageTotal: state.step0DamageTotal,
@@ -996,6 +1163,14 @@ function normalizeChainedAttackQuintState(
     thirdTargetHp: numberFromQuintInt(
       state["qThirdTargetHp"],
       "qThirdTargetHp",
+    ),
+    firstTargetDuplicates: numberFromQuintInt(
+      state["qFirstTargetDuplicates"],
+      "qFirstTargetDuplicates",
+    ),
+    secondTargetDuplicates: numberFromQuintInt(
+      state["qSecondTargetDuplicates"],
+      "qSecondTargetDuplicates",
     ),
     step0AttackTotal: numberFromQuintInt(
       state["qStep0AttackTotal"],

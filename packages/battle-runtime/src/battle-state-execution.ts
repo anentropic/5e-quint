@@ -1232,6 +1232,11 @@ export type BattleSpellAttackSequenceProgress = {
   readonly objectDamages: readonly BattleObjectDamageOutcome[];
   readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
   readonly completedDamageLifecycleFillHoleIds: readonly BattleFill["holeId"][];
+  /**
+   * The creatures a chained spell's earlier steps targeted, in order. A step
+   * whose hit a duplicate took damaged nobody, so `afterDamageEvents` lacks it.
+   */
+  readonly chainTargetIds?: readonly CombatantId[];
 };
 
 export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
@@ -7407,6 +7412,8 @@ export type BattleSpellDamageRollHole = BattleSpellDamageRollContext & {
   readonly spellDamageRerolls?: readonly BattleSpellDamageRerollOption[];
   /** The ability modifiers the caster's features can add to this roll. */
   readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
+  /** The dice only decide whether the spell leaps: they damage nobody. */
+  readonly decidesOnlyLeap?: true;
   readonly allocatedDamageDice?: never;
 };
 export type BattleAllocatedSpellDamageRollHole =
