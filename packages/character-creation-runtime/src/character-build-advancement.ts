@@ -3,6 +3,8 @@ import {
   applyNewClassChoices,
   gainedSelectionForHole,
   gainedSelections,
+  hasFeatGain,
+  selectedClassFeats,
   knownLanguages,
   newClassChoiceHoles,
   ownedProficiencies,
@@ -83,7 +85,8 @@ import {
   subclassChoiceHolesAtLevel,
   isFeatHole,
   selectedClassFeatureAcquisitionGrantChoiceHoles,
-  selectedFeatAbilityScoreIncreaseOptions,
+  featAbilityScoreIncreaseHole,
+  withoutOwnedFeats,
   choiceOptionIdsFitHole,
 } from "./discovery.ts";
 import { classLevelChoiceCountAtLevel } from "./class-level-scaling.ts";
@@ -395,7 +398,12 @@ export type CharacterBuildAdvancementIssue =
       readonly cause: CharacterDevelopmentIssue;
       readonly message: string;
     }
-  | { readonly code: "invalidFeatChoiceGains"; readonly message: string }
+  | {
+      readonly code: "invalidFeatChoiceGains";
+      readonly message: string;
+      /** The feats, or the ability scores a feat raises, that the level still asks for. */
+      readonly openChoices?: ClassLevelOpenChoices;
+    }
   | ({
       readonly code: "rolledHitDieResultAboveHitDie";
       readonly message: string;
@@ -4675,9 +4683,23 @@ function applyClassLevelFeatChoiceGains(input: {
   ): Result.Result<never, CharacterBuildAdvancementIssue> =>
     Result.fail({ code: "invalidFeatChoiceGains", message });
   if (gains.length !== holes.length)
-    return invalid(
-      "Class level gain must provide exactly the newly earned feat choices.",
-    );
+    return Result.fail({
+      code: "invalidFeatChoiceGains",
+      message:
+        "Class level gain must provide exactly the newly earned feat choices.",
+      openChoices: {
+        classLevel: nextLevel,
+        holes: holes
+          .filter((hole) => !hasFeatGain(hole, gains))
+          .map((hole) =>
+            withoutOwnedFeats(
+              hole,
+              selectedClassFeats(input.build),
+              input.unitLibrary,
+            ),
+          ),
+      },
+    });
   const origins = new Set<string>();
   const addedFeatures: CharacterBuildFeature[] = [];
   const scoreSelections: FeatScoreSelection[] = [];
@@ -4848,7 +4870,9 @@ function applyHeldClassLevelChoices(
             }),
           )
           .filter((hole) => !isGainedElsewhere(hole)),
-        ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
+        ...classLevelAcquisitionGrantHoles(input, featureUnitIds).map((hole) =>
+          withoutOwnedFeats(hole, selectedClassFeats(build), unitLibrary),
+        ),
       ],
       gainedChoices,
       classUnitId: classUnit.id,
@@ -5015,8 +5039,8 @@ function resolveAdvancedFeatScoreIncreases(
   CharacterBuildAdvancementIssue
 > {
   const scoreIncreases: AbilityScoreIncreaseDeltaWithCap[] = [];
-  const scoreOptions = selectedFeatAbilityScoreIncreaseOptions(feat);
-  if (scoreOptions.length === 0) {
+  const scoreHole = featAbilityScoreIncreaseHole(feat, gain.featureUnitId);
+  if (scoreHole === undefined) {
     if (gain.abilityScoreIncreaseOptionId !== undefined)
       return invalidFeatGain(
         "This feat does not grant an ability score increase choice.",
@@ -5024,13 +5048,16 @@ function resolveAdvancedFeatScoreIncreases(
   } else {
     if (
       gain.abilityScoreIncreaseOptionId === undefined ||
-      !scoreOptions.some(
+      !scoreHole.options.some(
         (option) => option.optionId === gain.abilityScoreIncreaseOptionId,
       )
     )
-      return invalidFeatGain(
-        "Selected feat requires its legal ability score increase choice.",
-      );
+      return Result.fail({
+        code: "invalidFeatChoiceGains",
+        message:
+          "Selected feat requires its legal ability score increase choice.",
+        openChoices: { classLevel: gain.grantLevel, holes: [scoreHole] },
+      });
     const decoded = decodeAbilityScoreIncreaseOptionId(
       gain.abilityScoreIncreaseOptionId,
     );

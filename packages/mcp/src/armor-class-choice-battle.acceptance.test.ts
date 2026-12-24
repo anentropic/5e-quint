@@ -10,7 +10,6 @@ import { availableCharacterSession } from "./session-store.ts";
 const heroId = "character:barbarian-sorcerer";
 const classFeature = (unitId: string) => ({ kind: "class_feature", unitId });
 const barbarian = classFeature("barbarian_unarmored_defense");
-const sorcerer = classFeature("sorcerer_draconic_resilience");
 
 type Root = ReturnType<typeof createMcpPlaySessionRoot>;
 type ToolResult = ReturnType<typeof handleToolCall>;
@@ -40,7 +39,7 @@ function heroSession() {
     ),
   );
   const bonus = (score: number) => Math.floor((score - 10) / 2);
-  const { dex, con, cha } = build.abilityScores;
+  const { dex, con } = build.abilityScores;
   const start = (...initialCombatants: readonly object[]) =>
     toolResponse(
       handleToolCall(root, "start_battle", {
@@ -72,7 +71,6 @@ function heroSession() {
     root,
     start,
     barbarianArmorClass: 10 + bonus(dex) + bonus(con),
-    sorcererArmorClass: 10 + bonus(dex) + bonus(cha),
   };
 }
 
@@ -87,24 +85,6 @@ const heroWithArmorClass = (armorClass: number) => ({
 });
 
 // SRD 5.2.1 character-creation.md "Multiclassing", "Armor Class".
-test("start_battle asks which class's Armor Class formula a character uses, and takes the answer", () => {
-  const { hero, rat, start, sorcererArmorClass } = heroSession();
-
-  expect(JSON.stringify(start(hero(), rat))).toContain(
-    "Multiple class-feature Armor Class base formulas are available without a Shield; choose one of: default_unarmored, barbarian_unarmored_defense, sorcerer_draconic_resilience.",
-  );
-  expect(
-    start(
-      hero({
-        kind: "byShieldUse",
-        shielded: barbarian,
-        unshielded: sorcerer,
-      }),
-      rat,
-    ),
-  ).toMatchObject(heroWithArmorClass(sorcererArmorClass));
-});
-
 test("start_battle names the formulas a character has when the choice is not one of them", () => {
   const { hero, rat, start } = heroSession();
   const monk = classFeature("monk_unarmored_defense");

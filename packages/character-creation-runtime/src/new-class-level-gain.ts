@@ -106,6 +106,17 @@ export function ownedProficiencies(
     : Result.succeed(proficiencies.success);
 }
 
+/** The feats, among other choices, that the character's class features took. */
+export function selectedClassFeats(
+  build: CharacterBuildProjection,
+): ReadonlySet<UnitRecord["id"]> {
+  return new Set(
+    build.features.flatMap((feature) =>
+      feature.kind === "selectedClassChoice" ? [feature.unitId] : [],
+    ),
+  );
+}
+
 /** The choices that the first level in a class asks for, given those already made. */
 export function newClassChoiceHoles(input: {
   readonly build: CharacterBuildProjection;
@@ -123,11 +134,7 @@ export function newClassChoiceHoles(input: {
     return Result.fail(proficiencies.failure);
   const { skills, expertise, tools } = proficiencies.success;
   const choices = submittedUnitChoices(input.gainedChoices);
-  const ownedFeats = new Set(
-    build.features.flatMap((feature) =>
-      feature.kind === "selectedClassChoice" ? [feature.unitId] : [],
-    ),
-  );
+  const ownedFeats = selectedClassFeats(build);
   const entrySkills = choices
     .filter(({ source }) => isMulticlassProficiencyChoiceKey(source.choiceKey))
     .flatMap(({ options }) =>
@@ -431,7 +438,7 @@ function preparedFromSpellbook(
       );
 }
 
-function hasFeatGain(
+export function hasFeatGain(
   { source }: ChoiceCreationHole,
   gains: readonly CharacterBuildChoiceGain[],
 ): boolean {

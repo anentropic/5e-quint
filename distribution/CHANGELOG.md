@@ -1312,7 +1312,9 @@
   their options, also for the first level in a new class: over MCP in
   `details.openChoices`, each with the start of the `gainedChoices` entry that
   answers it, and in the SDK in the issue's `openChoices`. A gain with too few
-  or too many prepared spells is told how many the level gives.
+  or too many prepared spells is told how many the level gives. The feats of an
+  Ability Score Improvement and the ability scores a feat raises are listed the
+  same way.
 - MCP's `start_battle` and `battle_lifecycle` take a character's
   `armorClassBaseChoices`, as the SDK does, so a Barbarian / Monk or another mix
   with several unarmored Armor Class formulas can enter battle. Without it, or
