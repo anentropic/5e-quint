@@ -244,7 +244,7 @@ describe("battle runtime: a hit limits its target to its move or one action", ()
   });
 
   test("three hits limit it once, and each takes 10 feet of Speed", () => {
-    const giantTurn = (hits: number) =>
+    const turnAfterHits = (hits: number) =>
       afterTurnOf(
         Array.from({ length: hits }).reduce<BattleState>(
           (state) =>
@@ -257,11 +257,11 @@ describe("battle runtime: a hit limits its target to its move or one action", ()
         goblinId,
       );
 
-    expect(limits(giantTurn(3))).toHaveLength(1);
-    expect(speed(start()) - speed(giantTurn(2))).toBe(20);
-    expect(speed(giantTurn(3))).toBe(0);
+    expect(limits(turnAfterHits(3))).toHaveLength(1);
+    expect(speed(start()) - speed(turnAfterHits(2))).toBe(20);
+    expect(speed(turnAfterHits(3))).toBe(0);
     // With no Speed left it still has its action.
-    expect(left(dodged(giantTurn(3)))).toEqual(NOTHING);
+    expect(left(dodged(turnAfterHits(3)))).toEqual(NOTHING);
   });
 
   test("a Multiattack is one action, with all its attacks", () => {

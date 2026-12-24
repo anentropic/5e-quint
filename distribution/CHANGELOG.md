@@ -11,7 +11,8 @@
   `limitedToMoveOrAction`.
 - A creature that Abjure Foes limits to one of its move, action and Bonus Action
   can make its move in parts, up to its Speed. A first part used to end its
-  movement for the turn (ASSUMPTIONS A177).
+  movement for the turn (ASSUMPTIONS A177). If the action it takes is the Attack
+  action, it keeps its Extra Attacks, which it used to lose.
 - Stat Block attacks run whose hit does something to a target it reduces to 0 Hit
   Points: the Phase Spider's Bite, the Gibbering Mouther's Bite and the Vampire
   Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The
