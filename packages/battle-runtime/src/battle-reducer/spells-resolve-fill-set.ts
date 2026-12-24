@@ -342,8 +342,6 @@ export type SpellFillSet =
         | MovementFeet
         | undefined;
       readonly areaChoice: BattleSpellAreaIdentityChoice | undefined;
-      /** Where the spell teleports its caster, and a companion if it takes one. */
-      readonly teleportDestination: TeleportationFill | undefined;
       readonly spatialMeleeSpellAttackProxyPosition:
         | BattleSpatialMeleeSpellAttackProxyPosition
         | undefined;
@@ -649,7 +647,7 @@ export function spellFillSet(
   let conditionChoice: Condition | undefined;
   let controlledVerticalSuspensionInitialRiseFeet: MovementFeet | undefined;
   let areaChoice: BattleSpellAreaIdentityChoice | undefined;
-  let teleportDestination: TeleportationFill | undefined;
+  let teleportationFill: TeleportationFill | undefined;
   let spatialMeleeSpellAttackProxyPosition:
     | BattleSpatialMeleeSpellAttackProxyPosition
     | undefined;
@@ -1117,13 +1115,9 @@ export function spellFillSet(
       fill.kind === "teleportDestination" ||
       fill.kind === "accompaniedTeleportation"
     ) {
-      const issue = teleportationFillIssue(
-        invocation,
-        fill,
-        teleportDestination,
-      );
+      const issue = teleportationFillIssue(invocation, fill, teleportationFill);
       if (issue !== undefined) return { tag: "invalid", message: issue };
-      teleportDestination = fill;
+      teleportationFill = fill;
       continue;
     }
 
@@ -2303,7 +2297,6 @@ export function spellFillSet(
     conditionChoice,
     controlledVerticalSuspensionInitialRiseFeet,
     areaChoice,
-    teleportDestination,
     spatialMeleeSpellAttackProxyPosition,
     movableLightPlacement,
     damageTypeChoice,

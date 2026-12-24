@@ -3307,8 +3307,10 @@ The table answers what the battle can't know: the destination, whether the
 companion is willing, how far each of them is from the caster and from the
 destination, and whether the arrival is clear or blocked. The battle refuses a
 destination past 500 feet, a companion farther than 5 feet at either end, a dead
-one, and one that a grapple keeps from teleporting (A158). It also refuses the
-whole teleport when either traveller would cross the edge of an Antimagic Field.
+one, and one that a grapple keeps from teleporting (A158). It refuses a clear
+arrival of both travellers in the same space, since one would block the other.
+It also refuses the whole teleport when either traveller would cross the edge of
+an Antimagic Field.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Dimension Door": "If
 you, the other creature, or both would arrive in a space occupied by a creature

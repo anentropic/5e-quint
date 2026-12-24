@@ -320,6 +320,17 @@ function companionIssue(
     : null;
 }
 
+/** A creature in the space another arrives in blocks its arrival. */
+function arrivalIssue({
+  arrival,
+  destinationId,
+  companion,
+}: BattleAccompaniedTeleportationFact): string | null {
+  return arrival === "clear" && companion?.destinationId === destinationId
+    ? "Two travellers can't both arrive in one space: that arrival is blocked."
+    : null;
+}
+
 /** Why the table's answer isn't a teleport the spell can make, or null. */
 function teleportationIssue(
   state: BattleState,
@@ -330,6 +341,7 @@ function teleportationIssue(
   return (
     casterDestinationIssue(hole, fact) ??
     (companion === null ? null : companionIssue(hole, companion)) ??
+    arrivalIssue(fact) ??
     magicSuppressionTransitInvalidReason({
       state,
       actorId: fact.actorId,
@@ -387,19 +399,22 @@ function resolve(input: ResolveInput): BattleResolutionResult {
   const [fill] = fillsOfKind(fills, PROCEDURE);
   if (fill === undefined) return needsHolesResult(state, subject, [hole]);
   const issueMessage =
-    teleportationIssue(state, hole, fill.value) ?? extraFillIssue(input, fill);
+    fillIssue(input, hole, fill) ?? teleportationIssue(state, hole, fill.value);
   return issueMessage === null
     ? resolveTeleportation(input, fill)
     : invalidResult(state, "invalidFill", issueMessage);
 }
 
 /** Only a blocked arrival asks for more than the teleport. */
-function extraFillIssue(
+function fillIssue(
   { input: { fills } }: ResolveInput,
-  { holeId: teleportationHoleId, value: { arrival } }: TeleportationFill,
+  hole: BattleAccompaniedTeleportationHole,
+  { holeId: answeredHoleId, value: { arrival } }: TeleportationFill,
 ): string | null {
+  if (answeredHoleId !== hole.holeId)
+    return "The teleport must answer the hole of the selected spell.";
   return arrival === "blocked" ||
-    fillsBelongToSpellCastHoles(fills, [teleportationHoleId])
+    fillsBelongToSpellCastHoles(fills, [hole.holeId])
     ? null
     : "A teleport with a clear arrival asks only for its destination.";
 }

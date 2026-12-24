@@ -15,7 +15,6 @@ import { damageAmount as toDamageAmount } from "@dnd/shared/types";
 
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import type {
-  BattleCreatureState,
   BattleFill,
   BattleHoleId,
   BattleResolutionResult,
@@ -26,12 +25,7 @@ import type {
 import type { BattleSubject } from "../battle-subjects.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
 import type { SpellAccompaniedTeleportation } from "../procedure-execution/spell-execution-vocabulary.ts";
-import {
-  damageDispositionFillsValidation,
-  zeroHitPointReplacementDispositionHole,
-} from "./attack-damage-apply.ts";
 import { SPELL_CAST_REACTION_FACTS_HOLE_ID } from "./battle-runtime-protocol.ts";
-import { resolveSaveGatedConditionDamageRepeatSave } from "./damage-apply.ts";
 import {
   applyAvailableSourceDamageRollPenalty,
   applyAvailableSpellDamageReduction,
@@ -40,10 +34,9 @@ import {
   damageTakenByTarget,
   sourceDamageRollPenaltyRollForDamageRoll,
   spellDamageReductionRollForTarget,
-  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
-  damageLifecycleConcentrationAnswers,
+  damageApplicationAnswers,
   fillsAnswerDistinctHoles,
   fillsOfKind,
 } from "./damage-lifecycle-answers.ts";
@@ -299,7 +292,17 @@ function damageTraveller(
     reduced.target,
     reduced.damageByType,
   );
-  const lifecycle = travellerAnswers(input, roll, state, reduced.target, taken);
+  const lifecycle = damageApplicationAnswers({
+    state,
+    fills,
+    target: reduced.target,
+    damageAmount: taken.damageAmount,
+    damageSourceId: casterId,
+    damageOccurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget({
+      holeId: roll.holeId,
+      targetId: travellerId,
+    }),
+  });
   if (lifecycle.tag !== "ok") return lifecycle;
   const applied = resolveDamageRelationshipApplication({
     application: resolvedSpellDamageApplication(
@@ -335,90 +338,4 @@ function damageTraveller(
       { damagedId: travellerId, damageAmount: taken.damageAmount },
     ],
   };
-}
-
-type TravellerAnswers = {
-  readonly answers: Pick<
-    Parameters<typeof resolvedSpellDamageApplication>[3],
-    | "concentrationSavingThrow"
-    | "linkedDefenseResistanceDamageShareConcentrationSavingThrows"
-    | "saveGatedConditionDamageRepeatSave"
-    | "damageDisposition"
-  >;
-  readonly holeIds: readonly BattleHoleId[];
-};
-
-/** What one traveller's damage asks: repeated saves, Concentration, and a drop to 0 Hit Points. */
-function travellerAnswers(
-  { fills, casterId }: BlockedArrivalInput,
-  roll: RolledDiceFill,
-  state: BattleState,
-  target: BattleCreatureState,
-  { damageAmount }: DamageTaken,
-): Step<TravellerAnswers> {
-  const repeatSave = resolveSaveGatedConditionDamageRepeatSave({
-    state,
-    target,
-    damageAmount,
-    fills: fillsOfKind(fills, "savingThrowOutcome"),
-    damageOccurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget({
-      holeId: roll.holeId,
-      targetId: target.combatantId,
-    }),
-  });
-  if (repeatSave.tag === "invalid") return repeatSave;
-  if (repeatSave.tag === "needsHoles")
-    return { tag: "needsHoles", holes: repeatSave.missingHoles };
-  const concentration = damageLifecycleConcentrationAnswers({
-    state,
-    target,
-    damageAmount,
-    fills,
-  });
-  if (concentration.tag === "duplicateFill") return UNEXPECTED_FILL;
-  if (concentration.tag === "needsHoles") return concentration;
-  const dispositionHole = zeroHitPointReplacementDispositionHole({
-    state,
-    target,
-    damageAmount,
-    damageSourceId: casterId,
-  });
-  const disposition = dispositionAnswer(fills, dispositionHole);
-  if (disposition.tag !== "ok") return disposition;
-  return {
-    tag: "ok",
-    answers: {
-      ...concentration.answers,
-      ...disposition.answers,
-      saveGatedConditionDamageRepeatSave: repeatSave.context,
-    },
-    holeIds: [
-      ...repeatSave.holes.map((hole) => hole.holeId),
-      ...concentration.holeIds,
-      ...disposition.holeIds,
-    ],
-  };
-}
-
-function dispositionAnswer(
-  fills: readonly BattleFill[],
-  hole: ReturnType<typeof zeroHitPointReplacementDispositionHole>,
-): Step<{
-  readonly answers: Pick<TravellerAnswers["answers"], "damageDisposition">;
-  readonly holeIds: readonly BattleHoleId[];
-}> {
-  if (hole === null) return { tag: "ok", answers: {}, holeIds: [] };
-  const own = fillsOfKind(fills, "attackDamageDisposition").filter(
-    (fill) => fill.holeId === hole.holeId,
-  );
-  const issue = damageDispositionFillsValidation({ holes: [hole], fills: own });
-  if (issue !== null) return { tag: "invalid", message: issue };
-  const [fill] = own;
-  return fill === undefined
-    ? { tag: "needsHoles", holes: [hole] }
-    : {
-        tag: "ok",
-        answers: { damageDisposition: fill.value },
-        holeIds: [hole.holeId],
-      };
 }
