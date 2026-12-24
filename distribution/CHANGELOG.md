@@ -2,6 +2,14 @@
 
 ## 0.2.0 — unreleased
 
+- Fixed: a spell for one willing creature, such as Mage Armor, Fly or Gaseous
+  Form, asks whether its target is willing. The target question now has
+  `spellTargetSpatialFactRequest.requiresKnownWillingTarget`, unless any creature
+  can be the target, and the answer is a `spellTargetKnownWilling` fact. Before,
+  the cast at another creature was refused without that fact, which no question
+  mentioned.
+- Fixed: Twinned Spell costs its Sorcery Point on Heroism and Freedom of
+  Movement. Before, the second target was free.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,
@@ -1013,8 +1021,9 @@
   attacks, spells or uses of objects. The form ends on a target that drops to 0
   Hit Points, or that takes the new action `endMistCloudForm` (MCP tool
   `end_misty_form`); when it was aloft, the table is asked about the fall. The
-  Cloud Giant, Djinni, Efreeti and Oni cast it from their stat blocks. The
-  readings are in ASSUMPTIONS A174.
+  Cloud Giant, Djinni, Efreeti and Oni cast it from their stat blocks. It can't
+  be Readied or Quickened yet, and Dispel Magic doesn't end it. The readings are
+  in ASSUMPTIONS A174.
 - Freedom of Movement runs in battle (new spell procedure
   `unhinderedMovement`, new active effect of the same kind). For an hour,
   Difficult Terrain costs its targets no extra movement, spells don't reduce

@@ -1237,6 +1237,7 @@ function commonSpellProcedureResolveDispatchInput(
             value.procedure,
             resolutionOptions.actionCostOverride,
           ),
+          metamagicApplications: resolutionOptions.metamagicApplications,
         }),
       unhinderedMovement: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
@@ -1248,6 +1249,7 @@ function commonSpellProcedureResolveDispatchInput(
             value.procedure,
             resolutionOptions.actionCostOverride,
           ),
+          metamagicApplications: resolutionOptions.metamagicApplications,
         }),
       saveGatedCurse: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
@@ -1344,6 +1346,7 @@ function commonSpellProcedureResolveDispatchInput(
             value.procedure,
             resolutionOptions.actionCostOverride,
           ),
+          metamagicApplications: resolutionOptions.metamagicApplications,
         }),
       creatureSizeIncrease: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
