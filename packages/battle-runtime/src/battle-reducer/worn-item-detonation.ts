@@ -5,7 +5,7 @@
 // Magic action to detach a bead and throw it up to 60 feet away. When it
 // reaches the end of its trajectory, the bead detonates as a level 3 Fireball
 // (save DC 15). You can hurl multiple beads, or even the whole necklace, at one
-// time." Nobody casts a spell (ASSUMPTIONS.md A164).
+// time." Nobody casts a spell (ASSUMPTIONS.md A169).
 import { spendActivationResource } from "@dnd/shared-algebras/action-economy-algebra";
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import {

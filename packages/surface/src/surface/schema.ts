@@ -432,6 +432,7 @@ export {
   PaladinClassFeatureRecordSchema,
   PointPoolResourceSchema,
   PotentCantripMechanicsSchema,
+  SpellSaveProtectedCreaturesMechanicsSchema,
   RangerClassFeatureMechanicsSchema,
   RangerClassFeatureRecordSchema,
   RemarkableAthleteMechanicsSchema,

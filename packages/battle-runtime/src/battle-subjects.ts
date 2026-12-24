@@ -1350,6 +1350,7 @@ export const BattleSubjectSchema = Schema.Union([
     actorId: CombatantId,
     focusProcedureRef: BattleProcedureExecutionRef,
     procedureRef: BattleAttackProcedureExecutionRef,
+    attackDamageType: Schema.optionalKey(DamageTypeSchema),
   }),
   Schema.Struct({
     tag: Schema.Literal("actionSpell"),
@@ -2645,6 +2646,9 @@ function battleSubjectKey(subject: BattleSubject): string {
         strike.actorId,
         strike.focusProcedureRef,
         strike.procedureRef,
+        ...(strike.attackDamageType === undefined
+          ? []
+          : [strike.attackDamageType]),
       ]),
     ),
     Match.when({ tag: "druidWildShape" }, (wildShape) =>

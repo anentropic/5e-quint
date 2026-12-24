@@ -5213,6 +5213,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitFact,
     ),
+    spellSaveProtectedCreatures: account(
+      "internal",
+      "spellSaveProtectedCreatures",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-save-protected-creatures.ts",
+        "spellSaveProtectedCreaturesForCast",
+      ),
+      REASONS.unitFact,
+    ),
     passiveRangedAttackRollBonus: account(
       "internal",
       "passiveRangedAttackRollBonus",
