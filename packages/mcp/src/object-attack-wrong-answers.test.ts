@@ -190,9 +190,10 @@ describe.each(SURFACES)(
         }),
     );
 
-    // .references/srd-5.2.1/rules-glossary.md:1499 and 1501 (Unarmed Strike,
-    // Grapple and Shove): "The target must succeed on a Strength or Dexterity
-    // saving throw", which an object doesn't make.
+    // .references/srd-5.2.1/rules-glossary.md:836 (Grappling): "A creature can
+    // grapple another creature". Shove names only "the target", and an object
+    // "fails all saving throws" (359), but shoving one isn't supported: the
+    // battle keeps no place for an object to be pushed to.
     it.each(["Unarmed Strike (Grapple)", "Unarmed Strike (Shove)"])(
       "the door can't be the target of an %s",
       (summary) =>

@@ -12,6 +12,8 @@
   each names a creature. Savage Attacker, Great Weapon Fighting, Peerless Aim and
   a spell's extra weapon damage now count on an object instead of refusing it.
   Grapple and Shove still need a creature.
+- Ray of Enfeeblement's 1d8 comes off a weapon's damage to an object too: the hit
+  asks for the penalty after its damage roll, as on a creature.
 - The MCP tools ask for an object where an attack can hit one: the input of
   `fill_battle_hole` says how to answer with an `objectTargetChoice`, and on the
   ChatGPT surface the target question's `fillSchema` takes that answer. Before,
