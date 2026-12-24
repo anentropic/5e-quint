@@ -1106,6 +1106,16 @@ function compelledTurnSuppressionIssue({
   );
 }
 
+/** Whether the subject is a Reaction or a readied response, or what one interrupted. */
+function resolvesInterruptResponse(
+  options: ResolveBattleSubjectInternalOptions,
+): boolean {
+  return (
+    options.interruptRouteOptions.replayingInterruptedProcedure === true ||
+    options.readiedActionActorId !== undefined
+  );
+}
+
 function battleSubjectObligationAdmissionResult(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
@@ -1114,7 +1124,10 @@ function battleSubjectObligationAdmissionResult(
   if (turnStartIssue !== null) {
     return invalidResult(input.state, "staleSubject", turnStartIssue);
   }
-  if (turnHasOnlyItsEndLeft(input.state)) {
+  if (
+    turnHasOnlyItsEndLeft(input.state) &&
+    !resolvesInterruptResponse(options)
+  ) {
     return subjectAllowedAfterTurnEndTraitDamage(input.subject)
       ? null
       : invalidResult(

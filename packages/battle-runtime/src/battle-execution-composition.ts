@@ -74,7 +74,10 @@ import {
 import { participantTakesNoTurns } from "./battle-reducer/turn-order-advance.ts";
 import { advancePastActorWithoutTurns } from "./battle-reducer/turn-boundary-lifecycle.ts";
 import { resultWithCommittedState } from "./battle-reducer/committed-result-state.ts";
-import { normalizeBattleGrapples } from "./battle-reducer/creature-state-leaves.ts";
+import {
+  normalizeBattleGrapples,
+  procedureIsOpen,
+} from "./battle-reducer/creature-state-leaves.ts";
 import { battleStateWithReconciledActionBar } from "./battle-reducer/turn-action-bar.ts";
 
 const BATTLE_ATTACK_ROUTE_RESOLVERS = {
@@ -537,8 +540,7 @@ function stateAfterCompletedProcedure(state: BattleState): BattleState {
   const ended = battleStateWithoutTerminalAttunementBenefits(state);
   return battleStateWithReconciledActionBar(
     normalizeBattleGrapples(
-      ended.interruptStack.length > 0 ||
-        ended.subjectResolutionPhase.kind === "subjectContinuation"
+      procedureIsOpen(ended)
         ? ended
         : battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
     ),
