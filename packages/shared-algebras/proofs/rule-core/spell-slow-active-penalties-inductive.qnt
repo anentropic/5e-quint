@@ -48,7 +48,7 @@ module spellSlowActivePenaltiesInductive {
 
   pure def qMultiattackProfile: SlowStatBlockMultiattackProfile = {
     binding: qMultiattackBinding,
-    dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)) },
+    dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)), alternativeOccurrences: List() },
   }
 
   pure def qOccurrenceDomain: Set[SlowOccurrenceState] = Set(
@@ -98,6 +98,7 @@ module spellSlowActivePenaltiesInductive {
   ): SlowStatBlockMultiattackState = qActivatedMultiattack(
     StatBlockMultiattackDispatching({
       pendingOccurrences: fixedStatBlockMultiattackOccurrences(pendingProcedureRefs),
+      alternativeOccurrences: List(),
       allowance: allowance,
     })
   )

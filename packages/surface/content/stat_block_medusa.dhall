@@ -11,12 +11,30 @@ in  { challengeRating = 6
         { str = 10, dex = 17, con = 16, int = 12, wis = 13, cha = 15 }
       , ac.value = { kind = "literal", value = 15 }
       , actions =
-        [ T.textOnly
+        [ T.executable
             { procedureOrdinal = 1
-            , name = "Multiattack"
-            , description =
-                "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks."
-            , reason = "unsupported_action_shape"
+            , procedure =
+                T.multiattackWithAlternative
+                  { name = "Multiattack"
+                  , dispatches =
+                    { first =
+                      { procedureOrdinal = 2
+                      , count = { kind = "literal", value = +2 }
+                      }
+                    , rest =
+                      [ { procedureOrdinal = 3
+                        , count = { kind = "literal", value = +1 }
+                        }
+                      ]
+                    }
+                  , alternativeDispatches =
+                    { first =
+                      { procedureOrdinal = 4
+                      , count = { kind = "literal", value = +3 }
+                      }
+                    , rest = [] : List T.Dispatch
+                    }
+                  }
             }
         , T.executable
             { procedureOrdinal = 2

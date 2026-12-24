@@ -59639,11 +59639,37 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -89008,11 +89034,37 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -151907,11 +151959,37 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -181276,11 +181354,37 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -221290,11 +221394,37 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -250659,11 +250789,37 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -291928,11 +292084,37 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -321297,11 +321479,37 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The medusa makes two Claw attacks and one Snake Hair attack, or it makes three Poison Ray attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      },
+                      {
+                        "procedureOrdinal": 3,
+                        "count": {
+                          "kind": "literal",
+                          "value": 1
+                        }
+                      }
+                    ],
+                    "alternativeDispatches": [
+                      {
+                        "procedureOrdinal": 4,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }

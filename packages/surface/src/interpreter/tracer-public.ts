@@ -3,7 +3,11 @@ import type {
   StatBlockProcedureEntry,
   StatBlockRecord,
 } from "../surface/stat-block-types.ts";
-import { multiattackDispatchProcedureOrdinals } from "../surface/stat-block-types.ts";
+import {
+  multiattackDispatchProcedureOrdinals,
+  multiattackOptions,
+  type AuthoredMultiattackDispatch,
+} from "../surface/stat-block-types.ts";
 import { Match } from "effect";
 import type { Result } from "effect";
 import {
@@ -128,6 +132,17 @@ export function traceStatBlock(
   });
 }
 
+function describeMultiattackDispatches(
+  dispatches: readonly AuthoredMultiattackDispatch[],
+): string {
+  return dispatches
+    .map(
+      (dispatch) =>
+        `${describeStatBlockValue(dispatch.count)}× ordinal ${multiattackDispatchProcedureOrdinals(dispatch).join(" or ")}`,
+    )
+    .join(" + ");
+}
+
 function traceStandaloneProcedures(
   entries: ReadonlyArray<StatBlockProcedureEntry>,
   kind: "action" | "bonus_action" | "reaction" | "legendary_action",
@@ -169,12 +184,11 @@ function traceStandaloneProcedures(
         }),
         multiattack: (multiattack) => ({
           atomKind: "multiattack",
-          detail: `${multiattack.perLivingHead === true ? "per living head, " : ""}dispatches: ${multiattack.dispatches
-            .map(
-              (dispatch) =>
-                `${describeStatBlockValue(dispatch.count)}× ordinal ${multiattackDispatchProcedureOrdinals(dispatch).join(" or ")}`,
-            )
-            .join(" + ")}`,
+          detail: `${multiattack.perLivingHead === true ? "per living head, " : ""}dispatches: ${multiattackOptions(
+            multiattack,
+          )
+            .map(describeMultiattackDispatches)
+            .join(", or ")}`,
         }),
         action_option: (option) => ({
           atomKind: "action_option",

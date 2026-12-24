@@ -198,6 +198,7 @@ import {
 } from "./statblock.ts";
 import {
   spendStatBlockMultiattackActivationResources,
+  payableStatBlockMultiattackOptions,
   statBlockMultiattackResourcesAvailable,
 } from "../stat-block-execution-state.ts";
 import type {
@@ -277,6 +278,7 @@ import {
   hasStatBlockMultiattackContinuationResource,
   spendEscapeGrappleActionResource,
   statBlockMultiattackActionResourceMatchesProcedure,
+  withStatBlockMultiattackOptionOf,
 } from "./action-resource-kinds.ts";
 import { spellDamageRerollUnsupportedIssue } from "./spell-reroll-issues.ts";
 import {
@@ -1103,7 +1105,17 @@ export function resolveMultiattack(
   const grantedDispatchResources = statBlockMultiattackDispatchActionResources({
     actorId: input.subject.actorId,
     sourceProcedureRef: multiattackBinding.procedureRef,
-    demand: dispatchResourceDemand,
+    demand: Match.value(dispatchResourceDemand).pipe(
+      Match.when({ kind: "allListedDispatches" }, ({ kind, options }) => ({
+        kind,
+        options: payableStatBlockMultiattackOptions(
+          origin.execution,
+          multiattackBinding,
+          options,
+        ),
+      })),
+      Match.orElse((demand) => demand),
+    ),
   });
   const nextStateWithPendingDispatches: BattleState = {
     ...input.state,
@@ -1152,8 +1164,8 @@ function statBlockMultiattackDispatchActionResources(input: {
   });
   return Match.value(input.demand).pipe(
     Match.discriminatorsExhaustive("kind")({
-      allListedDispatches: ({ occurrences }) =>
-        occurrences.map(([attackProcedureRef, ...alternatives]) => {
+      allListedDispatches: ({ options }) =>
+        options.flat().map(([attackProcedureRef, ...alternatives]) => {
           const [secondProcedureRef, ...remainingProcedureRefs] = alternatives;
           return resource(
             secondProcedureRef === undefined
@@ -2935,7 +2947,12 @@ function spendAttackTurnResources(
     return Result.isFailure(spent)
       ? Result.fail("Attack is no longer available for the current actor.")
       : Result.succeed({
-          spentTurnResources: spent.success,
+          spentTurnResources: withStatBlockMultiattackOptionOf(
+            spent.success,
+            actorId,
+            statBlockExecution,
+            attack.procedureRef,
+          ),
           spentResource: null,
         });
   }

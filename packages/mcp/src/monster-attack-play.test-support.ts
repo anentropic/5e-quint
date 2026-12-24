@@ -28,7 +28,7 @@ import {
 } from "./damage-reaction-table.test-support.ts";
 import { MONSTER } from "./nowhere-to-go-battle.test-support.ts";
 
-type Monster = "ice_devil";
+type Monster = "ice_devil" | "medusa";
 
 const monsterAgainst = (
   name: Monster,

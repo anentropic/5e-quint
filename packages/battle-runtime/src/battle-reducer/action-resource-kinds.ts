@@ -17,7 +17,8 @@ import type {
 } from "../identity.ts";
 import {
   statBlockMultiattackListedProcedureRefs,
-  statBlockMultiattackOccurrencesForHeads,
+  statBlockMultiattackOptions,
+  statBlockMultiattackOptionsForHeads,
   statBlockProcedureBinding,
   type StatBlockExecutionSnapshot,
   type StatBlockMultiattackProcedure,
@@ -88,7 +89,9 @@ function bindStatBlockMultiattackActionResource(
   }
   const multiattackBinding: StatBlockProcedureBindingFor<StatBlockMultiattackProcedure> =
     { ...sourceBinding, procedure: sourceProcedure };
-  const occurrences = multiattackBinding.procedure.dispatchOccurrences;
+  const occurrences = statBlockMultiattackOptions(
+    multiattackBinding.procedure,
+  ).flat();
   const dispatchMatchesBinding = Match.value(resource.dispatch).pipe(
     Match.when({ kind: "listedOccurrence" }, ({ attackProcedureRef }) =>
       occurrences.some((occurrence) =>
@@ -111,6 +114,40 @@ function bindStatBlockMultiattackActionResource(
   return dispatchMatchesBinding
     ? Option.some({ resource, sourceBinding: multiattackBinding })
     : Option.none();
+}
+
+/**
+ * What is left of the Multiattack once one of its attacks is made: an attack of
+ * one option gives up the other ("or it makes two Hurl Flame attacks").
+ */
+export function withStatBlockMultiattackOptionOf<T extends ActionEconomyState>(
+  resources: T,
+  actorId: CombatantId,
+  execution: StatBlockExecutionSnapshot,
+  attackProcedureRef: BattleProcedureExecutionRef,
+): T {
+  return {
+    ...resources,
+    actionResources: resources.actionResources.filter((resource) => {
+      const bound = bindStatBlockMultiattackActionResource(
+        resource,
+        actorId,
+        execution,
+      );
+      return (
+        Option.isNone(bound) ||
+        statBlockMultiattackOptions(bound.value.sourceBinding.procedure)
+          .filter((occurrences) =>
+            occurrences.flat().some((ref) => ref === attackProcedureRef),
+          )
+          .some((occurrences) =>
+            pendingOccurrenceKeys(occurrences).includes(
+              pendingDispatchKey(bound.value.resource.dispatch),
+            ),
+          )
+      );
+    }),
+  };
 }
 
 export function hasStatBlockMultiattackContinuationResource(
@@ -228,9 +265,9 @@ function statBlockMultiattackContinuationDispatchesAreValid(
         ),
     ),
     Match.whenOr({ kind: "listedOccurrence" }, { kind: "listedChoice" }, () =>
-      listedOccurrenceMultiplicityIsValid(
+      pendingDispatchesAreValid(
         continuationResources,
-        statBlockMultiattackOccurrencesForHeads(
+        statBlockMultiattackOptionsForHeads(
           firstBoundResource.value.sourceBinding.procedure,
           Number(execution.multipleHeads?.headsAtMultiattack ?? 0),
         ),
@@ -240,38 +277,54 @@ function statBlockMultiattackContinuationDispatchesAreValid(
   );
 }
 
-/** Pending dispatches are at most the Multiattack's occurrences, by kind. */
-function listedOccurrenceMultiplicityIsValid(
-  resources: readonly StatBlockMultiattackActionResource[],
+type PendingDispatch = StatBlockMultiattackActionResource["dispatch"];
+
+/** The attacks one pending dispatch can be made with, as an occurrence's key. */
+function pendingDispatchKey(dispatch: PendingDispatch): string {
+  return JSON.stringify(
+    dispatch.kind === "listedOccurrence"
+      ? [dispatch.attackProcedureRef]
+      : dispatch.attackProcedureRefs,
+  );
+}
+
+function pendingOccurrenceKeys(
   occurrences: readonly (readonly BattleProcedureExecutionRef[])[],
+): readonly string[] {
+  return occurrences.map((occurrence) => JSON.stringify(occurrence));
+}
+
+/**
+ * Pending dispatches are at most the occurrences of one option. Before the
+ * first attack they are all the occurrences of every option.
+ */
+function pendingDispatchesAreValid(
+  resources: readonly StatBlockMultiattackActionResource[],
+  options: readonly (readonly (readonly BattleProcedureExecutionRef[])[])[],
 ): boolean {
-  const remainingCountByOccurrence = new Map<string, number>();
-  for (const occurrence of occurrences) {
-    const key = JSON.stringify(occurrence);
-    remainingCountByOccurrence.set(
-      key,
-      (remainingCountByOccurrence.get(key) ?? 0) + 1,
-    );
+  if (resources.some(({ dispatch }) => dispatch.kind === "oneListedChoice")) {
+    return false;
   }
-  for (const resource of resources) {
-    const key = Match.value(resource.dispatch).pipe(
-      Match.when(
-        { kind: "listedOccurrence" },
-        ({ attackProcedureRef }): string | undefined =>
-          JSON.stringify([attackProcedureRef]),
-      ),
-      Match.when({ kind: "listedChoice" }, ({ attackProcedureRefs }) =>
-        JSON.stringify(attackProcedureRefs),
-      ),
-      Match.when({ kind: "oneListedChoice" }, () => undefined),
-      Match.exhaustive,
-    );
-    if (key === undefined) return false;
-    const remainingCount = remainingCountByOccurrence.get(key) ?? 0;
-    if (remainingCount === 0) return false;
-    remainingCountByOccurrence.set(key, remainingCount - 1);
-  }
-  return true;
+  const pending = resources.map(({ dispatch }) => pendingDispatchKey(dispatch));
+  const isWithin = (keys: readonly string[]) =>
+    withoutKeys(pending, keys).length === 0;
+  const optionKeys = options.map(pendingOccurrenceKeys);
+  const allKeys = optionKeys.flat();
+  return (
+    optionKeys.some(isWithin) ||
+    (isWithin(allKeys) && pending.length === allKeys.length)
+  );
+}
+
+/** The keys left when each of `removed` takes away one equal key. */
+function withoutKeys(
+  keys: readonly string[],
+  removed: readonly string[],
+): readonly string[] {
+  return removed.reduce<readonly string[]>((left, key) => {
+    const removedIndex = left.indexOf(key);
+    return left.filter((_, index) => index !== removedIndex);
+  }, keys);
 }
 
 function procedureRefListsAreEqual(

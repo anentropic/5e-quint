@@ -377,7 +377,7 @@ module spellSlowActivePenaltiesExamples {
     val otherBinding = { sourceOwnerRef: 1, multiattackProcedureExecutionRef: 5 }
     val profile = {
       binding: binding,
-      dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)) },
+      dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)), alternativeOccurrences: List() },
     }
     val activated = activateSlowStatBlockMultiattack(
       initialSlowStatBlockMultiattackState,
@@ -435,7 +435,7 @@ module spellSlowActivePenaltiesExamples {
     val binding = { sourceOwnerRef: 1, multiattackProcedureExecutionRef: 4 }
     val profile = {
       binding: binding,
-      dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)) },
+      dispatchProfile: { dispatchOccurrences: List(List(0), List(0), List(1)), alternativeOccurrences: List() },
     }
     val unrestrictedActivation = activateSlowStatBlockMultiattack(
       initialSlowStatBlockMultiattackState,

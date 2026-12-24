@@ -177,6 +177,7 @@ export type AdmittedMultiattackOccurrence = {
     readonly attacks: ReadonlyNonEmptyArray<AdmittedAttackOccurrence>;
     readonly count: PositiveInteger;
   }>;
+  readonly alternativeDispatches?: AdmittedMultiattackOccurrence["dispatches"];
   readonly perLivingHead?: true;
 };
 
@@ -339,19 +340,8 @@ function admitStatBlock(
   const multiattacks: AdmittedMultiattackOccurrence[] = [];
   for (const multiattack of statBlock.procedures) {
     if (multiattack.kind !== "multiattack") continue;
-    const dispatches = admittedMultiattackDispatches(
-      multiattack,
-      actionAttacks,
-    );
-    if (dispatches === null) continue;
-    const occurrence: AdmittedMultiattackOccurrence = {
-      kind: "multiattack",
-      procedureOrdinal: multiattack.procedureOrdinal,
-      resourceRefs: multiattack.resourceRefs,
-      dispatches,
-      ...optionalProperty("perLivingHead", multiattack.perLivingHead),
-    };
-    multiattacks.push(occurrence);
+    const occurrence = admittedMultiattack(multiattack, actionAttacks);
+    if (occurrence !== null) multiattacks.push(occurrence);
   }
 
   const bonusActions: AdmittedBonusActionOccurrence[] = [];
@@ -449,14 +439,43 @@ function admittedUnarmedStrike(
   };
 }
 
-function admittedMultiattackDispatches(
+function admittedMultiattack(
   multiattack: Extract<
     BattleStatBlockRuntimeProcedure,
     { readonly kind: "multiattack" }
   >,
   actionAttacks: readonly AdmittedAttackOccurrence[],
+): AdmittedMultiattackOccurrence | null {
+  const dispatches = admittedMultiattackDispatches(
+    multiattack.dispatches,
+    actionAttacks,
+  );
+  const alternativeDispatches =
+    multiattack.alternativeDispatches === undefined
+      ? undefined
+      : admittedMultiattackDispatches(
+          multiattack.alternativeDispatches,
+          actionAttacks,
+        );
+  if (dispatches === null || alternativeDispatches === null) return null;
+  return {
+    kind: "multiattack",
+    procedureOrdinal: multiattack.procedureOrdinal,
+    resourceRefs: multiattack.resourceRefs,
+    dispatches,
+    ...optionalProperty("alternativeDispatches", alternativeDispatches),
+    ...optionalProperty("perLivingHead", multiattack.perLivingHead),
+  };
+}
+
+function admittedMultiattackDispatches(
+  dispatches: Extract<
+    BattleStatBlockRuntimeProcedure,
+    { readonly kind: "multiattack" }
+  >["dispatches"],
+  actionAttacks: readonly AdmittedAttackOccurrence[],
 ): AdmittedMultiattackOccurrence["dispatches"] | null {
-  const [firstDispatch, ...remainingDispatches] = multiattack.dispatches;
+  const [firstDispatch, ...remainingDispatches] = dispatches;
   const firstAdmittedDispatch = admittedMultiattackDispatch(
     firstDispatch,
     actionAttacks,
@@ -498,6 +517,33 @@ function admittedMultiattackDispatch(
     return null;
   }
   return { attacks: [firstAttack, ...remainingAttacks], count: dispatch.count };
+}
+
+function allocatedMultiattackOptions(
+  multiattack: AdmittedMultiattackOccurrence,
+  attackProcedureRefs: Parameters<typeof requireAllocatedAttackRef>[0],
+) {
+  const occurrencesOf = (
+    dispatches: AdmittedMultiattackOccurrence["dispatches"],
+  ) =>
+    flatMapNonEmpty(dispatches, (dispatch) =>
+      repeatedNonEmpty(
+        mapReadonlyNonEmptyArray(dispatch.attacks, (attack) =>
+          requireAllocatedAttackRef(attackProcedureRefs, attack),
+        ),
+        dispatch.count,
+      ),
+    );
+  return {
+    dispatchOccurrences: occurrencesOf(multiattack.dispatches),
+    ...(multiattack.alternativeDispatches === undefined
+      ? {}
+      : {
+          alternativeOccurrences: occurrencesOf(
+            multiattack.alternativeDispatches,
+          ),
+        }),
+  };
 }
 
 function allocateStatBlockExecution(
@@ -586,16 +632,6 @@ function allocateStatBlockExecution(
   });
 
   for (const multiattack of admitted.multiattacks) {
-    const dispatchOccurrences = flatMapNonEmpty(
-      multiattack.dispatches,
-      (dispatch) =>
-        repeatedNonEmpty(
-          mapReadonlyNonEmptyArray(dispatch.attacks, (attack) =>
-            requireAllocatedAttackRef(attackProcedureRefs, attack),
-          ),
-          dispatch.count,
-        ),
-    );
     const procedureRef = allocateProcedureRef(allocator);
     procedureRefs.set(multiattack, procedureRef);
     const resourcePoolRefs = allocateProcedureResourcePools(
@@ -611,7 +647,7 @@ function allocateStatBlockExecution(
         kind: "multiattack",
         section: "actions",
         procedureOrdinal: multiattack.procedureOrdinal,
-        dispatchOccurrences,
+        ...allocatedMultiattackOptions(multiattack, attackProcedureRefs),
         ...optionalProperty("perLivingHead", multiattack.perLivingHead),
       },
       resourcePoolRefs,

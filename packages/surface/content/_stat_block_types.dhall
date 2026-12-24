@@ -1572,6 +1572,7 @@ let thrownAndReturnsTo : Text -> ThrownWeapon =
 let Procedure : Type =
       { ability : Optional Text
       , advantageWhen : Optional Text
+      , alternativeDispatches : Optional (List ProcedureDispatch)
       , ammunition : Optional Text
       , area : Optional Area
       , attackAbility : Optional Text
@@ -1598,6 +1599,7 @@ let Procedure : Type =
 let defaultProcedure : Procedure =
       { ability = None Text
       , advantageWhen = None Text
+      , alternativeDispatches = None (List ProcedureDispatch)
       , ammunition = None Text
       , area = None Area
       , attackAbility = None Text
@@ -1739,6 +1741,28 @@ let multiattack : Multiattack -> Procedure =
                 Some (procedureDispatches Dispatch fixedDispatch input.dispatches)
             , kind = "multiattack"
             , name = input.name
+            }
+
+-- "makes one X attack and one Y attack, or it makes two Z attacks"
+let multiattackWithAlternative :
+      { name : Text
+      , dispatches : NonEmpty Dispatch
+      , alternativeDispatches : NonEmpty Dispatch
+      } ->
+        Procedure =
+      λ ( input
+        : { name : Text
+          , dispatches : NonEmpty Dispatch
+          , alternativeDispatches : NonEmpty Dispatch
+          }
+        ) ->
+        multiattack input.{ name, dispatches }
+        //  { alternativeDispatches = Some
+                ( procedureDispatches
+                    Dispatch
+                    fixedDispatch
+                    input.alternativeDispatches
+                )
             }
 
 let multiattackPerLivingHead : Multiattack -> Procedure =
@@ -2102,6 +2126,7 @@ in  { Effect
     , line
     , multiattack
     , multiattackPerLivingHead
+    , multiattackWithAlternative
     , multiattackWithChoices
     , multipleHeads
     , noComponents

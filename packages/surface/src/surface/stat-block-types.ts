@@ -629,6 +629,28 @@ export function multiattackDispatchProcedureOrdinals(
     : [dispatch.procedureOrdinal];
 }
 
+type MultiattackWithOptions<TDispatch> = {
+  readonly dispatches: ReadonlyNonEmptyArray<TDispatch>;
+  readonly alternativeDispatches?: ReadonlyNonEmptyArray<TDispatch> | undefined;
+};
+
+/** The sets of dispatches a Multiattack lets the creature choose between. */
+export function multiattackOptions<TDispatch>(
+  procedure: MultiattackWithOptions<TDispatch>,
+): ReadonlyNonEmptyArray<ReadonlyNonEmptyArray<TDispatch>> {
+  return procedure.alternativeDispatches === undefined
+    ? [procedure.dispatches]
+    : [procedure.dispatches, procedure.alternativeDispatches];
+}
+
+/** Every dispatch of a Multiattack, whichever of its options has it. */
+export function multiattackDispatches<TDispatch>(
+  procedure: MultiattackWithOptions<TDispatch>,
+): ReadonlyNonEmptyArray<TDispatch> {
+  const [[first, ...rest], ...others] = multiattackOptions(procedure);
+  return [first, ...rest, ...others.flat()];
+}
+
 /** The Gear entry at a one-based ordinal, in authored order. */
 export function statBlockGearEntry<TEntry>(
   gear: readonly TEntry[] | undefined,
@@ -641,6 +663,11 @@ type AuthoredMultiattackProcedure = {
   readonly kind: "multiattack";
   readonly name: string;
   readonly dispatches: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
+  /**
+   * What the creature can make instead of all of `dispatches`: "or it makes two
+   * Hurl Flame attacks". They share no procedure with `dispatches`.
+   */
+  readonly alternativeDispatches?: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
   /** The dispatches are made once for each head the creature has. */
   readonly perLivingHead?: true;
 };
