@@ -7,10 +7,9 @@
   Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The
   spider and the familiar leave the target Stable, a monster included, Poisoned
   for 1 hour, and Paralyzed while Poisoned, unless the damage left over kills it
-  outright. The mouther kills its target and
-  absorbs the body, so Revivify can't target it (ASSUMPTIONS A165). A battle
-  still can't start with a Vampire Familiar, whose Immunity to the Charmed
-  condition has an exception. Breaking: an authored `onHit` effect's `kind` can
+  outright. The mouther kills its target and absorbs the body, so Revivify can't
+  target it (ASSUMPTIONS A165). A battle still can't start with a Vampire
+  Familiar, whose Immunity to the Charmed condition has an exception. Breaking: an authored `onHit` effect's `kind` can
   be `target_reduced_to_0_hit_points`; the attack option can have
   `zeroHitPointRider`; a monster's `zeroHpLifecycle` can have the policy
   `usesDeathSavingThrows`; a combatant can have `bodyAbsorbed`; and a condition
