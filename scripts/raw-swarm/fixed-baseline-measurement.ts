@@ -16,6 +16,7 @@ import {
   projectPlayerSubject,
   reprojectSdkTranscriptTurns,
   type PlayerActProjection,
+  type PlayerCombatantProjection,
   type PlayerHoleEvidenceSource,
   type PlayerHoleProjection,
   type PlayerCurrentTurnProjection,
