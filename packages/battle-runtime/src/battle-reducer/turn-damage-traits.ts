@@ -50,6 +50,7 @@ import { combatantConditions } from "./combatant-conditions.ts";
 import { currentActorId, procedureIsOpen } from "./creature-state-leaves.ts";
 import { damageAmountByTypeEntriesToMap } from "./damage-helpers.ts";
 import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
+import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
 import {
   fillsAnswerDistinctHoles,
   fillsOfKind,
@@ -440,22 +441,59 @@ function tableAnswer(
     (candidate) => candidate.holeId === hole.holeId,
   );
   if (fill === undefined) return { tag: "needsHoles", hole };
-  const answers = fill.spatialFacts.filter(
-    (fact) => fact.kind !== "damageSourceWithinReactionRange",
+  const issue = reactionFactsIssue(hole, fill);
+  if (issue !== null) return { tag: "invalid", message: issue };
+  const { traitTurnDamageRequest: request } = hole;
+  const answered = damagedByAnswer(
+    state,
+    request,
+    fill.spatialFacts.filter((fact) => !reportsDamageSource(fact)),
   );
-  const answered = damagedByAnswer(state, hole.traitTurnDamageRequest, answers);
   return answered === null
-    ? {
-        tag: "invalid",
-        message:
-          "Answer once who the trait's damage reaches, naming each other living creature on the battlefield at most once.",
-      }
+    ? { tag: "invalid", message: FACTS_INSTRUCTIONS[request.kind] }
     : {
         tag: "ok",
         ...answered,
         spatialFacts: fill.spatialFacts,
         holeIds: [hole.holeId],
       };
+}
+
+/** What a refused answer has to be. */
+const FACTS_INSTRUCTIONS = {
+  traitEmanationDamageTargets:
+    "Answer once who the trait's damage reaches, naming each other living creature on the battlefield at most once.",
+  creatureInHarmfulPlace:
+    "Answer once whether the creature is in the place that the question names.",
+  grappleDamageTargets:
+    "The battle knows whom the trait damages: report only facts that damageTakenReactionRequests asks for.",
+} as const satisfies Record<FactsRequest["kind"], string>;
+
+type DamageSourceFact = Extract<
+  BattleTargetSpatialFact,
+  { readonly kind: "damageSourceWithinReactionRange" }
+>;
+
+const reportsDamageSource = (
+  fact: BattleTargetSpatialFact,
+): fact is DamageSourceFact => fact.kind === "damageSourceWithinReactionRange";
+
+/** Why the reports for Reactions can't be taken: unasked, or given twice. */
+function reactionFactsIssue(
+  { damageTakenReactionRequests: asked }: BattleTraitTurnDamageFactsHole,
+  fill: Extract<BattleFill, { readonly kind: "targetSpatialFacts" }>,
+): string | null {
+  const isAsked = (fact: DamageSourceFact) =>
+    asked?.some(
+      ({ reactorId, damageSourceId, sourceProcedureRef, rangeFeet }) =>
+        fact.reactorId === reactorId &&
+        fact.damageSourceId === damageSourceId &&
+        fact.sourceProcedureRef === sourceProcedureRef &&
+        fact.rangeFeet === rangeFeet,
+    ) === true;
+  return fill.spatialFacts.filter(reportsDamageSource).every(isAsked)
+    ? reactionSpatialFactsFillIssue(fill)
+    : "A damageSourceWithinReactionRange fact has to match one of the question's damageTakenReactionRequests.";
 }
 
 /** Who the table says the damage reaches, or null when it answers another question. */

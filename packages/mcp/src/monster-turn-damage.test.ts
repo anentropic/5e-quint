@@ -1,7 +1,6 @@
 // SRD 5.2.1 monsters-A-Z.md: the Fire Aura of the Azer Sentinel, Balor and
 // Salamander, the Remorhaz's Heat Aura, the Barbed Devil's Barbed Hide, and the
 // vampires' Running Water and Sunlight, as a table plays them.
-import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   attacksFrom,
@@ -9,13 +8,11 @@ import {
   hits,
   knocksNobodyOut,
   noting,
-  reportsAsAsked,
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
 import { berserkerAnd } from "./damage-reaction-battle.test-support.ts";
 import type { Played } from "./damage-reaction-played.test-support.ts";
 import {
-  type Answer,
   BARBARIAN,
   hitPointsOf,
   type Json,
@@ -24,6 +21,15 @@ import {
   Table,
 } from "./damage-reaction-table.test-support.ts";
 import type { Monster } from "./stat-block-battle.test-support.ts";
+import {
+  dealsDamage,
+  grapplesFrom,
+  isGrappled,
+  pricksAsAsked,
+  reaches,
+  rollsTraitDamage,
+  standsIn,
+} from "./trait-damage-answers.test-support.ts";
 
 const MONSTER = "monster";
 const TARGET = "target";
@@ -32,87 +38,6 @@ const GIANT: Monster = {
   combatantId: TARGET,
   statBlockId: "stat_block_hill_giant",
 };
-
-const FactsHoleSchema = Schema.Struct({
-  traitTurnDamageRequest: Schema.Struct({ kind: Schema.String }),
-});
-const factsAsked = (hole: Json): Json | undefined =>
-  Schema.is(FactsHoleSchema)(hole) ? hole.traitTurnDamageRequest : undefined;
-
-const reactionFacts = (hole: Json): readonly Json[] =>
-  hole.damageTakenReactionRequests === undefined ? [] : reportsAsAsked(hole);
-
-/** Who the table finds in the aura. */
-const reaches =
-  (...targetIds: readonly string[]): Answer =>
-  (hole) => {
-    const asked = factsAsked(hole);
-    return asked?.kind === "traitEmanationDamageTargets"
-      ? { spatialFacts: [{ ...asked, targetIds }, ...reactionFacts(hole)] }
-      : undefined;
-  };
-
-/** Which harmful places the table finds the creature in. */
-const standsIn =
-  (...places: readonly string[]): Answer =>
-  (hole) => {
-    const asked = factsAsked(hole);
-    return asked?.kind === "creatureInHarmfulPlace"
-      ? {
-          spatialFacts: [
-            { ...asked, inPlace: places.includes(String(asked.place)) },
-          ],
-        }
-      : undefined;
-  };
-
-/** Barbed Hide asks only who can react to it. */
-const pricksAsAsked: Answer = (hole) =>
-  factsAsked(hole)?.kind === "grappleDamageTargets"
-    ? { spatialFacts: reactionFacts(hole) }
-    : undefined;
-
-const grapplesFrom =
-  (grapplerId: string, targetId: string): Answer =>
-  (hole) =>
-    hole.kind === "targetChoice"
-      ? {
-          value: targetId,
-          spatialFacts: [
-            { kind: "grappleTargetWithinReach", grapplerId, targetId },
-          ],
-        }
-      : undefined;
-
-/** The grapple's target forgoes the save. */
-const isGrappled: Answer = (hole) =>
-  hole.kind === "grappleOutcome"
-    ? { value: { succeeded: false, withoutRoll: true } }
-    : undefined;
-
-const TraitDamageHoleSchema = Schema.Struct({
-  traitTurnDamage: Schema.Struct({
-    damage: Schema.Struct({
-      expr: Schema.Struct({ dice: Schema.Number }),
-    }),
-  }),
-});
-/** Every die of a trait's damage shows 2. */
-const rollsTraitDamage: Answer = (hole) =>
-  Schema.is(TraitDamageHoleSchema)(hole)
-    ? {
-        value: [
-          {
-            results: Array<number>(hole.traitTurnDamage.damage.expr.dice).fill(
-              2,
-            ),
-          },
-        ],
-      }
-    : undefined;
-
-const dealsDamage = (table: Table, ...answers: readonly Answer[]) =>
-  table.act(({ label }) => label.includes("damage a trait deals"), answers);
 
 const currentActor = (played: Played) =>
   played.operation.result.envelope.checkpoint.currentActorId;
