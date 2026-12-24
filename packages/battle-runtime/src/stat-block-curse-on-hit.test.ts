@@ -8,13 +8,11 @@
 // attack." Mummy Lord, "Rotting Fist": "While cursed, the target can't regain
 // Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point
 // maximum decreases by 10 (3d6) every 24 hours that elapse."
-import { unmodifiedDeathSavingThrowRoll } from "@dnd/shared-algebras/death-saves-algebra";
 import {
-  d20Roll,
-  DeathSaveCount,
-  Hp,
-  PositiveInteger,
-} from "@dnd/shared/types";
+  resetDeathSaveRuntimeState,
+  unmodifiedDeathSavingThrowRoll,
+} from "@dnd/shared-algebras/death-saves-algebra";
+import { d20Roll, Hp, PositiveInteger } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -203,13 +201,7 @@ describe("battle runtime: a hit that curses its target", () => {
       hp: Hp(0),
       zeroHpLifecycle: {
         policy: "usesDeathSavingThrows",
-        deathSaves: {
-          tag: "dying",
-          deathSaves: {
-            successes: DeathSaveCount.make(0),
-            failures: DeathSaveCount.make(0),
-          },
-        },
+        deathSaves: resetDeathSaveRuntimeState(),
       },
     });
     const rolled = applyStartTurnDeathSavingThrow(

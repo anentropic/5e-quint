@@ -85,6 +85,7 @@ import type {
 } from "./stat-block-types.ts";
 import {
   multiattackDispatchProcedureOrdinals,
+  multiattackDispatches,
   type AuthoredMultiattackDispatch,
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
   STAT_BLOCK_CURSE_LONG_REST_LIMITS,
@@ -6839,10 +6840,7 @@ const projectRawStatBlockUnsafe = (
       Match.value(procedure).pipe(
         Match.when({ kind: "multiattack" }, (multiattack) => {
           if (
-            [
-              ...multiattack.dispatches,
-              ...(multiattack.alternativeDispatches ?? []),
-            ].every((dispatch) =>
+            multiattackDispatches(multiattack).every((dispatch) =>
               multiattackDispatchProcedureNames(dispatch).every((name) =>
                 structurallyPresentNames.has(name),
               ),

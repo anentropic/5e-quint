@@ -5,14 +5,26 @@
 // Claws attack and one Tail attack, or it makes two Hurl Flame attacks."
 // Medusa: "The medusa makes two Claw attacks and one Snake Hair attack, or it
 // makes three Poison Ray attacks."
-import { Schema } from "effect";
+import { PositiveInteger } from "@dnd/shared/types";
+import { StatBlockProcedureResourceOrdinalSchema } from "@dnd/surface/surface/schema";
+import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
-import { BattleSnapshotSchema } from "./battle-reducer/battle-codecs.ts";
 import {
+  BattleSnapshotSchema,
+  StatBlockExecutionSnapshotSchema,
+} from "./battle-reducer/battle-codecs.ts";
+import {
+  battleId,
+  characterSeed,
+  endTurn,
+  fighterId,
   goblinId,
+  isNonSpellExecutableProcedureEntryOfKind,
+  requireResolved,
   resolveBattleSubject,
+  startBattleRight,
   statBlockProcedurePresentationsForStateForTest,
 } from "./battle-runtime.test-support.ts";
 import { snapshotBattle, type BattleState } from "./index.ts";
@@ -23,8 +35,10 @@ import {
   battleWith,
   hpLost,
   MISS,
+  monster,
   snapshotRoundTrip,
 } from "./stat-block-attack-rider.test-support.ts";
+import { statBlockExecutionSnapshot } from "./stat-block-execution.ts";
 
 /** The names of the attacks the monster can make now. */
 const attackNames = (state: BattleState) => {
@@ -48,6 +62,40 @@ const afterAttacks = (state: BattleState, ...names: readonly string[]) =>
     (before, attackName) => battleAfterAttack({ state: before, attackName }),
     state,
   );
+
+/** The monster, with an attack it can make once a day. */
+const withLimitedAttack = (slug: string, attackName: string) => {
+  const authored = monster(slug, goblinId, 20);
+  const { statBlock } = authored.statBlock;
+  const ordinal = Schema.decodeSync(StatBlockProcedureResourceOrdinalSchema)(1);
+  const [first, ...others] = (statBlock.actions ?? []).map((entry) =>
+    isNonSpellExecutableProcedureEntryOfKind(entry, "attack_roll") &&
+    entry.procedure.name === attackName
+      ? {
+          ...entry,
+          resourceRefs: { kind: "some" as const, ordinals: [ordinal] as const },
+        }
+      : entry,
+  );
+  if (first === undefined) throw new Error("Expected the monster's actions.");
+  return {
+    ...authored,
+    statBlock: {
+      ...authored.statBlock,
+      statBlock: {
+        ...statBlock,
+        actions: [first, ...others] as const,
+        resources: [
+          {
+            ordinal,
+            ownership: "each" as const,
+            limit: { kind: "daily" as const, uses: PositiveInteger(1) },
+          },
+        ] as const,
+      },
+    },
+  };
+};
 
 describe("battle runtime: a Multiattack of some attacks or of others", () => {
   test.each([
@@ -104,24 +152,83 @@ describe("battle runtime: a Multiattack of some attacks or of others", () => {
     }
   });
 
-  test("a snapshot can't keep attacks of both options after the first", () => {
+  test("a saved battle can't have attacks of both options after the first", () => {
     const state = afterMultiattack(battleWith("barbed_devil"));
-    const { actionResources } = state.currentTurnResources;
-    const decodes = (pending: typeof actionResources) => {
-      const encoded = Schema.encodeUnknownSync(BattleSnapshotSchema)(
-        snapshotBattle({
-          ...state,
-          currentTurnResources: {
-            ...state.currentTurnResources,
-            actionResources: pending,
-          },
-        }),
-      );
-      return Schema.is(Schema.toEncoded(BattleSnapshotSchema))(encoded);
-    };
+    const saved = Schema.encodeSync(BattleSnapshotSchema)(
+      snapshotBattle(state),
+    );
+    const { actionResources } = saved.turn;
+    const decode = (pending: typeof actionResources) =>
+      Schema.decodeUnknownResult(BattleSnapshotSchema)({
+        ...saved,
+        turn: { ...saved.turn, actionResources: pending },
+      });
 
     expect(actionResources).toHaveLength(4);
-    expect(decodes(actionResources)).toBe(true);
-    expect(() => decodes(actionResources.slice(1))).toThrow();
+    expect(Result.isSuccess(decode(actionResources))).toBe(true);
+    expect(Result.isSuccess(decode(actionResources.slice(1)))).toBe(false);
+  });
+
+  test("a saved Multiattack can't have the same attack in both options", () => {
+    const origin = battleWith("barbed_devil").combatants.get(goblinId)?.origin;
+    if (origin?.kind !== "statBlock") throw new Error("Expected the devil.");
+    const saved = statBlockExecutionSnapshot(origin.execution);
+    const decode = (
+      edit: (options: {
+        readonly dispatchOccurrences: readonly (readonly unknown[])[];
+        readonly alternativeOccurrences?: readonly (readonly unknown[])[];
+      }) => object,
+    ) =>
+      Schema.decodeUnknownResult(StatBlockExecutionSnapshotSchema)({
+        ...saved,
+        procedureBindings: saved.procedureBindings.map((binding) =>
+          binding.procedure.kind === "multiattack"
+            ? {
+                ...binding,
+                procedure: {
+                  ...binding.procedure,
+                  ...edit(binding.procedure),
+                },
+              }
+            : binding,
+        ),
+      });
+
+    expect(Result.isSuccess(decode(() => ({})))).toBe(true);
+    expect(
+      Result.isSuccess(
+        decode(({ dispatchOccurrences }) => ({
+          alternativeOccurrences: dispatchOccurrences.slice(1),
+        })),
+      ),
+    ).toBe(false);
+  });
+
+  test("only the option it can still pay for is offered", () => {
+    const limited = withLimitedAttack("barbed_devil", "Tail");
+    const start = startBattleRight({
+      battleId: battleId("multiattack-with-one-option-spent"),
+      combatants: [
+        limited,
+        characterSeed({ initiative: 10, currentHp: 200, maxHp: 200 }),
+      ],
+    });
+    expect(new Set(attackNames(afterMultiattack(start)))).toEqual(
+      new Set(["Claws", "Tail", "Hurl Flame"]),
+    );
+
+    const nextTurn = [goblinId, fighterId].reduce(
+      (state, actorId) => requireResolved(endTurn({ state, actorId })).state,
+      afterAttacks(start, "Tail"),
+    );
+    const state = afterMultiattack(nextTurn);
+
+    expect(attackNames(state)).toEqual(["Hurl Flame"]);
+    expect(state.currentTurnResources.actionResources).toHaveLength(2);
+    expect(snapshotRoundTrip(state)).toEqual(snapshotBattle(state));
+    expect(
+      afterAttacks(state, "Hurl Flame", "Hurl Flame").currentTurnResources
+        .actionResources,
+    ).toEqual([]);
   });
 });
