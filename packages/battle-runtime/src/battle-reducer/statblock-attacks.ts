@@ -691,22 +691,6 @@ function isFirstTargetHitAttackDamageRider(
   );
 }
 
-/**
- * Whether no attack damage rider the character has asks more than the
- * ordinary object attack route resolves: only first-target riders (Frenzy)
- * apply to an object, since the others name a creature.
- */
-export function attackDamageRidersApplyOnlyToFirstTarget(
-  origin: Pick<CharacterBattleCreatureState["origin"], "execution">,
-): boolean {
-  return origin.execution.procedureBindings.every(
-    (binding) =>
-      binding.procedure.kind !== "unitFeature" ||
-      binding.procedure.execution.kind !== "attackDamageRider" ||
-      isFirstTargetHitAttackDamageRider(binding.procedure.execution),
-  );
-}
-
 export type FrenzyDamageTypeDecision =
   | {
       readonly tag: "notApplicable";
@@ -1738,6 +1722,59 @@ export function attackRollMissToHitReplacementForProcedure(
     : null;
 }
 
+/** The replacement an attack roll that missed an object takes, if available. */
+export function objectAttackRollMissToHitReplacement(
+  state: BattleState,
+  attackerId: CombatantId,
+  attackRoll: BattleAttackRollResult,
+): AttackRollMissToHitReplacement | null {
+  return (
+    eligibleAttackRollMissToHitReplacements(
+      state.combatants.get(attackerId),
+    ).find(
+      (replacement) =>
+        replacement.procedureRef ===
+        attackRoll.missToHitReplacementProcedureRef,
+    ) ?? null
+  );
+}
+
+/**
+ * Records that a miss of an object became a hit. The accepted roll the
+ * attack's continuation keeps carries the hit, so no pending selection is
+ * needed to resume it.
+ */
+export function recordObjectAttackRollMissToHitReplacementUsed(
+  state: BattleState,
+  attackerId: CombatantId,
+  replacement: AttackRollMissToHitReplacement | null,
+): BattleState {
+  const attacker = state.combatants.get(attackerId);
+  return replacement === null || attacker === undefined
+    ? state
+    : stateWithAttackRollMissToHitReplacementUse(state, attacker, replacement);
+}
+
+function stateWithAttackRollMissToHitReplacementUse(
+  state: BattleState,
+  attacker: BattleCreatureState,
+  replacement: AttackRollMissToHitReplacement,
+): BattleState {
+  const used = attacker.attackRollMissToHitReplacementsUsedSinceTurnStart;
+  return used.some((usage) => usage.procedureRef === replacement.procedureRef)
+    ? state
+    : {
+        ...state,
+        combatants: new Map(state.combatants).set(attacker.combatantId, {
+          ...attacker,
+          attackRollMissToHitReplacementsUsedSinceTurnStart: [
+            ...used,
+            { procedureRef: replacement.procedureRef },
+          ],
+        }),
+      };
+}
+
 export function recordAttackRollMissToHitReplacementUsed(
   state: BattleState,
   attackerId: CombatantId,
@@ -1751,23 +1788,15 @@ export function recordAttackRollMissToHitReplacementUsed(
   if (attacker === undefined) {
     return state;
   }
-  const alreadyUsed =
-    attacker.attackRollMissToHitReplacementsUsedSinceTurnStart.some(
-      (usage) => usage.procedureRef === replacement.procedureRef,
-    );
+  const usedState = stateWithAttackRollMissToHitReplacementUse(
+    state,
+    attacker,
+    replacement,
+  );
   return {
-    ...state,
-    combatants: new Map(state.combatants).set(attackerId, {
-      ...attacker,
-      attackRollMissToHitReplacementsUsedSinceTurnStart: alreadyUsed
-        ? attacker.attackRollMissToHitReplacementsUsedSinceTurnStart
-        : [
-            ...attacker.attackRollMissToHitReplacementsUsedSinceTurnStart,
-            { procedureRef: replacement.procedureRef },
-          ],
-    }),
+    ...usedState,
     currentTurnResources: {
-      ...state.currentTurnResources,
+      ...usedState.currentTurnResources,
       pendingAttackRollMissToHitReplacementSelection: {
         attackerId,
         procedureRef: replacement.procedureRef,

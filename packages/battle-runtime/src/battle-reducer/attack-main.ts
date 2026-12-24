@@ -216,6 +216,7 @@ import {
   stateWithThrownWeaponReleasedPendingContinuation,
   withThrownWeaponReleased,
 } from "./thrown-weapon-release.ts";
+import { thrownWeaponLandingIssue } from "./thrown-weapon-attack.ts";
 import { qualifyAttackTargetFacts } from "./attack-spatial.ts";
 
 import {
@@ -279,6 +280,7 @@ import {
   HIT_ORDER_WITHOUT_REACTION_WINDOWS,
   NO_HIT_SPELL_CASTING,
   type AttackHitOrder,
+  resolveObjectAttackHitDamageUses,
 } from "./attack-hit-uses.ts";
 import { weaponAttackMeleeHit } from "./melee-hit-on-creature.ts";
 import {
@@ -311,7 +313,10 @@ import {
   frenzyAttackDamageRiders,
   eligibleAttackDamageDieFloorProcedureRefs,
   eligibleWeaponDamageDiceRollChoiceProcedureRefs,
+  attackRollHitAfterMissToHitReplacement,
+  objectAttackRollMissToHitReplacement,
   recordAttackRollMissToHitReplacementUsed,
+  recordObjectAttackRollMissToHitReplacementUsed,
   selectedAttackRollMissToHitReplacement,
   attackOutcomeFactsForAttack,
   ADDITIONAL_WEAPON_ATTACK_GRANT,
@@ -691,6 +696,19 @@ function resolveOrdinaryObjectAttack<
   readonly spendAttackProcedure: SpendAttackProcedure<Attack>;
 }): BattleResolutionResult {
   const { attack, attackerId, fillSet } = input;
+  // The landing check below admits exactly one landing for a thrown attack.
+  const spendAttackProcedure: SpendAttackProcedure<Attack> = (
+    state,
+    actorId,
+    spentAttack,
+    timing,
+  ) =>
+    withThrownWeaponReleased({
+      result: input.spendAttackProcedure(state, actorId, spentAttack, timing),
+      attackerId: actorId,
+      attack: spentAttack,
+      facts: fillSet.target.thrownWeaponLandings,
+    });
   if (ordinaryObjectAttackIsUnsupported(input)) {
     return invalidResult(
       input.input.state,
@@ -731,12 +749,13 @@ function resolveOrdinaryObjectAttack<
   });
   if (rollOutcome.tag === "result") return rollOutcome.result;
   if (rollOutcome.tag === "miss") {
-    return input.spendAttackProcedure(rollOutcome.state, attackerId, attack, {
+    return spendAttackProcedure(rollOutcome.state, attackerId, attack, {
       kind: "acceptedAttack",
     });
   }
   return resolveOrdinaryObjectAttackHit({
     ...input,
+    spendAttackProcedure,
     objectFact,
     attackRolledState: rollOutcome.state,
     effectiveAttackRoll: rollOutcome.effectiveAttackRoll,
@@ -754,8 +773,7 @@ function ordinaryObjectAttackIsUnsupported<
   readonly attackerId: CombatantId;
 }): boolean {
   return (
-    input.input.subject.tag !== "action" ||
-    input.input.subject.action !== "attack" ||
+    !attackSubjectAcceptsObjectTarget(input.input.subject) ||
     !ordinaryObjectAttackOptionIsSupported(
       input.input.state,
       input.attackerId,
@@ -787,6 +805,7 @@ function admitOrdinaryObjectAttackTarget<
     targetCover,
     attackerId: input.attackerId,
     objectId: input.target.objectId,
+    thrownWeaponLandings: input.target.thrownWeaponLandings,
     attack: input.attack,
   });
   return objectFact === undefined || targetCover === null || issues.length > 0
@@ -801,8 +820,14 @@ function ordinaryObjectAttackTargetIssues<
   readonly targetCover: DirectTargetCover | null;
   readonly attackerId: CombatantId;
   readonly objectId: OrdinaryObjectAttackFillSet["target"]["objectId"];
+  readonly thrownWeaponLandings: OrdinaryObjectAttackFillSet["target"]["thrownWeaponLandings"];
   readonly attack: Attack;
 }): readonly string[] {
+  const landingIssue = thrownWeaponLandingIssue(
+    input.attackerId,
+    input.attack,
+    input.thrownWeaponLandings,
+  );
   return input.objectFact === undefined
     ? ["exactly one object attack table fact is required"]
     : [
@@ -819,7 +844,19 @@ function ordinaryObjectAttackTargetIssues<
         input.objectFact.range.kind
           ? []
           : ["the table range fact does not satisfy the selected attack"]),
+        ...(landingIssue === null ? [] : [landingIssue]),
       ];
+}
+
+/** Whether any fill for a hit on an object was given: none is due before one. */
+function objectAttackHitFillsGiven(
+  fillSet: OrdinaryObjectAttackFillSet,
+): boolean {
+  return (
+    fillSet.damageRoll !== undefined ||
+    fillSet.frenzyDamageTypeChoice !== undefined ||
+    fillSet.triggeredUseFills.decisions.length > 0
+  );
 }
 
 type OrdinaryObjectAttackRollPreparation =
@@ -835,6 +872,9 @@ type OrdinaryObjectAttackRollPreparation =
       readonly afterRollUses: AttackRollAfterRollUses;
       readonly activation: ReturnType<
         typeof attackRollOngoingFeatureActivationProfile
+      >;
+      readonly missToHitReplacement: ReturnType<
+        typeof objectAttackRollMissToHitReplacement
       >;
     };
 
@@ -901,8 +941,7 @@ function prepareOrdinaryObjectAttackRoll<
     input.input.battleObserverSenses,
   );
   if (attackRoll === undefined) {
-    return input.fillSet.damageRoll !== undefined ||
-      input.fillSet.frenzyDamageTypeChoice !== undefined
+    return objectAttackHitFillsGiven(input.fillSet)
       ? {
           tag: "result",
           result: invalidResult(
@@ -966,13 +1005,47 @@ function prepareOrdinaryObjectAttackRoll<
       result: invalidResult(input.input.state, "invalidFill", afterRoll.issue),
     };
   }
-  return {
-    tag: "ready",
+  return ordinaryObjectAttackRollReady(input, {
     roll: attackRoll,
     effectiveAttackRoll: afterRoll.roll,
     afterRollUses: afterRoll.uses,
     activation,
-  };
+  });
+}
+
+/** The settled object attack roll, with the hit its attacker made of a miss. */
+function ordinaryObjectAttackRollReady(
+  input: OrdinaryObjectAttackRollContext<BoundSupportedAttackActionOption>,
+  settled: Omit<
+    Extract<OrdinaryObjectAttackRollPreparation, { readonly tag: "ready" }>,
+    "tag" | "missToHitReplacement"
+  >,
+): OrdinaryObjectAttackRollPreparation {
+  const { effectiveAttackRoll } = settled;
+  const missToHitReplacement = ordinaryObjectAttackRollHits(
+    input,
+    effectiveAttackRoll,
+  )
+    ? null
+    : objectAttackRollMissToHitReplacement(
+        input.input.state,
+        input.attackerId,
+        effectiveAttackRoll,
+      );
+  if (
+    effectiveAttackRoll.missToHitReplacementProcedureRef !== undefined &&
+    missToHitReplacement === null
+  ) {
+    return {
+      tag: "result",
+      result: invalidResult(
+        input.input.state,
+        "invalidFill",
+        "Attack-roll miss-to-hit replacement is not available for this object attack roll.",
+      ),
+    };
+  }
+  return { tag: "ready", ...settled, missToHitReplacement };
 }
 
 // Direct reducer resumes carry an admitted BattleState. Public archives must
@@ -1018,7 +1091,6 @@ function ordinaryObjectAttackRollIssue(input: {
 }): string | null {
   if (
     !attackRollResultIsValid(input.attackRoll) ||
-    input.attackRoll.missToHitReplacementProcedureRef !== undefined ||
     spellAttackRerollUnsupportedIssue(input.attackRoll) !== null
   ) {
     return "Object attack roll does not match the ordinary attack-roll protocol.";
@@ -1065,9 +1137,13 @@ function resolveOrdinaryObjectAttackRoll<
       effectiveAttackRoll: input.rollPreparation.effectiveAttackRoll,
     };
   }
-  const hit = ordinaryObjectAttackRollHits(
-    input,
-    input.rollPreparation.effectiveAttackRoll,
+  const { missToHitReplacement } = input.rollPreparation;
+  const hit = attackRollHitAfterMissToHitReplacement(
+    ordinaryObjectAttackRollHits(
+      input,
+      input.rollPreparation.effectiveAttackRoll,
+    ),
+    missToHitReplacement,
   );
   const attackRollState = battleStateAfterAttackRollAfterRollUses(
     battleStateAfterTargetActionEarlyEndForActor(
@@ -1081,13 +1157,13 @@ function resolveOrdinaryObjectAttackRoll<
     input.attackerId,
     input.rollPreparation.activation,
   );
-  const attackRolledState = consumeSelfAttackRollEffects(
-    attackRollObservedState,
+  const attackRolledState = recordObjectAttackRollMissToHitReplacementUsed(
+    consumeSelfAttackRollEffects(attackRollObservedState, input.attackerId),
     input.attackerId,
+    missToHitReplacement,
   );
   if (!hit) {
-    return input.fillSet.damageRoll !== undefined ||
-      input.fillSet.frenzyDamageTypeChoice !== undefined
+    return objectAttackHitFillsGiven(input.fillSet)
       ? {
           tag: "result",
           result: invalidResult(
@@ -1162,6 +1238,8 @@ function resolveOrdinaryObjectAttackHit<
     "object",
     attackGrantForHostSubject(input.input.subject),
   );
+  const damageUses = objectAttackHitDamageUses(input);
+  if (damageUses.tag === "result") return damageUses.result;
   const damage = ordinaryObjectAttackDamage({
     input: input.input,
     attack: input.attack,
@@ -1171,6 +1249,7 @@ function resolveOrdinaryObjectAttackHit<
     effectiveAttackRoll: input.effectiveAttackRoll,
     spellWeaponDamageRiders,
     attackDamageRiders,
+    weaponDamageDiceRollChoices: damageUses.taken,
   });
   if (damage.tag === "resolution") return damage.result;
   const primaryDamage = damage.entries[0];
@@ -1187,11 +1266,15 @@ function resolveOrdinaryObjectAttackHit<
     disposition: input.objectFact.damageDisposition,
   });
   const { acceptedOrdinaryObjectAttackRoll: _acceptedRoll, ...remainingPhase } =
-    subjectContinuationPhaseFor(input.attackRolledState, input.input.subject);
+    subjectContinuationPhaseFor(damage.state, input.input.subject);
   const spent = input.spendAttackProcedure(
     recordAttackDamageUnitsUsed(
-      { ...input.attackRolledState, subjectResolutionPhase: remainingPhase },
+      { ...damage.state, subjectResolutionPhase: remainingPhase },
       attackDamageRiders,
+      damageUses.taken.map((procedureRef) => ({
+        attackerId: input.attackerId,
+        procedureRef,
+      })),
     ),
     input.attackerId,
     input.attack,
@@ -1205,6 +1288,49 @@ function resolveOrdinaryObjectAttackHit<
     : spent;
 }
 
+/** The uses that join the damage of a hit on an object, once decided. */
+function objectAttackHitDamageUses(input: {
+  readonly input: AttackProcedureResolutionInput;
+  readonly attack: BoundSupportedAttackActionOption;
+  readonly attackerId: CombatantId;
+  readonly fillSet: OrdinaryObjectAttackFillSet;
+  readonly attackRolledState: BattleState;
+}):
+  | {
+      readonly tag: "ok";
+      readonly taken: readonly BattleProcedureExecutionRef[];
+    }
+  | { readonly tag: "result"; readonly result: BattleResolutionResult } {
+  const { attackRolledState, attackerId } = input;
+  const { state, subject } = input.input;
+  const uses = resolveObjectAttackHitDamageUses({
+    state: attackRolledState,
+    attackerId,
+    attackRollHoleId: ATTACK_ROLL_HOLE_ID,
+    fills: input.fillSet.triggeredUseFills,
+    weaponDamageDiceRollChoices:
+      eligibleWeaponDamageDiceRollChoiceProcedureRefs(
+        attackRolledState,
+        attackerId,
+        input.attack,
+        "object",
+        attackGrantForHostSubject(subject),
+      ),
+  });
+  return Match.value(uses).pipe(
+    Match.when({ tag: "ok" }, (ok) => ok),
+    Match.when({ tag: "needsHoles" }, ({ holes }) => ({
+      tag: "result" as const,
+      result: needsHolesResult(attackRolledState, subject, holes),
+    })),
+    Match.when({ tag: "invalid" }, ({ message }) => ({
+      tag: "result" as const,
+      result: invalidResult(state, "invalidFill", message),
+    })),
+    Match.exhaustive,
+  );
+}
+
 function selectedAttackTargetIsValid(
   target: BattleCreatureState | undefined,
   attackerId: CombatantId,
@@ -1215,6 +1341,8 @@ function selectedAttackTargetIsValid(
 type OrdinaryObjectAttackDamage =
   | Readonly<{
       readonly tag: "entries";
+      /** The state once the damage roll used the modifiers its fill chose. */
+      readonly state: BattleState;
       readonly entries: readonly {
         readonly damageType: DamageType;
         readonly amount: number;
@@ -1236,6 +1364,7 @@ function ordinaryObjectAttackDamage<
   readonly effectiveAttackRoll: BattleAttackRollResult;
   readonly attackDamageRiders: ReturnType<typeof frenzyAttackDamageRiders>;
   readonly spellWeaponDamageRiders: readonly SpellAttackDamageComponent[];
+  readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
 }): OrdinaryObjectAttackDamage {
   const fixedDamage = fixedAttackDamageByTypeEntries(
     input.attackRolledState,
@@ -1251,7 +1380,11 @@ function ordinaryObjectAttackDamage<
     input.spellWeaponDamageRiders.length === 0
   ) {
     return input.fillSet.damageRoll === undefined
-      ? { tag: "entries", entries: fixedDamage }
+      ? {
+          tag: "entries",
+          state: input.attackRolledState,
+          entries: fixedDamage,
+        }
       : {
           tag: "resolution",
           result: invalidResult(
@@ -1268,14 +1401,31 @@ function ordinaryObjectAttackDamage<
       input.attack,
     ),
   );
+  const ongoingDamageModifier = ongoingFeatureDamageModifier(
+    input.attackRolledState,
+    input.attackRolledState.combatants.get(input.attackerId),
+    input.attack,
+  );
+  const damageDieFloorChoices = eligibleAttackDamageDieFloorProcedureRefs(
+    input.attackRolledState,
+    input.attackerId,
+    input.attack,
+    input.attack.procedureRef,
+  );
   if (input.fillSet.damageRoll === undefined) {
     return {
       tag: "resolution",
       result: needsHolesResult(
-        spendAmmunitionForAcceptedAttackPendingContinuation({
-          state: input.attackRolledState,
-          actorId: input.attackerId,
+        stateWithThrownWeaponReleasedPendingContinuation({
+          state: spendAmmunitionForAcceptedAttackPendingContinuation({
+            state: input.attackRolledState,
+            actorId: input.attackerId,
+            attack: input.attack,
+            subject: input.input.subject,
+          }),
+          attackerId: input.attackerId,
           attack: input.attack,
+          facts: input.fillSet.target.thrownWeaponLandings,
           subject: input.input.subject,
         }),
         input.input.subject,
@@ -1286,6 +1436,11 @@ function ordinaryObjectAttackDamage<
             input.effectiveAttackRoll,
             input.attackDamageRiders,
             input.spellWeaponDamageRiders,
+            [],
+            ongoingDamageModifier,
+            input.weaponDamageDiceRollChoices,
+            damageDieFloorChoices,
+            { tag: "offered", state: input.attackRolledState },
           ),
         ],
       ),
@@ -1298,6 +1453,11 @@ function ordinaryObjectAttackDamage<
     input.effectiveAttackRoll,
     input.attackDamageRiders,
     input.spellWeaponDamageRiders,
+    [],
+    ongoingDamageModifier,
+    input.weaponDamageDiceRollChoices,
+    damageDieFloorChoices,
+    { tag: "offered", state: input.attackRolledState },
   );
   if (Result.isFailure(damageIssue)) {
     return {
@@ -1311,6 +1471,12 @@ function ordinaryObjectAttackDamage<
   }
   return {
     tag: "entries",
+    // The casting of each spell roll the damage took a modifier on uses it.
+    state: stateWithAttackSpellDamageRollAbilityModifierUses(
+      input.attackRolledState,
+      damageIssue.success.components,
+      input.fillSet.damageRoll,
+    ),
     entries: attackDamageByTypeEntries(
       input.attackRolledState,
       input.attackRolledState.combatants.get(input.attackerId),
@@ -1325,6 +1491,22 @@ function ordinaryObjectAttackDamage<
     ),
   };
 }
+
+/**
+ * The attacks a creature makes on its own turn as one act: an Attack action
+ * attack, a character's extra attacks and a Flurry of Blows strike. Each can
+ * be made against an object.
+ */
+function attackSubjectAcceptsObjectTarget(
+  subject: BattleAttackHostSubject,
+): boolean {
+  return (
+    (subject.tag === "action" && subject.action === "attack") ||
+    isCharacterExtraAttackSubject(subject) ||
+    subject.tag === "monkFocusFlurryOfBlowsStrike"
+  );
+}
+
 /**
  * The attacks whose damage can carry marked secondary damage: an Attack
  * action attack and a character's extra attacks (the Light property's extra
@@ -2135,7 +2317,7 @@ function resolveSelectedAttackBeforeDamage<
     }
     /* v8 ignore stop -- @preserve */
     return needsHolesResult(input.state, input.subject, [
-      input.subject.tag === "action" && input.subject.action === "attack"
+      attackSubjectAcceptsObjectTarget(input.subject)
         ? ordinaryAttackTargetHole(input.state, attackerId, attack)
         : attackTargetHole(input.state, attackerId, attack),
     ]);

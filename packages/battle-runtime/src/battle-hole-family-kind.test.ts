@@ -5,12 +5,13 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
+import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
+import { attackTargetHole } from "./battle-reducer/hole-helpers.ts";
 import {
   fighterAttackSubject,
   fighterId,
   fighterVsGoblinBattle,
   goblinId,
-  longswordWeaponMasterySelections,
   requireHole,
   resolveBattleSubject,
 } from "./battle-runtime.test-support.ts";
@@ -151,21 +152,21 @@ describe("battle hole family kind vocabulary", () => {
   });
 
   test("accepts an object fill only when the ordinary attack target hole opts in", () => {
-    const withoutMastery = fighterVsGoblinBattle();
-    const withMastery = fighterVsGoblinBattle({
-      weaponMasteries: longswordWeaponMasterySelections(),
-    });
-    const targetHole = (state: typeof withoutMastery) =>
-      requireHole(
-        resolveBattleSubject({
-          state,
-          subject: fighterAttackSubject(state),
-          fills: [],
-        }),
-        "targetChoice",
-      );
-    const optedIn = targetHole(withoutMastery);
-    const other = targetHole(withMastery);
+    const state = fighterVsGoblinBattle();
+    const optedIn = requireHole(
+      resolveBattleSubject({
+        state,
+        subject: fighterAttackSubject(state),
+        fills: [],
+      }),
+      "targetChoice",
+    );
+    const longsword = attackActionOptionsForActor(state, fighterId).find(
+      (option) => option.kind === "weapon",
+    );
+    if (longsword === undefined) throw new Error("Expected the Longsword.");
+    // The same hole as an attack made only against creatures asks it.
+    const other = attackTargetHole(state, fighterId, longsword);
     const decodeFill = Schema.decodeUnknownSync(BattleFillSchema);
     const objectFill = decodeFill({
       kind: "objectTargetChoice",

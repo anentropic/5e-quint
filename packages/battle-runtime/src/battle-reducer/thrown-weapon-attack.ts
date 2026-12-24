@@ -48,7 +48,7 @@ export function isThrownWeaponAttack(
   return weaponAttackIsThrown(attack) && "procedureRef" in attack;
 }
 
-function thrownWeaponLandingFacts(
+export function thrownWeaponLandingFacts(
   facts: readonly BattleTargetSpatialFact[],
 ): readonly ThrownWeaponLandingFact[] {
   return facts.filter(

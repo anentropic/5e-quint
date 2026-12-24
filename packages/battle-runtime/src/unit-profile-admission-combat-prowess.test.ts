@@ -54,6 +54,8 @@ function combatProwessProcedureRef(
   );
 }
 
+import { objectAttack } from "./object-attack.test-support.ts";
+
 describe("QMBT56 deterministic Combat Prowess profile slice", () => {
   test("boon of combat prowess is admitted as an attack-roll miss-to-hit replacement", () => {
     const unit = unitLibrary.requireUnit(boonOfCombatProwessUnitId);
@@ -165,6 +167,83 @@ describe("QMBT56 deterministic Combat Prowess profile slice", () => {
         boonOfCombatProwessUnitId,
       ),
     ]);
+  });
+
+  test("peerless aim turns a missed attack on an object into a hit, once", () => {
+    const state = combatProwessBattle({
+      attack: zeroAbilityWeaponAttack("weapon_longsword"),
+    });
+    const attack = objectAttack(
+      state.state,
+      weaponAttackSubject(state, "Longsword"),
+    );
+    const replacement = {
+      missToHitReplacementProcedureRef: combatProwessProcedureRef(state),
+    };
+    const missed = attackRollFill(attack.rollHole, {
+      total: 1,
+      naturalD20: 2,
+      ...replacement,
+    });
+    const needsDamage = attack.resolve([attack.target, missed]);
+    const damage = requireResultHole(needsDamage, "rolledDice");
+    if (needsDamage.tag !== "needsHoles") throw new Error("Expected damage.");
+    const fills = [
+      attack.target,
+      missed,
+      damageRollFillWithGroups(damage, [[4]]),
+    ];
+
+    for (const from of [state.state, needsDamage.state]) {
+      const resolved = resolveBattleSubject({
+        state: from,
+        subject: weaponAttackSubject(state, "Longsword"),
+        fills,
+      });
+      if (resolved.tag !== "resolved") throw new Error("Expected a result.");
+      expect(resolved.objectDamages).toMatchObject([{ effectiveDamage: 4 }]);
+      expect(
+        resolved.state.combatants.get(spellCasterId)
+          ?.attackRollMissToHitReplacementsUsedSinceTurnStart,
+      ).toEqual([{ procedureRef: combatProwessProcedureRef(state) }]);
+      expect(
+        resolved.state.currentTurnResources
+          .pendingAttackRollMissToHitReplacementSelection,
+      ).toBeUndefined();
+    }
+    // With another action the same turn, the use is spent for the next miss.
+    const used = resolveBattleSubject({
+      state: state.state,
+      subject: weaponAttackSubject(state, "Longsword"),
+      fills,
+    });
+    if (used.tag !== "resolved") throw new Error("Expected a result.");
+    const secondAttack = objectAttack(
+      {
+        ...used.state,
+        currentTurnResources: {
+          ...used.state.currentTurnResources,
+          actionResources: [{ kind: "action", source: "turn" }],
+        },
+      },
+      weaponAttackSubject(state, "Longsword"),
+    );
+    expect(secondAttack.rollHole).not.toHaveProperty("missToHitReplacements");
+    expect(secondAttack.resolve([secondAttack.target, missed])).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+    });
+    // A roll that already hits has no miss to replace.
+    expect(
+      attack.resolve([
+        attack.target,
+        attackRollFill(attack.rollHole, {
+          total: 18,
+          naturalD20: 12,
+          ...replacement,
+        }),
+      ]),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
   });
 
   test("peerless aim survives attack-hit reaction replay before damage", () => {

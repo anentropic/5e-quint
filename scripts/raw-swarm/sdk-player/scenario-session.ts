@@ -3125,7 +3125,7 @@ export function scenarioObjectAttackFills(input: {
   const objectTargetFill = input.fills.find(
     (fill) =>
       fill.kind === "objectTargetChoice" &&
-      (fill.spatialFacts.length === 0 ||
+      (fill.spatialFacts.every(({ kind }) => kind === "thrownWeaponLanding") ||
         fill.spatialFacts.some(({ kind }) => kind === "attackObjectTarget")),
   );
   if (objectTargetFill?.kind !== "objectTargetChoice") {
@@ -3213,6 +3213,10 @@ export function scenarioObjectAttackFills(input: {
         armorClass: object.armorClass,
         damageDisposition: object.damageDisposition,
       },
+      // The Table decides where a thrown weapon lands, so that fact is kept.
+      ...objectTargetFill.spatialFacts.filter(
+        ({ kind }) => kind === "thrownWeaponLanding",
+      ),
     ],
   };
   return Result.succeed(

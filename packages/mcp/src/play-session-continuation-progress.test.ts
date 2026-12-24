@@ -745,23 +745,21 @@ describe("MCP continuation progress", () => {
         },
       ],
     };
-    const unarmed = initial.acts.find(
-      ({ subject, summary }) =>
+    const grapple = initial.acts.find(
+      ({ subject }) =>
         subject.tag === "action" &&
-        subject.action === "attack" &&
-        subject.actorId === actorId &&
-        summary === "Take the Attack action with Unarmed Strike.",
+        subject.action === "grapple" &&
+        subject.actorId === actorId,
     );
-    const unarmedTarget = unarmed?.initialHoles.find(
+    const grappleTarget = grapple?.initialHoles.find(
       (hole) => hole.kind === "targetChoice",
     );
-    if (unarmed === undefined || unarmedTarget === undefined)
-      throw new Error("Expected an unarmed attack target Hole.");
-    expect(unarmedTarget.holeId).toBe(target.holeId);
-    expect(unarmedTarget.attack?.acceptsObjectTarget).toBeUndefined();
+    if (grapple === undefined || grappleTarget === undefined)
+      throw new Error("Expected a Grapple target Hole.");
+    expect(grappleTarget.attack?.acceptsObjectTarget).toBeUndefined();
     const rejected = handleToolCall(root, "fill_battle_hole", {
-      subject: unarmed.subject,
-      fill: objectFill,
+      subject: grapple.subject,
+      fill: { ...objectFill, holeId: grappleTarget.holeId },
     });
     expect(rejected).toMatchObject({ isError: true });
     expect(jsonContentPayload(rejected)).toMatchObject({

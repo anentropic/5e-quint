@@ -30,7 +30,10 @@ import {
   combatantCanTakeActions,
   isCharacterBattleCreatureState,
 } from "./creature-state-execution.ts";
-import { attackTargetChoices, attackTargetHole } from "./hole-helpers.ts";
+import {
+  offeredOrdinaryAttackTargetHole,
+  ordinaryAttackTargetHole,
+} from "./hole-helpers.ts";
 import { representedMovementSpeedKinds } from "./movement-speed.ts";
 
 export type MonkFocusResourceFact = {
@@ -171,7 +174,9 @@ function monkFocusFlurryOfBlowsStrikeActs(
         focusProcedureRef: flurryResource.sourceProcedureRef,
         procedureRef: unarmedStrike.procedureRef,
       },
-      initialHoles: [attackTargetHole(state, actor.combatantId, unarmedStrike)],
+      initialHoles: [
+        ordinaryAttackTargetHole(state, actor.combatantId, unarmedStrike),
+      ],
     },
   ];
 }
@@ -316,7 +321,7 @@ export function flurryOfBlowsUnarmedStrikeForActor(
   const unarmedStrike = unarmedStrikeForActor(state, actorId);
   if (
     unarmedStrike === undefined ||
-    attackTargetChoices(state, actorId, unarmedStrike).length === 0
+    offeredOrdinaryAttackTargetHole(state, actorId, unarmedStrike) === undefined
   ) {
     return undefined;
   }

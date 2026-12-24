@@ -20,6 +20,7 @@ import {
   battleExecutionScopeOrdinal,
   battleId,
   battleObjectId,
+  battleTablePositionId,
   battleProcedureExecutionRef,
   battleStatBlockExecutionScopeRef,
   combatantId,
@@ -4931,6 +4932,75 @@ describe("scenario setup public-SDK boundary", () => {
           ],
         }),
       ]),
+    );
+  }, 120_000);
+
+  test("a thrown attack on a scenario object keeps the Table's landing", async () => {
+    const scenarioDirectory = resolve(
+      repoRoot,
+      "scripts/raw-swarm/sdk-player/scenarios",
+    );
+    const characters = await evaluateScenarioCharacters(
+      resolve(scenarioDirectory, `${beaconDefenseScenarioId}.characters.ts`),
+    );
+    if (characters.tag !== "ready") throw new Error("Expected characters.");
+    const result = await evaluateScenarioSetup(
+      resolve(scenarioDirectory, `${beaconDefenseScenarioId}.setup.ts`),
+      characters.characterSheets,
+    );
+    if (result.tag !== "ready") throw new Error("Expected a setup.");
+    const { session } = result;
+    const objectId = battleObjectId("beacon-crystal");
+    // The first warden to act carries Daggers and stands beside the crystal.
+    const thrown = discoverBattleActs(session.battle)
+      .map(({ subject }) => {
+        const frontier = resolveBattleRuntimeSubject({
+          session: session.battle,
+          subject,
+          fills: [],
+        });
+        if (frontier.tag !== "needsHoles") return undefined;
+        const hole = requireBattleHoles(frontier).find(
+          (candidate) =>
+            candidate.kind === "targetChoice" &&
+            candidate.attack?.requiresThrownWeaponLanding === true,
+        );
+        return hole?.kind === "targetChoice" && hole.attack !== undefined
+          ? { subject, holeId: hole.holeId, attack: hole.attack }
+          : undefined;
+      })
+      .find((value) => value !== undefined);
+    if (thrown === undefined) throw new Error("Expected a thrown attack.");
+    const landing = {
+      kind: "thrownWeaponLanding" as const,
+      attackerId: thrown.attack.actorId,
+      procedureRef: thrown.attack.selection.procedureRef,
+      positionId: battleTablePositionId("beside-the-crystal"),
+    };
+    const projected = scenarioObjectAttackFills({
+      session,
+      subject: thrown.subject,
+      fills: [
+        {
+          kind: "objectTargetChoice",
+          holeId: thrown.holeId,
+          value: objectId,
+          spatialFacts: [landing],
+        },
+      ],
+    });
+    if (Result.isFailure(projected)) throw new Error(projected.failure.message);
+    expect(projected.success).toMatchObject([
+      { spatialFacts: [{ kind: "attackObjectTarget", objectId }, landing] },
+    ]);
+    const accepted = resolveBattleRuntimeSubject({
+      session: session.battle,
+      subject: thrown.subject,
+      fills: projected.success,
+    });
+    if (accepted.tag !== "needsHoles") throw new Error("Expected a roll.");
+    expect(requireBattleHoles(accepted).map(({ kind }) => kind)).toContain(
+      "attackRoll",
     );
   }, 120_000);
 

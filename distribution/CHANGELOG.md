@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Every weapon attack and Unarmed Strike can target an object. The target holes
+  of weapons with a mastery, thrown weapons and Unarmed Strikes now carry
+  `acceptsObjectTarget`, also on the Light property's extra attack (Nick's
+  included), the Martial Arts Bonus Unarmed Strike and Flurry of Blows, which
+  are offered with no creature to attack. A thrown attack's `objectTargetChoice`
+  fill needs its `thrownWeaponLanding` fact beside `attackObjectTarget`; the
+  weapon lands there, hit or miss. No mastery option acts on an object, since
+  each names a creature. Savage Attacker, Great Weapon Fighting, Peerless Aim and
+  a spell's extra weapon damage now count on an object instead of refusing it.
+  Grapple and Shove still need a creature.
 - A Fighter's Second Wind uses spent in a battle now stay spent afterwards.
   Settling a battle, and `end_battle`, report them in `resourceExpenditures`, a
   Fighter's sheet resources and `list_characters` show them, and the next battle

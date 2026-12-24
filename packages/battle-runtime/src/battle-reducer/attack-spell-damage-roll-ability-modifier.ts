@@ -31,9 +31,7 @@ import type { AttackDamageComponent } from "./statblock-attacks.ts";
 /**
  * Whether an attack's damage roll offers the modifiers, reading the casters'
  * features and their castings' uses in `state`. A damage roll owner that
- * doesn't rejects them: an attack on an object, which battle admits only
- * when no spell damage rider applies to it
- * (`ordinaryObjectAttackOptionIsSupported`), so its roll has no spell roll.
+ * doesn't rejects them.
  */
 export type AttackSpellDamageRollAbilityModifierOffer =
   | { readonly tag: "offered"; readonly state: BattleState }

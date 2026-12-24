@@ -132,10 +132,8 @@ import {
   combatantCanTakeReactions,
 } from "./creature-state-execution.ts";
 import {
-  attackTargetChoices,
   attackTargetHole,
-  ordinaryAttackTargetHole,
-  ordinaryObjectAttackOptionIsSupported,
+  offeredOrdinaryAttackTargetHole,
   bonusActionStandardActionActs,
   canHideInCurrentCircumstances,
   escapeGrappleCheck,
@@ -620,19 +618,11 @@ function appendOrdinaryAttackActs(
         attack,
       ),
   );
-  if (
-    attackActionOptions.some(
-      (attack) =>
-        attackTargetChoices(state, actorId, attack).length > 0 ||
-        ordinaryObjectAttackOptionIsSupported(state, actorId, attack),
-    )
-  ) {
-    acts.push(
-      ...attackActionOptions.flatMap((attack) =>
-        ordinaryAttackActs(state, actorId, attack, undefined),
-      ),
-    );
-  }
+  acts.push(
+    ...attackActionOptions.flatMap((attack) =>
+      ordinaryAttackActs(state, actorId, attack, undefined),
+    ),
+  );
   // A weapon change can bring an attack into reach that none had before it,
   // so its acts are checked against the state after each change.
   acts.push(...weaponChangeAttackActs(state, actorId));
@@ -645,13 +635,8 @@ function ordinaryAttackActs(
   weaponChange: AttackWeaponChange | undefined,
 ): BattleActDiscoveryCandidate[] {
   if (!rolledTurnBehaviorAllowsAttackOption(state, actorId, attack)) return [];
-  const targetHole = ordinaryAttackTargetHole(state, actorId, attack);
-  if (
-    targetHole.choices.length === 0 &&
-    targetHole.attack?.acceptsObjectTarget !== true
-  ) {
-    return [];
-  }
+  const targetHole = offeredOrdinaryAttackTargetHole(state, actorId, attack);
+  if (targetHole === undefined) return [];
   const subject = {
     tag: "action" as const,
     actorId,
@@ -1051,26 +1036,7 @@ function discoverBattleActsWithoutRouteEvents(
     }
   }
   acts.push(...offHandExtraAttackActs(state, actorId));
-  const martialArtsUnarmedStrike =
-    martialArtsBonusUnarmedStrikeActionOptionForActor(state, actorId);
-  if (
-    martialArtsUnarmedStrike !== undefined &&
-    combatantCanTakeActions(state, state.combatants.get(actorId)) &&
-    canSpendBonusAction(state.currentTurnResources) &&
-    attackTargetChoices(state, actorId, martialArtsUnarmedStrike).length > 0
-  ) {
-    acts.push({
-      subject: {
-        tag: "bonusAction",
-        actorId,
-        action: "martialArtsUnarmedStrike",
-        ...attackExecutionSelectionForOption(martialArtsUnarmedStrike),
-      },
-      initialHoles: [
-        attackTargetHole(state, actorId, martialArtsUnarmedStrike),
-      ],
-    });
-  }
+  acts.push(...martialArtsBonusUnarmedStrikeActs(state, actorId));
   acts.push(...bonusActionStandardActionActs(state, actorId));
   acts.push(...monkFocusActs(state, actorId));
   acts.push(...statBlockBonusActionOptionActs(state, actorId));
@@ -2696,6 +2662,38 @@ function proneTransitionActs(
     : [];
 }
 
+/** The Martial Arts Bonus Unarmed Strike, against a creature or an object. */
+function martialArtsBonusUnarmedStrikeActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  const strike = martialArtsBonusUnarmedStrikeActionOptionForActor(
+    state,
+    actorId,
+  );
+  if (
+    strike === undefined ||
+    !combatantCanTakeActions(state, state.combatants.get(actorId)) ||
+    !canSpendBonusAction(state.currentTurnResources)
+  ) {
+    return [];
+  }
+  const targetHole = offeredOrdinaryAttackTargetHole(state, actorId, strike);
+  return targetHole === undefined
+    ? []
+    : [
+        {
+          subject: {
+            tag: "bonusAction",
+            actorId,
+            action: "martialArtsUnarmedStrike",
+            ...attackExecutionSelectionForOption(strike),
+          },
+          initialHoles: [targetHole],
+        },
+      ];
+}
+
 /**
  * The Light property's extra attack with each off-hand weapon option. With
  * Nick it is part of the Attack action and keeps the Bonus Action, so only
@@ -2708,12 +2706,14 @@ function offHandExtraAttackActs(
   if (!combatantCanTakeActions(state, state.combatants.get(actorId))) return [];
   return offHandAttackActionOptionsForActor(state, actorId).flatMap(
     (offHand): readonly BattleActDiscoveryCandidate[] => {
-      if (
-        !offHandAttackPrerequisiteMet(state, actorId, offHand) ||
-        attackTargetChoices(state, actorId, offHand).length === 0
-      )
-        return [];
-      const initialHoles = [attackTargetHole(state, actorId, offHand)];
+      if (!offHandAttackPrerequisiteMet(state, actorId, offHand)) return [];
+      const targetHole = offeredOrdinaryAttackTargetHole(
+        state,
+        actorId,
+        offHand,
+      );
+      if (targetHole === undefined) return [];
+      const initialHoles = [targetHole];
       const selection = attackExecutionSelectionForOption(offHand);
       if (offHandAttackNickProcedureRef(state, actorId, offHand) !== undefined)
         return [
