@@ -111,7 +111,7 @@ import {
   statBlockLegendaryActionWindowIsOpen,
 } from "./creature-state-execution.ts";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
-import { resolveWeaponBoltThrow } from "./thrown-weapon-bolt.ts";
+import { resolveWeaponBoltThrow } from "./thrown-weapon-bolt-resolution.ts";
 import { resolveWornItemChargeThrow } from "./worn-item-detonation.ts";
 import { consumeOrCloseLegendaryActionWindow } from "./legendary-action-window.ts";
 import {
