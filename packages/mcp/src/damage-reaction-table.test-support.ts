@@ -11,7 +11,7 @@ import { PlaySessionIdSchema } from "./play-session.ts";
 import { createDndMcpProtocolServer } from "./protocol-server.ts";
 
 export const SURFACES = ["regular", "chatgpt"] as const;
-type Surface = (typeof SURFACES)[number];
+export type Surface = (typeof SURFACES)[number];
 export type Json = Readonly<Record<string, unknown>>;
 
 const LOCAL_HOST = { tag: "localProcess" } as const;
@@ -70,6 +70,7 @@ const PlayedSchema = Schema.Struct({
               hp: Schema.Number,
               reactionAvailable: Schema.Boolean,
               movement: Schema.Struct({ speedFeet: Schema.Number }),
+              awayFromBattlefield: Schema.optionalKey(Schema.String),
             }),
           ),
         }),
@@ -118,10 +119,42 @@ export class Table {
     this.#client = client;
   }
 
-  static async play(
+  /** Plays from an empty session, with what the tools themselves make. */
+  static open(
+    surface: Surface,
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    return Table.#host(surface, (table) => game(table));
+  }
+
+  static play(
     surface: Surface,
     { session, sheets }: Battle,
     game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    return Table.#host(surface, async (table, { playSessions }) => {
+      const dealt = await playSessions.run(
+        Schema.decodeUnknownSync(PlaySessionIdSchema)(table.#playSessionId),
+        LOCAL_HOST,
+        ({ sessionStore }) => {
+          for (const sheet of sheets) {
+            const { battleId } = session.state;
+            sessionStore.characters.set({ tag: "inBattle", sheet, battleId });
+          }
+          return sessionStore.storeActiveBattle(session);
+        },
+      );
+      expect(Result.isSuccess(dealt)).toBe(true);
+      await game(table);
+    });
+  }
+
+  static async #host(
+    surface: Surface,
+    game: (
+      table: Table,
+      host: ReturnType<typeof createDndMcpProtocolServer>,
+    ) => Promise<void>,
   ): Promise<void> {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
@@ -139,19 +172,7 @@ export class Table {
       table.#playSessionId = Schema.decodeUnknownSync(
         Schema.Struct({ playSessionId: PlaySessionIdSchema }),
       )(json).playSessionId;
-      const dealt = await host.playSessions.run(
-        Schema.decodeUnknownSync(PlaySessionIdSchema)(table.#playSessionId),
-        LOCAL_HOST,
-        ({ sessionStore }) => {
-          for (const sheet of sheets) {
-            const { battleId } = session.state;
-            sessionStore.characters.set({ tag: "inBattle", sheet, battleId });
-          }
-          return sessionStore.storeActiveBattle(session);
-        },
-      );
-      expect(Result.isSuccess(dealt)).toBe(true);
-      await game(table);
+      await game(table, host);
     } finally {
       await client.close();
       await host.server.close();
@@ -299,8 +320,8 @@ export class Table {
     );
   }
 
-  async endTurn(): Promise<void> {
-    await this.act(({ label }) => label === "End Turn", []);
+  endTurn(answers: readonly Answer[] = []): Promise<Played> {
+    return this.act(({ label }) => label === "End Turn", answers);
   }
 
   /** The table can go on: this turn ends, and then the battle does. */
@@ -333,6 +354,12 @@ export const reactionIsAvailable = (played: Played, id: string) =>
   played.operation.result.envelope.checkpoint.combatants.find(
     ({ combatantId: candidate }) => candidate === id,
   )?.reactionAvailable;
+
+/** Where the creature is while it isn't on the battlefield. */
+export const awayPlaceOf = (played: Played, id: string) =>
+  played.operation.result.envelope.checkpoint.combatants.find(
+    ({ combatantId: candidate }) => candidate === id,
+  )?.awayFromBattlefield;
 
 /** The creature's Hit Points. */
 export const hitPointsOf = (played: Played, id: string) =>
