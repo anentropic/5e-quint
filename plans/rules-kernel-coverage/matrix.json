@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 256,
-    "covered": 240,
+    "total": 257,
+    "covered": 241,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 208,
+      "battle": 209,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 240,
+      "covered": 241,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -9429,6 +9429,32 @@
         "UBIQUITOUS_LANGUAGE.md#Spellcasting"
       ],
       "title": "Battle spell's lingering square of Difficult Terrain asks a creature for a save as the area appears, as it enters and as it ends its turn there, once a turn; failing it deals damage and gives the Restrained condition until the spell ends or the creature takes an action to escape"
+    },
+    {
+      "id": "BATTLE.SPELL.SUNLIGHT_EMISSION_LIFECYCLE",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-daylight.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-sunlight-emission"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/sunlight-emission.ts",
+        "packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Daylight",
+        ".references/srd-5.2.1/spells.md#Darkness",
+        "UBIQUITOUS_LANGUAGE.md#Vision and Light"
+      ],
+      "title": "Battle spell sheds sunlight from a point or an object for its duration without Concentration, and spell-created Darkness of a low enough level that the table reports in it ends, whichever came first"
     }
   ],
   "battleHoleFrontier": [
@@ -13350,6 +13376,10 @@
     {
       "obligationIds": ["BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"],
       "profileId": "spell.invocation-restraining-area-save-damage"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.SUNLIGHT_EMISSION_LIFECYCLE"],
+      "profileId": "spell.invocation-sunlight-emission"
     }
   ],
   "qntOwnerRoles": [
@@ -18247,6 +18277,18 @@
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-restraining-area-save-damage-examples.qnt",
       "role": "proof-only"
+    },
+    {
+      "evidence": "Pure rules for how far the sunlight reaches, when opaque cover blocks it, which Darkness it dispels as either is cast or as they come to overlap later, and whose Concentration ends with that Darkness.",
+      "obligationIds": ["BATTLE.SPELL.SUNLIGHT_EMISSION_LIFECYCLE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Executable examples check both edges of the light, cover on a point and on an object, every Darkness level, Darkness cast before and into the sunlight and released by a glyph, and the last round of the hour.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core-examples.qnt",
+      "role": "proof-only"
     }
   ],
   "qntRegistry": [
@@ -20629,6 +20671,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-staged-save-condition-lifecycle-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core.qnt",
       "role": "semantic-core"
     },
     {
@@ -28432,6 +28484,32 @@
         "packages/shared-algebras/proofs/rule-core/spell-restraining-area-save-damage.qnt"
       ],
       "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "constant-def",
+        "int",
+        "bool",
+        "list",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.SPELL.SUNLIGHT_EMISSION_LIFECYCLE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-sunlight-emission-core.qnt"
+      ],
+      "status": "generation-subset-clean"
     }
   ],
   "generatorReadinessBacklog": [],
@@ -28782,6 +28860,7 @@
     "spell.invocation-spike-growth-movement-hazard",
     "spell.invocation-spirit-guardians-moving-emanation",
     "spell.invocation-spiritual-weapon-attack-proxy",
+    "spell.invocation-sunlight-emission",
     "spell.invocation-turn-start-poison-area",
     "spell.invocation-unhindered-movement",
     "spell.invocation-warding-bond-linked-effect",

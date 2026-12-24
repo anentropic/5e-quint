@@ -27,6 +27,7 @@ import type {
   ActionSpellBattleResolutionInput,
   BonusActionSpellBattleResolutionInput,
   BattleMagicalDarknessAreaChoice,
+  BattleSpellCreatedLightAreaOverlap,
   BattleCasterDesignatedSelfEmanationAreaChoice,
   BattleDamageTypeChoiceHole,
   BattleSelfEmanationAreaChoice,
@@ -49,6 +50,7 @@ import {
   applyPersistentAreaTraitCastEffect,
   applyDirectionalPersistentAreaCastEffect,
   applyMagicalDarknessPointOriginCastEffect,
+  stateAfterMagicalDarknessDispelsLight,
   applyTranslatingPersistentAreaAreaHazardCastEffect,
   applyOriginAttachedPersistentAreaAreaHazardCastEffect,
   applyStationaryPersistentAreaAreaHazardCastEffect,
@@ -74,6 +76,9 @@ import { validateDirectionalPersistentAreaAreaPushFacts } from "./directional-ar
 import type { SpellFillSet } from "./spells-resolve-fill-set.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
 import { isTrackedOngoingSpellLightEmitter } from "./magic-suppression-ongoing-effect.ts";
+import { sunlightDispelledDarknessMaxSpellLevel } from "./sunlight-and-darkness.ts";
+import { spellInvocationEffectiveSpellLevel } from "./spells-effective-level.ts";
+import { breakBattleConcentration } from "./damage-apply.ts";
 import type { CharacterBattleMetamagicOptionFact } from "../character-battle-resource-execution.ts";
 
 const byProcedure = Match.discriminator("procedure");
@@ -452,14 +457,52 @@ export function resolveMagicalDarknessPointOriginSpellAct(input: {
     actorId: input.actorId,
     invocation: input.invocation,
     resource: input.releaseResource ?? ordinarySpellCastResource(),
-    applyEffect: (state) =>
-      applyMagicalDarknessPointOriginCastEffect({
-        state,
-        actorId: input.actorId,
+    applyEffect: (resourcedState) => {
+      const state = stateAfterMagicalDarknessDispelsLight({
+        state: resourcedState,
         areaChoice,
         invocation: input.invocation,
-      }),
+      });
+      if (
+        !areaChoice.spellCreatedLightOverlaps.some(({ effectRef }) =>
+          sunlightDispelsCastDarkness(state, effectRef, input.invocation),
+        )
+      ) {
+        return applyMagicalDarknessPointOriginCastEffect({
+          state,
+          actorId: input.actorId,
+          areaChoice,
+          invocation: input.invocation,
+        });
+      }
+      // The sunlight it appeared in dispels it. A glyph's release has no
+      // Concentration to end.
+      return input.releaseResource?.kind === "storedGlyphSpellRelease"
+        ? state
+        : breakBattleConcentration(state, input.actorId);
+    },
   });
+}
+
+function sunlightDispelsCastDarkness(
+  state: BattleState,
+  emitterRef: BattleSpellCreatedLightAreaOverlap["effectRef"],
+  invocation: Extract<
+    BattleExecutableSpellInvocation,
+    { readonly procedure: "magicalDarknessPointOrigin" }
+  >,
+): boolean {
+  const sunlight = state.lightEmitters.find(
+    ({ effectRef }) => effectRef === emitterRef,
+  );
+  const maxSpellLevel =
+    sunlight === undefined
+      ? undefined
+      : sunlightDispelledDarknessMaxSpellLevel(state, sunlight);
+  return (
+    maxSpellLevel !== undefined &&
+    spellInvocationEffectiveSpellLevel(invocation) <= maxSpellLevel
+  );
 }
 
 function magicalDarknessAreaChoiceInvalidReason(
@@ -478,9 +521,10 @@ function magicalDarknessAreaChoiceInvalidReason(
     }
     if (
       emitter.sourceSpellLevel >
-      invocation.dispelledSpellCreatedLightMaxSpellLevel
+        invocation.dispelledSpellCreatedLightMaxSpellLevel &&
+      !sunlightDispelsCastDarkness(state, overlap.effectRef, invocation)
     ) {
-      return "Darkness can only dispel overlapping spell-created light at or below its supported spell level limit.";
+      return "A Darkness overlap must name spell-created light that the Darkness dispels, or sunlight that dispels the Darkness.";
     }
   }
   return null;
@@ -942,7 +986,11 @@ export function resolveStationaryPersistentAreaAreaHazardSpellAct(input: {
   readonly releaseResource?: AreaOngoingSpellReleaseResource;
 }): BattleResolutionResult {
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (areaOngoingSpellFillSetHasUnrelatedFills(input.fillSet)) {
+  if (
+    areaOngoingSpellFillSetHasUnrelatedFills(input.fillSet) ||
+    (input.fillSet.areaChoice !== undefined &&
+      !("areaId" in input.fillSet.areaChoice))
+  ) {
     return invalidResult(
       input.input.state,
       "invalidFill",
