@@ -1588,9 +1588,23 @@ function saveGatedConditionRepeatSaveFromFacts(
   return save;
 }
 
+/**
+ * A charm on one creature that needn't be a Beast: Dominate Person, Geas,
+ * Suggestion. Only Dominate Beast's has a Battle procedure, so a spell with
+ * another one is left without a Battle owner.
+ */
+function isUnownedSingleTargetCharm(phase: SaveGatePhase): boolean {
+  return (
+    isSingleTargetPhase(phase) &&
+    saveGatedConditionFailedCondition(phase) === "charmed" &&
+    !isSingleCreatureTypeFilter(phaseTargetTypeFilter(phase), "beast")
+  );
+}
+
 function isSaveGatedConditionRootShape(
   phase: SaveGatePhase,
 ): phase is SaveGatedConditionRootPhase {
+  if (isUnownedSingleTargetCharm(phase)) return false;
   return saveGateFailedEffects(phase).some(
     (effect) =>
       effect.kind === "compelled_dash_away_each_turn" ||
@@ -2265,6 +2279,14 @@ function saveGatedConditionVariantFromCondition(
     : "charm";
 }
 
+function phaseTargetTypeFilter({
+  attachment,
+}: SaveGatePhase): readonly CreatureType[] | undefined {
+  return attachment.kind === "hole" && attachment.value.kind === "target"
+    ? targetSelectionTypeFilter(attachment.value.selection)
+    : undefined;
+}
+
 function isSingleTargetPhase({ attachment }: SaveGatePhase): boolean {
   return (
     attachment.kind === "hole" &&
@@ -2361,14 +2383,7 @@ function saveGatedConditionVariantFacts(
   variant: SaveGatedConditionVariant,
   phase: SaveGatePhase,
 ): SaveGatedConditionVariantFacts {
-  const targetSelection =
-    phase.attachment.kind === "hole" && phase.attachment.value.kind === "target"
-      ? phase.attachment.value.selection
-      : null;
-  const targetTypeFilter =
-    targetSelection === null
-      ? undefined
-      : targetSelectionTypeFilter(targetSelection);
+  const targetTypeFilter = phaseTargetTypeFilter(phase);
   const humanoidTarget =
     targetTypeFilter?.length === 1 && targetTypeFilter[0] === "humanoid";
   return Match.value(variant).pipe(
@@ -5468,6 +5483,9 @@ function representedSaveGatedDamage(
   const phase = spell.mechanics.phases[0];
   if (phase?.kind !== "save_gate") return null;
   if (!isSaveGatedDamageRootShape(phase)) return null;
+  // Contact Other Plane: the caster's own save against what its spell does to
+  // it. No Battle procedure rolls that, so the spell has no Battle owner.
+  if (phase.attachment.kind === "self") return null;
   return {
     phase,
     phaseCount: spell.mechanics.phases.length,
