@@ -86,6 +86,30 @@ module statBlockMultiattackExamples {
     }
   }
 
+  run test_an_attack_that_can_replace_one_other_is_made_at_most_once = {
+    // Three Bite attacks, one of which a Tail attack can replace.
+    val activated = activateStatBlockMultiattack(
+      initialStatBlockMultiattackState,
+      {
+        dispatchOccurrences: List(List(0), List(0), List(0, 1)),
+        alternativeOccurrences: List(),
+      },
+      AllListedDispatches,
+    )
+    val bitten = resolveStatBlockMultiattackDispatch(activated, 0)
+    val bittenTwice = resolveStatBlockMultiattackDispatch(bitten, 0)
+    val tailed = resolveStatBlockMultiattackDispatch(activated, 1)
+    all {
+      assert(statBlockMultiattackDispatchResourceCount(activated) == 3),
+      assert(statBlockMultiattackPendingOccurrences(bitten) == List(List(0), List(0, 1))),
+      assert(statBlockMultiattackPendingOccurrences(bittenTwice) == List(List(0, 1))),
+      assert(resolveStatBlockMultiattackDispatch(bittenTwice, 0) == StatBlockMultiattackActionSpent),
+      assert(resolveStatBlockMultiattackDispatch(bittenTwice, 1) == StatBlockMultiattackActionSpent),
+      assert(statBlockMultiattackPendingOccurrences(tailed) == List(List(0), List(0))),
+      assert(resolveStatBlockMultiattackDispatch(tailed, 1) == tailed),
+    }
+  }
+
   run test_the_first_attack_picks_between_the_two_options = {
     // One Claws attack and one Tail attack, or two Hurl Flame attacks.
     val profile = {
@@ -117,13 +141,21 @@ module statBlockMultiattackExamples {
     }
   }
 
-  run test_overlapping_occurrences_are_not_a_legal_profile = all {
+  run test_only_a_later_wider_occurrence_can_overlap = all {
+    assert(legalStatBlockMultiattackProfile({
+      dispatchOccurrences: List(List(0), List(0, 1), List(0, 1, 2)),
+      alternativeOccurrences: List(),
+    })),
     assert(not(legalStatBlockMultiattackProfile({
       dispatchOccurrences: List(List(0), List(1)),
       alternativeOccurrences: List(List(1)),
     }))),
     assert(not(legalStatBlockMultiattackProfile({
-      dispatchOccurrences: List(List(0), List(0, 1)),
+      dispatchOccurrences: List(List(0, 1), List(0)),
+      alternativeOccurrences: List(),
+    }))),
+    assert(not(legalStatBlockMultiattackProfile({
+      dispatchOccurrences: List(List(0, 1), List(1, 2)),
       alternativeOccurrences: List(),
     }))),
     assert(not(legalStatBlockMultiattackProfile({
@@ -137,7 +169,7 @@ module statBlockMultiattackExamples {
     assert(
       activateStatBlockMultiattack(
         initialStatBlockMultiattackState,
-        { dispatchOccurrences: List(List(0), List(0, 1)), alternativeOccurrences: List() },
+        { dispatchOccurrences: List(List(0, 1), List(0)), alternativeOccurrences: List() },
         AllListedDispatches,
       ) == StatBlockMultiattackReadyToAct
     ),

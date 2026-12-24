@@ -762,6 +762,14 @@ function multiattackStatBlock(): StatBlockRecord {
               ],
               count: { kind: "literal", value: PositiveInteger(2) },
             },
+            {
+              procedureOrdinals: [
+                authoredProcedureOrdinal(1),
+                authoredProcedureOrdinal(2),
+                authoredProcedureOrdinal(3),
+              ],
+              count: { kind: "literal", value: PositiveInteger(1) },
+            },
           ],
         }),
       ],

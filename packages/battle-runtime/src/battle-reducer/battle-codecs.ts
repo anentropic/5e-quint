@@ -9,6 +9,7 @@ import {
 } from "./exhaustion.ts";
 import { BattleHoleIdSchema } from "../identity.ts";
 import { StatBlockSpellInvocationDeltasSchema } from "@dnd/surface/surface/schema";
+import { multiattackChoiceCanFollow } from "@dnd/surface/surface/stat-block-types";
 import { statBlockSpellDispatchBindingsAreValid } from "../stat-block-spell-invocation-selection.ts";
 import { statBlockSpellInvocationProcedureRef } from "../identity.ts";
 import {
@@ -9232,7 +9233,7 @@ function multiattackBindingDispatchIsValid(
     dispatchRefs.length > 0 &&
     dispatchRefs.every((ref) => actionAttackRefs.has(ref)) &&
     !listed.flat().some((ref) => alternativeRefs.has(ref)) &&
-    multiattackOccurrencesAreEqualOrDisjoint(occurrences) &&
+    multiattackOccurrencesAreOrdered(occurrences) &&
     multiattackDispatchesRespectLimitedUse(
       occurrences.flatMap((occurrence) =>
         occurrence.length === 1 ? occurrence : [],
@@ -9243,26 +9244,19 @@ function multiattackBindingDispatchIsValid(
 }
 
 /**
- * A procedure listed by two Multiattack occurrences is listed by equal
- * occurrences, so any occurrence that lists an attack can pay for it.
+ * No occurrence lists an attack twice, and the first that lists an attack can
+ * pay for it without giving up another attack the creature could still make.
  */
-function multiattackOccurrencesAreEqualOrDisjoint(
+function multiattackOccurrencesAreOrdered(
   occurrences: readonly (readonly BattleStatBlockProcedureExecutionRef[])[],
 ): boolean {
-  const occurrenceKeyByRef = new Map<
-    BattleStatBlockProcedureExecutionRef,
-    string
-  >();
-  for (const occurrence of occurrences) {
-    const key = JSON.stringify(occurrence);
-    if (new Set(occurrence).size !== occurrence.length) return false;
-    for (const procedureRef of occurrence) {
-      const seenKey = occurrenceKeyByRef.get(procedureRef);
-      if (seenKey !== undefined && seenKey !== key) return false;
-      occurrenceKeyByRef.set(procedureRef, key);
-    }
-  }
-  return true;
+  return occurrences.every(
+    (later, index) =>
+      new Set(later).size === later.length &&
+      occurrences
+        .slice(0, index)
+        .every((earlier) => multiattackChoiceCanFollow(earlier, later)),
+  );
 }
 
 function bonusActionOptionBindingIsNonempty(

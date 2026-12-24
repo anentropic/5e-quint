@@ -3,6 +3,7 @@ import { AttackHitTriggerSchema } from "./schema-attack-outcome.ts";
 import {
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
   STAT_BLOCK_CURSE_LONG_REST_LIMITS,
+  multiattackChoiceCanFollow,
   multiattackDispatchProcedureOrdinals,
   multiattackOptions,
   statBlockGearEntry,
@@ -7623,6 +7624,28 @@ function hasStrictlyIncreasingProcedureOrdinals(
   );
 }
 
+/**
+ * Dispatches are in the order of their last ordinals, and of their lengths where
+ * those are equal. So one that offers all the attacks of another, and more,
+ * always comes after it.
+ */
+function hasOrderedMultiattackChoices(
+  choices: ReadonlyArray<ReadonlyNonEmptyArray<StatBlockProcedureOrdinal>>,
+): boolean {
+  return choices.every((later, index) =>
+    choices.slice(0, index).every((earlier) => {
+      const earlierLast = earlier[earlier.length - 1]!;
+      const laterLast = later[later.length - 1]!;
+      return (
+        multiattackChoiceCanFollow(earlier, later) &&
+        (laterLast === earlierLast
+          ? later.length > earlier.length
+          : laterLast > earlierLast)
+      );
+    }),
+  );
+}
+
 function hasExecutableMultiattackDispatches(
   entries: ReadonlyArray<StatBlockProcedureEntry>,
 ): boolean {
@@ -7636,7 +7659,9 @@ function hasExecutableMultiattackDispatches(
     const options = multiattackOptions(entry.procedure).map((dispatches) =>
       dispatches.map(multiattackDispatchProcedureOrdinals),
     );
-    const ordinals = options.flat(2);
+    const optionOrdinals = options.flatMap((choices) => [
+      ...new Set(choices.flat()),
+    ]);
     return (
       options
         .flat()
@@ -7645,13 +7670,9 @@ function hasExecutableMultiattackDispatches(
             choice.map((procedureOrdinal) => ({ procedureOrdinal })),
           ),
         ) &&
-      options.every((dispatchOrdinals) =>
-        hasStrictlyIncreasingProcedureOrdinals(
-          dispatchOrdinals.map(([procedureOrdinal]) => ({ procedureOrdinal })),
-        ),
-      ) &&
-      new Set(ordinals).size === ordinals.length &&
-      ordinals.every((procedureOrdinal) => {
+      options.every(hasOrderedMultiattackChoices) &&
+      new Set(optionOrdinals).size === optionOrdinals.length &&
+      optionOrdinals.every((procedureOrdinal) => {
         const target = entriesByOrdinal.get(procedureOrdinal);
         return (
           procedureOrdinal !== entry.procedureOrdinal &&
@@ -7718,7 +7739,7 @@ function strictlyIncreasingProcedureOrdinalsMessage(): string {
 }
 
 function executableMultiattackDispatchesMessage(): string {
-  return "Stat Block Multiattack dispatches must reference distinct executable authored procedure ordinals in the same section, in increasing order.";
+  return "Stat Block Multiattack dispatches must reference executable authored procedure ordinals in the same section, in increasing order of their last ordinals. Two dispatches can share an ordinal only if the later one has every ordinal of the earlier one, and more.";
 }
 
 /* v8 ignore next -- @preserve -- full-suite collection initializes this declarative binding before V8 attributes its outer statement; stat-block-procedure-schema.test.ts decodes it directly */

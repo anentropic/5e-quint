@@ -332,6 +332,30 @@ export const afterMultiattack = (state: BattleState): BattleState => {
   ).state;
 };
 
+/** The names of the attacks the monster can make now. */
+export const attackNames = (state: BattleState) => {
+  const offered = new Set(
+    attackActionOptionsForActor(state, goblinId).map((option) =>
+      option.kind === "statBlockAttack" ? option.procedureRef : undefined,
+    ),
+  );
+  return statBlockProcedurePresentationsForStateForTest(
+    state,
+    goblinId,
+  ).flatMap((presentation) =>
+    "name" in presentation && offered.has(presentation.procedureRef)
+      ? [presentation.name]
+      : [],
+  );
+};
+
+/** The battle after each of these attacks, in this order. */
+export const afterAttacks = (state: BattleState, ...names: readonly string[]) =>
+  names.reduce(
+    (before, attackName) => battleAfterAttack({ state: before, attackName }),
+    state,
+  );
+
 export const combatantHasCondition = (
   state: BattleState,
   condition: Condition,

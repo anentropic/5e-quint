@@ -1022,10 +1022,14 @@ function addMultiattackProcedureReferences(
     AuthoredStatBlockProcedureExecutionDecision
   >,
 ): void {
+  const referencedOrdinals = new Set<StatBlockProcedureOrdinal>();
   for (const dispatch of dispatches) {
     for (const referencedProcedureOrdinal of multiattackDispatchProcedureOrdinals(
       dispatch,
     )) {
+      // A wider dispatch offers the attacks of an earlier one again.
+      if (referencedOrdinals.has(referencedProcedureOrdinal)) continue;
+      referencedOrdinals.add(referencedProcedureOrdinal);
       add(
         "procedureReference",
         {

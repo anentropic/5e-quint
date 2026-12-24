@@ -5851,6 +5851,35 @@ const parseAlternativeMultiattack = (
       };
 };
 
+/**
+ * Projects "makes three X attacks. It can replace one attack with a Y attack"
+ * as two X attacks and one X or Y attack.
+ */
+const parseMultiattackWithReplacement = (
+  issueContext: ProjectionIssueContext,
+  entry: RawEntry,
+  section: ProcedureSection,
+): ProcedureProjection | undefined => {
+  const [, countWord, attack, replacement] =
+    entry.description.match(
+      /^The [^,]+? makes (two|three) ([^,]+?) attacks\. It can replace one attack with an? ([^,]+?) attack\.$/,
+    ) ?? [];
+  const count = numberWordValue(countWord);
+  const choice = multiattackChoiceNames(`${attack} or ${replacement}`);
+  return count === undefined || attack === undefined || choice === undefined
+    ? undefined
+    : {
+        section,
+        name: normalizedProcedureName(entry.name),
+        kind: "multiattack",
+        dispatches: [
+          { procedureName: attack, count: count - 1 },
+          { procedureNames: choice, count: 1 },
+        ],
+        resourceLimits: parseRawResourceLimits(issueContext, entry.name),
+      };
+};
+
 const parseSingleMultiattack = (
   issueContext: ProjectionIssueContext,
   entry: RawEntry,
@@ -6033,6 +6062,7 @@ const parseSimpleMultiattack = (
   return (
     parseListedMultiattack(issueContext, entry, section) ??
     parseAlternativeMultiattack(issueContext, entry, section) ??
+    parseMultiattackWithReplacement(issueContext, entry, section) ??
     parseSingleMultiattack(issueContext, entry, section)
   );
 };

@@ -17,9 +17,10 @@ module statBlockMultiattack {
 
   // One entry per dispatch occurrence. A single-ref occurrence names a fixed
   // attack; a longer one lists the attacks the creature may choose between for
-  // that occurrence ("using X or Y in any combination"). Distinct occurrences
-  // are equal or share no procedure, so the occurrence a dispatch consumes is
-  // determined by the procedure it uses.
+  // that occurrence ("using X or Y in any combination"). An occurrence shares no
+  // procedure with a later one, or the later one offers all of its procedures
+  // ("It can replace one attack with a Tail attack"). A dispatch consumes the
+  // first that offers its procedure, so wider choices stay open the longest.
   // `alternativeOccurrences` is what the creature can make instead ("or it makes
   // two Hurl Flame attacks"), often nothing. The first attack picks between them.
   type StatBlockMultiattackProfile = {
@@ -85,13 +86,15 @@ module statBlockMultiattack {
     occurrences.foldl(true, (legal, occurrence) =>
       legal and legalStatBlockMultiattackOccurrence(occurrence)
     ),
-    occurrences.foldl(true, (legal, left) =>
-      legal and occurrences.foldl(true, (comparable, right) =>
+    occurrences.foldl({ legal: true, earlier: List() }, (acc, later) => {
+      legal: acc.legal and acc.earlier.foldl(true, (comparable, occurrence) =>
         comparable and (
-          left == right or statBlockMultiattackOccurrencesDisjoint(left, right)
+          statBlockMultiattackOccurrencesDisjoint(occurrence, later) or
+          occurrence.foldl(true, (offered, ref) => offered and statBlockProcedureRefsContain(later, ref))
         )
-      )
-    ),
+      ),
+      earlier: acc.earlier.append(later),
+    }).legal,
   }
 
   pure def legalStatBlockMultiattackOptions(
@@ -171,7 +174,7 @@ module statBlockMultiattack {
       found or statBlockProcedureRefsContain(occurrence, procedureRef)
     )
 
-  // Removes the first pending occurrence that offers the procedure.
+  // Removes the first, and so the narrowest, occurrence that offers the procedure.
   pure def removeFirstStatBlockMultiattackOccurrence(
     occurrences: List[List[StatBlockProcedureRef]],
     procedureRef: StatBlockProcedureRef

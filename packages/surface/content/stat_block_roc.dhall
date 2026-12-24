@@ -10,11 +10,26 @@ in  { challengeRating = 11
       { abilityScores = { cha = 9, con = 20, dex = 10, int = 3, str = 28, wis = 10 }
       , ac.value = { kind = "literal", value = 15 }
       , actions =
-        [ S.textOnly
+        [ S.executable
             { procedureOrdinal = 1
-            , name = "Multiattack"
-            , description = "The roc makes two Beak attacks. It can replace one attack with a Talons attack."
-            , reason = "unsupported_action_shape"
+            , procedure =
+                S.multiattackWithChoices
+                  { name = "Multiattack"
+                  , dispatches =
+                    { first =
+                        S.DispatchChoice.Fixed
+                          { procedureOrdinal = 2
+                          , count = { kind = "literal", value = +1 }
+                          }
+                    , rest =
+                      [ S.DispatchChoice.Choice
+                          { procedureOrdinals =
+                            { first = 2, second = 3, rest = [] : List Natural }
+                          , count = { kind = "literal", value = +1 }
+                          }
+                      ]
+                    }
+                  }
             }
         , S.executable
             { procedureOrdinal = 2
