@@ -449,6 +449,16 @@ type StatBlockProcedureEffect =
       readonly expiresAt: { readonly kind: "target_next_turn_end" };
     }
   /**
+   * "Until the end of its next turn, the target can't take a Bonus Action or
+   * Reaction, its Speed decreases by 10 feet, and it can move or take one action
+   * on its turn, not both."
+   */
+  | {
+      readonly kind: "limit_to_move_or_action";
+      readonly speedDecreaseFeet: PositiveInteger;
+      readonly expiresAt: { readonly kind: "target_next_turn_end" };
+    }
+  /**
    * "If the target is a creature or a flammable object, it starts burning"; the
    * Magmin's Touch adds "that isn't being worn or carried" to the object, and
    * the devils' Hurl Flame names no creature.

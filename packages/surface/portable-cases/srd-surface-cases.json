@@ -85006,11 +85006,61 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Ice Spear",
-                  "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil's hand immediately after a ranged attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 10
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 30,
+                      "long": 120
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8,
+                            "flat": 5
+                          },
+                          "static": 14
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "cold",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "limit_to_move_or_action",
+                        "speedDecreaseFeet": 10,
+                        "expiresAt": {
+                          "kind": "target_next_turn_end"
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "thrownWeapon": {
+                      "kind": "returns",
+                      "to": "hand"
+                    },
+                    "name": "Ice Spear"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -177224,11 +177274,61 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Ice Spear",
-                  "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil's hand immediately after a ranged attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 10
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 30,
+                      "long": 120
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8,
+                            "flat": 5
+                          },
+                          "static": 14
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "cold",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "limit_to_move_or_action",
+                        "speedDecreaseFeet": 10,
+                        "expiresAt": {
+                          "kind": "target_next_turn_end"
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "thrownWeapon": {
+                      "kind": "returns",
+                      "to": "hand"
+                    },
+                    "name": "Ice Spear"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -246557,11 +246657,61 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Ice Spear",
-                  "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil's hand immediately after a ranged attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 10
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 30,
+                      "long": 120
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8,
+                            "flat": 5
+                          },
+                          "static": 14
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "cold",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "limit_to_move_or_action",
+                        "speedDecreaseFeet": 10,
+                        "expiresAt": {
+                          "kind": "target_next_turn_end"
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "thrownWeapon": {
+                      "kind": "returns",
+                      "to": "hand"
+                    },
+                    "name": "Ice Spear"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -317145,11 +317295,61 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Ice Spear",
-                  "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil's hand immediately after a ranged attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 10
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 30,
+                      "long": 120
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8,
+                            "flat": 5
+                          },
+                          "static": 14
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "cold",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "limit_to_move_or_action",
+                        "speedDecreaseFeet": 10,
+                        "expiresAt": {
+                          "kind": "target_next_turn_end"
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "thrownWeapon": {
+                      "kind": "returns",
+                      "to": "hand"
+                    },
+                    "name": "Ice Spear"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }

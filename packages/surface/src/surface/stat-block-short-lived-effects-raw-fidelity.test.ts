@@ -53,6 +53,15 @@ describe("short-lived hit effect RAW fidelity", () => {
     ],
     ["Frost Giant", "Great Bow", SPEED_DECREASE],
     ["Merfolk Skirmisher", "Ocean Spear", SPEED_DECREASE],
+    [
+      "Ice Devil",
+      "Ice Spear",
+      {
+        kind: "limit_to_move_or_action",
+        speedDecreaseFeet: 10,
+        expiresAt: { kind: "target_next_turn_end" },
+      },
+    ],
   ] as const)(
     "%s's %s does what its hit prints after the damage",
     (statBlock, procedure, effect) => {
@@ -89,6 +98,22 @@ describe("short-lived hit effect RAW fidelity", () => {
         rawProcedureProjection(MONSTERS, "Frost Giant", "Great Bow", source),
       ),
     ).toEqual([{ ...SPEED_DECREASE, feet: 15 }]);
+  });
+
+  test("the Speed decrease of Ice Spear is read too", () => {
+    const source = MONSTERS.source.replaceAll(
+      "its Speed decreases by 10 feet, and it can move",
+      "its Speed decreases by 15 feet, and it can move",
+    );
+    expect(source).not.toBe(MONSTERS.source);
+
+    expect(
+      effectsAfterDamage(
+        rawProcedureProjection(MONSTERS, "Ice Devil", "Ice Spear", source),
+      ),
+    ).toMatchObject([
+      { kind: "limit_to_move_or_action", speedDecreaseFeet: 15 },
+    ]);
   });
 
   test.each([
@@ -140,6 +165,20 @@ describe("short-lived hit effect RAW fidelity", () => {
       "Great Bow",
       "Speed decreases by 10 feet until the end of its next turn",
       "Speed decreases by 10 feet for 1 minute",
+    ],
+    [
+      "a limit that leaves the Bonus Action",
+      "Ice Devil",
+      "Ice Spear",
+      "can't take a Bonus Action or Reaction, its Speed",
+      "can't take a Reaction, its Speed",
+    ],
+    [
+      "a choice of move or Bonus Action",
+      "Ice Devil",
+      "Ice Spear",
+      "it can move or take one action on its turn, not both",
+      "it can move or take a Bonus Action on its turn, not both",
     ],
   ])(
     "%s keeps the attack text-only",

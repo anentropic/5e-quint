@@ -3,9 +3,13 @@
 // target can't take Reactions until the start of the balor's next turn." Frost
 // Giant, "Great Bow": "and the target's Speed decreases by 10 feet until the end
 // of its next turn." Merfolk Skirmisher, "Ocean Spear": "If the target is a
-// creature, its Speed decreases by 10 feet until the end of its next turn."
+// creature, its Speed decreases by 10 feet until the end of its next turn." Ice
+// Devil, "Ice Spear": "Until the end of its next turn, the target can't take a
+// Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or
+// take one action on its turn, not both."
 import { movementFeet } from "@dnd/shared/types";
 import type { CreatureAttackRollMechanics } from "@dnd/surface/surface/types";
+import { Match } from "effect";
 import type {
   StatBlockAttackLimit,
   StatBlockAttackLimitEffect,
@@ -21,7 +25,9 @@ export function statBlockAttackHitEffectIsLimit(
   effect: CreatureAttackHitEffect,
 ): effect is StatBlockAttackLimitEffect {
   return (
-    effect.kind === "prevent_reactions" || effect.kind === "decrease_speed"
+    effect.kind === "prevent_reactions" ||
+    effect.kind === "decrease_speed" ||
+    effect.kind === "limit_to_move_or_action"
   );
 }
 
@@ -52,13 +58,24 @@ export function supportedStatBlockAttackLimitRiders(
 function limitRider(
   effect: StatBlockAttackLimitEffect,
 ): StatBlockAttackLimitRider {
-  return effect.kind === "prevent_reactions"
-    ? { kind: "reactionsPrevented", expiresAt: effect.expiresAt.kind }
-    : {
-        kind: "speedDecreased",
-        feet: movementFeet(effect.feet),
-        expiresAt: effect.expiresAt.kind,
-      };
+  return Match.value(effect).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      prevent_reactions: ({ expiresAt }) => ({
+        kind: "reactionsPrevented" as const,
+        expiresAt: expiresAt.kind,
+      }),
+      decrease_speed: ({ feet, expiresAt }) => ({
+        kind: "speedDecreased" as const,
+        feet: movementFeet(feet),
+        expiresAt: expiresAt.kind,
+      }),
+      limit_to_move_or_action: ({ speedDecreaseFeet, expiresAt }) => ({
+        kind: "limitedToMoveOrAction" as const,
+        speedDecreaseFeet: movementFeet(speedDecreaseFeet),
+        expiresAt: expiresAt.kind,
+      }),
+    }),
+  );
 }
 
 /** The limit the attack's hit puts on its target, if it has one. */

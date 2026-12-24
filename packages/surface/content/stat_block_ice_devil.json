@@ -34,11 +34,61 @@
         }
       },
       {
-        "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil's hand immediately after a ranged attack.",
-        "kind": "textOnly",
-        "name": "Ice Spear",
+        "kind": "executable",
+        "procedure": {
+          "attackAbility": "str",
+          "attackBonus": {
+            "kind": "literal",
+            "value": 10
+          },
+          "attackType": "melee_or_ranged",
+          "kind": "attack_roll",
+          "name": "Ice Spear",
+          "onHit": [
+            {
+              "amount": {
+                "expr": {
+                  "dice": 2,
+                  "dieSize": 8,
+                  "flat": 5
+                },
+                "kind": "fixed",
+                "static": 14
+              },
+              "damageType": "piercing",
+              "kind": "damage"
+            },
+            {
+              "amount": {
+                "expr": {
+                  "dice": 3,
+                  "dieSize": 6
+                },
+                "kind": "fixed",
+                "static": 10
+              },
+              "damageType": "cold",
+              "kind": "damage"
+            },
+            {
+              "expiresAt": {
+                "kind": "target_next_turn_end"
+              },
+              "kind": "limit_to_move_or_action",
+              "speedDecreaseFeet": 10
+            }
+          ],
+          "rangeFeet": {
+            "long": 120,
+            "normal": 30
+          },
+          "reachFeet": 5,
+          "thrownWeapon": {
+            "kind": "returns",
+            "to": "hand"
+          }
+        },
         "procedureOrdinal": 2,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }

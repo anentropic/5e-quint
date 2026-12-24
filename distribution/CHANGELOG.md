@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- The Ice Devil's Ice Spear runs. Until the end of its next turn, its target
+  can't take Bonus Actions or Reactions, has 10 feet less Speed, and can move or
+  take one action on its turn, not both (ASSUMPTIONS A177). The devil's
+  Multiattack, which can replace a spear with a Tail attack, doesn't run yet.
+  Breaking: an authored `onHit` effect's `kind` can be `limit_to_move_or_action`;
+  the attack option's `limitRider` and an active effect can have the `kind`
+  `limitedToMoveOrAction`.
+- A creature that Abjure Foes limits to one of its move, action and Bonus Action
+  can make its move in parts, up to its Speed. A first part used to end its
+  movement for the turn (ASSUMPTIONS A177). If the action it takes is the Attack
+  action, it keeps its Extra Attacks, which it used to lose.
 - Stat Block attacks run whose hit does something to a target it reduces to 0 Hit
   Points: the Phase Spider's Bite, the Gibbering Mouther's Bite and the Vampire
   Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The

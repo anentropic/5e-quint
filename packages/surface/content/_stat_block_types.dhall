@@ -377,6 +377,7 @@ let Effect : Type =
       , creaturesAreUnaffected : Optional Bool
       , flammableObjects : Optional Text
       , feet : Optional Natural
+      , speedDecreaseFeet : Optional Natural
       , ability : Optional Text
       , dc : Optional Natural
       , unaffectedCreatureTypes : Optional (List Text)
@@ -417,6 +418,7 @@ let defaultEffect : Effect =
       , creaturesAreUnaffected = None Bool
       , flammableObjects = None Text
       , feet = None Natural
+      , speedDecreaseFeet = None Natural
       , ability = None Text
       , dc = None Natural
       , unaffectedCreatureTypes = None (List Text)
@@ -832,6 +834,14 @@ let decreaseSpeed : { feet : Natural } -> Effect =
         defaultEffect
         //  { kind = "decrease_speed"
             , feet = Some input.feet
+            , expiresAt = Some { kind = "target_next_turn_end" }
+            }
+
+let limitToMoveOrAction : { speedDecreaseFeet : Natural } -> Effect =
+      λ(input : { speedDecreaseFeet : Natural }) ->
+        defaultEffect
+        //  { kind = "limit_to_move_or_action"
+            , speedDecreaseFeet = Some input.speedDecreaseFeet
             , expiresAt = Some { kind = "target_next_turn_end" }
             }
 
@@ -2054,6 +2064,7 @@ in  { Effect
     , nextAttackRollBySourceAdvantage
     , preventReactions
     , decreaseSpeed
+    , limitToMoveOrAction
     , decreaseHitPointMaximumByDamageTaken
     , damageOfChosenResistanceType
     , damageUnaffectedByUnderwaterResistance

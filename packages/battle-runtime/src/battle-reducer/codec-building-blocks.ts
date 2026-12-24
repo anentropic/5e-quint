@@ -603,6 +603,11 @@ const StatBlockAttackLimitRiderSchema = Schema.Union([
     feet: MovementFeet,
     expiresAt: Schema.Literal("target_next_turn_end"),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("limitedToMoveOrAction"),
+    speedDecreaseFeet: MovementFeet,
+    expiresAt: Schema.Literal("target_next_turn_end"),
+  }),
 ]);
 
 const StatBlockAttackSavingThrowFailureSchema = Schema.Union([
