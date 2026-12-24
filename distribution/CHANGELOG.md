@@ -2,6 +2,10 @@
 
 ## 0.2.0 — unreleased
 
+- Breaking: `characterSheetResources` lists each recovery that works once until a Long
+  Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
+  resource with its `count` and `expended`. MCP's character output carries the
+  same row. Code that matches every resource `tag` needs a case for it.
 - A Fighter's Second Wind uses spent in a battle now stay spent afterwards.
   Settling a battle, and `end_battle`, report them in `resourceExpenditures`, a
   Fighter's sheet resources and `list_characters` show them, and the next battle
