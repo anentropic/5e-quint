@@ -4,7 +4,7 @@
     "plans/rules-kernel-coverage/qnt-owner-roles.jsonl"
   ],
   "provenance": {
-    "registryCommit": "2cbf7f7cc6278154dbe6d3dc2dff81ab2f70fc37",
+    "registryCommit": "886d71db4c9f4eb75ddb564f481f84312b516298",
     "generator": {
       "path": "scripts/spell-lifecycle-owner-manifest.cjs",
       "sha256": "ba903bab8bc134d711ea81052abfbf0c0ec78df56db45a273c909adbdda6d15f"
@@ -12,11 +12,11 @@
     "inputs": [
       {
         "path": "plans/rules-kernel-coverage/obligations.jsonl",
-        "sha256": "3093212de438f3e6177f35688494dd0a4bf0330200c1f92f500bfc1cfc5bc48d"
+        "sha256": "c5e7e571eb709ccf910406bb499011ce091f6e6045c58143900b054e46a5aa89"
       },
       {
         "path": "plans/rules-kernel-coverage/qnt-owner-roles.jsonl",
-        "sha256": "95bbd6e35ac6942eaa233df917df4bd1e2eaf0762d6774075e1c65ff74cac0d8"
+        "sha256": "0dbc25f0944421585f6b8a8e2ef67aadc1dc5f42a50700057992b12158340271"
       }
     ]
   },
@@ -568,6 +568,7 @@
     "packages/battle-runtime/src/battle-reducer/compelled-behavior-procedures.ts",
     "packages/battle-runtime/src/battle-reducer/composite-target-buff-effects.ts",
     "packages/battle-runtime/src/battle-reducer/controlled-vertical-suspension.ts",
+    "packages/battle-runtime/src/battle-reducer/creature-damage-application.ts",
     "packages/battle-runtime/src/battle-reducer/creature-size-change-application.ts",
     "packages/battle-runtime/src/battle-reducer/creature-size-change-effects.ts",
     "packages/battle-runtime/src/battle-reducer/creature-state-leaves.ts",
@@ -1158,7 +1159,7 @@
   ],
   "pathCounts": {
     "obligationCount": 76,
-    "sourceOrPure": 309,
+    "sourceOrPure": 310,
     "parityOrFixture": 133,
     "qntFixtureSpec": 51,
     "deferredLaterIssue": 2
