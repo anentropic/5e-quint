@@ -8,7 +8,9 @@ import { describe, expect, test } from "vitest";
 
 import javelinOfLightningInput from "../../surface/content/magic_item_javelin_of_lightning.json";
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
+import { battleStateWithAllocatedEffectForTest } from "./battle-effect-occurrence-allocation.test-support.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
+import { battleProcedureExecutionRefForTest } from "./battle-runtime.test-support.ts";
 import type { BattleRuntimeSession } from "./index.ts";
 import type {
   CharacterWeaponMagic,
@@ -220,6 +222,30 @@ describe("Weapon, +1, +2, or +3 in Battle", () => {
       "piercing",
       "lightning",
     ]);
+
+    const session = trueStrikeBattle(
+      { ...attack, weapon: { ...attack.weapon, magic } },
+      "simple",
+    );
+    const resistant = battleRuntimeSessionForTest({
+      ...session,
+      state: battleStateWithAllocatedEffectForTest({
+        state: session.state,
+        ownerId: spellTargetId,
+        effect: {
+          kind: "damageResistance",
+          sourceProcedureRef: battleProcedureExecutionRefForTest("resistance"),
+          sourceCombatantId: spellTargetId,
+          damageType: "lightning",
+          expiresAt: { kind: "untilDispelled" },
+        },
+      }),
+    });
+    // The target's Resistance halves Lightning damage, and nothing else.
+    expect(trueStrikeHit(resistant, "piercing").targetHp).toBe(
+      20 - (4 + 5 + 3),
+    );
+    expect(trueStrikeHit(resistant, "lightning").targetHp).toBe(20 - (3 + 5));
   });
 
   test("True Strike adds the +2 weapon's bonus to its attack and damage rolls", () => {
@@ -292,15 +318,22 @@ function trueStrikeBattle(
   });
 }
 
-/** Rolls 4 on the Longsword's die and 5 on True Strike's Radiant die. */
 function trueStrikeWithLongsword(session: BattleRuntimeSession) {
+  return trueStrikeHit(session, "radiant");
+}
+
+/** Rolls 4 on the weapon's die and 5 on True Strike's Radiant die. */
+function trueStrikeHit(
+  session: BattleRuntimeSession,
+  damageType: "radiant" | "piercing" | "lightning",
+) {
   const { state } = session;
   const act = spellAct({ session, spellId: trueStrikeUnitId });
   const { subject } = act;
   const damageTypeFill = {
     kind: "damageTypeChoice",
     holeId: requireHole(act.initialHoles, "damageTypeChoice").holeId,
-    value: "radiant",
+    value: damageType,
   } as const;
   const targetFill = attackTargetFill(
     requireResultHole(

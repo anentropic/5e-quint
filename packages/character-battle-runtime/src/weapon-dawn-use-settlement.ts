@@ -24,7 +24,10 @@ import {
   characterSheetBattleHandoffIssue,
   type CharacterSheetBattleHandoffIssue,
 } from "./battle-handoff-issue.ts";
-import { ownedItemIdOfWeapon, weaponStockKey } from "./weapon-dawn-use-init.ts";
+import {
+  ownedItemIdOfWeapon,
+  weaponStockKey,
+} from "./owned-weapon-object-id.ts";
 
 type SpentCopies = {
   readonly itemId: CharacterEquipmentItemId;

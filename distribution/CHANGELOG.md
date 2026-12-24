@@ -466,6 +466,8 @@
   have spent a use that returns at dawn. Settling a battle records the bolts it
   spent, and `applyCharacterSheetWeaponDawnReset` gives them back for an
   identified dawn, once for each dawn.
+- A character whose off hand names a copy of a weapon that is owned under its
+  main-hand id no longer brings one copy too many into battle.
 - Magic Resistance applies to a repeated save against a magical condition even
   after the creature that caused it has left the battle.
 - A repeated save against a condition from an item's spell keeps the DC that the

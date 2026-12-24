@@ -232,6 +232,29 @@ describe("a Javelin of Lightning in Battle", () => {
     ).toEqual(spent(2).weaponDawnUses);
   });
 
+  test("a javelin in the off hand can be a copy owned under its main-hand id", () => {
+    const pair = {
+      owned: [ownedWeapon(javelins, 2)],
+      loadout: {
+        weapon: { itemId: javelins, grip: "one_handed" },
+        offHandWeapon: { itemId: offHandJavelin },
+      },
+    } as const;
+    const battle = javelinBattle(pair);
+    expect(boltStates(battle.session)).toEqual(["ready", "ready"]);
+    expect(
+      requireSuccess(settled(battle, battle.session)).build.equipment,
+    ).toEqual(battle.sheet.build.equipment);
+    const after = throwBolt(throwBolt(battle.session));
+    expect(
+      requireSuccess(settled(battle, after)).build.equipment.weaponDawnUses,
+    ).toEqual(spent(2).weaponDawnUses);
+    expect(boltStates(javelinBattle({ ...pair, ...spent(1) }).session)).toEqual(
+      ["ready", "spentUntilDawn"],
+    );
+    expect(bolts(javelinBattle({ ...pair, ...spent(2) }).session)).toEqual([]);
+  });
+
   test("a battle without a bolt leaves the sheet as it was", () => {
     const untouched = javelinBattle();
     expect(

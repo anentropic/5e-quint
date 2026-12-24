@@ -74,7 +74,7 @@ const issues = (...weaponDawnUses: DawnUses) =>
 const afterDawn = (
   before: RetainedCharacterEquipment,
   occurrence: ReturnType<typeof dawn>,
-  itemId = javelins,
+  itemId: DawnUses[number]["itemId"] = javelins,
 ) =>
   equipmentAfterWeaponDawn({
     equipment: before,
