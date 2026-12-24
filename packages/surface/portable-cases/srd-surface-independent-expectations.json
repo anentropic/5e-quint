@@ -2302,6 +2302,13 @@
             "targetKind": "unit",
             "targetId": "mass_cure_wounds",
             "relation": "spell-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[81].mechanics.detonation.spellId",
+            "targetKind": "unit",
+            "targetId": "fireball",
+            "relation": "spell-reference"
           }
         ]
       }
