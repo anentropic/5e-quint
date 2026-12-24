@@ -23,6 +23,7 @@ export const FIGHTER = "fighter";
 
 export const CASTER = "caster";
 export const WARLOCK = "warlock";
+export const WIZARD = "wizard";
 
 export const JsonSchema = Schema.Record(Schema.String, Schema.Unknown);
 const ReadyCallSchema = Schema.Struct({

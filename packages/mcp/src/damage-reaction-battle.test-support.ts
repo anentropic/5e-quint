@@ -12,6 +12,7 @@ import { barbarianLevelPathScenario } from "../../character-creation-runtime/src
 import {
   CLASS_CANTRIP_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
+  WIZARD_PREPARED_SPELL_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
   classUnitId,
@@ -55,6 +56,7 @@ import {
   SATYR,
   SECOND_OGRE,
   WARLOCK,
+  WIZARD,
 } from "./damage-reaction-table.test-support.ts";
 
 /** Whether the sheet has the history of its creation, which a session keeps. */
@@ -258,6 +260,59 @@ export const casterAndTwoOgres = (cantrip: ReadiedCantrip) =>
       ),
       monsterBattleInput(
         combatantId(SECOND_OGRE),
+        5,
+        srdStatBlock(statBlockId("stat_block_ogre")),
+      ),
+    ],
+  });
+
+const { 8: wizardThroughEight } = wizardLevelPathScenario.levels;
+
+/** The Wizard, with Chromatic Orb and Mirror Image for its two Reactions. */
+const mirroringWizardScenario = {
+  ...wizardLevelPathScenario,
+  levels: {
+    ...wizardLevelPathScenario.levels,
+    8: {
+      choices: wizardThroughEight.choices.map((choice) => ({
+        ...choice,
+        optionIds: choice.optionIds.map((optionId) => {
+          if (optionId === "shield") return "chromatic_orb";
+          return optionId === "counterspell" &&
+            choice.choiceKey === WIZARD_PREPARED_SPELL_CHOICE_KEY
+            ? "mirror_image"
+            : optionId;
+        }),
+      })),
+    },
+  },
+};
+
+/** Two Wizards 9 with both spells, the one with Mirror Image first, and an Ogre. */
+export const orbAndMirrorWizards = () =>
+  battleOf({
+    battleIdText: "battle:orb-and-mirrors",
+    characters: (
+      [
+        [WIZARD, 20],
+        [CASTER, 10],
+      ] as const
+    ).map(([id, initiative]) =>
+      characterSheet({
+        characterIdText: `character:${id}`,
+        combatantId: combatantId(id),
+        build: createClassLevelPathBuild(
+          mirroringWizardScenario,
+          unitLibrary,
+          9,
+        ),
+        initiative,
+        unitLibrary,
+      }),
+    ),
+    monsters: [
+      monsterBattleInput(
+        combatantId(OGRE),
         5,
         srdStatBlock(statBlockId("stat_block_ogre")),
       ),
