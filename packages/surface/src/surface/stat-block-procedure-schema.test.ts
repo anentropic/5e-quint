@@ -582,6 +582,7 @@ describe("standalone Stat Block procedure sections", () => {
       withDispatches([fixed(2), choice(2, 5)]),
       withDispatches([fixed(5), choice(2, 5)]),
       withDispatches([choice(4, 5), choice(2, 4, 5)]),
+      withDispatches([fixed(4), fixed(5), choice(2, 5)]),
     ]) {
       expect(decode(StatBlockProcedureSectionSchema, replaceable)).toEqual(
         replaceable,

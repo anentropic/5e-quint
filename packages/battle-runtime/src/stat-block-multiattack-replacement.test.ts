@@ -121,6 +121,12 @@ describe("battle runtime: a Multiattack that can replace one attack with another
     expect(Result.isSuccess(decode([...replaceable, ...replaceable]))).toBe(
       false,
     );
+    // First in line, the replaceable attack would pay for an Ice Spear.
+    expect(
+      Result.isSuccess(
+        decode([...replaceable, ...saved.turn.actionResources.slice(0, -1)]),
+      ),
+    ).toBe(false);
   });
 
   test("a saved Multiattack lists the attack it can't replace first", () => {
