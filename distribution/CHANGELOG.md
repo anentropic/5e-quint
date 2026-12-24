@@ -5,8 +5,10 @@
 - The Troll's Loathsome Limbs run in battles. A Bloodied Troll that took 15 or
   more Slashing damage in a turn loses a limb as the turn ends, up to four times.
   The limb joins the battle as a Troll Limb with a turn directly after the
-  Troll's and the id `<troll's id>-severed-limb-<number>`, and the Troll has 1 Exhaustion level for each missing limb until it
-  regains Hit Points (ASSUMPTIONS.md A181).
+  Troll's, and the Troll has 1 Exhaustion level for each missing limb until it
+  regains Hit Points (ASSUMPTIONS.md A186).
+- The limbs' ids are `<the Troll's id>-severed-limb-<number>`. No other combatant
+  of the battle can have one of them.
 - Breaking: `startBattle` needs the Stat Block of the Troll Limb in the new
   `severedLimbStatBlock` of a Troll's input. The new `severedLimbStatBlock`
   function finds it in a Stat Block catalog, for any creature. A battle without it

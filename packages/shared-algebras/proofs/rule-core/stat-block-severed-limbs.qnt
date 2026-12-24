@@ -23,7 +23,7 @@ module statBlockSeveredLimbs {
 
   /// `damage` is of the trait's type alone. What Temporary Hit Points take
   /// counts, and what Resistance or Immunity takes off doesn't (ASSUMPTIONS.md
-  /// A181).
+  /// A186).
   pure def afterDamage(limbs: Limbs, damage: int): Limbs =
     if (damage <= 0) limbs
     else { ...limbs, damageThisTurn: limbs.damageThisTurn + damage }

@@ -1,4 +1,4 @@
-// The Troll's Loathsome Limbs (ASSUMPTIONS.md A181), played through the tools of
+// The Troll's Loathsome Limbs (ASSUMPTIONS.md A186), played through the tools of
 // both surfaces from `start_battle` to `end_battle`.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";

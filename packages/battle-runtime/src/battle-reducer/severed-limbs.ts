@@ -25,7 +25,7 @@ import {
 import { combatantIsBloodied } from "./hit-point-maximum.ts";
 
 /**
- * SRD 5.2.1 monsters-A-Z.md, "Troll", Loathsome Limbs (ASSUMPTIONS.md A181
+ * SRD 5.2.1 monsters-A-Z.md, "Troll", Loathsome Limbs (ASSUMPTIONS.md A186
  * records the readings).
  */
 export type CreatureWithSeverableLimbs = {

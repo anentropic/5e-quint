@@ -6894,7 +6894,7 @@
       "surfaceEvidence": [
         ".references/srd-5.2.1/monsters-A-Z.md#Troll",
         ".references/srd-5.2.1/rules-glossary.md#Exhaustion [Condition]",
-        "ASSUMPTIONS.md#A181"
+        "ASSUMPTIONS.md#A186"
       ],
       "title": "A Bloodied creature that takes enough damage of one type in a turn loses a limb, which becomes a creature of its own, and has Exhaustion for each missing limb until it regains Hit Points"
     },
