@@ -1540,6 +1540,24 @@ type EffectAtom =
       readonly impactAsNormalFall?: true;
     }
   | {
+      /**
+       * A barrier just large enough for its target, which nothing passes in or
+       * out, though the creature inside can breathe (Resilient Sphere).
+       */
+      readonly kind: "enclose_target";
+      readonly passage: "nothing_in_or_out";
+      readonly damageAcrossBarrier: "none";
+      readonly barrierDamage: "immune_to_all_damage";
+      readonly breathing: "can_breathe_inside";
+      readonly weight: "weightless";
+      readonly rolledByEnclosedCreature: {
+        readonly cost: "action";
+        readonly maxDistance: "half_speed";
+      };
+      readonly movableBy: "other_creatures";
+      readonly destroyedBySpellId: UnitId;
+    }
+  | {
       readonly kind: "levitate_target";
       readonly initialRiseMaxFeet: 20;
       readonly suspension: "spell_duration";
@@ -2734,6 +2752,15 @@ export const TargetStateFilterSchema = Schema.Union([
   Schema.Tuple([Schema.Literal("zero_hp_not_dead")]),
   Schema.Tuple([Schema.Literal("dead")]),
 ]);
+export const SizeSchema = Schema.Literals([
+  "tiny",
+  "small",
+  "medium",
+  "large",
+  "huge",
+  "gargantuan",
+]);
+
 const CreatureTargetKindsSchema = nonEmpty(Schema.Literal("creature"));
 const CreatureOrObjectTargetKindsSchema = Schema.Union([
   Schema.Tuple([Schema.Literal("creature"), Schema.Literal("object")]),
@@ -2814,6 +2841,7 @@ export const TargetSelectionSchema = Schema.Union([
       }),
     ),
     creatureDisposition: optionalExact(TargetDispositionSchema),
+    maxCreatureSize: optionalExact(SizeSchema),
   }),
   Schema.Struct({
     mode: Schema.Literal("one"),
@@ -3063,15 +3091,6 @@ export const CreatureTargetAttachmentSchema = Schema.Union([
 export const TargetAttachmentSchema = Schema.Union([
   TargetAttachmentBaseSchema,
   makeHoleSchema(TargetAttachmentBaseSchema),
-]);
-
-export const SizeSchema = Schema.Literals([
-  "tiny",
-  "small",
-  "medium",
-  "large",
-  "huge",
-  "gargantuan",
 ]);
 
 export const CreatureSizeFilterSchema = Schema.Struct({
@@ -4159,6 +4178,23 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           impactAsNormalFall: optionalExact(Schema.Literal(true)),
         }),
         Schema.Struct({
+          kind: Schema.Literal("enclose_target"),
+          passage: Schema.Literal("nothing_in_or_out"),
+          damageAcrossBarrier: Schema.Literal("none"),
+          barrierDamage: Schema.Literal("immune_to_all_damage"),
+          breathing: Schema.Literal("can_breathe_inside"),
+          weight: Schema.Literal("weightless"),
+          rolledByEnclosedCreature: Schema.Struct({
+            cost: Schema.Literal("action"),
+            maxDistance: Schema.Literal("half_speed"),
+          }),
+          movableBy: Schema.Literal("other_creatures"),
+          destroyedBySpellId: surfaceReference(
+            Schema.String,
+            "spell-reference",
+          ),
+        }),
+        Schema.Struct({
           kind: Schema.Literal("levitate_target"),
           initialRiseMaxFeet: Schema.Literal(20),
           suspension: Schema.Literal("spell_duration"),
@@ -4864,7 +4900,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           shape: optionalExact(AreaShapeSpecSchema),
           consumable: optionalExact(Schema.Literal(true)),
           durability: optionalExact(CreatedObjectDurabilitySchema),
-        }),
+          // Named, so that the published JSON schema refers to its many shapes.
+          // Ajv checks what isn't a reference in one function, which ran out of
+          // Node 24's stack.
+        }).pipe(Schema.annotate({ identifier: "CreateObjectEffect" })),
         Schema.Struct({
           kind: Schema.Literal("create_illusion"),
           maxSize: SizeSchema,

@@ -47,6 +47,7 @@ import { saveGatedConditionWithRepeatProfile } from "./staged-save-condition.ts"
 import { saveGatedAreaControlProfile } from "./area-control-condition.ts";
 import { fixedCostMovementReplacementProfile } from "./fixed-cost-movement-replacement.ts";
 import { controlledVerticalSuspensionProfile } from "./levitated-creature.ts";
+import { enclosingBarrierProfile } from "./enclosing-barrier.ts";
 import { makeStableProfile } from "./make-stable.ts";
 import { reviveDeadCreatureProfile } from "./revive-dead-creature.ts";
 import { weaponAttackDamageEnhancementProfile } from "./weapon-attack-enhancement.ts";
@@ -595,6 +596,14 @@ const controlledVerticalSuspensionRegistration: ControlledVerticalSuspensionRegi
     typeof controlledVerticalSuspensionProfile
   >(controlledVerticalSuspensionProfile);
 
+type EnclosingBarrierRegistration = RegisteredProfileDeclaration<
+  typeof enclosingBarrierProfile
+>;
+const enclosingBarrierRegistration: EnclosingBarrierRegistration =
+  registeredSpellProcedureDeclaration<typeof enclosingBarrierProfile>(
+    enclosingBarrierProfile,
+  );
+
 type ScalarBuffRegistration = RegisteredProfileDeclaration<
   typeof scalarBuffProfile
 >;
@@ -1046,6 +1055,7 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
   creatureSizeIncrease: creatureSizeIncreaseRegistration,
   creatureSizeDecrease: creatureSizeDecreaseRegistration,
   controlledVerticalSuspension: controlledVerticalSuspensionRegistration,
+  enclosingBarrier: enclosingBarrierRegistration,
   scalarBuff: scalarBuffRegistration,
   directHitPointRestoration: directHitPointRestorationRegistration,
   grantedAlternateActionCost: grantedAlternateActionCostRegistration,

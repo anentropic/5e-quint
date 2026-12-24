@@ -1,6 +1,5 @@
 import type { BattleFrightenedSourceSightWitness } from "../battle-state-execution.ts";
 import type { CoverType, MovementFeet } from "@dnd/shared/types";
-import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { projectileDeflectionRequest } from "./projectile-deflection.ts";
 import { combatantSenses } from "./observer-senses.ts";
 import {
@@ -233,6 +232,7 @@ import {
   type AttackRollModeMeans,
 } from "./attack-roll-mode-collector.ts";
 import { rolledTurnBehaviorAllowsOnlyOneMeleeAttack } from "./rolled-turn-behavior.ts";
+import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
 
 type SelectedWeaponMasteryProperty = {
   readonly attack: CharacterWeaponAttackActionOption;
@@ -1077,7 +1077,7 @@ export function weaponMasteryCleaveTargetHole(
           },
         }
       : {}),
-    choices: combatantIdsOnBattlefield(state).filter(
+    choices: combatantIdsReachableBy(state, attackerId).filter(
       (combatantId) =>
         combatantId !== attackerId && combatantId !== firstTargetId,
     ),
@@ -1188,7 +1188,7 @@ export function huntersPreyHordeBreakerTargetHole(
           },
         }
       : {}),
-    choices: combatantIdsOnBattlefield(state).filter(
+    choices: combatantIdsReachableBy(state, attackerId).filter(
       (combatantId) =>
         combatantId !== attackerId && combatantId !== firstTargetId,
     ),

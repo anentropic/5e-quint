@@ -197,6 +197,7 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
   },
   fixedCostMovementReplacement: { executionClass: "bonusActionCast" },
   controlledVerticalSuspension: { executionClass: "actionCast" },
+  enclosingBarrier: { executionClass: "actionCast" },
   weaponAttackDamageEnhancement: { executionClass: "bonusActionCast" },
   magicalDarknessPointOrigin: { executionClass: "actionCast" },
   makeStable: { executionClass: "actionCast" },

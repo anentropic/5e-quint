@@ -18,6 +18,7 @@ export function longCastingInterruptionHoles(
   invocation: BattleExecutableSpellInvocation,
 ) {
   return spellCastCanTriggerSpellCastInterruption({
+    state,
     casterId: actorId,
     invocation,
     reactors: spellCastInterruptionReactionCapableReactors(state),

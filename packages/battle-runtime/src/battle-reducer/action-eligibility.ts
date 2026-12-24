@@ -430,8 +430,9 @@ function actionSubjectEligibilityFacts(
       "detachCreature",
       () => ({ tag: "actorEligibilityOnly" }) as const,
     ),
-    Match.when(
+    Match.whenOr(
       "extinguishFire",
+      "rollEnclosingBarrier",
       () => ({ tag: "actorEligibilityOnly" }) as const,
     ),
     Match.exhaustive,

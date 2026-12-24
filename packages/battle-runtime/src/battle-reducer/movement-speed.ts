@@ -14,6 +14,11 @@
 
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { attachmentsLetAttackTarget, attachmentsOf } from "./attachments.ts";
+import {
+  barrierSeparates,
+  creatureIsEnclosed,
+  isEnclosingBarrierEffect,
+} from "./enclosing-barrier.ts";
 import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
 import { unarmedStrikeWithRaisedStrength } from "./character-attack-ability-scores.ts";
 import {
@@ -111,7 +116,7 @@ export function halfCurrentSpeedMovementBudget(
   }[];
 } {
   const actor = state.combatants.get(actorId);
-  if (actor === undefined) {
+  if (actor === undefined || creatureIsEnclosed(actor)) {
     return { movementBudgetFeet: movementFeet(0), speedKinds: [] };
   }
   const speedKinds = representedMovementSpeedKinds(state, actor).map(
@@ -177,10 +182,13 @@ export function battleMovementBudget(
     };
   }
   const speedFeet = effectiveMovementSpeed(state, combatant, speedKind);
-  // An attached monster moves only once it has detached (ASSUMPTIONS A154).
-  const isAttached = attachmentsOf(state, combatant.combatantId).length > 0;
+  // An attached monster moves only once it has detached (ASSUMPTIONS A154), and
+  // a creature in a barrier of its own size has no room to move (A175).
+  const isHeldInPlace =
+    attachmentsOf(state, combatant.combatantId).length > 0 ||
+    creatureIsEnclosed(combatant);
   const remainingFeetAtSpeed = (speed: MovementFeet) =>
-    isAttached
+    isHeldInPlace
       ? movementFeet(0)
       : remainingMovementFeet(combatant, speed, movementBonusFeet);
   const speedKinds = representedMovementSpeedKinds(state, combatant).map(
@@ -206,16 +214,41 @@ export function battleMovementBudgetForActor(
   actorId: CombatantId,
   speedKind: BattleMovementSpeedKind = "walk",
 ): ReturnType<typeof battleMovementBudget> {
-  const bonus =
-    actorId === currentActorId(state)
-      ? state.currentTurnResources.dashMovementBonusFeet
-      : movementFeet(0);
   return battleMovementBudget(
     state,
     state.combatants.get(actorId),
-    bonus,
+    dashMovementBonusFor(state, actorId),
     speedKind,
   );
+}
+
+function dashMovementBonusFor(
+  state: BattleState,
+  actorId: CombatantId,
+): MovementFeet {
+  return actorId === currentActorId(state)
+    ? state.currentTurnResources.dashMovementBonusFeet
+    : movementFeet(0);
+}
+
+/**
+ * The movement the creature has left to get up with. A barrier around it leaves
+ * no room to move, but room to stand (ASSUMPTIONS A175).
+ */
+export function movementLeftToStandUp(
+  state: BattleState,
+  creature: BattleCreatureState,
+): MovementFeet {
+  return battleMovementBudget(
+    state,
+    {
+      ...creature,
+      activeEffects: creature.activeEffects.filter(
+        (effect) => !isEnclosingBarrierEffect(effect),
+      ),
+    },
+    dashMovementBonusFor(state, creature.combatantId),
+  ).remainingFeet;
 }
 
 export function movementHoleHasRemainingBudget(
@@ -312,6 +345,7 @@ export function opportunityAttackThreatsForMovement(
         state,
         state.combatants.get(threat.reactorId),
       ) ||
+      barrierSeparates(state, threat.reactorId, movement.moverId) ||
       opportunityAttackOptionForReactor(
         state,
         threat.reactorId,
@@ -492,6 +526,7 @@ export function opportunityAttackExecutionCandidates(
 ): readonly BattleOpportunityAttackExecutionCandidate[] {
   if (
     reactorId === moverId ||
+    barrierSeparates(state, reactorId, moverId) ||
     !movementMayProvokeOpportunityAttacks(state, moverId, speedKind) ||
     !combatantCanTakeOpportunityAttackReaction(
       state,

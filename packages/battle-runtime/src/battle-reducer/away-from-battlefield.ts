@@ -207,8 +207,18 @@ function savingThrowFillCreatureIds(
   ];
 }
 
-// The creatures a fill picks to be targeted or affected.
-function fillCreatureIds(
+/** The creature whose turn starts or ends, or null for any other subject. */
+export function subjectOwnTurnActorId(
+  subject: BattleSubject,
+): CombatantId | null {
+  return subject.tag === "runtimeCommand" &&
+    (subject.command === "startTurn" || subject.command === "endTurn")
+    ? subject.actorId
+    : null;
+}
+
+/** The creatures a fill picks to be targeted or affected. */
+export function fillCreatureIds(
   fill: BattleFill,
   ownTurnActorId: CombatantId | null,
 ): readonly CombatantId[] {
@@ -243,11 +253,7 @@ export function awayFromBattlefieldFillIssue(input: {
   readonly fills: readonly BattleFill[];
 }): string | null {
   const { state, subject, fills } = input;
-  const ownTurnActorId =
-    subject.tag === "runtimeCommand" &&
-    (subject.command === "startTurn" || subject.command === "endTurn")
-      ? subject.actorId
-      : null;
+  const ownTurnActorId = subjectOwnTurnActorId(subject);
   return fills
     .flatMap((fill) => fillCreatureIds(fill, ownTurnActorId))
     .some((id) => combatantIsAwayFromBattlefield(state.combatants.get(id)))

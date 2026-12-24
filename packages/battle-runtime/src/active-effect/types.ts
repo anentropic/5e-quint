@@ -199,6 +199,15 @@ export type ControlledVerticalSuspensionActiveEffect = BattleSpellEffectBase &
     readonly altitudeFeet: MovementFeet;
     readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
   };
+/** A barrier around the creature that nothing passes in or out. */
+export type EnclosingBarrierActiveEffect = BattleSpellEffectBase & {
+  readonly kind: "enclosingBarrier";
+  readonly sourceSpellLevel: BattleSpellEffectLevel;
+  readonly expiresAt: Extract<
+    BattleActiveEffectExpiration,
+    { readonly kind: "concentration" }
+  >;
+};
 export type BattleUnitFeatureEffectBase = BattleActiveEffectSource;
 export type SpellConditionAbilityCheckSuccessEnd =
   (typeof SPELL_CONDITION_ABILITY_CHECK_SUCCESS_ENDS)[number];
@@ -927,6 +936,7 @@ export type BattleActiveEffect = (
   | SpellShapeShiftedFormActiveEffect
   | SpellCurseActiveEffect
   | ControlledVerticalSuspensionActiveEffect
+  | EnclosingBarrierActiveEffect
   | (BattleSpellEffectBase &
       BattleReplayAddressableEffect & {
         readonly kind: "spellArmorClassBonus";
@@ -1657,6 +1667,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "spellEndTargetState",
   "spellGrantedActionResource",
   "controlledVerticalSuspension",
+  "enclosingBarrier",
   "weaponAttackDamageEnhancement",
   "spellMarkedDamageRider",
   "spellObjectContactDamage",

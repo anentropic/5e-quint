@@ -390,6 +390,7 @@ const SPELL_TARGET_SELECTION_FIELDS = [
   "targetKinds",
   "typeFilter",
   "creatureSizeFilter",
+  "maxCreatureSize",
   "visibility",
   "relativePosition",
   "objectFilter",

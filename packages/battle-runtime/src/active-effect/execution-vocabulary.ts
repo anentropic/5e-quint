@@ -124,8 +124,14 @@ type BattleSpellIlluminationEmitterRef = {
   readonly effectRef: BattleEffectExecutionRef;
 };
 
+/** The tracked spell effects that Dispel Magic can end. */
+type BattleDispellableActiveEffectKind =
+  | BattleSuppressionActiveEffectKind
+  | "spellEndTargetState"
+  | "enclosingBarrier";
+
 type BattleOngoingSpellActiveEffectRef<
-  Kind extends BattleSuppressionActiveEffectKind | "spellEndTargetState",
+  Kind extends BattleDispellableActiveEffectKind,
 > = {
   readonly kind: "spellActiveEffect";
   readonly activeEffectKind: Kind;
@@ -138,9 +144,7 @@ export type BattleMagicSuppressionOngoingSpellEffectRef =
 
 export type BattleOngoingSpellOccurrenceRef =
   | BattleSpellIlluminationEmitterRef
-  | BattleOngoingSpellActiveEffectRef<
-      BattleSuppressionActiveEffectKind | "spellEndTargetState"
-    >;
+  | BattleOngoingSpellActiveEffectRef<BattleDispellableActiveEffectKind>;
 
 export type BattleOngoingSpellEffectRef =
   | BattleOngoingSpellOccurrenceRef

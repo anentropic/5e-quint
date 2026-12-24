@@ -1829,6 +1829,7 @@ const BattleOngoingSpellActiveEffectRefSchema = Schema.Struct({
   activeEffectKind: Schema.Literals([
     ...BattleMagicSuppressionActiveEffectKinds,
     "spellEndTargetState",
+    "enclosingBarrier",
   ]),
 });
 const BattleOngoingSpellOccurrenceRefSchema = Schema.Union([
@@ -6060,7 +6061,8 @@ type BattleFillEncoded =
                     | "spellObjectContactDamage"
                     | "spatialMeleeSpellAttackProxy"
                     | "spellDamageZeroHitPointProtection"
-                    | "spellEndTargetState";
+                    | "spellEndTargetState"
+                    | "enclosingBarrier";
                   readonly effectRef: string;
                 }
               | {
@@ -6096,7 +6098,8 @@ type BattleFillEncoded =
                       | "spellObjectContactDamage"
                       | "spatialMeleeSpellAttackProxy"
                       | "spellDamageZeroHitPointProtection"
-                      | "spellEndTargetState";
+                      | "spellEndTargetState"
+                      | "enclosingBarrier";
                     readonly effectRef: string;
                   }
                 | {
@@ -11934,7 +11937,8 @@ function serializedSpellcastingAbilityCheckTargetMatchesOccurrence(
             Match.value(target).pipe(
               Match.discriminatorsExhaustive("kind")({
                 combatant: ({ combatantId }) =>
-                  activeEffectKind === "spellEndTargetState" &&
+                  (activeEffectKind === "spellEndTargetState" ||
+                    activeEffectKind === "enclosingBarrier") &&
                   owner.combatantId === combatantId,
                 object: ({ objectId }) =>
                   activeEffectKind === "spellObjectContactDamage" &&

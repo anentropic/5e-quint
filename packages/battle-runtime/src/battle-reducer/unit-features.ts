@@ -3193,6 +3193,7 @@ function validateMagicActionAreaSaveDamageHealing(
   if (sphere.tag === "invalid") return sphere;
   const membershipIssue = magicActionAreaSaveDamageHealingMembershipIssue({
     state: input.state,
+    actorId: input.actorId,
     sourceProcedureRef: input.sourceProcedureRef,
     areaFact: sphere.areaFact,
     selectedTargetIds,
@@ -3264,13 +3265,15 @@ function magicActionAreaSaveDamageHealingSphere(
 
 function magicActionAreaSaveDamageHealingMembershipIssue(input: {
   readonly state: BattleState;
+  readonly actorId: CombatantId;
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly areaFact: ReturnType<
     typeof magicActionAreaSaveDamageHealingAreaFact
   >;
   readonly selectedTargetIds: readonly CombatantId[];
 }): string | null {
-  const { state, sourceProcedureRef, areaFact, selectedTargetIds } = input;
+  const { state, actorId, sourceProcedureRef, areaFact, selectedTargetIds } =
+    input;
   if (areaFact === undefined) return null;
   const areaTargetIds = new Set(areaFact.targetIds);
   if (
@@ -3280,6 +3283,7 @@ function magicActionAreaSaveDamageHealingMembershipIssue(input: {
     return "Sphere membership requires unique creatures in this battle.";
   const healingChoices = magicActionAreaSaveDamageHealingHealingTargetHole(
     state,
+    actorId,
     sourceProcedureRef,
   ).choices;
   if (!areaFact.targetIds.some((targetId) => healingChoices.includes(targetId)))
@@ -3381,6 +3385,7 @@ function magicActionAreaSaveDamageHealingMissingHoles(input: {
       ? [
           magicActionAreaSaveDamageHealingHealingTargetHole(
             input.state,
+            input.actorId,
             input.procedureRef,
           ),
         ]
