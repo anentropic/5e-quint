@@ -2,7 +2,7 @@
 
 ## 0.2.0 — unreleased
 
-- `characterSheetResources` lists each recovery that works once until a Long
+- Breaking: `characterSheetResources` lists each recovery that works once until a Long
   Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
   resource with its `count` and `expended`. MCP's character output carries the
   same row. Code that matches every resource `tag` needs a case for it.

@@ -73,7 +73,6 @@ import {
   getRequiredUnit,
   isCharacterSheetPointPoolResourceUnitId,
   isCharacterSheetUseCountResourceUnitId,
-  RESOURCE_RECOVERY_REST_FEATURE_TAG,
   type CharacterSheet,
   type CharacterSheetSpellAccessFreeCastKey,
   type CharacterSheetSpellAccessFreeCastResource,
@@ -238,7 +237,7 @@ function limitedResourceRecoveries(
       if (featureResourceRecovery(unit.value)?.limit === undefined) return [];
       return [
         {
-          tag: RESOURCE_RECOVERY_REST_FEATURE_TAG,
+          tag: "resourceRecovery",
           unitId,
           resetCadence: { kind: "long_rest" },
           count: resourceCount(1),
