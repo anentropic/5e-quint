@@ -22,8 +22,10 @@ import {
 } from "./creature-type-warded-area.test-support.ts";
 import { battleAreaId, combatantId, type CombatantId } from "./identity.ts";
 import {
+  applyCondition,
   battleEffectExecutionRefForTest,
   assertBattleSnapshotCodecRoundTripForTest,
+  testBattleCreatureStateWithConditions,
 } from "./battle-runtime.test-support.ts";
 import type { BattleRuntimeSession, BattleState } from "./index.ts";
 import {
@@ -387,6 +389,26 @@ describe("the save to cross a ward by magic", () => {
     expect(crossingSave(ward("keepsIn", []), fiendId).asked).toMatchObject(
       stale,
     );
+  });
+
+  test("isn't made by a creature that can't act", () => {
+    const session = atNextTurnOf(ward("keepsOut", []), fiendId);
+    const fiend = requireCombatant(session.state, fiendId);
+    const stunned = withState(session, {
+      ...session.state,
+      combatants: new Map(session.state.combatants).set(
+        fiendId,
+        testBattleCreatureStateWithConditions(
+          fiend,
+          applyCondition(fiend.standaloneConditions, "stunned"),
+        ),
+      ),
+    });
+    expect(crossingActs(stunned.state)).toEqual([]);
+    expect(crossingSave(stunned, fiendId).asked).toMatchObject({
+      tag: "invalid",
+      reason: "staleSubject",
+    });
   });
 
   test("refuses another creature's outcome, and two of them", () => {

@@ -2565,7 +2565,8 @@ are hampered against targets outside it, and a creature of the type that is
 outside acts normally. The circle stops only a willing crossing, so a push
 carries a creature across it. The saving throw comes with the teleportation or
 travel that would cross it; a failure leaves the creature where it was, and the
-action or Spell Slot it used is spent. The table says who is inside and stops a
+action or Spell Slot it used is spent. A creature that can't act doesn't try to
+cross, so it makes no save. The table says who is inside and stops a
 creature that would walk across. An attack on an object inside the Cylinder has
 no Disadvantage in the battle; the table can add it.
 

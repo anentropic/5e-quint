@@ -22,7 +22,7 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
-import type { BattleEffectExecutionRef, CombatantId } from "../identity.ts";
+import type { CombatantId } from "../identity.ts";
 import { creatureRetainedSpellProcedureExecution } from "../creature-spell-procedure.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
 import {
@@ -31,6 +31,7 @@ import {
   stateWithCreaturesInsideWard,
   type CreatureTypeWardedAreaEffect,
 } from "./creature-type-warded-area.ts";
+import { combatantCanTakeActions } from "./creature-state-leaves.ts";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult, resolvedResult } from "./result-helpers.ts";
@@ -128,41 +129,60 @@ function crossingSave(state: BattleState, ward: CreatureTypeWardedAreaEffect) {
     : undefined;
 }
 
+/**
+ * The wards a creature can try to cross by magic now. One that can't act tries
+ * nothing: the table reports where it is once something else has moved it.
+ */
+function wardsCreatureCanTryToCross(
+  state: BattleState,
+  creatureId: CombatantId,
+): readonly CreatureTypeWardedAreaEffect[] {
+  return combatantCanTakeActions(state, state.combatants.get(creatureId))
+    ? creatureTypeWardedAreasBarring(state, creatureId)
+    : [];
+}
+
+function crossingSaveHole(
+  state: BattleState,
+  creatureId: CombatantId,
+  ward: CreatureTypeWardedAreaEffect,
+): BattleCreatureTypeWardedAreaCrossingSavingThrowOutcomeHole | undefined {
+  const save = crossingSave(state, ward);
+  /* v8 ignore start -- @preserve -- Defensive internal guard: a ward is only ever made by casting this procedure, which its caster retains. */
+  if (save === undefined) return undefined;
+  /* v8 ignore stop -- @preserve */
+  const key = `battle:creature-type-warded-area-crossing:${creatureId}:${ward.effectRef}`;
+  return {
+    kind: "savingThrowOutcome",
+    holeId: holeId(key),
+    holeInstanceKey: holeInstanceKey(key),
+    label: "Magical crossing save",
+    creatureTypeWardedAreaCrossing: {
+      targetId: creatureId,
+      effectRef: ward.effectRef,
+      sourceProcedureRef: ward.sourceProcedureRef,
+      sourceCombatantId: ward.sourceCombatantId,
+      areaId: ward.areaId,
+    },
+    ability: save.ability,
+    dc: save.dc,
+    areaChoices: [],
+    ...savingThrowTargetModifiers(
+      state,
+      { ability: save.ability, against: SPELL_MAGICAL_EFFECT_SOURCE },
+      [creatureId],
+    ),
+  };
+}
+
 /** The crossing saves a creature can make now, one for each ward barring it. */
 export function creatureTypeWardedAreaCrossingSaveHoles(
   state: BattleState,
   creatureId: CombatantId,
 ): readonly BattleCreatureTypeWardedAreaCrossingSavingThrowOutcomeHole[] {
-  return creatureTypeWardedAreasBarring(state, creatureId).flatMap((ward) => {
-    const save = crossingSave(state, ward);
-    /* v8 ignore start -- @preserve -- Defensive internal guard: a ward is only ever made by casting this procedure, which its caster retains. */
-    if (save === undefined) return [];
-    /* v8 ignore stop -- @preserve */
-    const key = `battle:creature-type-warded-area-crossing:${creatureId}:${ward.effectRef}`;
-    return [
-      {
-        kind: "savingThrowOutcome",
-        holeId: holeId(key),
-        holeInstanceKey: holeInstanceKey(key),
-        label: "Magical crossing save",
-        creatureTypeWardedAreaCrossing: {
-          targetId: creatureId,
-          effectRef: ward.effectRef,
-          sourceProcedureRef: ward.sourceProcedureRef,
-          sourceCombatantId: ward.sourceCombatantId,
-          areaId: ward.areaId,
-        },
-        ability: save.ability,
-        dc: save.dc,
-        areaChoices: [],
-        ...savingThrowTargetModifiers(
-          state,
-          { ability: save.ability, against: SPELL_MAGICAL_EFFECT_SOURCE },
-          [creatureId],
-        ),
-      },
-    ];
-  });
+  return wardsCreatureCanTryToCross(state, creatureId).flatMap(
+    (ward) => crossingSaveHole(state, creatureId, ward) ?? [],
+  );
 }
 
 /** Whether the creature's one save succeeded, or undefined for another fill. */
@@ -213,19 +233,15 @@ export function resolveCreatureTypeWardedAreaCrossingSave(
   >,
 ): BattleResolutionResult {
   const { actorId, effectRef } = input.subject;
-  const ward = barringWard(input.state, actorId, effectRef);
-  const hole = creatureTypeWardedAreaCrossingSaveHoles(
-    input.state,
-    actorId,
-  ).find(
-    ({ creatureTypeWardedAreaCrossing }) =>
-      creatureTypeWardedAreaCrossing.effectRef === effectRef,
+  const ward = wardsCreatureCanTryToCross(input.state, actorId).find(
+    (candidate) => candidate.effectRef === effectRef,
   );
+  const hole = ward && crossingSaveHole(input.state, actorId, ward);
   if (ward === undefined || hole === undefined) {
     return invalidResult(
       input.state,
       "staleSubject",
-      "Only a creature that a warded area bars makes its crossing save.",
+      "Only a creature that can act and that a warded area bars makes its crossing save.",
     );
   }
   if (input.fills.length === 0) {
@@ -247,15 +263,5 @@ export function resolveCreatureTypeWardedAreaCrossingSave(
           insideIdsAfterCrossing(ward, actorId),
         )
       : input.state,
-  );
-}
-
-function barringWard(
-  state: BattleState,
-  creatureId: CombatantId,
-  effectRef: BattleEffectExecutionRef,
-): CreatureTypeWardedAreaEffect | undefined {
-  return creatureTypeWardedAreasBarring(state, creatureId).find(
-    (ward) => ward.effectRef === effectRef,
   );
 }

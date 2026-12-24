@@ -1685,7 +1685,19 @@ function trackedActiveEffectSourceSpellLevel(
   combatant: BattleCreatureState,
   effect: TrackedDispellableOngoingSpellActiveEffect,
 ): BattleSpellEffectLevel | undefined {
-  if ("sourceSpellLevel" in effect) return effect.sourceSpellLevel;
+  if (
+    effect.kind === "spellDamageZeroHitPointProtection" ||
+    effect.kind === "creatureTypeWardedArea"
+  )
+    return effect.sourceSpellLevel;
+  return retainedCastingSpellLevel(combatant, effect);
+}
+
+/** The level of the casting its own character caster still retains. */
+function retainedCastingSpellLevel(
+  combatant: BattleCreatureState,
+  effect: TrackedDispellableOngoingSpellActiveEffect,
+): BattleSpellEffectLevel | undefined {
   if (combatant.origin.kind !== "character") return undefined;
   if (effect.sourceCombatantId !== combatant.combatantId) return undefined;
   const source = characterRetainedSpellProcedureExecution(
