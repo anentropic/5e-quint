@@ -171,6 +171,7 @@ export {
   decodeStoredCharacterBuild,
 } from "./character-development-schema.ts";
 export {
+  CharacterItemAttunementSchema,
   DawnOccurrenceIdSchema,
   RetainedCharacterEquipmentSchema,
   type DawnOccurrenceId,
@@ -209,6 +210,11 @@ export {
 } from "./character-build-attunement.ts";
 
 export {
+  characterBuildEquipmentWithMagicItem,
+  type CharacterMagicItemGift,
+} from "./character-build-magic-item-gift.ts";
+
+export {
   characterBuildWornItemIssueMessage,
   characterBuildAbilityScoresInEffect,
   characterBuildWornItems,
@@ -221,6 +227,7 @@ export {
   ownedConsumableIsIntact,
   applyOwnedItemDawnRecharge,
   discoverOwnedItemDawnRecharge,
+  CheckedDawnOccurrenceSchema,
   type CheckedDawnOccurrence,
   characterBuildEquipmentIssueMessage,
   characterBuildEquipmentLoadoutIssueMessage,
