@@ -4901,7 +4901,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           shape: optionalExact(AreaShapeSpecSchema),
           consumable: optionalExact(Schema.Literal(true)),
           durability: optionalExact(CreatedObjectDurabilitySchema),
-        }),
+          // Named, so that the published JSON schema refers to its many shapes.
+          // Ajv checks what isn't a reference in one function, which ran out of
+          // Node 24's stack.
+        }).pipe(Schema.annotate({ identifier: "CreateObjectEffect" })),
         Schema.Struct({
           kind: Schema.Literal("create_illusion"),
           maxSize: SizeSchema,
