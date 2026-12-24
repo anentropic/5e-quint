@@ -11,7 +11,7 @@
   farther away than 10 feet, or behind Total Cover, is refused. Report who
   is inside with `reportCreatureTypeWardedAreaOccupants` whenever it changes; a
   creature that teleports across makes a Charisma save with
-  `creatureTypeWardedAreaCrossingSave`, offered on any turn. Snapshots list the wards in
+  `creatureTypeWardedAreaCrossingSave`, offered on any turn, also between the attacks of a Multiattack. Snapshots list the wards in
   `creatureTypeWardedAreas` (ASSUMPTIONS A167).
 - Characters can cast a spell with a casting time of a minute or more in battle,
   as Stat Blocks could. `startSpellCasting` and `continueSpellCasting` take the

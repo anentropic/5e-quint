@@ -37,6 +37,10 @@ import {
   withState,
   withWard,
 } from "./creature-type-warded-area.test-support.ts";
+import {
+  battleActSpellPresentation,
+  discoverBattleActs,
+} from "./battle-act-composition.ts";
 import { battleAreaId, combatantId } from "./identity.ts";
 import {
   BattleFillSchema,
@@ -190,22 +194,24 @@ describe("creature-type warded area admission", () => {
 });
 
 describe("a character casting a spell that takes a minute", () => {
-  test("offers only the casting's first Magic action", () => {
-    const commands = discoverBattleActCandidates(wardBattle().state).flatMap(
-      ({ subject }) =>
-        subject.tag === "actionSpell"
-          ? [subject.tag]
-          : subject.tag === "runtimeCommand" &&
-              subject.command === "startSpellCasting"
-            ? [subject.command]
-            : [],
+  test("offers only the casting's first Magic action, at each slot level", () => {
+    const acts = discoverBattleActs(wardBattle()).filter(
+      (act) => battleActSpellPresentation(act) !== undefined,
     );
-    // One for each slot level it can be cast at.
-    expect(commands).toEqual([
-      "startSpellCasting",
-      "startSpellCasting",
-      "startSpellCasting",
-    ]);
+    // Whoever looks for a spell's act tells the casting's start by its subject.
+    expect(
+      acts.map(({ subject, label, summary }) => ({
+        command: "command" in subject && subject.command,
+        label,
+        summary,
+      })),
+    ).toEqual(
+      [3, 5, 8].map((level) => ({
+        command: "startSpellCasting",
+        label: "Start Casting Magic Circle",
+        summary: `Start casting Magic Circle at level ${level} with this turn's Magic action.`,
+      })),
+    );
   });
 
   test("takes ten turns' Magic actions and Concentration, then the slot", () => {
