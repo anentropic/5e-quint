@@ -1,7 +1,7 @@
 // A character that the host creates with the MCP tools, from the choices they
 // offer.
+import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import type { Json, Table } from "./damage-reaction-table.test-support.ts";
-import { JsonSchema } from "./damage-reaction-table.test-support.ts";
 import { Schema } from "effect";
 
 const OptionsSchema = Schema.Struct({ enum: Schema.Array(Schema.String) });

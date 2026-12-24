@@ -1,8 +1,5 @@
-import {
-  emanationAuraMembersEntry,
-  emanationAuraMembersWithout,
-} from "./emanation-aura.ts";
-import { normalizeBattleGrapples } from "./creature-state-leaves.ts";
+import { emanationAuraMembersWithout } from "./emanation-aura.ts";
+import { stateWithoutTiesOffBattlefield } from "./battlefield-ties.ts";
 import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
@@ -25,7 +22,7 @@ export { battleSightObscurement } from "./observer-sight.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-magic-suppression-emanation
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.paladin-sacred-weapon
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-acid-arrow-attack-timing
-// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-gust-of-wind-line unit-feature.metamagic-heightened-save-disadvantage
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-gust-of-wind-line unit-feature.metamagic-heightened-save-disadvantage unit-feature.spell-save-protected-creatures
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-object-light spell.invocation-dancing-lights-movable-dim-light
 
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMMAND.OPTION_AND_NEXT_TURN
@@ -2025,26 +2022,6 @@ export function applyFailedSaveSpellConditionEffects(
   );
 }
 
-/**
- * A creature that leaves the battlefield leaves its grapples and the Emanations
- * it is in, and its own Emanations lose the members they had there.
- */
-function stateWithoutTiesOffBattlefield(state: BattleState): BattleState {
-  const isAway = (id: CombatantId) =>
-    combatantIsAwayFromBattlefield(state.combatants.get(id));
-  return normalizeBattleGrapples({
-    ...state,
-    emanationAuraMembers: state.emanationAuraMembers.flatMap((entry) =>
-      isAway(entry.originId)
-        ? []
-        : emanationAuraMembersEntry(
-            entry,
-            entry.memberIds.filter((id) => !isAway(id)),
-          ),
-    ),
-  });
-}
-
 /** The ending clause of a condition effect whose target repeats the save. */
 function conditionRepeatSaveEnd(
   repeatSave: NonNullable<SpellSelectedFailedSaveConditionEffect["repeatSave"]>,
@@ -3018,6 +2995,7 @@ export function applyDirectionalPersistentAreaCastEffect(input: {
     { readonly procedure: "directionalPersistentArea" }
   >;
   readonly heightenedSpellTargetId: CombatantId | null;
+  readonly featureProtectedTargetIds: readonly CombatantId[];
 }): BattleState {
   return battleStateAfterReplacingCasterActiveEffect({
     state: input.state,
@@ -3035,6 +3013,9 @@ export function applyDirectionalPersistentAreaCastEffect(input: {
               kind: "heightenedSpellTargetDisadvantage" as const,
               targetId: input.heightenedSpellTargetId,
             },
+      featureProtectedTargetIds: input.featureProtectedTargetIds.filter(
+        (targetId) => input.area.affectedTargetIds.includes(targetId),
+      ),
       castTurn: {
         actorId: input.actorId,
         round: input.state.initiative.round,
