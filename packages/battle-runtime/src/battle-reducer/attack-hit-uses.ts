@@ -232,8 +232,8 @@ function offeredAttackDamageUses(
 
 /**
  * The weapon damage dice roll choices (Savage Attacker's) taken at the hit of
- * an attack on an object. Of the uses at a hit, only these act without a
- * creature hit: they change the attacker's own damage roll.
+ * an attack on an object. Of the uses at a hit, these change the attacker's own
+ * damage roll, whatever it hits.
  */
 export function resolveObjectAttackHitDamageUses(input: {
   readonly state: BattleState;
