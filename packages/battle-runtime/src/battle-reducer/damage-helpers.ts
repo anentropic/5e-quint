@@ -1277,17 +1277,6 @@ function statBlockOrEffectResistsDamageType(
   );
 }
 
-function magicItemResistsDamageType(
-  state: BattleState,
-  target: BattleCreatureState,
-  damageType: DamageType,
-): boolean {
-  return (
-    wornItemsResistDamageType(state, target, damageType) ||
-    heldItemResistsDamageType(state, target, damageType)
-  );
-}
-
 /**
  * Whether the creature has Resistance to the damage type. RAW:
  * rules-glossary.md, "Petrified": "You have Resistance to all damage."
@@ -1303,7 +1292,8 @@ export function combatantHasDamageResistance(
     combatantHasLinkedDefenseResistanceDamageShareResistance(target) ||
     characterExecutionGrantsPassiveDamageResistance(target, damageType) ||
     emanationAuraResistsDamageType(state, target.combatantId, damageType) ||
-    magicItemResistsDamageType(state, target, damageType) ||
+    wornItemsResistDamageType(state, target, damageType) ||
+    heldItemResistsDamageType(state, target, damageType) ||
     [...activeOngoingFeatureOccurrencesForCombatant(state, target)].some(
       ([key]) =>
         ongoingFeatureProfileForSourceKey(target, key)?.resistances.includes(

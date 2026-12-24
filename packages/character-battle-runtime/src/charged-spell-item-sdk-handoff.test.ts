@@ -55,7 +55,7 @@ import {
   runtimeCommandAct,
   targetsEnemy,
   wizard,
-  wildShapeDroppingItem,
+  wildShapeWithItem,
   type Holding,
 } from "./charged-item-sdk.test-support.ts";
 import {
@@ -907,7 +907,10 @@ describe("a wand's last charge", () => {
           levelFiveDruidWildShapeKnownFormStatBlockIds,
       },
     );
-    const dropped = wildShapeDroppingItem(castMagicMissile(battle.session, 1));
+    const dropped = wildShapeWithItem(
+      castMagicMissile(battle.session, 1),
+      "falls",
+    );
     expect(dropped.state.objectCustody.get(holderId)?.size).toBe(1);
     const destroyed = rollForWand(dropped, 1);
     expect(destroyed.state.objectCustody.has(holderId)).toBe(false);
