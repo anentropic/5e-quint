@@ -203,6 +203,7 @@ import {
   resolveDetachMonster,
   resolveEndAttachment,
 } from "./detach-monster.ts";
+import { resolveDealPhantasmDamage, resolveStudyPhantasm } from "./phantasm.ts";
 import { resolveStanchWound } from "./stanch-wound.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {
@@ -391,6 +392,7 @@ const ACTIVE_EFFECT_ENDING_ACTIONS = [
   "shakeAwakeFromStagedCondition",
   "shakeAwakeFromAreaControl",
   "stanchWound",
+  "studyPhantasm",
   "detachCreature",
   "extinguishFire",
 ] as const;
@@ -489,6 +491,9 @@ function resolveActiveEffectEndingAction(
     ),
     Match.when({ action: "stanchWound" }, (stanch) =>
       resolveStanchWound({ ...input, subject: stanch }),
+    ),
+    Match.when({ action: "studyPhantasm" }, (study) =>
+      resolveStudyPhantasm({ ...input, subject: study }),
     ),
     Match.when({ action: "detachCreature" }, (detach) =>
       resolveDetachMonster({ ...input, subject: detach }),
@@ -1867,12 +1872,18 @@ function resolveBattleSubjectAfterD20TestRerolls(
         };
       }
       /* v8 ignore stop -- @preserve */
-      if (subject.command === "grantedAreaSaveDamageAction") {
-        return resolveGrantedAreaSaveDamageActionCommand({
-          ...input,
-          subject,
-        });
-      }
+      return Match.value(subject).pipe(
+        Match.when({ command: "dealPhantasmDamage" }, (damage) =>
+          resolveDealPhantasmDamage({ ...input, subject: damage }),
+        ),
+        Match.when({ command: "grantedAreaSaveDamageAction" }, (areaDamage) =>
+          resolveGrantedAreaSaveDamageActionCommand({
+            ...input,
+            subject: areaDamage,
+          }),
+        ),
+        Match.exhaustive,
+      );
     }
     /* v8 ignore start -- @preserve -- The subject union is exhausted above; this emitted tail is reachable only if a new variant is added without a dispatcher arm, which fails compilation at this assignment. */
     const exhaustive: never = subject;

@@ -157,6 +157,7 @@ const CHOSEN_COMMANDS = {
   exchangeSpellSlotForFeatureUse: true,
   fixedCostMovementReplacement: true,
   grantedAreaSaveDamageAction: true,
+  dealPhantasmDamage: true,
   interactWithObject: true,
   movableZoneRam: true,
   movableZoneReposition: true,

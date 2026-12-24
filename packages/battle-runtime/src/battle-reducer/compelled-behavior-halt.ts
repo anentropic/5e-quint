@@ -153,6 +153,7 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   linkedDefenseResistanceDamageShareSeparation: false,
   fixedCostMovementReplacement: true,
   grantedAreaSaveDamageAction: false,
+  dealPhantasmDamage: false,
   replaceSelfTransformationMode: true,
   executeCompelledGrovel: false,
   executeCompelledDrop: false,

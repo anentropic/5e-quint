@@ -419,6 +419,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "action.studyPhantasm": account(
+      "operation",
+      "action.studyPhantasm",
+      at(
+        "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+        "resolveStudyPhantasm",
+      ),
+      REASONS.admittedSubject,
+    ),
     "action.detachCreature": account(
       "operation",
       "action.detachCreature",
@@ -817,6 +826,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/extinguish-fire.ts",
         "resolveEndBurningForEnvironment",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.dealPhantasmDamage": account(
+      "operation",
+      "runtimeCommand.dealPhantasmDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+        "resolveDealPhantasmDamage",
       ),
       REASONS.admittedSubject,
     ),
@@ -1493,6 +1511,15 @@ export const OPERATION_ACCOUNTING = {
     "action.stanchWound": account(
       "operation",
       "action.stanchWound",
+      at(
+        "packages/battle-runtime/src/battle-reducer/readied-release.ts",
+        "resolveReleaseReadiedActionCommand",
+      ),
+      "Release resolves the retained action subject. The ChatGPT route must narrow that subject to its named action tool before calling the shared runtime resolver.",
+    ),
+    "action.studyPhantasm": account(
+      "operation",
+      "action.studyPhantasm",
       at(
         "packages/battle-runtime/src/battle-reducer/readied-release.ts",
         "resolveReleaseReadiedActionCommand",
@@ -2775,6 +2802,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    saveGatedPhantasm: account(
+      "dispatch",
+      "saveGatedPhantasm",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     compositeTargetBuffWithAftermath: account(
       "dispatch",
       "compositeTargetBuffWithAftermath",
@@ -3518,6 +3554,15 @@ export const OPERATION_ACCOUNTING = {
     saveGatedCurse: account(
       "operation",
       "cast:saveGatedCurse",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    saveGatedPhantasm: account(
+      "operation",
+      "cast:saveGatedPhantasm",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

@@ -3465,3 +3465,34 @@ readies one attack with its own bonus and damage, so the model holds that one.
 
 [Ready](packages/battle-runtime/src/battle-reducer/ready.ts) ·
 [Checkpoint](packages/battle-runtime/src/battle-reducer/battle-codecs.ts).
+
+## A185: When and how a phantasm deals its damage
+
+**Assumption:** Phantasmal Force leaves a phantasm on a target that fails its
+save. Then:
+
+- The caster can have it deal its damage once on each of its own turns, also on
+  the turn it casts the spell. That takes no action. The caster isn't made to.
+- The table says whether the phantasm is a dangerous creature or a hazard, and
+  how far the target is from it. A target in its area is at 0 feet.
+- Two castings of the spell on one creature don't add up. The most recent
+  applies: only its phantasm deals damage, and the target can study only that
+  one. The earlier one applies again once the later spell ends.
+- The caster is the source of the damage, as for a creature's Hellish Rebuke in
+  answer to it.
+- A target in an Antimagic Field doesn't perceive the phantasm, so it takes no
+  damage and has nothing to study.
+- A target that can't take actions can't study it.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Phantasmal Force": "On
+each of your turns, such a phantasm can deal 2d8 Psychic damage to the target if
+it is in the phantasm's area or within 5 feet of the phantasm." The text names no
+action for it and doesn't leave out the turn of the casting, so the model asks
+for none and allows that turn. "Combining Spell Effects": "the effects of the
+same spell cast multiple times don't combine" and "The most recent effect applies
+if the castings are equally potent and their durations overlap." The spell deals
+the same damage in every casting, so the model counts them as equally potent,
+also when the casters' save DCs differ.
+
+[Study and damage](packages/battle-runtime/src/battle-reducer/phantasm.ts) ·
+[Cast](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts).
