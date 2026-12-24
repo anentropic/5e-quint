@@ -10,8 +10,8 @@ in { challengeRating = 8
         { cha = 10, con = 14, dex = 18, int = 16, str = 11, wis = 11 }
       , ac.value = { kind = "literal", value = 16 }
       , actions =
-    [ T.textOnly { procedureOrdinal = 1, name = "Multiattack", description = "The assassin makes three attacks, using Shortsword or Light Crossbow in any combination.", reason = "unsupported_action_shape" }
-    , T.textOnly { procedureOrdinal = 2, name = "Shortsword", description = "Melee Attack Roll: +7, reach 5 ft. Hit: 7 (1d6 + 4) Piercing damage plus 17 (5d6) Poison damage, and the target has the Poisoned condition until the start of the assassin's next turn.", reason = "unsupported_action_shape" }
+    [ T.executable { procedureOrdinal = 1, procedure = T.multiattackWithChoices { name = "Multiattack", dispatches = { first = T.DispatchChoice.Choice { procedureOrdinals = { first = 2, second = 3, rest = [] : List Natural }, count = { kind = "literal", value = +3 } }, rest = [] : List T.DispatchChoice } } }
+    , T.executable { procedureOrdinal = 2, procedure = T.meleeAttack { name = "Shortsword", attackAbility = "dex", attackBonus = +7, reachFeet = 5, onHit = { first = T.damage { damageType = "piercing", dice = 1, dieSize = 6, flat = Some +4, static = 7 }, rest = [ T.damage { damageType = "poison", dice = 5, dieSize = 6, flat = None Integer, static = 17 }, T.applyCondition { condition = "poisoned", expiresAt = T.sourceNextTurnStart } ] } } }
     , T.executable { procedureOrdinal = 3, procedure = T.rangedAttack { name = "Light Crossbow", attackAbility = "dex", attackBonus = +7, rangeFeet = { normal = 80, long = 320 }, ammunition = Some "bolt", onHit = { first = T.damage { damageType = "piercing", dice = 1, dieSize = 8, flat = Some +4, static = 8 }, rest = [ T.damage { damageType = "poison", dice = 6, dieSize = 6, flat = None Integer, static = 21 } ] : List T.Effect } } }
     ]
   , alignment = { morality = "neutral", order = "neutral" }
@@ -41,7 +41,7 @@ in { challengeRating = 8
         , { ability = "wis", modifier = 0 }
         , { ability = "cha", modifier = 0 }
         ]
-      , traits = [ T.trait { name = "Evasion", description = "If the assassin is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, the assassin instead takes no damage if it succeeds on the save and only half damage if it fails. It can't use this trait if it has the Incapacitated condition.", effectKind = None Text } ]
+      , traits = [ T.trait { name = "Evasion", description = "If the assassin is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, the assassin instead takes no damage if it succeeds on the save and only half damage if it fails. It can't use this trait if it has the Incapacitated condition.", effectKind = Some "dexterity_save_for_half_damage_takes_none_or_half_unless_incapacitated" } ]
   , size = { kind = "alternatives", options = [ "medium", "small" ] }
       , skillModifiers =
         [ { modifier = 7, skill = "acrobatics" }

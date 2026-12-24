@@ -582,6 +582,12 @@
     "banishment",
     "stoneskin",
     "greater_invisibility",
-    "black_tentacles"
+    "black_tentacles",
+    "guardian_of_faith",
+    "wind_wall",
+    "conjure_woodland_beings",
+    "conjure_minor_elementals",
+    "arcane_eye",
+    "fabricate"
   ]
 }

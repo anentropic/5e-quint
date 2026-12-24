@@ -87,6 +87,7 @@ import { invalidResult } from "../result-helpers.ts";
 import { fillsBelongToSpellCastHoles } from "../fill-hole-protocol.ts";
 import { ATTACK_TARGET_HOLE_ID } from "../battle-runtime-protocol.ts";
 import { battleStateAfterTargetActionEarlyEndForActor } from "../targeting-save-interdiction.ts";
+import type { SpellSlotSelection } from "@dnd/shared-algebras/spell-slot-expenditure-algebra";
 import { expendSpellSlot } from "../spell-effects.ts";
 import {
   spellAbilityChoiceHole,
@@ -1779,14 +1780,14 @@ function resolveMarkedDamageRider(
           input.input.state,
         ),
     ),
-    Match.when({ tag: "spellSlot" }, ({ slotLevel }) =>
+    Match.when({ tag: "spellSlot" }, (slot) =>
       spendMarkedDamageRiderSpellSlot(
         {
           ...concentrationBase,
           currentTurnResources: turnResources,
         },
         input.actorId,
-        slotLevel,
+        slot,
         input.input.state,
       ),
     ),
@@ -1833,10 +1834,7 @@ function resolveMarkedDamageRider(
 function spendMarkedDamageRiderSpellSlot(
   state: BattleState,
   actorId: CombatantId,
-  slotLevel: Extract<
-    MarkedDamageRiderCastInvocation["resource"],
-    { readonly tag: "spellSlot" }
-  >["slotLevel"],
+  slot: SpellSlotSelection,
   errorState: BattleState,
 ): SpellCastResourceSpendResult {
   const spellCastState = battleStateAfterTargetActionEarlyEndForActor(
@@ -1862,7 +1860,7 @@ function spendMarkedDamageRiderSpellSlot(
         currentTurnResources: slotTurnResources.success,
       },
       actorId,
-      slotLevel,
+      slot,
     ),
   };
 }

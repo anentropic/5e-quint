@@ -340,6 +340,7 @@ function healingQuestion(
               paid,
               holder.combatantId,
               applyHpHealing(
+                paid,
                 holder,
                 healingDiceTotal(holder, fill, amount) + flat,
               ),

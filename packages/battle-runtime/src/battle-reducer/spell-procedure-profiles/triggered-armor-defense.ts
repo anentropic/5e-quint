@@ -1018,12 +1018,12 @@ function resolveTriggeredArmorDefense(
             };
       },
     ),
-    Match.when({ tag: "spellSlot" }, ({ slotLevel }) =>
+    Match.when({ tag: "spellSlot" }, (slot) =>
       completeReactionSpellSlotCast({
         effectedState: effected,
         errorState: input.input.state,
         casterId: input.input.subject.reactorId,
-        slotLevel,
+        slot,
       }),
     ),
     Match.when({ tag: "statBlockAtWill" }, (resource) =>

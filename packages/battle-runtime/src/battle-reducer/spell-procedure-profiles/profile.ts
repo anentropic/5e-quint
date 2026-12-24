@@ -50,7 +50,7 @@ import {
   type Range,
 } from "@dnd/surface/surface/types";
 import type { SpellLevel } from "@dnd/surface/surface/types";
-import type { SpellSlotLevel } from "@dnd/shared/types";
+import type { SpellSlotLevel, SpellSlotPool } from "@dnd/shared/types";
 import type {
   BattleMagicSuppressionOngoingSpellEffectRef,
   BattleCreatureState,
@@ -386,7 +386,7 @@ export function cantripSpellInvocationResource(
 export type CharacterSpellAdmissionCastOption = {
   readonly spellLevel: SpellSlotLevel;
   readonly payment:
-    | { readonly tag: "slot" }
+    | { readonly tag: "slot"; readonly slotPool: SpellSlotPool }
     | {
         readonly tag: "spellAccessFreeCast";
         readonly resourcePoolRef: BattleResourcePoolExecutionRef;
@@ -453,7 +453,11 @@ export function spellInvocationResourceForCastOption(
       chargeCost: option.payment.chargeCost,
     };
   return option.payment.tag === "slot"
-    ? { tag: "spellSlot", slotLevel: option.spellLevel }
+    ? {
+        tag: "spellSlot",
+        slotPool: option.payment.slotPool,
+        slotLevel: option.spellLevel,
+      }
     : {
         tag: "spellAccessFreeCast",
         castLevel: option.spellLevel,

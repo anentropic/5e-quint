@@ -21,7 +21,8 @@ import {
   applyAvailableSourceDamageRollPenalty,
   applyAvailableSpellDamageReduction,
   applySpellDamageReductionConsumption,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
+  type DamageTaken,
   type SpellDamageReductionConsumption,
 } from "./damage-helpers.ts";
 import {
@@ -88,6 +89,7 @@ export function settleSavedAreaDamage(area: SavedAreaDamage):
 type CreatureDamageAmount = {
   readonly targetId: CombatantId;
   readonly amount: DamageAmount;
+  readonly damageTypes: DamageTaken["damageTypes"];
   readonly reduction: SpellDamageReductionConsumption;
 };
 
@@ -124,15 +126,15 @@ function creatureDamageAmounts(
       (roll) => applyAvailableSpellDamageReduction(target, afterSave, roll),
     );
     if (reduced.tag !== "ok") return reduced;
+    const taken = damageTakenByTarget(
+      state,
+      reduced.target,
+      reduced.damageByType,
+    );
     amounts.push({
       targetId,
-      amount: damageAmount(
-        damageAmountByTypeAfterTargetAdjustments(
-          state,
-          reduced.target,
-          reduced.damageByType,
-        ),
-      ),
+      amount: damageAmount(taken.damageAmount),
+      damageTypes: taken.damageTypes,
       reduction: reduced.consumption,
     });
   }
@@ -156,7 +158,7 @@ function dealCreatureDamage(
   area: SavedAreaDamage,
   answers: OrderedDamageAnswers,
   state: BattleState,
-  { targetId, amount, reduction }: CreatureDamageAmount,
+  { targetId, amount, damageTypes, reduction }: CreatureDamageAmount,
 ):
   | PendingDamageAnswer
   | {
@@ -171,7 +173,7 @@ function dealCreatureDamage(
   // battle, such as a familiar that disappears at 0 Hit Points.
   if (current === undefined) return { tag: "ok", state, events: [] };
   const target = applySpellDamageReductionConsumption(current, reduction);
-  const damage = { state, target, damageAmount: amount };
+  const damage = { state, target, damageAmount: amount, damageTypes };
   const lifecycle = readDamageConsequences(occurrence, damage);
   if (lifecycle.tag !== "ok") return lifecycle;
   const settled = readUntilSettled(occurrence, (fills) => {

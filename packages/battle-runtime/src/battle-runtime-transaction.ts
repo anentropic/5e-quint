@@ -111,6 +111,7 @@ import {
   spellProcedureBoundToOccurrenceSource,
 } from "./battle-reducer/spell-active-effect-binding.ts";
 import { spellEndTargetStateLethargyOwnershipIsValid } from "./battle-reducer/spell-end-target-state.ts";
+import { savedStatBlockGrappleIssue } from "./battle-reducer/stat-block-grapple.ts";
 import { optionalProperty } from "./optional-property.ts";
 import {
   chainedSpellAttackRollHoleId,
@@ -155,8 +156,8 @@ import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
 import type { BattleSubject } from "./battle-subjects.ts";
 import type { HeldOwnedItem, ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import {
-  retainedAttackRollTableSource,
-  retainAdmittedAttackRollTableSource,
+  retainedTableSource,
+  retainAdmittedTableSource,
 } from "./d20-test-circumstance.ts";
 
 class BattlePendingTransactionToken {
@@ -449,8 +450,9 @@ export type BattleRuntimeContinuation = {
     readonly frame: number;
     readonly identity: number;
   }[];
+  /** The table's rulings on the rolls that are kept: attack rolls and saving throws. */
   readonly attackRollTableSources: readonly NonNullable<
-    ReturnType<typeof retainedAttackRollTableSource>
+    ReturnType<typeof retainedTableSource>
   >[];
 } & (
   | { readonly pending: null; readonly pendingReplay: null }
@@ -471,13 +473,13 @@ function retainContinuationAttackRollSources(
   values: readonly unknown[],
 ): BattleRuntimeContinuation["attackRollTableSources"] {
   const attackRollTableSources: NonNullable<
-    ReturnType<typeof retainedAttackRollTableSource>
+    ReturnType<typeof retainedTableSource>
   >[] = [];
   const seen = new Set<object>();
   function collect(value: unknown): void {
     if (typeof value !== "object" || value === null || seen.has(value)) return;
     seen.add(value);
-    const retained = retainedAttackRollTableSource(value);
+    const retained = retainedTableSource(value);
     if (retained !== undefined) attackRollTableSources.push(retained);
     for (const entry of continuationGraphChildren(value)) collect(entry);
   }
@@ -1806,6 +1808,9 @@ function validateRetainedSession(
     yield* validateRetainedLiveScopes(retained);
     yield* validateRetainedScopeCursors(retained);
     yield* validateRetainedProcedureBindings(retained);
+    // Reads the grapplers' attacks, which the checks above have admitted.
+    const grappleIssue = savedStatBlockGrappleIssue(retained.state);
+    if (grappleIssue !== null) return yield* Result.fail(grappleIssue);
     const deferredMarkedIssue = retainedDeferredMarkedDamageIssue(
       retained.state,
     );
@@ -1951,7 +1956,7 @@ export function restoreBattleRuntimeContinuation(
         "The saved Battle session reference is absent.",
       );
     for (const retained of continuation.attackRollTableSources)
-      retainAdmittedAttackRollTableSource(retained.roll, retained.source);
+      retainAdmittedTableSource(retained.roll, retained.source);
     const { identities, identity } = yield* restoreContinuationCheckpoints(
       continuation,
       sessions,
@@ -2802,7 +2807,7 @@ function cloneOwnedReplayInputs<T>(inputs: T): T {
     attackRollTableSources: retainContinuationAttackRollSources([inputs]),
   });
   for (const source of owned.attackRollTableSources)
-    retainAdmittedAttackRollTableSource(source.roll, source.source);
+    retainAdmittedTableSource(source.roll, source.source);
   return owned.inputs;
 }
 
@@ -4448,12 +4453,13 @@ function pendingFrontierRetainedPrefix(
 }
 
 export const PENDING_FRONTIER_RESUBMISSION_CHANGED_MESSAGE =
-  "A hole asked again keeps its accepted fill; only after-roll decisions may be added to it.";
+  "A hole asked again keeps its accepted fill; only after-roll decisions, and what follows from the roll they leave, may be added to it.";
 
 /**
  * The issue with fills that answer holes the pending frontier asks again: each
  * must keep the accepted fill for that hole, adding only after-roll decisions
- * (rerolls and added dice) after the accepted ones.
+ * (rerolls, added dice, the choice to succeed) after the accepted ones, and what
+ * follows from the roll they leave ({@link battleResubmittedFillKeepsAcceptedFill}).
  */
 function pendingFrontierResubmissionIssue(
   accepted: readonly BattleFill[],

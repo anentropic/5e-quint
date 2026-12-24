@@ -67,16 +67,18 @@ import { combatantCanTakeReactions } from "./creature-state-execution.ts";
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   type SpellDamageReductionConsumption,
   unexpectedSourceDamageRollPenaltyRoll,
   damageByTypeWithCurseDamage,
+  damageTakenByTarget,
+  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
   breakBattleConcentration,
+  concentrationSavingThrowFillForDamagedTarget,
   damageLifecycleConcentrationSavingThrowHoles,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -1872,11 +1874,12 @@ export function resolveSaveGateDamageSpellAct(input: {
       deduplicateBattleHolesById(missingSourcePenaltyHoles),
     );
   }
-  const resolvedTargetDamages: Array<{
-    readonly target: BattleCreatureState;
-    readonly damageAmount: number;
-    readonly spellDamageReductionConsumption: SpellDamageReductionConsumption;
-  }> = [];
+  const resolvedTargetDamages: Array<
+    DamageTaken & {
+      readonly target: BattleCreatureState;
+      readonly spellDamageReductionConsumption: SpellDamageReductionConsumption;
+    }
+  > = [];
   const missingSpellReductionHoles: BattleOrdinaryHole[] = [];
   for (const sourceAdjusted of sourceAdjustedTargets) {
     const damageAfterSave = damageByTypeWithCurseDamage(
@@ -1913,7 +1916,7 @@ export function resolveSaveGateDamageSpellAct(input: {
     } else {
       const _resolvedTargetDamagesLength: number = resolvedTargetDamages.push({
         target: sourceAdjusted.target,
-        damageAmount: damageAmountByTypeAfterTargetAdjustments(
+        ...damageTakenByTarget(
           input.input.state,
           check.target,
           check.damageByType,
@@ -1971,15 +1974,6 @@ export function resolveSaveGateDamageSpellAct(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationSaveByTargetId = new Map(
-    concentrationSaves.map((concentrationSave) => [
-      concentrationSave.combatantId,
-      concentrationSavingThrowFillFor(
-        input.fillSet.concentrationSavingThrows,
-        concentrationSave,
-      ),
-    ]),
-  );
   const damageDispositionHoles = resolvedTargetDamages.flatMap(
     ({ target, damageAmount }) => {
       const hole = zeroHitPointReplacementDispositionHole({
@@ -2156,12 +2150,18 @@ export function resolveSaveGateDamageSpellAct(input: {
         {
           targetId,
           damageAmount: resolvedDamage.damageAmount,
+          damageTypes: resolvedDamage.damageTypes,
           spellDamageReductionConsumption:
             resolvedDamage.spellDamageReductionConsumption,
         },
         false,
         {
-          concentrationSavingThrow: concentrationSaveByTargetId.get(targetId),
+          concentrationSavingThrow:
+            concentrationSavingThrowFillForDamagedTarget(
+              concentrationLifecycleFills,
+              concentrationLifecycleHoles,
+              targetId,
+            ),
           linkedDefenseResistanceDamageShareConcentrationSavingThrows:
             concentrationLifecycleFills,
           saveGatedConditionDamageRepeatSave: {
@@ -4331,7 +4331,7 @@ function validateStagedSaveConditionSavingThrowOutcomes(input: {
   }
   if (outcomeTargetIds.size !== nonAutomaticTargetIds.length) {
     return Result.fail(
-      "hit-point-budget condition Saving Throw outcomes must cover every selected target that is not an automatic success.",
+      "hit-point-budget condition Saving Throw outcomes must cover every selected target except those that do not sleep or have Exhaustion Immunity.",
     );
   }
   return Result.succeed({ ...input.value, area });

@@ -9,6 +9,7 @@ import {
   proficiencyBonusForCharacterLevel,
   resourceCount,
   spellSlotLevel,
+  type SpellSlotPool,
   type ProficiencyBonus,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
@@ -95,8 +96,11 @@ import {
   type UnboundResourceFeatureProcedure,
 } from "./procedure-admission/resource-feature-admission.ts";
 import {
+  classSpellcastingFor,
+  classSpellcastingSource,
   type CharacterBattleActivationAlternateCost,
   type CharacterBattleActivationResource,
+  type CharacterBattleClassSpellcasting,
   type CharacterBattleSpellSlotForFeatureUseExchange,
   type CharacterBattleMetamagicOptionFact,
   type CharacterBattleMetamagicState,
@@ -550,17 +554,27 @@ export function characterBattleResourceInitFromAdmissionInput(
 }
 
 export type CharacterBattleSpellSlotInit = {
+  /** `spellcasting` when absent. */
+  readonly slotPool?: SpellSlotPool;
   readonly spellLevel: number;
   readonly count: number;
 };
 
 export type CharacterBattleSpellSlotExpenditureInit = {
+  /** `spellcasting` when absent. */
+  readonly slotPool?: SpellSlotPool;
   readonly spellLevel: number;
   readonly expended: number;
 };
 
 export type CharacterBattleFeaturePreparedSpellInit = {
   readonly sourceUnitId: UnitRecord["id"];
+  readonly spell: SpellRecord;
+};
+
+/** A feature-prepared spell traced to the class whose feature prepares it. */
+export type CharacterBattleFeaturePreparedSpell = {
+  readonly className: ClassName;
   readonly spell: SpellRecord;
 };
 
@@ -723,15 +737,18 @@ type CharacterBattleInvocationSpellAccessParseResult =
 export type CharacterBattleSpellcastingStateInit = Omit<
   CharacterBattleSpellcastingInit,
   | "bookOfShadowsSpellAccesses"
+  | "featurePreparedSpells"
   | "invocationSpellAccesses"
   | "spellbookRitualSpellAccesses"
 > & {
+  readonly featurePreparedSpells: readonly CharacterBattleFeaturePreparedSpell[];
   readonly spellbookRitualSpellAccesses: readonly CharacterBattleSpellbookRitualSpellAccessInit[];
   readonly bookOfShadowsSpellAccesses: readonly CharacterBattleBookOfShadowsSpellAccessInit[];
   readonly invocationSpellAccesses: readonly CharacterBattleInvocationSpellAccessState[];
 };
 
 export type CharacterBattleSpellSlotState = {
+  readonly slotPool: SpellSlotPool;
   readonly spellLevel: SpellSlotLevel;
   readonly count: ResourceCount;
   readonly expended: ResourceCount;
@@ -743,6 +760,14 @@ export type CharacterBattleAdmittedSpell = {
   readonly spellAccessFreeCastResourcePoolRefs: readonly BattleResourcePoolExecutionRef[];
   /** Present when an item in hand casts the spell, and only for its charges. */
   readonly heldItemCastOptions?: readonly HeldItemCastOption[];
+};
+
+/** A class that gives the character spells, its ability, and its spells. */
+export type CharacterBattleClassSpellcastingInit = {
+  readonly className: ClassName;
+  readonly abilityModifier: number;
+  readonly cantrips: readonly SpellRecord[];
+  readonly preparedSpells: readonly SpellRecord[];
 };
 
 type CharacterBattleSpellcastingInitBase = {
@@ -767,6 +792,11 @@ export type CharacterBattleSpellcastingInit =
           readonly tag: "classSpellcasting";
           readonly className: ClassName;
           readonly abilityModifier: number;
+          /**
+           * A multiclass character's other spellcasting classes. The init's own
+           * `cantrips` and `preparedSpells` are `className`'s.
+           */
+          readonly otherClasses?: readonly CharacterBattleClassSpellcastingInit[];
         }
       | { readonly tag: "spellAccessOnly" };
   };
@@ -785,13 +815,7 @@ export type CharacterBattleSpellcastingState = Omit<
   | "spellSlots"
   | "spellSlotExpenditures"
 > & {
-  readonly spellcastingSource:
-    | {
-        readonly tag: "classSpellcasting";
-        readonly className: ClassName;
-        readonly abilityModifier: AbilityModifier;
-      }
-    | { readonly tag: "spellAccessOnly" };
+  readonly classSpellcastings: readonly CharacterBattleClassSpellcasting[];
   readonly cantrips: readonly CharacterBattleAdmittedSpell[];
   readonly preparedSpells: readonly CharacterBattleAdmittedSpell[];
   readonly spellAccesses: readonly CharacterBattleAdmittedSpell[];
@@ -810,7 +834,7 @@ export function characterSpellcastingExecutionState(
     (access) => access.tag === "pactOfTheChainSpawnedCompanion",
   );
   return {
-    spellcastingSource: state.spellcastingSource,
+    classSpellcastings: state.classSpellcastings,
     proficiencyBonus: state.proficiencyBonus,
     canCastSpells: state.canCastSpells,
     spellSlots: state.spellSlots,
@@ -828,55 +852,52 @@ export function characterSpellcastingExecutionState(
 export function effectiveCharacterBattleCantrips(
   spellcasting: Pick<
     CharacterBattleSpellcastingState,
-    "bookOfShadowsSpellAccesses" | "cantrips" | "spellcastingSource"
+    "bookOfShadowsSpellAccesses" | "cantrips" | "classSpellcastings"
   >,
 ): readonly CharacterBattleAdmittedSpell[] {
-  const castingSource = spellcasting.spellcastingSource;
   return distinctAdmittedSpellsById([
     ...spellcasting.cantrips,
-    ...bookOfShadowsOnPersonAccesses(spellcasting).flatMap((access) =>
-      castingSource.tag === "spellAccessOnly"
-        ? []
-        : access.cantrips.map(
-            (spell): CharacterBattleAdmittedSpell => ({
-              spell,
-              castingSource: {
-                tag: "classSpellcasting",
-                className: castingSource.className,
-                abilityModifier: castingSource.abilityModifier,
-              },
-              spellAccessFreeCastResourcePoolRefs: [],
-            }),
-          ),
-    ),
+    ...bookOfShadowsAdmittedSpells(spellcasting, (access) => access.cantrips),
   ]);
 }
 
 export function effectiveCharacterBattlePreparedSpells(
   spellcasting: Pick<
     CharacterBattleSpellcastingState,
-    "bookOfShadowsSpellAccesses" | "preparedSpells" | "spellcastingSource"
+    "bookOfShadowsSpellAccesses" | "preparedSpells" | "classSpellcastings"
   >,
 ): readonly CharacterBattleAdmittedSpell[] {
-  const castingSource = spellcasting.spellcastingSource;
   return distinctAdmittedSpellsById([
     ...spellcasting.preparedSpells,
-    ...bookOfShadowsOnPersonAccesses(spellcasting).flatMap((access) =>
-      castingSource.tag === "spellAccessOnly"
-        ? []
-        : access.ritualSpells.map(
-            (spell): CharacterBattleAdmittedSpell => ({
-              spell,
-              castingSource: {
-                tag: "classSpellcasting",
-                className: castingSource.className,
-                abilityModifier: castingSource.abilityModifier,
-              },
-              spellAccessFreeCastResourcePoolRefs: [],
-            }),
-          ),
+    ...bookOfShadowsAdmittedSpells(
+      spellcasting,
+      (access) => access.ritualSpells,
     ),
   ]);
+}
+
+/** The book's spells "function as Warlock spells for you" (Pact of the Tome). */
+function bookOfShadowsAdmittedSpells(
+  spellcasting: Pick<
+    CharacterBattleSpellcastingState,
+    "bookOfShadowsSpellAccesses" | "classSpellcastings"
+  >,
+  spells: (
+    access: CharacterBattleBookOfShadowsSpellAccessInit,
+  ) => readonly SpellRecord[],
+): readonly CharacterBattleAdmittedSpell[] {
+  const warlock = classSpellcastingFor(
+    spellcasting.classSpellcastings,
+    "warlock",
+  );
+  if (warlock === undefined) return [];
+  return bookOfShadowsOnPersonAccesses(spellcasting).flatMap((access) =>
+    spells(access).map((spell) => ({
+      spell,
+      castingSource: classSpellcastingSource(warlock),
+      spellAccessFreeCastResourcePoolRefs: [],
+    })),
+  );
 }
 
 function distinctAdmittedSpellsById(
@@ -1710,21 +1731,28 @@ function unitHasSupportedAbilityModifierBattleResourceProfile(
   );
 }
 
-function admittedSpellWithFreeCastRefs(
+/**
+ * A class's spell, with the free casts of that class's own features. A feat or
+ * species trait gives its free cast to its own Spell Access instead, which has
+ * its own spellcasting ability (SRD 5.2.1 "Magic Initiate").
+ */
+function admittedClassSpell(
   spell: SpellRecord,
-  castingSource: CharacterBattleAdmittedSpell["castingSource"],
+  source: CharacterBattleClassSpellcasting,
   resources: readonly CharacterBattleResourceState[],
   resourceOwnership: readonly CharacterBattleResourceOwnership[],
   circleSpellSourceUnitId?: UnitRecord["id"],
 ): CharacterBattleAdmittedSpell {
   return {
     spell,
-    castingSource,
+    castingSource: classSpellcastingSource(source),
     spellAccessFreeCastResourcePoolRefs: resourceOwnership.flatMap((owner) => {
       const resource = resources.find(
         (candidate) => candidate.resourcePoolRef === owner.resourcePoolRef,
       );
       return resource !== undefined &&
+        owner.unit.kind === "class_feature" &&
+        owner.unit.className === source.className &&
         ((owner.purpose.tag === "spellAccessFreeCast" &&
           owner.purpose.spellId === spell.id) ||
           characterResourceIsSpellAccessFreeCastForSpell(owner, spell.id) ||
@@ -1770,9 +1798,10 @@ export function characterSpellcastingStateInitIssue(
       Number(characterBattleLevel(classLevels)),
     ),
     ...druidCircleLandSpellInitIssues(input, sourceUnits, classLevels),
-    ...spellSlotInitIssues(input),
+    ...spellSlotInitIssues(input, classLevels),
     ...spellSlotExpenditureInitIssues(input),
     ...featurePreparedSpellAccessInitIssues(input, spellAccessUnits),
+    ...classSpellcastingUseInitIssues(input, spellAccessUnits),
   ];
   return issues.length === 0 ? null : [...new Set(issues)].join("; ");
 }
@@ -1793,8 +1822,9 @@ function druidCircleLandSpellInitIssues(
     sourceUnits.find((unit) => unit.id === access.sourceUnitId),
   );
   if (
-    input.spellcastingSource.tag !== "classSpellcasting" ||
-    input.spellcastingSource.className !== "druid" ||
+    !classSpellcastingInits(input).some(
+      ({ className }) => className === "druid",
+    ) ||
     druidLevel === undefined ||
     grant === undefined
   ) {
@@ -1927,23 +1957,63 @@ function spellAccessPreparationHasWrongLevel(
   );
 }
 
+function spellSlotInitPool(slot: {
+  readonly slotPool?: SpellSlotPool;
+}): SpellSlotPool {
+  return slot.slotPool ?? "spellcasting";
+}
+
+/** Identifies a slot entry: a level occurs once in each pool. */
+function spellSlotInitKey(slot: {
+  readonly slotPool?: SpellSlotPool;
+  readonly spellLevel: number;
+}): string {
+  return `${spellSlotInitPool(slot)}:${slot.spellLevel}`;
+}
+
 function spellSlotInitIssues(
   input: CharacterBattleSpellcastingInit,
+  classLevels: CharacterBattleClassLevels,
 ): readonly string[] {
   const issues: string[] = [];
-  const spellSlotLevels = new Set<number>();
+  const slotKeys = new Set<string>();
   for (const slot of input.spellSlots) {
     if (spellSlotHasInvalidCapacity(slot)) {
       issues.push(
         "Spell Slot level must be 1-9 and count must be a non-negative integer.",
       );
     }
-    if (spellSlotLevels.has(slot.spellLevel)) {
-      issues.push("Spell Slot levels must be unique.");
+    const slotKey = spellSlotInitKey(slot);
+    if (slotKeys.has(slotKey)) {
+      issues.push("Spell Slot levels must be unique within a slot pool.");
     }
-    spellSlotLevels.add(slot.spellLevel);
+    slotKeys.add(slotKey);
   }
-  return issues;
+  return [...issues, ...pactMagicSlotInitIssues(input, classLevels)];
+}
+
+/**
+ * Only a Warlock has Pact Magic slots, "all of which are the same level"
+ * (SRD 5.2.1 "Pact Magic").
+ */
+function pactMagicSlotInitIssues(
+  input: CharacterBattleSpellcastingInit,
+  classLevels: CharacterBattleClassLevels,
+): readonly string[] {
+  const slotLevels = new Set(
+    input.spellSlots.flatMap((slot) =>
+      spellSlotInitPool(slot) === "pactMagic" ? [slot.spellLevel] : [],
+    ),
+  );
+  return [
+    ...(slotLevels.size > 0 &&
+    findCharacterClassLevel(classLevels, "warlock") === undefined
+      ? ["Pact Magic slots require a Warlock level."]
+      : []),
+    ...(slotLevels.size > 1
+      ? ["Pact Magic slots must all be of the same level."]
+      : []),
+  ];
 }
 
 function spellSlotHasInvalidCapacity(
@@ -1967,19 +2037,17 @@ function spellSlotExpenditureInitIssues(
   if (spellSlotExpenditures.length !== input.spellSlots.length) {
     issues.push("Spell Slot expenditure state must match slot capacity.");
   }
-  const expenditureLevels = new Set<number>();
+  const expenditureKeys = new Set<string>();
   for (const expenditure of spellSlotExpenditures) {
+    const slotKey = spellSlotInitKey(expenditure);
     const capacity = input.spellSlots.find(
-      (slot) => slot.spellLevel === expenditure.spellLevel,
+      (slot) => spellSlotInitKey(slot) === slotKey,
     );
-    if (
-      capacity === undefined ||
-      expenditureLevels.has(expenditure.spellLevel)
-    ) {
+    if (capacity === undefined || expenditureKeys.has(slotKey)) {
       issues.push("Spell Slot expenditure state must match slot capacity.");
       continue;
     }
-    expenditureLevels.add(expenditure.spellLevel);
+    expenditureKeys.add(slotKey);
     if (spellSlotExpenditureHasInvalidCount(expenditure, capacity.count)) {
       issues.push(
         "Spell Slot expenditure must be an integer between zero and count.",
@@ -2007,23 +2075,91 @@ function featurePreparedSpellAccessInitIssues(
     | CharacterBattleFeatureInit
   )[],
 ): readonly string[] {
-  const issues: string[] = [];
-  for (const featureSpell of input.featurePreparedSpells) {
-    if (
-      !spellAccessUnits.some((source) =>
-        unitGrantsPreparedSpellAccess(
-          source.unit,
-          featureSpell.sourceUnitId,
-          featureSpell.spell.id,
-        ),
-      )
-    ) {
-      issues.push(
-        "Feature-prepared spells must trace to a character Unit grant.",
-      );
-    }
-  }
-  return issues;
+  const spells = featurePreparedSpellsByClass(input, spellAccessUnits);
+  return [
+    ...(spells.length === input.featurePreparedSpells.length
+      ? []
+      : ["Feature-prepared spells must trace to a character Unit grant."]),
+    ...(input.spellcastingSource.tag === "classSpellcasting" &&
+    spells.some(
+      ({ className }) =>
+        classSpellcastingFor(classSpellcastingInits(input), className) ===
+        undefined,
+    )
+      ? ["Feature-prepared spells require their class's Spellcasting."]
+      : []),
+  ];
+}
+
+/**
+ * Class features that use their class's Spellcasting, beside those that
+ * prepare a spell: another listed class can't stand in for theirs.
+ */
+function classSpellcastingUseInitIssues(
+  input: CharacterBattleSpellcastingInit,
+  spellAccessUnits: readonly (
+    | CharacterBattleResourceInit
+    | CharacterBattleFeatureInit
+  )[],
+): readonly string[] {
+  const classes = classSpellcastingInits(input);
+  const isMissing = (className: ClassName) =>
+    classSpellcastingFor(classes, className) === undefined;
+  const castsAsWarlock =
+    (input.bookOfShadowsSpellAccesses?.length ?? 0) > 0 ||
+    input.invocationSpellAccesses.some(
+      (access) => access.tag === "armorOfShadowsMageArmor",
+    );
+  return [
+    ...(spellAccessUnits.some(
+      (source) =>
+        "kind" in source &&
+        (source.kind === "magicActionAreaSaveDamageHealing"
+          ? isMissing(source.damageHealing.save.dc.className)
+          : source.kind === "magicActionSaveGatedCondition" &&
+            isMissing(source.condition.save.dc.className)),
+    )
+      ? ["A class feature's spell save DC requires that class's Spellcasting."]
+      : []),
+    ...(castsAsWarlock && isMissing("warlock")
+      ? ["Armor of Shadows and Book of Shadows require Warlock spellcasting."]
+      : []),
+  ];
+}
+
+/** Each feature-prepared spell that traces to a Unit grant, with its class. */
+export function featurePreparedSpellsByClass(
+  input: Pick<CharacterBattleSpellcastingInit, "featurePreparedSpells">,
+  spellAccessUnits: readonly (
+    | CharacterBattleResourceInit
+    | CharacterBattleFeatureInit
+  )[],
+): readonly CharacterBattleFeaturePreparedSpell[] {
+  return input.featurePreparedSpells.flatMap(({ sourceUnitId, spell }) => {
+    const unit = spellAccessUnits.find((source) =>
+      unitGrantsPreparedSpellAccess(source.unit, sourceUnitId, spell.id),
+    )?.unit;
+    return unit?.kind === "class_feature"
+      ? [{ className: unit.className, spell }]
+      : [];
+  });
+}
+
+/** The classes that give the character spells, or none for Spell Access alone. */
+export function classSpellcastingInits({
+  spellcastingSource,
+  cantrips,
+  preparedSpells,
+}: Pick<
+  CharacterBattleSpellcastingInit,
+  "spellcastingSource" | "cantrips" | "preparedSpells"
+>): readonly CharacterBattleClassSpellcastingInit[] {
+  if (spellcastingSource.tag === "spellAccessOnly") return [];
+  const { className, abilityModifier, otherClasses = [] } = spellcastingSource;
+  return [
+    { className, abilityModifier, cantrips, preparedSpells },
+    ...otherClasses,
+  ];
 }
 
 function magicInitiateSpellAccessSourceInitIssues(
@@ -2441,11 +2577,19 @@ export function characterSpellcastingState(
   resourceOwnership: readonly CharacterBattleResourceOwnership[],
   scopeRef: BattleCharacterExecutionScopeRef,
 ): CharacterBattleSpellcastingState {
-  const spellcastingSource = input.spellcastingSource;
+  const classes = classSpellcastingInits(input).map((init) => ({
+    ...init,
+    className: spellcastingSourceClassName(init.className, classLevels),
+    abilityModifier: abilityModifier(init.abilityModifier),
+  }));
+  const classSpellcastings = classes.map(({ className, abilityModifier }) => ({
+    className,
+    abilityModifier,
+  }));
   const spellSlotExpenditures =
     input.spellSlotExpenditures ??
     input.spellSlots.map((slot) => ({
-      spellLevel: slot.spellLevel,
+      ...slot,
       expended: resourceCount(0),
     }));
   const accessEntries = input.spellAccesses.flatMap((source) =>
@@ -2457,65 +2601,42 @@ export function characterSpellcastingState(
   const circleSpells = input.druidCircleLandSpells?.spells ?? [];
   const circleSourceUnitId = input.druidCircleLandSpells?.sourceUnitId;
   return {
-    spellcastingSource:
-      spellcastingSource.tag === "spellAccessOnly"
-        ? spellcastingSource
-        : {
-            ...spellcastingSource,
-            className: spellcastingSourceClassName(
-              spellcastingSource.className,
-              classLevels,
-            ),
-            abilityModifier: abilityModifier(
-              spellcastingSource.abilityModifier,
-            ),
-          },
+    classSpellcastings,
     proficiencyBonus: input.proficiencyBonus,
     canCastSpells: input.canCastSpells,
-    cantrips:
-      spellcastingSource.tag === "spellAccessOnly"
-        ? []
-        : distinctSpellsById([
-            ...input.cantrips,
-            ...circleSpells.filter((spell) => spell.mechanics.level === 0),
-          ]).map((spell) =>
-            admittedSpellWithFreeCastRefs(
-              spell,
-              {
-                tag: "classSpellcasting",
-                className: spellcastingSource.className,
-                abilityModifier: abilityModifier(
-                  spellcastingSource.abilityModifier,
-                ),
-              },
-              resources,
-              resourceOwnership,
-            ),
-          ),
-    preparedSpells:
-      spellcastingSource.tag === "spellAccessOnly"
-        ? []
-        : distinctSpellsById([
-            ...input.preparedSpells,
-            ...input.featurePreparedSpells.map(({ spell }) => spell),
-            ...circleSpells.filter((spell) => spell.mechanics.level > 0),
-          ]).map((spell) =>
-            admittedSpellWithFreeCastRefs(
-              spell,
-              {
-                tag: "classSpellcasting",
-                className: spellcastingSource.className,
-                abilityModifier: abilityModifier(
-                  spellcastingSource.abilityModifier,
-                ),
-              },
-              resources,
-              resourceOwnership,
-              circleSpells.some((candidate) => candidate.id === spell.id)
-                ? circleSourceUnitId
-                : undefined,
-            ),
-          ),
+    cantrips: classes.flatMap((source) =>
+      distinctSpellsById([
+        ...source.cantrips,
+        ...circleSpells.filter(
+          (spell) =>
+            spell.mechanics.level === 0 && source.className === "druid",
+        ),
+      ]).map((spell) =>
+        admittedClassSpell(spell, source, resources, resourceOwnership),
+      ),
+    ),
+    preparedSpells: classes.flatMap((source) => {
+      const ownCircleSpells = circleSpells.filter(
+        (spell) => spell.mechanics.level > 0 && source.className === "druid",
+      );
+      return distinctSpellsById([
+        ...source.preparedSpells,
+        ...input.featurePreparedSpells.flatMap(({ className, spell }) =>
+          className === source.className ? [spell] : [],
+        ),
+        ...ownCircleSpells,
+      ]).map((spell) =>
+        admittedClassSpell(
+          spell,
+          source,
+          resources,
+          resourceOwnership,
+          ownCircleSpells.some((candidate) => candidate.id === spell.id)
+            ? circleSourceUnitId
+            : undefined,
+        ),
+      );
+    }),
     spellAccesses: accessEntries.map(({ source, access }, ordinal) => {
       const sourceUnitId = source.source.sourceUnit.id;
       return {
@@ -2549,7 +2670,7 @@ export function characterSpellcastingState(
     invocationSpellAccesses: input.invocationSpellAccesses,
     spellSlots: input.spellSlots.map((slot) => {
       const expenditure = spellSlotExpenditures.find(
-        (candidate) => candidate.spellLevel === slot.spellLevel,
+        (candidate) => spellSlotInitKey(candidate) === spellSlotInitKey(slot),
       );
       /* v8 ignore start -- @preserve -- The preceding length, membership, and uniqueness checks establish an expenditure for every admitted slot. */
       if (expenditure === undefined) {
@@ -2559,6 +2680,7 @@ export function characterSpellcastingState(
       }
       /* v8 ignore stop -- @preserve */
       return {
+        slotPool: spellSlotInitPool(slot),
         spellLevel: spellSlotLevel(slot.spellLevel),
         count: resourceCount(slot.count),
         expended: resourceCount(expenditure.expended),

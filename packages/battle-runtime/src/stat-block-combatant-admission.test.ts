@@ -240,17 +240,17 @@ describe("Stat Block combatant admission capability", () => {
   });
 
   test("rejects unresolved choose-one resistance before execution allocation", () => {
-    const source = statBlockRecord();
+    const source = projectedStatBlockRuntimeSource(statBlockRecord());
     const admission = admitBattleStatBlockCombatant({
       battleId: battleId("unresolved-resistance-choice"),
       combatantId: admittedCombatantId,
-      statBlock: projectedStatBlockRuntimeSource({
+      statBlock: {
         ...source,
         statBlock: {
           ...source.statBlock,
           resistances: { kind: "choose_one_from", options: ["fire"] },
         },
-      }),
+      },
       startingScopeOrdinal: battleExecutionScopeOrdinal(0),
     });
 
@@ -568,6 +568,14 @@ describe("Stat Block combatant admission capability", () => {
       "abilityScores",
       "savingThrowModifiers",
       "savingThrowRollModes",
+      "stateAttackRollModes",
+      "abilityCheckRollModes",
+      "unprovokingMovements",
+      "reactionOnEveryTurn",
+      "saveDamageReplacements",
+      "constantConditions",
+      "automaticMagicDefense",
+      "opportunityAttackReactionPerExtraHead",
       "skillModifiers",
       "vulnerabilities",
       "resistances",
