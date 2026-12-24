@@ -52,13 +52,13 @@ import {
 } from "./support-gates.ts";
 
 const DEFAULT_CLASS_FRONTIERS = [
-  ["class_barbarian", 8],
+  ["class_barbarian", 10],
   ["class_bard", 9],
-  ["class_cleric", 8],
+  ["class_cleric", 10],
   ["class_druid", 8],
   ["class_fighter", 10],
   ["class_monk", 10],
-  ["class_paladin", 8],
+  ["class_paladin", 10],
   ["class_ranger", 13],
   ["class_rogue", 10],
   ["class_sorcerer", 8],

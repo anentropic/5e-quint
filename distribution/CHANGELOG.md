@@ -6,6 +6,46 @@
   Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
   resource with its `count` and `expended`. MCP's character output carries the
   same row. Code that matches every resource `tag` needs a case for it.
+- Fixed: a Reaction attack on the Barbarian's own turn, such as Retaliation after
+  an Opportunity Attack hit it on the move, can use Reckless Attack if it is the
+  first attack roll of the turn, and Brutal Strike. The attack asks for both as
+  the Attack action does. Reckless Attack not taken with that roll is gone for the
+  turn, because it comes with the first attack roll.
+- Fixed: a Berserker of level 10 or higher is offered Retaliation when an attack
+  hits it from within 5 feet. The distance the attack's own question already asks
+  for is enough, also for an Opportunity Attack and for the damage Fire Shield
+  deals back; before, the offer came only if the client added a
+  `damageSourceWithinReactionRange` fact that no question mentions.
+- Fixed: an answer that reports a creature 10 feet away and also within 5 feet is
+  refused with the two facts named, and the question stays open. The Reaction was
+  offered before.
+- Fixed: Retaliation isn't offered with an attack that no longer reaches, when the
+  hit that dealt the damage pushed its target and the distance after it is known.
+- Fixed: a battle could get stuck when a chosen Reaction attack, Retaliation or a
+  readied attack, turned out to be impossible: a push that came with the damage
+  took its target out of reach, or the target was behind Total Cover. Only a false
+  distance went on. The true facts now end the Reaction with no attack, it stays
+  unspent, and the battle goes on. The attack's target question says so with the
+  new `attack.endsReactionIfImpossible`.
+- Fixed: a battle could get stuck when a readied spell was released and its target
+  was out of range or behind Total Cover. The true facts now end the release: the
+  Reaction stays unspent, the spell stays readied with its Concentration, and the
+  target's question says so with the new `endsReactionIfImpossible` in
+  `spellTargetSpatialFactRequest` or `spellObjectTargetSpatialFactRequest`.
+- Fixed: a question that brings damage now names the facts that a Reaction to the
+  damage still needs, in the new optional `damageTakenReactionRequests`: who could
+  react, to whom, within how many feet, and whether it has to see that creature.
+  That covers Retaliation against a spell and Hellish Rebuke against an attack or
+  a spell. The answer is one `damageSourceWithinReactionRange` fact per entry; without it
+  the Reaction isn't offered, as before. The questions of an attack's or a
+  damaging spell's targets and of a damaging spell's area have the field, only
+  while such a Reaction could be taken.
+- Breaking: a level gain that takes a Bard, Cleric, Druid or Sorcerer to class
+  level 4 or 10 names the cantrip it learns in the new
+  `preparedSpellcasting.gainedCantrips`, as creation does. A wrong count, a
+  cantrip off the class list or one already known fails with
+  `invalidListPreparedCantripGainCount`, `invalidListPreparedCantripChoice` or
+  `duplicateListPreparedCantripSelection`.
 - Paladins gain Faithful Steed (`paladin_faithful_steed`) at level 5: Find Steed
   is always prepared, and the Character Sheet tracks one free cast of it (a
   `spellAccessFreeCast` resource) that a Long Rest restores. Nothing casts Find
@@ -34,8 +74,38 @@
   hinders was accepted, and then no saving throw report was, so the cast could
   be neither finished nor cancelled. The answer is now refused as it is given,
   with what is allowed, and a creature in an Antimagic Field is no longer among
-  the `choices`. A chosen creature that the save outcome doesn't name changes
-  nothing, where it refused the outcome before (ASSUMPTIONS A164).
+  the `choices`. A chosen creature that the save outcome doesn't name no longer
+  refuses the outcome. The choice then changes nothing, except that Heightened
+  Spell's creature still has Disadvantage on its later saves against that Grease
+  or Gust of Wind (ASSUMPTIONS A164).
+- Fixed: a Halfling's Brave gives Advantage on the saving throw against Abjure
+  Foes. The question lists it in `targetRollModes`; a save rolled with it was
+  refused before.
+- Fixed: Abjure Foes limits a creature to one of move, action or Bonus Action
+  only while it is Frightened. The limit stayed for the turn when Aura of Courage
+  or damage had already lifted the condition. It is back when the creature leaves
+  the aura, and what the creature did that turn counts (ASSUMPTIONS A166). A
+  monster that takes Multiattack under the limit makes all its attacks, no longer
+  only the first.
+- Fixed: `fill_battle_hole` could start one act with the `holeId` of another, such
+  as `Wall of Fire Appears on` a creature with that of the same creature's entry.
+  The battle kept the answer and then refused every right one, for good. The first
+  answer now has to name a question of the act in `subject`, or it is refused with
+  `BATTLE_FILL_HOLE_MISMATCH` and nothing starts.
+- Fixed: a hit on a creature that could react to it, with Shield for example, left
+  a battle that refused every answer when the attacker had declined Brutal Strike
+  on an attack with Reckless Attack, or had answered Tactical Master either way.
+  The attack now goes on after the Reaction, whether it is taken or declined, with
+  the mastery property that was chosen.
+- Fixed: a raging Barbarian had no Advantage on Strength checks and Strength
+  saving throws in battle, and nothing said so. Every question that asks for one
+  now lists it, such as the save against a Grapple or Entangle and the check that
+  ends either, and it cancels with Disadvantage as elsewhere. A Strength save
+  whose question lists it is refused if it is rolled with one d20, as against a
+  spell or the Monk's Open Hand Technique. The `barbarian_rage` record in the SRD
+  unit catalog states the benefit.
+- A saving throw rolled in another mode than its question asks for is refused with
+  a message that says how to roll it. Before, the message was about a reroll.
 - Fixed: Spirit Guardians accepted an area of another kind, or a damage type it
   doesn't offer, and then refused every answer to its other question. Each is
   now refused as it is given, and the question stays open.
@@ -50,6 +120,26 @@
   Shape form doesn't offer it yet. The Unarmed Strike in the battle init can have
   `alternateDamageType: "force"`. The grant kind is
   `grant_unarmed_strike_damage_type_choice`.
+- Fixed: a Warlock created at level 7 or 8 now chooses its 6 Eldritch
+  Invocations and can gain a level. Before, it got none, and every level gain
+  was refused. Creation at any level offers every invocation whose
+  prerequisites the Warlock can meet, such as Devil's Sight from level 2. An
+  option that needs another invocation says so, as in "Thirsting Blade
+  (requires Pact of the Blade)". An answer without the needed invocation is
+  refused, and the question stays open. From level 2 the question comes after
+  the cantrips and offers Agonizing Blast, Eldritch Spear and Repelling Blast
+  once per known cantrip that fits, as in "Agonizing Blast (Eldritch Blast)"
+  (`agonizing_blast:eldritch_blast`), so that each can be chosen again for
+  another cantrip. Lessons of the First Ones still comes only with a level
+  gain, because the effect of its Origin feat isn't supported. In the SDK,
+  `CREATION_ELDRITCH_INVOCATION_OPTIONS` replaces
+  `LEVEL_ONE_ELDRITCH_INVOCATION_OPTIONS` with another meaning: no longer the
+  five invocations without a prerequisite, but every invocation that creation
+  offers at some Warlock level, so check `prerequisites` before you use one.
+  `eldritchInvocationCreationChoiceOptions` replaces
+  `levelOneEldritchInvocationChoiceOptions`; it takes the unit library, the
+  Warlock level and the known Warlock cantrips and returns the options of the
+  creation question.
 - While a battle with a spellcasting monster waits for an answer, `end_turn`,
   `end_battle` and `list_characters` give their ordinary answers again, no
   longer "MCP operation output projection failed."
@@ -74,6 +164,21 @@
   text says which creature and which moment it reports. `discoverBattleActs`
   lists these acts for an SDK host too. The report is also taken before a
   creature follows Command's order.
+- Breaking, over MCP: the reports of one standing area about one moment are one
+  act for all the creatures the battle asks the same thing. The act names one
+  creature and lists the others in `otherActorIds`: to report one of those, send
+  its id as the subject's `actorId` and as `targetId` in a saving throw's
+  outcome, and leave `effectRef` and `holeId` as they are. A ChatGPT host still
+  picks a report by its creature in `chatGptBattleOperations.acts`, and
+  `discoverBattleActs` still gives an SDK host one act for each. The first
+  question of these acts now has one `holeId` for all the creatures, so an SDK
+  host that keeps questions by `holeId` must keep them by act as well. Where
+  that question is the damage itself, as on entering a Wall of Fire, each report
+  changes the `holeId`: take the next one from the answer.
+- Breaking, over MCP: `unresolvedInputs` no longer repeats the inputs of acts
+  that aren't started, which makes an answer during a battle 15 to 25% shorter.
+  Read them in each act's `initialHoles`. It still lists what a started act
+  waits for.
 - Fixed: Sleet Storm's and Stinking Cloud's saves were not offered as acts
   either, and are now (`persistentAreaSaveCompositeSave`). A creature moved into
   Web or Sleet Storm on another creature's turn makes its save then; the battle
