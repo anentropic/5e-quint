@@ -134338,6 +134338,27 @@
               "targetKind": "unit",
               "targetId": "weapon_javelin",
               "relation": "item-reference"
+            },
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.units[84].mechanics.castings[0].spellId",
+              "targetKind": "unit",
+              "targetId": "burning_hands",
+              "relation": "spell-reference"
+            },
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.units[84].mechanics.castings[1].spellId",
+              "targetKind": "unit",
+              "targetId": "fireball",
+              "relation": "spell-reference"
+            },
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.units[84].mechanics.castings[2].spellId",
+              "targetKind": "unit",
+              "targetId": "wall_of_fire",
+              "relation": "spell-reference"
             }
           ]
         }
