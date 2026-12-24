@@ -63881,6 +63881,22 @@
               "reason": "The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across."
             },
             "mechanic": "automatic derivation of who is inside the Cylinder and of attempts to cross it"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "character inventory/equipment spell-component legality owner",
+              "reason": "Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot."
+            },
+            "mechanic": "having salt and powdered silver worth 100+ GP and consuming them on cast"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "future owner of lasting spells without Concentration",
+              "reason": "No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it."
+            },
+            "mechanic": "dismissing the ward before its duration ends, and a ward that outlasts its caster's removal from the battle"
           }
         ],
         "profileIds": [

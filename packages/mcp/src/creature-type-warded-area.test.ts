@@ -28,17 +28,20 @@ const startsAt = (level: number) =>
 const CONTINUE =
   "Continue casting Magic Circle at level 3 with this turn's Magic action.";
 const FINISH = "Use Magic Circle.";
-const REPORT = `Report every creature inside Magic Circle (${CIRCLE}), whatever its type.`;
+const reports = (walks: "in" | "out", last: string) =>
+  `Report every creature inside Magic Circle (${CIRCLE}), whatever its type. Creatures of type fey can't willingly walk ${walks}, but can be pushed. Last report: ${last}.`;
+const REPORT = "Report Creatures in Magic Circle";
 const CROSSING = `Resolve the saving throw ${SATYR} makes before it teleports or travels between planes across the edge of Magic Circle (${CIRCLE}).`;
 
 const WardedAreaHoleSchema = Schema.Struct({
   kind: Schema.Literal("spellAreaChoice"),
   area: Schema.Struct({
+    rangeFeet: Schema.Literal(10),
     creatureTypeChoices: Schema.Array(Schema.String),
   }),
 });
 
-/** As far away as the spell reaches. */
+/** As far away as the question says the spell reaches. */
 const POINT = {
   distanceFeet: 10,
   cover: "none",
@@ -221,13 +224,9 @@ describe.each(SURFACES)(
     it("hampers a creature outside it, through Shield, and after that creature crosses", async () => {
       await Table.play(surface, magicCircleWizardAndSatyr(), async (table) => {
         await castsTheCircle(table, { insideIds: [] });
-        expect(await summaries(table)).toContain(
-          `${REPORT} Last report: none.`,
-        );
+        expect(await summaries(table)).toContain(reports("in", "none"));
         await table.reportCreatures(casts(REPORT), "insideIds", [CASTER]);
-        expect(await summaries(table)).toContain(
-          `${REPORT} Last report: ${CASTER}.`,
-        );
+        expect(await summaries(table)).toContain(reports("in", CASTER));
 
         await table.endTurn();
         // The 14 hits the Wizard; with Shield it misses.
@@ -246,7 +245,7 @@ describe.each(SURFACES)(
         await table.act(casts(CROSSING), [succeedsOnSave(SATYR)]);
         expect(await summaries(table)).not.toContain(CROSSING);
         expect(await summaries(table)).toContain(
-          `${REPORT} Last report: ${CASTER}, ${SATYR}.`,
+          reports("in", `${CASTER}, ${SATYR}`),
         );
 
         await roundPasses(table);
@@ -273,9 +272,7 @@ describe.each(SURFACES)(
         );
         await table.endTurn();
         await table.act(casts(CROSSING), [succeedsOnSave(SATYR)]);
-        expect(await summaries(table)).toContain(
-          `${REPORT} Last report: none.`,
-        );
+        expect(await summaries(table)).toContain(reports("out", "none"));
 
         await table.endTurn();
         expect((await satyrAttacks(table, misses)).rollMode).toBe("normal");
@@ -314,9 +311,7 @@ describe.each(SURFACES)(
             message: expect.stringContaining(message),
           });
         }
-        expect(await summaries(table)).toContain(
-          `${REPORT} Last report: ${CASTER}.`,
-        );
+        expect(await summaries(table)).toContain(reports("in", CASTER));
 
         const open = await refusesEach(table, CROSSING, WRONG_SAVES);
         // The creature has chosen to cross, so its save can't be taken back.

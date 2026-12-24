@@ -906,9 +906,11 @@ function wardedAreaPresentationText(
     };
   }
   const { insideIds } = subject;
+  // The table moves the creatures, so it has to know whom the ward stops.
+  const barred = `Creatures of type ${ward.creatureTypes.join(", ")} can't willingly walk ${ward.direction === "keepsOut" ? "in" : "out"}, but can be pushed.`;
   return {
     label: `Report Creatures in ${spell}`,
-    summary: `Report every creature inside ${casting}, whatever its type. Last report: ${insideIds.length === 0 ? "none" : insideIds.join(", ")}.`,
+    summary: `Report every creature inside ${casting}, whatever its type. ${barred} Last report: ${insideIds.length === 0 ? "none" : insideIds.join(", ")}.`,
   };
 }
 

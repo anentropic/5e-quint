@@ -333,6 +333,7 @@ describe("casting the warded area", () => {
         kind: "creatureTypeWardedCylinder",
         radiusFeet: movementFeet(10),
         heightFeet: movementFeet(20),
+        rangeFeet: movementFeet(10),
         creatureTypeChoices: AFFECTED_TYPES,
       },
     );

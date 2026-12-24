@@ -4448,6 +4448,7 @@ const BattleHolePayloadMembers = [
         kind: Schema.Literal("creatureTypeWardedCylinder"),
         radiusFeet: MovementFeet,
         heightFeet: MovementFeet,
+        rangeFeet: MovementFeet,
         creatureTypeChoices: Schema.NonEmptyArray(
           Schema.Literals(CREATURE_TYPES),
         ),
