@@ -1397,6 +1397,7 @@ export function resolveMovementEffectsAfterMovement(input: {
       damageSourceId: request.effect.sourceCombatantId,
       target,
       damageAmount,
+      absorbedDamage: damage.absorbedDamage,
     });
     const damageDispositionHoles =
       damageDispositionHole === null ? [] : [damageDispositionHole];

@@ -183,6 +183,7 @@ describe("battle runtime: attack pipeline boundaries", () => {
       attackerId: fighterId,
       target: goblin,
       damageAmount: Number(goblin.hp),
+      absorbedDamage: 0,
     });
     if (hole === null) {
       throw new Error("Expected the damage disposition choice frontier.");

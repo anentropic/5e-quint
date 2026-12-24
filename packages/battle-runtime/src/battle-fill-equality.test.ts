@@ -352,6 +352,7 @@ const comparableBattleFillArbitrary: fc.Arbitrary<BattleContinuationComparableFi
       value: fc.constantFrom(
         { kind: "ordinaryDamage" as const },
         { kind: "knockOut" as const },
+        { kind: "knockOut" as const, absorbedDamageFirst: true as const },
       ),
     }),
     fc.oneof(

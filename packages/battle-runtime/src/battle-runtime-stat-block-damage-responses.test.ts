@@ -17,23 +17,31 @@
 import { statBlockId } from "@dnd/shared/game-facts";
 import type { DamageType, StatBlockRecord } from "@dnd/surface/surface/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
+import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import { firstMeleeAttack } from "./attack-roll-spatial.test-support.ts";
 import { abilityCheckRollModeContributions } from "./battle-reducer/ability-check-roll-mode-collector.ts";
+import { zeroHitPointReplacementDispositionHole } from "./battle-reducer/attack-damage-apply.ts";
 import { attackRollModeContributions } from "./battle-reducer/attack-roll-mode-collector.ts";
 import {
   applyBattleHitPointDamage,
   applyHpHealing,
   applyTemporaryHitPoints,
 } from "./battle-reducer/damage-apply.ts";
+import {
+  BattleFillSchema,
+  BattleHoleSchema,
+} from "./battle-reducer/battle-codecs.ts";
 import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
 import { speedContributions } from "./battle-reducer/speed-collector.ts";
 import type {
   BattleAttackDamageDisposition,
+  BattleFill,
   BattleState,
 } from "./battle-state-execution.ts";
 import {
   assertBattleSnapshotCodecRoundTripForTest,
+  attackDamageDispositionFill,
   battleId,
   characterSeed,
   damageRollFill,
@@ -50,6 +58,7 @@ import {
 } from "./battle-runtime.test-support.ts";
 import { combatantId } from "./identity.ts";
 import {
+  battleStateWithDamageAbsorptionForTest,
   battleStateWithHitPointsForTest,
   battleStateWithStatBlockMechanicsForTest,
 } from "./magic-resistance.test-support.ts";
@@ -197,7 +206,7 @@ describe("damage a creature absorbs", () => {
     expect(hitPoints(takeDamage(resistant, { fire: 13 }))).toBe(56);
   });
 
-  test("the rest of the hit's damage comes first", () => {
+  test("the rest of the hit's damage comes first unless chosen otherwise", () => {
     const wounded = battle("iron_golem", { currentHp: 10 });
     expect(hitPoints(takeDamage(wounded, { force: 4, fire: 9 }))).toBe(15);
 
@@ -305,45 +314,211 @@ describe("what deals the damage a creature absorbs", () => {
     },
   );
 
-  test("the Fire part of a weapon's hit, after the rest of it", () => {
-    const state = startBattleRight({
-      battleId: battleId("battle:golem-and-azer"),
-      combatants: [
-        statBlockCreatureInit({
-          statBlock: statBlock("azer_sentinel"),
-          initiative: 20,
-        }),
-        statBlockCreatureInit({
-          combatantId: monsterId,
-          statBlock: statBlock("iron_golem"),
-          initiative: 1,
-          currentHp: 50,
-        }),
+  test("the Fire part of a weapon's hit", () => {
+    const { answer } = burningHammerHit(50);
+    expect(hitPoints(requireResolved(answer()).state)).toBe(50 - 8 + 3);
+  });
+});
+
+/** An Azer Sentinel's Burning Hammer: 8 Bludgeoning and 3 Fire damage to the golem. */
+function burningHammerHit(golemHitPoints: number) {
+  const state = startBattleRight({
+    battleId: battleId("battle:golem-and-azer"),
+    combatants: [
+      statBlockCreatureInit({
+        statBlock: statBlock("azer_sentinel"),
+        initiative: 20,
+      }),
+      statBlockCreatureInit({
+        combatantId: monsterId,
+        statBlock: statBlock("iron_golem"),
+        initiative: 1,
+        currentHp: golemHitPoints,
+      }),
+    ],
+  });
+  const subject = statBlockAttackSubjectForTest(
+    state,
+    goblinId,
+    "Burning Hammer",
+    "actions",
+  );
+  const hit = rollAttack({
+    state,
+    subject,
+    targetId: monsterId,
+    distanceFeet: 5,
+    attackRoll: { total: 25, naturalD20: 15 },
+  });
+  const damageRoll = requireResultHole(hit.result, "rolledDice");
+  // 1d10 + 3 Bludgeoning damage, and 1d6 Fire damage.
+  const fills = [
+    ...hit.fills,
+    damageRollFillWithGroups(damageRoll, [[5], [3]]),
+  ];
+  const answer = (...answers: readonly BattleFill[]) =>
+    resolveBattleSubject({ state, subject, fills: [...fills, ...answers] });
+  const dispositionHole = () =>
+    requireResultHole(answer(), "attackDamageDisposition");
+  const golemAfter = (choice: BattleAttackDamageDisposition) => {
+    const { state: after } = requireResolved(
+      answer(attackDamageDispositionFill(dispositionHole(), choice)),
+    );
+    return { hitPoints: hitPoints(after), dead: isDead(after) };
+  };
+  return { answer, dispositionHole, golemAfter };
+}
+
+// SRD 5.2.1 rules-glossary.md, "Simultaneous Effects": "If two or more things
+// happen at the same time on a turn, the person at the game table—player or
+// GM—whose turn it is decides the order in which those things happen."
+describe("the order of a hit's absorbed damage and the rest", () => {
+  const absorbedDamageFirst = true;
+
+  test("whoever's turn it is can kill the golem before it regains anything", () => {
+    const { dispositionHole, golemAfter } = burningHammerHit(8);
+    expect(dispositionHole()).toMatchObject({
+      attackerId: goblinId,
+      targetId: monsterId,
+      absorbedDamageOrderChooserId: goblinId,
+      choices: [
+        { kind: "ordinaryDamage" },
+        { kind: "knockOut" },
+        { kind: "ordinaryDamage", absorbedDamageFirst },
       ],
     });
-    const subject = statBlockAttackSubjectForTest(
-      state,
-      goblinId,
-      "Burning Hammer",
-      "actions",
-    );
-    const hit = rollAttack({
-      state,
-      subject,
-      targetId: monsterId,
-      distanceFeet: 5,
-      attackRoll: { total: 25, naturalD20: 15 },
+    expect(golemAfter({ kind: "ordinaryDamage" })).toEqual({
+      hitPoints: 0,
+      dead: true,
     });
-    const damageRoll = requireResultHole(hit.result, "rolledDice");
-    const burned = requireResolved(
-      resolveBattleSubject({
-        state,
-        subject,
-        fills: [...hit.fills, damageRollFillWithGroups(damageRoll, [[5], [3]])],
-      }),
-    ).state;
-    // 1d10 + 3 Bludgeoning damage, and 1d6 Fire damage.
-    expect(hitPoints(burned)).toBe(50 - 8 + 3);
+    expect(golemAfter({ kind: "ordinaryDamage", absorbedDamageFirst })).toEqual(
+      { hitPoints: 3, dead: false },
+    );
+  });
+
+  test("a golem with all its Hit Points regains none before it is hurt", () => {
+    const maximum = hitPoints(battle("iron_golem"));
+    const { dispositionHole, golemAfter } = burningHammerHit(maximum);
+    expect(dispositionHole().choices).toEqual([
+      { kind: "ordinaryDamage" },
+      { kind: "ordinaryDamage", absorbedDamageFirst },
+    ]);
+    expect(golemAfter({ kind: "ordinaryDamage" }).hitPoints).toBe(maximum - 5);
+    expect(
+      golemAfter({ kind: "ordinaryDamage", absorbedDamageFirst }).hitPoints,
+    ).toBe(maximum - 8);
+  });
+
+  test("a golem that drops either way can only be kept Unconscious one way", () => {
+    const { dispositionHole, golemAfter } = burningHammerHit(4);
+    expect(dispositionHole().choices).toEqual([
+      { kind: "ordinaryDamage" },
+      { kind: "knockOut" },
+      { kind: "knockOut", absorbedDamageFirst },
+    ]);
+    expect(golemAfter({ kind: "knockOut" }).hitPoints).toBe(4);
+    expect(golemAfter({ kind: "knockOut", absorbedDamageFirst })).toEqual({
+      hitPoints: 1,
+      dead: false,
+    });
+  });
+
+  test("a saved battle keeps the question and its answer", () => {
+    const hole = burningHammerHit(8).dispositionHole();
+    const fill = attackDamageDispositionFill(hole, {
+      kind: "ordinaryDamage",
+      absorbedDamageFirst,
+    });
+    expect(Schema.decodeUnknownSync(BattleHoleSchema)(hole)).toEqual(hole);
+    expect(Schema.decodeUnknownSync(BattleFillSchema)(fill)).toEqual(fill);
+  });
+
+  test("a choice that wasn't offered is refused", () => {
+    const { answer, dispositionHole } = burningHammerHit(4);
+    expect(
+      answer(
+        attackDamageDispositionFill(dispositionHole(), {
+          kind: "ordinaryDamage",
+          absorbedDamageFirst,
+        }),
+      ),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+  });
+
+  test("on the golem's own turn its side decides", () => {
+    const state = startMonsterTurn(battle("iron_golem", { currentHp: 8 }));
+    const damage = {
+      state,
+      damageSourceId: fighterId,
+      target: monster(state),
+      damageAmount: 8,
+    };
+    expect(
+      zeroHitPointReplacementDispositionHole({ ...damage, absorbedDamage: 3 }),
+    ).toMatchObject({
+      attackerId: fighterId,
+      absorbedDamageOrderChooserId: monsterId,
+      choices: [
+        { kind: "ordinaryDamage" },
+        { kind: "ordinaryDamage", absorbedDamageFirst },
+      ],
+    });
+    expect(
+      zeroHitPointReplacementDispositionHole({ ...damage, absorbedDamage: 0 }),
+    ).toBeNull();
+  });
+
+  test("a spell's two types of damage ask too", () => {
+    const session = spellBattle({
+      preparedSpells: [spellRecord("ice_storm")],
+      spellSlots: [{ spellLevel: 4, count: 1 }],
+      targetStatBlock: statBlock("iron_golem"),
+    });
+    const { subject, initialHoles } = spellAct({
+      session,
+      spellId: "ice_storm",
+      slotLevel: 4,
+    });
+    const state = battleStateWithDamageAbsorptionForTest(
+      session.state,
+      spellTargetId,
+      "cold",
+    );
+    const save = savingThrowOutcomeFill(
+      requireInitialHole(initialHoles, "savingThrowOutcome"),
+      [{ targetId: spellTargetId, succeeded: false, withoutRoll: true }],
+    );
+    const damageRoll = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: [save] }),
+      "rolledDice",
+    );
+    const fills = [
+      save,
+      // 10 Bludgeoning and 12 Cold damage.
+      damageRollFillWithGroups(damageRoll, [
+        [5, 5],
+        [3, 3, 3, 3],
+      ]),
+    ];
+    const hole = requireResultHole(
+      resolveBattleSubject({ state, subject, fills }),
+      "attackDamageDisposition",
+    );
+    const after = (choice: BattleAttackDamageDisposition) =>
+      Number(
+        requireCombatant(
+          requireResolved(
+            resolveBattleSubject({
+              state,
+              subject,
+              fills: [...fills, attackDamageDispositionFill(hole, choice)],
+            }),
+          ).state,
+          spellTargetId,
+        ).hp,
+      );
+    expect(after({ kind: "ordinaryDamage" })).toBe(0);
+    expect(after({ kind: "ordinaryDamage", absorbedDamageFirst })).toBe(3);
   });
 });
 

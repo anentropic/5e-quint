@@ -1070,6 +1070,7 @@ function spendMarkedSecondaryDamage(
 
 type SecondaryDamageApplication = Pick<PrimaryDamage, "state" | "target"> & {
   readonly damageAmount: BattleAfterDamageEvent["damageAmount"];
+  readonly absorbedDamage: number;
 };
 
 type PendingSecondaryDamage = Exclude<

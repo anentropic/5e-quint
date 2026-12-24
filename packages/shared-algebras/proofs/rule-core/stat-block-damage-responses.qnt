@@ -11,6 +11,9 @@
 // - monsters-A-Z.md, "Flesh Golem", Aversion to Fire: "If the golem takes Fire
 //   damage, it has Disadvantage on attack rolls and ability checks until the end
 //   of its next turn."
+// - rules-glossary.md, "Simultaneous Effects": "If two or more things happen at
+//   the same time on a turn, the person at the game table—player or GM—whose turn
+//   it is decides the order in which those things happen."
 // - animals.md, "Swarm of Rats", Swarm: "The swarm can't regain Hit Points or
 //   gain Temporary Hit Points."
 module statBlockDamageResponses {
@@ -27,6 +30,9 @@ module statBlockDamageResponses {
   /// One hit: damage of a type the creature absorbs, and the rest of it as the
   /// creature takes it.
   type Hit = { absorbable: int, rest: int }
+
+  /// Which part of a hit comes first, as whoever's turn it is decides.
+  type Order = RestFirst | AbsorbedFirst
 
   pure def halved(amount: int): int = amount / 2
 
@@ -71,10 +77,24 @@ module statBlockDamageResponses {
     if (creature.cannotGainHitPoints or amount <= creature.temporaryHitPoints) creature
     else { ...creature, temporaryHitPoints: amount }
 
-  /// The rest of the hit comes first: a creature it kills regains nothing
-  /// (ASSUMPTIONS.md A164).
-  pure def absorberAfterHit(creature: Creature, resistant: bool, hit: Hit): Creature =
-    creature.afterDamage(hit.rest).afterHealing(damageAbsorbed(resistant, hit.absorbable))
+  /// A creature that the rest of the hit kills first regains nothing.
+  pure def absorberAfterHit(
+    creature: Creature,
+    resistant: bool,
+    hit: Hit,
+    order: Order
+  ): Creature = {
+    pure val absorbed = damageAbsorbed(resistant, hit.absorbable)
+    match order {
+      | RestFirst => creature.afterDamage(hit.rest).afterHealing(absorbed)
+      | AbsorbedFirst => creature.afterHealing(absorbed).afterDamage(hit.rest)
+    }
+  }
+
+  /// Whether the order is asked: only when it changes what the hit does.
+  pure def orderMatters(creature: Creature, resistant: bool, hit: Hit): bool =
+    absorberAfterHit(creature, resistant, hit, RestFirst)
+      != absorberAfterHit(creature, resistant, hit, AbsorbedFirst)
 
   /// Until when a penalty that damage brought on lasts: the end of the creature's
   /// turn under way, and the end of the one after.

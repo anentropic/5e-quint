@@ -491,9 +491,9 @@ export function resolvePreparedSlotSpellAct(input: {
         return [];
       }
       /* v8 ignore stop -- @preserve */
-      const damageAmount =
-        damageByAllocationIndex.get(allocationIndex)?.damageAmount ?? 0;
-      return [{ target, damageAmount }];
+      const { damageAmount, absorbedDamage } =
+        damageByAllocationIndex.get(allocationIndex) ?? NO_DAMAGE_TAKEN;
+      return [{ target, damageAmount, absorbedDamage }];
     },
   );
   const concentrationSaves = allocationTargetDamageAmounts.flatMap(
@@ -536,12 +536,13 @@ export function resolvePreparedSlotSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
   const damageDispositionHoles = allocationTargetDamageAmounts.flatMap(
-    ({ target, damageAmount }) => {
+    ({ target, damageAmount, absorbedDamage }) => {
       const hole = zeroHitPointReplacementDispositionHole({
         state: input.input.state,
         damageSourceId: input.actorId,
         target,
         damageAmount,
+        absorbedDamage,
       });
       return hole === null ? [] : [hole];
     },

@@ -885,6 +885,7 @@ function resolveObjectContactDamage(input: {
         damageSourceId: input.actorId,
         target,
         damageAmount: damage.damageAmount,
+        absorbedDamage: damage.absorbedDamage,
       });
       return hole === null ? [] : [hole];
     },

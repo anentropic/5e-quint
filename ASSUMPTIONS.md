@@ -2643,9 +2643,10 @@ for a Swarm's trait:
 
 - A creature regains the damage it would take without its Immunity to that type:
   what is left after a successful saving throw and its Resistance.
-- When a hit deals damage it absorbs along with other damage, the other damage
-  comes first. A golem that it kills regains nothing, and one that it knocks out
-  regains the Hit Points and wakes.
+- When damage it absorbs comes along with other damage, whoever's turn it is
+  decides which comes first. The battle asks only when the order changes what the
+  damage does. A golem that the other damage kills first regains nothing, and one
+  that it knocks out first regains the Hit Points and wakes.
 - Damage that Temporary Hit Points take in its place counts as damage it takes,
   so it brings on Freeze and Aversion to Fire. Damage that Immunity or Resistance
   leaves at 0 doesn't.
@@ -2663,10 +2664,10 @@ Golem": "If the golem takes Fire damage, it has Disadvantage on attack rolls and
 ability checks until the end of its next turn." The golems are Immune to the
 damage they absorb, so read to the letter "the damage dealt" would be 0.
 `rules-glossary.md`, "Simultaneous Effects", lets the person whose turn it is
-choose the order of a hit's two parts; the battle settles on one order here.
-`playing-the-game.md`, "Damage Types" and "Temporary Hit Points", don't say
-whether damage they absorb was taken (A161 reads it the same way). "Combining
-Game Effects" keeps an effect from adding to itself.
+order things that happen at the same time; it doesn't say whether the two parts
+of one hit are such things. `playing-the-game.md`, "Damage Types" and "Temporary
+Hit Points", don't say whether damage they absorb was taken (A161 reads it the
+same way). "Combining Game Effects" keeps an effect from adding to itself.
 
 [Traits](packages/battle-runtime/src/battle-reducer/damage-response-traits.ts) ·
 [Damage taken](packages/battle-runtime/src/battle-reducer/damage-helpers.ts) ·

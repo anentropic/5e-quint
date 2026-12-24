@@ -104,6 +104,7 @@ export function resolveCreatureDamage(
     fills: occurrence.fills,
     target: reduced.target,
     damageAmount: reduced.damageAmount,
+    absorbedDamage: reduced.absorbedDamage,
     repeatSaveOccurrenceKey: occurrence.repeatSaveOccurrenceKey,
     ...optionalProperty("damageSourceId", occurrence.damageSourceId),
   });
