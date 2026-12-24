@@ -211,6 +211,28 @@ describe("QMBT56 deterministic Combat Prowess profile slice", () => {
           .pendingAttackRollMissToHitReplacementSelection,
       ).toBeUndefined();
     }
+    // With another action the same turn, the use is spent for the next miss.
+    const used = resolveBattleSubject({
+      state: state.state,
+      subject: weaponAttackSubject(state, "Longsword"),
+      fills,
+    });
+    if (used.tag !== "resolved") throw new Error("Expected a result.");
+    const secondAttack = objectAttack(
+      {
+        ...used.state,
+        currentTurnResources: {
+          ...used.state.currentTurnResources,
+          actionResources: [{ kind: "action", source: "turn" }],
+        },
+      },
+      weaponAttackSubject(state, "Longsword"),
+    );
+    expect(secondAttack.rollHole).not.toHaveProperty("missToHitReplacements");
+    expect(secondAttack.resolve([secondAttack.target, missed])).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+    });
     // A roll that already hits has no miss to replace.
     expect(
       attack.resolve([
