@@ -1,12 +1,14 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { CANCEL_IMPOSSIBLE_ACTION } from "./battle-action-cancellation-guidance.ts";
 import {
+  cancels,
   casterAndOgre,
+  offeredCancellation,
   SECOND_CASTER,
   says,
   seesTheCasting,
   sorcererAndSatyr,
+  stateOf,
   twoSorcerers,
 } from "./cancelled-battle-action.test-support.ts";
 import {
@@ -21,7 +23,6 @@ import {
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
 import { berserkerAndOgre } from "./damage-reaction-battle.test-support.ts";
-import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import {
   type Answer,
   type Battle,
@@ -34,21 +35,6 @@ import {
   casts,
   offeredCommands,
 } from "./damage-reaction-table.test-support.ts";
-
-const AvailableSchema = Schema.Struct({
-  kind: Schema.Literal("available"),
-  tool: Schema.Literal("cancel_battle_action"),
-  arguments: JsonSchema,
-  instruction: Schema.Literal(CANCEL_IMPOSSIBLE_ACTION),
-});
-const ReadSchema = Schema.Struct({
-  operation: Schema.Struct({
-    result: Schema.Struct({ actionCancellation: JsonSchema }),
-  }),
-  chatGptBattleOperations: Schema.optionalKey(
-    Schema.Struct({ cancellation: Schema.optionalKey(JsonSchema) }),
-  ),
-});
 
 type Match = Parameters<Table["act"]>[0];
 const named =
@@ -65,21 +51,6 @@ const droppingFirst = (summary: string) => (): Match => {
   return (act) => act.summary === summary && ++earlier === 3;
 };
 
-/**
- * Everything the host can read about the battle, with what can be done in it.
- * The keys of the acts are new after each selection, against delayed calls.
- */
-async function stateOf(table: Table): Promise<unknown> {
-  const { text } = await table.call("read_battle_state", {});
-  return JSON.parse(text.replaceAll(/"act:[0-9a-f]{32}"/gu, '"act"'));
-}
-
-const cancellationOf = async (table: Table) => {
-  const { operation, chatGptBattleOperations: chatGpt } =
-    Schema.decodeUnknownSync(ReadSchema)(await stateOf(table));
-  return chatGpt?.cancellation ?? operation.result.actionCancellation;
-};
-
 type Open = Awaited<ReturnType<Table["played"]>>;
 
 /** Takes the act and gives these answers, which leave a question open. */
@@ -92,18 +63,10 @@ async function leavesOpen(
   return table.played("read_battle_state", {});
 }
 
-const offeredCancellation = async (table: Table) =>
-  Schema.decodeUnknownSync(AvailableSchema)(await cancellationOf(table));
-
-/** The act is offered to be cancelled, and the battle is as it was before it. */
-async function cancels(table: Table, before: unknown) {
-  const { tool, arguments: args } = await offeredCancellation(table);
-  const { refused, text } = await table.call(tool, args);
-  expect(refused, text).toBe(false);
-  expect(await stateOf(table)).toEqual(before);
-}
-
-type Cancellation = Pick<typeof AvailableSchema.Type, "tool" | "arguments">;
+type Cancellation = Pick<
+  Awaited<ReturnType<typeof offeredCancellation>>,
+  "tool" | "arguments"
+>;
 /** The cancellation of the first, second, ... act that was selected. */
 const selection = (nth: number): Cancellation => ({
   tool: "cancel_battle_action",

@@ -301,8 +301,10 @@ const resilientSphereWizardScenario = {
   },
 };
 
-/** A Wizard 9 who has Resilient Sphere ready, on its turn before an Ogre's. */
-export const resilientSphereCasterAndOgre = () =>
+/** A Wizard 9 who has Resilient Sphere ready, on its turn before the Ogres'. */
+const resilientSphereCasterAnd = (
+  ...ogreIds: readonly (typeof OGRE | typeof SECOND_OGRE)[]
+) =>
   battleOf({
     battleIdText: "battle:resilient-sphere",
     characters: [
@@ -318,14 +320,14 @@ export const resilientSphereCasterAndOgre = () =>
         unitLibrary,
       }),
     ],
-    monsters: [
-      monsterBattleInput(
-        combatantId(OGRE),
-        10,
-        srdStatBlock(statBlockId("stat_block_ogre")),
-      ),
-    ],
+    monsters: ogreIds.map((id, index) => ogre(id, 10 - index)),
   });
+
+export const resilientSphereCasterAndOgre = () =>
+  resilientSphereCasterAnd(OGRE);
+
+export const resilientSphereCasterAndTwoOgres = () =>
+  resilientSphereCasterAnd(OGRE, SECOND_OGRE);
 
 /** A Berserker 10 beside a spellcaster 9, whose turn it is. */
 export function berserkerAndCaster(
