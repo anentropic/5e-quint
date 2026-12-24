@@ -137,11 +137,18 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
   },
   conditionImmunityAndTurnStartTemporaryHitPoints: {
     executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
   conditionRemovalProtection: { executionClass: "actionCast" },
   spellDamageZeroHitPointProtection: { executionClass: "actionCast" },
-  unhinderedMovement: { executionClass: "actionCast" },
-  mistCloudForm: { executionClass: "actionCast" },
+  unhinderedMovement: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
+  mistCloudForm: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
   saveGatedCurse: { executionClass: "actionCast" },
   savingThrowAdvantageAndMaximizedHealing: { executionClass: "actionCast" },
   spellCastInterruptionReaction: {

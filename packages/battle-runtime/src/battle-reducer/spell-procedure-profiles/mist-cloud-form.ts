@@ -10,6 +10,7 @@
 // can't do, `mist-cloud-form-end.ts` the ways back, and
 // `movement-speed-facts.ts` how it moves (ASSUMPTIONS A174).
 
+import { optionalProperty } from "../../optional-property.ts";
 import { movementFeet } from "@dnd/shared/types";
 import {
   spellDurationValuePath,
@@ -431,6 +432,7 @@ function resolve(input: SpellProcedureProfileResolveInput<Invocation>) {
     resolution: input,
     targetIds,
     castingResource: { kind: "magicAction" },
+    ...optionalProperty("metamagicApplications", input.metamagicApplications),
     applyEffect: (resourced) =>
       targetIds.reduce(
         (next, targetId) => withActiveEffects(next, input, targetId),
