@@ -47,6 +47,7 @@ import {
 import { fillsOfKind } from "../damage-lifecycle-answers.ts";
 import { damageTakenReactionRequestsField } from "../damage-taken-reaction-requests.ts";
 import { fillsBelongToSpellCastHoles } from "../fill-hole-protocol.ts";
+import { combatantInsideActiveMagicSuppressionEmanation } from "../magic-suppression-action-interdiction.ts";
 import { magicSuppressionTransitInvalidReason } from "../magic-suppression-transit-blocking.ts";
 import { needsHolesResult } from "../needs-holes-result.ts";
 import { invalidResult } from "../result-helpers.ts";
@@ -263,7 +264,10 @@ function accompaniedTeleportationHole(
     (combatantId) =>
       combatantId !== actorId &&
       !participantIsDead(state, combatantId) &&
-      !grapplePreventsTeleportation(state, combatantId),
+      !grapplePreventsTeleportation(state, combatantId) &&
+      // "those things can't target or otherwise affect anything inside it"
+      // (SRD 5.2.1, spells.md, "Antimagic Field").
+      !combatantInsideActiveMagicSuppressionEmanation(state, combatantId),
   );
   return {
     kind: PROCEDURE,
