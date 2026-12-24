@@ -2962,9 +2962,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "0c63add22cb650773ec6e5c1f9e8aa8fe349014d04e6d28f499acdfb8243c267",
-  siteCount: 1912,
-  violationCount: 2080,
+  sha256: "6abbf05403c0a0a49b659ec226bf2c273816ec9d7484c579eecc17767cf766c5",
+  siteCount: 1914,
+  violationCount: 2082,
 };
 
 function escapeForRegExp(text) {

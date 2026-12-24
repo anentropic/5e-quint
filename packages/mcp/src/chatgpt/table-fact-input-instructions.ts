@@ -1,8 +1,18 @@
-import type { BattleHole } from "@dnd/battle-runtime";
+import {
+  battleHoleAcceptsNotTaken,
+  type BattleHole,
+} from "@dnd/battle-runtime";
 import { Match } from "effect";
 import {
+  COMPELLED_ROUTE_INSTRUCTION,
+  DAMAGE_TAKEN_REACTION_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
+  IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
+  IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
+  NOT_TAKEN_INSTRUCTION,
+  NO_TARGET_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
+  SPELL_LEAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
@@ -12,35 +22,86 @@ type HelperReachRequest = NonNullable<
   Extract<BattleHole, { readonly kind: "abilityCheck" }>["helperReachRequest"]
 >;
 
-/** The facts that only the table knows of an attack's target, a walk or a helper. */
+/** The facts that only the table knows of a target, a walk or a helper. */
 export function tableFactInputInstructions(
   hole: BattleHole,
 ): readonly string[] {
+  return [
+    ...requestedFactInstructions(hole),
+    ...FACT_INSTRUCTIONS.flatMap(({ applies, instruction }) =>
+      applies(hole) ? [instruction] : [],
+    ),
+  ];
+}
+
+/** What a question of any kind can ask of the table beside its own facts. */
+const FACT_INSTRUCTIONS: readonly {
+  readonly applies: (hole: BattleHole) => boolean;
+  readonly instruction: string;
+}[] = [
+  {
+    applies: (hole) =>
+      "damageTakenReactionRequests" in hole &&
+      hole.damageTakenReactionRequests !== undefined,
+    instruction: DAMAGE_TAKEN_REACTION_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      spellTargetRequest(hole)?.endsReactionIfImpossible === true,
+    instruction: IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      "compelledRoute" in hole && hole.compelledRoute !== undefined,
+    instruction: COMPELLED_ROUTE_INSTRUCTION,
+  },
+  { applies: battleHoleAcceptsNotTaken, instruction: NOT_TAKEN_INSTRUCTION },
+  { applies: targetQuestionAcceptsDecline, instruction: NO_TARGET_INSTRUCTION },
+];
+
+/** Whether a use that was already chosen can still be declined here, for want of a target. */
+export function targetQuestionAcceptsDecline(hole: BattleHole): boolean {
+  return hole.kind === "targetChoice" && hole.acceptsDecline === true;
+}
+
+/** What a spell's question for its targets asks of the table. */
+function spellTargetRequest(hole: BattleHole) {
+  if (hole.kind === "targetChoice" || hole.kind === "spellTargetAllocation")
+    return hole.spellTargetSpatialFactRequest;
+  return hole.kind === "objectTargetChoice"
+    ? hole.spellObjectTargetSpatialFactRequest
+    : undefined;
+}
+
+function requestedFactInstructions(hole: BattleHole): readonly string[] {
   if (hole.kind === "movement") return [STOPPED_WALK_INSTRUCTION];
   if (hole.kind === "abilityCheck")
     return helperReachInstructions(hole.helperReachRequest);
+  if ("noLeapTargetRequest" in hole) return [SPELL_LEAP_INSTRUCTION];
   if (hole.kind === "targetChoice")
-    return attackTargetInstructions(hole.attack);
+    return hole.spellLeapTargetSpatialFactRequest === undefined
+      ? attackTargetInstructions(hole.attack)
+      : [SPELL_LEAP_INSTRUCTION];
   return hole.kind === "targetingSaveInterdictionOutcome" &&
     hole.replacementTargetKind === "attackRoll"
     ? attackTargetInstructions(hole.attack)
     : [];
 }
 
+/** What each optional field of an attack's target question asks of the table. */
+const ATTACK_TARGET_FACT_INSTRUCTIONS = [
+  ["straightMovementRiderMinimumFeet", STRAIGHT_MOVEMENT_INSTRUCTION],
+  ["forcedMovementRider", FORCED_MOVEMENT_INSTRUCTION],
+  ["projectileDeflectingEffectRefs", PROJECTILE_DEFLECTION_INSTRUCTION],
+  ["endsReactionIfImpossible", IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION],
+] as const satisfies readonly (readonly [keyof AttackTargetRequest, string])[];
+
 function attackTargetInstructions(
   attack: AttackTargetRequest | undefined,
 ): readonly string[] {
-  return [
-    ...(attack?.straightMovementRiderMinimumFeet === undefined
-      ? []
-      : [STRAIGHT_MOVEMENT_INSTRUCTION]),
-    ...(attack?.forcedMovementRider === undefined
-      ? []
-      : [FORCED_MOVEMENT_INSTRUCTION]),
-    ...(attack?.projectileDeflectingEffectRefs === undefined
-      ? []
-      : [PROJECTILE_DEFLECTION_INSTRUCTION]),
-  ];
+  return ATTACK_TARGET_FACT_INSTRUCTIONS.flatMap(([field, instruction]) =>
+    attack?.[field] === undefined ? [] : [instruction],
+  );
 }
 
 function helperReachInstructions(

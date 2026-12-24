@@ -37,6 +37,172 @@
   `conditionWhileGrappled` can be `poisoned`; the `baseComponents` of an attack's
   damage and a `statBlockDamageSelection` can be empty; and an active effect's
   `kind` can be `grapplingPartDestroyed`.
+- A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
+  Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
+  SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,
+  and the ChatGPT tool `spend_limited_use`. The next battle starts with the uses
+  that are left. The sheet keeps the Temporary Hit Points of Adrenaline Rush, and
+  the table tracks the other benefits. They don't carry into a battle: to have
+  them there, start the battle first and use the feature in it. A use is refused
+  when none is left, in Heavy armor for Rage, and for an Incapacitated character
+  or one at 0 Hit Points. Every other limited use is refused outside a battle,
+  and so is Innate Sorcery for 2 Sorcery Points. A Berserker's Mindless Rage
+  doesn't end the sheet's Charmed or Frightened condition (ASSUMPTIONS A178).
+- Fixed: a Monk with Empowered Strikes in a Wild Shape form had only the
+  form's Bludgeoning Unarmed Strike. Wild Shape keeps class features, so the
+  form's Unarmed Strike now offers Bludgeoning and Force, named "Unarmed Strike
+  (bludgeoning)" and "Unarmed Strike (force)". Its Stat Block attack selection
+  and `action` / `attack` subject carry the chosen `attackDamageType` when there
+  is a choice, as a Flurry of Blows strike does, and are refused without it or
+  with any other type. The `attackTargetDistance` fact of a Stat Block attack
+  takes the same field, and a readied Unarmed Strike keeps the type chosen when
+  it was readied.
+- Breaking: Sculpt Spells now reaches a single-target Evocation save and the
+  later saves of Gust of Wind. An Evoker's Sacred Flame, cast or released after
+  being Readied, asks the same `spellTargetList` hole after its `targetChoice`.
+  The target is the only one of its `choices`, and a client has to answer it, with
+  empty `targetIds` to spare nobody. An Evoker that aims at itself isn't asked.
+  Gust of Wind keeps the protected creatures its cast affected: each one's
+  end-of-turn Line save lists it in `targetAutomaticSuccesses`, and a rolled
+  outcome for it is refused. A protected creature the cast didn't affect stays
+  unprotected. A `directionalPersistentArea` effect has the new required
+  `featureProtectedTargetIds` (ASSUMPTIONS A164).
+- Fixed: Sculpt Spells offers only creatures the Evoker can see, with senses such
+  as Darkvision. An Invisible ally isn't offered. With nobody to choose, the hole
+  isn't asked: for a Blinded Evoker, or for a Sacred Flame at a creature it can't
+  see. The `spellTargetList` hole has a new optional `targetSightRequest` that
+  names the creatures only the table's sight facts can settle; give them as
+  `targetSightFacts` with `distanceFeet` on the creature's `spellTarget` entry,
+  whose `casterId` is the Evoker. Facts that say the Evoker can't see a creature
+  refuse the choice. An area spell's opening hole doesn't count Blindsight or
+  Truesight yet (ASSUMPTIONS A164). Careful Spell still offers every creature the
+  spell can affect.
+- Fixed: the spells a subclass always has prepared (Life Domain, Oath of
+  Devotion, Draconic Sorcery, Fiend Patron, Circle of the Land) and the other
+  always-prepared spells of class features are offered in battle with Spell
+  Slots, as far as battle has a procedure for them. `classSpellBattleSupport`
+  lists them too, so a client sees which of them battle can't cast.
+- Breaking: `unitIsSupportedClassFeatureSpellFreeCastResource` is removed from
+  `@dearlordylord/dnd-sdk/battle`. Use `characterBattleResourceSupportedForUnit`
+  to ask whether battle supports a Unit's resource.
+- Fixed: a Reaction attack on the Barbarian's own turn, such as Retaliation after
+  an Opportunity Attack hit it on the move, can use Reckless Attack if it is the
+  first attack roll of the turn, and Brutal Strike. The attack asks for both as
+  the Attack action does. Reckless Attack not taken with that roll is gone for the
+  turn, because it comes with the first attack roll.
+- Fixed: a Berserker of level 10 or higher is offered Retaliation when an attack
+  hits it from within 5 feet. The distance the attack's own question already asks
+  for is enough, also for an Opportunity Attack and for the damage Fire Shield
+  deals back; before, the offer came only if the client added a
+  `damageSourceWithinReactionRange` fact that no question mentions.
+- Fixed: an answer that reports a creature 10 feet away and also within 5 feet is
+  refused with the two facts named, and the question stays open. The Reaction was
+  offered before.
+- Fixed: Retaliation isn't offered with an attack that no longer reaches, when the
+  hit that dealt the damage pushed its target and the distance after it is known.
+- Fixed: a battle could get stuck when a chosen Reaction attack, Retaliation or a
+  readied attack, turned out to be impossible: a push that came with the damage
+  took its target out of reach, or the target was behind Total Cover. Only a false
+  distance went on. The true facts now end the Reaction with no attack, it stays
+  unspent, and the battle goes on. The attack's target question says so with the
+  new `attack.endsReactionIfImpossible`.
+- Fixed: a battle could get stuck when a readied spell was released and its target
+  was out of range or behind Total Cover. The true facts now end the release: the
+  Reaction stays unspent, the spell stays readied with its Concentration, and the
+  target's question says so with the new `endsReactionIfImpossible` in
+  `spellTargetSpatialFactRequest` or `spellObjectTargetSpatialFactRequest`.
+- Fixed: a battle could get stuck when a player learned after a first answer that
+  an act can't be done, such as Chromatic Orb's damage type before a target out of
+  range. `cancel_battle_action` now withdraws an act while its accepted answers are
+  only choices and facts: no roll, creature movement or offered Reaction. That
+  includes acts such as Move or Levitate's Altitude Control. Each open question says
+  so in its cancellation's new `instruction`. Breaking: the reason `acceptedInput`
+  is now `acceptedOutcome`. An act can't be cancelled while a question tells how
+  the chosen target is defended, such as the save against Sanctuary: the new reason
+  is `revealedDefense`.
+- Fixed: a battle could get stuck when a readied Magic Missile was released and
+  nobody could be a target, for example with everybody behind Total Cover. An
+  allocation to nobody now ends the release in the same way, and the question says
+  so with `endsReactionIfImpossible`. Cast on one's own turn, it still needs a
+  target.
+- Fixed: a readied Chromatic Orb that leapt dealt the damage of its first hit again
+  with every answer that followed. It deals it once.
+- Fixed: a battle could get stuck when Chromatic Orb leapt and nobody was within
+  30 feet. The leap's target now has a question beside it, `targetSpatialFacts`
+  with the new `noLeapTargetRequest`: the table copies that fact, and the spell
+  ends with the damage it dealt. It isn't asked when every creature was hit. A
+  leap can also go to a creature that is out of the spell's own range.
+- Fixed: Scorching Ray and Eldritch Blast took a target out of range or behind
+  Total Cover for a ray, and then refused every roll. The target is now refused
+  as it is named, and its question stays open. A ray aimed at a familiar that an
+  earlier ray dropped is lost, and the spell goes on; that damage was refused.
+- Fixed: a battle could get stuck when Ice Knife's hit dropped a familiar to 0 Hit
+  Points; its damage was refused. The shard now bursts where the familiar was, and
+  the familiar makes no save.
+- Fixed: a battle could get stuck when a spell's save named the wrong creature, or
+  came without its area, and that creature had a decision to make after the roll,
+  such as Legendary Resistance. Such a save is now refused with its question open.
+- Fixed: Cleave, Horde Breaker and Deflect Attacks' redirect can't be declined any
+  more once their target is named. The SDK accepted that, and the battle could get
+  stuck. It still accepts a decline of Deflect Attacks' redirect that is sent
+  after a save which is asked again.
+- Fixed: a battle could get stuck when Command or Dissonant Whispers made a
+  creature move that had less room than its Speed, or none. Where the question has
+  the new `acceptsNotTaken`, `{kind: "notTaken", holeId}` says that the creature has
+  nowhere to go. A shorter flight from Command says so with the new
+  `compelledFlee.canGoNoFarther`.
+- Breaking: Fear, Turn Undead and Command now always ask for the route of a creature
+  that can move, on both tool sets. Starting that act without a route no longer means
+  that the creature has nowhere to go; `notTaken` does. The question names the field
+  the route needs in the new `compelledRoute`.
+- Fixed: Spiritual Weapon can appear or move without an attack: answer its target
+  question with `notTaken`. The spell or its Bonus Action is spent.
+- Fixed: Disperse Cloudkill takes `notStrong` as an answer, and the fog stays.
+- Fixed: Cleave and Horde Breaker aren't offered when the battle has no other
+  living creature to target. The use could be taken, and the battle got stuck.
+- Fixed: a battle could get stuck when Cleave, Horde Breaker or Deflect Attacks'
+  redirect was used and nobody was within reach. The target question now also
+  takes a `unitFeatureDecision` fill with `decline`, and says so with the new
+  `acceptsDecline`: the use counts as declined and nothing is spent.
+- Fixed: a battle could get stuck when a Reaction's damage ended a flight, such as
+  an Opportunity Attack that dropped a flying Dragonborn to 0 Hit Points or broke
+  the Concentration on Fly. The Reaction and the move it interrupted finish first,
+  and then the table says how the creature falls.
+- Fixed: Heroic Inspiration spent on a damage die was offered again on the save
+  against Deflect Attacks' redirect, and taking it left the battle stuck. So did
+  using it on that save after keeping the damage roll.
+- Fixed: a battle became unreadable when a Druid in a Wild Shape form readied one
+  of the form's attacks: every call returned an error, and the battle couldn't
+  end. Each attack of a form can be readied, saved and released. A checkpoint also
+  accepts an Opportunity Attack with a form's Unarmed Strike, which made
+  `BattleCheckpointFrontierEnvelopeSchema` throw.
+- Fixed: a battle could get stuck once an attack's damage was halved or deflected
+  while a second creature still had its Opportunity Attack against the same move.
+- Fixed: a battle could get stuck when an attack still asked something after its
+  damage, such as Cleave, Horde Breaker or Stunning Strike, and an earlier answer
+  was a Concentration save with a decision after the roll, such as Dark One's Own
+  Luck, or, after a Reaction, the place where a dropped weapon landed.
+- Fixed: a battle could get stuck when a Reaction attack hit a creature that
+  concentrates and another creature could react to the damage: the Concentration
+  save was never accepted.
+- Fixed: a battle could get stuck when Cleave, Horde Breaker, an Opportunity Attack
+  or Retaliation hit a Ranger with Multiattack Defense and a creature could react
+  to the hit. The hit gave its own roll Disadvantage.
+- Fixed: a battle could get stuck when a spell attack hit and a creature could react
+  to the hit, such as a Bard with Cutting Words: always against a Ranger with
+  Multiattack Defense, and against anybody when the roll had an Advantage that it
+  used up, such as Guiding Bolt's. So could a weapon attack that rerolled a die of
+  such an Advantage with Heroic Inspiration. The roll stands as it was made.
+- Fixed: Multiattack Defense gave Disadvantage after a hit that Shield or Cutting
+  Words had turned into a miss.
+- Fixed: a question that brings damage now names the facts that a Reaction to the
+  damage still needs, in the new optional `damageTakenReactionRequests`: who could
+  react, to whom, within how many feet, and whether it has to see that creature.
+  That covers Retaliation against a spell and Hellish Rebuke against an attack or
+  a spell. The answer is one `damageSourceWithinReactionRange` fact per entry; without it
+  the Reaction isn't offered, as before. The questions of an attack's or a
+  damaging spell's targets and of a damaging spell's area have the field, only
+  while such a Reaction could be taken.
 - Breaking: a level gain that takes a Bard, Cleric, Druid or Sorcerer to class
   level 4 or 10 names the cantrip it learns in the new
   `preparedSpellcasting.gainedCantrips`, as creation does. A wrong count, a
@@ -64,9 +230,9 @@
   `choices`, a repeated one or too many are refused, and the question stays
   open. A protected creature the spell affects succeeds with
   `withoutRoll: true`, and takes no damage where a success halves it; one the
-  save outcome doesn't name changes nothing. Wall of Fire, Wind Wall, Moonbeam, a lasting
-  spell's later saves and a spell with a single target don't offer the choice
-  yet, and a spell a glyph releases has none (ASSUMPTIONS A164).
+  save outcome doesn't name changes nothing. Wall of Fire, Wind Wall, Moonbeam,
+  Hellish Rebuke and Searing Smite don't offer the choice yet, and a spell a
+  glyph releases has none (ASSUMPTIONS A164).
 - Fixed: a wrong answer to whom Careful Spell protects or Heightened Spell
   hinders was accepted, and then no saving throw report was, so the cast could
   be neither finished nor cancelled. The answer is now refused as it is given,
@@ -89,6 +255,20 @@
   The battle kept the answer and then refused every right one, for good. The first
   answer now has to name a question of the act in `subject`, or it is refused with
   `BATTLE_FILL_HOLE_MISMATCH` and nothing starts.
+- Fixed: a hit on a creature that could react to it, with Shield for example, left
+  a battle that refused every answer when the attacker had declined Brutal Strike
+  on an attack with Reckless Attack, or had answered Tactical Master either way.
+  The attack now goes on after the Reaction, whether it is taken or declined, with
+  the mastery property that was chosen.
+- Fixed: a raging Barbarian had no Advantage on Strength checks and Strength
+  saving throws in battle, and nothing said so. Every question that asks for one
+  now lists it, such as the save against a Grapple or Entangle and the check that
+  ends either, and it cancels with Disadvantage as elsewhere. A Strength save
+  whose question lists it is refused if it is rolled with one d20, as against a
+  spell or the Monk's Open Hand Technique. The `barbarian_rage` record in the SRD
+  unit catalog states the benefit.
+- A saving throw rolled in another mode than its question asks for is refused with
+  a message that says how to roll it. Before, the message was about a reroll.
 - Fixed: Spirit Guardians accepted an area of another kind, or a damage type it
   doesn't offer, and then refused every answer to its other question. Each is
   now refused as it is given, and the question stays open.
@@ -99,10 +279,30 @@
   readied attacks have the same choice, made when the attack is declared or
   readied (ASSUMPTIONS A165). A `monkFocusFlurryOfBlowsStrike` subject carries
   `attackDamageType` when there is a choice, and is refused without it; a Monk
-  below level 6 has no choice and leaves it out. The Unarmed Strike of a Wild
-  Shape form doesn't offer it yet. The Unarmed Strike in the battle init can have
-  `alternateDamageType: "force"`. The grant kind is
+  below level 6 has no choice and leaves it out. The Unarmed Strike in the
+  battle init can have `alternateDamageType: "force"`. The grant kind is
   `grant_unarmed_strike_damage_type_choice`.
+- Fixed: a Warlock created at level 7 or 8 now chooses its 6 Eldritch
+  Invocations and can gain a level. Before, it got none, and every level gain
+  was refused. Creation at any level offers every invocation whose
+  prerequisites the Warlock can meet, such as Devil's Sight from level 2. An
+  option that needs another invocation says so, as in "Thirsting Blade
+  (requires Pact of the Blade)". An answer without the needed invocation is
+  refused, and the question stays open. From level 2 the question comes after
+  the cantrips and offers Agonizing Blast, Eldritch Spear and Repelling Blast
+  once per known cantrip that fits, as in "Agonizing Blast (Eldritch Blast)"
+  (`agonizing_blast:eldritch_blast`), so that each can be chosen again for
+  another cantrip. Lessons of the First Ones still comes only with a level
+  gain, because the effect of its Origin feat isn't supported. In the SDK,
+  `CREATION_ELDRITCH_INVOCATION_OPTIONS` replaces
+  `LEVEL_ONE_ELDRITCH_INVOCATION_OPTIONS` with another meaning: no longer the
+  five invocations without a prerequisite, but every invocation that creation
+  offers at some Warlock level, so check `prerequisites` before you use one.
+  `eldritchInvocationCreationChoiceOptions` replaces
+  `levelOneEldritchInvocationChoiceOptions`; it takes the unit library, the
+  Warlock level and the known Warlock cantrips and returns the options of the
+  creation question. A support profile can't narrow the Eldritch Invocations
+  through `unitOptionIdsByChoiceKey` any more.
 - While a battle with a spellcasting monster waits for an answer, `end_turn`,
   `end_battle` and `list_characters` give their ordinary answers again, no
   longer "MCP operation output projection failed."

@@ -7,6 +7,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-conjure-woodland-beings-moving-emanation
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 import { attackRequiresObjectFlammability } from "./burning.ts";
+import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
 import { projectileDeflectionRequest } from "./projectile-deflection.ts";
@@ -167,6 +168,11 @@ export function battleHoleFamilyKind(hole: BattleHole): BattleHoleFamilyKind {
   return hole.kind;
 }
 
+/** Whether the hole also takes the answer that its move or attack isn't taken. */
+export function battleHoleAcceptsNotTaken(hole: BattleHole): boolean {
+  return "acceptsNotTaken" in hole && hole.acceptsNotTaken === true;
+}
+
 /**
  * Matches a fill to a Hole's protocol kind. Hole identity and fill value
  * validation remain owned by the procedure that consumes the pair.
@@ -180,9 +186,22 @@ export function battleHoleAcceptsFill(
   return (
     holeKind === fillKind ||
     (holeKind === "spellcastingAbilityCheck" && fillKind === "abilityCheck") ||
-    (fillKind === "objectTargetChoice" &&
-      hole.kind === "targetChoice" &&
-      hole.attack?.acceptsObjectTarget === true)
+    (fillKind === "notTaken" && battleHoleAcceptsNotTaken(hole)) ||
+    (hole.kind === "targetChoice" && targetQuestionAcceptsFill(hole, fill))
+  );
+}
+
+/** What answers a creature target question besides a creature. */
+function targetQuestionAcceptsFill(
+  hole: BattleTargetChoiceHole,
+  fill: BattleFill,
+): boolean {
+  if (fill.kind === "objectTargetChoice")
+    return hole.attack?.acceptsObjectTarget === true;
+  return (
+    hole.acceptsDecline === true &&
+    fill.kind === "unitFeatureDecision" &&
+    fill.value === "decline"
   );
 }
 
@@ -465,6 +484,7 @@ export function attackTargetHole(
 ): BattleTargetChoiceHole & {
   readonly attack: NonNullable<BattleTargetChoiceHole["attack"]>;
 } {
+  const choices = attackTargetChoices(state, actorId, attack);
   return {
     kind: "targetChoice",
     holeId: ATTACK_TARGET_HOLE_ID,
@@ -504,7 +524,12 @@ export function attackTargetHole(
       ),
       ...projectileDeflectionRequest(state, attack),
     },
-    choices: attackTargetChoices(state, actorId, attack),
+    choices,
+    ...damageTakenReactionRequestsField(state, {
+      damageSourceId: actorId,
+      damagedIds: choices,
+      distanceIsAsked: true,
+    }),
   };
 }
 

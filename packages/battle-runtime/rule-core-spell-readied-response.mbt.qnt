@@ -113,6 +113,28 @@ module ruleCoreSpellReadiedResponseMbt {
     0, 0, false, 1, noEffect, false, true, false, "none", 0, 0, Set(), WResolved
   )
 
+  // The target of a readied Ray of Frost (range 60 feet) turns out to be out of
+  // reach: the release ends, and the triggering hit goes on.
+  pure def releaseEndsAt(distanceFeet: int, totalCover: bool): bool =
+    readiedSpellTargetIsOutOfReach(
+      ReadiedSpellTargetPlaced({ distanceFeet: distanceFeet, rangeFeet: 60, totalCover: totalCover })
+    )
+
+  action recordEndedRelease(ended: bool, level1SlotsRemaining: int): bool = recordProjection(
+    false, true, ended, initialCasterHp - 1, initialTargetHp, initialTargetHp,
+    false, 0, 0, false, level1SlotsRemaining, noEffect, ended, not(ended), ended,
+    "none", 0, 0, Set(), WResolved
+  )
+
+  action doReleaseReadiedSpellOutOfRange = recordEndedRelease(releaseEndsAt(65, false), 2)
+
+  action doReleaseReadiedSpellBehindTotalCover = recordEndedRelease(releaseEndsAt(5, true), 2)
+
+  // Nobody can be a target of a readied Magic Missile, whose slot stays spent.
+  action doReleaseReadiedSpellAtNobody = recordEndedRelease(
+    readiedSpellTargetIsOutOfReach(ReadiedSpellEffectsAllocated({ targetCount: 0 })), 1
+  )
+
   action doReadiedSpellCreatureTarget = recordProjection(
     true, true, true, initialCasterHp, initialTargetHp, initialTargetHp,
     false, 0, 0, false, 2, noEffect, false, false, false,
@@ -149,6 +171,9 @@ module ruleCoreSpellReadiedResponseMbt {
     doRejectSecondSlotSpell,
     doReadySpellHold,
     doReleaseReadiedSpell,
+    doReleaseReadiedSpellOutOfRange,
+    doReleaseReadiedSpellBehindTotalCover,
+    doReleaseReadiedSpellAtNobody,
     doReadiedSpellCreatureTarget,
     doReadiedSpellObjectTarget,
     doReadiedSpellObjectOutcomeReplay,
