@@ -15,7 +15,10 @@ import {
   StatBlockSpellcastingGroupOrdinal,
   StatBlockSpellcastingInvocationOrdinal,
 } from "../identity.ts";
-import { statBlockSpellcastingGroupPoolRefs } from "../stat-block-execution-state.ts";
+import {
+  statBlockMultiattackOptions,
+  statBlockSpellcastingGroupPoolRefs,
+} from "../stat-block-execution-state.ts";
 import {
   STAT_BLOCK_SPELL_INVOCATION_UNSUPPORTED_REASONS,
   isStatBlockSpellCastProcedureExecution,
@@ -9216,15 +9219,15 @@ function multiattackBindingDispatchIsValid(
   limitedUseActionAttackRefs: ReadonlySet<BattleStatBlockProcedureExecutionRef>,
 ): boolean {
   if (binding.procedure.kind !== "multiattack") return true;
-  const { dispatchOccurrences, alternativeOccurrences = [] } =
-    binding.procedure;
-  const occurrences = [...dispatchOccurrences, ...alternativeOccurrences];
+  const options = statBlockMultiattackOptions(binding.procedure);
+  const [listed, alternative = []] = options;
+  const occurrences = options.flat();
   const dispatchRefs = occurrences.flat();
-  const alternativeRefs = new Set(alternativeOccurrences.flat());
+  const alternativeRefs = new Set(alternative.flat());
   return (
     dispatchRefs.length > 0 &&
     dispatchRefs.every((ref) => actionAttackRefs.has(ref)) &&
-    !dispatchOccurrences.flat().some((ref) => alternativeRefs.has(ref)) &&
+    !listed.flat().some((ref) => alternativeRefs.has(ref)) &&
     multiattackOccurrencesAreEqualOrDisjoint(occurrences) &&
     multiattackDispatchesRespectLimitedUse(
       occurrences.flatMap((occurrence) =>
