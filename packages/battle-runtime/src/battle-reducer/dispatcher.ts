@@ -110,6 +110,8 @@ import {
   normalizeEarlyEndedOngoingFeatures,
   statBlockLegendaryActionWindowIsOpen,
 } from "./creature-state-execution.ts";
+import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
+import { resolveWornItemChargeThrow } from "./worn-item-detonation.ts";
 import { consumeOrCloseLegendaryActionWindow } from "./legendary-action-window.ts";
 import {
   CompanionLifecycleProcedureExecution,
@@ -274,6 +276,7 @@ import type {
   AdmittedBonusActionStandardActionBattleResolutionInput,
   BattleInterruptRouteOptions,
   BattleFill,
+  BattleResolutionInputForSubject,
   BattleResolutionResult,
   BattleMeleeHitRetaliatoryDamageFrame,
   BattleState,
@@ -1289,29 +1292,64 @@ function isOrdinarySpellAttackSubject(
   return subject.tag === "actionSpell" || subject.tag === "bonusActionSpell";
 }
 
+type ItemUseSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command:
+      | "consumeHeldPotion"
+      | "activateHeldItemCharge"
+      | "throwWornItemCharges";
+  }
+>;
+
+function isItemUseSubject(subject: BattleSubject): subject is ItemUseSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    (subject.command === "consumeHeldPotion" ||
+      subject.command === "activateHeldItemCharge" ||
+      subject.command === "throwWornItemCharges")
+  );
+}
+
+/** A creature uses up or spends charges of an item that it holds or wears. */
+function resolveItemUse(
+  input: BattleResolutionInputForSubject<ItemUseSubject>,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
+): BattleResolutionResult {
+  return Match.value(input.subject).pipe(
+    Match.when({ command: "consumeHeldPotion" }, (subject) =>
+      resolveHeldPotion({ ...input, subject }),
+    ),
+    Match.when({ command: "activateHeldItemCharge" }, (subject) =>
+      resolveHeldItemChargeActivation({ ...input, subject }),
+    ),
+    Match.when({ command: "throwWornItemCharges" }, (subject) =>
+      resolveWornItemChargeThrow({
+        ...input,
+        subject,
+        ...optionalProperty("handledInterruptTrigger", handledInterruptTrigger),
+      }),
+    ),
+    Match.exhaustive,
+  );
+}
+
 function routeImmediateBattleSubject(
   input: Extract<
     AdmittedBattleResolutionInput,
     { readonly admissionKind: "general" }
   >,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
 ) {
   const subject = input.subject;
   if (subject.tag === "runtimeCommand") {
-    if (subject.command === "consumeHeldPotion") {
+    if (isItemUseSubject(subject)) {
       return {
         kind: "immediate",
         result: consumeOrCloseLegendaryActionWindow(
           subject,
-          resolveHeldPotion({ ...input, subject }),
-        ),
-      } as const;
-    }
-    if (subject.command === "activateHeldItemCharge") {
-      return {
-        kind: "immediate",
-        result: consumeOrCloseLegendaryActionWindow(
-          subject,
-          resolveHeldItemChargeActivation({ ...input, subject }),
+          resolveItemUse({ ...input, subject }, handledInterruptTrigger),
         ),
       } as const;
     }
@@ -1409,7 +1447,10 @@ function resolveBattleSubjectAfterD20TestRerolls(
       resolveSpecializedAdmission(input),
     );
   }
-  const subjectRoute = routeImmediateBattleSubject(input);
+  const subjectRoute = routeImmediateBattleSubject(
+    input,
+    handledInterruptTrigger,
+  );
   if (subjectRoute.kind === "immediate") return subjectRoute.result;
   const result = (() => {
     const subject = subjectRoute.subject;

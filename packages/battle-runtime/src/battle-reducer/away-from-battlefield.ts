@@ -125,6 +125,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   changeWeaponAfterAttack: false,
   consumeHeldPotion: false,
   activateHeldItemCharge: false,
+  throwWornItemCharges: false,
   // The item rolls, not the creature.
   rollHeldItemDestruction: true,
   changeWeaponGrip: false,

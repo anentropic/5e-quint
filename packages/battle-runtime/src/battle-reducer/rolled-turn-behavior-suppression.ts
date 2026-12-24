@@ -94,6 +94,7 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   changeWeaponAfterAttack: "weaponChange",
   consumeHeldPotion: "action",
   activateHeldItemCharge: "action",
+  throwWornItemCharges: "action",
   // The item rolls, not the creature.
   rollHeldItemDestruction: "neither",
   // Changing grip is neither a move nor an action (ASSUMPTIONS.md A65).

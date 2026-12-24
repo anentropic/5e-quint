@@ -60,3 +60,20 @@ export function battleAreaInputInstructions(
     return [];
   return areaInputInstructions(hole.areaInput);
 }
+
+/** Which area the table works out for a feature or an item, undefined for a spell. */
+export function battleFeatureAreaInstructions(
+  hole: Extract<BattleHole, { readonly kind: "savingThrowOutcome" }>,
+): readonly string[] | undefined {
+  const area = "areaInput" in hole ? hole.areaInput : undefined;
+  if (area === undefined) return undefined;
+  if ("shapeChoices" in area)
+    return [
+      "Use the acting creature as originAnchorId. The table computes one of areaInput.shapeChoices and reports every affectedTargetId; geometry is not inferred by the engine.",
+    ];
+  return "radiusFeet" in area
+    ? [
+        "The table picks a point within areaInput.rangeFeet of the acting creature, computes the Sphere of areaInput.radiusFeet around it, and reports every affectedTargetId; geometry is not inferred by the engine.",
+      ]
+    : undefined;
+}

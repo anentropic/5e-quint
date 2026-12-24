@@ -25,7 +25,10 @@ import {
   diceGroupsValue,
 } from "./battle-dice-input-schema.ts";
 import { requestedSavingThrowValue } from "./battle-saving-throw-input-schema.ts";
-import { battleAreaInputInstructions } from "./battle-area-input-instructions.ts";
+import {
+  battleAreaInputInstructions,
+  battleFeatureAreaInstructions,
+} from "./battle-area-input-instructions.ts";
 import { d20RollModifierInstructions } from "./d20-roll-modifier-input-instructions.ts";
 import { savingThrowInputInstructions } from "./saving-throw-input-instructions.ts";
 
@@ -286,14 +289,8 @@ function targetSightInstructions(hole: BattleHole): readonly string[] {
 function savingThrowSpatialInstructions(
   hole: Extract<BattleHole, { readonly kind: "savingThrowOutcome" }>,
 ): readonly string[] {
-  if (
-    "areaInput" in hole &&
-    hole.areaInput !== undefined &&
-    "shapeChoices" in hole.areaInput
-  )
-    return [
-      "Use the acting creature as originAnchorId. The table computes one of areaInput.shapeChoices and reports every affectedTargetId; geometry is not inferred by the engine.",
-    ];
+  const featureArea = battleFeatureAreaInstructions(hole);
+  if (featureArea !== undefined) return featureArea;
   if ("grantedAreaSaveDamageAction" in hole)
     return [
       hole.grantedAreaSaveDamageAction.area.kind === "attachedCreatureCone"

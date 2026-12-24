@@ -152,7 +152,7 @@ function characterProcedureBindingIsSnapshotEligible(
   );
 }
 
-/** The procedure that owns the effects of the item in hand. */
+/** The procedure that owns the effects of an item in hand or worn. */
 export function characterHeldItemProcedureRef(
   execution: CharacterExecutionState,
   { kind, instanceId }: CharacterHeldItemProcedure,
@@ -209,6 +209,10 @@ export function characterProcedureBindingSnapshots(
           procedure,
         })),
         Match.when({ kind: "heldChargedItem" }, (procedure) => ({
+          procedureRef: binding.procedureRef,
+          procedure,
+        })),
+        Match.when({ kind: "wornChargedItem" }, (procedure) => ({
           procedureRef: binding.procedureRef,
           procedure,
         })),
