@@ -146,7 +146,7 @@ import {
   omitRuntimeDetachedClassSpellChoices,
   type ClassSpellChoiceKind,
 } from "./class-spell-choice-projection.ts";
-import { weaponsWithDawnUses } from "./weapon-dawn-use-handoff.ts";
+import { weaponsWithDawnUses } from "./weapon-dawn-use-init.ts";
 
 export type CharacterBattleRuntimeIssueMessage = (
   issue: BattleCreatureInitIssue | BattleStateInitIssue,

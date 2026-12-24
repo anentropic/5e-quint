@@ -10496,7 +10496,8 @@
         "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
         "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
         "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
-        "packages/character-battle-runtime/src/weapon-dawn-use-handoff.ts"
+        "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
+        "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
       ],
       "sourceBoundary": "A magic weapon template variant with thrown_weapon_bolt mechanics that needs no Attunement and is never destroyed. Its record gives the damage type a hit can deal instead, how far the target can be, the Line's width, the save and the damage. The table owns which creature is the target and which others are in the Line. The Character Sheet counts the copies whose use is spent until the next dawn, and the table says when a dawn comes.",
       "taskRefs": [
@@ -70513,7 +70514,8 @@
             "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
             "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
             "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
-            "packages/character-battle-runtime/src/weapon-dawn-use-handoff.ts"
+            "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
+            "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
           ],
           "sourceBoundary": "A magic weapon template variant with thrown_weapon_bolt mechanics that needs no Attunement and is never destroyed. Its record gives the damage type a hit can deal instead, how far the target can be, the Line's width, the save and the damage. The table owns which creature is the target and which others are in the Line. The Character Sheet counts the copies whose use is spent until the next dawn, and the table says when a dawn comes.",
           "taskRefs": [

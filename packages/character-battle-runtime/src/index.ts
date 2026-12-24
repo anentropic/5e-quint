@@ -122,7 +122,7 @@ import {
   type CharacterBattleRouteEvent,
 } from "./character-battle-route.ts";
 import { settleCompanionFromBattle } from "./companion-handoff.ts";
-import { settleWeaponDawnUsesFromBattle } from "./weapon-dawn-use-handoff.ts";
+import { settleWeaponDawnUsesFromBattle } from "./weapon-dawn-use-settlement.ts";
 import {
   characterBattleInitProjectionFromInit,
   hasMixedSpellAndPactSlotState,

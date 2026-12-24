@@ -9398,7 +9398,8 @@
       "runtimeOwners": [
         "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
         "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
-        "packages/character-battle-runtime/src/weapon-dawn-use-handoff.ts"
+        "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
+        "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
