@@ -996,6 +996,17 @@ const ThrownWeaponLandingFactSchema = Schema.Struct({
   positionId: BattleTablePositionId,
 });
 
+/** The table's report of the magic-suppressing areas a teleport leaves or enters. */
+const BattleMagicSuppressionTransitWitnessesSchema = Schema.Array(
+  Schema.Struct({
+    kind: Schema.Literal("magicSuppressionTransit"),
+    areaId: BattleAreaId,
+    sourceCombatantId: CombatantId,
+    originInsideAura: Schema.Boolean,
+    destinationInsideAura: Schema.Boolean,
+  }),
+);
+
 /** The table's report that a damage source is within a damage-taken Reaction's range. */
 const BattleDamageSourceWithinReactionRangeFactSchema = Schema.Struct({
   kind: Schema.Literal("damageSourceWithinReactionRange"),
@@ -4424,6 +4435,19 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("accompaniedTeleportation"),
+    sourceProcedureRef: BattleProcedureExecutionRef,
+    actorId: CombatantId,
+    maxDistanceFeet: MovementFeet,
+    companion: Schema.Struct({
+      withinFeet: MovementFeet,
+      arrivesWithinFeet: MovementFeet,
+      choices: Schema.Array(CombatantId),
+    }),
+    requiresTableSpatialFact: Schema.Literal(true),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("spatialMeleeSpellAttackProxyPosition"),
     sourceProcedureRef: BattleProcedureExecutionRef,
     mode: Schema.Literals(["cast", "reposition"]),
@@ -6412,6 +6436,27 @@ type BattleFillEncoded =
       };
     }
   | {
+      readonly kind: "accompaniedTeleportation";
+      readonly holeId: string;
+      readonly value: {
+        readonly actorId: string;
+        readonly sourceProcedureRef: string;
+        readonly destinationId: string;
+        readonly distanceFeet: number;
+        readonly companion: {
+          readonly combatantId: string;
+          readonly disposition: "willing";
+          readonly distanceFromCasterFeet: number;
+          readonly destinationId: string;
+          readonly distanceFromDestinationFeet: number;
+          readonly magicSuppressionTransit: typeof BattleMagicSuppressionTransitWitnessesSchema.Encoded;
+        } | null;
+        readonly arrival: "clear" | "blocked";
+        readonly magicSuppressionTransit: typeof BattleMagicSuppressionTransitWitnessesSchema.Encoded;
+      };
+      readonly spatialFacts?: readonly BattleTargetSpatialFactEncoded[];
+    }
+  | {
       readonly kind: "spatialMeleeSpellAttackProxyPosition";
       readonly holeId: string;
       readonly value:
@@ -7855,16 +7900,32 @@ export const BattleFillSchema: Schema.Codec<
         sourceProcedureRef: BattleProcedureExecutionRef,
         destinationId: BattleTablePositionId,
         distanceFeet: MovementFeet,
-        magicSuppressionTransit: Schema.Array(
+        magicSuppressionTransit: BattleMagicSuppressionTransitWitnessesSchema,
+      }),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("accompaniedTeleportation"),
+      holeId: BattleHoleIdSchema,
+      value: Schema.Struct({
+        actorId: CombatantId,
+        sourceProcedureRef: BattleProcedureExecutionRef,
+        destinationId: BattleTablePositionId,
+        distanceFeet: MovementFeet,
+        companion: Schema.NullOr(
           Schema.Struct({
-            kind: Schema.Literal("magicSuppressionTransit"),
-            areaId: BattleAreaId,
-            sourceCombatantId: CombatantId,
-            originInsideAura: Schema.Boolean,
-            destinationInsideAura: Schema.Boolean,
+            combatantId: CombatantId,
+            disposition: Schema.Literal("willing"),
+            distanceFromCasterFeet: MovementFeet,
+            destinationId: BattleTablePositionId,
+            distanceFromDestinationFeet: MovementFeet,
+            magicSuppressionTransit:
+              BattleMagicSuppressionTransitWitnessesSchema,
           }),
         ),
+        arrival: Schema.Literals(["clear", "blocked"]),
+        magicSuppressionTransit: BattleMagicSuppressionTransitWitnessesSchema,
       }),
+      spatialFacts: Schema.optionalKey(BattleTargetSpatialFactsSchema),
     }),
     Schema.Struct({
       kind: Schema.Literal("spatialMeleeSpellAttackProxyPosition"),
@@ -11230,6 +11291,9 @@ function serializedBattleHoleExecutionReferences(
       movableLightPlacement: (value) => [source(value.sourceProcedureRef)],
       spellAreaChoice: (value) => [source(value.sourceProcedureRef)],
       teleportDestination: (value) => [
+        source(value.sourceProcedureRef, value.actorId),
+      ],
+      accompaniedTeleportation: (value) => [
         source(value.sourceProcedureRef, value.actorId),
       ],
       spatialMeleeSpellAttackProxyPosition: (value) => [

@@ -18709,6 +18709,11 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
       "Battle runtime MBT does not model teleport destination holes.",
     );
   }
+  if (hole.kind === "accompaniedTeleportation") {
+    throw new Error(
+      "Battle runtime MBT does not model accompanied teleport holes.",
+    );
+  }
   if (hole.kind === "spatialMeleeSpellAttackProxyPosition") {
     throw new Error(
       "Battle runtime aggregate MBT does not model Spiritual Weapon force-position holes.",

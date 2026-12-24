@@ -221,6 +221,8 @@ function fillCreatureIds(
         value.allocations.map(({ targetId }) => targetId),
       hitPointHealingDistribution: ({ value }) =>
         value.allocations.map(({ targetId }) => targetId),
+      accompaniedTeleportation: ({ value }) =>
+        value.companion === null ? [] : [value.companion.combatantId],
       ongoingSpellTargetChoice: ({ value }) =>
         value.kind === "combatant" ? [value.combatantId] : [],
       targetingSaveInterdictionOutcome: ({ value }) => {
