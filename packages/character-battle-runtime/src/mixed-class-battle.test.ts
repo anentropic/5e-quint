@@ -221,7 +221,7 @@ describe("a mixed-class character's Armor Class formula", () => {
   }
   const refusal = (shield: "with" | "without", ...features: string[]) => ({
     failure: {
-      message: `Multiple class-feature Armor Class base formulas are available ${shield} a Shield; choose one of: ${features.join(", ")}.`,
+      message: `Multiple class-feature Armor Class base formulas are available ${shield} a Shield; choose one of: default_unarmored, ${features.join(", ")}.`,
     },
   });
   const bonus = (score: number) => Math.floor((score - 10) / 2);
