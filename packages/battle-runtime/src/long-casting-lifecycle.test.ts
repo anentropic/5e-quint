@@ -103,12 +103,13 @@ describe("long spellcasting through catalog admission and public battle executio
     const actor = state.combatants.get(longCastingActorId);
     if (
       actor?.origin.kind !== "statBlock" ||
-      actor.concentration?.effectKind !== "castingSpell"
+      actor.concentration?.effectKind !== "castingSpell" ||
+      actor.concentration.invocationRef === undefined
     )
       throw new Error("Expected an admitted pending Stat Block cast.");
     const concentration = actor.concentration;
     const otherChild = statBlockSpellInvocationProcedureRef(
-      concentration.invocationRef,
+      actor.concentration.invocationRef,
       "damageReduction",
     );
     expect(otherChild).not.toBe(concentration.sourceProcedureRef);

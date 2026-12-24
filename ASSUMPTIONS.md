@@ -2553,3 +2553,31 @@ Attacks against one creature that provokes them.
 [Heads](packages/battle-runtime/src/battle-reducer/multiple-heads.ts) ·
 [Damage](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [Multiattack](packages/battle-runtime/src/stat-block-execution-state.ts).
+
+## A167: Magic Circle hampers each creature of its types, and in reverse only those it holds
+
+**Assumption:** The circle affects every creature of the chosen types, not one
+that the caster picks. In its ordinary direction such a creature has
+Disadvantage on attack rolls against targets inside the Cylinder, and can't
+possess, charm or frighten them, wherever it is itself, also when it got
+inside. In reverse the affected creatures are those inside the Cylinder: they
+are hampered against targets outside it, and a creature of the type that is
+outside acts normally. The circle stops only a willing crossing, so a push
+carries a creature across it. The saving throw comes with the teleportation or
+travel that would cross it; a failure leaves the creature where it was, and the
+action or Spell Slot it used is spent. The table says who is inside and stops a
+creature that would walk across. An attack on an object inside the Cylinder has
+no Disadvantage in the battle; the table can add it.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Magic Circle": "The
+circle affects a creature of the chosen type in the following ways"; "The
+creature has Disadvantage on attack rolls against targets within the Cylinder";
+"you can cause its magic to operate in the reverse direction, preventing a
+creature of the specified type from leaving the Cylinder and protecting targets
+outside it." The entry doesn't say whether the reversed circle also hampers
+creatures of the type that were never inside. This reads "the creature" in both
+directions as one that the circle affects, and in reverse those are the ones it
+keeps in. It doesn't say what a failed save does to the attempt's cost.
+
+[Ward](packages/battle-runtime/src/battle-reducer/creature-type-warded-area.ts) ·
+[Crossing](packages/battle-runtime/src/battle-reducer/creature-type-warded-area-commands.ts).

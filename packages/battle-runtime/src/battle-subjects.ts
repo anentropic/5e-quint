@@ -225,6 +225,8 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
   "reportLightExposure",
+  "reportCreatureTypeWardedAreaOccupants",
+  "creatureTypeWardedAreaCrossingSave",
   "releaseReadiedAction",
   "releaseReadiedAttack",
   "castTriggeredReactionSpell",
@@ -484,6 +486,7 @@ export const SPELL_SLOT_PROCEDURES = [
   "directionalPersistentArea",
   "persistentAreaTrait",
   "magicalDarknessPointOrigin",
+  "creatureTypeWardedArea",
   "magicSuppressionEmanation",
   "persistentAreaSaveDamage",
   "spatialMeleeSpellAttackProxy",
@@ -1417,14 +1420,16 @@ export const BattleSubjectSchema = Schema.Union([
     actorId: CombatantId,
     command: Schema.Literal("startSpellCasting"),
     procedureRef: BattleProcedureExecutionRef,
-    invocationRef: StatBlockSpellInvocationRefSchema,
+    // The Stat Block invocation; a character's casting has none.
+    invocationRef: Schema.optionalKey(StatBlockSpellInvocationRefSchema),
   }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
     command: Schema.Literal("continueSpellCasting"),
     procedureRef: BattleProcedureExecutionRef,
-    invocationRef: StatBlockSpellInvocationRefSchema,
+    // The Stat Block invocation; a character's casting has none.
+    invocationRef: Schema.optionalKey(StatBlockSpellInvocationRefSchema),
   }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
@@ -1501,6 +1506,23 @@ export const BattleSubjectSchema = Schema.Union([
     creatureId: CombatantId,
     light: Schema.Literals(BATTLE_TRAIT_LIGHTS),
     inLight: Schema.Boolean,
+  }),
+  // The table reports who is inside a ward against creature types now.
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("reportCreatureTypeWardedAreaOccupants"),
+    ...RejectRedundantSpellSourceFields,
+    effectOwnerId: CombatantId,
+    effectRef: BattleEffectExecutionRef,
+    insideIds: Schema.Array(CombatantId),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("creatureTypeWardedAreaCrossingSave"),
+    ...RejectRedundantSpellSourceFields,
+    effectRef: BattleEffectExecutionRef,
   }),
   BattleInterruptReleaseReadiedActionSubjectSchema,
   BattleInterruptReleaseReadiedAttackSubjectSchema,
@@ -1883,6 +1905,20 @@ function battleActionSubjectProcedureRefs(
   );
 }
 
+function spellCastingProgressProcedureRefs(
+  value: Extract<
+    BattleSubject,
+    {
+      readonly tag: "runtimeCommand";
+      readonly command: "startSpellCasting" | "continueSpellCasting";
+    }
+  >,
+): readonly BattleProcedureExecutionRef[] {
+  return value.invocationRef === undefined
+    ? [value.procedureRef]
+    : [value.procedureRef, value.invocationRef.procedureRef];
+}
+
 function battleRuntimeCommandProcedureRefs(
   subject: Extract<BattleSubject, { readonly tag: "runtimeCommand" }>,
 ): readonly BattleProcedureExecutionRef[] {
@@ -1892,11 +1928,8 @@ function battleRuntimeCommandProcedureRefs(
       endTurn: noProcedureExecutionReferences,
       endConcentration: noProcedureExecutionReferences,
       endOngoingFeature: (value) => [value.procedureRef],
-      startSpellCasting: (v) => [v.procedureRef, v.invocationRef.procedureRef],
-      continueSpellCasting: (v) => [
-        v.procedureRef,
-        v.invocationRef.procedureRef,
-      ],
+      startSpellCasting: spellCastingProgressProcedureRefs,
+      continueSpellCasting: spellCastingProgressProcedureRefs,
       move: noProcedureExecutionReferences,
       standFromProne: noProcedureExecutionReferences,
       dropProne: noProcedureExecutionReferences,
@@ -1915,6 +1948,8 @@ function battleRuntimeCommandProcedureRefs(
       reportReadyTrigger: noProcedureExecutionReferences,
       reportEmanationAuraMembers: (value) => [value.auraRef],
       reportLightExposure: noProcedureExecutionReferences,
+      reportCreatureTypeWardedAreaOccupants: noProcedureExecutionReferences,
+      creatureTypeWardedAreaCrossingSave: noProcedureExecutionReferences,
       releaseReadiedAction: noProcedureExecutionReferences,
       releaseReadiedAttack: (value) => [value.procedureRef],
       castTriggeredReactionSpell: (value) => [value.procedureRef],
@@ -2023,6 +2058,8 @@ export function battleSubjectProcedureRefsBelongToOwners(
         reportReadyTrigger: (v) => v.actorId,
         reportEmanationAuraMembers: (v) => v.originId,
         reportLightExposure: (v) => v.creatureId,
+        reportCreatureTypeWardedAreaOccupants: (v) => v.effectOwnerId,
+        creatureTypeWardedAreaCrossingSave: (v) => v.actorId,
         releaseReadiedAction: (v) => v.actorId,
         releaseReadiedAttack: (v) => v.reactorId,
         castTriggeredReactionSpell: (v) => v.reactorId,
@@ -2238,6 +2275,8 @@ function battleRuntimeCommandBoundExecutionReferences(
       reportReadyTrigger: noBoundExecutionReferences,
       reportEmanationAuraMembers: noBoundExecutionReferences,
       reportLightExposure: noBoundExecutionReferences,
+      reportCreatureTypeWardedAreaOccupants: ownedEffect,
+      creatureTypeWardedAreaCrossingSave: activeEffectOccurrence,
       releaseReadiedAction: noBoundExecutionReferences,
       releaseReadiedAttack: noBoundExecutionReferences,
       castTriggeredReactionSpell: noBoundExecutionReferences,

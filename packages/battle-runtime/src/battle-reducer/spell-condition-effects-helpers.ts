@@ -59,6 +59,7 @@ import type {
   BattleState,
   CreatureTypeProtectionPreventedCondition,
 } from "../battle-state-execution.ts";
+import { creatureTypeWardedAreaProtectsTarget } from "./creature-type-warded-area.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
 
 import { battleCreatureStateWithKnockOutPreservedConditions } from "./creature-hit-point-state.ts";
@@ -220,7 +221,7 @@ export function conditionApplicationPreventedByCreatureTypeProtection(
   );
   return (
     sourceCreatureType !== null &&
-    target.activeEffects.some(
+    (target.activeEffects.some(
       (effect) =>
         effect.kind === "creatureTypeProtection" &&
         creatureTypeProtectionPreventsNewApplication(
@@ -228,7 +229,13 @@ export function conditionApplicationPreventedByCreatureTypeProtection(
           sourceCreatureType,
           { kind: "condition", condition },
         ),
-    )
+    ) ||
+      ((condition === "charmed" || condition === "frightened") &&
+        creatureTypeWardedAreaProtectsTarget(
+          state,
+          sourceCombatantId,
+          target.combatantId,
+        )))
   );
 }
 
@@ -324,7 +331,8 @@ export function resolveBattlePossessionAttempt({
     possessionApplicationPreventedByCreatureTypeProtection(
       sourceCreatureType,
       target,
-    )
+    ) ||
+    creatureTypeWardedAreaProtectsTarget(state, sourceCombatantId, targetId)
   ) {
     return {
       tag: "prevented",

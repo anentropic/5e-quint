@@ -557,6 +557,14 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      creatureTypeWardedArea: (value) => ({
+        durationTicks: value.durationTicks,
+        magicalCrossingSave: value.magicalCrossingSave,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       magicalDarknessPointOrigin: (value) => ({
         dispelledSpellCreatedLightMaxSpellLevel:
           value.dispelledSpellCreatedLightMaxSpellLevel,

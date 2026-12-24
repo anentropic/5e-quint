@@ -240,6 +240,8 @@ import {
 } from "./linked-defense-damage-share.ts";
 import { SELF_TRANSFORMATION_MODE_KINDS } from "./domain-constants.ts";
 import { areaWindStrengthHole } from "./area-wind-strength.ts";
+import { creatureTypeWardedAreas } from "./creature-type-warded-area.ts";
+import { creatureTypeWardedAreaCrossingSaveHoles } from "./creature-type-warded-area-commands.ts";
 import {
   strongWindEndsPersistentArea,
   type StrongWindEndedPersistentAreaEffect,
@@ -884,6 +886,7 @@ function discoverBattleActsWithoutRouteEvents(
     ...interruptTableEventActs,
     ...reportEmanationAuraMembersActs(state, actorId),
     ...reportLightExposureActs(state, actorId),
+    ...reportCreatureTypeWardedAreaOccupantsActs(state, actorId),
   ];
   const acts: BattleActDiscoveryCandidate[] =
     hasOpenStatBlockMultiattackDispatch
@@ -1099,6 +1102,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...persistentAreaSaveConditionEscapeDepartureActs(state, actorId));
   acts.push(...movablePersistentAreaExitActs(state, actorId));
   acts.push(...protectionRelevantEffectSaveActs(state, actorId));
+  acts.push(...creatureTypeWardedAreaCrossingSaveActs(state, actorId));
   acts.push(...escapeGrappleWithMovementActs(state, actorId));
   acts.push(...proneTransitionActs(state, actor));
   acts.push(...objectInteractionActs(state, actor));
@@ -1634,6 +1638,23 @@ function reportLightExposureActs(
       initialHoles: [],
     })),
   );
+}
+
+function reportCreatureTypeWardedAreaOccupantsActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return creatureTypeWardedAreas(state).map((ward) => ({
+    subject: {
+      tag: "runtimeCommand" as const,
+      actorId,
+      command: "reportCreatureTypeWardedAreaOccupants" as const,
+      effectOwnerId: ward.sourceCombatantId,
+      effectRef: ward.effectRef,
+      insideIds: ward.insideIds,
+    },
+    initialHoles: [],
+  }));
 }
 
 function reportReadyTriggerActs(
@@ -2262,6 +2283,23 @@ function protectionRelevantEffectSaveActs(
       initialHoles: [hole],
     };
   });
+}
+
+function creatureTypeWardedAreaCrossingSaveActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return creatureTypeWardedAreaCrossingSaveHoles(state, actorId).map(
+    (hole) => ({
+      subject: {
+        tag: "runtimeCommand" as const,
+        actorId,
+        command: "creatureTypeWardedAreaCrossingSave" as const,
+        effectRef: hole.creatureTypeWardedAreaCrossing.effectRef,
+      },
+      initialHoles: [hole],
+    }),
+  );
 }
 
 function strongWindEndedPersistentAreaActs(

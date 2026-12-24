@@ -636,6 +636,7 @@ export function spellInvocationHasMagicActionCastingTime(
   if (invocation.procedure === "saveGatedDamage") {
     return invocation.castingTime.kind === "action";
   }
+  if (invocation.spellRuleFacts?.longCastingTime !== undefined) return false;
   return (
     !("actionCost" in invocation) || invocation.actionCost === "magicAction"
   );

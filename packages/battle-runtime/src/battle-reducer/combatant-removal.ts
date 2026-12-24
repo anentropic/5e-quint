@@ -15,6 +15,7 @@ import type {
   BattleRetiredExecutionScopeOwnership,
   BattleState,
   BattleStateInitIssue,
+  BattleActiveEffect,
 } from "../battle-state-execution.ts";
 import {
   currentActorId,
@@ -46,6 +47,29 @@ function retiredExecutionScopeOwnership(
           combatant.origin.druidWildShapeAvailableForms ?? []
         ).map((form) => form.execution.scopeRef),
       };
+}
+
+/** An effect of a remaining creature, without the removed ones in its area. */
+function effectWithoutRemovedMembers(
+  effect: BattleActiveEffect,
+  removeIds: ReadonlySet<CombatantId>,
+): BattleActiveEffect {
+  const remaining = (ids: readonly CombatantId[]) =>
+    ids.filter((id) => !removeIds.has(id));
+  if (effect.kind === "creatureTypeWardedArea") {
+    return { ...effect, insideIds: remaining(effect.insideIds) };
+  }
+  return effect.kind === "magicSuppressionEmanation"
+    ? {
+        ...effect,
+        auraMembership: {
+          ...effect.auraMembership,
+          nonOriginCombatantIds: remaining(
+            effect.auraMembership.nonOriginCombatantIds,
+          ),
+        },
+      }
+    : effect;
 }
 
 export function removeCombatantsFromBattle(input: {
@@ -103,20 +127,7 @@ export function removeCombatantsFromBattle(input: {
           activeEffects: combatant.activeEffects.flatMap((effect) =>
             removeIds.has(effect.sourceCombatantId)
               ? []
-              : [
-                  effect.kind === "magicSuppressionEmanation"
-                    ? {
-                        ...effect,
-                        auraMembership: {
-                          ...effect.auraMembership,
-                          nonOriginCombatantIds:
-                            effect.auraMembership.nonOriginCombatantIds.filter(
-                              (id) => !removeIds.has(id),
-                            ),
-                        },
-                      }
-                    : effect,
-                ],
+              : [effectWithoutRemovedMembers(effect, removeIds)],
           ),
         },
       ]),

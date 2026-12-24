@@ -9,6 +9,7 @@ import type {
   BattleExecutableSpellInvocation,
   BattleState,
 } from "../battle-state-execution.ts";
+import { optionalProperty } from "../optional-property.ts";
 import type { CombatantId } from "../identity.ts";
 import {
   combatantCanTakeActions,
@@ -17,8 +18,9 @@ import {
 import { canContinueLongCasting } from "./long-casting-progress.ts";
 import {
   longCastingConcentrationForInvocation,
-  statBlockLongCastingTime,
+  invocationLongCastingTime,
   longCastingCompletionResource,
+  statBlockInvocationRefOf,
 } from "./long-casting-readiness.ts";
 import { longCastingInterruptionHoles } from "./long-casting-interruption-holes.ts";
 // undefined delegates immediate casting or completed casting to the existing
@@ -28,7 +30,7 @@ export function discoverLongCastingSpellActs(input: {
   readonly actorId: CombatantId;
   readonly invocation: BattleExecutableSpellInvocation;
 }): readonly BattleActDiscoveryCandidate[] | undefined {
-  const time = statBlockLongCastingTime(input.invocation);
+  const time = invocationLongCastingTime(input.invocation);
   if (Option.isNone(time)) return undefined;
   if (
     Option.isSome(
@@ -40,8 +42,6 @@ export function discoverLongCastingSpellActs(input: {
     )
   )
     return undefined;
-  const source = input.invocation.spellRuleFacts.castingSource;
-  if (source.tag !== "statBlock") return [];
   if (!casterCanProgress(input.state, input.actorId)) return [];
   const sameCasting = longCastingConcentrationForInvocation(
     input.state,
@@ -60,7 +60,10 @@ export function discoverLongCastingSpellActs(input: {
         actorId: input.actorId,
         command: sameCasting ? "continueSpellCasting" : "startSpellCasting",
         procedureRef: input.invocation.sourceProcedureRef,
-        invocationRef: source.invocationRef,
+        ...optionalProperty(
+          "invocationRef",
+          statBlockInvocationRefOf(input.invocation),
+        ),
       },
       initialHoles: longCastingInterruptionHoles(
         input.state,

@@ -51,6 +51,10 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 
 import { Match } from "effect";
+import {
+  resolveCreatureTypeWardedAreaCrossingSave,
+  resolveCreatureTypeWardedAreaOccupantsReport,
+} from "./creature-type-warded-area-commands.ts";
 import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
 import { resolveLightExposureReport } from "./light-exposure-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
@@ -613,6 +617,7 @@ const TABLE_REPORT_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
   "reportLightExposure",
+  "reportCreatureTypeWardedAreaOccupants",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -644,6 +649,61 @@ function resolveTableReport(
         resolveEmanationAuraMembersReport({ ...input, subject: report }),
       reportLightExposure: (report) =>
         resolveLightExposureReport({ ...input, subject: report }),
+      reportCreatureTypeWardedAreaOccupants: (report) =>
+        resolveCreatureTypeWardedAreaOccupantsReport({
+          ...input,
+          subject: report,
+        }),
+    }),
+  );
+}
+
+// What a creature tries against a target, or a boundary, that is warded
+// against its type.
+const CREATURE_TYPE_WARD_COMMANDS = [
+  "protectionRelevantEffectSave",
+  "creatureTypeProtectionConditionAttempt",
+  "creatureTypeProtectionPossessionAttempt",
+  "creatureTypeWardedAreaCrossingSave",
+] as const;
+
+type CreatureTypeWardSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command: (typeof CREATURE_TYPE_WARD_COMMANDS)[number];
+  }
+>;
+
+function isCreatureTypeWardSubject(
+  subject: BattleSubject,
+): subject is CreatureTypeWardSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    CREATURE_TYPE_WARD_COMMANDS.some((command) => command === subject.command)
+  );
+}
+
+function resolveCreatureTypeWard(
+  input: AdmittedBattleResolutionInput,
+  subject: CreatureTypeWardSubject,
+): BattleResolutionResult {
+  return Match.value(subject).pipe(
+    Match.discriminatorsExhaustive("command")({
+      protectionRelevantEffectSave: (save) =>
+        resolveProtectionRelevantEffectSaveCommand({ ...input, subject: save }),
+      creatureTypeProtectionConditionAttempt: (attempt) =>
+        resolveCreatureTypeProtectionConditionAttemptCommand({
+          ...input,
+          subject: attempt,
+        }),
+      creatureTypeProtectionPossessionAttempt: (attempt) =>
+        resolveCreatureTypeProtectionPossessionAttemptCommand({
+          ...input,
+          subject: attempt,
+        }),
+      creatureTypeWardedAreaCrossingSave: (save) =>
+        resolveCreatureTypeWardedAreaCrossingSave({ ...input, subject: save }),
     }),
   );
 }
@@ -1608,6 +1668,9 @@ function resolveBattleSubjectAfterD20TestRerolls(
     if (isFreeOwnTurnChoiceSubject(subject)) {
       return resolveFreeOwnTurnChoice(input, subject);
     }
+    if (isCreatureTypeWardSubject(subject)) {
+      return resolveCreatureTypeWard(input, subject);
+    }
     if (isPersistentSpatialSpellProcedureSubject(subject)) {
       return resolvePersistentSpatialSpellProcedureCommand({
         ...input,
@@ -1624,24 +1687,6 @@ function resolveBattleSubjectAfterD20TestRerolls(
       }
       if (subject.command === "controlledVerticalSuspensionAltitudeControl") {
         return resolveControlledVerticalSuspensionAltitudeControlCommand({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.command === "protectionRelevantEffectSave") {
-        return resolveProtectionRelevantEffectSaveCommand({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.command === "creatureTypeProtectionConditionAttempt") {
-        return resolveCreatureTypeProtectionConditionAttemptCommand({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.command === "creatureTypeProtectionPossessionAttempt") {
-        return resolveCreatureTypeProtectionPossessionAttemptCommand({
           ...input,
           subject,
         });
