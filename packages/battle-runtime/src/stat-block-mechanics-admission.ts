@@ -26,7 +26,10 @@ import type {
   AuthoredStatBlockReactionTrigger,
   StandaloneStatBlock,
 } from "@dnd/surface/surface/stat-block-types";
-import { multiattackDispatchProcedureOrdinals } from "@dnd/surface/surface/stat-block-types";
+import {
+  multiattackDispatches,
+  multiattackDispatchProcedureOrdinals,
+} from "@dnd/surface/surface/stat-block-types";
 import type { AuthoredMultiattackDispatch } from "@dnd/surface/surface/stat-block-types";
 
 import { statBlockTraitSupport } from "./statblock-action-execution-support.ts";
@@ -502,7 +505,7 @@ function inspectProcedureChildren(
       inspectMultiattackDispatches(
         source,
         section,
-        multiattack.dispatches,
+        multiattackDispatches(multiattack),
         procedurePath,
         issues,
       );

@@ -22,6 +22,7 @@ import type {
   StandaloneStatBlock,
 } from "@dnd/surface/surface/stat-block-types";
 import {
+  multiattackDispatches,
   multiattackDispatchProcedureOrdinals,
   resolvedStatBlockThrownWeapon,
 } from "@dnd/surface/surface/stat-block-types";
@@ -317,7 +318,7 @@ function multiattackExecutionFailedFacts(
   const failedFacts: StatBlockProcedureExecutionFailedFact[] = [];
   if (section !== "actions") failedFacts.push("unsupportedSection");
   if (
-    !procedure.dispatches
+    !multiattackDispatches(procedure)
       .flatMap(multiattackDispatchProcedureOrdinals)
       .every((procedureOrdinal) =>
         supportedActionAttackOrdinals.has(procedureOrdinal),
@@ -326,7 +327,7 @@ function multiattackExecutionFailedFacts(
     failedFacts.push("unresolvedMultiattackDispatch");
   }
   if (
-    procedure.dispatches.some(({ count }) =>
+    multiattackDispatches(procedure).some(({ count }) =>
       Result.isFailure(parseStatBlockPositiveIntegerLiteral(count)),
     )
   ) {
@@ -392,7 +393,7 @@ function runtimeMultiattackBinding(
   BattleStatBlockUnsupportedProcedureBinding
 > {
   if (
-    !procedure.dispatches
+    !multiattackDispatches(procedure)
       .flatMap(multiattackDispatchProcedureOrdinals)
       .every((procedureOrdinal) =>
         supportedActionAttackOrdinals.has(procedureOrdinal),
@@ -402,35 +403,37 @@ function runtimeMultiattackBinding(
       procedureBindingIssue("actions", entry.procedureOrdinal),
     );
   }
-  const [firstAuthoredDispatch, ...remainingAuthoredDispatches] =
-    procedure.dispatches;
-  const firstDispatch = runtimeMultiattackDispatch(firstAuthoredDispatch);
-  if (Result.isFailure(firstDispatch)) {
+  const dispatches = runtimeMultiattackDispatches(procedure.dispatches);
+  const alternativeDispatches =
+    procedure.alternativeDispatches === undefined
+      ? undefined
+      : runtimeMultiattackDispatches(procedure.alternativeDispatches);
+  if (dispatches === null || alternativeDispatches === null) {
     return Result.fail(
       procedureBindingIssue("actions", entry.procedureOrdinal),
     );
-  }
-  const dispatches: [
-    BattleStatBlockRuntimeMultiattackDispatch,
-    ...BattleStatBlockRuntimeMultiattackDispatch[],
-  ] = [firstDispatch.success];
-  for (const dispatch of remainingAuthoredDispatches) {
-    const runtimeDispatch = runtimeMultiattackDispatch(dispatch);
-    if (Result.isFailure(runtimeDispatch)) {
-      return Result.fail(
-        procedureBindingIssue("actions", entry.procedureOrdinal),
-      );
-    }
-    dispatches.push(runtimeDispatch.success);
   }
   return Result.succeed({
     kind: "multiattack",
     section: "actions",
     procedureOrdinal: entry.procedureOrdinal,
     dispatches,
+    ...optionalProperty("alternativeDispatches", alternativeDispatches),
     ...optionalProperty("perLivingHead", procedure.perLivingHead),
     resourceRefs: procedureResourceRefs(entry),
   });
+}
+
+function runtimeMultiattackDispatches(
+  authored: AuthoredExecutableProcedureEntryByKind<"multiattack">["procedure"]["dispatches"],
+): ReadonlyNonEmptyArray<BattleStatBlockRuntimeMultiattackDispatch> | null {
+  const [first, ...rest] = authored.flatMap((dispatch) => {
+    const runtimeDispatch = runtimeMultiattackDispatch(dispatch);
+    return Result.isSuccess(runtimeDispatch) ? [runtimeDispatch.success] : [];
+  });
+  return first === undefined || rest.length + 1 < authored.length
+    ? null
+    : [first, ...rest];
 }
 
 function runtimeMultiattackDispatch(

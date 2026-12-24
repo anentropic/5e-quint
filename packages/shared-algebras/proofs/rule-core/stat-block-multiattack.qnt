@@ -20,8 +20,11 @@ module statBlockMultiattack {
   // that occurrence ("using X or Y in any combination"). Distinct occurrences
   // are equal or share no procedure, so the occurrence a dispatch consumes is
   // determined by the procedure it uses.
+  // `alternativeOccurrences` is what the creature can make instead ("or it makes
+  // two Hurl Flame attacks"), often nothing. The first attack picks between them.
   type StatBlockMultiattackProfile = {
     dispatchOccurrences: List[List[StatBlockProcedureRef]],
+    alternativeOccurrences: List[List[StatBlockProcedureRef]],
   }
 
   type StatBlockMultiattackDispatchAllowance =
@@ -34,6 +37,7 @@ module statBlockMultiattack {
     | StatBlockMultiattackTurnEnded
     | StatBlockMultiattackDispatching({
         pendingOccurrences: List[List[StatBlockProcedureRef]],
+        alternativeOccurrences: List[List[StatBlockProcedureRef]],
         allowance: StatBlockMultiattackDispatchAllowance,
       })
 
@@ -61,9 +65,7 @@ module statBlockMultiattack {
       }
     ).increasing
 
-  pure def legalStatBlockMultiattackOccurrence(
-    occurrence: List[StatBlockProcedureRef]
-  ): bool = all {
+  pure def legalStatBlockMultiattackOccurrence(occurrence: List[StatBlockProcedureRef]): bool = all {
     occurrence.length() >= 1,
     legalStatBlockProcedureRefs(occurrence),
     strictlyIncreasingStatBlockProcedureRefs(occurrence),
@@ -92,9 +94,20 @@ module statBlockMultiattack {
     ),
   }
 
+  pure def legalStatBlockMultiattackOptions(
+    occurrences: List[List[StatBlockProcedureRef]],
+    alternative: List[List[StatBlockProcedureRef]]
+  ): bool = all {
+    legalStatBlockMultiattackOccurrences(occurrences.concat(alternative)),
+    statBlockMultiattackOccurrencesDisjoint(
+      flattenStatBlockMultiattackOccurrences(occurrences),
+      flattenStatBlockMultiattackOccurrences(alternative)
+    ),
+  }
+
   pure def legalStatBlockMultiattackProfile(profile: StatBlockMultiattackProfile): bool = all {
     profile.dispatchOccurrences.length() >= 1,
-    legalStatBlockMultiattackOccurrences(profile.dispatchOccurrences),
+    legalStatBlockMultiattackOptions(profile.dispatchOccurrences, profile.alternativeOccurrences),
   }
 
   // One fixed occurrence per procedure ref.
@@ -110,34 +123,31 @@ module statBlockMultiattack {
   ): List[StatBlockProcedureRef] =
     occurrences.foldl(List(), (flattened, occurrence) => flattened.concat(occurrence))
 
-  pure def legalStatBlockMultiattackState(state: StatBlockMultiattackState): bool = all {
+  pure def legalStatBlockMultiattackState(state: StatBlockMultiattackState): bool =
     match state {
-      | StatBlockMultiattackReadyToAct => true
-      | StatBlockMultiattackActionSpent => true
-      | StatBlockMultiattackTurnEnded => true
       | StatBlockMultiattackDispatching(active) => all {
           active.pendingOccurrences.length() > 0,
-          legalStatBlockMultiattackOccurrences(active.pendingOccurrences),
+          legalStatBlockMultiattackOptions(
+            active.pendingOccurrences,
+            active.alternativeOccurrences
+          ),
         }
-    },
-  }
+      | _ => true
+    }
 
   pure def statBlockMultiattackContinuationOpen(state: StatBlockMultiattackState): bool =
     match state {
-      | StatBlockMultiattackReadyToAct => false
-      | StatBlockMultiattackActionSpent => false
-      | StatBlockMultiattackTurnEnded => false
       | StatBlockMultiattackDispatching(_) => true
+      | _ => false
     }
 
   pure def statBlockMultiattackPendingOccurrences(
     state: StatBlockMultiattackState
   ): List[List[StatBlockProcedureRef]] =
     match state {
-      | StatBlockMultiattackReadyToAct => List()
-      | StatBlockMultiattackActionSpent => List()
-      | StatBlockMultiattackTurnEnded => List()
-      | StatBlockMultiattackDispatching(active) => active.pendingOccurrences
+      | StatBlockMultiattackDispatching(active) =>
+          active.pendingOccurrences.concat(active.alternativeOccurrences)
+      | _ => List()
     }
 
   pure def statBlockMultiattackPendingProcedureRefs(
@@ -145,16 +155,12 @@ module statBlockMultiattack {
   ): List[StatBlockProcedureRef] =
     flattenStatBlockMultiattackOccurrences(statBlockMultiattackPendingOccurrences(state))
 
-  pure def statBlockMultiattackDispatchResourceCount(
-    state: StatBlockMultiattackState
-  ): int =
+  pure def statBlockMultiattackDispatchResourceCount(state: StatBlockMultiattackState): int =
     match state {
-      | StatBlockMultiattackReadyToAct => 0
-      | StatBlockMultiattackActionSpent => 0
-      | StatBlockMultiattackTurnEnded => 0
       | StatBlockMultiattackDispatching(active) =>
           if (active.allowance == OneListedDispatch) 1
-          else active.pendingOccurrences.length()
+          else statBlockMultiattackPendingOccurrences(state).length()
+      | _ => 0
     }
 
   pure def statBlockMultiattackOccurrencesContain(
@@ -205,43 +211,37 @@ module statBlockMultiattack {
     allowance: StatBlockMultiattackDispatchAllowance,
   ): StatBlockMultiattackState =
     match state {
-      | StatBlockMultiattackReadyToAct => {
+      | StatBlockMultiattackReadyToAct =>
           if (not(legalStatBlockMultiattackProfile(profile))) state
           else StatBlockMultiattackDispatching({
             pendingOccurrences: profile.dispatchOccurrences,
+            alternativeOccurrences: profile.alternativeOccurrences,
             allowance: allowance,
           })
-        }
-      | StatBlockMultiattackActionSpent => state
-      | StatBlockMultiattackTurnEnded => state
-      | StatBlockMultiattackDispatching(_) => state
+      | _ => state
     }
 
   pure def resolveStatBlockMultiattackDispatch(
     state: StatBlockMultiattackState,
     procedureRef: StatBlockProcedureRef
   ): StatBlockMultiattackState = match state {
-    | StatBlockMultiattackReadyToAct => state
-    | StatBlockMultiattackActionSpent => state
-    | StatBlockMultiattackTurnEnded => state
     | StatBlockMultiattackDispatching(active) => {
-        if (not(statBlockMultiattackOccurrencesContain(active.pendingOccurrences, procedureRef)))
-          state
-        else if (active.allowance == OneListedDispatch)
+        // The option this attack belongs to; the other one is given up.
+        val chosen =
+          if (statBlockMultiattackOccurrencesContain(active.pendingOccurrences, procedureRef))
+            active.pendingOccurrences
+          else active.alternativeOccurrences
+        val remaining = removeFirstStatBlockMultiattackOccurrence(chosen, procedureRef)
+        if (not(statBlockMultiattackOccurrencesContain(chosen, procedureRef))) state
+        else if (active.allowance == OneListedDispatch or remaining.length() == 0)
           StatBlockMultiattackActionSpent
-        else {
-          val remaining = removeFirstStatBlockMultiattackOccurrence(
-            active.pendingOccurrences,
-            procedureRef
-          )
-          if (remaining.length() == 0)
-            StatBlockMultiattackActionSpent
-          else StatBlockMultiattackDispatching({
-            pendingOccurrences: remaining,
-            allowance: active.allowance,
-          })
-        }
+        else StatBlockMultiattackDispatching({
+          pendingOccurrences: remaining,
+          alternativeOccurrences: List(),
+          allowance: active.allowance,
+        })
       }
+    | _ => state
   }
 
   pure def endStatBlockMultiattackTurn(

@@ -19,7 +19,10 @@ import type {
   StatBlockSpellReference,
   StatBlockTextOnlyReason,
 } from "@dnd/surface/surface/stat-block-types";
-import { multiattackDispatchProcedureOrdinals } from "@dnd/surface/surface/stat-block-types";
+import {
+  multiattackDispatches,
+  multiattackDispatchProcedureOrdinals,
+} from "@dnd/surface/surface/stat-block-types";
 import type { AuthoredMultiattackDispatch } from "@dnd/surface/surface/stat-block-types";
 import {
   parseSourceSection,
@@ -986,7 +989,7 @@ function addNestedProcedureOccurrences(
         add,
         section,
         entry.procedureOrdinal,
-        procedure.dispatches,
+        multiattackDispatches(procedure),
         decisions,
       ),
     ),

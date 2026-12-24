@@ -1031,6 +1031,22 @@ describe("whole-lane SRD Stat Block scoped fidelity", () => {
       dispatches: [{ procedureName: "Bite", count: 1 }],
       perLivingHead: true,
     });
+    expect(projectMultiattack("Medusa")).toMatchObject({
+      dispatches: [
+        { procedureName: "Claw", count: 2 },
+        { procedureName: "Snake Hair", count: 1 },
+      ],
+      alternativeDispatches: [{ procedureName: "Poison Ray", count: 3 }],
+    });
+    expect(projectMultiattack("Barbed Devil")).toMatchObject({
+      dispatches: [
+        { procedureName: "Claws", count: 1 },
+        { procedureName: "Tail", count: 1 },
+      ],
+      alternativeDispatches: [{ procedureName: "Hurl Flame", count: 2 }],
+    });
+    // The second option has a condition the projection doesn't keep.
+    expect(projectMultiattack("Clay Golem")).toBeUndefined();
     expect(projectMultiattack("Tarrasque")).toMatchObject({
       dispatches: [
         { procedureName: "Bite", count: 1 },

@@ -335,7 +335,7 @@ describe("a hit's saving throw RAW fidelity", () => {
     ).toMatchObject({ kind: "textOnly" });
   });
 
-  test.each(["Barbed Devil", "Medusa", "Roper"])(
+  test.each(["Clay Golem", "Roper"])(
     "%s's Multiattack stays text-only, not cut down to its last attacks",
     (statBlock) => {
       const raw = rawProcedureProjection(MONSTERS, statBlock, "Multiattack");

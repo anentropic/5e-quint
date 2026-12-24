@@ -537,10 +537,19 @@ describe("standalone Stat Block procedure sections", () => {
 
   test("retains Multiattack choices between distinct executable procedures", () => {
     const multiattackEntry = syntheticStandaloneStatBlock.actions[0];
-    const withDispatches = (dispatches: readonly unknown[]) => [
+    const withDispatches = (
+      dispatches: readonly unknown[],
+      alternativeDispatches?: readonly unknown[],
+    ) => [
       {
         ...multiattackEntry,
-        procedure: { ...multiattackEntry.procedure, dispatches },
+        procedure: {
+          ...multiattackEntry.procedure,
+          dispatches,
+          ...(alternativeDispatches === undefined
+            ? {}
+            : { alternativeDispatches }),
+        },
       },
       ...syntheticStandaloneStatBlock.actions.slice(1),
       {
@@ -569,6 +578,18 @@ describe("standalone Stat Block procedure sections", () => {
         withDispatches([fixed(2), choice(4, 5)]),
       ),
     ).toEqual(withDispatches([fixed(2), choice(4, 5)]));
+    const alternatives = withDispatches([fixed(4), fixed(5)], [fixed(2)]);
+    expect(decode(StatBlockProcedureSectionSchema, alternatives)).toEqual(
+      alternatives,
+    );
+    for (const alternative of [[], [fixed(4)], [fixed(3)], [choice(2, 5)]]) {
+      expect(() =>
+        decode(
+          StatBlockProcedureSectionSchema,
+          withDispatches([fixed(4), fixed(5)], alternative),
+        ),
+      ).toThrow();
+    }
     for (const dispatches of [
       [choice(5, 2)],
       [choice(2, 2)],

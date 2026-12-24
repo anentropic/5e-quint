@@ -13,14 +13,15 @@ module statBlockMultiattackInductive {
 
   var qPhase: MultiattackProofPhase
   var qPendingOccurrences: List[List[StatBlockProcedureRef]]
+  var qAlternativeOccurrences: List[List[StatBlockProcedureRef]]
   var qDispatchAllowance: StatBlockMultiattackDispatchAllowance
 
   pure def qProcedureRefDomain: Set[StatBlockProcedureRef] = 0.to(2)
 
   // Fixed occurrences of each procedure and one choice between procedures 1
-  // and 2, the occurrences the two profiles below can leave pending.
+  // and 2, the occurrences the profiles below can leave pending.
   pure def qOccurrenceDomain: Set[List[StatBlockProcedureRef]] =
-    Set(List(0), List(1), List(1, 2))
+    Set(List(0), List(1), List(2), List(1, 2))
 
   pure def qPendingOccurrencesDomain: Set[List[List[StatBlockProcedureRef]]] =
     Set(List())
@@ -43,8 +44,18 @@ module statBlockMultiattackInductive {
       )
 
   pure def qProfileDomain: Set[StatBlockMultiattackProfile] = Set(
-    { dispatchOccurrences: List(List(0), List(0), List(1)) },
-    { dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)) },
+    {
+      dispatchOccurrences: List(List(0), List(0), List(1)),
+      alternativeOccurrences: List(),
+    },
+    {
+      dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)),
+      alternativeOccurrences: List(),
+    },
+    {
+      dispatchOccurrences: List(List(0), List(1)),
+      alternativeOccurrences: List(List(2), List(2)),
+    },
   )
 
   pure def qState: StatBlockMultiattackState =
@@ -53,6 +64,7 @@ module statBlockMultiattackInductive {
     else if (qPhase == ProofTurnEnded) StatBlockMultiattackTurnEnded
     else StatBlockMultiattackDispatching({
       pendingOccurrences: qPendingOccurrences,
+      alternativeOccurrences: qAlternativeOccurrences,
       allowance: qDispatchAllowance,
     })
 
@@ -60,21 +72,25 @@ module statBlockMultiattackInductive {
     | StatBlockMultiattackReadyToAct => all {
         qPhase' = ProofReadyToAct,
         qPendingOccurrences' = List(),
+        qAlternativeOccurrences' = List(),
         qDispatchAllowance' = AllListedDispatches,
       }
     | StatBlockMultiattackActionSpent => all {
         qPhase' = ProofActionSpent,
         qPendingOccurrences' = List(),
+        qAlternativeOccurrences' = List(),
         qDispatchAllowance' = AllListedDispatches,
       }
     | StatBlockMultiattackTurnEnded => all {
         qPhase' = ProofTurnEnded,
         qPendingOccurrences' = List(),
+        qAlternativeOccurrences' = List(),
         qDispatchAllowance' = AllListedDispatches,
       }
     | StatBlockMultiattackDispatching(active) => all {
         qPhase' = ProofDispatching,
         qPendingOccurrences' = active.pendingOccurrences,
+        qAlternativeOccurrences' = active.alternativeOccurrences,
         qDispatchAllowance' = active.allowance,
       }
   }
@@ -98,6 +114,10 @@ module statBlockMultiattackInductive {
   val invariant = all {
     qPhase.in(Set(ProofReadyToAct, ProofActionSpent, ProofTurnEnded, ProofDispatching)),
     qPendingOccurrences.in(qPendingOccurrencesDomain),
+    qAlternativeOccurrences.in(Set(List(), List(List(2), List(2)))),
+    // The alternative is open only until the first attack.
+    (qAlternativeOccurrences != List()) implies
+      qPendingOccurrences == List(List(0), List(1)),
     qDispatchAllowance.in(Set(AllListedDispatches, OneListedDispatch)),
     (qPhase == ProofDispatching) implies qPendingOccurrences.length() > 0,
     (qPhase != ProofDispatching) implies qPendingOccurrences == List(),

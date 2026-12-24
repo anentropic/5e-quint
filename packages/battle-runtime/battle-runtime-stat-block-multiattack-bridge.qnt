@@ -15,6 +15,7 @@ module battleRuntimeStatBlockMultiattackBridge {
         {
           dispatchOccurrences:
             fixedStatBlockMultiattackOccurrences(dispatchProcedureRefs),
+          alternativeOccurrences: List(),
         },
         AllListedDispatches,
       )

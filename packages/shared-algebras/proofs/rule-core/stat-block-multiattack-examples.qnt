@@ -6,6 +6,7 @@ module statBlockMultiattackExamples {
   run test_multiattack_spends_one_attack_action_and_opens_dispatches = {
     val profile = {
       dispatchOccurrences: List(List(0), List(0), List(1)),
+      alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(
       initialStatBlockMultiattackState,
@@ -34,6 +35,7 @@ module statBlockMultiattackExamples {
   run test_one_listed_dispatch_allows_choice_then_closes = {
     val profile = {
       dispatchOccurrences: List(List(0), List(0), List(1)),
+      alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(
       initialStatBlockMultiattackState,
@@ -54,6 +56,7 @@ module statBlockMultiattackExamples {
     // combination.
     val profile = {
       dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)),
+      alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(
       initialStatBlockMultiattackState,
@@ -83,20 +86,58 @@ module statBlockMultiattackExamples {
     }
   }
 
+  run test_the_first_attack_picks_between_the_two_options = {
+    // One Claws attack and one Tail attack, or two Hurl Flame attacks.
+    val profile = {
+      dispatchOccurrences: List(List(0), List(1)),
+      alternativeOccurrences: List(List(2), List(2)),
+    }
+    val activated = activateStatBlockMultiattack(
+      initialStatBlockMultiattackState,
+      profile,
+      AllListedDispatches,
+    )
+    val tailed = resolveStatBlockMultiattackDispatch(activated, 1)
+    val flamed = resolveStatBlockMultiattackDispatch(activated, 2)
+    val slowed = activateStatBlockMultiattack(
+      initialStatBlockMultiattackState,
+      profile,
+      OneListedDispatch,
+    )
+    all {
+      assert(statBlockMultiattackPendingProcedureRefs(activated) == List(0, 1, 2, 2)),
+      assert(statBlockMultiattackPendingOccurrences(tailed) == List(List(0))),
+      assert(resolveStatBlockMultiattackDispatch(tailed, 2) == tailed),
+      assert(resolveStatBlockMultiattackDispatch(tailed, 0) == StatBlockMultiattackActionSpent),
+      assert(statBlockMultiattackPendingOccurrences(flamed) == List(List(2))),
+      assert(resolveStatBlockMultiattackDispatch(flamed, 0) == flamed),
+      assert(resolveStatBlockMultiattackDispatch(flamed, 2) == StatBlockMultiattackActionSpent),
+      assert(statBlockMultiattackDispatchResourceCount(slowed) == 1),
+      assert(resolveStatBlockMultiattackDispatch(slowed, 2) == StatBlockMultiattackActionSpent),
+    }
+  }
+
   run test_overlapping_occurrences_are_not_a_legal_profile = all {
     assert(not(legalStatBlockMultiattackProfile({
+      dispatchOccurrences: List(List(0), List(1)),
+      alternativeOccurrences: List(List(1)),
+    }))),
+    assert(not(legalStatBlockMultiattackProfile({
       dispatchOccurrences: List(List(0), List(0, 1)),
+      alternativeOccurrences: List(),
     }))),
     assert(not(legalStatBlockMultiattackProfile({
       dispatchOccurrences: List(List(1, 0)),
+      alternativeOccurrences: List(),
     }))),
     assert(not(legalStatBlockMultiattackProfile({
       dispatchOccurrences: List(List()),
+      alternativeOccurrences: List(),
     }))),
     assert(
       activateStatBlockMultiattack(
         initialStatBlockMultiattackState,
-        { dispatchOccurrences: List(List(0), List(0, 1)) },
+        { dispatchOccurrences: List(List(0), List(0, 1)), alternativeOccurrences: List() },
         AllListedDispatches,
       ) == StatBlockMultiattackReadyToAct
     ),
@@ -105,6 +146,7 @@ module statBlockMultiattackExamples {
   run test_end_turn_closes_multiattack_dispatches = {
     val profile = {
       dispatchOccurrences: List(List(0), List(0)),
+      alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(
       initialStatBlockMultiattackState,

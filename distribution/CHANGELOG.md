@@ -2,6 +2,12 @@
 
 ## 0.2.0 — unreleased
 
+- Multiattacks that make some attacks or others run: the Barbed Devil's (Claws
+  and Tail, or two Hurl Flames) and the Medusa's (two Claws and Snake Hair, or
+  three Poison Rays). The attacks of both are offered until the first one, which
+  gives up the others (ASSUMPTIONS A44). Breaking: an authored Multiattack can
+  have `alternativeDispatches`, and a Multiattack procedure in a battle's Stat
+  Block execution can have `alternativeOccurrences`.
 - The Ice Devil's Ice Spear runs. Until the end of its next turn, its target
   can't take Bonus Actions or Reactions, has 10 feet less Speed, and can move or
   take one action on its turn, not both (ASSUMPTIONS A177). The devil's

@@ -3,6 +3,7 @@ import { AttackHitTriggerSchema } from "./schema-attack-outcome.ts";
 import {
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
   multiattackDispatchProcedureOrdinals,
+  multiattackOptions,
   statBlockGearEntry,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
@@ -7190,6 +7191,9 @@ const AuthoredMultiattackProcedureSchema = Schema.Struct({
   kind: Schema.Literal("multiattack"),
   name: surfaceIdentity(NonEmptyTrimmedStringSchema, "name"),
   dispatches: nonEmpty(AuthoredMultiattackDispatchSchema),
+  alternativeDispatches: optionalExact(
+    nonEmpty(AuthoredMultiattackDispatchSchema),
+  ),
   perLivingHead: optionalExact(Schema.Literal(true)),
 });
 
@@ -7586,18 +7590,22 @@ function hasExecutableMultiattackDispatches(
     if (entry.kind !== "executable" || entry.procedure.kind !== "multiattack") {
       return true;
     }
-    const dispatchOrdinals = entry.procedure.dispatches.map(
-      multiattackDispatchProcedureOrdinals,
+    const options = multiattackOptions(entry.procedure).map((dispatches) =>
+      dispatches.map(multiattackDispatchProcedureOrdinals),
     );
-    const ordinals = dispatchOrdinals.flat();
+    const ordinals = options.flat(2);
     return (
-      dispatchOrdinals.every((choice) =>
+      options
+        .flat()
+        .every((choice) =>
+          hasStrictlyIncreasingProcedureOrdinals(
+            choice.map((procedureOrdinal) => ({ procedureOrdinal })),
+          ),
+        ) &&
+      options.every((dispatchOrdinals) =>
         hasStrictlyIncreasingProcedureOrdinals(
-          choice.map((procedureOrdinal) => ({ procedureOrdinal })),
+          dispatchOrdinals.map(([procedureOrdinal]) => ({ procedureOrdinal })),
         ),
-      ) &&
-      hasStrictlyIncreasingProcedureOrdinals(
-        dispatchOrdinals.map(([procedureOrdinal]) => ({ procedureOrdinal })),
       ) &&
       new Set(ordinals).size === ordinals.length &&
       ordinals.every((procedureOrdinal) => {

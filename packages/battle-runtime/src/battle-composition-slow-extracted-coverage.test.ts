@@ -1,6 +1,13 @@
 import { statBlockMultiattackListedProcedureRefs } from "./stat-block-execution-state.ts";
+import {
+  afterMultiattack,
+  battleAfterAttack,
+  MISS,
+} from "./stat-block-attack-rider.test-support.ts";
 import type { RuntimeActionResource } from "@dnd/shared-algebras/action-economy-algebra";
 import { NonNegativeInteger, resourceCount } from "@dnd/shared/types";
+import { statBlockId } from "@dnd/shared/game-facts";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -13,12 +20,15 @@ import {
   battleProcedureExecutionRefForTest,
   battleStateWithAllocatedEffectForTest,
   characterSeed,
+  endTurn,
   fighterId,
   goblinId,
   monsterMultiattackStatBlock,
+  requireResolved,
   spellRecord,
   startBattleRight,
   startBattleSessionRight,
+  statBlockCatalog,
   statBlockCreatureInit,
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
@@ -432,7 +442,7 @@ describe("Stat Block extracted composition coverage", () => {
       statBlockMultiattackDispatchResourceDemandForActor(state, actor, binding),
     ).toEqual({
       kind: "allListedDispatches",
-      occurrences: binding.procedure.dispatchOccurrences,
+      options: [binding.procedure.dispatchOccurrences],
     });
     const slowedState = battleStateWithAllocatedEffectForTest({
       state,
@@ -453,6 +463,30 @@ describe("Stat Block extracted composition coverage", () => {
       kind: "oneListedDispatch",
       procedureRefs: statBlockMultiattackListedProcedureRefs(binding.procedure),
     });
+  });
+
+  test("leaves a slowed Multiattack one attack of either of its options", () => {
+    const state = statBlockMultiattackBattle(
+      assertStatBlockForTest(
+        statBlockCatalog,
+        statBlockId("stat_block_barbed_devil"),
+      ),
+    );
+    const slowed = afterMultiattack(
+      battleStateWithAllocatedEffectForTest({
+        state: requireResolved(endTurn({ state, actorId: fighterId })).state,
+        ownerId: goblinId,
+        effect: saveGatedTurnConstraintBundleEffectForTest(state),
+      }),
+    );
+
+    expect(slowed.currentTurnResources.actionResources).toHaveLength(1);
+    for (const attackName of ["Claws", "Tail", "Hurl Flame"]) {
+      expect(
+        battleAfterAttack({ state: slowed, attackName, roll: MISS })
+          .currentTurnResources.actionResources,
+      ).toEqual([]);
+    }
   });
 
   test("distinguishes ordinary attacks, absent actors, and non-attack bindings", () => {
@@ -515,7 +549,9 @@ describe("Stat Block extracted composition coverage", () => {
   });
 });
 
-function statBlockMultiattackBattle(): BattleState {
+function statBlockMultiattackBattle(
+  statBlock = monsterMultiattackStatBlock(),
+): BattleState {
   return startBattleRight({
     battleId: battleId("stat-block-extracted-composition"),
     combatants: [
@@ -531,7 +567,7 @@ function statBlockMultiattackBattle(): BattleState {
       statBlockCreatureInit({
         combatantId: goblinId,
         initiative: 10,
-        statBlock: monsterMultiattackStatBlock(),
+        statBlock,
       }),
     ],
   });
