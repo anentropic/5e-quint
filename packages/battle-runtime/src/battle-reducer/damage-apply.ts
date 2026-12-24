@@ -1433,6 +1433,8 @@ function battleAfterHitRidersWithDamage(
  * The battle once a target that the hit reduced to 0 Hit Points has the
  * conditions that come with being Stable, or has its body absorbed. A target
  * that kept Hit Points, or already had none, gets neither (ASSUMPTIONS A165).
+ * This reads the Hit Points, since `targetReducedToZeroHitPoints` is also true
+ * of a target that Relentless Endurance keeps at 1.
  */
 function battleAfterZeroHitPointRider(
   {
@@ -1443,12 +1445,14 @@ function battleAfterZeroHitPointRider(
   }: AttackDamageApplication,
   afterDamage: BattleState,
 ): BattleState {
+  const targetBefore = state.combatants.get(targetId);
   const target = afterDamage.combatants.get(targetId);
   if (
     outcome === undefined ||
+    targetBefore === undefined ||
     target === undefined ||
-    Number(target.hp) > 0 ||
-    Number(state.combatants.get(targetId)?.hp ?? 0) === 0
+    Number(targetBefore.hp) === 0 ||
+    Number(target.hp) > 0
   ) {
     return afterDamage;
   }
@@ -2292,22 +2296,21 @@ export function applyStartTurnDeathSavingThrow(
     roll,
     hitPointRegainPrevented(combatant) ? "prevented" : "possible",
   );
-  const recoveredHitPoint = deathSavingThrowRegainedHitPoint(
+  const nextCombatant = deathSavingThrowRegainedHitPoint(
     deathSavingThrow.outcome,
-  );
-  const nextCombatant = {
-    ...battleCreatureStateWithoutKnockOut(
-      combatant,
-      recoveredHitPoint ? Hp(1) : combatant.hp,
-      recoveredHitPoint
-        ? removeCondition(combatant.standaloneConditions, "unconscious")
-        : combatant.standaloneConditions,
-    ),
-    zeroHpLifecycle: {
-      ...combatant.zeroHpLifecycle,
-      deathSaves: deathSavingThrow.state,
-    },
-  };
+  )
+    ? battleCreatureStateAfterHitPointIncrease(combatant, Hp(1))
+    : {
+        ...battleCreatureStateWithoutKnockOut(
+          combatant,
+          combatant.hp,
+          combatant.standaloneConditions,
+        ),
+        zeroHpLifecycle: {
+          ...combatant.zeroHpLifecycle,
+          deathSaves: deathSavingThrow.state,
+        },
+      };
 
   return new Map(combatants).set(actorId, nextCombatant);
 }
