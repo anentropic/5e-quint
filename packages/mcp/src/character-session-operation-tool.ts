@@ -20,6 +20,10 @@ import {
   applyInterruptShortRestOperation,
 } from "./character-session-rest-operation.ts";
 import { applyHealingCharacterSessionOperation } from "./character-session-healing-operation.ts";
+import {
+  applyGiveMagicItemOperation,
+  applyPassDawnOperation,
+} from "./character-session-magic-item-operation.ts";
 import { applySetEquipmentLoadoutOperation } from "./character-session-equipment-operation.ts";
 import { applyRetainOneAtATimeCompanionOperation } from "./character-session-companion-operation.ts";
 import { applyFindFamiliarRitualOperation } from "./character-session-ritual-operation.ts";
@@ -126,6 +130,20 @@ export function applyCharacterSessionOperation(
         },
         commitAvailableCharacterSheetOperation,
       ),
+    ),
+    Match.when({ kind: "giveMagicItem" }, (operation) =>
+      applyGiveMagicItemOperation(root, {
+        characterId: input.characterId,
+        session,
+        operation,
+      }),
+    ),
+    Match.when({ kind: "passDawn" }, (operation) =>
+      applyPassDawnOperation(root, {
+        characterId: input.characterId,
+        session,
+        operation,
+      }),
     ),
     Match.when({ kind: "completeShortRest" }, (operation) =>
       applyCompleteShortRestOperation(root, {
