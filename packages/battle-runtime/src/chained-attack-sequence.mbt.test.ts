@@ -82,9 +82,11 @@ const CHAINED_HOLE_NAMES = [
   "AttackRoll0",
   "DamageRoll0",
   "TargetChoice1",
+  "NobodyNear1",
   "AttackRoll1",
   "DamageRoll1",
   "TargetChoice2",
+  "NobodyNear2",
 ] as const;
 
 const CHAINED_TARGET_LABELS = ["first", "second", "third"] as const;
@@ -104,7 +106,8 @@ type ChainedLastResult =
   | "awaitingStep1Attack"
   | "awaitingStep1Damage"
   | "slot1LeapLimitComplete"
-  | "awaitingSecondLeapTarget";
+  | "awaitingSecondLeapTarget"
+  | "firstLeapNobodyNear";
 const CHAINED_ATTACK_SEQUENCE_SCENARIO_OUTCOME_BY_TAG: Readonly<
   Record<string, ChainedLastResult>
 > = {
@@ -119,6 +122,7 @@ const CHAINED_ATTACK_SEQUENCE_SCENARIO_OUTCOME_BY_TAG: Readonly<
   AwaitingStep1Damage: "awaitingStep1Damage",
   Slot1LeapLimitComplete: "slot1LeapLimitComplete",
   AwaitingSecondLeapTarget: "awaitingSecondLeapTarget",
+  FirstLeapNobodyNear: "firstLeapNobodyNear",
 } as const;
 
 type ChainedTargetLabel = (typeof CHAINED_TARGET_LABELS)[number];
@@ -209,6 +213,7 @@ const chainedAttackDriverSchema = {
   doResolveStep0DamageNoDuplicate: {},
   doResolveStep0DamageDuplicate: {},
   doChooseFirstLeapTarget: {},
+  doFirstLeapFindsNobody: {},
   doResolveStep1AttackHit: {},
   doResolveStep1AttackHitsDuplicateSlot1Limit: {},
   doResolveStep1AttackHitsDuplicateSlot2: {},
@@ -269,6 +274,26 @@ const replaySequences = [
     },
   },
   {
+    name: "level-1-duplicate-leap-finds-nobody",
+    slotLevel: 1,
+    actions: [
+      "doStartCast",
+      "doChooseDamageType",
+      "doChooseInitialTarget",
+      "doResolveStep0AttackHit",
+      "doResolveStep0DamageDuplicate",
+      "doFirstLeapFindsNobody",
+    ],
+    expected: {
+      targeted: ["first"],
+      leapsUsed: 0,
+      firstTargetHp: 3,
+      secondTargetHp: 12,
+      holes: [],
+      lastResult: "firstLeapNobodyNear",
+    },
+  },
+  {
     name: "level-2-duplicate-leap-opens-second-leap-target",
     slotLevel: 2,
     actions: [
@@ -290,7 +315,7 @@ const replaySequences = [
       secondTargetHp: 8,
       step1DamageTotal: 4,
       step1DamageHasDuplicate: true,
-      holes: ["TargetChoice2"],
+      holes: ["NobodyNear2", "TargetChoice2"],
       lastResult: "awaitingSecondLeapTarget",
     },
   },
@@ -340,7 +365,7 @@ const replaySequences = [
       firstTargetDuplicates: 3,
       secondTargetDuplicates: 2,
       step1DamageTotal: 4,
-      holes: ["TargetChoice2"],
+      holes: ["NobodyNear2", "TargetChoice2"],
       lastResult: "awaitingSecondLeapTarget",
     },
   },
@@ -390,7 +415,7 @@ describe("Chained attack sequence MBT parity", () => {
     expect(chainedAttackSequenceProjection(state)).toMatchObject({
       targeted: ["first"],
       previousTarget: "first",
-      holes: ["TargetChoice1"],
+      holes: ["NobodyNear1", "TargetChoice1"],
     });
 
     const subject = requireSubject(state);
@@ -483,6 +508,9 @@ function createChainedAttackSequenceDriver() {
       doChooseFirstLeapTarget: () => {
         state = chooseFirstLeapTarget(state);
       },
+      doFirstLeapFindsNobody: () => {
+        state = findNobodyForFirstLeap(state);
+      },
       doResolveStep1AttackHit: () => {
         state = resolveStepAttackHit(state, 1);
       },
@@ -539,6 +567,10 @@ async function replayChainedAttackDriverAction(
   }
   if (actionName === "doChooseFirstLeapTarget") {
     await driver.actions.doChooseFirstLeapTarget.handler({});
+    return;
+  }
+  if (actionName === "doFirstLeapFindsNobody") {
+    await driver.actions.doFirstLeapFindsNobody.handler({});
     return;
   }
   if (actionName === "doResolveStep1AttackHit") {
@@ -847,6 +879,33 @@ function chooseFirstLeapTarget(
   };
 }
 
+function findNobodyForFirstLeap(
+  state: ChainedAttackRuntimeState,
+): ChainedAttackRuntimeState {
+  const hole = requireHole(state.holes, "targetSpatialFacts");
+  if (!("noLeapTargetRequest" in hole))
+    throw new Error("Expected the leap's question for nobody.");
+  const result = resolveBattleSubject({
+    state: state.baseBattle,
+    subject: requireSubject(state),
+    fills: [
+      ...state.fills,
+      {
+        kind: "targetSpatialFacts",
+        holeId: hole.holeId,
+        spatialFacts: [hole.noLeapTargetRequest],
+      },
+    ],
+  });
+  if (result.tag !== "resolved") throw new Error(`Got ${result.tag}.`);
+  return {
+    ...state,
+    projectionBattle: result.state,
+    holes: [],
+    lastResult: "firstLeapNobodyNear",
+  };
+}
+
 function resolveStep1DuplicateDamageSlot1Limit(
   state: ChainedAttackRuntimeState,
 ): ChainedAttackRuntimeState {
@@ -1116,6 +1175,11 @@ function battleHolesToChainedHoles(
         lastResult === "awaitingSecondLeapTarget"
       ) {
         return "TargetChoice2";
+      }
+      if ("noLeapTargetRequest" in hole) {
+        return lastResult === "awaitingFirstLeapTarget"
+          ? "NobodyNear1"
+          : "NobodyNear2";
       }
       throw new Error(`Unexpected chained attack hole ${hole.kind}.`);
     })

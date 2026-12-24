@@ -12,7 +12,6 @@ import { barbarianLevelPathScenario } from "../../character-creation-runtime/src
 import {
   CLASS_CANTRIP_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
-  WIZARD_PREPARED_SPELL_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
   classUnitId,
@@ -26,6 +25,7 @@ import {
   testUnitChoiceSourceKey,
 } from "../../character-creation-runtime/src/supported-progression-fill.test-support.ts";
 import {
+  type ClassLevelPathScenario,
   classChoice,
   createClassLevelPathBuild,
 } from "../../character-creation-runtime/src/class-level-path-comparison.test-support.ts";
@@ -52,11 +52,11 @@ import {
   type Battle,
   CASTER,
   FIGHTER,
+  type Json,
   OGRE,
   SATYR,
   SECOND_OGRE,
   WARLOCK,
-  WIZARD,
 } from "./damage-reaction-table.test-support.ts";
 
 /** Whether the sheet has the history of its creation, which a session keeps. */
@@ -64,7 +64,7 @@ const hasCreationHistory = (
   sheet: ReturnType<typeof characterSheet>["sheet"],
 ): sheet is CharacterSheet => sheet.build.development !== undefined;
 
-const battleOf = (
+export const battleOf = (
   input: Parameters<typeof battleSessionFromSheets>[0],
 ): Battle => ({
   session: battleSessionFromSheets(input),
@@ -73,7 +73,37 @@ const battleOf = (
   ),
 });
 
-const barbarian = (initiative: number, level: 9 | 10 = 10) =>
+/** The path of a character who bought a Longsword. */
+export const buyingLongsword = (scenario: ClassLevelPathScenario) => ({
+  ...scenario,
+  levels: {
+    ...scenario.levels,
+    8: {
+      choices: [
+        ...scenario.levels[8].choices,
+        classChoice(
+          scenario.classUnitId,
+          EQUIPMENT_PURCHASE_CHOICE_KEY,
+        )(["weapon_longsword"]),
+      ],
+    },
+  },
+});
+
+export const longswordFighterScenario = buyingLongsword(
+  fighterLevelPathScenario,
+);
+
+export const ogre = (id: string, initiative: number) =>
+  monsterBattleInput(
+    combatantId(id),
+    initiative,
+    srdStatBlock(statBlockId("stat_block_ogre")),
+  );
+
+export type Builder = Parameters<typeof characterSheet>[0]["build"];
+
+export const barbarian = (initiative: number, level: 9 | 10 = 10) =>
   characterSheet({
     characterIdText: "character:barbarian",
     combatantId: combatantId(BARBARIAN),
@@ -100,22 +130,6 @@ const satyr = (initiative: number) =>
     initiative,
     srdStatBlock(statBlockId("stat_block_satyr")),
   );
-
-const longswordFighterScenario = {
-  ...fighterLevelPathScenario,
-  levels: {
-    ...fighterLevelPathScenario.levels,
-    8: {
-      choices: [
-        ...fighterLevelPathScenario.levels[8].choices,
-        classChoice(
-          unitId("class_fighter"),
-          EQUIPMENT_PURCHASE_CHOICE_KEY,
-        )(["weapon_longsword"]),
-      ],
-    },
-  },
-};
 
 /** A Fighter 10 with a Longsword and Tactical Master beside a Berserker 10. */
 export const tacticalMasterAndBerserker = () =>
@@ -241,13 +255,16 @@ export type ReadiedCantrip = keyof typeof CANTRIP_CASTERS;
 
 /** A caster who knows the cantrip, on its turn before those of two Ogres. */
 export const casterAndTwoOgres = (cantrip: ReadiedCantrip) =>
+  twoOgresAnd(CANTRIP_CASTERS[cantrip]());
+
+export const twoOgresAnd = (build: Builder) =>
   battleOf({
     battleIdText: "battle:readied-spell",
     characters: [
       characterSheet({
         characterIdText: "character:caster",
         combatantId: combatantId(CASTER),
-        build: CANTRIP_CASTERS[cantrip](),
+        build,
         initiative: 20,
         unitLibrary,
       }),
@@ -260,62 +277,6 @@ export const casterAndTwoOgres = (cantrip: ReadiedCantrip) =>
       ),
       monsterBattleInput(
         combatantId(SECOND_OGRE),
-        5,
-        srdStatBlock(statBlockId("stat_block_ogre")),
-      ),
-    ],
-  });
-
-const { 8: wizardThroughEight } = wizardLevelPathScenario.levels;
-
-/**
- * The Wizard, with Chromatic Orb and Mirror Image prepared instead of Shield and
- * Counterspell, so no Reaction to a casting or a hit interrupts the play.
- */
-const mirroringWizardScenario = {
-  ...wizardLevelPathScenario,
-  levels: {
-    ...wizardLevelPathScenario.levels,
-    8: {
-      choices: wizardThroughEight.choices.map((choice) => ({
-        ...choice,
-        optionIds: choice.optionIds.map((optionId) => {
-          if (optionId === "shield") return "chromatic_orb";
-          return optionId === "counterspell" &&
-            choice.choiceKey === WIZARD_PREPARED_SPELL_CHOICE_KEY
-            ? "mirror_image"
-            : optionId;
-        }),
-      })),
-    },
-  },
-};
-
-/** Two Wizards 9 with both spells, the one with Mirror Image first, and an Ogre. */
-export const orbAndMirrorWizards = () =>
-  battleOf({
-    battleIdText: "battle:orb-and-mirrors",
-    characters: (
-      [
-        [WIZARD, 20],
-        [CASTER, 10],
-      ] as const
-    ).map(([id, initiative]) =>
-      characterSheet({
-        characterIdText: `character:${id}`,
-        combatantId: combatantId(id),
-        build: createClassLevelPathBuild(
-          mirroringWizardScenario,
-          unitLibrary,
-          9,
-        ),
-        initiative,
-        unitLibrary,
-      }),
-    ),
-    monsters: [
-      monsterBattleInput(
-        combatantId(OGRE),
         5,
         srdStatBlock(statBlockId("stat_block_ogre")),
       ),
@@ -352,26 +313,31 @@ const greatclubSelection = () =>
     ),
   );
 
+export const tenFeet = (
+  speedKind: "walk" | "fly",
+  threats: readonly Json[],
+): Json => ({
+  speedKind,
+  path: [
+    {
+      distanceFeet: 10,
+      activity: "ordinary",
+      difficultTerrain: "none",
+      movesCloserThroughDirectionalArea: false,
+      draggedGrappledTargetIds: [],
+    },
+  ],
+  provokedOpportunityAttacks: threats,
+});
+
 /** Walks 10 feet out of the creature's reach, which its Greatclub can answer. */
 export const walksAwayFrom =
   (reactorId: string): Answer =>
   (hole) =>
     hole.kind === "movement"
       ? {
-          value: {
-            speedKind: "walk",
-            path: [
-              {
-                distanceFeet: 10,
-                activity: "ordinary",
-                difficultTerrain: "none",
-                movesCloserThroughDirectionalArea: false,
-                draggedGrappledTargetIds: [],
-              },
-            ],
-            provokedOpportunityAttacks: [
-              { reactorId, distanceFeet: 5, ...greatclubSelection() },
-            ],
-          },
+          value: tenFeet("walk", [
+            { reactorId, distanceFeet: 5, ...greatclubSelection() },
+          ]),
         }
       : undefined;
