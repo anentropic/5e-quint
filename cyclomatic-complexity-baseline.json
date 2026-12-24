@@ -39,7 +39,7 @@
       "module/binding:attackDamageHole": 10,
       "module/binding:martialArtsLoadoutEligible": 10,
       "module/binding:offHandAttackActionOptionsForActor": 12,
-      "module/binding:weaponAttackWithActiveSacredWeapon": 13
+      "module/binding:weaponAttackWithActiveSacredWeapon": 11
     },
     "packages/battle-runtime/src/battle-reducer/attack-damage-redirect.ts": {
       "module/binding:attackDamageReductionZeroDamageRedirectSelection": 9,
