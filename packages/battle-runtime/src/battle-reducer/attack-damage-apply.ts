@@ -39,6 +39,7 @@ import {
   type CombatantId,
 } from "../identity.ts";
 import type { AttackWeaponChange, BattleSubject } from "../battle-subjects.ts";
+import { attackDamageDispositionsEqual } from "./battle-fill-equality.ts";
 import {
   offeredOtherOwnedWeaponAttacks,
   ownedWeaponChangeAttackQuery,
@@ -512,20 +513,8 @@ function damageDispositionAnswersHole(
   return value.kind === "zeroHitPointSavingThrow"
     ? hole.zeroHitPointSavingThrow !== undefined
     : hole.choices.some((choice) =>
-        damageDispositionChoicesEqual(choice, value),
+        attackDamageDispositionsEqual(choice, value),
       );
-}
-
-function damageDispositionChoicesEqual(
-  a: BattleAttackDamageDispositionChoice,
-  b: BattleAttackDamageDispositionChoice,
-): boolean {
-  if (a.kind !== b.kind || a.absorbedDamageFirst !== b.absorbedDamageFirst)
-    return false;
-  return a.kind === "zeroHitPointReplacement" &&
-    b.kind === "zeroHitPointReplacement"
-    ? a.procedureRef === b.procedureRef
-    : true;
 }
 
 export function zeroHitPointReplacementChoices(

@@ -76,7 +76,7 @@ export function isBattleContinuationComparableFill(
   );
 }
 
-function attackDamageDispositionsEqual(
+export function attackDamageDispositionsEqual(
   left: BattleAttackDamageDisposition,
   right: BattleAttackDamageDisposition,
 ): boolean {
