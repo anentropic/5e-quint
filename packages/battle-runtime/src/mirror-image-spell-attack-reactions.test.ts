@@ -235,9 +235,13 @@ function requireAsked<Kind extends BattleHole["kind"]>(
 }
 
 /** The roll for the duplicates that an attack's hit asks for. */
-function duplicateRoll(cast: Cast, attackRoll = cast.attackRoll) {
+function duplicateRoll(
+  cast: Cast,
+  attackRoll = cast.attackRoll,
+  rolled: Parameters<typeof attackRollFill>[1] = HIT,
+) {
   const hole = requireAsked(
-    cast.answer(attackRollFill(attackRoll, HIT)),
+    cast.answer(attackRollFill(attackRoll, rolled)),
     "rolledDice",
   );
   expect(hole).toMatchObject({
@@ -475,10 +479,62 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
   /** Two d8s match, so the orb leaps. */
   const LEAPING_DAMAGE = [[4, 4, 1]] as const;
 
-  test("a duplicate that takes the hit is destroyed and ends the chain", () => {
+  /** The attack hits a duplicate, and the orb asks whether it leaps. */
+  function leapRoll(
+    cast: Cast,
+    attackRoll?: Parameters<typeof attackRollFill>[1],
+  ) {
+    return requireAsked(
+      cast.answer(
+        damageRollFillWithGroups(
+          duplicateRoll(cast, cast.attackRoll, attackRoll),
+          DUPLICATE_HIT,
+        ),
+      ),
+      "rolledDice",
+    );
+  }
+
+  test("a duplicate that takes the hit is destroyed, and the orb leaps on from its caster", () => {
+    const cast = castAtDefender(
+      CHROMATIC_ORB,
+      battleWithDuplicates({ hasCuttingWords: false }),
+    );
+    const roll = leapRoll(cast);
+    expect(roll).toMatchObject({ critical: false, decidesOnlyLeap: true });
+
+    const leap = requireAsked(
+      cast.answer(damageRollFillWithGroups(roll, LEAPING_DAMAGE)),
+      "targetChoice",
+    );
+    expect(leap).toMatchObject({
+      choices: [attackerId, watcherId],
+      spellLeapTargetSpatialFactRequest: { previousTargetId: defenderId },
+    });
+
+    const damage = requireAsked(
+      cast.answer(
+        attackRollFill(
+          leapTo(cast, leap, { from: defenderId, to: watcherId }),
+          HIT,
+        ),
+      ),
+      "rolledDice",
+    );
+    expect(damage).not.toHaveProperty("decidesOnlyLeap");
+    const after = cast.answer(damageRollFillWithGroups(damage, LEAPING_DAMAGE));
+    const { state } = after.resolution.session;
+
+    expect(after.tag).toBe("settled");
+    expect(defender(state)).toEqual({ ...UNHURT, duplicates: [2] });
+    // 12 Hit Points, less the leap's 4 + 4 + 1.
+    expect(Number(state.combatants.get(watcherId)?.hp)).toBe(3);
+  });
+
+  test("the orb ends at a duplicate when no two d8s match", () => {
     const cast = castAtDefender(CHROMATIC_ORB);
     const after = cast.answer(
-      damageRollFillWithGroups(duplicateRoll(cast), DUPLICATE_HIT),
+      damageRollFillWithGroups(leapRoll(cast), [[1, 2, 3]]),
     );
 
     expect(after.tag).toBe("settled");
@@ -488,38 +544,24 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
     });
   });
 
-  test("a duplicate that takes the hit takes no damage roll", () => {
-    const pastDuplicates = castAtDefender(CHROMATIC_ORB);
-    hitPastDuplicates(pastDuplicates);
-    const damage = requireAsked(
-      pastDuplicates.decide(decline(defenderId)),
-      "rolledDice",
-    );
+  test("a natural 20 on a duplicate doubles the d8s that can match", () => {
     const cast = castAtDefender(CHROMATIC_ORB);
+    const roll = leapRoll(cast, { total: 24, naturalD20: 20 });
+    expect(roll).toMatchObject({ critical: true });
 
-    expect(
-      cast.answer(
-        damageRollFillWithGroups(duplicateRoll(cast), DUPLICATE_HIT),
-        damageRollFillWithGroups(damage, LEAPING_DAMAGE),
-      ),
-    ).toMatchObject({
-      tag: "invalid",
-      resolution: {
-        message:
-          "Chained spell damage is not valid when a duplicate takes the hit.",
-      },
-    });
+    requireAsked(
+      cast.answer(damageRollFillWithGroups(roll, [[1, 2, 3, 4, 5, 5]])),
+      "targetChoice",
+    );
   });
 
-  /** The leap from the watcher to the defender, up to its attack roll. */
-  function leapToDefender(cast: Cast, asked: BattleRuntimeTransactionResult) {
-    const leap = requireAsked(asked, "targetChoice");
-    const target = spellTargetFill(
-      leap,
-      "chromatic_orb",
-      attackerId,
-      defenderId,
-    );
+  /** The leap from one creature to the next, up to its attack roll. */
+  function leapTo(
+    cast: Cast,
+    leap: Extract<BattleHole, { readonly kind: "targetChoice" }>,
+    { from, to }: { readonly from: CombatantId; readonly to: CombatantId },
+  ) {
+    const target = spellTargetFill(leap, "chromatic_orb", attackerId, to);
     return requireAsked(
       cast.answer({
         ...target,
@@ -527,8 +569,8 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
           ...(target.spatialFacts ?? []),
           {
             kind: "spellLeapTargetWithinRange",
-            previousTargetId: watcherId,
-            targetId: defenderId,
+            previousTargetId: from,
+            targetId: to,
             sourceProcedureRef:
               battleProcedureExecutionRefForSpellHoleForTest(leap),
             rangeFeet: movementFeet(30),
@@ -537,6 +579,14 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
       }),
       "attackRoll",
     );
+  }
+
+  /** The leap from the watcher to the defender, up to its attack roll. */
+  function leapToDefender(cast: Cast, asked: BattleRuntimeTransactionResult) {
+    return leapTo(cast, requireAsked(asked, "targetChoice"), {
+      from: watcherId,
+      to: defenderId,
+    });
   }
 
   /** A leap onto the defender after the Reaction to the hit on the watcher. */
@@ -572,7 +622,7 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
     });
   });
 
-  test("a leap onto a creature with duplicates rolls for them", () => {
+  test("the last leap onto a creature with duplicates rolls for them, but not for damage", () => {
     const cast = castAt(
       watcherId,
       CHROMATIC_ORB,

@@ -693,8 +693,13 @@
 - Chromatic Orb rolls for Mirror Image's duplicates. A hit on a creature with
   duplicates up went straight to its damage; it now asks for the duplicates'
   roll (`duplicateHitInterceptionRoll`) first, at the first target and at each
-  leap. A duplicate that takes the hit is destroyed, no damage is rolled, and
-  the spell ends without a leap (ASSUMPTIONS A132).
+  leap. A duplicate that takes the hit is destroyed and nobody is damaged, but
+  while the cast has a leap left the damage dice are still asked for, with
+  `decidesOnlyLeap: true` on their hole: matching d8s make the orb leap on
+  (ASSUMPTIONS A132). With no leap left, the spell ends without that roll.
+  A saved battle or Play Session continuation that waits on a Reaction inside
+  a Chromatic Orb's later attacks and was made before this change can fail to
+  load, because its progress now records the targets in `chainTargetIds`.
 
 - A spell goes on after a Reaction whatever it asked before it. After a Reaction
   window, even a declined one, the next answer to Chromatic Orb or Sorcerous
