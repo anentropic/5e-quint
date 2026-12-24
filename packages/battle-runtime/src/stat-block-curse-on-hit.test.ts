@@ -23,14 +23,20 @@ import {
 } from "./battle-reducer/damage-apply.ts";
 import {
   attackDamageDispositionFill,
+  battleFrontierInterruptDecisionForState,
   battleId,
   battleResolutionHolesForTest,
   characterSeed,
+  cuttingWordsDamageOnlyUnit,
+  cuttingWordsResource,
+  damageRollFillWithGroups,
   endTurn,
   fighterId,
   goblinId,
+  interruptDecisionFill,
   requireHole,
   requireResolved,
+  resolveBattleInterrupt,
   resolveBattleSubject,
   startBattleRight,
   unitLibrary,
@@ -105,10 +111,13 @@ const battleAgainst = (
 type Disposition = "ordinaryDamage" | "knockOut" | "zeroHitPointReplacement";
 
 /** How a hit's damage can land, when the hit asks. */
-const dispositionsOffered = (state: BattleState): readonly Disposition[] => {
+const dispositionsOffered = (
+  state: BattleState,
+  attackName = FIST,
+): readonly Disposition[] => {
   const { result } = rolledAttack({
     state,
-    attackName: FIST,
+    attackName,
     notation: "static",
   });
   return result.tag === "needsHoles"
@@ -257,6 +266,52 @@ describe("battle runtime: a hit that curses its target", () => {
       expect(fighter(hit).curses).toEqual([MUMMY_CURSE]);
   });
 
+  test("a Reaction to the damage roll comes before the curse, which still lands", () => {
+    const cuttingWords = cuttingWordsDamageOnlyUnit();
+    const state = battleAgainst("mummy", 60, {
+      classLevels: [{ className: "bard", level: 3 }],
+      attack: null,
+      resources: [cuttingWordsResource({ unit: cuttingWords })],
+      characterUnitRefs: [
+        {
+          unit: cuttingWords,
+          supportProfiles: ["reactionRollOrDamageReduction"],
+        },
+      ],
+    });
+    const { subject, fills, result } = rolledAttack({
+      state,
+      attackName: FIST,
+    });
+    const awaiting = resolveBattleSubject({
+      state,
+      subject,
+      fills: [
+        ...fills,
+        damageRollFillWithGroups(requireHole(result, "rolledDice"), [
+          [5],
+          [1, 2, 3],
+        ]),
+      ],
+    });
+    if (awaiting.tag !== "needsHoles") throw new Error("Expected a Reaction.");
+    const decision = battleFrontierInterruptDecisionForState(awaiting.state);
+    if (decision === null) throw new Error("Expected the decision.");
+    const after = requireResolved(
+      resolveBattleInterrupt({
+        state: awaiting.state,
+        fill: interruptDecisionFill(decision.decisionHole, {
+          kind: "decline",
+          responderId: fighterId,
+        }),
+      }),
+    ).state;
+
+    expect(fighter(awaiting.state).curses).toBeUndefined();
+    expect(Number(fighter(after).hp)).toBe(60 - (5 + 3 + 6));
+    expect(fighter(after).curses).toEqual([MUMMY_CURSE]);
+  });
+
   test("the curse lasts through death and revival", () => {
     const hit = afterFist(battleAgainst("mummy", 60));
     const { damaged: dead } = resolveHpDamage({
@@ -302,14 +357,20 @@ describe("battle runtime: a hit whose target turns to dust at 0 Hit Points", () 
 
   test("Relentless Endurance doesn't answer it", () => {
     const unit = unitLibrary.requireUnit("orc_relentless_endurance");
-    const orc = battleAgainst("mummy", 5, {
+    const endurance: Partial<Parameters<typeof characterSeed>[0]> = {
       resources: [{ unit }],
       characterUnitRefs: [
         { unit, supportProfiles: [ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE] },
       ],
-    });
+    };
+    const orc = battleAgainst("mummy", 5, endurance);
 
-    expect(dispositionsOffered(orc)).not.toContain("zeroHitPointReplacement");
+    const spider = battleAgainst("phase_spider", 5, endurance);
+
+    expect(dispositionsOffered(spider, "Bite")).toContain(
+      "zeroHitPointReplacement",
+    );
+    expect(dispositionsOffered(orc)).toEqual(["ordinaryDamage", "knockOut"]);
   });
 
   test("a target knocked out instead keeps 1 Hit Point and the curse", () => {

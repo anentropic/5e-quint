@@ -797,6 +797,12 @@ export type StatBlockAttackZeroHitPointOutcome = {
   readonly rider: StatBlockAttackZeroHitPointRider;
 };
 
+/** What a curse takes from a Long Rest, as the two stat blocks print it. */
+export const STAT_BLOCK_ATTACK_CURSE_LONG_RESTS = [
+  "keepsHitPointMaximumReduced",
+  "givesNoBenefit",
+] as const;
+
 /**
  * "While cursed, the target can't regain Hit Points, its Hit Point maximum
  * doesn't return to normal when finishing a Long Rest, and its Hit Point maximum
@@ -805,7 +811,7 @@ export type StatBlockAttackZeroHitPointOutcome = {
  * applies the others, after the battle (ASSUMPTIONS A178).
  */
 export type StatBlockAttackCurse = {
-  readonly longRest: "keepsHitPointMaximumReduced" | "givesNoBenefit";
+  readonly longRest: (typeof STAT_BLOCK_ATTACK_CURSE_LONG_RESTS)[number];
   readonly hitPointMaximumDecrease: {
     readonly expr: DiceExpr;
     readonly every: {
