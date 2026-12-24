@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "schemaSha256": "1366b90ccde895ef5a0c6d1f1f5aaf53214312ac23046c40dbb51e33821c5ea7",
-  "dependencyContractSha256": "b9a3852c3bcfd99fffea2e4319d40ef9dbf96b551365f648eaf56ab80a432a6f",
+  "schemaSha256": "065aa7563b00ce6dc2fb646550afafb03d9975d9d0a5ed150adc87c530cb1965",
+  "dependencyContractSha256": "b2f26bf60bfae2d3c677d7be7b9cabe7db3ea3ff756f87e2425282729516ddd0",
   "cases": [
     {
       "name": "valid published aggregate",
-      "inputSha256": "8eb71d789d589716eed9dbb6abbafdef1ddacc02d9d66bf26aad593cf0b91027",
+      "inputSha256": "06d3c95abc33993bd241006cecfd74ed329c1a558f75553b0f1996e7f8484fc9",
       "expected": {
         "tag": "accepted"
       }
@@ -409,7 +409,7 @@
     },
     {
       "name": "all canonical dependency fields are checked",
-      "inputSha256": "b00502d5a03e11d13d20962a1d5730ed5b04c1b3134471bec00a6322723edc8a",
+      "inputSha256": "9dad3669720fba9192240efd1ea4a2a64ebb277b1e91bdf0ce655fee4106bf07",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -2302,6 +2302,20 @@
             "targetKind": "unit",
             "targetId": "mass_cure_wounds",
             "relation": "spell-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[81].mechanics.detonation.spellId",
+            "targetKind": "unit",
+            "targetId": "fireball",
+            "relation": "spell-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[82].weaponApplicability.weaponId",
+            "targetKind": "unit",
+            "targetId": "weapon_javelin",
+            "relation": "item-reference"
           }
         ]
       }
@@ -3377,6 +3391,22 @@
             "path": "$.units[0].startingEquipment[0].items[1].unitId",
             "targetKind": "unit",
             "targetId": "weapon_handaxe",
+            "relation": "item-reference"
+          }
+        ]
+      }
+    },
+    {
+      "name": "canonical dependency role: unit.weaponApplicability.weaponId",
+      "inputSha256": "0671d6da9825044b91628f6bf3cba11b400f3794edf7c10f95c81d08da6d399e",
+      "expected": {
+        "tag": "rejected",
+        "issues": [
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[0].weaponApplicability.weaponId",
+            "targetKind": "unit",
+            "targetId": "weapon_javelin",
             "relation": "item-reference"
           }
         ]
