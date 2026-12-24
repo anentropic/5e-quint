@@ -28,6 +28,8 @@ const castsDimensionDoor = casts("Dimension Door");
 /** 4d6 that all come up 2. */
 const rollsBlockedArrival = rollsSpellDamage(2, 2, 2, 2);
 const BLOCKED_ARRIVAL_DAMAGE = 8;
+/** One die of the Berserker's weapon that comes up 2, and Strength 18. */
+const RETALIATION_DAMAGE = 6;
 
 // .references/srd-5.2.1/spells.md (Dimension Door): "You can also teleport one
 // willing creature. ... If you, the other creature, or both would arrive in a
@@ -95,8 +97,8 @@ describe.each(SURFACES)("Dimension Door on the %s surface", (surface) => {
         declines,
       ]);
       expect(reactionIsAvailable(struck, BARBARIAN)).toBe(false);
-      expect(hitPointsOf(struck, CASTER)).toBeLessThan(
-        hitPointsOf(offered, CASTER) ?? 0,
+      expect(hitPointsOf(struck, CASTER)).toBe(
+        (hitPointsOf(offered, CASTER) ?? 0) - RETALIATION_DAMAGE,
       );
       await table.goesOn();
     });
