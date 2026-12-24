@@ -15,11 +15,13 @@ import {
 } from "../../character-creation-runtime/src/class-level-path-comparison.test-support.ts";
 import { clericLevelPathScenario } from "../../character-creation-runtime/src/cleric-level-path-scenario.test-support.ts";
 import { rangerLevelPathScenario } from "../../character-creation-runtime/src/ranger-level-path-scenario.test-support.ts";
+import { wizardLevelPathScenario } from "../../character-creation-runtime/src/wizard-level-path-scenario.test-support.ts";
 import { unitLibrary } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
 import {
   attacksFrom,
   castsAt,
   hits,
+  rolls,
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
 import { battleOf } from "./damage-reaction-battle.test-support.ts";
@@ -32,6 +34,7 @@ import {
 
 const BITER = "biter";
 const CLERIC = "cleric";
+const WIZARD = "wizard";
 const RANGER = "ranger";
 const BYSTANDER = "bystander";
 
@@ -57,16 +60,27 @@ const character = (
     unitLibrary,
   });
 
-/** The monster, then a Cleric with few Hit Points, then a Ranger. */
-const againstParty = (statBlock: string, clericHp: number) =>
+/** The monster, then its target with few Hit Points, then a Ranger. */
+const againstParty = (
+  statBlock: string,
+  targetId: string,
+  target: ClassLevelPathScenario,
+  targetHp: number,
+) =>
   battleOf({
     battleIdText: "battle:zero-hit-points-on-hit",
     characters: [
-      character(CLERIC, clericLevelPathScenario, 10, clericHp),
+      character(targetId, target, 10, targetHp),
       character(RANGER, rangerLevelPathScenario, 5, 40),
     ],
     monsters: [monster(BITER, statBlock, 20)],
   });
+
+const againstCleric = (statBlock: string, clericHp: number) =>
+  againstParty(statBlock, CLERIC, clericLevelPathScenario, clericHp);
+
+const againstWizard = () =>
+  againstParty("phase_spider", WIZARD, wizardLevelPathScenario, 5);
 
 const againstMonster = (statBlock: string, bystander: string) =>
   battleOf({
@@ -87,13 +101,27 @@ const dealsOrdinaryDamage: Answer = (hole) =>
 const endsPoisoned: Answer = (hole) =>
   hole.kind === "conditionChoice" ? { value: "poisoned" } : undefined;
 
-const bites = (table: Table, targetId: string) =>
+const bites = (table: Table, targetId: string, attackRoll: Answer = hits) =>
   table.act(casts("Bite"), [
     attacksFrom(targetId, 5),
-    hits,
+    attackRoll,
     rollsTwos,
     dealsOrdinaryDamage,
   ]);
+
+/** The Wizard answers the bite's hit with Shield, and the hit goes on. */
+const castsShield = (
+  table: Table,
+  offered: Awaited<ReturnType<Table["act"]>>,
+) =>
+  table.react(offered, "castTriggeredReactionSpell", [
+    rollsTwos,
+    dealsOrdinaryDamage,
+  ]);
+
+/** The Ranger ends the target's Poisoned with Lesser Restoration. */
+const cures = (table: Table, targetId: string) =>
+  table.act(casts("Lesser Restoration"), [castsAt(targetId), endsPoisoned]);
 
 const StateSchema = Schema.Struct({
   operation: Schema.Struct({
@@ -140,20 +168,26 @@ const EndedSchema = Schema.Struct({
   }),
 });
 
-/** Ends the battle, and gives the sheet the Cleric leaves it with. */
-async function clericSheetAfter(table: Table) {
+/** Ends the battle, and gives the sheet the character leaves it with. */
+async function sheetAfter(table: Table, id: string) {
   const { refused, text, json } = await table.call("end_battle", {});
   if (refused) throw new Error(text);
   return Schema.decodeUnknownSync(EndedSchema)(
     json,
   ).operation.result.characters.find(
-    ({ characterId }) => characterId === `character:${CLERIC}`,
+    ({ characterId }) => characterId === `character:${id}`,
   )?.session;
 }
 
 const STABLE = {
   policy: "usesDeathSavingThrows",
   deathSaves: { tag: "stable" },
+};
+
+/** The sheet a cured creature leaves the battle with. */
+const STABLE_SHEET = {
+  hitPoints: { tag: "zero", lifecycle: { tag: "stable" } },
+  conditions: ["incapacitated", "prone"],
 };
 
 const AFFLICTED = ["paralyzed", "poisoned", "unconscious"];
@@ -164,7 +198,7 @@ describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
   // hour. While Poisoned, the target also has the Paralyzed condition."
   describe("Phase Spider's Bite", () => {
     it("leaves a character Stable, Poisoned and Paralyzed until cured", async () => {
-      await Table.play(on, againstParty("phase_spider", 5), async (table) => {
+      await Table.play(on, againstCleric("phase_spider", 5), async (table) => {
         await bites(table, CLERIC);
         const bitten = await creature(table, CLERIC);
         expect(bitten).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
@@ -177,20 +211,44 @@ describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
         ]);
         await table.endTurn();
 
-        await table.act(casts("Lesser Restoration"), [
-          castsAt(CLERIC),
-          endsPoisoned,
-        ]);
+        await cures(table, CLERIC);
         const cured = await creature(table, CLERIC);
         expect(cured).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
         expect(cured?.conditions).not.toContain("poisoned");
         expect(cured?.conditions).not.toContain("paralyzed");
 
         await table.endTurn();
-        expect(await clericSheetAfter(table)).toMatchObject({
-          hitPoints: { tag: "zero", lifecycle: { tag: "stable" } },
-          conditions: ["incapacitated", "prone"],
+        expect(await sheetAfter(table, CLERIC)).toMatchObject(STABLE_SHEET);
+      });
+    });
+
+    // Its total of 25 beats the Wizard's Armor Class with Shield's 5 too.
+    it("does the same after a Shield that doesn't stop it", async () => {
+      await Table.play(on, againstWizard(), async (table) => {
+        const offered = await bites(table, WIZARD);
+        expect(await creature(table, WIZARD)).toMatchObject({ hp: 5 });
+        await castsShield(table, offered);
+        const bitten = await creature(table, WIZARD);
+        expect(bitten).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
+        expect(bitten?.conditions).toEqual(expect.arrayContaining(AFFLICTED));
+
+        await table.endTurn();
+        await table.endTurn();
+        await cures(table, WIZARD);
+        await table.endTurn();
+        expect(await sheetAfter(table, WIZARD)).toMatchObject(STABLE_SHEET);
+      });
+    });
+
+    it("does nothing to a target whose Shield stops it", async () => {
+      await Table.play(on, againstWizard(), async (table) => {
+        await castsShield(table, await bites(table, WIZARD, rolls(15)));
+        expect(await creature(table, WIZARD)).toMatchObject({
+          hp: 5,
+          conditions: [],
         });
+        await table.endTurn();
+        await table.goesOn();
       });
     });
 
@@ -235,7 +293,7 @@ describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
     it("kills a character and absorbs the body", async () => {
       await Table.play(
         on,
-        againstParty("gibbering_mouther", 3),
+        againstCleric("gibbering_mouther", 3),
         async (table) => {
           await bites(table, CLERIC);
           expect(await creature(table, CLERIC)).toMatchObject({
@@ -244,7 +302,7 @@ describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
             bodyAbsorbed: true,
           });
           await table.endTurn();
-          expect(await clericSheetAfter(table)).toMatchObject({
+          expect(await sheetAfter(table, CLERIC)).toMatchObject({
             hitPoints: { tag: "zero", lifecycle: { tag: "dead" } },
           });
         },
