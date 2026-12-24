@@ -12,6 +12,11 @@
   each names a creature. Savage Attacker, Great Weapon Fighting, Peerless Aim and
   a spell's extra weapon damage now count on an object instead of refusing it.
   Grapple and Shove still need a creature.
+- The MCP tools ask for an object where an attack can hit one: the input of
+  `fill_battle_hole` says how to answer with an `objectTargetChoice`, and on the
+  ChatGPT surface the target question's `fillSchema` takes that answer. Before,
+  the schema took only creatures, and nothing at all when no creature was there
+  to attack.
 - Fixed: a Reaction attack on the Barbarian's own turn, such as Retaliation after
   an Opportunity Attack hit it on the move, can use Reckless Attack if it is the
   first attack roll of the turn, and Brutal Strike. The attack asks for both as

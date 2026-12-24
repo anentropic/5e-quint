@@ -17,6 +17,7 @@ import { frightenedSourceInputInstructions } from "./frightened-source-input-ins
 import { tableFactInputInstructions } from "./table-fact-input-instructions.ts";
 import { targetSightInstructions } from "./target-sight-input-instructions.ts";
 import { targetInputSchemas } from "./battle-target-input-schema.ts";
+import { objectAttackTargetInputSchemas } from "./object-attack-target-input-schema.ts";
 import {
   mcpOutputJsonSchema,
   omitUnreferencedDefinitions,
@@ -146,7 +147,7 @@ function contextualInputInstructions(
     ...(!distanceFirst
       ? []
       : [
-          "For this attack target fill, put its required attackTargetDistance witness first in spatialFacts; optional table context may follow. This is the displayed fill format, not an order of game events. Compute distanceFeet from the actual layout.",
+          "For a creature target of this attack, put the required attackTargetDistance witness first in spatialFacts; optional table context may follow. This is the displayed fill format, not an order of game events. Compute distanceFeet from the actual layout.",
         ]),
     ...(requestedRelationship
       ? []
@@ -366,9 +367,11 @@ export function battleInputGuidance(hole: BattleHole) {
   if (hole.kind === "interruptDecision") return [];
   const canonical = mcpOutputJsonSchema(BattleFillSchema);
   const canonicalDefinitions = record(canonical.$defs);
-  const members = alternatives(canonical, canonicalDefinitions).filter(
-    (branch) => hasKind(branch, hole.kind, canonicalDefinitions),
-  );
+  const fillMembers = (kind: BattleHole["kind"]) =>
+    alternatives(canonical, canonicalDefinitions).filter((branch) =>
+      hasKind(branch, kind, canonicalDefinitions),
+    );
+  const members = fillMembers(hole.kind);
   if (members.length === 0)
     throw new Error("The canonical fill must contain the requested hole kind.");
   const requestedRelationship =
@@ -381,9 +384,16 @@ export function battleInputGuidance(hole: BattleHole) {
       ? targetInputSchemas(members, hole, canonicalDefinitions)
       : { members, definitions: canonicalDefinitions, distanceFirst: false };
   const { members: requestedMembers, definitions, distanceFirst } = target;
-  const narrowed = requestedMembers.map((requested) =>
-    narrowRequestedFill(requested, hole, definitions, requestedRelationship),
-  );
+  const narrowed = [
+    ...requestedMembers.map((requested) =>
+      narrowRequestedFill(requested, hole, definitions, requestedRelationship),
+    ),
+    ...objectAttackTargetInputSchemas(
+      fillMembers("objectTargetChoice"),
+      hole,
+      definitions,
+    ),
+  ];
   return [
     {
       holeId: hole.holeId,

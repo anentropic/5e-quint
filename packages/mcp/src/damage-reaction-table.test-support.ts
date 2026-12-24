@@ -6,6 +6,10 @@ import { type BattleRuntimeSession } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Result, Schema } from "effect";
 import { expect } from "vitest";
+import {
+  createDraft2020JsonSchemaValidator,
+  requireJsonSchema,
+} from "../test-support/json-schema.ts";
 import { createMcpApplicationServices } from "./composition-root.ts";
 import { PlaySessionIdSchema } from "./play-session.ts";
 import { createDndMcpProtocolServer } from "./protocol-server.ts";
@@ -78,6 +82,7 @@ const PlayedSchema = Schema.Struct({
         Schema.Struct({
           tag: Schema.String,
           message: Schema.optionalKey(Schema.String),
+          objectDamages: Schema.optionalKey(Schema.Array(JsonSchema)),
         }),
       ),
     }),
@@ -86,6 +91,11 @@ const PlayedSchema = Schema.Struct({
     Schema.Struct({
       acts: Schema.optionalKey(Schema.Array(ActSchema)),
       readyCalls: Schema.optionalKey(Schema.Array(ReadyCallSchema)),
+      inputs: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({ holeId: Schema.String, fillSchema: JsonSchema }),
+        ),
+      ),
     }),
   ),
 });
@@ -242,10 +252,9 @@ export class Table {
       const { frontier } = envelope;
       if (result?.tag === "invalid") throw new Error(JSON.stringify(result));
       if (frontier.kind !== "holes") return played;
-      played = await this.answer(
-        frontier.replaySubject,
-        answered(frontier.holes ?? [], answers),
-      );
+      const fill = answered(frontier.holes ?? [], answers);
+      expectAsked(played, fill);
+      played = await this.answer(frontier.replaySubject, fill);
     }
   }
 
@@ -311,6 +320,21 @@ export class Table {
   }
 }
 
+/** The ChatGPT surface shows each question with a schema that takes the answer. */
+function expectAsked(played: Played, fill: Json): void {
+  if (played.chatGptBattleOperations === undefined) return;
+  const input = played.chatGptBattleOperations.inputs?.find(
+    ({ holeId }) => holeId === fill.holeId,
+  );
+  if (input === undefined) {
+    throw new Error(`No input for ${JSON.stringify(fill)}`);
+  }
+  const { errorMessage } = createDraft2020JsonSchemaValidator().getValidator(
+    requireJsonSchema(input.fillSchema, "the question's answer"),
+  )(fill);
+  expect(errorMessage).toBeUndefined();
+}
+
 function answered(holes: readonly Json[], answers: readonly Answer[]): Json {
   for (const hole of holes) {
     for (const answer of answers) {
@@ -339,6 +363,10 @@ export const hitPointsOf = (played: Played, id: string) =>
   played.operation.result.envelope.checkpoint.combatants.find(
     ({ combatantId: candidate }) => candidate === id,
   )?.hp;
+
+/** What the act did to objects. */
+export const objectDamagesOf = (played: Played): readonly Json[] =>
+  played.operation.result.result?.objectDamages ?? [];
 
 export const offeredCommands = (played: Played): readonly unknown[] =>
   (played.operation.result.envelope.frontier.choices ?? []).map(

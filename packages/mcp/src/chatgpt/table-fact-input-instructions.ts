@@ -5,6 +5,7 @@ import {
   FORCED_MOVEMENT_INSTRUCTION,
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
+  OBJECT_TARGET_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
@@ -55,6 +56,7 @@ function requestedFactInstructions(hole: BattleHole): readonly string[] {
 const ATTACK_TARGET_FACT_INSTRUCTIONS = [
   ["straightMovementRiderMinimumFeet", STRAIGHT_MOVEMENT_INSTRUCTION],
   ["forcedMovementRider", FORCED_MOVEMENT_INSTRUCTION],
+  ["acceptsObjectTarget", OBJECT_TARGET_INSTRUCTION],
   ["projectileDeflectingEffectRefs", PROJECTILE_DEFLECTION_INSTRUCTION],
   ["endsReactionIfImpossible", IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION],
 ] as const satisfies readonly (readonly [keyof AttackTargetRequest, string])[];
