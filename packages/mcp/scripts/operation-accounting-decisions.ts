@@ -2133,6 +2133,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    summonedCreaturePlacement: account(
+      "continuation",
+      "summonedCreaturePlacement",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     teleportDestination: account(
       "continuation",
       "teleportDestination",
@@ -3252,6 +3261,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    creatureSummoning: account(
+      "dispatch",
+      "creatureSummoning",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     selfTeleport: account(
       "dispatch",
       "selfTeleport",
@@ -4022,6 +4040,15 @@ export const OPERATION_ACCOUNTING = {
     seeInvisibleObserverSight: account(
       "operation",
       "cast:seeInvisibleObserverSight",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    creatureSummoning: account(
+      "operation",
+      "cast:creatureSummoning",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

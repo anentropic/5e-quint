@@ -689,13 +689,39 @@ function battleAfterZeroHitPointConsequences(input: {
   return battleStateAfterLinkedDefenseResistanceDamageShareCasterZeroHitPoints(
     input.shareDamage(
       applySpawnedCompanionZeroHitPointDisappearanceAfterDamage({
-        state: input.state,
+        state: battleAfterSummonedCreatureZeroHitPoints(input),
         targetId: input.target.combatantId,
         priorHp: input.target.hp,
         nextHp: input.nextHp,
       }),
     ),
   );
+}
+
+/**
+ * The battle once a summoned creature that disappears at 0 Hit Points is gone,
+ * so that the rest of a spell passes it over. On its own turn it goes with the
+ * turn's end.
+ */
+function battleAfterSummonedCreatureZeroHitPoints({
+  state,
+  target,
+}: {
+  readonly state: BattleState;
+  readonly target: BattleCreatureState;
+}): BattleState {
+  const creature = state.combatants.get(target.combatantId);
+  return creature?.summoning?.departure.atZeroHitPoints === true &&
+    zeroHpLifecycleIsTerminal(creature) &&
+    currentActorId(state) !== creature.combatantId
+    ? Result.getOrElse(
+        removeCombatantsFromBattle({
+          state,
+          combatantIds: [creature.combatantId],
+        }),
+        () => state,
+      )
+    : state;
 }
 
 /**

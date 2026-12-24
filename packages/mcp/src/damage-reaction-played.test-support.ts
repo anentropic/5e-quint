@@ -49,6 +49,7 @@ export const PlayedSchema = Schema.Struct({
           combatants: Schema.Array(
             Schema.Struct({
               combatantId: Schema.String,
+              summonerId: Schema.optionalKey(Schema.String),
               hp: Schema.Number,
               reactionAvailable: Schema.Boolean,
               movement: Schema.Struct({ speedFeet: Schema.Number }),

@@ -448,3 +448,14 @@ export const FIREBALL_AREA = {
   affectedTargetIds: [BARBARIAN],
   objectIgnitionFacts: [],
 };
+
+const AttackQuestionSchema = Schema.Struct({
+  attack: Schema.Struct({ selection: JsonSchema }),
+});
+
+/** How the attack's own question names it. */
+export function attackSelection(questions: readonly Json[]): Json {
+  const question = questions.find(Schema.is(AttackQuestionSchema));
+  if (question === undefined) throw new Error("No attack was asked about.");
+  return question.attack.selection;
+}

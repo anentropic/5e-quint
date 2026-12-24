@@ -18,6 +18,7 @@ import {
   unitLibrary,
 } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
 import {
+  attackSelection,
   attacksFrom,
   declines,
   hits,
@@ -340,14 +341,3 @@ describe.each(SURFACES)(
     );
   },
 );
-
-const AttackQuestionSchema = Schema.Struct({
-  attack: Schema.Struct({ selection: JsonSchema }),
-});
-
-/** How the attack's own question names it. */
-function attackSelection(questions: readonly Json[]): Json {
-  const question = questions.find(Schema.is(AttackQuestionSchema));
-  if (question === undefined) throw new Error("No attack was asked about.");
-  return question.attack.selection;
-}

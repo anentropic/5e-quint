@@ -22,7 +22,9 @@ import {
   type AdmittedBattleStatBlockCombatant,
 } from "../stat-block-combatant-execution-state.ts";
 import { statBlockAttackActionOptions } from "../stat-block-execution-state.ts";
+import { optionalProperty } from "../optional-property.ts";
 import type {
+  BattleCreatureSummoning,
   BattleState,
   BattleStateInitIssue,
   StatBlockBattleCreatureState,
@@ -52,6 +54,8 @@ export function addBattleStatBlockCombatant(input: {
     readonly tempHp: Hp;
     readonly ammunitionStocks: readonly BattleAmmunitionStock[];
     readonly reactionAvailable: boolean;
+    /** The spell that brings it into the battle, if one does. */
+    readonly summoning?: BattleCreatureSummoning;
   };
 }): Result.Result<BattleState, BattleStateInitIssue> {
   const { combatant } = input;
@@ -111,6 +115,7 @@ export function addBattleStatBlockCombatant(input: {
     armorClass: statBlockArmorClassState(initialization.armorClass),
     size: initialization.size,
     origin: { kind: "statBlock", ...origin },
+    ...optionalProperty("summoning", combatant.summoning),
   };
   const executionScopeCursors = new Map(input.state.executionScopeCursors);
   executionScopeCursors.set(combatant.combatantId, {

@@ -25119,6 +25119,7 @@
               "dismissal": {
                 "onZeroHp": "disappears",
                 "onSpellEnd": "persists",
+                "casterDies": "disappears",
                 "leavesBehind": "equipment"
               },
               "family": "spawned_creature"

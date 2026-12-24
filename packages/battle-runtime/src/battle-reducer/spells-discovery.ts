@@ -177,6 +177,8 @@ function discoverRegisteredSpellProcedureCastAct(
       /* v8 ignore stop -- @preserve */
       selfTeleport: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      creatureSummoning: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
       selfTransformationMode: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       grantedAreaSaveDamageAction: (value) =>

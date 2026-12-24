@@ -262,6 +262,7 @@ import {
   DifficultyClass,
   MovementFeet,
   PositiveIntegerSchema,
+  SpellCreatureSummoningFormsSchema,
   MechanicalSupportedAttackActionOptionSchema,
   SpellSlotLevel,
   StatBlockAttackForcedMovementRiderSchema,
@@ -4471,6 +4472,15 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("summonedCreaturePlacement"),
+    sourceProcedureRef: BattleProcedureExecutionRef,
+    summonerId: CombatantId,
+    rangeFeet: MovementFeet,
+    forms: SpellCreatureSummoningFormsSchema,
+    requiresTableSpatialFact: Schema.Literal(true),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("spatialMeleeSpellAttackProxyPosition"),
     sourceProcedureRef: BattleProcedureExecutionRef,
     mode: Schema.Literals(["cast", "reposition"]),
@@ -6460,6 +6470,17 @@ type BattleFillEncoded =
       };
     }
   | {
+      readonly kind: "summonedCreaturePlacement";
+      readonly holeId: string;
+      readonly value: {
+        readonly combatantId: string;
+        readonly formOrdinal: number;
+        readonly positionId: string;
+        readonly distanceFeet: number;
+        readonly occupancy: "unoccupied";
+      };
+    }
+  | {
       readonly kind: "spatialMeleeSpellAttackProxyPosition";
       readonly holeId: string;
       readonly value:
@@ -7917,6 +7938,17 @@ export const BattleFillSchema: Schema.Codec<
             destinationInsideAura: Schema.Boolean,
           }),
         ),
+      }),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("summonedCreaturePlacement"),
+      holeId: BattleHoleIdSchema,
+      value: Schema.Struct({
+        combatantId: CombatantId,
+        formOrdinal: PositiveIntegerSchema,
+        positionId: BattleTablePositionId,
+        distanceFeet: MovementFeet,
+        occupancy: Schema.Literal("unoccupied"),
       }),
     }),
     Schema.Struct({
@@ -9571,6 +9603,7 @@ const BattleActiveEffectOccurrenceLocationSchema = Schema.Union([
 
 const BattleCreatureSnapshotCommonFields = {
   combatantId: CombatantId,
+  summonerId: Schema.optionalKey(CombatantId),
   initiative: InitiativeScoreSchema,
   hp: HpSchema,
   maxHp: HpSchema,
@@ -11294,6 +11327,9 @@ function serializedBattleHoleExecutionReferences(
       spellAreaChoice: (value) => [source(value.sourceProcedureRef)],
       teleportDestination: (value) => [
         source(value.sourceProcedureRef, value.actorId),
+      ],
+      summonedCreaturePlacement: (value) => [
+        source(value.sourceProcedureRef, value.summonerId),
       ],
       spatialMeleeSpellAttackProxyPosition: (value) => [
         source(value.sourceProcedureRef),

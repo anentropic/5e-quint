@@ -59,6 +59,7 @@ import {
   currentInterruptCheckpoint,
 } from "./battle-reducer/battle-snapshot.ts";
 import { interruptedProcedureSubject } from "./battle-reducer/subject-continuation-phase.ts";
+import { battleWithoutLeavingSummonedCreatures } from "./battle-reducer/summoned-creature-combatants.ts";
 import type { SpawnedCompanionWithinCommunicationRangeFact } from "./companion-communication.ts";
 import { spawnedCompanionLifecycleExecutionFactsForOwner } from "./companion-reaction-feature-facts.ts";
 import type { CombatantId } from "./identity.ts";
@@ -552,7 +553,9 @@ function stateAfterCompletedProcedure(state: BattleState): BattleState {
       ended.interruptStack.length > 0 ||
         ended.subjectResolutionPhase.kind === "subjectContinuation"
         ? ended
-        : battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
+        : battleWithoutLeavingSummonedCreatures(
+            battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
+          ),
     ),
   );
 }

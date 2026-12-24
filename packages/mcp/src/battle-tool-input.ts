@@ -43,6 +43,7 @@ import {
   SPELL_LEAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
+  SUMMONED_CREATURE_INSTRUCTION,
 } from "./battle-table-fact-instructions.ts";
 import { CancelBattleActionArgsSchema } from "./battle-action-selection-id.ts";
 
@@ -112,6 +113,7 @@ export const fillBattleHoleInputSchema = mcpObjectJsonSchemaWithCopiedObjects(
       STOPPED_WALK_INSTRUCTION,
       COMPELLED_ROUTE_INSTRUCTION,
       NOT_TAKEN_INSTRUCTION,
+      SUMMONED_CREATURE_INSTRUCTION,
     ].join(" "),
   },
 );

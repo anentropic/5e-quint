@@ -56,6 +56,7 @@ import {
 import type { BattleUnitSupportProfileIssue } from "../unit-feature-support.ts";
 import { battleStatBlockProjectionFailureMessage } from "../stat-block-projection-failure.ts";
 
+import { characterSummonableCreatures } from "../character-summonable-creatures.ts";
 import {
   admitCharacterSpellInvocationBindings,
   bindSpellScopedClassFeatures,
@@ -1583,10 +1584,14 @@ function admitCharacterSpellExecution(input: {
         )[],
       ];
     } {
+  const spellcastingSource = initialAttunementSpellcastingSource(
+    input.combatant,
+    input.runtimeContext,
+  );
   const admitted = admittedSpellActs(
     input.combatant,
     input.state,
-    initialAttunementSpellcastingSource(input.combatant, input.runtimeContext),
+    spellcastingSource,
   );
   if (admitted.tag === "rejected") return admitted;
   const spellBindings = admitCharacterSpellInvocationBindings(
@@ -1611,6 +1616,11 @@ function admitCharacterSpellExecution(input: {
     > => mechanics.procedure === "spawnedCompanionLifecycle",
   );
   const spellcasting = input.combatant.origin.spellcasting;
+  const summonable = characterSummonableCreatures({
+    summonerId: input.combatant.combatantId,
+    spells: spellBindings.spellPresentationSources,
+    spellcasting: spellcastingSource,
+  });
   const {
     attunementEndSpellcastingPresentationSource: _consumed,
     ...runtimeContext
@@ -1630,6 +1640,9 @@ function admitCharacterSpellExecution(input: {
                 spawnedCompanionLifecycle:
                   spawnedCompanionLifecycle?.facts.execution ??
                   spellcasting.spawnedCompanionLifecycle,
+                ...(summonable.summonableCreatures.length === 0
+                  ? {}
+                  : { summonableCreatures: summonable.summonableCreatures }),
               },
             }),
       },
@@ -1637,6 +1650,9 @@ function admitCharacterSpellExecution(input: {
     runtimeContext: {
       ...runtimeContext,
       spellPresentationSources: spellBindings.spellPresentationSources,
+      ...(summonable.presentations.length === 0
+        ? {}
+        : { summonableCreatures: summonable.presentations }),
       unitProcedureOwnership: [
         ...input.runtimeContext.unitProcedureOwnership,
         ...unitProcedureOwnership,

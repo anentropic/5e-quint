@@ -3465,3 +3465,29 @@ readies one attack with its own bonus and damage, so the model holds that one.
 
 [Ready](packages/battle-runtime/src/battle-reducer/ready.ts) ·
 [Checkpoint](packages/battle-runtime/src/battle-reducer/battle-codecs.ts).
+
+## A187: A summoned creature takes its turn directly after its caster's
+
+**Assumption:** A creature that a spell brings into the battle on its caster's
+Initiative count, such as the steed of Find Steed, takes its turn directly after
+its caster's, ahead of any other creature with that count. It has all of a turn
+from the round it appears in: when the caster casts the spell on its own turn, the
+steed's turn is next.
+
+Nobody has ridden the steed yet, so it acts as its Stat Block says. What it does
+is for the table to choose, also while its caster is Incapacitated. A steed that
+an attack knocks out has 1 Hit Point and stays. One that is killed on its own
+turn leaves the battle, and its turn is over. A caster at 0 Hit Points who isn't
+dead keeps the steed. What the steed wore or carried lies where the table says.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Find Steed": "In
+combat, it shares your Initiative count" and "If you have the Incapacitated
+condition, the steed takes its turn immediately after yours and acts
+independently". The entry doesn't say in what order the two act while the caster
+isn't Incapacitated. `.references/srd-5.2.1/playing-the-game.md`, "Initiative",
+leaves the order of equal counts to the GM or the players. The model takes the
+one order the entry names, so that it doesn't change with a condition.
+
+[Joining](packages/battle-runtime/src/battle-reducer/summoned-creature-combatants.ts) ·
+[Leaving](packages/battle-runtime/src/battle-reducer/summoned-creatures.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/spell-creature-summoning.qnt).
