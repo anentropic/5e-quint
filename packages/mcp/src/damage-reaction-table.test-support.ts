@@ -3,10 +3,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { type BattleRuntimeSession } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Result, Schema } from "effect";
 import { expect } from "vitest";
+import { acceptancePlaySessionId } from "../test-support/mcp-acceptance-scenarios.ts";
 import {
   ActSchema,
   OtherSubjectPendingSchema,
@@ -79,6 +81,23 @@ export class Table {
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
     await new Table(surface, await connected(surface)).#play(battle, game);
+  }
+
+  /** Plays a game whose characters are made through the tools first. */
+  static async playFromCreation(
+    surface: Surface,
+    create: (client: Client) => Promise<unknown>,
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    const connection = await connected(surface);
+    const table = new Table(surface, connection);
+    try {
+      table.#playSessionId = await acceptancePlaySessionId(connection.client);
+      await create(connection.client);
+      await game(table);
+    } finally {
+      await connection.close();
+    }
   }
 
   /** Plays a game that starts with these characters and no battle. */
