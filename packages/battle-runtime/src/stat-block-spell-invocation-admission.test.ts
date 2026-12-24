@@ -18,7 +18,7 @@ import {
 import { Option, Result, Schema } from "effect";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog";
 import { describe, expect, it } from "vitest";
-import { isStatBlockBattleCreatureState } from "./battle-reducer/battle-discovery.ts";
+import { isStatBlockBattleCreatureState } from "./battle-reducer/creature-state-leaves.ts";
 import {
   BattleSnapshotSchema,
   StatBlockExecutionSnapshotSchema,

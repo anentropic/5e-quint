@@ -314,6 +314,8 @@ import type {
   StatBlockExecutionAdmission,
   StatBlockExecutionSnapshot,
   StatBlockResourceGraphAdmissionFailure,
+  StatBlockSaveGatedDamageArea,
+  StatBlockSaveGatedDamageMechanics,
 } from "./stat-block-execution-state.ts";
 import type {
   StatBlockId,
@@ -7700,6 +7702,21 @@ export type BattleGrantedAreaSaveDamageActionDamageRollHole = Extract<
   /** The extra dice of the caster's curses on the creatures it damages. */
   readonly spellTargetDamageRiders?: readonly SpellCurseDamageRider[];
 };
+/** The one damage roll of a Stat Block's saving-throw action, for its whole area. */
+export type BattleStatBlockSaveGatedDamageRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly statBlockSaveGatedDamage: {
+    readonly sourceCombatantId: CombatantId;
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly damageType: DamageType;
+    readonly expr: Pick<
+      StatBlockSaveGatedDamageMechanics["damage"],
+      "dice" | "dieSize"
+    >;
+  };
+};
 export type BattleGlyphExplosiveRuneDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
@@ -9241,8 +9258,29 @@ export type BattleStatBlockAttackHitSavingThrowOutcomeHole =
       readonly failureByFiveOrMoreIsWorse?: true;
     };
   };
+/**
+ * The saving throws of the creatures in the area of a Stat Block's saving-throw
+ * action (SRD Adult Red Dragon, Fire Breath). The table says which creatures
+ * those are.
+ */
+export type BattleStatBlockSaveGatedDamageSavingThrowOutcomeHole =
+  BattleTargetedSavingThrowOutcomeHoleFacts &
+    BattleDamageTakenReactionRequests & {
+      readonly statBlockSaveGatedDamage: {
+        readonly sourceProcedureRef: BattleProcedureExecutionRef;
+        readonly sourceCombatantId: CombatantId;
+        readonly area: StatBlockSaveGatedDamageArea;
+      };
+      readonly areaInput: {
+        readonly kind: "areaMembership";
+        readonly originAnchorId: CombatantId;
+      };
+    };
 /** The one creature's saving throw that a hit calls for. */
-export type BattleHitSavingThrowOutcomeHoleFacts = {
+export type BattleHitSavingThrowOutcomeHoleFacts =
+  BattleTargetedSavingThrowOutcomeHoleFacts &
+    Pick<BattleUnitFeatureSavingThrowOutcomeHole, "relationshipFactRequest">;
+type BattleTargetedSavingThrowOutcomeHoleFacts = {
   readonly kind: "savingThrowOutcome";
 } & Pick<
   BattleUnitFeatureSavingThrowOutcomeHole,
@@ -9256,7 +9294,6 @@ export type BattleHitSavingThrowOutcomeHoleFacts = {
   | "targetBonuses"
   | "targetAutomaticFailures"
   | "targetAutomaticSuccesses"
-  | "relationshipFactRequest"
   | "d20TestNaturalOneRerolls"
   | "heroicInspirationRerolls"
   | "failedSavingThrowRerolls"
@@ -10071,6 +10108,7 @@ export type BattleHole =
   | BattleSpellDamageRollHole
   | BattleAllocatedSpellDamageRollHole
   | BattleGrantedAreaSaveDamageActionDamageRollHole
+  | BattleStatBlockSaveGatedDamageRollHole
   | BattleGlyphExplosiveRuneDamageRollHole
   | BattleSpellDamageReductionRollHole
   | BattleSourceDamageRollPenaltyRollHole
@@ -10128,6 +10166,7 @@ export type BattleHole =
   | BattleUnitFeatureSavingThrowOutcomeHole
   | BattleEmanationAuraMeleeHitSavingThrowOutcomeHole
   | BattleStatBlockAttackHitSavingThrowOutcomeHole
+  | BattleStatBlockSaveGatedDamageSavingThrowOutcomeHole
   | BattleUnitFeatureRollHole
   | BattleUnitFeatureDecisionHole
   | BattleHeroicInspirationDamageDieDecisionHole

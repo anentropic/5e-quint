@@ -615,7 +615,10 @@ function isStatBlockProcedurePresentationSubject(
 ): subject is
   | Extract<
       IntrinsicBattleSubject,
-      { readonly tag: "action"; readonly action: "multiattack" }
+      {
+        readonly tag: "action";
+        readonly action: "multiattack" | "statBlockAreaSaveDamage";
+      }
     >
   | Extract<
       IntrinsicBattleSubject,
@@ -625,7 +628,9 @@ function isStatBlockProcedurePresentationSubject(
       }
     > {
   return (
-    (subject.tag === "action" && subject.action === "multiattack") ||
+    (subject.tag === "action" &&
+      (subject.action === "multiattack" ||
+        subject.action === "statBlockAreaSaveDamage")) ||
     (subject.tag === "bonusAction" &&
       subject.action === "statBlockActionOption")
   );
@@ -954,6 +959,7 @@ const INTRINSIC_ACTION_LABELS = {
   helpAbilityCheck: "Help (Ability Check)",
   hide: "Hide",
   multiattack: "Multiattack",
+  statBlockAreaSaveDamage: "Area Damage",
   ready: "Ready",
   search: "Search",
   grapple: "Unarmed Strike (Grapple)",

@@ -111,7 +111,10 @@ import {
   type ActionSearchSubject,
 } from "../battle-subjects.ts";
 import { CombatantId } from "../identity.ts";
-import { currentActorId } from "./creature-state-leaves.ts";
+import {
+  currentActorId,
+  isStatBlockBattleCreatureState,
+} from "./creature-state-leaves.ts";
 import {
   battleSubjectActorId,
   combatantCanTakeActions,
@@ -169,7 +172,6 @@ import type { SpellProcedureExecutionRegistry } from "./spell-procedure-profiles
 import {
   currentActorHasOpenStatBlockMultiattackDispatch,
   subjectAllowedDuringStatBlockMultiattackDispatch,
-  isStatBlockBattleCreatureState,
 } from "./battle-discovery.ts";
 import {
   resolveBonusActionDashSpellAct,
@@ -208,6 +210,7 @@ import {
   resolveEndAttachment,
 } from "./detach-monster.ts";
 import { resolveStanchWound } from "./stanch-wound.ts";
+import { resolveStatBlockSaveGatedDamage } from "./stat-block-save-gated-damage.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {
   statBlockBonusActionOptionBindings,
@@ -1599,8 +1602,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
       if (subject.action === "hide") {
         return resolveHide({ ...input, subject: actionHideSubject(subject) });
       }
-      if (subject.action === "multiattack") {
-        return resolveMultiattackSubject(input, subject);
+      if (isStatBlockProcedureActionSubject(subject)) {
+        return resolveStatBlockProcedureAction(input, subject);
       }
       if (subject.action === "ready") {
         return resolveReady({ ...input, subject });
@@ -2046,6 +2049,36 @@ function resolveBonusActionDashOrDisengage(
     ),
     Match.exhaustive,
   );
+}
+
+type StatBlockProcedureActionSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "action";
+    readonly action: "multiattack" | "statBlockAreaSaveDamage";
+  }
+>;
+
+function isStatBlockProcedureActionSubject(
+  subject: BattleSubject,
+): subject is StatBlockProcedureActionSubject {
+  return (
+    subject.tag === "action" &&
+    (subject.action === "multiattack" ||
+      subject.action === "statBlockAreaSaveDamage")
+  );
+}
+
+function resolveStatBlockProcedureAction(
+  input: Extract<
+    AdmittedBattleResolutionInput,
+    { readonly admissionKind: "general" }
+  >,
+  subject: StatBlockProcedureActionSubject,
+): BattleResolutionResult {
+  return subject.action === "multiattack"
+    ? resolveMultiattackSubject(input, subject)
+    : resolveStatBlockSaveGatedDamage({ ...input, subject });
 }
 
 function resolveMultiattackSubject(

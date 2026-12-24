@@ -123,7 +123,7 @@ import {
 } from "./statblock-action-support.ts";
 import { supportedStatBlockAttackHitConditionRiders } from "./statblock-attack-hit-condition-support.ts";
 import { statBlockRechargeRollFillMatchesHole } from "./battle-reducer/turn-boundary-lifecycle.ts";
-import { isStatBlockBattleCreatureState } from "./battle-reducer/battle-discovery.ts";
+import { isStatBlockBattleCreatureState } from "./battle-reducer/creature-state-leaves.ts";
 import { projectAuthoredStatBlock } from "./stat-block-authored-projection.ts";
 import { supportedSpellActs } from "./battle-reducer/spells-profiles.ts";
 

@@ -111,12 +111,12 @@ describe("complete-catalog Stat Block procedure pressure", () => {
     );
 
     expect(report.dispositionCounts).toEqual({
-      executable: 1608,
+      executable: 1656,
       textOnly: 574,
       tableOwned: 54,
       initializationOwned: 0,
       tableWorldContinuation: 0,
-      missingOwner: 490,
+      missingOwner: 442,
       malformed: 0,
     });
     expect(report.records.every(({ source }) => source.kind === "linked")).toBe(
@@ -196,13 +196,14 @@ describe("complete-catalog Stat Block procedure pressure", () => {
         proposal.memberRowIds.every((rowId) => occurrencesByRowId.has(rowId)),
       ).toBe(true);
     }
+    // Every saving throw procedure the catalog has runs.
     expect(
-      report.capabilityProposals.find(
+      report.capabilityProposals.some(
         ({ surfaceShape }) =>
           surfaceShape.kind === "procedure" &&
           surfaceShape.procedureKind === "save",
-      )?.memberRowIds,
-    ).toHaveLength(48);
+      ),
+    ).toBe(false);
   });
 
   it("keeps structural groups and capability pressure invariant under authored identity changes", () => {

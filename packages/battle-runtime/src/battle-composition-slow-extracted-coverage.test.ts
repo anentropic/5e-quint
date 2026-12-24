@@ -47,7 +47,7 @@ import {
   statBlockMultiattackActionResourceMatchesProcedure,
   statBlockMultiattackContinuationActionResourcesAreValid,
 } from "./battle-reducer/action-resource-kinds.ts";
-import { isStatBlockBattleCreatureState } from "./battle-reducer/battle-discovery.ts";
+import { isStatBlockBattleCreatureState } from "./battle-reducer/creature-state-leaves.ts";
 import { subtleSpellComponentProjectionFact } from "./battle-reducer/metamagic-support.ts";
 import {
   saveGatedTurnConstraintBundleEffects,

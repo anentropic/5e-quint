@@ -23,6 +23,7 @@ export const FIGHTER = "fighter";
 
 export const CASTER = "caster";
 export const WARLOCK = "warlock";
+export const WOLF = "winter-wolf";
 
 export const JsonSchema = Schema.Record(Schema.String, Schema.Unknown);
 const ReadyCallSchema = Schema.Struct({
@@ -112,6 +113,8 @@ export class Table {
   #playSessionId = "";
   /** What a regular host is playing, which it names with each answer. */
   #subject: Json | undefined;
+  /** The act the creature whose turn it is took. */
+  #act: Json | undefined;
 
   private constructor(surface: Surface, client: Client) {
     this.#surface = surface;
@@ -226,6 +229,7 @@ export class Table {
       );
     }
     this.#subject = act.subject;
+    this.#act = act.subject;
     const { subject, initialHoles = [] } = act;
     return this.settle(
       initialHoles.length === 0
@@ -297,6 +301,14 @@ export class Table {
         : await this.answer(replaySubject, fill),
       answers,
     );
+  }
+
+  /**
+   * A Reaction is done and the act it answered goes on, so a regular host names
+   * that act again with its next answer.
+   */
+  returnsToTheAct(): void {
+    this.#subject = this.#act;
   }
 
   async endTurn(): Promise<void> {

@@ -127,7 +127,7 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner:
       "battle-runtime generic Stat Block save-gated action procedure owner",
     reason:
-      "Surface actions.saves entries carry saving throw, recipient, and effect facts that need a generic save-gated Stat Block procedure owner before Wild Shape admits them.",
+      "Surface actions.saves entries need a Wild Shape selected-form admission witness that consumes the generic save-gated Stat Block procedure owner before the form admits them.",
   },
   statBlockActionSupport: {
     owner: "battle-runtime generic Stat Block support-action procedure owner",

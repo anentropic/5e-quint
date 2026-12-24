@@ -287,6 +287,7 @@ function projectionShape(
     Match.when("attack", () => "attack" as const),
     Match.when("multiattack", () => "multiattack" as const),
     Match.when("bonusActionOption", () => "actionOption" as const),
+    Match.when("saveGatedDamage", () => "save" as const),
     Match.when("spellcasting", () => "spellcasting" as const),
     Match.exhaustive,
   );
@@ -393,6 +394,13 @@ function statBlockProcedurePresentationForBinding(
         labels,
       ),
     ),
+    Match.when({ kind: "saveGatedDamage" }, (procedure) =>
+      joinedExecutableStatBlockProcedurePresentation(
+        binding.procedureRef,
+        procedure,
+        labels,
+      ),
+    ),
     Match.when({ kind: "spellcasting" }, (procedure) =>
       joinedExecutableStatBlockProcedurePresentation(
         binding.procedureRef,
@@ -431,6 +439,7 @@ function joinedExecutableStatBlockProcedurePresentation(
       { kind: "bonusActionOption" },
       () => "bonusActionOption" as const,
     ),
+    Match.when({ kind: "saveGatedDamage" }, () => "saveGatedDamage" as const),
     Match.when({ kind: "spellcasting" }, () => "spellcasting" as const),
     Match.exhaustive,
   );
@@ -463,6 +472,13 @@ function joinedExecutableStatBlockProcedurePresentation(
       Result.succeed({
         procedureRef,
         kind: "bonusActionOption" as const,
+        label: entry.name,
+      }),
+    ),
+    Match.when({ kind: "saveGatedDamage" }, () =>
+      Result.succeed({
+        procedureRef,
+        kind: "saveGatedDamage" as const,
         label: entry.name,
       }),
     ),

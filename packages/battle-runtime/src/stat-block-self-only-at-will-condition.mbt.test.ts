@@ -23,7 +23,7 @@ import {
   BattleSnapshotSchema,
   StatBlockExecutionSnapshotSchema,
 } from "./battle-reducer/battle-codecs.ts";
-import { isStatBlockBattleCreatureState } from "./battle-reducer/battle-discovery.ts";
+import { isStatBlockBattleCreatureState } from "./battle-reducer/creature-state-leaves.ts";
 import {
   battleTurnSnapshot,
   snapshotBattle,

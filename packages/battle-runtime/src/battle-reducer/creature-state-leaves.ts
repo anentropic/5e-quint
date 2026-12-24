@@ -44,6 +44,7 @@ import {
   type BattleHand,
   type BattleState,
   type CharacterBattleCreatureState,
+  type StatBlockBattleCreatureState,
 } from "../battle-state-execution.ts";
 import type { CharacterBattleLoadoutRef } from "../character-creature-execution-facts.ts";
 import type { BattleObjectId, CombatantId } from "../identity.ts";
@@ -563,4 +564,10 @@ export function weaponIsHeldWithTwoHands(
     hands.left === "mainWeapon" &&
     hands.right === "mainWeapon"
   );
+}
+
+export function isStatBlockBattleCreatureState(
+  combatant: BattleCreatureState | undefined,
+): combatant is StatBlockBattleCreatureState {
+  return combatant?.origin.kind === "statBlock";
 }
