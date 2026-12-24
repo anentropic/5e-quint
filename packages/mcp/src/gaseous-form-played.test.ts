@@ -49,7 +49,7 @@ const TargetListHoleSchema = Schema.Struct({
   spellTargetSpatialFactRequest: Schema.Struct({ casterId: Schema.String }),
 });
 
-/** Touches each creature, all of them willing, as the question asks. */
+/** Touches each creature, and says of the others that they are willing. */
 const castsAtWilling =
   (...targetIds: readonly string[]): Answer =>
   (hole) => {
@@ -61,12 +61,10 @@ const castsAtWilling =
     return {
       value: { targetIds },
       spatialFacts: targetIds.flatMap((targetId) =>
-        ["spellTarget", "spellTargetKnownWilling"].map((kind) => ({
-          kind,
-          casterId,
-          targetId,
-          sourceProcedureRef,
-        })),
+        [
+          "spellTarget",
+          ...(targetId === casterId ? [] : ["spellTargetKnownWilling"]),
+        ].map((kind) => ({ kind, casterId, targetId, sourceProcedureRef })),
       ),
     };
   };

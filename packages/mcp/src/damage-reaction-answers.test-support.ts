@@ -122,7 +122,7 @@ export const castsAt =
               },
             ]
           : []),
-        ...(asked.requiresKnownWillingTarget === true
+        ...(asked.requiresKnownWillingTarget === true && targetId !== casterId
           ? [
               {
                 kind: "spellTargetKnownWilling",
