@@ -5,6 +5,7 @@
 // you do so, increase the damage of the Fireball by 1d6 for each bead after the
 // first (maximum 12d6)."
 import { combatantId } from "@dnd/battle-runtime";
+import { statBlockId } from "@dnd/shared/game-facts";
 import { resourceCount } from "@dnd/shared/types";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,8 @@ import { SHARED_HOST_TEST_TIMEOUT_MILLISECONDS } from "../../../scripts/shared-h
 import {
   characterSheet,
   levelFiveLegalFighterBuild,
+  monsterBattleInput,
+  srdStatBlock,
 } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
 import { ownedWornItem } from "../../character-creation-runtime/src/worn-item.test-support.ts";
 import {
@@ -68,12 +71,24 @@ const fighter = (id: string, initiative: number, wears = false) => {
 };
 
 /** A Fighter who wears the necklace acts first, and then the enemy. */
-const necklaceBattle = (enemy = fighter(ENEMY, 10)): Battle =>
+const necklaceBattle = (
+  enemy = fighter(ENEMY, 10),
+  ...monsterIds: readonly string[]
+): Battle =>
   battleOf({
     battleIdText: "battle:necklace-play",
     characters: [fighter(WEARER, 20, true), enemy],
-    monsters: [],
+    monsters: monsterIds.map((id) =>
+      monsterBattleInput(
+        combatantId(id),
+        5,
+        srdStatBlock(statBlockId(`stat_block_${id}`)),
+      ),
+    ),
   });
+
+/** A Warlock of level 5 with Hellish Rebuke. */
+const warlock = () => casterSheet("class_warlock", SECOND_CASTER, 10);
 
 type Match = Parameters<Table["act"]>[0];
 const throws: Match = ({ summary }) => summary.startsWith("Throw ");
@@ -207,40 +222,68 @@ describe.each(SURFACES)(
     it.each(["takes", "passes"] as const)(
       "a Warlock it hurts %s Hellish Rebuke, and the battle goes on",
       (choice) =>
-        Table.play(
-          surface,
-          necklaceBattle(casterSheet("class_warlock", SECOND_CASTER, 10)),
-          async (table) => {
-            const before = await inspectedHp(table, WEARER);
-            const offered = await table.act(ONE_BEAD, [
-              enemySaves(SECOND_CASTER, false, (hole) => ({
-                spatialFacts: reportsAsAsked(hole),
-              })),
-              twos(8),
-            ]);
-            expect(offeredCommands(offered)).toContain(
-              "castTriggeredReactionSpell",
-            );
-            // The level 3 slot of a level 5 Warlock makes it 4d10.
-            const after =
-              choice === "takes"
-                ? await table.react(offered, "castTriggeredReactionSpell", [
-                    failsSave(WEARER),
-                    rollsSpellDamage(5, 5, 5, 5),
-                  ])
-                : await table.passes(offered, []);
-            expect(Number(before) - Number(hitPointsOf(after, WEARER))).toBe(
-              choice === "takes" ? 20 : 0,
-            );
-            expect((await table.acts()).filter(throws)).toEqual([]);
-            await table.goesOn();
-            expect((await necklaceOnTheSheet(table)).beads).toBe(2);
-          },
-        ),
+        Table.play(surface, necklaceBattle(warlock()), async (table) => {
+          const before = await inspectedHp(table, WEARER);
+          const offered = await table.act(ONE_BEAD, [
+            enemySaves(SECOND_CASTER, false, (hole) => ({
+              spatialFacts: reportsAsAsked(hole),
+            })),
+            twos(8),
+          ]);
+          expect(offeredCommands(offered)).toContain(
+            "castTriggeredReactionSpell",
+          );
+          // The level 3 slot of a level 5 Warlock makes it 4d10.
+          const after =
+            choice === "takes"
+              ? await table.react(offered, "castTriggeredReactionSpell", [
+                  failsSave(WEARER),
+                  rollsSpellDamage(5, 5, 5, 5),
+                ])
+              : await table.passes(offered, []);
+          expect(Number(before) - Number(hitPointsOf(after, WEARER))).toBe(
+            choice === "takes" ? 20 : 0,
+          );
+          expect((await table.acts()).filter(throws)).toEqual([]);
+          await table.goesOn();
+          expect((await necklaceOnTheSheet(table)).beads).toBe(2);
+        }),
     );
 
+    // monsters-A-Z.md, "Rakshasa", Greater Magic Resistance: "The rakshasa
+    // automatically succeeds on saving throws against spells and other magical
+    // effects".
+    it("a Rakshasa saves without a roll", () =>
+      Table.play(
+        surface,
+        necklaceBattle(fighter(ENEMY, 10), "rakshasa"),
+        async (table) => {
+          const before = await inspectedHp(table, "rakshasa");
+          const thrown = await table.act(ONE_BEAD, [
+            (hole) =>
+              hole.kind === "savingThrowOutcome"
+                ? {
+                    value: {
+                      area: sphere("rakshasa"),
+                      outcomes: [
+                        {
+                          targetId: "rakshasa",
+                          succeeded: true,
+                          withoutRoll: true,
+                        },
+                      ],
+                    },
+                  }
+                : undefined,
+            twos(8),
+          ]);
+          expect(hitPointsOf(thrown, "rakshasa")).toBe(Number(before) - 8);
+          await table.goesOn();
+        },
+      ));
+
     it("refuses each wrong answer, and never leaves the battle stuck", () =>
-      Table.play(surface, necklaceBattle(), async (table) => {
+      Table.play(surface, necklaceBattle(warlock()), async (table) => {
         const state = async () =>
           (await table.played("read_battle_state", {})).operation.result
             .envelope;
@@ -260,6 +303,22 @@ describe.each(SURFACES)(
           }
         };
 
+        const endTurn = (await table.acts()).find(
+          ({ label }) => label === "End Turn",
+        );
+        /** The turn and the battle wait for the throw. */
+        const waits = async () => {
+          const [ready] = endTurn?.readyCalls ?? [];
+          const ended =
+            surface === "chatgpt" && ready !== undefined
+              ? await table.call(ready.tool, ready.arguments)
+              : await table.call("resolve_battle_act", {
+                  subject: endTurn?.subject,
+                });
+          const { refused } = await table.call("end_battle", {});
+          expect([ended.refused, refused]).toEqual([true, true]);
+        };
+
         // A ChatGPT host selects the act before its first question.
         const act = (await table.acts()).find(TWO_BEADS);
         const [ready] = act?.readyCalls ?? [];
@@ -269,8 +328,8 @@ describe.each(SURFACES)(
                 .envelope.frontier
             : undefined;
         const [saves] = selected?.holes ?? act?.initialHoles ?? [];
-        const area = sphere(ENEMY);
-        const failed = saveOf(ENEMY, false);
+        const area = sphere(SECOND_CASTER);
+        const failed = saveOf(SECOND_CASTER, false);
         const saying = (named: Json, ...outcomes: readonly Json[]): Json => ({
           value: { area: named, outcomes },
         });
@@ -280,7 +339,10 @@ describe.each(SURFACES)(
             saying(sphere("nobody"), saveOf("nobody", false)),
             "Name each creature",
           ],
-          [saying(sphere(ENEMY, ENEMY), failed), "Name each creature"],
+          [
+            saying(sphere(SECOND_CASTER, SECOND_CASTER), failed),
+            "Name each creature",
+          ],
           [saying(area), "Every creature in the area"],
           [saying(area, failed, failed), "Every creature in the area"],
           [saying(sphere(), failed), "Every creature in the area"],
@@ -310,6 +372,37 @@ describe.each(SURFACES)(
             "neither Advantage nor Disadvantage",
           ],
           [
+            {
+              ...saying(area, failed),
+              spatialFacts: [true, false].flatMap((reactorCanSeeSource) =>
+                reportsAsAsked(saves ?? {}).map((fact) => ({
+                  ...fact,
+                  reactorCanSeeSource,
+                })),
+              ),
+            },
+            "at most one witness",
+          ],
+          [
+            { holeId: "battle:another-question", ...saying(area, failed) },
+            "BATTLE_FILL_HOLE_MISMATCH",
+          ],
+          [
+            saying({ ...area, kind: "stagedConditionAreaMembership" }, failed),
+            "INVALID_ARGUMENTS",
+          ],
+          [
+            saying(
+              {
+                kind: area.kind,
+                originAnchor: area.originAnchor,
+                affectedTargetIds: [SECOND_CASTER],
+              },
+              failed,
+            ),
+            "INVALID_ARGUMENTS",
+          ],
+          [
             { kind: "rolledDice", value: [{ results: [2] }] },
             "BATTLE_FILL_KIND_MISMATCH",
           ],
@@ -320,11 +413,12 @@ describe.each(SURFACES)(
           table.call("cancel_battle_action", {
             expectedSelectionId: `battle-action-selection:${selection}`,
           });
+        await waits();
         expect((await cancel(1)).refused).toBe(false);
         expect((await table.acts()).filter(throws)).toHaveLength(BEADS);
 
         await expect(
-          table.act(TWO_BEADS, [enemySaves(ENEMY, false)]),
+          table.act(TWO_BEADS, [enemySaves(SECOND_CASTER, false)]),
         ).rejects.toThrow("Nobody answers");
         const { holes: [dice] = [], replaySubject } = (await state()).frontier;
         const eight = Array<number>(8).fill(2);
@@ -343,7 +437,7 @@ describe.each(SURFACES)(
 
         // The save stands. The battle waits for the damage, and then goes on.
         expect((await cancel(2)).text).toContain('"reason":"acceptedOutcome"');
-        expect((await table.call("end_battle", {})).refused).toBe(true);
+        await waits();
         const thrown = await table.answer(replaySubject, {
           kind: "rolledDice",
           holeId: dice?.holeId,
