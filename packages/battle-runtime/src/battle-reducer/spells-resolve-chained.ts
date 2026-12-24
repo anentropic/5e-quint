@@ -26,6 +26,7 @@ import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebr
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import { damageAmount as toDamageAmount, Index } from "@dnd/shared/types";
 import type { DamageType } from "@dnd/surface/surface/types";
+import type { AttackRollResult } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   type ActionSpellBattleResolutionInput,
   type BattleAfterDamageEvent,
@@ -48,7 +49,10 @@ import {
   type TriggeredUseFills,
   validateRolledDiceFillForDiceExpr,
 } from "../battle-state-execution.ts";
-import { spellAttackRollHitIsCritical } from "./attack-resolution.ts";
+import {
+  attackRollIsCriticalHit,
+  spellAttackRollHitIsCritical,
+} from "./attack-resolution.ts";
 import {
   maybeOpenSpellCastInterruptWindow,
   maybeOpenAttackHitReactionWindow,
@@ -286,23 +290,34 @@ type ChainedSpellStart = {
   readonly stepIndex: number;
   /** The step whose hit's Reactions are done, if the replay follows them. */
   readonly hitWindowHandledStepIndex: number | undefined;
+  /** The creatures the earlier steps targeted, in order. */
+  readonly targetIds: readonly CombatantId[];
   readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
   /** The fills the earlier steps' damage used, which is already dealt. */
   readonly completedDamageFillHoleIds: ReadonlySet<BattleHoleId>;
 };
 
+const CHAINED_SPELL_FIRST_STEP: ChainedSpellStart = {
+  stepIndex: 0,
+  hitWindowHandledStepIndex: undefined,
+  targetIds: [],
+  afterDamageEvents: [],
+  completedDamageFillHoleIds: new Set(),
+};
+
 function chainedSpellStart(
   progress: BattleSpellAttackSequenceProgress | undefined,
 ): ChainedSpellStart {
+  if (progress === undefined) return CHAINED_SPELL_FIRST_STEP;
+  const stepIndex = Number(progress.partIndex);
   return {
-    stepIndex: Number(progress?.partIndex ?? 0),
+    stepIndex,
     hitWindowHandledStepIndex:
-      progress?.hitWindowHandled === true
-        ? Number(progress.partIndex)
-        : undefined,
-    afterDamageEvents: progress?.afterDamageEvents ?? [],
+      progress.hitWindowHandled === true ? stepIndex : undefined,
+    targetIds: progress.chainTargetIds ?? [],
+    afterDamageEvents: progress.afterDamageEvents,
     completedDamageFillHoleIds: new Set(
-      progress?.completedDamageLifecycleFillHoleIds,
+      progress.completedDamageLifecycleFillHoleIds,
     ),
   };
 }
@@ -475,8 +490,7 @@ export function resolveChainedSpellAttackDamageAct(
 
   let replayState = input.input.state;
   const afterDamageEvents = [...start.afterDamageEvents];
-  // The chain goes on only past a step that damaged its target.
-  let targeted = afterDamageEvents.map(({ damagedId }) => damagedId);
+  let targeted = start.targetIds;
   const consumedRelationships = new Set<BattleFill["holeId"]>();
   const relationships = input.input.fills.filter(
     (fill) =>
@@ -503,6 +517,7 @@ export function resolveChainedSpellAttackDamageAct(
         ...stagedConditionDamageRepeatSaveHoleIds,
         ...damageDispositionHoles.map((hole) => hole.holeId),
       ],
+      chainTargetIds: targeted,
     };
     const pendingStep = <Result extends BattleResolutionResult>(
       result: Result,
@@ -937,8 +952,11 @@ export function resolveChainedSpellAttackDamageAct(
       invocation: input.invocation,
       targetSpatialFacts: step.target.spatialFacts,
     });
-    const attackOutcome = chainedSpellStepAttackOutcome({
+    const attackOutcome = chainedSpellStepOutcome({
       input: input.input,
+      invocation: input.invocation,
+      damageType: selectedDamageType,
+      stepIndex,
       actorId: input.actorId,
       state: attackRolledState,
       target,
@@ -947,20 +965,20 @@ export function resolveChainedSpellAttackDamageAct(
         input.invocation,
         stepIndex,
       ),
+      attackRoll: effectiveAttackRoll,
       hit,
-      critical,
       hitReactionsAreDone,
       step,
       triggeredUseFills: fillSet.triggeredUseFills,
     });
     if (attackOutcome.tag === "result")
       return pendingStep(attackOutcome.result);
-    if (attackOutcome.tag === "targetNotHit") {
+    if (attackOutcome.tag !== "targetHit") {
       replayState = attackOutcome.state;
+      if (attackOutcome.tag === "leaps") continue;
       return endsAfter({
         lastStepIndex: stepIndex,
-        issue:
-          "chosen-damage bouncing attack chain cannot continue after an attack that doesn't hit its target.",
+        issue: attackOutcome.issue,
       });
     }
 
@@ -1299,13 +1317,15 @@ export function resolveChainedSpellAttackDamageAct(
 
     if (
       // Only the spell's own d8s can make it leap, not a curse's.
-      !damageRollHasDuplicateD8Face(damageRollResolution.ownRoll) ||
-      stepIndex >= maxLeaps
+      !chainedSpellCanLeap(
+        input.invocation,
+        stepIndex,
+        damageRollResolution.ownRoll,
+      )
     ) {
       return endsAfter({
         lastStepIndex: stepIndex,
-        issue:
-          "chosen-damage bouncing attack chain can continue only after duplicate d8 damage faces and remaining leap budget.",
+        issue: CHAIN_CANNOT_LEAP_MESSAGE,
       });
     }
   }
@@ -1318,6 +1338,9 @@ export function resolveChainedSpellAttackDamageAct(
   );
   /* v8 ignore stop -- @preserve */
 }
+
+const CHAIN_CANNOT_LEAP_MESSAGE =
+  "chosen-damage bouncing attack chain can continue only after duplicate d8 damage faces and remaining leap budget.";
 
 type ChainedSpellTargetQuestion =
   | {
@@ -1407,6 +1430,15 @@ function endedChainedSpell(ended: EndedChainedSpell): BattleResolutionResult {
     : refused(followUpIssue);
 }
 
+/** Whether the dice let the orb leap, and the slot has a leap left. */
+const chainedSpellCanLeap = (
+  invocation: ChainedSpellInvocation,
+  stepIndex: number,
+  ownRoll: Parameters<typeof damageRollHasDuplicateD8Face>[0],
+): boolean =>
+  stepIndex < Number(spellInvocationCastLevel(invocation)) &&
+  damageRollHasDuplicateD8Face(ownRoll);
+
 type ChainedSpellStepAttack = {
   readonly input:
     | ActionSpellBattleResolutionInput
@@ -1417,9 +1449,12 @@ type ChainedSpellStepAttack = {
   readonly target: BattleCreatureState;
   readonly targetSpatialFacts: readonly BattleTargetSpatialFact[];
   readonly attackRollHoleId: BattleHoleId;
+  readonly attackRoll: AttackRollResult;
   readonly hit: boolean;
-  readonly critical: boolean;
   readonly hitReactionsAreDone: boolean;
+  readonly invocation: ChainedSpellInvocation;
+  readonly damageType: DamageType;
+  readonly stepIndex: number;
   readonly step: Pick<
     ChainedSpellStepFills,
     "duplicateHitInterceptionRoll" | "damageRoll"
@@ -1438,19 +1473,50 @@ type ChainedSpellStepAttackResult = {
 type ChainedSpellStepAttackOutcome =
   | ChainedSpellStepAttackResult
   | { readonly tag: "targetHit" }
-  | { readonly tag: "targetNotHit"; readonly state: BattleState };
+  | { readonly tag: "missed"; readonly state: BattleState }
+  | {
+      readonly tag: "duplicateHit";
+      /** The state with the duplicate destroyed. */
+      readonly state: BattleState;
+      readonly critical: boolean;
+    };
 
-/**
- * Whether a step's attack hits its target. A miss and a hit that a duplicate
- * takes don't: no damage is rolled, so the orb has nothing to leap on (A132).
- */
+/** A step whose attack doesn't hit its target ends the chain or leaps on. */
+type ChainedSpellStepOutcome =
+  | ChainedSpellStepAttackResult
+  | { readonly tag: "targetHit" }
+  | { readonly tag: "leaps"; readonly state: BattleState }
+  | {
+      readonly tag: "ends";
+      readonly state: BattleState;
+      /** Why a fill for a later step is refused. */
+      readonly issue: string;
+    };
+
+function chainedSpellStepOutcome(
+  attack: ChainedSpellStepAttack,
+): ChainedSpellStepOutcome {
+  const struck = chainedSpellStepAttackOutcome(attack);
+  if (struck.tag === "missed")
+    return {
+      tag: "ends",
+      state: struck.state,
+      issue:
+        "chosen-damage bouncing attack chain cannot continue after an attack that misses.",
+    };
+  return struck.tag === "duplicateHit"
+    ? chainedSpellLeapPastDuplicate(attack, struck)
+    : struck;
+}
+
+/** What a step's attack hits: its target, one of its duplicates or nothing. */
 function chainedSpellStepAttackOutcome(
   attack: ChainedSpellStepAttack,
 ): ChainedSpellStepAttackOutcome {
   const struck = attack.hit
     ? chainedSpellStepHitOutcome(attack)
     : chainedSpellStepMissOutcome(attack);
-  if (struck.tag !== "targetNotHit") return struck;
+  if (struck.tag === "result" || struck.tag === "targetHit") return struck;
   const uses = resolveAnyAttackHitUsesForSubject({
     state: struck.state,
     beforeDuplicateDestroyed: attack.state,
@@ -1459,13 +1525,11 @@ function chainedSpellStepAttackOutcome(
     actorId: attack.actorId,
     attackRollHoleId: attack.attackRollHoleId,
     hit: attack.hit,
-    criticalHit: attack.critical,
+    criticalHit: struck.tag === "duplicateHit" && struck.critical,
     fills: attack.triggeredUseFills,
     meleeHit: null,
   });
-  return uses.tag === "result"
-    ? uses
-    : { tag: "targetNotHit", state: uses.state };
+  return uses.tag === "result" ? uses : { ...struck, state: uses.state };
 }
 
 function chainedSpellStepMissOutcome(
@@ -1480,7 +1544,7 @@ function chainedSpellStepMissOutcome(
         attack,
         "Duplicate-interception roll is only valid after a chained spell attack hits.",
       )
-    : { tag: "targetNotHit", state: attack.state };
+    : { tag: "missed", state: attack.state };
 }
 
 /** The target's duplicates are rolled for before the Reactions to the hit. */
@@ -1525,12 +1589,70 @@ function chainedSpellStepHitOutcome(
     return invalidChainedSpellStepAttack(attack, interception.message);
   }
   if (interception.tag !== "hitDuplicate") return { tag: "targetHit" };
-  return attack.step.damageRoll === undefined
-    ? { tag: "targetNotHit", state: interception.state }
-    : invalidChainedSpellStepAttack(
-        attack,
-        "Chained spell damage is not valid when a duplicate takes the hit.",
-      );
+  return {
+    tag: "duplicateHit",
+    state: interception.state,
+    // The duplicate has none of the target's conditions.
+    critical: attackRollIsCriticalHit(attack.attackRoll),
+  };
+}
+
+/**
+ * Whether the orb leaps on from a duplicate that took its hit (A132). The
+ * damage dice are rolled only for their matching faces, so they aren't rolled
+ * once the cast has no leap left, and nothing adds to damage nobody takes.
+ */
+function chainedSpellLeapPastDuplicate(
+  attack: ChainedSpellStepAttack,
+  {
+    state,
+    critical,
+  }: Extract<ChainedSpellStepAttackOutcome, { readonly tag: "duplicateHit" }>,
+): ChainedSpellStepOutcome {
+  const { invocation, damageType, stepIndex } = attack;
+  const { damageRoll } = attack.step;
+  const ends = {
+    tag: "ends",
+    state,
+    issue: CHAIN_CANNOT_LEAP_MESSAGE,
+  } as const;
+  if (stepIndex >= Number(spellInvocationCastLevel(invocation))) {
+    return damageRoll === undefined
+      ? ends
+      : invalidChainedSpellStepAttack(
+          attack,
+          "Chained spell damage is not valid when a duplicate takes the hit of the last attack.",
+        );
+  }
+  const rolledStep = { stepIndex, critical };
+  if (damageRoll === undefined) {
+    return {
+      tag: "result",
+      result: needsHolesResult(state, attack.input.subject, [
+        {
+          ...chainedSpellDamageRollHole(invocation, damageType, rolledStep),
+          decidesOnlyLeap: true,
+        },
+      ]),
+    };
+  }
+  const roll = spellDamageRollAbilityModifierResolution({
+    offered: [],
+    damageRoll,
+    invocation,
+    validateRolledDamage: (rolledDamage) =>
+      validateChainedSpellDamageFill(
+        rolledDamage,
+        invocation,
+        damageType,
+        rolledStep,
+      ),
+  });
+  if (roll.tag === "invalid")
+    return invalidChainedSpellStepAttack(attack, roll.message);
+  return chainedSpellCanLeap(invocation, stepIndex, damageRoll)
+    ? { tag: "leaps", state }
+    : ends;
 }
 
 function invalidChainedSpellStepAttack(

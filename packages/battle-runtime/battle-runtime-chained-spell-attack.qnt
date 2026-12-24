@@ -130,6 +130,44 @@ module battleRuntimeChainedSpellAttack {
       counts,
     )
 
+  // What a step's hit strikes: its target, or a duplicate that took the hit.
+  type ChainedSpellAttackStruck = | ChainedStruckTarget | ChainedStruckDuplicate
+
+  // A132: a hit that a duplicate takes still rolls the damage dice. The
+  // duplicate ignores the damage, so the dice are asked for only while the cast
+  // has a leap left for their matching faces to allow.
+  pure def chainedSpellAttackHitRollsDamage(
+    struck: ChainedSpellAttackStruck,
+    slotLevel: int,
+    leapsUsed: int,
+  ): bool =
+    match struck {
+      | ChainedStruckTarget => true
+      | ChainedStruckDuplicate => leapsUsed < slotLevel
+    }
+
+  pure def chainedSpellAttackReplayAfterHit(
+    struck: ChainedSpellAttackStruck,
+    damageRoll: ChainedSpellAttackDamageReplay,
+  ): ChainedSpellAttackDamageReplay =
+    match damageRoll {
+      | ChainedNeedsDamageRoll(fill) =>
+          if (chainedSpellAttackHitRollsDamage(struck, fill.slotLevel, fill.leapsUsed))
+            damageRoll
+          else
+            ChainedComplete
+      | _ => damageRoll
+    }
+
+  pure def chainedSpellAttackDamageToTarget(
+    struck: ChainedSpellAttackStruck,
+    rolledDamage: int,
+  ): int =
+    match struck {
+      | ChainedStruckTarget => rolledDamage
+      | ChainedStruckDuplicate => 0
+    }
+
   pure def chainedSpellAttackDamageStepDamageType(
     invocation: ChainedSpellAttackDamageInvocation,
     selectedDamageType: ChromaticOrbDamageTypeChoice,

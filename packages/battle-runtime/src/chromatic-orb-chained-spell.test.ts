@@ -618,7 +618,7 @@ describe("Chromatic Orb chained spell attack", () => {
     ).toMatchObject({
       tag: "invalid",
       message:
-        "chosen-damage bouncing attack chain cannot continue after an attack that doesn't hit its target.",
+        "chosen-damage bouncing attack chain cannot continue after an attack that misses.",
     });
   });
 
