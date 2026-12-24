@@ -7,9 +7,9 @@
     "occurrenceCount": 2720
   },
   "stateCounts": {
-    "executable": 1817,
+    "executable": 1819,
     "missingOwner": 267,
-    "textOnly": 579,
+    "textOnly": 577,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -7314,7 +7314,7 @@
     },
     {
       "rowId": "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-      "familyId": "stat-block.text-only.procedure"
+      "familyId": "stat-block.attack-procedure"
     },
     {
       "rowId": "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
@@ -7350,7 +7350,7 @@
     },
     {
       "rowId": "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-      "familyId": "stat-block.text-only.procedure"
+      "familyId": "stat-block.attack-procedure"
     },
     {
       "rowId": "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
@@ -11383,9 +11383,9 @@
       ],
       "profileId": "stat-block.attack-procedure",
       "obligationId": "BATTLE.STAT_BLOCK.ATTACK_PROCEDURE",
-      "occurrenceCount": 429,
+      "occurrenceCount": 431,
       "dispositionCounts": {
-        "executable": 429,
+        "executable": 431,
         "missingOwner": 0,
         "textOnly": 0,
         "tableOwned": 0,
@@ -11393,7 +11393,7 @@
         "tableWorldContinuation": 0,
         "malformed": 0
       },
-      "statBlockCount": 322,
+      "statBlockCount": 323,
       "memberRowIds": [
         "stat-block-1:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
         "stat-block-1:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
@@ -11696,6 +11696,8 @@
         "stat-block-238:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-239:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
         "stat-block-239:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
         "stat-block-242:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-243:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
@@ -13593,11 +13595,11 @@
       "id": "stat-block.text-only.procedure",
       "title": "Text-only Stat Block procedure presentation",
       "state": "textOnly",
-      "occurrenceCount": 354,
+      "occurrenceCount": 352,
       "dispositionCounts": {
         "executable": 0,
         "missingOwner": 0,
-        "textOnly": 354,
+        "textOnly": 352,
         "tableOwned": 0,
         "initializationOwned": 0,
         "tableWorldContinuation": 0,
@@ -13805,10 +13807,8 @@
         "stat-block-235:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-238:{\"kind\":\"procedure\",\"section\":\"bonusActions\",\"procedureOrdinal\":1}",
         "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
-        "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-240:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
         "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
-        "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-241:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
         "stat-block-241:{\"kind\":\"procedure\",\"section\":\"reactions\",\"procedureOrdinal\":1}",
         "stat-block-241:{\"kind\":\"procedure\",\"section\":\"legendaryActions\",\"procedureOrdinal\":1}",

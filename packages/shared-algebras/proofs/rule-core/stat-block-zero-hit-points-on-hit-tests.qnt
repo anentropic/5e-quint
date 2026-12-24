@@ -10,32 +10,32 @@ module statBlockZeroHitPointsOnHitTests {
 
   run onlyADropToZeroMatters = all {
     assert(resultOfHit(BecomesStable, HitPointsLeft, NoReplacement) == RiderDoesNothing),
-    assert(resultOfHit(DiesAndIsAbsorbed, HitPointsLeft, NoReplacement) == RiderDoesNothing),
+    assert(resultOfHit(DiesWithoutBody, HitPointsLeft, NoReplacement) == RiderDoesNothing),
     assert(resultOfHit(BecomesStable, AlreadyAtZero, NoReplacement) == RiderDoesNothing),
-    assert(resultOfHit(DiesAndIsAbsorbed, AlreadyAtZero, NoReplacement) == RiderDoesNothing),
+    assert(resultOfHit(DiesWithoutBody, AlreadyAtZero, NoReplacement) == RiderDoesNothing),
   }
 
   run theDropMakesTheTargetStableOrKillsIt = all {
     assert(resultOfHit(BecomesStable, DROP, NoReplacement) == StableAtZero),
-    assert(resultOfHit(DiesAndIsAbsorbed, DROP, NoReplacement) == DeadWithoutBody),
+    assert(resultOfHit(DiesWithoutBody, DROP, NoReplacement) == DeadWithoutBody),
   }
 
   run massiveDamageStillKills = all {
     assert(resultOfHit(BecomesStable, MASSIVE_DROP, NoReplacement) == Dead),
-    assert(resultOfHit(DiesAndIsAbsorbed, MASSIVE_DROP, NoReplacement) == DeadWithoutBody),
+    assert(resultOfHit(DiesWithoutBody, MASSIVE_DROP, NoReplacement) == DeadWithoutBody),
   }
 
   run deathWardAndAKnockOutAnswerBoth = all {
     assert(resultOfHit(BecomesStable, DROP, DamageProtection) == StaysAtOneHitPoint),
-    assert(resultOfHit(DiesAndIsAbsorbed, DROP, DamageProtection) == StaysAtOneHitPoint),
+    assert(resultOfHit(DiesWithoutBody, DROP, DamageProtection) == StaysAtOneHitPoint),
     assert(resultOfHit(BecomesStable, DROP, KnockOut) == StaysAtOneHitPoint),
-    assert(resultOfHit(DiesAndIsAbsorbed, DROP, KnockOut) == StaysAtOneHitPoint),
+    assert(resultOfHit(DiesWithoutBody, DROP, KnockOut) == StaysAtOneHitPoint),
   }
 
   run relentlessEnduranceNeedsATargetNotKilledOutright = all {
     assert(resultOfHit(BecomesStable, DROP, RelentlessEndurance) == StaysAtOneHitPoint),
     assert(resultOfHit(BecomesStable, MASSIVE_DROP, RelentlessEndurance) == Dead),
-    assert(resultOfHit(DiesAndIsAbsorbed, DROP, RelentlessEndurance) == DeadWithoutBody),
+    assert(resultOfHit(DiesWithoutBody, DROP, RelentlessEndurance) == DeadWithoutBody),
   }
 
   run onlyAStableTargetHasTheConditions = all {

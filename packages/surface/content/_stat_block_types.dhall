@@ -350,6 +350,12 @@ let ReducedToZeroHitPointsOutcome : Type =
       , body : Optional Text
       }
 
+let WhileCursed : Type =
+      { preventsHitPointRegain : Bool
+      , longRest : Text
+      , hitPointMaximumDecrease : { amount : Amount, every : ConditionDuration }
+      }
+
 let Effect : Type =
       { kind : Text
       , damageType : Optional Text
@@ -389,6 +395,7 @@ let Effect : Type =
       , whileAttached : Optional WhileAttached
       , detach : Optional Detach
       , outcome : Optional ReducedToZeroHitPointsOutcome
+      , whileCursed : Optional WhileCursed
       }
 
 let defaultEffect : Effect =
@@ -430,6 +437,7 @@ let defaultEffect : Effect =
       , whileAttached = None WhileAttached
       , detach = None Detach
       , outcome = None ReducedToZeroHitPointsOutcome
+      , whileCursed = None WhileCursed
       }
 
 let NonEmpty = λ(element : Type) -> { first : element, rest : List element }
@@ -865,17 +873,44 @@ let stableAtZeroHitPoints : StableAtZeroHitPointsInput -> Effect =
               }
             }
 
-let diesAtZeroHitPointsAndIsAbsorbed : Effect =
-          defaultEffect
-      //  { kind = "target_reduced_to_0_hit_points"
-          , outcome = Some
-            { kind = "dies"
-            , condition = None Text
-            , duration = None ConditionDuration
-            , whileAffected = None { condition : Text }
-            , body = Some "absorbed_leaving_equipment"
+let diesAtZeroHitPoints : Text -> Effect =
+      λ(body : Text) ->
+        defaultEffect
+        //  { kind = "target_reduced_to_0_hit_points"
+            , outcome = Some
+              { kind = "dies"
+              , condition = None Text
+              , duration = None ConditionDuration
+              , whileAffected = None { condition : Text }
+              , body = Some body
+              }
             }
-          }
+
+let diesAtZeroHitPointsAndIsAbsorbed : Effect =
+      diesAtZeroHitPoints "absorbed_leaving_equipment"
+
+let diesAtZeroHitPointsAndTurnsToDust : Effect =
+      diesAtZeroHitPoints "turns_to_dust"
+
+let CurseTargetInput : Type =
+      { longRest : Text
+      , hitPointMaximumDecrease : PrintedDice
+      , every : ConditionDuration
+      }
+
+let curseTarget : CurseTargetInput -> Effect =
+      λ(input : CurseTargetInput) ->
+        defaultEffect
+        //  { kind = "curse_target"
+            , whileCursed = Some
+              { preventsHitPointRegain = True
+              , longRest = input.longRest
+              , hitPointMaximumDecrease =
+                { amount = printedDiceAmount input.hitPointMaximumDecrease
+                , every = input.every
+                }
+              }
+            }
 
 let startBurning : Effect =
       defaultEffect // { kind = "start_burning", flammableObjects = Some "any" }
@@ -2094,6 +2129,8 @@ in  { Effect
     , damageUnaffectedByUnderwaterResistance
     , stableAtZeroHitPoints
     , diesAtZeroHitPointsAndIsAbsorbed
+    , diesAtZeroHitPointsAndTurnsToDust
+    , curseTarget
     , startBurning
     , startBurningUnlessWornOrCarried
     , startBurningObjectUnlessWornOrCarried

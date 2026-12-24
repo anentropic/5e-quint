@@ -460,7 +460,7 @@ describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
       deathSaves: { tag: "dead" },
     });
     expect(fighter(hit).deathTime).not.toBeNull();
-    expect(snapshot?.bodyAbsorbed).toBe(true);
+    expect(snapshot?.bodyLost).toBe("absorbed");
   });
 
   test("a survivor is only knocked Prone", () => {
@@ -470,7 +470,7 @@ describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
     );
 
     expect(conditionsOf(hit)).toEqual(["prone"]);
-    expect(fighter(hit).bodyAbsorbed).toBeUndefined();
+    expect(fighter(hit).bodyLost).toBeUndefined();
   });
 
   test("a monster it kills is absorbed as well", () => {
@@ -479,7 +479,7 @@ describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
       { hp: Hp(3) },
     );
 
-    expect(fighter(afterHit(state, BITE)).bodyAbsorbed).toBe(true);
+    expect(fighter(afterHit(state, BITE)).bodyLost).toBe("absorbed");
   });
 
   test("a target that was already dying isn't absorbed", () => {
@@ -492,8 +492,7 @@ describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
     });
 
     expect(
-      fighter(battleAfterAttack({ state: down, attackName: BITE }))
-        .bodyAbsorbed,
+      fighter(battleAfterAttack({ state: down, attackName: BITE })).bodyLost,
     ).toBeUndefined();
   });
 
@@ -501,7 +500,7 @@ describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
     const session = withKilledCreature(revivifyBattle(), spellTargetId);
     const absorbed = withCreature(session, spellTargetId, (creature) => ({
       ...creature,
-      bodyAbsorbed: true,
+      bodyLost: "absorbed" as const,
     }));
 
     expect(revivableCreatures(session)).toContain(spellTargetId);
@@ -522,7 +521,7 @@ describe("battle runtime: what replaces a drop to 0 Hit Points", () => {
     );
 
     expect(Number(fighter(hit).hp)).toBe(1);
-    expect(fighter(hit).bodyAbsorbed).toBeUndefined();
+    expect(fighter(hit).bodyLost).toBeUndefined();
     expect(combatantHasCondition(hit, "poisoned")).toBe(false);
   });
 
@@ -577,7 +576,7 @@ describe("battle runtime: what replaces a drop to 0 Hit Points", () => {
 
       expect(Number(fighter(hit).hp)).toBe(1);
       expect(damageProtections(hit, fighterId)).toEqual([]);
-      expect(fighter(hit).bodyAbsorbed).toBeUndefined();
+      expect(fighter(hit).bodyLost).toBeUndefined();
       expect(combatantHasCondition(hit, "poisoned")).toBe(false);
     },
   );

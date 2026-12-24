@@ -4,6 +4,8 @@ import type { HeldItemChargePool } from "./held-item-charge-pool.ts";
 import type { BattleDeferredMarkedSecondaryDamage } from "./battle-reducer/marked-secondary-damage.ts";
 import type {
   BoundSupportedAttackActionOption,
+  CreatureBodyLoss,
+  StatBlockAttackCurse,
   StatBlockAttackForcedMovementRider,
 } from "./battle-action-options.ts";
 import type { WeaponBonusTemplateMagic } from "./character-weapon-execution-schema.ts";
@@ -5740,10 +5742,15 @@ type BattleCreatureStateCommon = {
   /** When the creature died, or null while it lives. */
   readonly deathTime: BattleCreatureDeathTime | null;
   /**
-   * The monster that killed the creature absorbed its body (the Gibbering
-   * Mouther's Bite): only its equipment is left.
+   * The curses hits put on the creature (Rotting Fist), which nothing in the
+   * battle ends.
    */
-  readonly bodyAbsorbed?: true;
+  readonly curses?: ReadonlyNonEmptyArray<StatBlockAttackCurse>;
+  /**
+   * The attack that killed the creature left no body: the Gibbering Mouther's
+   * Bite absorbs it, and the Mummy's Rotting Fist turns it to dust.
+   */
+  readonly bodyLost?: CreatureBodyLoss;
   /**
    * The creature's Exhaustion level, which only suffocating, returning to life
    * and an item change in a battle.
@@ -11424,8 +11431,10 @@ type BattleCreatureSnapshotCommon = {
   readonly size: Size;
   readonly exhaustionLevel: BattleExhaustionLevel;
   readonly zeroHpLifecycle: BattleCreatureZeroHpLifecycleSnapshot;
-  /** Present only once nothing but the dead creature's equipment is left. */
-  readonly bodyAbsorbed?: true;
+  /** Present only while a hit's curse is on the creature. */
+  readonly curses?: ReadonlyNonEmptyArray<StatBlockAttackCurse>;
+  /** Present only once the dead creature has no body. */
+  readonly bodyLost?: CreatureBodyLoss;
   readonly conditions: readonly Condition[];
   /** Present only while the creature isn't on the battlefield. */
   readonly awayFromBattlefield?: BattleCreatureAwayPlace;

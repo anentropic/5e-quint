@@ -975,6 +975,21 @@ describe("Surface trace interpreter", () => {
                       },
                     },
                     {
+                      kind: "curse_target",
+                      whileCursed: {
+                        preventsHitPointRegain: true,
+                        longRest: "gives_no_benefit",
+                        hitPointMaximumDecrease: {
+                          amount: {
+                            kind: "fixed",
+                            static: 10,
+                            expr: { dice: 3, dieSize: 6 },
+                          },
+                          every: { amount: 24, unit: "hour" },
+                        },
+                      },
+                    },
+                    {
                       kind: "attach_to_target",
                       whileAttached: {
                         sourceAttacks: "cannot_repeat_this_attack",
@@ -1361,6 +1376,7 @@ describe("Surface trace interpreter", () => {
       "start_burning\ncreatures: unaffected\nflammable objects: not_worn_or_carried",
       "target_reduced_to_0_hit_points\nbecomes_stable, poisoned for 1 hour, with paralyzed",
       "target_reduced_to_0_hit_points\ndies, body absorbed_leaving_equipment",
+      "curse_target\ncan't regain Hit Points\nLong Rest: gives_no_benefit\nHit Point maximum decreases by 3d6 every 24 hour",
       "attach_to_target\nattached creature: cannot_repeat_this_attack\ntarget takes 2d4 necrotic at each of the attached creature's turn starts\ndetaches with 5 feet of movement, or an action by target_or_creature_within_5_feet",
       "attach_to_target\ntarget size <= large\nattached creature: repeats_this_attack_only_against_target\ntarget: blinded\ndamage halved, target takes the same\ndetaches with 5 feet of movement, or an action by target_or_creature_within_5_feet (str athletics DC 14)",
       "attach_to_target\nattached creature: attacks_only_target_with_advantage\ncovers a target of size <= medium when attack_roll_had_advantage: blinded, suffocating\nSpeed 0, moves with the target\ndetaches with 5 feet of movement, or an action by target (str athletics DC 13)",
@@ -1635,6 +1651,12 @@ describe("Surface trace interpreter", () => {
         atomKind: "target_reduced_to_0_hit_points",
         label:
           "target_reduced_to_0_hit_points\ndies, body absorbed_leaving_equipment",
+      },
+      {
+        category: "effect",
+        atomKind: "curse_target",
+        label:
+          "curse_target\ncan't regain Hit Points\nLong Rest: gives_no_benefit\nHit Point maximum decreases by 3d6 every 24 hour",
       },
       {
         category: "effect",

@@ -3,6 +3,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.HIT_POINTS.MAXIMUM_DECREASE
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.TIMED_CONDITION_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SHORT_LIVED_EFFECT_ON_HIT
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.CURSE_ON_HIT
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION
@@ -46,6 +47,7 @@ import {
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
 import type {
+  StatBlockAttackCurse,
   StatBlockAttackLimit,
   StatBlockAttackTimedConditions,
   StatBlockAttackZeroHitPointOutcome,
@@ -53,6 +55,10 @@ import type {
 } from "../battle-action-options.ts";
 import { battleWithCreature } from "./battle-with-creature.ts";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
+import {
+  battleWithStatBlockAttackCurse,
+  curseKeepsCreatureFromRegainingHitPoints,
+} from "./stat-block-attack-curse.ts";
 import { battleWithStatBlockAttackLimit } from "./stat-block-attack-limit.ts";
 import {
   battleWithStatBlockAttackTimedConditions,
@@ -1383,6 +1389,8 @@ export type AttackDamageApplication = {
   readonly timedConditions?: StatBlockAttackTimedConditions | undefined;
   /** What the hit does to a target that its damage reduces to 0 Hit Points. */
   readonly zeroHitPointOutcome?: StatBlockAttackZeroHitPointOutcome | undefined;
+  /** The curse the hit puts on its target, once its damage is dealt. */
+  readonly curse?: StatBlockAttackCurse | undefined;
   /** The limit the hit puts on its target, once its damage is dealt. */
   readonly limit?: StatBlockAttackLimit | undefined;
   readonly weaponDamageDiceRollChoice?:
@@ -1464,15 +1472,20 @@ export function finishAttackDamageApplication(
 }
 
 /**
- * The hit's damage and its conditions or limit are one step, so a Reaction to
+ * The hit's damage and its conditions, curse or limit are one step, so a Reaction to
  * the damage dealt finds the target with them (ASSUMPTIONS A129).
  */
 function battleAfterHitRidersWithDamage(
   input: AttackDamageApplication,
   afterDamage: BattleState,
 ): BattleState {
-  const { attackerId, targetId, timedConditions, limit } = input;
-  const afterZeroHitPoints = battleAfterZeroHitPointRider(input, afterDamage);
+  const { attackerId, targetId, timedConditions, curse, limit } = input;
+  const afterZeroHitPoints = battleAfterZeroHitPointRider(
+    input,
+    curse === undefined
+      ? afterDamage
+      : battleWithStatBlockAttackCurse(afterDamage, targetId, curse),
+  );
   const afterConditions =
     timedConditions === undefined
       ? afterZeroHitPoints
@@ -1494,7 +1507,7 @@ function battleAfterHitRidersWithDamage(
 
 /**
  * The battle once a target that the hit reduced to 0 Hit Points has the
- * conditions that come with being Stable, or has its body absorbed. A target
+ * conditions that come with being Stable, or has lost its body. A target
  * that kept Hit Points, or already had none, gets neither, and one that leftover
  * damage killed isn't Stable (ASSUMPTIONS A171).
  * This reads the Hit Points, since `targetReducedToZeroHitPoints` is also true
@@ -1535,8 +1548,8 @@ function creatureAfterZeroHitPointRider(
   target: BattleCreatureState,
   { procedureRef, rider }: StatBlockAttackZeroHitPointOutcome,
 ): BattleCreatureState {
-  if (rider.kind === "diesAndIsAbsorbed") {
-    return { ...target, bodyAbsorbed: true };
+  if (rider.kind === "diesWithoutBody") {
+    return { ...target, bodyLost: rider.bodyLost };
   }
   return zeroHpLifecycleIsTerminal(target)
     ? target
@@ -2252,15 +2265,18 @@ export function creatureAfterHeadsGrow(
   return applyHpHealing(battle, grown.creature, grown.hitPointsRegained);
 }
 
-/** Whether an effect keeps the creature from regaining Hit Points. */
+/** Whether an effect or a curse keeps the creature from regaining Hit Points. */
 export function hitPointRegainPrevented(
   battle: CombatantConditionsBattle,
   combatant: BattleCreatureState,
 ): boolean {
-  return combatant.activeEffects.some(
-    (effect) =>
-      effect.kind === "hitPointRegainPrevented" ||
-      conditionPreventsHitPointRegain(battle, combatant, effect),
+  return (
+    curseKeepsCreatureFromRegainingHitPoints(combatant) ||
+    combatant.activeEffects.some(
+      (effect) =>
+        effect.kind === "hitPointRegainPrevented" ||
+        conditionPreventsHitPointRegain(battle, combatant, effect),
+    )
   );
 }
 

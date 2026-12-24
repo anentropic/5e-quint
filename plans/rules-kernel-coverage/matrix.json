@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 291,
-    "covered": 275,
+    "total": 292,
+    "covered": 276,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 243,
+      "battle": 244,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 275,
+      "covered": 276,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6410,13 +6410,21 @@
         {
           "kind": "contract-test",
           "ownerPath": "packages/battle-runtime/src/statblock-attack-zero-hit-point-support.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/stat-block-curse-on-hit.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/statblock-attack-curse-support.test.ts"
         }
       ],
       "profiles": [],
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit.qnt"
       ],
-      "reason": "The QNT owner covers which hits reduce a target to 0 Hit Points, that leftover damage still kills a target that would become Stable, what keeps the target at 1 Hit Point instead, and that Paralyzed lasts only while Poisoned does. damage-apply.ts settles the drop and stat-block-timed-condition.ts gives the conditions. The runtime contract covers the Phase Spider, the Gibbering Mouther and the Vampire Familiar's attack against characters and monsters, a target that already had 0 Hit Points, Knock Out, Death Ward, Relentless Endurance, Immunity, healing, later damage, Concentration, Opportunity Attacks and readied attacks, and Revivify; it does not claim model-based sequencing parity.",
+      "reason": "The QNT owner covers which hits reduce a target to 0 Hit Points, that leftover damage still kills a target that would become Stable, what keeps the target at 1 Hit Point instead, and that Paralyzed lasts only while Poisoned does. damage-apply.ts settles the drop and stat-block-timed-condition.ts gives the conditions. The runtime contract covers the Phase Spider, the Gibbering Mouther and the Vampire Familiar's attack against characters and monsters, a target that already had 0 Hit Points, Knock Out, Death Ward, Relentless Endurance, Immunity, healing, later damage, Concentration, Opportunity Attacks and readied attacks, and Revivify, and that the Mummy and the Mummy Lord turn their target to dust; it does not claim model-based sequencing parity.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
@@ -6428,10 +6436,49 @@
         ".references/srd-5.2.1/monsters-A-Z.md#Phase Spider",
         ".references/srd-5.2.1/monsters-A-Z.md#Vampire Familiar",
         ".references/srd-5.2.1/monsters-A-Z.md#Gibbering Mouther",
+        ".references/srd-5.2.1/monsters-A-Z.md#Mummy",
+        ".references/srd-5.2.1/monsters-A-Z.md#Mummy Lord",
         ".references/srd-5.2.1/playing-the-game.md#Dropping-to-0-Hit-Points",
         "ASSUMPTIONS.md#A171"
       ],
       "title": "A Stat Block attack whose damage reduces its target to 0 Hit Points can leave the target Stable, Poisoned and Paralyzed, or kill it and leave no body"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.CURSE_ON_HIT",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/stat-block-curse-on-hit.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/statblock-attack-curse-support.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/character-battle-runtime/src/rotting-fist-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit.qnt"
+      ],
+      "reason": "The QNT owner covers that a hit and not a miss curses, that the same curse again adds nothing while a Mummy's and a Mummy Lord's are both kept, that either stops Hit Points from being regained, by healing or by a 20 on a Death Saving Throw, and that a return to life sets them and keeps the curse. The runtime contract covers the same against characters and a monster, with Opportunity Attacks, readied attacks, Knock Out and Death Ward, and a cursed character that leaves the battle. The Long Rest clause and the maximum's loss every 24 hours are the table's to apply (ASSUMPTIONS A178); it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/stat-block-attack-curse.ts",
+        "packages/battle-runtime/src/statblock-attack-curse-support.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Mummy",
+        ".references/srd-5.2.1/monsters-A-Z.md#Mummy Lord",
+        ".references/srd-5.2.1/rules-glossary.md#Dead",
+        "ASSUMPTIONS.md#A178"
+      ],
+      "title": "A Stat Block attack's hit can curse its target, which then can't regain Hit Points"
     },
     {
       "id": "BATTLE.STAT_BLOCK.ATTACH_ON_HIT",
@@ -16495,6 +16542,18 @@
       "role": "semantic-core"
     },
     {
+      "evidence": "Owns which attacks curse their target, and that a cursed creature can't regain Hit Points but can be returned to life.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.CURSE_ON_HIT"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for a hit and a miss, the same curse again, both curses at once, healing, a 20 on a Death Saving Throw, and a return to life.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused run-block evidence for a drop to 0 Hit Points, leftover damage, Death Ward, Knock Out, Relentless Endurance, Immunity, and the end of either condition.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit-tests.qnt",
@@ -22581,6 +22640,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-type-choice.qnt",
       "role": "semantic-core"
     },
@@ -28258,6 +28322,30 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "arithmetic",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.CURSE_ON_HIT",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit.qnt"
       ],
       "status": "generation-subset-clean"
     },

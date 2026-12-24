@@ -1,5 +1,6 @@
 import { isSpatialQualificationIssue } from "./ranged-attack-close-combat.ts";
 import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackCurse } from "../statblock-attack-curse-support.ts";
 import { attackZeroHitPointOutcome } from "../statblock-attack-zero-hit-point-support.ts";
 import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import { hitDamageDecisions } from "./hit-damage-type-decisions.ts";
@@ -1989,6 +1990,7 @@ function resolveReactionAttackDamageTransaction(input: {
       reducedDamageEventAfterSpellReduction,
     ),
     timedConditions: attackTimedConditions(attack),
+    curse: attackCurse(attack),
     limit: attackLimit(attack),
     zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
     damageDisposition: fillSet.damageDisposition,

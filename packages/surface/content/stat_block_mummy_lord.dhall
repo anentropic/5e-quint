@@ -18,12 +18,41 @@ in  { challengeRating = 15
                 "The mummy makes one Rotting Fist or Channel Negative Energy attack, and it uses Dreadful Glare."
             , reason = "unsupported_action_shape"
             }
-        , T.textOnly
+        , T.executable
             { procedureOrdinal = 2
-            , name = "Rotting Fist"
-            , description =
-                "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
-            , reason = "unsupported_action_shape"
+            , procedure =
+                T.meleeAttack
+                  { name = "Rotting Fist"
+                  , attackAbility = "str"
+                  , attackBonus = +9
+                  , reachFeet = 5
+                  , onHit =
+                    { first =
+                        T.damage
+                          { damageType = "bludgeoning"
+                          , dice = 2
+                          , dieSize = 10
+                          , flat = Some +4
+                          , static = 15
+                          }
+                    , rest =
+                      [ T.damage
+                          { damageType = "necrotic"
+                          , dice = 3
+                          , dieSize = 6
+                          , flat = None Integer
+                          , static = 10
+                          }
+                      , T.curseTarget
+                          { longRest = "gives_no_benefit"
+                          , hitPointMaximumDecrease =
+                            { dice = 3, dieSize = 6, static = 10 }
+                          , every = { unit = "hour", amount = 24 }
+                          }
+                      , T.diesAtZeroHitPointsAndTurnsToDust
+                      ]
+                    }
+                  }
             }
         , T.executable { procedureOrdinal = 3, procedure = T.rangedAttack { name = "Channel Negative Energy", attackAbility = "wis", attackBonus = +9, rangeFeet = { normal = 60, long = 60 }, ammunition = None Text, onHit = { first = T.damage { damageType = "necrotic", dice = 6, dieSize = 6, flat = Some +4, static = 25 }, rest = [] : List T.Effect } } }
         , T.textOnly

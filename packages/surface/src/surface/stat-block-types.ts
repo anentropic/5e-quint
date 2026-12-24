@@ -265,6 +265,14 @@ export const STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS = [
 export type StatBlockAttachedSourceAttackLimit =
   (typeof STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS)[number];
 
+/** What a curse from a hit takes from its target's Long Rests. */
+export const STAT_BLOCK_CURSE_LONG_REST_LIMITS = [
+  "keeps_hit_point_maximum_reduced",
+  "gives_no_benefit",
+] as const;
+export type StatBlockCurseLongRestLimit =
+  (typeof STAT_BLOCK_CURSE_LONG_REST_LIMITS)[number];
+
 type StatBlockProcedureEffect =
   | StatBlockProcedureApplyConditionEffect
   | {
@@ -470,7 +478,8 @@ type StatBlockProcedureEffect =
     }
   /**
    * "If this damage reduces the target to 0 Hit Points, the target becomes
-   * Stable"; the Gibbering Mouther's Bite kills it and absorbs its body.
+   * Stable"; the Gibbering Mouther's Bite kills it and absorbs its body, and the
+   * Mummy's Rotting Fist kills it and turns it to dust.
    */
   | {
       readonly kind: "target_reduced_to_0_hit_points";
@@ -483,8 +492,23 @@ type StatBlockProcedureEffect =
           }
         | {
             readonly kind: "dies";
-            readonly body: "absorbed_leaving_equipment";
+            readonly body: "absorbed_leaving_equipment" | "turns_to_dust";
           };
+    }
+  /**
+   * "If the target is a creature, it is cursed." Nothing the hit says ends the
+   * curse.
+   */
+  | {
+      readonly kind: "curse_target";
+      readonly whileCursed: {
+        readonly preventsHitPointRegain: true;
+        readonly longRest: StatBlockCurseLongRestLimit;
+        readonly hitPointMaximumDecrease: {
+          readonly amount: StatBlockProcedureRolledDamageAmount;
+          readonly every: StatBlockConditionDuration;
+        };
+      };
     }
   /**
    * "The stirge attaches to the target", with what that does until it
