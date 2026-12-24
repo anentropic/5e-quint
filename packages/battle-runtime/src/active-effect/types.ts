@@ -539,13 +539,15 @@ export type ConditionEffectFollowUpSaveEnd = {
 };
 /**
  * A condition effect that gives its second condition only while its first
- * affects the creature, and until the creature takes any damage: "While
- * Poisoned, the target has the Unconscious condition, which ends early if the
- * target takes any damage" (the Homunculus's Bite). The first stays until the
- * effect expires.
+ * affects the creature: "While Poisoned, the target also has the Paralyzed
+ * condition" (the Phase Spider's Bite). The second can also end sooner, when
+ * the creature takes any damage: "While Poisoned, the target has the
+ * Unconscious condition, which ends early if the target takes any damage" (the
+ * Homunculus's Bite). The first stays until the effect expires.
  */
 export type ConditionEffectDependentConditionEnd = {
-  readonly kind: "dependentConditionEndsOnDamage";
+  readonly kind: "dependentCondition";
+  readonly endsOnDamage: boolean;
 };
 /** A condition effect that ends when the creature takes an action to end it. */
 export type ConditionEffectTargetActionEnd = { readonly kind: "targetAction" };

@@ -102,9 +102,17 @@ export function battleCreatureAfterConditionRemoval(
   return battleCreatureStateWithKnockOutPreservedConditions(
     {
       ...combatant,
-      activeEffects: combatant.activeEffects.filter(
-        (effect) => !activeEffectDirectlyAppliesCondition(effect, condition),
-      ),
+      activeEffects: combatant.activeEffects.flatMap((effect) => {
+        if (!activeEffectDirectlyAppliesCondition(effect, condition)) {
+          return [effect];
+        }
+        return isConditionActiveEffectEndingBy(
+          effect,
+          DEPENDENT_CONDITION_END,
+        ) && effect.conditions[0] !== condition
+          ? [withoutDependentCondition(effect)]
+          : [];
+      }),
     },
     removeCondition(combatant.standaloneConditions, condition),
   );
@@ -214,7 +222,7 @@ export function battleAfterEndingConditionContributions(
   };
 }
 
-const DEPENDENT_CONDITION_END = "dependentConditionEndsOnDamage";
+const DEPENDENT_CONDITION_END = "dependentCondition";
 
 /** The effect once its dependent condition has ended and its first remains. */
 function withoutDependentCondition(
@@ -227,10 +235,20 @@ function withoutDependentCondition(
   };
 }
 
+/** Whether damage ends the condition that the effect gives with its first. */
+function damageEndsDependentCondition(
+  effect: BattleActiveEffect,
+): effect is ConditionActiveEffectEndingBy<typeof DEPENDENT_CONDITION_END> {
+  return (
+    isConditionActiveEffectEndingBy(effect, DEPENDENT_CONDITION_END) &&
+    effect.end.endsOnDamage
+  );
+}
+
 /**
  * The battle once damage to the creature has ended the conditions that depend
- * on another: "While Poisoned, the target has the Unconscious condition, which
- * ends early if the target takes any damage".
+ * on another and end early on damage: "While Poisoned, the target has the
+ * Unconscious condition, which ends early if the target takes any damage".
  */
 export function battleAfterDamageEndsDependentConditions(
   state: BattleState,
@@ -239,9 +257,7 @@ export function battleAfterDamageEndsDependentConditions(
   const target = state.combatants.get(targetId);
   if (
     target === undefined ||
-    !target.activeEffects.some((effect) =>
-      isConditionActiveEffectEndingBy(effect, DEPENDENT_CONDITION_END),
-    )
+    !target.activeEffects.some(damageEndsDependentCondition)
   ) {
     return state;
   }
@@ -250,7 +266,7 @@ export function battleAfterDamageEndsDependentConditions(
     combatants: new Map(state.combatants).set(targetId, {
       ...target,
       activeEffects: target.activeEffects.map((effect) =>
-        isConditionActiveEffectEndingBy(effect, DEPENDENT_CONDITION_END)
+        damageEndsDependentCondition(effect)
           ? withoutDependentCondition(effect)
           : effect,
       ),

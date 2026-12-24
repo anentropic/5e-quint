@@ -9197,6 +9197,7 @@ const BattleCreatureSnapshotCommonFields = {
   size: Schema.Literals(SIZES),
   exhaustionLevel: Schema.Literals(BATTLE_EXHAUSTION_LEVELS),
   zeroHpLifecycle: BattleCreatureZeroHpLifecycleSnapshotSchema,
+  bodyAbsorbed: Schema.optionalKey(Schema.Literal(true)),
   conditions: Schema.Array(Schema.Literals(ALL_CONDITIONS)),
   awayFromBattlefield: Schema.optionalKey(
     Schema.Literals(BATTLE_CREATURE_AWAY_PLACES),

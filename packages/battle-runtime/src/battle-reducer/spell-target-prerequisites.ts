@@ -82,6 +82,7 @@ function combatantCanBeRevived(
   revival: SpellRevival,
 ): boolean {
   return (
+    combatant.bodyAbsorbed === undefined &&
     Number(effectiveHitPointMaximum(combatant)) > 0 &&
     creatureDiedWithin(state, combatant, revival.deathWindowTicks)
   );

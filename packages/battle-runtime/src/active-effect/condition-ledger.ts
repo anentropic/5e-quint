@@ -223,7 +223,7 @@ function dependsOnConditionIn(
 ): boolean {
   const [required] = effect.conditions;
   return (
-    effect.end.kind === "dependentConditionEndsOnDamage" &&
+    effect.end.kind === "dependentCondition" &&
     required !== undefined &&
     conditions.includes(required)
   );

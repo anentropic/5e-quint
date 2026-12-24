@@ -33,6 +33,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_POSITIVE_EFFECTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_LETHARGY_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.RESOURCE_LIFECYCLE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.REDUCED_TO_ZERO_HIT_POINTS_ON_HIT
 
 import type { ConditionActiveEffect } from "../active-effect/types.ts";
 import type {
@@ -47,10 +48,15 @@ import {
 import type {
   StatBlockAttackLimit,
   StatBlockAttackTimedConditions,
+  StatBlockAttackZeroHitPointOutcome,
+  StatBlockAttackZeroHitPointRider,
 } from "../battle-action-options.ts";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
 import { battleWithStatBlockAttackLimit } from "./stat-block-attack-limit.ts";
-import { battleWithStatBlockAttackTimedConditions } from "./stat-block-timed-condition.ts";
+import {
+  battleWithStatBlockAttackTimedConditions,
+  creatureWithStableTargetConditions,
+} from "./stat-block-timed-condition.ts";
 import {
   combatantConditions,
   type CombatantConditionsBattle,
@@ -519,12 +525,12 @@ function battleCreatureStateAfterHitPointIncrease(
         removeCondition(combatant.standaloneConditions, "unconscious"),
       ),
       zeroHpLifecycle:
-        combatant.zeroHpLifecycle.policy === "usesDeathSavingThrows"
+        combatant.origin.kind === "character"
           ? {
-              ...combatant.zeroHpLifecycle,
+              policy: "usesDeathSavingThrows",
               deathSaves: resetDeathSaveRuntimeState(),
             }
-          : combatant.zeroHpLifecycle,
+          : { policy: "diesAtZeroHp" },
     };
   }
   if (combatant.positiveHpUnconscious !== null) {
@@ -549,6 +555,8 @@ export type BattleHitPointDamageApplication = {
   readonly hitPointMaximumDecrease?: SettledHitPointMaximumDecrease | undefined;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition?: BattleAttackDamageDisposition | undefined;
+  /** What the hit says a drop to 0 Hit Points does, in place of the rules. */
+  readonly dropToZeroOutcome?: DropToZeroOutcome | undefined;
   readonly damageSourceId?: CombatantId | undefined;
   readonly concentrationSavingThrow?:
     | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
@@ -700,6 +708,7 @@ function damagedAndDrainedCreature(
     damageAmount: input.damageAmount,
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
     ...optionalProperty("damageDisposition", input.damageDisposition),
+    ...optionalProperty("dropToZeroOutcome", input.dropToZeroOutcome),
   });
   if (input.hitPointMaximumDecrease === undefined) {
     return { drained: damaged, targetReducedToZeroHitPoints };
@@ -1310,6 +1319,8 @@ export type AttackDamageApplication = {
   readonly hitPointMaximumDecrease?: SettledHitPointMaximumDecrease | undefined;
   /** The conditions the hit gives until a turn, once its damage is dealt. */
   readonly timedConditions?: StatBlockAttackTimedConditions | undefined;
+  /** What the hit does to a target that its damage reduces to 0 Hit Points. */
+  readonly zeroHitPointOutcome?: StatBlockAttackZeroHitPointOutcome | undefined;
   /** The limit the hit puts on its target, once its damage is dealt. */
   readonly limit?: StatBlockAttackLimit | undefined;
   readonly weaponDamageDiceRollChoice?:
@@ -1341,6 +1352,11 @@ export function attackHitPointDamageApplication(
     ),
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
     damageDisposition: input.damageDisposition,
+    ...optionalProperty(
+      "dropToZeroOutcome",
+      input.zeroHitPointOutcome &&
+        dropToZeroOutcome(input.zeroHitPointOutcome.rider),
+    ),
     damageSourceId: input.attackerId,
     concentrationSavingThrow: input.concentrationSavingThrow,
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
@@ -1393,11 +1409,12 @@ function battleAfterHitRidersWithDamage(
   afterDamage: BattleState,
 ): BattleState {
   const { attackerId, targetId, timedConditions, limit } = input;
+  const afterZeroHitPoints = battleAfterZeroHitPointRider(input, afterDamage);
   const afterConditions =
     timedConditions === undefined
-      ? afterDamage
+      ? afterZeroHitPoints
       : battleAfterStatBlockAttackTimedConditions({
-          state: afterDamage,
+          state: afterZeroHitPoints,
           attackerId,
           targetId,
           timedConditions,
@@ -1410,6 +1427,61 @@ function battleAfterHitRidersWithDamage(
         targetId,
         limit,
       });
+}
+
+/**
+ * The battle once a target that the hit reduced to 0 Hit Points has the
+ * conditions that come with being Stable, or has its body absorbed. A target
+ * that kept Hit Points, or already had none, gets neither, and one that leftover
+ * damage killed isn't Stable (ASSUMPTIONS A165).
+ * This reads the Hit Points, since `targetReducedToZeroHitPoints` is also true
+ * of a target that Relentless Endurance keeps at 1.
+ */
+function battleAfterZeroHitPointRider(
+  {
+    state,
+    attackerId,
+    targetId,
+    zeroHitPointOutcome: outcome,
+  }: AttackDamageApplication,
+  afterDamage: BattleState,
+): BattleState {
+  const targetBefore = state.combatants.get(targetId);
+  const target = afterDamage.combatants.get(targetId);
+  if (
+    outcome === undefined ||
+    targetBefore === undefined ||
+    target === undefined ||
+    Number(targetBefore.hp) === 0 ||
+    Number(target.hp) > 0
+  ) {
+    return afterDamage;
+  }
+  return {
+    ...afterDamage,
+    combatants: new Map(afterDamage.combatants).set(
+      targetId,
+      creatureAfterZeroHitPointRider(afterDamage, attackerId, target, outcome),
+    ),
+  };
+}
+
+function creatureAfterZeroHitPointRider(
+  state: BattleState,
+  attackerId: CombatantId,
+  target: BattleCreatureState,
+  { procedureRef, rider }: StatBlockAttackZeroHitPointOutcome,
+): BattleCreatureState {
+  if (rider.kind === "diesAndIsAbsorbed") {
+    return { ...target, bodyAbsorbed: true };
+  }
+  return zeroHpLifecycleIsTerminal(target)
+    ? target
+    : creatureWithStableTargetConditions(
+        { state, attackerId, procedureRef },
+        target,
+        rider,
+      );
 }
 
 /**
@@ -1602,13 +1674,29 @@ type ResolveHpDamageInput = {
   readonly damageAmount: number;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition?: BattleAttackDamageDisposition;
+  readonly dropToZeroOutcome?: DropToZeroOutcome;
 };
+
+/**
+ * What a stat block attack says a drop to 0 Hit Points does, in place of the
+ * rules for a monster or a character that has dropped (ASSUMPTIONS A165).
+ */
+export type DropToZeroOutcome = "stable" | "dead";
+
+export function dropToZeroOutcome({
+  kind,
+}: StatBlockAttackZeroHitPointRider): DropToZeroOutcome {
+  return kind === "becomesStable" ? "stable" : "dead";
+}
 
 export function resolveHpDamage(input: ResolveHpDamageInput): {
   readonly damaged: BattleCreatureState;
   readonly targetReducedToZeroHitPoints: boolean;
 } {
-  const projection = hpDamageProjection(input.target, input.damageAmount);
+  const projection = hpDamageProjectionWithDropToZeroOutcome(
+    hpDamageProjection(input.target, input.damageAmount),
+    input.dropToZeroOutcome,
+  );
   const outcome = projectPositiveHpDamageOutcome({ ...input, projection });
   return {
     damaged: applyHpDamage(input.target, projection, input, outcome),
@@ -1638,6 +1726,7 @@ function applyHpDamage(
         projection,
         outcome,
         context.damageDisposition,
+        context.dropToZeroOutcome,
       );
 }
 
@@ -1647,6 +1736,7 @@ function creatureAfterLosingHitPoints(
   projection: HpDamageProjection,
   outcome: PositiveHpDamageOutcome,
   disposition: BattleAttackDamageDisposition | undefined,
+  dropToZero?: DropToZeroOutcome,
 ): BattleCreatureState {
   if (outcome.kind === "spellProtection") {
     const protectedTarget = battleCreatureStateWithDamageProjection(combatant, {
@@ -1667,12 +1757,14 @@ function creatureAfterLosingHitPoints(
   );
   if (outcome.kind === "ordinaryDamage") return damaged;
   if (outcome.kind === "knockOut") return applyKnockOut(damaged);
-  if (projection.hitPointMaximumDeathTestKills) {
+  if (projection.killsOutright) {
     return applyInstantDeath(damaged);
   }
   return (
     creatureAfterZeroHitPointReplacement(combatant, projection, disposition) ??
-    applyDropToZeroHpLifecycle(damaged)
+    (dropToZero === "stable"
+      ? applyDropToZeroAndStable(damaged)
+      : applyDropToZeroHpLifecycle(damaged))
   );
 }
 
@@ -1785,7 +1877,7 @@ function applyDamageToZeroHitPointCreature(
   // Temporary Hit Points absorb (rule-core zero-hit-point-lifecycle.qnt,
   // applyDamageToZeroHitPointCreature). applyHpDamage has already returned
   // for a hit of 0.
-  return projection.hitPointMaximumDeathTestKills
+  return projection.killsOutright
     ? applyInstantDeath(combatant)
     : applyDamageAtZeroHp(combatant, {
         ...context,
@@ -1812,13 +1904,27 @@ export function hpDamageProjection(
     currentHp,
     hpDamage,
     nextHp,
-    hitPointMaximumDeathTestKills: damageMeetsHitPointMaximumDeathTest({
+    killsOutright: damageMeetsHitPointMaximumDeathTest({
       currentHp,
       effectiveDamage,
       hpDamage,
       hitPointMaximum: Number(effectiveHitPointMaximum(combatant)),
     }),
   };
+}
+
+/**
+ * The projection once the hit says what a drop to 0 Hit Points does. One that
+ * kills its target does so however little damage is left over. One that leaves it
+ * Stable doesn't keep leftover damage from killing it (ASSUMPTIONS A165).
+ */
+export function hpDamageProjectionWithDropToZeroOutcome(
+  projection: HpDamageProjection,
+  outcome: DropToZeroOutcome | undefined,
+): HpDamageProjection {
+  return outcome === "dead" && hpDamageProjectionAllowsKnockOut(projection)
+    ? { ...projection, killsOutright: true }
+    : projection;
 }
 
 /**
@@ -1838,7 +1944,7 @@ export function hitPointLossProjection(
     currentHp,
     hpDamage: hitPoints,
     nextHp: Hp(Math.max(0, currentHp - hitPoints)),
-    hitPointMaximumDeathTestKills: false,
+    killsOutright: false,
   };
 }
 
@@ -2117,6 +2223,27 @@ function applyDropToZeroHpLifecycle(
   );
 }
 
+/**
+ * A creature that drops to 0 Hit Points and becomes Stable at once. A monster,
+ * which would have died, then has 0 Hit Points as a character does, until it
+ * regains any (ASSUMPTIONS A165).
+ */
+function applyDropToZeroAndStable(
+  combatant: BattleCreatureState,
+): BattleCreatureState {
+  return {
+    ...battleCreatureStateWithoutKnockOut(
+      withoutConcentration(combatant),
+      combatant.hp,
+      applyCondition(combatant.standaloneConditions, "unconscious"),
+    ),
+    zeroHpLifecycle: {
+      policy: "usesDeathSavingThrows",
+      deathSaves: { tag: "stable" },
+    },
+  };
+}
+
 function applyDamageAtZeroHp(
   combatant: BattleCreatureState,
   context: BattleDamageContext,
@@ -2183,22 +2310,21 @@ export function applyStartTurnDeathSavingThrow(
     roll,
     hitPointRegainPrevented(combatant) ? "prevented" : "possible",
   );
-  const recoveredHitPoint = deathSavingThrowRegainedHitPoint(
+  const nextCombatant = deathSavingThrowRegainedHitPoint(
     deathSavingThrow.outcome,
-  );
-  const nextCombatant = {
-    ...battleCreatureStateWithoutKnockOut(
-      combatant,
-      recoveredHitPoint ? Hp(1) : combatant.hp,
-      recoveredHitPoint
-        ? removeCondition(combatant.standaloneConditions, "unconscious")
-        : combatant.standaloneConditions,
-    ),
-    zeroHpLifecycle: {
-      ...combatant.zeroHpLifecycle,
-      deathSaves: deathSavingThrow.state,
-    },
-  };
+  )
+    ? battleCreatureStateAfterHitPointIncrease(combatant, Hp(1))
+    : {
+        ...battleCreatureStateWithoutKnockOut(
+          combatant,
+          combatant.hp,
+          combatant.standaloneConditions,
+        ),
+        zeroHpLifecycle: {
+          ...combatant.zeroHpLifecycle,
+          deathSaves: deathSavingThrow.state,
+        },
+      };
 
   return new Map(combatants).set(actorId, nextCombatant);
 }

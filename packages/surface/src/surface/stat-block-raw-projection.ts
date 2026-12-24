@@ -587,6 +587,21 @@ const AttackEffectProjectionSchema = Schema.Union([
     flammableObjects: Schema.Literals(["any", "not_worn_or_carried"]),
   }),
   Schema.Struct({
+    kind: Schema.Literal("target_reduced_to_0_hit_points"),
+    outcome: Schema.Union([
+      Schema.Struct({
+        kind: Schema.Literal("becomes_stable"),
+        condition: ConditionSchema,
+        duration: ConditionDurationProjectionSchema,
+        whileAffected: Schema.Struct({ condition: ConditionSchema }),
+      }),
+      Schema.Struct({
+        kind: Schema.Literal("dies"),
+        body: Schema.Literal("absorbed_leaving_equipment"),
+      }),
+    ]),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("attach_to_target"),
     maxCreatureSize: exactOptional(SizeSchema),
     whileAttached: Schema.Struct({
@@ -4454,6 +4469,46 @@ const startBurningEffect = (hit: string): readonly AttackEffectProjection[] => {
       ];
 };
 
+const STABLE_AT_ZERO_HIT_POINTS_TEXT =
+  /If (?:this damage reduces the target to 0 Hit Points|the target is reduced to 0 Hit Points by this attack), the target becomes Stable(?:, and it| but) has the (?<condition>[A-Z][a-z]+) condition for (?<amount>\d+) (?<unit>[a-z]+)\. While (?:\k<condition>|it has the \k<condition> condition), the target(?: also)? has the (?<dependentCondition>[A-Z][a-z]+) condition\.?$/;
+
+const DIES_AT_ZERO_HIT_POINTS_TEXT =
+  /The target dies if it is reduced to 0 Hit Points by this attack\. Its body is then absorbed into the [a-z]+, leaving only equipment behind\.?$/;
+
+/** What the hit does if it reduces its target to 0 Hit Points. */
+const reducedToZeroHitPointsEffect = (
+  issueContext: ProjectionIssueContext,
+  hit: string,
+  entryName: string,
+): readonly AttackEffectProjection[] => {
+  const kind = "target_reduced_to_0_hit_points";
+  if (DIES_AT_ZERO_HIT_POINTS_TEXT.test(hit)) {
+    return [
+      { kind, outcome: { kind: "dies", body: "absorbed_leaving_equipment" } },
+    ];
+  }
+  const groups = hit.match(STABLE_AT_ZERO_HIT_POINTS_TEXT)?.groups;
+  if (groups === undefined) return [];
+  const field = `procedures.${entryName}.reducedToZeroHitPoints`;
+  const condition = targetSavingThrowCondition(issueContext, field);
+  return [
+    {
+      kind,
+      outcome: {
+        kind: "becomes_stable",
+        condition: condition(groups.condition),
+        duration: conditionDuration(
+          issueContext,
+          `${field}.duration`,
+          groups.amount,
+          groups.unit,
+        ),
+        whileAffected: { condition: condition(groups.dependentCondition) },
+      },
+    },
+  ];
+};
+
 type AttachProjection = Extract<
   AttackEffectProjection,
   { readonly kind: "attach_to_target" }
@@ -5107,6 +5162,7 @@ const attackConditionEffects = (
   ...preventedReactionsEffect(hit),
   ...speedDecreaseEffect(issueContext, hit, entryName),
   ...startBurningEffect(hit),
+  ...reducedToZeroHitPointsEffect(issueContext, hit, entryName),
   ...targetSavingThrowAttackEffect(issueContext, hit, entryName),
   ...longRestSaveAttackEffect(issueContext, hit, entryName),
 ];
@@ -5138,6 +5194,8 @@ const attackHitResidual = (hit: string): string =>
     .replace(PREVENTED_REACTIONS_TEXT, "")
     .replace(SPEED_DECREASE_TEXT, "")
     .replace(START_BURNING_TEXT, "")
+    .replace(STABLE_AT_ZERO_HIT_POINTS_TEXT, "")
+    .replace(DIES_AT_ZERO_HIT_POINTS_TEXT, "")
     .replace(
       /if (?:the attack roll|the [A-Za-z ]+) had Advantage(?: on the attack roll)?/i,
       "",
@@ -6810,18 +6868,16 @@ const projectAttackEffect = (
           : { ...grapple, barredAttackName };
       },
     ),
-    Match.when({ kind: "forced_movement" }, (movement) => movement),
-    Match.when(
+    Match.whenOr(
+      { kind: "forced_movement" },
       { kind: "next_attack_roll_disadvantage" },
-      (disadvantage) => disadvantage,
-    ),
-    Match.when(
       { kind: "next_attack_roll_advantage" },
-      (advantage) => advantage,
+      { kind: "prevent_reactions" },
+      { kind: "decrease_speed" },
+      { kind: "start_burning" },
+      { kind: "target_reduced_to_0_hit_points" },
+      (projectedAsAuthored) => projectedAsAuthored,
     ),
-    Match.when({ kind: "prevent_reactions" }, (prevented) => prevented),
-    Match.when({ kind: "decrease_speed" }, (decrease) => decrease),
-    Match.when({ kind: "start_burning" }, (burning) => burning),
     Match.when(
       { kind: "attach_to_target" },
       ({
@@ -7149,6 +7205,7 @@ const projectExecutableProcedure = (
           { kind: "prevent_reactions" },
           { kind: "decrease_speed" },
           { kind: "start_burning" },
+          { kind: "target_reduced_to_0_hit_points" },
           { kind: "attach_to_target" },
           { kind: "target_saving_throw" },
           { kind: "apply_condition_until_long_rest_save" },
@@ -7174,6 +7231,7 @@ const projectExecutableProcedure = (
           { kind: "prevent_reactions" },
           { kind: "decrease_speed" },
           { kind: "start_burning" },
+          { kind: "target_reduced_to_0_hit_points" },
           { kind: "attach_to_target" },
           { kind: "target_saving_throw" },
           { kind: "apply_condition_until_long_rest_save" },

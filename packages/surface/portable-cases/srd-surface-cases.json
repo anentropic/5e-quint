@@ -74728,11 +74728,45 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 7 (2d6) Piercing damage. If the target is a Medium or smaller creature, it has the Prone condition. The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 2
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 6
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "apply_condition_if_target_size_at_most",
+                        "condition": "prone",
+                        "maxCreatureSize": "medium"
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "absorbed_leaving_equipment"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -91205,21 +91239,80 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The spider makes two Bite attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "dex",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "poison",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8
+                          },
+                          "static": 9
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -104000,21 +104093,84 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The familiar makes two Umbral Dagger attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Umbral Dagger",
-                  "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 20,
+                      "long": 60
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 4,
+                            "flat": 3
+                          },
+                          "static": 5
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 4
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "name": "Umbral Dagger"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -165265,11 +165421,45 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 7 (2d6) Piercing damage. If the target is a Medium or smaller creature, it has the Prone condition. The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 2
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 6
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "apply_condition_if_target_size_at_most",
+                        "condition": "prone",
+                        "maxCreatureSize": "medium"
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "absorbed_leaving_equipment"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -181742,21 +181932,80 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The spider makes two Bite attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "dex",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "poison",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8
+                          },
+                          "static": 9
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -194537,21 +194786,84 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The familiar makes two Umbral Dagger attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Umbral Dagger",
-                  "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 20,
+                      "long": 60
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 4,
+                            "flat": 3
+                          },
+                          "static": 5
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 4
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "name": "Umbral Dagger"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -234341,11 +234653,45 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 7 (2d6) Piercing damage. If the target is a Medium or smaller creature, it has the Prone condition. The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 2
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 6
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "apply_condition_if_target_size_at_most",
+                        "condition": "prone",
+                        "maxCreatureSize": "medium"
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "absorbed_leaving_equipment"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -250818,21 +251164,80 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The spider makes two Bite attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "dex",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "poison",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8
+                          },
+                          "static": 9
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -263613,21 +264018,84 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The familiar makes two Umbral Dagger attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Umbral Dagger",
-                  "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 20,
+                      "long": 60
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 4,
+                            "flat": 3
+                          },
+                          "static": 5
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 4
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "name": "Umbral Dagger"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -304672,11 +305140,45 @@
               ],
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 7 (2d6) Piercing damage. If the target is a Medium or smaller creature, it has the Prone condition. The target dies if it is reduced to 0 Hit Points by this attack. Its body is then absorbed into the mouther, leaving only equipment behind.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 2
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 6
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "apply_condition_if_target_size_at_most",
+                        "condition": "prone",
+                        "maxCreatureSize": "medium"
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "absorbed_leaving_equipment"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -321149,21 +321651,80 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The spider makes two Bite attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Bite",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "dex",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "poison",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 8
+                          },
+                          "static": 9
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Bite"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -333756,21 +334317,84 @@
               },
               "actions": [
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 1,
-                  "name": "Multiattack",
-                  "description": "The familiar makes two Umbral Dagger attacks.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Umbral Dagger",
-                  "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "rangeFeet": {
+                      "normal": 20,
+                      "long": 60
+                    },
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "piercing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 4,
+                            "flat": 3
+                          },
+                          "static": 5
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 4
+                          },
+                          "static": 7
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "becomes_stable",
+                          "condition": "poisoned",
+                          "duration": {
+                            "unit": "hour",
+                            "amount": 1
+                          },
+                          "whileAffected": {
+                            "condition": "paralyzed"
+                          }
+                        }
+                      }
+                    ],
+                    "attackType": "melee_or_ranged",
+                    "name": "Umbral Dagger"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }

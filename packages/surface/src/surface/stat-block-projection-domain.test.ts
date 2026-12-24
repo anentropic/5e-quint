@@ -442,6 +442,11 @@ function expectIndependentAttackEffect(effect: ProjectionAttackEffect): void {
       );
       expect([true, undefined]).toContain(burning.creaturesAreUnaffected);
     }),
+    Match.when({ kind: "target_reduced_to_0_hit_points" }, ({ outcome }) => {
+      if (outcome.kind === "dies") return;
+      expect(outcome.duration.amount).toBeGreaterThan(0);
+      expect(outcome.whileAffected.condition).not.toBe(outcome.condition);
+    }),
     Match.when({ kind: "attach_to_target" }, ({ whileAttached, detach }) => {
       expect(STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS).toContain(
         whileAttached.sourceAttacks,

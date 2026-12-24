@@ -515,6 +515,16 @@ const StatBlockAttackBurningRiderSchema = Schema.Struct({
   flammableObjects: Schema.Literals(["any", "not_worn_or_carried"]),
 });
 
+const StatBlockAttackZeroHitPointRiderSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("becomesStable"),
+    condition: Schema.Literal("poisoned"),
+    durationTicks: ElapsedTimeTicksSchema,
+    dependentCondition: Schema.Literal("paralyzed"),
+  }),
+  Schema.Struct({ kind: Schema.Literal("diesAndIsAbsorbed") }),
+]);
+
 const StatBlockAttackAttachRiderSchema = Schema.Struct({
   sourceAttacks: Schema.Literals(STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS),
   targetSizePredicate: Schema.optionalKey(
@@ -635,6 +645,7 @@ const SelectedStatBlockAttackHitEffectsSchema = Schema.Struct({
   limitRider: Schema.optionalKey(StatBlockAttackLimitRiderSchema),
   burningRider: Schema.optionalKey(StatBlockAttackBurningRiderSchema),
   attachRider: Schema.optionalKey(StatBlockAttackAttachRiderSchema),
+  zeroHitPointRider: Schema.optionalKey(StatBlockAttackZeroHitPointRiderSchema),
   hitPointMaximumDecrease: Schema.optionalKey(
     Schema.Struct({
       ...HitPointMaximumDecreaseSchema.fields,

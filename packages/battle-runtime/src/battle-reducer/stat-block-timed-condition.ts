@@ -1,9 +1,12 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.TIMED_CONDITION_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.GRADED_SAVING_THROW_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.CONDITION_UNTIL_END_TURN_SAVE_ON_HIT
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.REDUCED_TO_ZERO_HIT_POINTS_ON_HIT
 // The conditions a stat block attack's hit gives its target: until a turn, past
 // the battle, or for what a failed saving throw against the hit says.
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
+import type { ElapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
+import type { Condition } from "@dnd/shared/types";
 import { Match } from "effect";
 import {
   battleCreatureWithActiveEffects,
@@ -22,6 +25,7 @@ import type {
   StatBlockAttackSavingThrowFailure,
   StatBlockAttackSavingThrowRider,
   StatBlockAttackLastingConditionRider,
+  StatBlockAttackStableTargetRider,
   StatBlockAttackTimedConditions,
   StatBlockAttackTurnConditionRider,
 } from "../battle-action-options.ts";
@@ -172,7 +176,11 @@ export function battleWithStatBlockAttackSavingThrowFailure(
                 conditionUntilEndTurnSave: (untilSave) =>
                   conditionUntilEndTurnSave(hit, untilSave),
                 conditionForDuration: (lasting) =>
-                  conditionForDuration(hit, target, lasting),
+                  conditionForDuration(hit, target, {
+                    ...lasting,
+                    dependentCondition: lasting.conditionUntilDamage,
+                    endsOnDamage: true,
+                  }),
               }),
             ),
           ),
@@ -238,28 +246,61 @@ function conditionUntilEndTurnSave(
   };
 }
 
+/** A condition for a time, with the one that depends on it unless kept away. */
 function conditionForDuration(
-  hit: SavingThrowFailureHit,
+  hit: Pick<TimedConditionHit, "state" | "attackerId">,
   target: BattleCreatureState,
   {
     condition,
-    conditionUntilDamage,
+    dependentCondition,
     durationTicks,
-  }: StatBlockAttackConditionForDuration,
+    endsOnDamage,
+  }: {
+    readonly condition: Condition;
+    readonly dependentCondition: Condition;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly endsOnDamage: boolean;
+  },
 ): HitCondition {
   const expiresAt = { kind: "duration" as const, durationTicks };
   return conditionIsKeptFromCreature(
     hit.state,
     hit.attackerId,
     target,
-    conditionUntilDamage,
+    dependentCondition,
   )
     ? { conditions: [condition], end: { kind: "expiry" }, expiresAt }
     : {
-        conditions: [condition, conditionUntilDamage],
-        end: { kind: "dependentConditionEndsOnDamage" },
+        conditions: [condition, dependentCondition],
+        end: { kind: "dependentCondition", endsOnDamage },
         expiresAt,
       };
+}
+
+/**
+ * The creature that the hit left Stable, with the conditions it then gives:
+ * "it has the Poisoned condition for 1 hour. While Poisoned, the target also
+ * has the Paralyzed condition." (Phase Spider, Bite)
+ */
+export function creatureWithStableTargetConditions(
+  hit: Pick<TimedConditionHit, "state" | "attackerId"> & {
+    readonly procedureRef: BattleStatBlockProcedureExecutionRef;
+  },
+  target: BattleCreatureState,
+  rider: StatBlockAttackStableTargetRider,
+): BattleCreatureState {
+  return conditionIsKeptFromCreature(
+    hit.state,
+    hit.attackerId,
+    target,
+    rider.condition,
+  )
+    ? target
+    : withHitCondition(
+        hit,
+        target,
+        conditionForDuration(hit, target, { ...rider, endsOnDamage: false }),
+      );
 }
 
 type HitConditionSource = {
@@ -271,7 +312,7 @@ type HitConditionEnd =
   | "expiry"
   | "followUpSave"
   | "endTurnSave"
-  | "dependentConditionEndsOnDamage";
+  | "dependentCondition";
 
 /** What a hit's condition effect says besides its source. */
 type HitCondition = {

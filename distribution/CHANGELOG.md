@@ -2,6 +2,21 @@
 
 ## 0.2.0 — unreleased
 
+- Stat Block attacks run whose hit does something to a target it reduces to 0 Hit
+  Points: the Phase Spider's Bite, the Gibbering Mouther's Bite and the Vampire
+  Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The
+  spider and the familiar leave the target Stable, a monster included, Poisoned
+  for 1 hour, and Paralyzed while Poisoned, unless the damage left over kills it
+  outright. The mouther kills its target and
+  absorbs the body, so Revivify can't target it (ASSUMPTIONS A165). A battle
+  still can't start with a Vampire Familiar, whose Immunity to the Charmed
+  condition has an exception. Breaking: an authored `onHit` effect's `kind` can
+  be `target_reduced_to_0_hit_points`; the attack option can have
+  `zeroHitPointRider`; a monster's `zeroHpLifecycle` can have the policy
+  `usesDeathSavingThrows`; a combatant can have `bodyAbsorbed`; and a condition
+  effect's `end` is `dependentCondition`, with `endsOnDamage`, instead of
+  `dependentConditionEndsOnDamage`, so a play session saved while the
+  Homunculus's poison lasts can't be continued.
 - The Roper's Tentacle runs, the first Stat Block attack whose hit deals no
   damage. It holds up to six creatures, each Poisoned until its grapple ends. The
   table reports a destroyed tentacle with the new `destroyGrapplingPart` command,
@@ -169,7 +184,7 @@
   `onFailByFiveOrMore` and an `onFail` that is an
   `apply_condition_until_repeated_save`; the attack option's
   `savingThrowRider.onFailure` is now a union with a `kind`; and a condition
-  effect's `end` can be `followUpSave` or `dependentConditionEndsOnDamage`.
+  effect's `end` can be `followUpSave` or `dependentCondition`.
 - A Petrified creature has Resistance to all damage and Immunity to the Poisoned
   condition.
 - The saving throw a hit calls for now has Advantage from a feature that helps

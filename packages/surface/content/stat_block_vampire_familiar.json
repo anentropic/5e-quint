@@ -24,21 +24,84 @@
     },
     "actions": [
       {
-        "description": "The familiar makes two Umbral Dagger attacks.",
-        "kind": "textOnly",
-        "name": "Multiattack",
+        "kind": "executable",
+        "procedure": {
+          "dispatches": [
+            {
+              "count": {
+                "kind": "literal",
+                "value": 2
+              },
+              "procedureOrdinal": 2
+            }
+          ],
+          "kind": "multiattack",
+          "name": "Multiattack"
+        },
         "procedureOrdinal": 1,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }
       },
       {
-        "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition.",
-        "kind": "textOnly",
-        "name": "Umbral Dagger",
+        "kind": "executable",
+        "procedure": {
+          "attackAbility": "str",
+          "attackBonus": {
+            "kind": "literal",
+            "value": 5
+          },
+          "attackType": "melee_or_ranged",
+          "kind": "attack_roll",
+          "name": "Umbral Dagger",
+          "onHit": [
+            {
+              "amount": {
+                "expr": {
+                  "dice": 1,
+                  "dieSize": 4,
+                  "flat": 3
+                },
+                "kind": "fixed",
+                "static": 5
+              },
+              "damageType": "piercing",
+              "kind": "damage"
+            },
+            {
+              "amount": {
+                "expr": {
+                  "dice": 3,
+                  "dieSize": 4
+                },
+                "kind": "fixed",
+                "static": 7
+              },
+              "damageType": "necrotic",
+              "kind": "damage"
+            },
+            {
+              "kind": "target_reduced_to_0_hit_points",
+              "outcome": {
+                "condition": "poisoned",
+                "duration": {
+                  "amount": 1,
+                  "unit": "hour"
+                },
+                "kind": "becomes_stable",
+                "whileAffected": {
+                  "condition": "paralyzed"
+                }
+              }
+            }
+          ],
+          "rangeFeet": {
+            "long": 60,
+            "normal": 20
+          },
+          "reachFeet": 5
+        },
         "procedureOrdinal": 2,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }

@@ -127,6 +127,7 @@ describe("Melee or Ranged Attack Roll RAW fidelity", () => {
       120,
       { kind: "returns", to: "hand_or_hovering_within_5_feet" },
     ],
+    ["Vampire Familiar", "Umbral Dagger", "str", 5, 20, 60, undefined],
     ["Warrior Infantry", "Spear", "str", 5, 20, 60, GEAR(2)],
     [
       "Werebear",
@@ -162,13 +163,13 @@ describe("Melee or Ranged Attack Roll RAW fidelity", () => {
     },
   );
 
-  test.each([
-    ["Ice Devil", "Ice Spear"],
-    ["Vampire Familiar", "Umbral Dagger"],
-  ])("%s's %s stays text-only for its extra effect", (name, attack) => {
-    expect(authoredAttacks(name)).toEqual([]);
-    expect(rawProcedure(name, attack)).toMatchObject({ kind: "textOnly" });
-  });
+  test.each([["Ice Devil", "Ice Spear"]])(
+    "%s's %s stays text-only for its extra effect",
+    (name, attack) => {
+      expect(authoredAttacks(name)).toEqual([]);
+      expect(rawProcedure(name, attack)).toMatchObject({ kind: "textOnly" });
+    },
+  );
 
   test("RAW projects what the attack throws from its Gear, its own text, or neither", () => {
     expect(rawProcedure("Ogre", "Javelin")).toMatchObject({

@@ -2744,3 +2744,44 @@ has Grappled" doesn't limit the attacks to a tentacle that holds a creature.
 [A tentacle destroyed](packages/battle-runtime/src/battle-reducer/destroy-grappling-part.ts) ·
 [The condition ended](packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts) ·
 [Rule](packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt).
+
+## A165: A hit that does something to a target it reduces to 0 Hit Points
+
+**Assumption:** The Phase Spider's Bite and the Vampire Familiar's Umbral Dagger
+leave a target they reduce to 0 Hit Points Stable, Poisoned for 1 hour, and
+Paralyzed while Poisoned. The Gibbering Mouther's Bite kills it and leaves no
+body.
+
+- A monster, which would die at 0 Hit Points, becomes Stable too. It is then
+  Unconscious, takes failed Death Saving Throws from damage as a character does,
+  and dies at 0 Hit Points again once it has regained any.
+- Damage left over that equals or exceeds the target's Hit Point maximum still
+  kills it, a character or a monster. It is then neither Stable nor Poisoned.
+- A target that already has 0 Hit Points isn't reduced to 0. Another hit does
+  what any hit does to it: the target is no longer Stable, or it is one step
+  nearer to death, and its body isn't absorbed.
+- What keeps the target at 1 Hit Point comes first: Death Ward, or an attacker
+  that knocks the target out. Relentless Endurance can answer the spider's and
+  the familiar's attacks unless the damage left over kills outright. It can't
+  answer the mouther's Bite, which always does.
+- Hit Points regained end neither Poisoned nor Paralyzed. An effect that ends
+  Poisoned ends both; one that ends Paralyzed leaves Poisoned. A target that is
+  Immune to Poisoned gets neither, and is still Stable.
+- A creature without a body can't be the target of Revivify.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Phase Spider,"
+Bite: "If this damage reduces the target to 0 Hit Points, the target becomes
+Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target
+also has the Paralyzed condition." "Vampire Familiar," Umbral Dagger, says the
+same. "Gibbering Mouther," Bite: "The target dies if it is reduced to 0 Hit
+Points by this attack. Its body is then absorbed into the mouther, leaving only
+equipment behind." `.references/srd-5.2.1/playing-the-game.md`, "Dropping to 0
+Hit Points," has a monster die at once, and a character die when the damage left
+over equals or exceeds its Hit Point maximum. Nothing says whether "becomes
+Stable" replaces those deaths. It is read as replacing the first, since the
+sentence says "the target" of any creature, and not Instant Death.
+
+[The drop to 0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
+[The conditions](packages/battle-runtime/src/battle-reducer/stat-block-timed-condition.ts) ·
+[Which attacks](packages/battle-runtime/src/statblock-attack-zero-hit-point-support.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit.qnt).

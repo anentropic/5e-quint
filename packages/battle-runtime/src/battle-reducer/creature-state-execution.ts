@@ -52,6 +52,7 @@ export {
 } from "./creature-hit-point-state.ts";
 
 import { collectedArmorClass } from "./armor-class-collector.ts";
+import { optionalProperty } from "../optional-property.ts";
 import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
 import {
   activeDruidWildShapeEffect,
@@ -450,6 +451,7 @@ export function combatantSnapshot(
     size: combatantEffectiveSize(state, combatant),
     exhaustionLevel: combatant.exhaustionLevel,
     zeroHpLifecycle: combatantZeroHpLifecycleSnapshot(combatant),
+    ...optionalProperty("bodyAbsorbed", combatant.bodyAbsorbed),
     conditions: activeConditions(
       combatantConditions(state, combatant),
       sourceGrapple !== null,

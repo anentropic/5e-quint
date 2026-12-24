@@ -1,5 +1,6 @@
 import { isSpatialQualificationIssue } from "./ranged-attack-close-combat.ts";
 import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackZeroHitPointOutcome } from "../statblock-attack-zero-hit-point-support.ts";
 import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import { hitDamageDecisions } from "./hit-damage-type-decisions.ts";
 import { SINGLE_ATTACK_KEY } from "./spell-emanation-target-damage.ts";
@@ -1929,6 +1930,7 @@ function resolveReactionAttackDamageTransaction(input: {
     ),
     timedConditions: attackTimedConditions(attack),
     limit: attackLimit(attack),
+    zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
     damageDisposition: fillSet.damageDisposition,
     ...pathDamageApplication,
     concentrationSavingThrow: primaryConcentrationSavingThrow,

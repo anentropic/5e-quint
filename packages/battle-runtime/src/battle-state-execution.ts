@@ -5610,6 +5610,11 @@ type BattleCreatureStateCommon = {
   readonly zeroHpLifecycle: ZeroHpLifecycle;
   /** When the creature died, or null while it lives. */
   readonly deathTime: BattleCreatureDeathTime | null;
+  /**
+   * The monster that killed the creature absorbed its body (the Gibbering
+   * Mouther's Bite): only its equipment is left.
+   */
+  readonly bodyAbsorbed?: true;
   /** The creature's Exhaustion level, which only suffocating and returning to life change. */
   readonly exhaustionLevel: BattleExhaustionLevel;
   readonly reactionAvailable: boolean;
@@ -11091,6 +11096,8 @@ type BattleCreatureSnapshotCommon = {
   readonly size: Size;
   readonly exhaustionLevel: BattleExhaustionLevel;
   readonly zeroHpLifecycle: BattleCreatureZeroHpLifecycleSnapshot;
+  /** Present only once nothing but the dead creature's equipment is left. */
+  readonly bodyAbsorbed?: true;
   readonly conditions: readonly Condition[];
   /** Present only while the creature isn't on the battlefield. */
   readonly awayFromBattlefield?: BattleCreatureAwayPlace;

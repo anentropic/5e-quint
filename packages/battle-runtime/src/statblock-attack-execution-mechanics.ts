@@ -21,6 +21,7 @@ import { supportedStatBlockAttackMovementAndNextAttackRiders } from "./statblock
 import { supportedStatBlockAttackSavingThrowRiders } from "./statblock-attack-saving-throw-support.ts";
 import { supportedStatBlockAttackTimedConditionRiders } from "./statblock-attack-timed-condition-support.ts";
 import { supportedStatBlockAttackStraightMovementRiderEffects } from "./statblock-attack-straight-movement-support.ts";
+import { supportedStatBlockAttackZeroHitPointRiders } from "./statblock-attack-zero-hit-point-support.ts";
 
 export type StatBlockAttackMechanicsSupportIssue =
   | {
@@ -51,8 +52,8 @@ export function statBlockProcedureEffectIsSupported(
  * An attack roll's hit effect the battle applies: its damage or a rider after
  * it. A drain, a straight-movement rider, a grapple, a condition for a time,
  * a push or pull, Advantage or Disadvantage on a next attack roll, a limit on
- * Reactions or Speed, a fire and an attachment are hit riders only: no save or
- * support runtime applies one.
+ * Reactions or Speed, a fire, an attachment and what a hit does at 0 Hit Points
+ * are hit riders only: no save or support runtime applies one.
  */
 function statBlockAttackHitEffectIsSupported(
   effect: CreatureAttackRollMechanics["onHit"][number],
@@ -67,7 +68,8 @@ function statBlockAttackHitEffectIsSupported(
  * The hit's riders after its damage: a size-gated condition, a drain, a
  * straight-movement rider, a grapple, conditions for a time, a push or pull,
  * Advantage or Disadvantage on a next attack roll, a saving throw, a limit on
- * Reactions or Speed, a fire it starts, or an attachment.
+ * Reactions or Speed, a fire it starts, an attachment, or what it does at 0 Hit
+ * Points.
  */
 function statBlockAttackHitRidersAreSupported(
   attack: CreatureAttackRollMechanics,
@@ -83,6 +85,7 @@ function statBlockAttackHitRidersAreSupported(
     supportedStatBlockAttackLimitRiders,
     supportedStatBlockAttackBurningRiders,
     supportedStatBlockAttackAttachRiders,
+    supportedStatBlockAttackZeroHitPointRiders,
   ].every((supportedRiders) => supportedRiders(attack) !== null);
 }
 
