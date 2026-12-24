@@ -146,6 +146,7 @@ import {
   omitRuntimeDetachedClassSpellChoices,
   type ClassSpellChoiceKind,
 } from "./class-spell-choice-projection.ts";
+import { weaponsWithDawnUses } from "./weapon-dawn-use-handoff.ts";
 
 export type CharacterBattleRuntimeIssueMessage = (
   issue: BattleCreatureInitIssue | BattleStateInitIssue,
@@ -733,11 +734,12 @@ export function characterBattleWeaponAttackInitProjectionFromWeaponProficiencies
   )?.attack;
   return Result.map(
     characterOtherOwnedWeapons({ ...input, weaponProficiencies }),
-    (otherOwnedWeapons) => ({
-      attack: attack ?? null,
-      offHandAttack,
-      otherOwnedWeapons,
-    }),
+    (otherOwnedWeapons) =>
+      weaponsWithDawnUses(input.build.equipment, {
+        attack: attack ?? null,
+        offHandAttack,
+        otherOwnedWeapons,
+      }),
   );
 }
 
@@ -1374,13 +1376,18 @@ export function ammunitionMagicForBattle(
   );
 }
 
-function magicTemplateVariantForBattle(
+function magicTemplateVariantForBattle<Magic extends CharacterWeaponMagic>(
   resolved: Result.Result<MagicTemplateVariantResolution, string>,
-  admit: typeof admitWeaponMagicTemplateVariant,
+  admit: (
+    resolution: MagicTemplateVariantResolution,
+  ) => Result.Result<
+    Magic,
+    Result.Result.Failure<ReturnType<typeof admitWeaponMagicTemplateVariant>>
+  >,
   refusedUnitId: (
     resolution: MagicTemplateVariantResolution,
   ) => UnitRecord["id"],
-): Result.Result<WeaponBonusTemplateMagic, BattleCreatureInitIssue> {
+): Result.Result<Magic, BattleCreatureInitIssue> {
   if (Result.isFailure(resolved))
     return battleCreatureInitIssue(resolved.failure);
   const admitted = admit(resolved.success);

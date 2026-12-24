@@ -3,8 +3,10 @@
 import assert from "node:assert/strict";
 
 import { unitId } from "@dnd/shared/game-facts";
+import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 
+import javelinOfLightningInput from "../../surface/content/magic_item_javelin_of_lightning.json";
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import type { BattleRuntimeSession } from "./index.ts";
@@ -13,6 +15,7 @@ import type {
   WeaponBonusTemplateMagic,
 } from "./character-weapon-execution-schema.ts";
 import { battleObjectId } from "./identity.ts";
+import { admitWeaponMagicTemplateVariant } from "./procedure-admission/weapon-magic-template.ts";
 import {
   magicWeaponUnitId,
   spellCasterId,
@@ -194,6 +197,31 @@ describe("Weapon, +1, +2, or +3 in Battle", () => {
     });
   });
 
+  test("True Strike can deal a Javelin of Lightning's Lightning damage", () => {
+    const attack = zeroAbilityWeaponAttack("weapon_javelin");
+    const template = decodeUnitRecordSync(javelinOfLightningInput);
+    assert(template.kind === "weapon_template");
+    const magic = Result.getOrThrow(
+      admitWeaponMagicTemplateVariant({
+        template,
+        variant: template.variants[0],
+      }),
+    );
+    const damageTypes = (weapon: typeof attack.weapon) => {
+      const { initialHoles } = spellAct({
+        session: trueStrikeBattle({ ...attack, weapon }, "simple"),
+        spellId: trueStrikeUnitId,
+      });
+      return requireHole(initialHoles, "damageTypeChoice").choices;
+    };
+    expect(damageTypes(attack.weapon)).toEqual(["radiant", "piercing"]);
+    expect(damageTypes({ ...attack.weapon, magic })).toEqual([
+      "radiant",
+      "piercing",
+      "lightning",
+    ]);
+  });
+
   test("True Strike adds the +2 weapon's bonus to its attack and damage rolls", () => {
     expect(
       trueStrikeWithLongsword(trueStrikeBattle(magicLongswordAttack(2))),
@@ -247,6 +275,7 @@ describe("Weapon, +1, +2, or +3 in Battle", () => {
 /** A level 5 Wizard, spellcasting modifier +3 and Proficiency Bonus +3. */
 function trueStrikeBattle(
   attack: ReturnType<typeof zeroAbilityWeaponAttack>,
+  category: "simple" | "martial" = "martial",
 ): BattleRuntimeSession {
   const trueStrike = decodeUnitRecordSync(trueStrikeInput);
   assert(trueStrike.kind === "spell");
@@ -257,9 +286,7 @@ function trueStrikeBattle(
     attack,
     casterClassLevels: [{ className: "wizard", level: classLevel(5) }],
     casterProficiencyBonus: proficiencyBonus(3),
-    casterWeaponProficiencies: [
-      { kind: "weapon_category", category: "martial" },
-    ],
+    casterWeaponProficiencies: [{ kind: "weapon_category", category }],
     targetHp: 20,
     targetMaxHp: 20,
   });

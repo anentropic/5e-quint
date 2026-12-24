@@ -346,6 +346,11 @@ export {
 } from "./attunement.ts";
 
 export {
+  applyCharacterSheetWeaponDawnReset,
+  type CharacterSheetWeaponDawnResetIssue,
+} from "./weapon-dawn-reset.ts";
+
+export {
   applyCharacterSheetOwnedItemDawnRecharge,
   discoverCharacterSheetOwnedItemDawnRecharge,
   type CharacterSheetOwnedItemDawnRechargeHole,

@@ -230,6 +230,7 @@ const HELD_BACK_BY_DIRECTED_MOVE = {
   consumeHeldPotion: false,
   activateHeldItemCharge: false,
   throwWornItemCharges: false,
+  throwWeaponAsBolt: false,
   rollHeldItemDestruction: false,
   changeWeaponGrip: false,
   exchangeSpellSlotForFeatureUse: false,

@@ -544,6 +544,8 @@ function characterWeaponPresentationSuffixes(
       ? [abilityPresentationName(attack.ability)]
       : [];
   return [
+    // The bonus of a +N weapon is in its name.
+    ...(attack.weapon.magic?.kind === "thrownBoltTemplate" ? ["magic"] : []),
     ...abilitySuffix,
     ...characterWeaponDamageTypeSuffix(attack, baseAttack, source),
     ...magicAmmunitionSuffix(attack),

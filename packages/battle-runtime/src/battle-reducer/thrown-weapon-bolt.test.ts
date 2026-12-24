@@ -1,0 +1,682 @@
+// KERNEL-COVERAGE: parity-witness BATTLE.ITEM.THROWN_WEAPON_BOLT
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test magic-item.thrown-weapon-bolt
+// RAW: .references/srd-5.2.1/magic-items.md, "Javelin of Lightning": "Each time
+// you make an attack roll with this magic weapon and hit, you can have it deal
+// Lightning damage instead of Piercing damage." "When you throw this weapon at
+// a target no farther than 120 feet from you, you can forgo making a ranged
+// attack roll and instead turn the weapon into a bolt of lightning. This bolt
+// forms a 5-foot-wide Line between you and the target. The target and each
+// other creature in the Line (excluding you) makes a DC 13 Dexterity saving
+// throw, taking 4d6 Lightning damage on a failed save or half as much damage on
+// a successful one. Immediately after dealing this damage, the weapon reappears
+// in your hand. This property can't be used again until the next dawn."
+import { statBlockId, unitId } from "@dnd/shared/game-facts";
+import {
+  DieRollResult,
+  DifficultyClass,
+  movementFeet,
+} from "@dnd/shared/types";
+import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
+import { Result } from "effect";
+import { describe, expect, test } from "vitest";
+
+import {
+  magicSuppressionEmanationEffectTemplateForTest,
+  magicSuppressionEmanationMembershipForTest,
+} from "../antimagic-field.test-support.ts";
+import { battleRuntimeSessionWithState } from "../battle-runtime-context.ts";
+import {
+  restoreBattleRuntimeContinuation,
+  retainBattleRuntimeContinuation,
+} from "../battle-runtime-transaction.ts";
+import {
+  attackRollFill,
+  attackTargetFill,
+  battleAreaId,
+  battleId,
+  battleObjectId,
+  battleStateWithAllocatedEffectForTest,
+  battleTablePositionId,
+  characterSeed,
+  combatantId,
+  damageRollFillWithGroups,
+  findHole,
+  resolveBattleSubject,
+  savingThrowOutcomeFill,
+  statBlockCatalog,
+  statBlockCreatureInit,
+  testBattleCreatureStateWithConditions,
+  startBattleSessionRight,
+  testCharacterWeaponAttackForUnit,
+  testDaggerAttack,
+  testShortswordAttack,
+  unitLibrary,
+} from "../battle-runtime.test-support.ts";
+import type {
+  BattleFill,
+  BattleHole,
+  BattleState,
+} from "../battle-state-execution.ts";
+import { battleTable } from "../battle-table.test-support.ts";
+import type { WeaponThrownBoltTemplateMagic } from "../character-weapon-execution-schema.ts";
+import {
+  discoverBattleActs,
+  type BattleRuntimeSession,
+  type CombatantId,
+} from "../index.ts";
+import { requireCombatant } from "../unit-profile-admission-creature-fixture.test-support.ts";
+import { ATTACK_ACTION_ATTACK_COUNT_SCALING_SUPPORT_PROFILE } from "../unit-feature-support.ts";
+import { damageTypesWithMagicHitDamageType } from "./attack-damage-apply.ts";
+import { battleStateWithGroundObjects } from "./battle-object-lifecycle.ts";
+import {
+  characterBoundWeaponAttacks,
+  isCharacterBattleCreatureState,
+} from "./creature-state-queries.ts";
+import {
+  ownedWeaponIsHeld,
+  stateWithOwnedWeaponChange,
+} from "./owned-weapon-custody.ts";
+
+const throwerId = combatantId("bolt-thrower");
+const targetId = combatantId("bolt-target");
+const behindId = combatantId("bolt-behind");
+const javelinUnitId = unitId("weapon_javelin");
+const javelinId = battleObjectId("main:weapon_javelin");
+const secondJavelinId = battleObjectId("main:weapon_javelin#2");
+const offHandJavelinId = battleObjectId("off:weapon_javelin");
+const daggerId = battleObjectId("main:weapon_dagger");
+
+type Seed = Omit<Partial<Parameters<typeof characterSeed>[0]>, "combatantId">;
+type BoltState = WeaponThrownBoltTemplateMagic["boltState"];
+
+function javelin(boltState: BoltState = "ready") {
+  const attack = testCharacterWeaponAttackForUnit(javelinUnitId);
+  const magic: WeaponThrownBoltTemplateMagic = {
+    kind: "thrownBoltTemplate",
+    templateUnitId: unitId("magic_item_javelin_of_lightning"),
+    variantId: "magic_item_javelin_of_lightning",
+    hitDamageType: { from: "piercing", to: "lightning" },
+    bolt: {
+      targetRangeFeet: movementFeet(120),
+      lineWidthFeet: movementFeet(5),
+      save: { ability: "dex", dc: DifficultyClass.make(13) },
+      damage: { damageType: "lightning", dice: 4, dieSize: 6 },
+    },
+    boltState,
+  };
+  return {
+    ...attack,
+    weapon: { ...attack.weapon, magic },
+  };
+}
+
+const held = (boltState?: BoltState): Seed => ({
+  attack: javelin(boltState),
+  selectedLoadout: {
+    weapon: { itemId: javelinId, unitId: javelinUnitId, grip: "one_handed" },
+  },
+});
+
+/** A Dagger in hand and Javelins of Lightning at the belt. */
+const carried = (...boltStates: readonly BoltState[]): Seed => {
+  const [first, ...others] = boltStates.map((boltState, index) => {
+    const itemId = index === 0 ? javelinId : secondJavelinId;
+    return { itemId, attack: javelin(boltState) };
+  });
+  if (first === undefined) throw new Error("Expected a javelin to carry.");
+  return {
+    attack: testDaggerAttack(),
+    selectedLoadout: {
+      weapon: {
+        itemId: daggerId,
+        unitId: unitId("weapon_dagger"),
+        grip: "one_handed",
+      },
+    },
+    otherOwnedWeapons: [first, ...others],
+  };
+};
+
+const extraAttack: NonNullable<Seed["characterUnitRefs"]>[number] = {
+  unit: unitLibrary.requireUnit("fighter_extra_attack"),
+  supportProfiles: [
+    {
+      kind: ATTACK_ACTION_ATTACK_COUNT_SCALING_SUPPORT_PROFILE,
+      additionalAttacks: 1,
+    },
+  ],
+};
+
+function boltSession(thrower: Seed = held()): BattleRuntimeSession {
+  const other = { currentHp: 60, maxHp: 60, attack: null };
+  return startBattleSessionRight({
+    battleId: battleId("battle:javelin-of-lightning"),
+    combatants: [
+      characterSeed({ initiative: 20, ...thrower, combatantId: throwerId }),
+      characterSeed({ ...other, initiative: 10, combatantId: targetId }),
+      characterSeed({ ...other, initiative: 5, combatantId: behindId }),
+    ],
+  });
+}
+
+function bolts(session: BattleRuntimeSession) {
+  return discoverBattleActs(session).flatMap(({ subject, initialHoles }) =>
+    subject.tag === "runtimeCommand" && subject.command === "throwWeaponAsBolt"
+      ? [{ subject, hole: findHole(initialHoles, "savingThrowOutcome") }]
+      : [],
+  );
+}
+
+function boltOf(session: BattleRuntimeSession) {
+  const [act] = bolts(session);
+  if (act === undefined) throw new Error("Expected a bolt.");
+  return act;
+}
+
+/** The creatures in the Line, by whether each one saved. */
+function lineFill(
+  hole: BattleHole,
+  saved: readonly (readonly [CombatantId, boolean])[],
+  originAnchorId = throwerId,
+) {
+  const { value, ...fill } = savingThrowOutcomeFill(
+    hole,
+    saved.map(([id, succeeded]) => ({
+      targetId: id,
+      succeeded,
+      withoutRoll: true as const,
+    })),
+  );
+  return {
+    ...fill,
+    value: {
+      area: { originAnchorId, affectedTargetIds: saved.map(([id]) => id) },
+      outcomes: value.outcomes,
+    },
+  };
+}
+
+/** Throws the bolt, answers the saves and deals the damage. */
+function thrown(
+  session: BattleRuntimeSession,
+  saved: Parameters<typeof lineFill>[1] = [[targetId, false]],
+  dice: readonly number[] = [1, 2, 3, 5],
+) {
+  const { subject, hole } = boltOf(session);
+  const table = battleTable(session);
+  table.answer(subject);
+  const damage = table.hole(
+    table.answer(subject, lineFill(hole, saved)),
+    "rolledDice",
+  );
+  const { tag, ...result } = table.tryAnswer(
+    subject,
+    damageRollFillWithGroups(damage, [dice]),
+  );
+  if (tag !== "settled" || !("session" in result))
+    throw new Error(`Expected the bolt to settle, got ${tag}.`);
+  return { damage, session: result.session };
+}
+
+function refusal(
+  session: BattleRuntimeSession,
+  fills: readonly BattleFill[],
+): string | undefined {
+  const { subject } = boltOf(session);
+  const result = resolveBattleSubject({ state: session.state, subject, fills });
+  return result.tag === "invalid" ? result.message : undefined;
+}
+
+function thrower(state: BattleState) {
+  const creature = requireCombatant(state, throwerId);
+  if (!isCharacterBattleCreatureState(creature))
+    throw new Error("Expected a character.");
+  return creature;
+}
+
+function damageTo(
+  before: BattleRuntimeSession,
+  after: BattleRuntimeSession,
+  id: CombatantId,
+) {
+  return (
+    requireCombatant(before.state, id).hp - requireCombatant(after.state, id).hp
+  );
+}
+
+/** What each of the thrower's javelins has left, by its object. */
+function boltStates(state: BattleState) {
+  return Object.fromEntries(
+    characterBoundWeaponAttacks(thrower(state)).flatMap(
+      ({ weaponObjectId, weapon: { magic } }) =>
+        magic?.kind === "thrownBoltTemplate"
+          ? [[weaponObjectId, magic.boltState]]
+          : [],
+    ),
+  );
+}
+
+function withState(
+  session: BattleRuntimeSession,
+  changes: Partial<BattleState>,
+) {
+  return battleRuntimeSessionWithState(session, {
+    ...session.state,
+    ...changes,
+  });
+}
+
+function withAntimagicField(session: BattleRuntimeSession, id: CombatantId) {
+  return battleRuntimeSessionWithState(
+    session,
+    battleStateWithAllocatedEffectForTest({
+      state: session.state,
+      ownerId: id,
+      effect: magicSuppressionEmanationEffectTemplateForTest({
+        areaId: battleAreaId("javelin:antimagic"),
+        aura: magicSuppressionEmanationMembershipForTest({
+          sourceCombatantId: id,
+          originIncluded: true,
+          nonOriginCombatantIds: [],
+        }),
+      }),
+    }),
+  );
+}
+
+describe("a Javelin of Lightning thrown as a bolt", () => {
+  test("asks for a DC 13 Dexterity save in a 5-foot-wide Line to a target within 120 feet", () => {
+    const session = boltSession();
+    expect(bolts(session)).toHaveLength(1);
+    const { subject, hole } = boltOf(session);
+    expect(subject).toEqual({
+      tag: "runtimeCommand",
+      actorId: throwerId,
+      command: "throwWeaponAsBolt",
+      weaponObjectId: javelinId,
+    });
+    expect(hole).toMatchObject({
+      ability: "dex",
+      dc: { kind: "fixed", dc: 13 },
+      targetIds: [targetId, behindId],
+      areaInput: {
+        kind: "areaMembership",
+        originAnchorId: throwerId,
+        lineToTarget: { targetRangeFeet: 120, widthFeet: 5 },
+      },
+    });
+  });
+
+  test("deals 4d6 Lightning damage, half to a creature that saves, and is back in hand", () => {
+    const before = boltSession();
+    const { damage, session } = thrown(before, [
+      [targetId, false],
+      [behindId, true],
+    ]);
+    expect(damage.label).toBe("Thrown weapon bolt damage (4d6 lightning)");
+    expect(damageTo(before, session, targetId)).toBe(11);
+    expect(damageTo(before, session, behindId)).toBe(5);
+    expect(damageTo(before, session, throwerId)).toBe(0);
+    expect(
+      ownedWeaponIsHeld(session.state, thrower(session.state), javelinId),
+    ).toBe(true);
+    expect(boltStates(session.state)).toEqual({
+      [javelinId]: "spentUntilDawn",
+    });
+  });
+
+  test("is spent for the rest of the battle, while the javelin still attacks", () => {
+    const before = boltSession();
+    const { session } = thrown(before);
+    const nextTurn = withState(session, {
+      currentTurnResources: before.state.currentTurnResources,
+    });
+    expect(bolts(nextTurn)).toEqual([]);
+    expect(
+      discoverBattleActs(nextTurn).some(
+        ({ subject }) =>
+          subject.tag === "action" && subject.action === "attack",
+      ),
+    ).toBe(true);
+    expect(bolts(boltSession(held("spentUntilDawn")))).toEqual([]);
+  });
+
+  test("takes the place of one attack of the Attack action", () => {
+    const attacks = (session: BattleRuntimeSession) =>
+      discoverBattleActs(session).filter(
+        ({ subject }) =>
+          subject.tag === "action" && subject.action === "attack",
+      ).length;
+    const single = thrown(boltSession()).session;
+    expect(attacks(single)).toBe(0);
+    const twice = thrown(
+      boltSession({ ...held(), characterUnitRefs: [extraAttack] }),
+    ).session;
+    expect(attacks(twice)).toBeGreaterThan(0);
+  });
+
+  test("can be the second attack of the action, from another javelin", () => {
+    const before = boltSession({
+      ...held(),
+      otherOwnedWeapons: [
+        {
+          itemId: secondJavelinId,
+          attack: javelin("ready"),
+        },
+      ],
+      characterUnitRefs: [extraAttack],
+      selectedLoadout: {
+        weapon: {
+          itemId: javelinId,
+          unitId: javelinUnitId,
+          grip: "one_handed",
+        },
+      },
+    });
+    const first = thrown(before).session;
+    expect(bolts(first).map(({ subject }) => subject.weaponObjectId)).toEqual([
+      secondJavelinId,
+    ]);
+    const second = thrown(first).session;
+    expect(damageTo(before, second, targetId)).toBe(22);
+    expect(boltStates(second.state)).toEqual({
+      [javelinId]: "spentUntilDawn",
+      [secondJavelinId]: "spentUntilDawn",
+    });
+    expect(bolts(second)).toEqual([]);
+  });
+
+  test("can be drawn for the throw, and like javelins are offered once", () => {
+    const before = boltSession(carried("ready", "ready"));
+    expect(bolts(before).map(({ subject }) => subject.weaponObjectId)).toEqual([
+      javelinId,
+    ]);
+    const { session } = thrown(before);
+    expect(
+      ownedWeaponIsHeld(session.state, thrower(session.state), javelinId),
+    ).toBe(true);
+    expect(boltStates(session.state)).toEqual({
+      [javelinId]: "spentUntilDawn",
+      [secondJavelinId]: "ready",
+    });
+  });
+
+  test("offers the carried javelin that has its bolt left", () => {
+    const session = boltSession(carried("spentUntilDawn", "ready"));
+    expect(bolts(session).map(({ subject }) => subject.weaponObjectId)).toEqual(
+      [secondJavelinId],
+    );
+  });
+
+  test("can be thrown from the other hand", () => {
+    const session = boltSession({
+      attack: testShortswordAttack(),
+      offHandAttack: javelin("ready"),
+      selectedLoadout: {
+        weapon: {
+          itemId: battleObjectId("main:weapon_shortsword"),
+          unitId: unitId("weapon_shortsword"),
+          grip: "one_handed",
+        },
+        offHandWeapon: {
+          itemId: offHandJavelinId,
+          unitId: javelinUnitId,
+        },
+      },
+    });
+    expect(boltOf(session).subject.weaponObjectId).toBe(offHandJavelinId);
+    expect(boltStates(thrown(session).session.state)).toEqual({
+      [offHandJavelinId]: "spentUntilDawn",
+    });
+  });
+
+  test("can't be thrown without a free hand to draw it", () => {
+    const session = boltSession({
+      ...carried("ready"),
+      attack: testDaggerAttack(),
+      offHandAttack: javelin("spentUntilDawn"),
+      selectedLoadout: {
+        weapon: {
+          itemId: daggerId,
+          unitId: unitId("weapon_dagger"),
+          grip: "one_handed",
+        },
+        offHandWeapon: {
+          itemId: offHandJavelinId,
+          unitId: javelinUnitId,
+        },
+      },
+    });
+    expect(bolts(session)).toEqual([]);
+  });
+
+  test("can't be thrown while it lies on the ground", () => {
+    const session = boltSession();
+    const placed = battleStateWithGroundObjects(session.state, [
+      {
+        actorId: throwerId,
+        objectId: javelinId,
+        positionId: battleTablePositionId("javelin-ground"),
+        source: { kind: "attackWeaponChange" },
+      },
+    ]);
+    if (placed.tag !== "applied") throw new Error("Expected it to fall.");
+    expect(bolts(battleRuntimeSessionWithState(session, placed.state))).toEqual(
+      [],
+    );
+  });
+
+  test("needs an attack left, a creature able to act, its own turn and working magic", () => {
+    const session = boltSession();
+    const { subject } = boltOf(session);
+    const actor = requireCombatant(session.state, throwerId);
+    const incapacitated = withState(session, {
+      combatants: new Map(session.state.combatants).set(
+        throwerId,
+        testBattleCreatureStateWithConditions(
+          actor,
+          applyCondition(actor.standaloneConditions, "incapacitated"),
+        ),
+      ),
+    });
+    for (const unavailable of [
+      incapacitated,
+      withAntimagicField(session, throwerId),
+      thrown(session).session,
+    ]) {
+      expect(bolts(unavailable)).toEqual([]);
+      expect(
+        resolveBattleSubject({ state: unavailable.state, subject, fills: [] })
+          .tag,
+      ).toBe("invalid");
+    }
+    expect(bolts(boltSession({ ...held(), initiative: 1 }))).toEqual([]);
+  });
+
+  test("is stale for a weapon that isn't the thrower's or has no bolt", () => {
+    const session = boltSession(carried("ready"));
+    const { subject } = boltOf(session);
+    for (const weaponObjectId of [daggerId, battleObjectId("somebody-else's")])
+      expect(
+        resolveBattleSubject({
+          state: session.state,
+          subject: { ...subject, weaponObjectId },
+          fills: [],
+        }),
+      ).toMatchObject({
+        tag: "invalid",
+        reason: "staleSubject",
+        message: "The weapon can't be thrown as a bolt now.",
+      });
+  });
+
+  test("doesn't reach a creature inside an Antimagic Field", () => {
+    const session = withAntimagicField(boltSession(), behindId);
+    const { hole } = boltOf(session);
+    expect(hole).toMatchObject({ targetIds: [targetId] });
+    expect(refusal(session, [lineFill(hole, [[behindId, false]])])).toBe(
+      "Name each creature in the area once, from the creatures the hole lists.",
+    );
+    expect(bolts(withAntimagicField(session, targetId))).toEqual([]);
+  });
+
+  test("is magic that a creature with Magic Resistance saves against with Advantage", () => {
+    const satyr = statBlockCreatureInit({
+      statBlock: assertStatBlockForTest(
+        statBlockCatalog,
+        statBlockId("stat_block_satyr"),
+      ),
+      initiative: 10,
+    });
+    const session = startBattleSessionRight({
+      battleId: battleId("battle:javelin-and-satyr"),
+      combatants: [
+        characterSeed({ initiative: 20, ...held(), combatantId: throwerId }),
+        satyr,
+      ],
+    });
+    expect(boltOf(session).hole).toMatchObject({
+      targetRollModes: [{ targetId: satyr.combatantId, rollMode: "advantage" }],
+    });
+  });
+
+  test("leaves one weapon change to the attack it replaced", () => {
+    const { session } = thrown(boltSession(held()));
+    const changes = discoverBattleActs(session).flatMap(({ subject }) =>
+      subject.tag === "runtimeCommand" &&
+      subject.command === "changeWeaponAfterAttack"
+        ? [subject]
+        : [],
+    );
+    expect(changes).toContainEqual(
+      expect.objectContaining({
+        weaponChange: expect.objectContaining({
+          kind: "stow",
+          objectId: javelinId,
+        }),
+      }),
+    );
+    const stowed = stateWithOwnedWeaponChange(session.state, throwerId, {
+      kind: "stow",
+      objectId: javelinId,
+    });
+    expect(stowed.tag).toBe("applied");
+  });
+});
+
+describe("what a bolt refuses", () => {
+  test("a Line that isn't settled by one save for each creature in it", () => {
+    const session = boltSession();
+    const { hole } = boltOf(session);
+    const save = lineFill(hole, [[targetId, false]]);
+    expect(
+      refusal(session, [
+        {
+          kind: "rolledDice",
+          holeId: hole.holeId,
+          value: [{ results: [DieRollResult(6)] }],
+        },
+      ]),
+    ).toBe("The saving throws do not answer this weapon's bolt.");
+    const FROM_THROWER =
+      "A bolt needs the creatures in the Line from its thrower to the target.";
+    expect(
+      refusal(session, [{ ...save, value: { outcomes: save.value.outcomes } }]),
+    ).toBe(FROM_THROWER);
+    expect(
+      refusal(session, [lineFill(hole, [[targetId, false]], targetId)]),
+    ).toBe(FROM_THROWER);
+    expect(refusal(session, [lineFill(hole, [])])).toBe(
+      "A bolt is thrown at a creature, which is in its Line.",
+    );
+    expect(refusal(session, [lineFill(hole, [[throwerId, false]])])).toBe(
+      "Name each creature in the area once, from the creatures the hole lists.",
+    );
+    expect(refusal(session, [save, save])).toBe(
+      "Roll only the damage of the item's area.",
+    );
+  });
+});
+
+test("a saved battle remembers that the bolt is spent", () => {
+  const { session } = thrown(boltSession(carried("ready", "ready")));
+  const saved = Result.getOrThrow(
+    retainBattleRuntimeContinuation(session, null),
+  );
+  const restored = Result.getOrThrow(restoreBattleRuntimeContinuation(saved));
+  expect(boltStates(restored.session.state)).toEqual({
+    [javelinId]: "spentUntilDawn",
+    [secondJavelinId]: "ready",
+  });
+});
+
+describe("the Lightning damage of a Javelin of Lightning's hit", () => {
+  const attackSubjects = (session: BattleRuntimeSession) =>
+    discoverBattleActs(session).flatMap(({ subject }) =>
+      subject.tag === "action" &&
+      subject.action === "attack" &&
+      "attackDamageType" in subject
+        ? [
+            {
+              subject,
+              attackDamageType: subject.attackDamageType,
+              thrown:
+                "weaponDelivery" in subject &&
+                subject.weaponDelivery === "thrown",
+            },
+          ]
+        : [],
+    );
+
+  test("is a choice beside Piercing for a melee attack and a throw, bolt or no bolt", () => {
+    for (const boltState of ["ready", "spentUntilDawn"] as const) {
+      const offered = attackSubjects(boltSession(held(boltState)));
+      for (const byThrow of [false, true])
+        expect(
+          offered
+            .filter(({ thrown: isThrown }) => isThrown === byThrow)
+            .map(({ attackDamageType }) => attackDamageType),
+        ).toEqual(expect.arrayContaining(["piercing", "lightning"]));
+    }
+  });
+
+  test("is what the hit deals", () => {
+    const session = boltSession();
+    const melee = attackSubjects(session).find(
+      ({ attackDamageType, thrown: isThrown }) =>
+        attackDamageType === "lightning" && !isThrown,
+    );
+    if (melee === undefined) throw new Error("Expected the attack.");
+    const { subject } = melee;
+    const table = battleTable(session);
+    const target = attackTargetFill(
+      table.hole(table.answer(subject), "targetChoice"),
+      throwerId,
+      targetId,
+    );
+    const roll = table.hole(table.answer(subject, target), "attackRoll");
+    const damage = table.hole(
+      table.answer(
+        subject,
+        attackRollFill(roll, { total: 20, naturalD20: 10 }),
+      ),
+      "rolledDice",
+    );
+    expect(damage.label).toMatch(/lightning/i);
+  });
+
+  test("joins the types another feature offers, and replaces only its own", () => {
+    const { weapon } = javelin();
+    expect(
+      damageTypesWithMagicHitDamageType(weapon, ["piercing", "radiant"]),
+    ).toEqual(["piercing", "radiant", "lightning"]);
+    expect(damageTypesWithMagicHitDamageType(weapon, ["radiant"])).toEqual([
+      "radiant",
+    ]);
+    const { magic: _, ...plain } = weapon;
+    expect(damageTypesWithMagicHitDamageType(plain, ["piercing"])).toEqual([
+      "piercing",
+    ]);
+  });
+});

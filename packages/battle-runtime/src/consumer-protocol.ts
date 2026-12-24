@@ -190,6 +190,7 @@ export {
 export { bindCharacterWeaponExecutionWeapon } from "./character-weapon-execution-admission.ts";
 export type {
   CharacterWeaponMagic,
+  WeaponThrownBoltTemplateMagic,
   WeaponBonusTemplateMagic,
 } from "./character-weapon-execution-schema.ts";
 export {
