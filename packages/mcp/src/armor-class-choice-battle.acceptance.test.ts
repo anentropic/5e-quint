@@ -3,6 +3,7 @@ import { Result } from "effect";
 import { expect, test } from "vitest";
 import { characterId } from "@dnd/battle-runtime";
 import { created } from "../../character-creation-runtime/src/new-class-level-gain.test-support.ts";
+import { CHATGPT_LIFECYCLE_EXECUTION_TOOLS } from "./chatgpt/lifecycle-execution-tools.ts";
 import { createMcpPlaySessionRoot, handleToolCall } from "./server.ts";
 import { availableCharacterSession } from "./session-store.ts";
 
@@ -10,6 +11,15 @@ const heroId = "character:barbarian-sorcerer";
 const classFeature = (unitId: string) => ({ kind: "class_feature", unitId });
 const barbarian = classFeature("barbarian_unarmored_defense");
 const sorcerer = classFeature("sorcerer_draconic_resilience");
+
+type Root = ReturnType<typeof createMcpPlaySessionRoot>;
+type ToolResult = ReturnType<typeof handleToolCall>;
+
+function toolResponse(result: ToolResult): unknown {
+  const text = result.content[0]?.text;
+  if (text === undefined) throw new Error("Expected a tool response.");
+  return JSON.parse(text);
+}
 
 /** A Barbarian / Draconic Sorcerer and what the tools answer about it. */
 function heroSession() {
@@ -31,11 +41,15 @@ function heroSession() {
   );
   const bonus = (score: number) => Math.floor((score - 10) / 2);
   const { dex, con, cha } = build.abilityScores;
-  const call = (name: string, args: unknown): unknown => {
-    const text = handleToolCall(root, name, args).content[0]?.text;
-    if (text === undefined) throw new Error("Expected a tool response.");
-    return JSON.parse(text);
-  };
+  const start = (...initialCombatants: readonly object[]) =>
+    toolResponse(
+      handleToolCall(root, "start_battle", {
+        battleId: "battle:armor-class-choice",
+        initiativeMode: "direct",
+        companionAdmissions: [],
+        initialCombatants,
+      }),
+    );
   const hero = (armorClassBaseChoices?: object) => ({
     kind: "characterSession",
     ammunitionStocks: [],
@@ -55,14 +69,8 @@ function heroSession() {
   return {
     hero,
     rat,
-    call,
-    start: (...initialCombatants: readonly object[]) =>
-      call("start_battle", {
-        battleId: "battle:armor-class-choice",
-        initiativeMode: "direct",
-        companionAdmissions: [],
-        initialCombatants,
-      }),
+    root,
+    start,
     barbarianArmorClass: 10 + bonus(dex) + bonus(con),
     sorcererArmorClass: 10 + bonus(dex) + bonus(cha),
   };
@@ -83,7 +91,7 @@ test("start_battle asks which class's Armor Class formula a character uses, and 
   const { hero, rat, start, sorcererArmorClass } = heroSession();
 
   expect(JSON.stringify(start(hero(), rat))).toContain(
-    "Multiple class-feature Armor Class base formulas are available without a Shield; choose one of: barbarian_unarmored_defense, sorcerer_draconic_resilience.",
+    "Multiple class-feature Armor Class base formulas are available without a Shield; choose one of: default_unarmored, barbarian_unarmored_defense, sorcerer_draconic_resilience.",
   );
   expect(
     start(
@@ -97,20 +105,48 @@ test("start_battle asks which class's Armor Class formula a character uses, and 
   ).toMatchObject(heroWithArmorClass(sorcererArmorClass));
 });
 
-test("a character with several Armor Class formulas joins a battle with its choice", () => {
-  const { hero, rat, call, start, barbarianArmorClass } = heroSession();
-  start(rat);
+test("start_battle names the formulas a character has when the choice is not one of them", () => {
+  const { hero, rat, start } = heroSession();
+  const monk = classFeature("monk_unarmored_defense");
 
   expect(
-    call("battle_lifecycle", {
-      operation: {
-        kind: "addCombatant",
-        combatant: hero({
-          kind: "byShieldUse",
-          shielded: barbarian,
-          unshielded: barbarian,
-        }),
-      },
-    }),
-  ).toMatchObject(heroWithArmorClass(barbarianArmorClass));
+    JSON.stringify(
+      start(
+        hero({ kind: "byShieldUse", shielded: barbarian, unshielded: monk }),
+        rat,
+      ),
+    ),
+  ).toContain(
+    "Selected Armor Class base formula is not available without a Shield; choose one of: default_unarmored, barbarian_unarmored_defense, sorcerer_draconic_resilience.",
+  );
 });
+
+test.each([
+  {
+    tool: "battle_lifecycle",
+    add: (root: Root, args: object) =>
+      handleToolCall(root, "battle_lifecycle", args),
+  },
+  {
+    tool: "ChatGPT's add_combatant",
+    add: (root: Root, args: object) =>
+      CHATGPT_LIFECYCLE_EXECUTION_TOOLS.add_combatant.handle(root, args),
+  },
+])(
+  "a character with several Armor Class formulas joins a battle with its choice through $tool",
+  ({ add }) => {
+    const { hero, rat, root, start, barbarianArmorClass } = heroSession();
+    start(rat);
+    const combatant = hero({
+      kind: "byShieldUse",
+      shielded: barbarian,
+      unshielded: barbarian,
+    });
+
+    expect(
+      toolResponse(
+        add(root, { operation: { kind: "addCombatant", combatant } }),
+      ),
+    ).toMatchObject(heroWithArmorClass(barbarianArmorClass));
+  },
+);

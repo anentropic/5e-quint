@@ -517,9 +517,9 @@
   choice.
 - MCP's `start_battle` and `battle_lifecycle` take a character's
   `armorClassBaseChoices`, as the SDK does, so a Barbarian / Monk or another mix
-  with several unarmored Armor Class formulas can enter battle. Without it, the
-  refusal now names the features to choose from, and says whether the choice is
-  for a Shield or for none.
+  with several unarmored Armor Class formulas can enter battle. Without it, or
+  with a formula the character doesn't have, the refusal now names the formulas
+  to choose from, and says whether the choice is for a Shield or for none.
 - Creation no longer offers a feat that can be taken once when another of the
   character's features took it, such as a Fighter's Fighting Style feat to a
   Paladin or to Additional Fighting Style. A draft with one twice asks for both

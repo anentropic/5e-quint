@@ -1086,11 +1086,12 @@ function selectedFeatPrerequisitesSupported(
   );
   const ordered = selectedChoices
     .flatMap((selection) => {
-      const acquisitionProgression = selectedFeatAcquisitionProgression(
-        selection,
-        selections.progression,
+      const acquisitionProgression = featureAcquisitionProgression({
+        featureUnitId: selection.source.unitId,
+        grantLevel: selection.source.grantLevel,
+        progression: selections.progression,
         unitLibrary,
-      );
+      });
       return acquisitionProgression === undefined
         ? []
         : [{ selection, acquisitionProgression }];
@@ -1127,19 +1128,6 @@ function selectedFeatPrerequisitesSupported(
         Match.when("abilityScoreCapExceeded", () => true),
         Match.exhaustive,
       );
-}
-
-function selectedFeatAcquisitionProgression(
-  { source }: UnitChoiceSelection,
-  progression: FinalizedCharacterSelections["progression"],
-  unitLibrary: UnitCatalog,
-): FinalizedCharacterSelections["progression"] | undefined {
-  return featureAcquisitionProgression({
-    featureUnitId: source.unitId,
-    grantLevel: source.grantLevel,
-    progression,
-    unitLibrary,
-  });
 }
 
 function selectedFeatScoreIncreases(
@@ -2419,11 +2407,12 @@ function classFeatureAbilityScoreIncreaseAcquisitions(input: {
       ClassFeatureAbilityScoreIncreaseAcquisition,
       FinalizationIssues
     > => {
-      const acquisition = selectedFeatAcquisitionProgression(
-        selection,
-        input.progression,
-        input.unitLibrary,
-      );
+      const acquisition = featureAcquisitionProgression({
+        featureUnitId: selection.source.unitId,
+        grantLevel: selection.source.grantLevel,
+        progression: input.progression,
+        unitLibrary: input.unitLibrary,
+      });
       /* v8 ignore next -- @preserve -- The feat prerequisite gate resolves the acquisition of each supported score choice. */
       if (acquisition === undefined)
         return Result.fail([
