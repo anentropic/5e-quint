@@ -582,6 +582,11 @@ const AttackEffectProjectionSchema = Schema.Union([
     expiresAt: Schema.Struct({ kind: Schema.Literal("target_next_turn_end") }),
   }),
   Schema.Struct({
+    kind: Schema.Literal("limit_to_move_or_action"),
+    speedDecreaseFeet: PositiveIntegerSchema,
+    expiresAt: Schema.Struct({ kind: Schema.Literal("target_next_turn_end") }),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("start_burning"),
     creaturesAreUnaffected: exactOptional(Schema.Literal(true)),
     flammableObjects: Schema.Literals(["any", "not_worn_or_carried"]),
@@ -4595,6 +4600,31 @@ const speedDecreaseEffect = (
       ];
 };
 
+const MOVE_OR_ACTION_LIMIT_TEXT =
+  /Until the end of its next turn, the target can't take a Bonus Action or Reaction, its Speed decreases by (?<feet>\d+) feet, and it can move or take one action on its turn, not both\.?$/;
+
+/** The hit's limit of its target to its move or one action for a time. */
+const moveOrActionLimitEffect = (
+  issueContext: ProjectionIssueContext,
+  hit: string,
+  entryName: string,
+): readonly AttackEffectProjection[] => {
+  const groups = hit.match(MOVE_OR_ACTION_LIMIT_TEXT)?.groups;
+  return groups === undefined
+    ? []
+    : [
+        {
+          kind: "limit_to_move_or_action",
+          speedDecreaseFeet: positiveIntegerEvidence(
+            issueContext,
+            groups.feet ?? "",
+            `procedures.${entryName}.moveOrActionLimit.speedDecreaseFeet`,
+          ),
+          expiresAt: { kind: "target_next_turn_end" },
+        },
+      ];
+};
+
 const START_BURNING_TEXT =
   /If the target is (?<creature>a creature or )?a flammable object(?<unattended> that isn't being worn or carried)?, it starts burning\.?$/;
 
@@ -5309,6 +5339,7 @@ const attackConditionEffects = (
   ...nextAttackRollAdvantageEffect(hit),
   ...preventedReactionsEffect(hit),
   ...speedDecreaseEffect(issueContext, hit, entryName),
+  ...moveOrActionLimitEffect(issueContext, hit, entryName),
   ...startBurningEffect(hit),
   ...reducedToZeroHitPointsEffect(issueContext, hit, entryName),
   ...targetSavingThrowAttackEffect(issueContext, hit, entryName),
@@ -5341,6 +5372,7 @@ const attackHitResidual = (hit: string): string =>
     .replace(NEXT_ATTACK_ROLL_ADVANTAGE_TEXT, "")
     .replace(PREVENTED_REACTIONS_TEXT, "")
     .replace(SPEED_DECREASE_TEXT, "")
+    .replace(MOVE_OR_ACTION_LIMIT_TEXT, "")
     .replace(START_BURNING_TEXT, "")
     .replace(STABLE_AT_ZERO_HIT_POINTS_TEXT, "")
     .replace(DIES_AT_ZERO_HIT_POINTS_TEXT, "")
@@ -7045,6 +7077,7 @@ const projectAttackEffect = (
       { kind: "next_attack_roll_advantage" },
       { kind: "prevent_reactions" },
       { kind: "decrease_speed" },
+      { kind: "limit_to_move_or_action" },
       { kind: "start_burning" },
       { kind: "target_reduced_to_0_hit_points" },
       (projectedAsAuthored) => projectedAsAuthored,
@@ -7375,6 +7408,7 @@ const projectExecutableProcedure = (
           { kind: "next_attack_roll_advantage" },
           { kind: "prevent_reactions" },
           { kind: "decrease_speed" },
+          { kind: "limit_to_move_or_action" },
           { kind: "start_burning" },
           { kind: "target_reduced_to_0_hit_points" },
           { kind: "attach_to_target" },
@@ -7401,6 +7435,7 @@ const projectExecutableProcedure = (
           { kind: "next_attack_roll_advantage" },
           { kind: "prevent_reactions" },
           { kind: "decrease_speed" },
+          { kind: "limit_to_move_or_action" },
           { kind: "start_burning" },
           { kind: "target_reduced_to_0_hit_points" },
           { kind: "attach_to_target" },

@@ -776,7 +776,7 @@ function traceAttachToTarget(
   return { effectId, scalingEffect: null };
 }
 
-/** What a hit does to later rolls, Reactions or Speed until a turn. */
+/** What a hit does to later rolls, Reactions, Speed or turns until a turn. */
 type ShortLivedEffect = Extract<
   CreatureAttackEffect,
   {
@@ -784,7 +784,8 @@ type ShortLivedEffect = Extract<
       | "next_attack_roll_disadvantage"
       | "next_attack_roll_advantage"
       | "prevent_reactions"
-      | "decrease_speed";
+      | "decrease_speed"
+      | "limit_to_move_or_action";
   }
 >;
 
@@ -795,7 +796,8 @@ function isShortLivedEffect<Effect extends { readonly kind: string }>(
     effect.kind === "next_attack_roll_disadvantage" ||
     effect.kind === "next_attack_roll_advantage" ||
     effect.kind === "prevent_reactions" ||
-    effect.kind === "decrease_speed"
+    effect.kind === "decrease_speed" ||
+    effect.kind === "limit_to_move_or_action"
   );
 }
 
@@ -811,6 +813,9 @@ function traceShortLivedEffect(
       next_attack_roll_advantage: ({ appliesTo }) => [appliesTo],
       prevent_reactions: () => [],
       decrease_speed: ({ feet }) => [`-${feet} feet`],
+      limit_to_move_or_action: ({ speedDecreaseFeet }) => [
+        `-${speedDecreaseFeet} feet`,
+      ],
     }),
   );
   nodes.push({

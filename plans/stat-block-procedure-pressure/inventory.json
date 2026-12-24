@@ -3976,8 +3976,8 @@
     "procedureReference": 158
   },
   "dispositionCounts": {
-    "executable": 1808,
-    "textOnly": 582,
+    "executable": 1809,
+    "textOnly": 581,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -41805,10 +41805,11 @@
     {
       "rowId": "stat-block-215:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
       "kind": "procedure",
-      "structuralShape": "{\"kind\":\"textOnly\",\"procedureOrdinal\":\"number\",\"reason\":\"unsupported_action_shape\",\"resourceRefs\":{\"kind\":\"none\"}}",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"attackAbility\":\"str\",\"attackBonus\":{\"kind\":\"literal\",\"value\":\"number\"},\"attackType\":\"melee_or_ranged\",\"kind\":\"attack_roll\",\"onHit\":[{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\",\"flat\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"piercing\",\"kind\":\"damage\"},{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},{\"expiresAt\":{\"kind\":\"target_next_turn_end\"},\"kind\":\"limit_to_move_or_action\",\"speedDecreaseFeet\":\"number\"}],\"rangeFeet\":{\"long\":\"number\",\"normal\":\"number\"},\"reachFeet\":\"number\",\"thrownWeapon\":{\"kind\":\"returns\",\"to\":\"hand\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"none\"}}",
       "disposition": {
-        "kind": "textOnly",
-        "reason": "unsupported_action_shape"
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block attack procedure",
+        "runtimeShape": "attack"
       },
       "witness": {
         "recordOrdinal": 215,
@@ -75532,6 +75533,39 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block attack procedure\",\"runtimeShape\":\"attack\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"attackAbility\\\":\\\"str\\\",\\\"attackBonus\\\":{\\\"kind\\\":\\\"literal\\\",\\\"value\\\":\\\"number\\\"},\\\"attackType\\\":\\\"melee_or_ranged\\\",\\\"kind\\\":\\\"attack_roll\\\",\\\"onHit\\\":[{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\",\\\"flat\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"piercing\\\",\\\"kind\\\":\\\"damage\\\"},{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"cold\\\",\\\"kind\\\":\\\"damage\\\"},{\\\"expiresAt\\\":{\\\"kind\\\":\\\"target_next_turn_end\\\"},\\\"kind\\\":\\\"limit_to_move_or_action\\\",\\\"speedDecreaseFeet\\\":\\\"number\\\"}],\\\"rangeFeet\\\":{\\\"long\\\":\\\"number\\\",\\\"normal\\\":\\\"number\\\"},\\\"reachFeet\\\":\\\"number\\\",\\\"thrownWeapon\\\":{\\\"kind\\\":\\\"returns\\\",\\\"to\\\":\\\"hand\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"none\\\"}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"attackAbility\":\"str\",\"attackBonus\":{\"kind\":\"literal\",\"value\":\"number\"},\"attackType\":\"melee_or_ranged\",\"kind\":\"attack_roll\",\"onHit\":[{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\",\"flat\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"piercing\",\"kind\":\"damage\"},{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},{\"expiresAt\":{\"kind\":\"target_next_turn_end\"},\"kind\":\"limit_to_move_or_action\",\"speedDecreaseFeet\":\"number\"}],\"rangeFeet\":{\"long\":\"number\",\"normal\":\"number\"},\"reachFeet\":\"number\",\"thrownWeapon\":{\"kind\":\"returns\",\"to\":\"hand\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"none\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block attack procedure",
+        "runtimeShape": "attack"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-215:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 215,
+          "statBlockId": "stat_block_ice_devil",
+          "statBlockName": "Ice Devil",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 9777,
+            "lastLine": 9858
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 2
+          }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block attack procedure\",\"runtimeShape\":\"attack\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"attackAbility\\\":\\\"str\\\",\\\"attackBonus\\\":{\\\"kind\\\":\\\"literal\\\",\\\"value\\\":\\\"number\\\"},\\\"attackType\\\":\\\"melee_or_ranged\\\",\\\"kind\\\":\\\"attack_roll\\\",\\\"onHit\\\":[{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\",\\\"flat\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"piercing\\\",\\\"kind\\\":\\\"damage\\\"},{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"damage\\\"}],\\\"rangeFeet\\\":{\\\"long\\\":\\\"number\\\",\\\"normal\\\":\\\"number\\\"},\\\"reachFeet\\\":\\\"number\\\",\\\"thrownWeapon\\\":{\\\"kind\\\":\\\"returns\\\",\\\"to\\\":\\\"hand\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"none\\\"}}\"}",
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"attackAbility\":\"str\",\"attackBonus\":{\"kind\":\"literal\",\"value\":\"number\"},\"attackType\":\"melee_or_ranged\",\"kind\":\"attack_roll\",\"onHit\":[{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\",\"flat\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"piercing\",\"kind\":\"damage\"},{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"}],\"rangeFeet\":{\"long\":\"number\",\"normal\":\"number\"},\"reachFeet\":\"number\",\"thrownWeapon\":{\"kind\":\"returns\",\"to\":\"hand\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"none\"}}",
@@ -87618,7 +87652,7 @@
         "kind": "textOnly",
         "reason": "unsupported_action_shape"
       },
-      "occurrenceCount": 280,
+      "occurrenceCount": 279,
       "statBlockCount": 123,
       "memberRowIds": [
         "stat-block-21:{\"kind\":\"procedure\",\"section\":\"bonusActions\",\"procedureOrdinal\":1}",
@@ -87754,7 +87788,6 @@
         "stat-block-213:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
         "stat-block-213:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
         "stat-block-215:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
-        "stat-block-215:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-217:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",
         "stat-block-217:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
         "stat-block-218:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":1}",

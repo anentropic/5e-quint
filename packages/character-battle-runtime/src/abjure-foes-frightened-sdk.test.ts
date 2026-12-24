@@ -260,7 +260,8 @@ test("a creature Frightened by Abjure Foes does one of move, action or Bonus Act
   const outside = frightenedAllyTurn({ startsInAura: false });
   expect(frightened(outside)).toBe(true);
   expect(offered(outside)).toEqual(ALL);
-  expect(offered(savedAndRestored(moved(outside)))).toEqual([]);
+  // Its one move can be made in parts.
+  expect(offered(savedAndRestored(moved(outside)))).toEqual(["move"]);
   expect(offered(savedAndRestored(dodged(outside)))).toEqual([]);
 
   const inside = frightenedAllyTurn({ startsInAura: true });
@@ -274,7 +275,7 @@ test("a creature Frightened by Abjure Foes does one of move, action or Bonus Act
 
 test("a creature that walks into Aura of Courage on its turn is no longer held to one of the three", () => {
   const walked = moved(frightenedAllyTurn({ startsInAura: false }));
-  expect(offered(walked)).toEqual([]);
+  expect(offered(walked)).toEqual(["move"]);
   const entered = savedAndRestored(inAura(walked, true));
   expect(offered(entered)).toEqual(ALL);
   expect(offered(dodged(entered))).toEqual(["move", "bonusAction"]);
@@ -288,11 +289,13 @@ test("the limit is back when the creature leaves Aura of Courage, and what it di
   expect(offered(left)).toEqual(ALL);
   expect(offered(dodged(left))).toEqual([]);
 
-  expect(offered(savedAndRestored(inAura(moved(inside), false)))).toEqual([]);
+  expect(offered(savedAndRestored(inAura(moved(inside), false)))).toEqual([
+    "move",
+  ]);
   expect(offered(savedAndRestored(inAura(dodged(inside), false)))).toEqual([]);
 
   // Its next turn, still Frightened and out of the aura.
   const nextTurn = endTurn(endTurn(endTurn(left)));
   expect(offered(nextTurn)).toEqual(ALL);
-  expect(offered(moved(nextTurn))).toEqual([]);
+  expect(offered(moved(nextTurn))).toEqual(["move"]);
 });

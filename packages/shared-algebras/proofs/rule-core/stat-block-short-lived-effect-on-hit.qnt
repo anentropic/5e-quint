@@ -12,9 +12,14 @@
 //   by 10 feet until the end of its next turn." Merfolk Skirmisher, Ocean Spear:
 //   "If the target is a creature, its Speed decreases by 10 feet until the end
 //   of its next turn."
+// - monsters-A-Z.md, Ice Devil, Ice Spear: "Until the end of its next turn, the
+//   target can't take a Bonus Action or Reaction, its Speed decreases by 10
+//   feet, and it can move or take one action on its turn, not both."
 // - ASSUMPTIONS.md A129: the hit's damage and what limits the target come as
 //   one step, so a Reaction to the damage dealt comes too late.
 // - ASSUMPTIONS.md A137: each hit's Speed decrease applies.
+// - ASSUMPTIONS.md A177: what the target did that turn before the hit counts, a
+//   Bonus Action doesn't, and its one move can be made in parts.
 module statBlockShortLivedEffectOnHit {
   type AttackOutcome = AttackMissed | AttackHit
 
@@ -26,11 +31,17 @@ module statBlockShortLivedEffectOnHit {
     | TurnStart(Creature)
     | TurnEnd(Creature)
 
+  /// `LimitedToMoveOrAction`: no Bonus Action or Reaction, less Speed, and the
+  /// move or one action, not both.
   type ShortLivedEffect =
     | AdvantageAgainstTarget
     | AdvantageForAttacker
     | ReactionsPrevented
     | SpeedDecreasedBy(int)
+    | LimitedToMoveOrAction(int)
+
+  /// What the creature whose turn it is has already done on it.
+  type TurnSoFar = { moved: bool, acted: bool }
 
   /// `turnStarted` tells the target's next turn from the one a hit lands in.
   type HeldEffect =
@@ -55,6 +66,7 @@ module statBlockShortLivedEffectOnHit {
             | AdvantageForAttacker => true
             | ReactionsPrevented => false
             | SpeedDecreasedBy(_) => false
+            | LimitedToMoveOrAction(_) => false
           }
     }
 
@@ -76,6 +88,7 @@ module statBlockShortLivedEffectOnHit {
       | AdvantageForAttacker => false
       | ReactionsPrevented => creature == Attacker
       | SpeedDecreasedBy(_) => false
+      | LimitedToMoveOrAction(_) => false
     }
 
   /// "This turn" is the turn the hit lands in, whoever takes it.
@@ -85,6 +98,7 @@ module statBlockShortLivedEffectOnHit {
       | AdvantageForAttacker => true
       | ReactionsPrevented => false
       | SpeedDecreasedBy(_) => creature == HitTarget and turnStarted
+      | LimitedToMoveOrAction(_) => creature == HitTarget and turnStarted
     }
 
   pure def effectAfterBoundary(held: HeldEffect, boundary: TurnBoundary): HeldEffect =
@@ -125,6 +139,7 @@ module statBlockShortLivedEffectOnHit {
             | AdvantageForAttacker => rollIsByAttacker(roll)
             | ReactionsPrevented => false
             | SpeedDecreasedBy(_) => false
+            | LimitedToMoveOrAction(_) => false
           }
     }
 
@@ -142,8 +157,33 @@ module statBlockShortLivedEffectOnHit {
   pure def targetReactionsArePrevented(held: HeldEffect): bool =
     match held {
       | NothingHeld => false
-      | Holding(holding) => holding.effect == ReactionsPrevented
+      | Holding(holding) =>
+          holding.effect == ReactionsPrevented or targetIsLimitedToMoveOrAction(held)
     }
+
+  pure def targetIsLimitedToMoveOrAction(held: HeldEffect): bool =
+    match held {
+      | NothingHeld => false
+      | Holding(holding) =>
+          match holding.effect {
+            | AdvantageAgainstTarget => false
+            | AdvantageForAttacker => false
+            | ReactionsPrevented => false
+            | SpeedDecreasedBy(_) => false
+            | LimitedToMoveOrAction(_) => true
+          }
+    }
+
+  /// A target that has moved can go on with its move, but not after an action.
+  pure def targetCanMove(held: HeldEffect, turn: TurnSoFar): bool =
+    not(targetIsLimitedToMoveOrAction(held) and turn.acted)
+
+  /// Another action, for a creature that has one left.
+  pure def targetCanTakeAction(held: HeldEffect, turn: TurnSoFar): bool =
+    not(targetIsLimitedToMoveOrAction(held) and (turn.moved or turn.acted))
+
+  pure def targetCanTakeBonusAction(held: HeldEffect): bool =
+    not(targetIsLimitedToMoveOrAction(held))
 
   pure def speedDecreaseFeet(held: HeldEffect): int =
     match held {
@@ -154,6 +194,7 @@ module statBlockShortLivedEffectOnHit {
             | AdvantageForAttacker => 0
             | ReactionsPrevented => 0
             | SpeedDecreasedBy(feet) => feet
+            | LimitedToMoveOrAction(feet) => feet
           }
     }
 

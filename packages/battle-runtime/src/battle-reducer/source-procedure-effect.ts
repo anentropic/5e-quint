@@ -12,7 +12,8 @@ type SourceProcedureEffect = Extract<
     readonly kind:
       | "nextAttackRollAgainstSelf"
       | "nextAttackRollBySelf"
-      | "reactionsDenied";
+      | "reactionsDenied"
+      | "limitedToMoveOrAction";
     readonly sourceProcedureRef: unknown;
   }
 >;

@@ -23,6 +23,11 @@ const slower: HitEffect = {
   feet: PositiveInteger(10),
   expiresAt: { kind: "target_next_turn_end" },
 };
+const moveOrAction: HitEffect = {
+  kind: "limit_to_move_or_action",
+  speedDecreaseFeet: PositiveInteger(10),
+  expiresAt: { kind: "target_next_turn_end" },
+};
 const poisoned: HitEffect = {
   kind: "apply_condition",
   condition: "poisoned",
@@ -56,6 +61,17 @@ describe("Stat Block hit limit support", () => {
         },
       ],
     ],
+    [
+      "a limit to a move or an action",
+      [damage, damage, moveOrAction],
+      [
+        {
+          kind: "limitedToMoveOrAction",
+          speedDecreaseFeet: 10,
+          expiresAt: "target_next_turn_end",
+        },
+      ],
+    ],
   ])("reads %s", (_shape, onHit, riders) => {
     expect(supportedStatBlockAttackLimitRiders(attackWith(onHit))).toEqual(
       riders,
@@ -68,6 +84,7 @@ describe("Stat Block hit limit support", () => {
   test.each<readonly [string, OnHit]>([
     ["before the damage", [slower, damage]],
     ["beside another limit", [damage, noReactions, slower]],
+    ["beside its own Speed decrease", [damage, slower, moveOrAction]],
     ["beside a condition", [damage, poisoned, noReactions]],
   ])("refuses a limit %s", (_place, onHit) => {
     expect(supportedStatBlockAttackLimitRiders(attackWith(onHit))).toBeNull();

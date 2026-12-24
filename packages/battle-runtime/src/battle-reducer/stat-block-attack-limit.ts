@@ -1,6 +1,6 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SHORT_LIVED_EFFECT_ON_HIT
-// What a stat block attack's hit limits for a time: the target's Reactions, or
-// its Speed.
+// What a stat block attack's hit limits for a time: the target's Reactions, its
+// Speed, or both and what it can do on its turn.
 import { movementDeltaFeet } from "@dnd/shared/types";
 import { Match } from "effect";
 import { battleCreatureWithActiveEffects } from "../active-effect/condition-ledger.ts";
@@ -40,6 +40,29 @@ export function battleWithStatBlockAttackLimit(
     ),
     Match.when({ kind: "speedDecreased" }, ({ feet }) =>
       battleWithDecreasedSpeed(hit, limit.procedureRef, Number(feet)),
+    ),
+    Match.when({ kind: "limitedToMoveOrAction" }, ({ speedDecreaseFeet }) =>
+      battleWithDecreasedSpeed(
+        {
+          ...hit,
+          state: battleWithSourceProcedureEffect({
+            state: hit.state,
+            combatantId: hit.targetId,
+            effect: {
+              kind: "limitedToMoveOrAction",
+              sourceProcedureRef: limit.procedureRef,
+              sourceCombatantId: hit.attackerId,
+              expiresAt: endOfNextTurnExpiration(
+                hit.state,
+                hit.targetId,
+                END_OF_NEXT_TURN_DURING_TURN,
+              ),
+            },
+          }),
+        },
+        limit.procedureRef,
+        Number(speedDecreaseFeet),
+      ),
     ),
     Match.exhaustive,
   );

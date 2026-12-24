@@ -489,12 +489,14 @@ function actionOrBonusActionExclusionAllowsBonusAction(
   );
 }
 
+/** The creature's one move can be made in parts: "Breaking Up Your Move". */
 function movementActionBonusActionExclusionAllowsMovement(
   state: ActionEconomyState,
 ): boolean {
   return (
     state.movementActionBonusActionExclusion.kind === "notRestricted" ||
-    state.movementActionBonusActionExclusion.choice === "notChosen"
+    state.movementActionBonusActionExclusion.choice === "notChosen" ||
+    state.movementActionBonusActionExclusion.choice === "movement"
   );
 }
 
@@ -650,10 +652,28 @@ export function withActionAndBonusActionBarred<T extends ActionEconomyState>(
     : { ...state, actionAndBonusActionBarred };
 }
 
+/** What a creature did before the limit counts as its one, or as more. */
+export type MovementActionBonusActionExclusionScope = {
+  readonly movementSpent: boolean;
+  /**
+   * Whether a Bonus Action is one of the activities to choose from. An effect
+   * that bars Bonus Actions leaves the move or the action, so one taken before
+   * it doesn't count.
+   */
+  readonly bonusActionCounts: boolean;
+};
+
 export function enableMovementActionBonusActionExclusion<
   T extends ActionEconomyState,
->(state: T, movementSpent: boolean): T {
-  if (state.movementActionBonusActionExclusion.kind === "restricted") {
+>(
+  state: T,
+  { movementSpent, bonusActionCounts }: MovementActionBonusActionExclusionScope,
+): T {
+  const current = state.movementActionBonusActionExclusion;
+  if (
+    current.kind === "restricted" &&
+    (bonusActionCounts || current.choice !== "bonusAction")
+  ) {
     return state;
   }
 
@@ -664,13 +684,14 @@ export function enableMovementActionBonusActionExclusion<
       choice: "notChosen",
     },
   };
-  if (movementSpent) {
-    return markMovementSpentForMovementActionBonusActionExclusion(restricted);
-  }
+  // Of a creature that moved and acted, only the action can still go on.
   if (restricted.actionTakenThisTurn) {
     return markActionSpentForMovementActionBonusActionExclusion(restricted);
   }
-  if (!restricted.currentHasBonusAction) {
+  if (movementSpent) {
+    return markMovementSpentForMovementActionBonusActionExclusion(restricted);
+  }
+  if (bonusActionCounts && !restricted.currentHasBonusAction) {
     return markBonusActionSpentForMovementActionBonusActionExclusion(
       restricted,
     );
@@ -753,14 +774,12 @@ export function canSpendAction(
 ): boolean {
   return (
     actionOrBonusActionExclusionAllowsAction(state) &&
-    movementActionBonusActionExclusionAllowsAction(state) &&
     compatibleActionResourceIndex(state, action) !== null
   );
 }
 
 function unlistedActionResourceIndex(state: ActionEconomyState): number | null {
-  return actionOrBonusActionExclusionAllowsAction(state) &&
-    movementActionBonusActionExclusionAllowsAction(state)
+  return actionOrBonusActionExclusionAllowsAction(state)
     ? actionResourceIndexThatPays(state, actionResourceAllowsUnlistedAction)
     : null;
 }
@@ -784,7 +803,6 @@ export function canSpendUnarmedStrikeActionResource(
 ): boolean {
   return (
     actionOrBonusActionExclusionAllowsAction(state) &&
-    movementActionBonusActionExclusionAllowsAction(state) &&
     compatibleUnarmedStrikeActionResourceIndex(state) !== null
   );
 }

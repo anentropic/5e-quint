@@ -1264,6 +1264,17 @@ export type BattleActiveEffect = (
         { readonly kind: "startOfTurn" }
       >;
     })
+  | (BattleUnitFeatureEffectBase & {
+      /**
+       * The creature can't take a Bonus Action or Reaction, and on its turn it
+       * can move or take one action, not both (Ice Spear).
+       */
+      readonly kind: "limitedToMoveOrAction";
+      readonly expiresAt: Extract<
+        BattleActiveEffectExpiration,
+        { readonly kind: "endOfTurn" }
+      >;
+    })
   | ((BattleSpellEffectBase | BattleUnitFeatureEffectBase) & {
       readonly kind: "nextAttackRollBySelf";
       readonly mode: AttackRollMode;
@@ -1646,6 +1657,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "vexNextAttackRoll",
   "opportunityAttackDenied",
   "reactionsDenied",
+  "limitedToMoveOrAction",
   "paladinSacredWeapon",
   "possession",
   "targetingSaveInterdiction",

@@ -394,6 +394,7 @@ const attackHitEffectCategories: Partial<
   next_attack_roll_advantage: "attackHitNextAttackRollRider",
   prevent_reactions: "attackHitLimitRider",
   decrease_speed: "attackHitLimitRider",
+  limit_to_move_or_action: "attackHitLimitRider",
   start_burning: "attackHitBurningRider",
   target_reduced_to_0_hit_points: "attackHitZeroHitPointRider",
   attach_to_target: "attackHitAttachRider",

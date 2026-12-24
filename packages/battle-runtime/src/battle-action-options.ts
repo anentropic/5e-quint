@@ -343,12 +343,17 @@ export type StatBlockAttackNextAttackRollEffect =
   | StatBlockAttackNextAttackRollAdvantageEffect;
 
 /**
- * What the hit limits for a time: its target's Reactions (Lightning Blade) or
- * Speed (Great Bow).
+ * What the hit limits for a time: its target's Reactions (Lightning Blade),
+ * its Speed (Great Bow), or both and its turn (Ice Spear).
  */
 export type StatBlockAttackLimitEffect = Extract<
   CreatureAttackRollMechanics["onHit"][number],
-  { readonly kind: "prevent_reactions" | "decrease_speed" }
+  {
+    readonly kind:
+      | "prevent_reactions"
+      | "decrease_speed"
+      | "limit_to_move_or_action";
+  }
 >;
 
 /** A saving throw the hit calls for from its target (the Ghoul's Claw). */
@@ -722,7 +727,10 @@ export type StatBlockAttackNextAttackRollRider =
 
 /**
  * "The target can't take Reactions until the start of the balor's next turn",
- * or "its Speed decreases by 10 feet until the end of its next turn."
+ * "its Speed decreases by 10 feet until the end of its next turn", or "Until the
+ * end of its next turn, the target can't take a Bonus Action or Reaction, its
+ * Speed decreases by 10 feet, and it can move or take one action on its turn,
+ * not both."
  */
 export type StatBlockAttackLimitRider =
   | {
@@ -732,6 +740,11 @@ export type StatBlockAttackLimitRider =
   | {
       readonly kind: "speedDecreased";
       readonly feet: MovementFeet;
+      readonly expiresAt: "target_next_turn_end";
+    }
+  | {
+      readonly kind: "limitedToMoveOrAction";
+      readonly speedDecreaseFeet: MovementFeet;
       readonly expiresAt: "target_next_turn_end";
     };
 

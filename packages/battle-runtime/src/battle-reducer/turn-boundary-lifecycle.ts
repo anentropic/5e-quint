@@ -284,7 +284,6 @@ import {
   battleStateWithRolledTurnBehavior,
   rolledTurnBehaviorEffects,
   rolledTurnBehaviorRow,
-  rolledTurnBehaviorTurnResources,
   rolledTurnDirection,
 } from "./rolled-turn-behavior.ts";
 import type { BoundRolledTurnBehaviorEffect } from "./spell-modifier-binding.ts";
@@ -339,7 +338,10 @@ import {
   repeatSaveConditionEffectSettledRoutes,
 } from "./repeat-save-condition-route-events.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
-import { moveActionOrBonusActionTurnResources } from "./turn-action-bar.ts";
+import {
+  bonusActionBarTurnResources,
+  moveActionOrBonusActionTurnResources,
+} from "./turn-action-bar.ts";
 import { resetBattleTurnResources } from "./turn-resource-reset.ts";
 import {
   collectTurnBoundaryHoleFills,
@@ -1620,7 +1622,7 @@ function prepareStartingTurn(state: BattleState): BattleState {
     ...stateAfterCompelledHalt,
     currentTurnResources: moveActionOrBonusActionTurnResources(
       stateAfterCompelledHalt,
-      rolledTurnBehaviorTurnResources(
+      bonusActionBarTurnResources(
         saveGatedTurnConstraintActionOrBonusActionTurnResources(
           stateAfterCompelledHalt,
           stateAfterCompelledHalt.currentTurnResources,

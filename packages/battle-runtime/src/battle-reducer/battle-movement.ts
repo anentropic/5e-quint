@@ -18,6 +18,7 @@ import {
   battleMovementBudgetForActor,
   combatantCanMoveWithBudget,
 } from "./movement-speed.ts";
+import { currentActorCanSpendMovement } from "./turn-action-bar.ts";
 
 function moverCanStillMove(
   state: BattleState,
@@ -29,6 +30,9 @@ function moverCanStillMove(
     : readiedMovementBudgetForActor(state, moverId, speedKind);
   return (
     combatantCanMoveWithBudget(state, moverId, budgetFeet) &&
+    (!spendsTurnMovement ||
+      moverId !== currentActorId(state) ||
+      currentActorCanSpendMovement(state)) &&
     // Prone since it declared a walk: its only movement is now to crawl.
     (crawled === true || plainStepMovementActivity(state, mover) !== "crawling")
   );
@@ -36,8 +40,9 @@ function moverCanStillMove(
 
 /**
  * The battle once the movement is made. A mover that can't make it any more,
- * because a hit since it was declared took its Speed or knocked it Prone,
- * stays, and spends no movement (ASSUMPTIONS A160).
+ * because a hit since it was declared took its Speed, knocked it Prone or
+ * limits it to the action it already took, stays, and spends no movement
+ * (ASSUMPTIONS A160).
  */
 export function applyBattleMovement(
   state: BattleState,

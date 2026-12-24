@@ -945,6 +945,11 @@ describe("Surface trace interpreter", () => {
                       expiresAt: { kind: "target_next_turn_end" },
                     },
                     {
+                      kind: "limit_to_move_or_action",
+                      speedDecreaseFeet: 10,
+                      expiresAt: { kind: "target_next_turn_end" },
+                    },
+                    {
                       kind: "start_burning",
                       flammableObjects: "not_worn_or_carried",
                     },
@@ -1351,6 +1356,7 @@ describe("Surface trace interpreter", () => {
       "next_attack_roll_advantage\nrolls_against_target\nuntil source_next_turn_start",
       "prevent_reactions\nuntil source_next_turn_start",
       "decrease_speed\n-10 feet\nuntil target_next_turn_end",
+      "limit_to_move_or_action\n-10 feet\nuntil target_next_turn_end",
       "start_burning\nflammable objects: not_worn_or_carried",
       "start_burning\ncreatures: unaffected\nflammable objects: not_worn_or_carried",
       "target_reduced_to_0_hit_points\nbecomes_stable, poisoned for 1 hour, with paralyzed",
@@ -1601,6 +1607,11 @@ describe("Surface trace interpreter", () => {
         category: "effect",
         atomKind: "decrease_speed",
         label: "decrease_speed\n-10 feet\nuntil target_next_turn_end",
+      },
+      {
+        category: "effect",
+        atomKind: "limit_to_move_or_action",
+        label: "limit_to_move_or_action\n-10 feet\nuntil target_next_turn_end",
       },
       {
         category: "effect",

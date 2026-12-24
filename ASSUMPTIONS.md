@@ -2872,8 +2872,9 @@ Rest".
 
 **Assumption:** An attack whose hit decreases a creature's Speed by 10 feet
 "until the end of its next turn" (the Frost Giant's Great Bow, the Merfolk
-Skirmisher's Ocean Spear) decreases it again on every hit. A creature hit by both
-Great Bow attacks of the Frost Giant's Multiattack has 20 feet less Speed.
+Skirmisher's Ocean Spear, the Ice Devil's Ice Spear) decreases it again on every
+hit. A creature hit by both Great Bow attacks of the Frost Giant's Multiattack
+has 20 feet less Speed.
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md` states no overlap
 for these attacks, and the SRD has no general rule for two uses of one feature on
@@ -3177,7 +3178,8 @@ Warding": "If the spell affects an area, the area is centered on that creature."
 
 **Assumption:** A creature that a Reaction to its move knocks Prone (a Dire
 Wolf's Opportunity Attack) stops where it was hit, like one whose Speed the hit
-makes 0. The declared move isn't made and spends no movement, the part walked
+makes 0, or one that has acted and that the hit lets only move or act (A177). The
+declared move isn't made and spends no movement, the part walked
 before the hit included, because the engine doesn't know how long that part was.
 The creature keeps the movement it had, to right itself or to crawl. A move
 declared as a crawl goes on. A second creature whose Opportunity Attack the same
@@ -3278,8 +3280,8 @@ Action while its Frightened condition has an effect. In Aura of Courage, or with
 any other Immunity to Frightened, the creature has all three, even when it did
 its one before it entered the aura that turn. If it leaves the aura while Abjure
 Foes lasts, the limit is back at once. What it already did that turn then counts:
-a creature that moved or acted in the aura does nothing more that turn, and one
-that did neither still has its one.
+a creature that acted in the aura does nothing more that turn, one that moved can
+only go on with its move (A177), and one that did neither still has its one.
 
 **Rules basis / gap:** `.references/srd-5.2.1/classes.md:5706`, "Abjure Foes":
 "While Frightened in this way, a target can do only one of the following on its
@@ -3367,3 +3369,32 @@ sentence says "the target" of any creature, and not Instant Death.
 [The conditions](packages/battle-runtime/src/battle-reducer/stat-block-timed-condition.ts) ·
 [Which attacks](packages/battle-runtime/src/statblock-attack-zero-hit-point-support.ts) ·
 [Rule](packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit.qnt).
+
+## A177: What a creature limited to its move or one action can still do
+
+**Assumption:** A creature hit by the Ice Devil's Ice Spear can move or take one
+action on its turn, not both, until the end of its next turn.
+
+- Its move can be made in parts, up to its Speed. The same goes for a creature
+  that Abjure Foes limits to one of its move, action and Bonus Action.
+- Its one action is the whole action, with every attack of a Multiattack or of
+  Extra Attack. It can't take a second one, such as Action Surge's.
+- A creature hit on its own turn counts what it did before the hit. One that has
+  moved can only go on moving, and one that has acted does nothing more: a move
+  that provoked the hit stops there, as in A160. A Bonus Action taken before the
+  hit doesn't count, since the spear only offers the move and the action.
+- Another hit doesn't limit it further, but takes another 10 feet of its Speed
+  (A137).
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Ice Devil," Ice
+Spear: "Until the end of its next turn, the target can't take a Bonus Action or
+Reaction, its Speed decreases by 10 feet, and it can move or take one action on
+its turn, not both." `.references/srd-5.2.1/playing-the-game.md`, "Breaking Up
+Your Move": "You can break up your move, using some of its movement before and
+after any action, Bonus Action, or Reaction you take on the same turn." The text
+doesn't say whether several parts are one move here, or whether what the target
+did before the hit counts.
+
+[Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
+[What counts](packages/shared-algebras/src/action-economy-algebra.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/stat-block-short-lived-effect-on-hit.qnt).

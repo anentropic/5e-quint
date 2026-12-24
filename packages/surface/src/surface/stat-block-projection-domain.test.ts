@@ -457,10 +457,19 @@ function expectIndependentAttackEffect(effect: ProjectionAttackEffect): void {
     Match.when({ kind: "prevent_reactions" }, ({ expiresAt }) => {
       expect(expiresAt).toEqual({ kind: "source_next_turn_start" });
     }),
-    Match.when({ kind: "decrease_speed" }, ({ feet, expiresAt }) => {
-      expect(feet).toBeGreaterThan(0);
-      expect(expiresAt).toEqual({ kind: "target_next_turn_end" });
-    }),
+    // Together, because a pipe has no room for another case.
+    Match.whenOr(
+      { kind: "decrease_speed" },
+      { kind: "limit_to_move_or_action" },
+      (limit) => {
+        expect(
+          limit.kind === "decrease_speed"
+            ? limit.feet
+            : limit.speedDecreaseFeet,
+        ).toBeGreaterThan(0);
+        expect(limit.expiresAt).toEqual({ kind: "target_next_turn_end" });
+      },
+    ),
     Match.when({ kind: "start_burning" }, (burning) => {
       expect(["any", "not_worn_or_carried"]).toContain(
         burning.flammableObjects,
