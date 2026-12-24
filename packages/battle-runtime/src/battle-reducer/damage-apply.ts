@@ -1432,7 +1432,8 @@ function battleAfterHitRidersWithDamage(
 /**
  * The battle once a target that the hit reduced to 0 Hit Points has the
  * conditions that come with being Stable, or has its body absorbed. A target
- * that kept Hit Points, or already had none, gets neither (ASSUMPTIONS A165).
+ * that kept Hit Points, or already had none, gets neither, and one that leftover
+ * damage killed isn't Stable (ASSUMPTIONS A165).
  * This reads the Hit Points, since `targetReducedToZeroHitPoints` is also true
  * of a target that Relentless Endurance keeps at 1.
  */
@@ -1456,19 +1457,31 @@ function battleAfterZeroHitPointRider(
   ) {
     return afterDamage;
   }
-  const { procedureRef, rider } = outcome;
-  const nextTarget =
-    rider.kind === "becomesStable"
-      ? creatureWithStableTargetConditions(
-          { state: afterDamage, attackerId, procedureRef },
-          target,
-          rider,
-        )
-      : { ...target, bodyAbsorbed: true as const };
   return {
     ...afterDamage,
-    combatants: new Map(afterDamage.combatants).set(targetId, nextTarget),
+    combatants: new Map(afterDamage.combatants).set(
+      targetId,
+      creatureAfterZeroHitPointRider(afterDamage, attackerId, target, outcome),
+    ),
   };
+}
+
+function creatureAfterZeroHitPointRider(
+  state: BattleState,
+  attackerId: CombatantId,
+  target: BattleCreatureState,
+  { procedureRef, rider }: StatBlockAttackZeroHitPointOutcome,
+): BattleCreatureState {
+  if (rider.kind === "diesAndIsAbsorbed") {
+    return { ...target, bodyAbsorbed: true };
+  }
+  return zeroHpLifecycleIsTerminal(target)
+    ? target
+    : creatureWithStableTargetConditions(
+        { state, attackerId, procedureRef },
+        target,
+        rider,
+      );
 }
 
 /**
@@ -1901,16 +1914,17 @@ export function hpDamageProjection(
 }
 
 /**
- * The projection once the hit says what a drop to 0 Hit Points does: that, and
- * not how much damage is left over, then decides whether the drop kills.
+ * The projection once the hit says what a drop to 0 Hit Points does. One that
+ * kills its target does so however little damage is left over. One that leaves it
+ * Stable doesn't keep leftover damage from killing it (ASSUMPTIONS A165).
  */
 export function hpDamageProjectionWithDropToZeroOutcome(
   projection: HpDamageProjection,
   outcome: DropToZeroOutcome | undefined,
 ): HpDamageProjection {
-  return outcome === undefined || !hpDamageProjectionAllowsKnockOut(projection)
-    ? projection
-    : { ...projection, killsOutright: outcome === "dead" };
+  return outcome === "dead" && hpDamageProjectionAllowsKnockOut(projection)
+    ? { ...projection, killsOutright: true }
+    : projection;
 }
 
 /**

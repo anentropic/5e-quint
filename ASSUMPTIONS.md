@@ -2752,17 +2752,18 @@ leave a target they reduce to 0 Hit Points Stable, Poisoned for 1 hour, and
 Paralyzed while Poisoned. The Gibbering Mouther's Bite kills it and leaves no
 body.
 
-- Every target becomes Stable: a monster that would die at 0 Hit Points, and a
-  creature whose leftover damage would kill it outright. A monster is then
+- A monster, which would die at 0 Hit Points, becomes Stable too. It is then
   Unconscious, takes failed Death Saving Throws from damage as a character does,
   and dies at 0 Hit Points again once it has regained any.
+- Damage left over that equals or exceeds the target's Hit Point maximum still
+  kills it, a character or a monster. It is then neither Stable nor Poisoned.
 - A target that already has 0 Hit Points isn't reduced to 0. Another hit does
   what any hit does to it: the target is no longer Stable, or it is one step
   nearer to death, and its body isn't absorbed.
 - What keeps the target at 1 Hit Point comes first: Death Ward, or an attacker
   that knocks the target out. Relentless Endurance can answer the spider's and
-  the familiar's attacks, however much damage is left over. It can't answer the
-  mouther's Bite, which kills outright.
+  the familiar's attacks unless the damage left over kills outright. It can't
+  answer the mouther's Bite, which always does.
 - Hit Points regained end neither Poisoned nor Paralyzed. An effect that ends
   Poisoned ends both; one that ends Paralyzed leaves Poisoned. A target that is
   Immune to Poisoned gets neither, and is still Stable.
@@ -2777,7 +2778,8 @@ Points by this attack. Its body is then absorbed into the mouther, leaving only
 equipment behind." `.references/srd-5.2.1/playing-the-game.md`, "Dropping to 0
 Hit Points," has a monster die at once, and a character die when the damage left
 over equals or exceeds its Hit Point maximum. Nothing says whether "becomes
-Stable" replaces those deaths. The specific sentence is read as replacing both.
+Stable" replaces those deaths. It is read as replacing the first, since the
+sentence says "the target" of any creature, and not Instant Death.
 
 [The drop to 0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [The conditions](packages/battle-runtime/src/battle-reducer/stat-block-timed-condition.ts) ·

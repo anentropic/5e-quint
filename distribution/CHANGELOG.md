@@ -5,8 +5,9 @@
 - Stat Block attacks run whose hit does something to a target it reduces to 0 Hit
   Points: the Phase Spider's Bite, the Gibbering Mouther's Bite and the Vampire
   Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The
-  spider and the familiar leave any target Stable, a monster included, Poisoned
-  for 1 hour, and Paralyzed while Poisoned. The mouther kills its target and
+  spider and the familiar leave the target Stable, a monster included, Poisoned
+  for 1 hour, and Paralyzed while Poisoned, unless the damage left over kills it
+  outright. The mouther kills its target and
   absorbs the body, so Revivify can't target it (ASSUMPTIONS A165). A battle
   still can't start with a Vampire Familiar, whose Immunity to the Charmed
   condition has an exception. Breaking: an authored `onHit` effect's `kind` can

@@ -6355,7 +6355,7 @@
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-points-on-hit.qnt"
       ],
-      "reason": "The QNT owner covers which hits reduce a target to 0 Hit Points, that leftover damage changes neither result, what keeps the target at 1 Hit Point instead, and that Paralyzed lasts only while Poisoned does. damage-apply.ts settles the drop and stat-block-timed-condition.ts gives the conditions. The runtime contract covers the Phase Spider, the Gibbering Mouther and the Vampire Familiar's attack against characters and monsters, a target that already had 0 Hit Points, Knock Out, Death Ward, Relentless Endurance, Immunity, healing, later damage, Concentration, Opportunity Attacks and readied attacks, and Revivify; it does not claim model-based sequencing parity.",
+      "reason": "The QNT owner covers which hits reduce a target to 0 Hit Points, that leftover damage still kills a target that would become Stable, what keeps the target at 1 Hit Point instead, and that Paralyzed lasts only while Poisoned does. damage-apply.ts settles the drop and stat-block-timed-condition.ts gives the conditions. The runtime contract covers the Phase Spider, the Gibbering Mouther and the Vampire Familiar's attack against characters and monsters, a target that already had 0 Hit Points, Knock Out, Death Ward, Relentless Endurance, Immunity, healing, later damage, Concentration, Opportunity Attacks and readied attacks, and Revivify; it does not claim model-based sequencing parity.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/damage-apply.ts",

@@ -226,10 +226,35 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
     expect(fighter(turn.state).zeroHpLifecycle).toEqual(STABLE);
   });
 
-  test("damage past its Hit Point maximum doesn't kill it", () => {
-    const state = battleAgainst("phase_spider", 5, { maxHp: 12 });
+  test("leftover damage below its Hit Point maximum leaves it Stable", () => {
+    const state = battleAgainst("phase_spider", 5, { maxHp: 13 });
 
     expect(fighter(afterHit(state, BITE)).zeroHpLifecycle).toEqual(STABLE);
+  });
+
+  test("leftover damage that equals its maximum kills it, with neither condition", () => {
+    const hit = afterHit(battleAgainst("phase_spider", 5, { maxHp: 12 }), BITE);
+
+    expect(fighter(hit).zeroHpLifecycle).toMatchObject({
+      policy: "usesDeathSavingThrows",
+      deathSaves: { tag: "dead" },
+    });
+    expect(fighter(hit).deathTime).not.toBeNull();
+    expect(combatantHasCondition(hit, "poisoned")).toBe(false);
+    expect(combatantHasCondition(hit, "paralyzed")).toBe(false);
+  });
+
+  test("leftover damage that equals a monster's maximum kills it too", () => {
+    const state = withFighter(
+      battleWith("phase_spider", { target: "goblin_minion" }),
+      { hp: Hp(5) },
+    );
+    const hit = afterHit(state, BITE);
+
+    expect(Number(fighter(state).maxHp)).toBeLessThanOrEqual(12);
+    expect(fighter(hit).zeroHpLifecycle).toEqual({ policy: "diesAtZeroHp" });
+    expect(fighter(hit).deathTime).not.toBeNull();
+    expect(combatantHasCondition(hit, "poisoned")).toBe(false);
   });
 
   test("a monster becomes Stable too, and dies at 0 again once healed", () => {
@@ -507,13 +532,13 @@ describe("battle runtime: what replaces a drop to 0 Hit Points", () => {
     expect(conditionsOf(hit)).toEqual([]);
   });
 
-  test("it answers the Bite even past the Hit Point maximum", () => {
+  test("it doesn't answer a Bite whose leftover damage kills outright", () => {
     expect(
       dispositionsOffered(
         battleAgainst("phase_spider", 5, { ...enduranceSeed(), maxHp: 12 }),
         BITE,
       ),
-    ).toContain("zeroHitPointReplacement");
+    ).not.toContain("zeroHitPointReplacement");
   });
 
   test("it doesn't answer the mouther's, which kills outright", () => {
