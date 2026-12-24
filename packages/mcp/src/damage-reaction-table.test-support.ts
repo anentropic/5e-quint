@@ -3,13 +3,12 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { type BattleRuntimeSession } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Result, Schema } from "effect";
 import { expect } from "vitest";
-import { createMcpApplicationServices } from "./composition-root.ts";
+import { acceptancePlaySessionId } from "../test-support/mcp-acceptance-scenarios.ts";
 import {
   ActSchema,
   OtherSubjectPendingSchema,
@@ -17,20 +16,18 @@ import {
   TakesReactionSchema,
   type Played,
 } from "./damage-reaction-played.test-support.ts";
-import { decodePrincipalId } from "./play-session-access.ts";
+import {
+  connected,
+  LOCAL_HOST,
+  SAVED_HOST,
+  type Surface,
+} from "./damage-reaction-connection.test-support.ts";
 import { PlaySessionIdSchema } from "./play-session.ts";
-import { createDndMcpProtocolServer } from "./protocol-server.ts";
-import { openSqlitePlaySessionRepository } from "./recoverable-play-session.ts";
 
-export const SURFACES = ["regular", "chatgpt"] as const;
-type Surface = (typeof SURFACES)[number];
+export { SURFACES } from "./damage-reaction-connection.test-support.ts";
+
 export type Json = Readonly<Record<string, unknown>>;
 
-const LOCAL_HOST = { tag: "localProcess" } as const;
-const SAVED_HOST = {
-  tag: "authenticated",
-  principalId: Result.getOrThrow(decodePrincipalId("principal:saved-table")),
-} as const;
 export const BARBARIAN = "barbarian";
 export const OGRE = "ogre";
 export const SECOND_OGRE = "second-ogre";
@@ -58,45 +55,6 @@ const REDUCTION_TOOLS = {
   attackRollReduction: "reduce_attack_roll",
 } as const;
 
-/** A server of this surface and its client, which saves games in a database. */
-async function connected(surface: Surface, databasePath?: string) {
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const services = createMcpApplicationServices();
-  const repository =
-    databasePath === undefined
-      ? undefined
-      : Result.getOrThrow(
-          openSqlitePlaySessionRepository(databasePath, services),
-        );
-  const host =
-    repository === undefined
-      ? createDndMcpProtocolServer(services, undefined, {
-          toolSurface: surface,
-          requestIdentity: LOCAL_HOST,
-        })
-      : createDndMcpProtocolServer(services, undefined, {
-          toolSurface: surface,
-          requestIdentity: SAVED_HOST,
-          playSessionRepository: repository,
-        });
-  const client = new Client({ name: "retaliation", version: "0.1.0" });
-  await host.server.connect(serverTransport);
-  await client.connect(clientTransport);
-  let isOpen = true;
-  return {
-    host,
-    client,
-    close: async () => {
-      if (!isOpen) return;
-      isOpen = false;
-      await client.close();
-      await host.server.close();
-      repository?.close();
-    },
-  };
-}
-
 /** A host that plays one battle through an MCP client. */
 export class Table {
   readonly #surface: Surface;
@@ -122,6 +80,23 @@ export class Table {
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
     await new Table(surface, await connected(surface)).#play(battle, game);
+  }
+
+  /** Plays a game whose characters are made through the tools first. */
+  static async playFromCreation(
+    surface: Surface,
+    create: (client: Client) => Promise<unknown>,
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    const connection = await connected(surface);
+    const table = new Table(surface, connection);
+    try {
+      table.#playSessionId = await acceptancePlaySessionId(connection.client);
+      await create(connection.client);
+      await game(table);
+    } finally {
+      await connection.close();
+    }
   }
 
   /** Plays on a server that saves each call's game, so it can be reopened. */
@@ -225,6 +200,20 @@ export class Table {
     return refused
       ? this.played("fill_battle_hole", { subject: this.#subject, fill })
       : Schema.decodeUnknownSync(PlayedSchema)(json);
+  }
+
+  /** Applies a Character Session operation with the tool this surface has for it. */
+  async characterOperation(
+    chatGptTool: string,
+    characterId: string,
+    operation: Json,
+  ) {
+    return this.call(
+      this.#surface === "chatgpt"
+        ? chatGptTool
+        : "apply_character_session_operation",
+      { characterId, operation },
+    );
   }
 
   /**

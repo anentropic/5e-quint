@@ -354,3 +354,5 @@ export {
   type CharacterSheetOwnedItemDawnRechargeIssue,
   type CheckedDawnOccurrence,
 } from "./owned-item-dawn-recharge.ts";
+export { giveCharacterSheetMagicItem } from "./magic-item-gift.ts";
+export { characterSheetAtDawn, type CharacterSheetDawnResult } from "./dawn.ts";

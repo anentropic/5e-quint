@@ -20,6 +20,12 @@ import {
   FindFamiliarRitualArgsSchema,
   RetainedCompanionFormSelectionArgsSchema,
 } from "./character-session-companion-operation-input.ts";
+import {
+  AttunementFocusArgsSchema,
+  GiveMagicItemOperationArgsSchema,
+  PassDawnOperationArgsSchema,
+  RolledDiceFillArgsSchema,
+} from "./character-session-magic-item-operation-input.ts";
 
 const NonNegativeIntegerSchema = Schema.Number.pipe(
   Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
@@ -223,16 +229,6 @@ const CalendarTimeDurationArgsSchema = Schema.Struct({
   amount: PositiveIntegerSchema,
 });
 
-const StableRecoveryFillArgsSchema = Schema.Struct({
-  kind: Schema.Literal("rolledDice"),
-  holeId: Schema.String,
-  value: Schema.NonEmptyArray(
-    Schema.Struct({
-      results: Schema.Array(PositiveIntegerSchema),
-    }),
-  ),
-});
-
 const CompleteShortRestOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("completeShortRest"),
   preparedSpellReplacement: Schema.optionalKey(
@@ -246,6 +242,7 @@ const CompleteShortRestOperationArgsSchema = Schema.Struct({
   fiendishResilienceDamageType: Schema.optionalKey(
     Schema.Literals(DAMAGE_TYPES),
   ),
+  attunementFocus: Schema.optionalKey(AttunementFocusArgsSchema),
   ...RestRecoveryArgsFields,
 });
 const InterruptShortRestOperationArgsSchema = Schema.Struct({
@@ -320,7 +317,7 @@ const InterruptLongRestOperationArgsSchema = Schema.Struct({
 const PassCalendarTimeOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("passCalendarTime"),
   duration: CalendarTimeDurationArgsSchema,
-  fills: Schema.Array(StableRecoveryFillArgsSchema),
+  fills: Schema.Array(RolledDiceFillArgsSchema),
 });
 const SpellSlotLevelSchema = PositiveIntegerSchema.pipe(
   Schema.check(Schema.isLessThanOrEqualTo(9)),
@@ -364,11 +361,13 @@ export const CHARACTER_SESSION_OPERATION_SCHEMAS = {
   replaceDruidWildShapeKnownForm:
     ReplaceDruidWildShapeKnownFormOperationArgsSchema,
   setEquipmentLoadout: SetEquipmentLoadoutOperationArgsSchema,
+  giveMagicItem: GiveMagicItemOperationArgsSchema,
   completeShortRest: CompleteShortRestOperationArgsSchema,
   interruptShortRest: InterruptShortRestOperationArgsSchema,
   completeLongRest: CompleteLongRestOperationArgsSchema,
   interruptLongRest: InterruptLongRestOperationArgsSchema,
   passCalendarTime: PassCalendarTimeOperationArgsSchema,
+  passDawn: PassDawnOperationArgsSchema,
   spendSpellAccessFreeCast: SpendSpellAccessFreeCastOperationArgsSchema,
   spendLimitedUse: SpendLimitedUseOperationArgsSchema,
   useMonkUncannyMetabolismWhenRollingInitiative:

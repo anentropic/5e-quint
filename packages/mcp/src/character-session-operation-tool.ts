@@ -12,6 +12,7 @@ import { Result, Match } from "effect";
 import type { McpPlaySessionRoot } from "./composition-root.ts";
 import type { AvailableCharacterSession } from "./session-store.ts";
 import { CharacterSessionOperationOutputSchema } from "./character-tool-output.ts";
+import { characterSessionOperationInvalid } from "./character-session-operation-invalid.ts";
 import type { ApplyCharacterSessionOperationToolInput } from "./character-session-operation-tool-input.ts";
 import {
   applyCompleteLongRestOperation,
@@ -20,6 +21,10 @@ import {
   applyInterruptShortRestOperation,
 } from "./character-session-rest-operation.ts";
 import { applyHealingCharacterSessionOperation } from "./character-session-healing-operation.ts";
+import {
+  applyGiveMagicItemOperation,
+  applyPassDawnOperation,
+} from "./character-session-magic-item-operation.ts";
 import { applySetEquipmentLoadoutOperation } from "./character-session-equipment-operation.ts";
 import { applyRetainOneAtATimeCompanionOperation } from "./character-session-companion-operation.ts";
 import { applyFindFamiliarRitualOperation } from "./character-session-ritual-operation.ts";
@@ -126,6 +131,20 @@ export function applyCharacterSessionOperation(
         },
         commitAvailableCharacterSheetOperation,
       ),
+    ),
+    Match.when({ kind: "giveMagicItem" }, (operation) =>
+      applyGiveMagicItemOperation(root, {
+        characterId: input.characterId,
+        session,
+        operation,
+      }),
+    ),
+    Match.when({ kind: "passDawn" }, (operation) =>
+      applyPassDawnOperation(root, {
+        characterId: input.characterId,
+        session,
+        operation,
+      }),
     ),
     Match.when({ kind: "completeShortRest" }, (operation) =>
       applyCompleteShortRestOperation(root, {
@@ -299,17 +318,6 @@ function commitAvailableCharacterSheetOperation(
   return schemaJsonContent(CharacterSessionOperationOutputSchema, {
     detail: characterSessionDetailOutput(detail.success),
     session: mcpSessionSummary(root.sessionStore.snapshot()),
-  });
-}
-
-function characterSessionOperationInvalid(
-  characterId: CharacterSheetId,
-  message: string,
-) {
-  return errorContent("Character session operation failed.", {
-    code: "CHARACTER_SESSION_OPERATION_INVALID",
-    characterId,
-    message,
   });
 }
 
