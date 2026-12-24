@@ -10,6 +10,7 @@
 // creature traveling with you each take 4d6 Force damage, and the teleportation
 // fails."
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
+import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   difficultyClass,
   movementFeet,
@@ -333,11 +334,37 @@ describe("Dimension Door", () => {
         }),
       },
     ],
+    [
+      "both travellers clear in one space",
+      {
+        destinationId: battleTablePositionId("shared"),
+        companion: companion({
+          destinationId: battleTablePositionId("shared"),
+        }),
+      },
+    ],
   ])("refuses %s", (_name, value) => {
     const session = teleportBattle();
     expectInvalid(casting(session, value).resolve());
     expect(slotSpent(session.state)).toBe(0);
   });
+
+  test.each(["clear", "blocked"] as const)(
+    "refuses a %s teleport that answers another hole",
+    (arrival) => {
+      const session = teleportBattle();
+      const { hole, subject } = casting(session);
+      const teleport = accompaniedTeleportationFill(hole, { arrival }, []);
+      expectInvalid(
+        resolveBattleSubject({
+          state: session.state,
+          subject,
+          fills: [{ ...teleport, holeId: holeId("another-hole") }],
+        }),
+        "The teleport must answer the hole of the selected spell.",
+      );
+    },
+  );
 
   test("refuses a damage roll when the arrival is clear", () => {
     const session = teleportBattle();

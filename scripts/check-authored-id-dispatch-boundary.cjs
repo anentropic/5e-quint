@@ -1405,11 +1405,7 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     [
       {
         identifier: "teleportDestination",
-        roles: [
-          "declaration-identifier",
-          "discriminant-literal",
-          "protocol-array-member",
-        ],
+        roles: ["discriminant-literal", "protocol-array-member"],
       },
       { identifier: "selfTeleport", roles: ["protocol-array-member"] },
       {
@@ -2973,9 +2969,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "7e1f83819c19d3c6a42dba834cc5915081b0e5852cb8beca8a9f59e1472b6ec7",
-  siteCount: 1910,
-  violationCount: 2073,
+  sha256: "4a6929673b7bcf759119a93a5d33c055b89d05eea95353cf3a5c47cc86441f56",
+  siteCount: 1908,
+  violationCount: 2071,
 };
 
 function escapeForRegExp(text) {

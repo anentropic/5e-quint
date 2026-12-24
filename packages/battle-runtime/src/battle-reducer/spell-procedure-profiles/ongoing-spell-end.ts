@@ -1786,7 +1786,6 @@ function ongoingSpellEndUnrelatedFill(
     fillSet.selfTransformationModeChoice !== undefined ||
     fillSet.conditionChoice !== undefined ||
     fillSet.areaChoice !== undefined ||
-    fillSet.teleportDestination !== undefined ||
     fillSet.movableLightPlacement !== undefined ||
     fillSet.damageTypeChoice !== undefined ||
     fillSet.concentrationSavingThrows.length > 0 ||
