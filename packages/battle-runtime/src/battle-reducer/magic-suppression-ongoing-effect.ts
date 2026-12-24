@@ -19,7 +19,8 @@ type TrackedMagicSuppressionOngoingSpellActiveEffect = Extract<
     readonly kind:
       | "spellObjectContactDamage"
       | "spatialMeleeSpellAttackProxy"
-      | "spellDamageZeroHitPointProtection";
+      | "spellDamageZeroHitPointProtection"
+      | "creatureTypeWardedArea";
   }
 >;
 

@@ -4,7 +4,7 @@
     "plans/rules-kernel-coverage/qnt-owner-roles.jsonl"
   ],
   "provenance": {
-    "registryCommit": "b96601ff882238d1a17acf502a53de5b31d0e4ec",
+    "registryCommit": "f4c7091f785742d02792b4e885bdb7054251ad93",
     "generator": {
       "path": "scripts/spell-lifecycle-owner-manifest.cjs",
       "sha256": "ba903bab8bc134d711ea81052abfbf0c0ec78df56db45a273c909adbdda6d15f"
@@ -12,11 +12,11 @@
     "inputs": [
       {
         "path": "plans/rules-kernel-coverage/obligations.jsonl",
-        "sha256": "e1ee95630443507f0ae94c5553541aad854ccf2611769668f29e816ada2d9115"
+        "sha256": "2e01f8a11aaa1e02b5a761d030d41e64eaf7bb1336d1fcfba9b45b07397a4949"
       },
       {
         "path": "plans/rules-kernel-coverage/qnt-owner-roles.jsonl",
-        "sha256": "b21719eb57b879c141af344acb0a16f28c1d40f86fdd495410a801bd3ec64c07"
+        "sha256": "a690a8d72baf8f5d38df7a063036ac607425a2ae499cd57468bbabd6b73361f9"
       }
     ]
   },
@@ -106,7 +106,8 @@
     "BATTLE.SPELL.TURN_START_POISON_AREA",
     "BATTLE.SPELL.SPATIAL_MANIFESTATION_SAVE_DAMAGE",
     "BATTLE.SPELL.CASTER_MOVE_REPOSITION_SAVE_DAMAGE",
-    "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"
+    "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE",
+    "BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"
   ],
   "obligationGroups": {
     "directMigratedAdapters": [
@@ -176,7 +177,8 @@
       "BATTLE.SPELL.TURN_START_POISON_AREA",
       "BATTLE.SPELL.SPATIAL_MANIFESTATION_SAVE_DAMAGE",
       "BATTLE.SPELL.CASTER_MOVE_REPOSITION_SAVE_DAMAGE",
-      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"
+      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE",
+      "BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"
     ],
     "ongoingPersistentAndActiveEffects": [
       "BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE",
@@ -245,7 +247,8 @@
       "BATTLE.SPELL.TURN_START_POISON_AREA",
       "BATTLE.SPELL.SPATIAL_MANIFESTATION_SAVE_DAMAGE",
       "BATTLE.SPELL.CASTER_MOVE_REPOSITION_SAVE_DAMAGE",
-      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"
+      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE",
+      "BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"
     ],
     "activeEffects": [
       "BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE",
@@ -314,7 +317,8 @@
       "BATTLE.SPELL.TURN_START_POISON_AREA",
       "BATTLE.SPELL.SPATIAL_MANIFESTATION_SAVE_DAMAGE",
       "BATTLE.SPELL.CASTER_MOVE_REPOSITION_SAVE_DAMAGE",
-      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"
+      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE",
+      "BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"
     ],
     "spatialHazards": [
       "BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE",
@@ -417,7 +421,8 @@
       "BATTLE.SPELL.TURN_START_POISON_AREA",
       "BATTLE.SPELL.SPATIAL_MANIFESTATION_SAVE_DAMAGE",
       "BATTLE.SPELL.CASTER_MOVE_REPOSITION_SAVE_DAMAGE",
-      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"
+      "BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE",
+      "BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"
     ]
   },
   "sourceOrPurePaths": [
@@ -572,6 +577,8 @@
     "packages/battle-runtime/src/battle-reducer/creature-size-change-effects.ts",
     "packages/battle-runtime/src/battle-reducer/creature-state-leaves.ts",
     "packages/battle-runtime/src/battle-reducer/creature-state.ts",
+    "packages/battle-runtime/src/battle-reducer/creature-type-warded-area-commands.ts",
+    "packages/battle-runtime/src/battle-reducer/creature-type-warded-area.ts",
     "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
     "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
     "packages/battle-runtime/src/battle-reducer/dash-away-condition.ts",
@@ -629,6 +636,7 @@
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/condition-removal-protection.ts",
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-size-change.ts",
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-type-protection.ts",
+    "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-type-warded-area.ts",
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/damage-zero-hit-point-protection.ts",
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-condition-removal.ts",
     "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/direct-condition.ts",
@@ -705,6 +713,7 @@
     "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt",
     "packages/shared-algebras/proofs/rule-core/reactions-continuations-concentration.qnt",
     "packages/shared-algebras/proofs/rule-core/spell-caster-move-reposition-save-damage.qnt",
+    "packages/shared-algebras/proofs/rule-core/spell-creature-type-warded-area-core.qnt",
     "packages/shared-algebras/proofs/rule-core/spell-curse-core.qnt",
     "packages/shared-algebras/proofs/rule-core/spell-damage-rider-projection-core.qnt",
     "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt",
@@ -771,6 +780,7 @@
     "packages/battle-runtime/src/counterspell-reaction-spell.test.ts",
     "packages/battle-runtime/src/creature-size-change-lifecycle.mbt.test.ts",
     "packages/battle-runtime/src/creature-type-protection-and-charm-selected-identity.mbt.test.ts",
+    "packages/battle-runtime/src/creature-type-warded-area.test.ts",
     "packages/battle-runtime/src/death-ward-donor-oracle.test.ts",
     "packages/battle-runtime/src/direct-condition-lifecycle.mbt.test.ts",
     "packages/battle-runtime/src/dispel-magic-ongoing-spell-ending.mbt.test.ts",
@@ -846,6 +856,7 @@
     "packages/battle-runtime/src/unit-profile-admission-hypnotic-pattern.test.ts",
     "packages/battle-runtime/src/unit-profile-admission-insect-plague-area-hazard.test.ts",
     "packages/battle-runtime/src/unit-profile-admission-levitate.test.ts",
+    "packages/battle-runtime/src/unit-profile-admission-magic-circle.test.ts",
     "packages/battle-runtime/src/unit-profile-admission-moonbeam.test.ts",
     "packages/battle-runtime/src/unit-profile-admission-phantasmal-killer.test.ts",
     "packages/battle-runtime/src/unit-profile-admission-roll-modifier-and-resistance-spells.test.ts",
@@ -922,13 +933,13 @@
   "qntOwnerAccounting": {
     "unit": "Unique qntOwners resolved through qnt-owner-roles.jsonl; semantic-core is the only QNT authority class.",
     "counts": {
-      "semanticCore": 152,
+      "semanticCore": 153,
       "bridge": 4,
       "mbtFixture": 3,
       "proofOnly": 12,
       "selectedIdentityTrace": 0,
       "unregistered": 0,
-      "totalResolvedOwnerPaths": 171
+      "totalResolvedOwnerPaths": 172
     },
     "semanticCorePaths": [
       "packages/battle-runtime/battle-runtime-acid-arrow.qnt",
@@ -1060,6 +1071,7 @@
       "packages/shared-algebras/proofs/rule-core/moving-emanation.qnt",
       "packages/shared-algebras/proofs/rule-core/reactions-continuations-concentration.qnt",
       "packages/shared-algebras/proofs/rule-core/spell-caster-move-reposition-save-damage.qnt",
+      "packages/shared-algebras/proofs/rule-core/spell-creature-type-warded-area-core.qnt",
       "packages/shared-algebras/proofs/rule-core/spell-curse-core.qnt",
       "packages/shared-algebras/proofs/rule-core/spell-damage-rider-projection-core.qnt",
       "packages/shared-algebras/proofs/rule-core/spell-damage-zero-hit-point-protection-core.qnt",
@@ -1157,9 +1169,9 @@
     }
   ],
   "pathCounts": {
-    "obligationCount": 76,
-    "sourceOrPure": 309,
-    "parityOrFixture": 133,
+    "obligationCount": 77,
+    "sourceOrPure": 313,
+    "parityOrFixture": 135,
     "qntFixtureSpec": 51,
     "deferredLaterIssue": 2
   },

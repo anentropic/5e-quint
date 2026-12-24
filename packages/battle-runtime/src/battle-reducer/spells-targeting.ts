@@ -889,6 +889,7 @@ export function spellAreaChoiceHole(
         readonly procedure:
           | "persistentAreaTrait"
           | "magicalDarknessPointOrigin"
+          | "creatureTypeWardedArea"
           | "magicSuppressionEmanation"
           | "magicSuppressionOngoingSpellEffect"
           | "persistentAreaSaveDamage"
@@ -921,6 +922,7 @@ export function spellAreaChoiceHoleId(
       readonly procedure:
         | "persistentAreaTrait"
         | "magicalDarknessPointOrigin"
+        | "creatureTypeWardedArea"
         | "magicSuppressionEmanation"
         | "magicSuppressionOngoingSpellEffect"
         | "persistentAreaSaveDamage"

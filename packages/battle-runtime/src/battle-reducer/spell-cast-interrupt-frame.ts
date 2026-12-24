@@ -18,7 +18,7 @@ import {
   SPELL_CAST_REACTION_FACTS_HOLE_INSTANCE,
 } from "./battle-runtime-protocol.ts";
 import { spellInvocationCastLevel } from "./spells-effective-level.ts";
-import { statBlockLongCastingTime } from "./long-casting-readiness.ts";
+import { invocationLongCastingTime } from "./long-casting-readiness.ts";
 import { Option } from "effect";
 
 export function spellCastReactionFactsHole(input: {
@@ -111,7 +111,7 @@ export function spellCastInterruptFrame(
               resourcePoolRef: resource.resourcePoolRef,
             }
           : resource.tag === "statBlockLimited" &&
-              Option.isNone(statBlockLongCastingTime(input.invocation))
+              Option.isNone(invocationLongCastingTime(input.invocation))
             ? {
                 kind: "statBlockLimited",
                 resourcePoolRef: resource.resourcePoolRef,

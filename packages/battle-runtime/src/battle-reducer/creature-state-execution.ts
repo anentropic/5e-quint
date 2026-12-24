@@ -282,6 +282,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   persistentAreaSaveComposite: areaActiveEffectOccurrence,
   areaMovementDistanceDamage: areaActiveEffectOccurrence,
   magicalDarknessPointOrigin: areaActiveEffectOccurrence,
+  creatureTypeWardedArea: areaActiveEffectOccurrence,
   directionalPersistentArea: spatialProjectionHandler("line", (line) => ({
     spatialClass: "line" as const,
     location: {

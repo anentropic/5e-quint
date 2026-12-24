@@ -98,6 +98,8 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   ),
   "runtimeCommand.endTurn": tool("end_turn"),
   "runtimeCommand.executeCompelledApproach": tool("move"),
+  "runtimeCommand.creatureTypeWardedAreaCrossingSave":
+    tool("resolve_spell_save"),
   "runtimeCommand.executeCompelledDrop": tool("compelled_drop"),
   "runtimeCommand.executeCompelledFlee": tool("move"),
   "runtimeCommand.executeCompelledGrovel": tool("compelled_grovel"),
@@ -145,6 +147,9 @@ export const BATTLE_SUBJECT_EXPOSURE = {
     "change_transformation",
   ),
   "runtimeCommand.reportReadyTrigger": tool("report_ready_trigger"),
+  "runtimeCommand.reportCreatureTypeWardedAreaOccupants": tool(
+    "report_aura_members",
+  ),
   "runtimeCommand.reportEmanationAuraMembers": tool("report_aura_members"),
   "runtimeCommand.reportLightExposure": tool("report_light_exposure"),
   "runtimeCommand.retaliationAttack": tool("attack"),

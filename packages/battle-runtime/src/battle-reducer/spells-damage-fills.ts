@@ -1792,6 +1792,10 @@ export function spellAreaTargetingLabel(
       () => "primary-target-origin Emanation",
     ),
     Match.when({ kind: "pointOriginCylinder" }, () => "point-origin Cylinder"),
+    Match.when(
+      { kind: "creatureTypeWardedCylinder" },
+      () => "point-origin Cylinder",
+    ),
     Match.when({ kind: "targetList" }, () => "target-list"),
     Match.exhaustive,
   );

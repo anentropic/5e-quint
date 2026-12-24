@@ -1,0 +1,224 @@
+import type { CreatureType } from "@dnd/shared/game-facts";
+import { spellSlotLevel } from "@dnd/shared/types";
+import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
+import {
+  requireCharacterSpellProcedureRefForTest,
+  requireResolved,
+  spellSlotInvocationRef,
+} from "./battle-runtime.test-support.ts";
+import { currentActorId } from "./battle-reducer/creature-state-leaves.ts";
+import { creatureTypeWardedAreas } from "./battle-reducer/creature-type-warded-area.ts";
+import type { BattleCreatureTypeWardedAreaChoice } from "./battle-state-execution.ts";
+import type { BattleSubject } from "./battle-subjects.ts";
+import { POINT_IN_PLAIN_VIEW } from "./call-lightning.test-support.ts";
+import { battleAreaId, combatantId, type CombatantId } from "./identity.ts";
+import {
+  endTurn,
+  resolveBattleSubject,
+  type BattleFill,
+  type BattleRuntimeSession,
+  type BattleState,
+} from "./index.ts";
+import {
+  requireHole,
+  statBlockWithCreatureType,
+} from "./unit-profile-admission-creature-fixture.test-support.ts";
+import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
+import {
+  spellAct,
+  spellCasterId,
+  spellRecord,
+} from "./unit-profile-admission.test-support.ts";
+
+export const wardSpellId = "magic_circle";
+export const wardAreaId = battleAreaId("warded-area");
+export const fiendId = combatantId("warded-area-fiend");
+export const beastId = combatantId("warded-area-beast");
+
+export type WardChoice = Partial<BattleCreatureTypeWardedAreaChoice>;
+
+/** A caster of the ward and a target, with a Fiend and a Beast after them. */
+export function wardBattle(
+  input: Omit<Parameters<typeof spellBattle>[0], "statBlockTargets"> = {},
+  otherSpellIds: readonly string[] = [],
+): BattleRuntimeSession {
+  return spellBattle({
+    preparedSpells: [wardSpellId, ...otherSpellIds].map((id) =>
+      spellRecord(id),
+    ),
+    spellSlots: [
+      { spellLevel: 3, count: 3 },
+      { spellLevel: 5, count: 1 },
+      { spellLevel: 8, count: 1 },
+    ],
+    statBlockTargets: [
+      {
+        combatantId: fiendId,
+        statBlock: statBlockWithCreatureType("fiend"),
+        initiative: 4,
+      },
+      {
+        combatantId: beastId,
+        statBlock: statBlockWithCreatureType("beast"),
+        initiative: 3,
+      },
+    ],
+    ...input,
+  });
+}
+
+export function withState(
+  session: BattleRuntimeSession,
+  state: BattleState,
+): BattleRuntimeSession {
+  return battleRuntimeSessionForTest({ ...session, state });
+}
+
+/** The battle at the next start of this creature's turn. */
+export function atNextTurnOf(
+  session: BattleRuntimeSession,
+  creatureId: CombatantId,
+): BattleRuntimeSession {
+  const ended = requireResolved(
+    endTurn({ state: session.state, actorId: currentActorId(session.state) }),
+  ).state;
+  const next = withState(session, ended);
+  return currentActorId(ended) === creatureId
+    ? next
+    : atNextTurnOf(next, creatureId);
+}
+
+function wardProcedureRef(session: BattleRuntimeSession, slotLevel: 3 | 5) {
+  return requireCharacterSpellProcedureRefForTest(
+    session,
+    spellCasterId,
+    spellSlotInvocationRef(
+      wardSpellId,
+      spellSlotLevel(slotLevel),
+      "creatureTypeWardedArea",
+    ),
+  );
+}
+
+export function castingAction(
+  session: BattleRuntimeSession,
+  command: "startSpellCasting" | "continueSpellCasting",
+  slotLevel: 3 | 5 = 3,
+  fills: readonly BattleFill[] = [],
+) {
+  return resolveBattleSubject({
+    state: session.state,
+    subject: {
+      tag: "runtimeCommand",
+      actorId: spellCasterId,
+      command,
+      procedureRef: wardProcedureRef(session, slotLevel),
+    },
+    fills,
+  });
+}
+
+/** The caster's tenth turn of casting, with its Magic action taken. */
+export function readyToComplete(
+  session: BattleRuntimeSession,
+  slotLevel: 3 | 5 = 3,
+): BattleRuntimeSession {
+  const started = withState(
+    session,
+    requireResolved(castingAction(session, "startSpellCasting", slotLevel))
+      .state,
+  );
+  return Array.from({ length: 9 }).reduce<BattleRuntimeSession>((casting) => {
+    const turn = atNextTurnOf(casting, spellCasterId);
+    return withState(
+      turn,
+      requireResolved(castingAction(turn, "continueSpellCasting", slotLevel))
+        .state,
+    );
+  }, started);
+}
+
+export function wardFill(
+  session: BattleRuntimeSession,
+  choice: WardChoice = {},
+  slotLevel: 3 | 5 = 3,
+): { readonly subject: BattleSubject; readonly fill: BattleFill } {
+  const act = spellAct({ session, spellId: wardSpellId, slotLevel });
+  return {
+    subject: act.subject,
+    fill: {
+      kind: "spellAreaChoice",
+      holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
+      value: {
+        kind: "creatureTypeWardedArea",
+        areaId: wardAreaId,
+        casterSightFacts: POINT_IN_PLAIN_VIEW,
+        creatureTypes: ["fiend"],
+        direction: "keepsOut",
+        insideIds: [],
+        ...choice,
+      },
+    },
+  };
+}
+
+export function completeWard(
+  session: BattleRuntimeSession,
+  choice: WardChoice = {},
+  slotLevel: 3 | 5 = 3,
+) {
+  const { subject, fill } = wardFill(session, choice, slotLevel);
+  return resolveBattleSubject({
+    state: session.state,
+    subject,
+    fills: [fill],
+  });
+}
+
+/** The battle once the caster has cast the ward, still on its turn. */
+export function withWard(
+  session: BattleRuntimeSession,
+  choice: WardChoice = {},
+  slotLevel: 3 | 5 = 3,
+): BattleRuntimeSession {
+  const ready = readyToComplete(session, slotLevel);
+  return withState(
+    session,
+    requireResolved(completeWard(ready, choice, slotLevel)).state,
+  );
+}
+
+export function onlyWard(state: BattleState) {
+  const [ward, ...others] = creatureTypeWardedAreas(state);
+  if (ward === undefined || others.length > 0) {
+    throw new Error("Expected one warded area.");
+  }
+  return ward;
+}
+
+export function reportInside(
+  session: BattleRuntimeSession,
+  insideIds: readonly CombatantId[],
+) {
+  const { effectRef, sourceCombatantId } = onlyWard(session.state);
+  return resolveBattleSubject({
+    state: session.state,
+    subject: {
+      tag: "runtimeCommand",
+      actorId: currentActorId(session.state),
+      command: "reportCreatureTypeWardedAreaOccupants",
+      effectOwnerId: sourceCombatantId,
+      effectRef,
+      insideIds,
+    },
+    fills: [],
+  });
+}
+
+export const AFFECTED_TYPES = [
+  "celestial",
+  "elemental",
+  "fey",
+  "fiend",
+  "undead",
+] as const satisfies readonly CreatureType[];

@@ -952,7 +952,8 @@ type TrackedDispellableOngoingSpellActiveEffect = Extract<
     readonly kind:
       | "spellObjectContactDamage"
       | "spatialMeleeSpellAttackProxy"
-      | "spellDamageZeroHitPointProtection";
+      | "spellDamageZeroHitPointProtection"
+      | "creatureTypeWardedArea";
   }
 >;
 
@@ -1684,8 +1685,19 @@ function trackedActiveEffectSourceSpellLevel(
   combatant: BattleCreatureState,
   effect: TrackedDispellableOngoingSpellActiveEffect,
 ): BattleSpellEffectLevel | undefined {
-  if (effect.kind === "spellDamageZeroHitPointProtection")
+  if (
+    effect.kind === "spellDamageZeroHitPointProtection" ||
+    effect.kind === "creatureTypeWardedArea"
+  )
     return effect.sourceSpellLevel;
+  return retainedCastingSpellLevel(combatant, effect);
+}
+
+/** The level of the casting its own character caster still retains. */
+function retainedCastingSpellLevel(
+  combatant: BattleCreatureState,
+  effect: TrackedDispellableOngoingSpellActiveEffect,
+): BattleSpellEffectLevel | undefined {
   if (combatant.origin.kind !== "character") return undefined;
   if (effect.sourceCombatantId !== combatant.combatantId) return undefined;
   const source = characterRetainedSpellProcedureExecution(
@@ -1819,7 +1831,8 @@ function isTrackedDispellableOngoingSpellActiveEffect(
   return (
     effect.kind === "spellObjectContactDamage" ||
     effect.kind === "spatialMeleeSpellAttackProxy" ||
-    effect.kind === "spellDamageZeroHitPointProtection"
+    effect.kind === "spellDamageZeroHitPointProtection" ||
+    effect.kind === "creatureTypeWardedArea"
   );
 }
 

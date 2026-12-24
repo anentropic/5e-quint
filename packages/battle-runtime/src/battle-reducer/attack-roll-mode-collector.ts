@@ -60,6 +60,7 @@ import {
   ongoingFeatureProfileForSourceKey,
 } from "./creature-state-queries.ts";
 import { hasDodgeBenefit } from "./dodge-benefit.ts";
+import { creatureTypeWardedAreaProtectsTarget } from "./creature-type-warded-area.ts";
 import {
   emanationAuraGrantsD20RollAdvantage,
   emanationAuraImposesAttackRollDisadvantage,
@@ -126,6 +127,7 @@ const ATTACK_ROLL_MODE_SOURCES = [
   "rangedCloseCombat",
   "outlinedObject",
   "emanationAura",
+  "creatureTypeWardedArea",
 ] as const;
 export type AttackRollModeSource = (typeof ATTACK_ROLL_MODE_SOURCES)[number];
 
@@ -397,6 +399,16 @@ const ATTACK_ROLL_MODE_SOURCE_CONTRIBUTIONS = {
             target.combatantId,
             facts.attackerId,
           ),
+        ),
+      ),
+    ),
+  creatureTypeWardedArea: (facts) =>
+    forCreatureTarget(facts, (target) =>
+      disadvantageIf(
+        creatureTypeWardedAreaProtectsTarget(
+          facts.state,
+          facts.attackerId,
+          target.combatantId,
         ),
       ),
     ),

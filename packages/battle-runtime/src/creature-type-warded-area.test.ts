@@ -1,0 +1,540 @@
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-creature-type-warded-area
+// KERNEL-COVERAGE: parity-witness BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA
+import { Result } from "effect";
+import { describe, expect, test } from "vitest";
+import { requireResolved } from "./battle-runtime.test-support.ts";
+import { creatureTypeWardedAreas } from "./battle-reducer/creature-type-warded-area.ts";
+import { currentActorId } from "./battle-reducer/creature-state-leaves.ts";
+import { removeCombatantsFromBattle } from "./battle-reducer/combatant-removal.ts";
+import type { BattleCreatureTypeWardDirection } from "./active-effect/types.ts";
+import {
+  atNextTurnOf,
+  beastId,
+  completeWard,
+  fiendId,
+  onlyWard,
+  readyToComplete,
+  reportInside,
+  wardAreaId,
+  wardBattle,
+  withState,
+  withWard,
+} from "./creature-type-warded-area.test-support.ts";
+import { battleAreaId, combatantId, type CombatantId } from "./identity.ts";
+import {
+  applyCondition,
+  battleEffectExecutionRefForTest,
+  assertBattleSnapshotCodecRoundTripForTest,
+  testBattleCreatureStateWithConditions,
+} from "./battle-runtime.test-support.ts";
+import type { BattleRuntimeSession, BattleState } from "./index.ts";
+import {
+  attackTargetFill,
+  requireResultHole,
+  statBlockAttackAct,
+} from "./unit-profile-admission-creature-fixture.test-support.ts";
+import {
+  savingThrowOutcomeFill,
+  spellAct,
+} from "./unit-profile-admission-spell-fill.test-support.ts";
+import {
+  conditionApplicationPreventedByCreatureTypeProtection,
+  discoverBattleActCandidates,
+  movementFeet,
+  requireCombatant,
+  requireHole,
+  resolveBattlePossessionAttempt,
+  resolveBattleSubject,
+  spellCasterId,
+  spellTargetId,
+} from "./unit-profile-admission.test-support.ts";
+
+/** The roll mode of the creature's Scimitar attack against the target. */
+function attackRollMode(
+  session: BattleRuntimeSession,
+  attackerId: CombatantId,
+  targetId: CombatantId,
+) {
+  const turn = atNextTurnOf(session, attackerId);
+  const { subject } = statBlockAttackAct(turn, attackerId, "Scimitar");
+  const target = requireResultHole(
+    resolveBattleSubject({ state: turn.state, subject, fills: [] }),
+    "targetChoice",
+  );
+  return requireResultHole(
+    resolveBattleSubject({
+      state: turn.state,
+      subject,
+      fills: [attackTargetFill(target, attackerId, targetId)],
+    }),
+    "attackRoll",
+  ).rollMode;
+}
+
+/** What the source can't do to the target, each asked where the rule applies. */
+function hindered(
+  { state }: BattleRuntimeSession,
+  sourceId: CombatantId,
+  targetId: CombatantId,
+) {
+  const target = requireCombatant(state, targetId);
+  const prevented = (condition: "charmed" | "frightened" | "prone") =>
+    conditionApplicationPreventedByCreatureTypeProtection(
+      state,
+      sourceId,
+      target,
+      condition,
+    );
+  return {
+    charmed: prevented("charmed"),
+    frightened: prevented("frightened"),
+    prone: prevented("prone"),
+    possession: resolveBattlePossessionAttempt({
+      state,
+      sourceCombatantId: sourceId,
+      targetId,
+    }).tag,
+  };
+}
+
+const HINDERED = {
+  charmed: true,
+  frightened: true,
+  prone: false,
+  possession: "prevented",
+};
+const UNHINDERED = {
+  charmed: false,
+  frightened: false,
+  prone: false,
+  possession: "unprevented",
+};
+
+const ward = (
+  direction: BattleCreatureTypeWardDirection,
+  insideIds: readonly CombatantId[],
+) => withWard(wardBattle(), { direction, insideIds });
+
+describe("what a ward keeps a creature of its types from", () => {
+  test.each<{
+    readonly name: string;
+    readonly direction: BattleCreatureTypeWardDirection;
+    readonly insideIds: readonly CombatantId[];
+    readonly protects: boolean;
+  }>([
+    {
+      name: "keeping it out, a target inside",
+      direction: "keepsOut",
+      insideIds: [spellTargetId],
+      protects: true,
+    },
+    {
+      name: "keeping it out, both inside",
+      direction: "keepsOut",
+      insideIds: [spellTargetId, fiendId],
+      protects: true,
+    },
+    {
+      name: "keeping it out, a target outside",
+      direction: "keepsOut",
+      insideIds: [spellCasterId],
+      protects: false,
+    },
+    {
+      name: "keeping it in, a target outside",
+      direction: "keepsIn",
+      insideIds: [fiendId],
+      protects: true,
+    },
+    {
+      name: "keeping it in, both inside",
+      direction: "keepsIn",
+      insideIds: [fiendId, spellTargetId],
+      protects: false,
+    },
+    {
+      name: "keeping in creatures it never held",
+      direction: "keepsIn",
+      insideIds: [],
+      protects: false,
+    },
+  ])("$name", ({ direction, insideIds, protects }) => {
+    const session = ward(direction, insideIds);
+    expect(attackRollMode(session, fiendId, spellTargetId)).toBe(
+      protects ? "disadvantage" : undefined,
+    );
+    expect(hindered(session, fiendId, spellTargetId)).toEqual(
+      protects ? HINDERED : UNHINDERED,
+    );
+  });
+
+  test.each([
+    { direction: "keepsOut", insideIds: [spellTargetId] },
+    { direction: "keepsIn", insideIds: [beastId] },
+  ] as const)(
+    "a creature of another type isn't hindered ($direction)",
+    ({ direction, insideIds }) => {
+      const session = ward(direction, insideIds);
+      expect(attackRollMode(session, beastId, spellTargetId)).toBeUndefined();
+      expect(hindered(session, beastId, spellTargetId)).toEqual(UNHINDERED);
+      expect(hindered(session, spellCasterId, spellTargetId)).toEqual(
+        UNHINDERED,
+      );
+    },
+  );
+
+  test("ends with the spell after an hour", () => {
+    const session = ward("keepsOut", [spellTargetId]);
+    const { state } = Array.from({
+      length: 600,
+    }).reduce<BattleRuntimeSession>(
+      (turn) => atNextTurnOf(turn, spellCasterId),
+      session,
+    );
+    expect(creatureTypeWardedAreas(state)).toEqual([]);
+  });
+});
+
+describe("the table's report of the creatures inside a ward", () => {
+  test("is offered with the creatures last reported", () => {
+    const { state } = ward("keepsOut", [spellTargetId]);
+    const { effectRef } = onlyWard(state);
+    const offered = discoverBattleActCandidates(state).filter(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" &&
+        subject.command === "reportCreatureTypeWardedAreaOccupants",
+    );
+    expect(offered).toEqual([
+      {
+        subject: {
+          tag: "runtimeCommand",
+          actorId: spellCasterId,
+          command: "reportCreatureTypeWardedAreaOccupants",
+          effectOwnerId: spellCasterId,
+          effectRef,
+          insideIds: [spellTargetId],
+        },
+        initialHoles: [],
+      },
+    ]);
+  });
+
+  test("moves the protection, on any creature's turn", () => {
+    const session = atNextTurnOf(ward("keepsOut", [spellTargetId]), fiendId);
+    const { state, snapshot } = requireResolved(
+      // A creature the ward keeps out can still be pushed into it.
+      reportInside(session, [spellCasterId, fiendId]),
+    );
+    const reported = withState(session, state);
+    expect(onlyWard(state).insideIds).toEqual([spellCasterId, fiendId]);
+    expect(hindered(reported, fiendId, spellTargetId)).toEqual(UNHINDERED);
+    expect(hindered(reported, fiendId, spellCasterId)).toEqual(HINDERED);
+    assertBattleSnapshotCodecRoundTripForTest(snapshot);
+  });
+
+  test("names creatures on the battlefield once each, without fills", () => {
+    const session = ward("keepsOut", []);
+    expect(reportInside(session, [beastId, beastId])).toMatchObject({
+      tag: "invalid",
+      reason: "unsupportedActOption",
+    });
+    expect(reportInside(session, [combatantId("nobody")])).toMatchObject({
+      tag: "invalid",
+      reason: "missingCombatant",
+    });
+    const away = withState(
+      session,
+      withCombatant(session.state, beastId, { onAnotherPlane: true }),
+    );
+    expect(reportInside(away, [beastId])).toMatchObject({
+      tag: "invalid",
+      reason: "unsupportedActOption",
+      message: "The creatures inside a warded area must be on the battlefield.",
+    });
+  });
+
+  test("is stale once the ward is gone", () => {
+    const { state } = ward("keepsOut", []);
+    expect(
+      resolveBattleSubject({
+        state,
+        subject: {
+          tag: "runtimeCommand",
+          actorId: spellCasterId,
+          command: "reportCreatureTypeWardedAreaOccupants",
+          effectOwnerId: spellCasterId,
+          effectRef: battleEffectExecutionRefForTest("no-such-ward"),
+          insideIds: [],
+        },
+        fills: [],
+      }),
+    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
+  });
+
+  test("loses a creature that leaves the battle", () => {
+    const { state } = ward("keepsOut", [beastId, spellTargetId]);
+    const removed = Result.getOrThrow(
+      removeCombatantsFromBattle({ state, combatantIds: [beastId] }),
+    );
+    expect(onlyWard(removed).insideIds).toEqual([spellTargetId]);
+  });
+});
+
+function withCombatant(
+  state: BattleState,
+  id: CombatantId,
+  changes: { readonly onAnotherPlane: true },
+): BattleState {
+  return {
+    ...state,
+    combatants: new Map(state.combatants).set(id, {
+      ...requireCombatant(state, id),
+      ...changes,
+    }),
+  };
+}
+
+function crossingActs(state: BattleState) {
+  return discoverBattleActCandidates(state).filter(
+    ({ subject }) =>
+      subject.tag === "runtimeCommand" &&
+      subject.command === "creatureTypeWardedAreaCrossingSave",
+  );
+}
+
+function crossingSave(session: BattleRuntimeSession, creatureId: CombatantId) {
+  const { effectRef } = onlyWard(session.state);
+  const subject = {
+    tag: "runtimeCommand",
+    actorId: creatureId,
+    command: "creatureTypeWardedAreaCrossingSave",
+    effectRef,
+  } as const;
+  const resolve = (
+    fills: Parameters<typeof resolveBattleSubject>[0]["fills"],
+  ) => resolveBattleSubject({ state: session.state, subject, fills });
+  return { asked: resolve([]), resolve };
+}
+
+describe("the save to cross a ward by magic", () => {
+  test("is a Charisma save against the caster's spell save DC", () => {
+    const session = atNextTurnOf(ward("keepsOut", []), fiendId);
+    const { effectRef, sourceProcedureRef } = onlyWard(session.state);
+    const [act, ...others] = crossingActs(session.state);
+    expect(others).toEqual([]);
+    if (act === undefined) throw new Error("Expected the crossing save.");
+    const hole = requireHole(act.initialHoles, "savingThrowOutcome");
+    expect(hole).toMatchObject({
+      ability: "cha",
+      dc: { kind: "caster_spell_save_dc" },
+      creatureTypeWardedAreaCrossing: {
+        targetId: fiendId,
+        effectRef,
+        sourceProcedureRef,
+        sourceCombatantId: spellCasterId,
+        areaId: wardAreaId,
+      },
+    });
+    const { asked } = crossingSave(session, fiendId);
+    expect(requireResultHole(asked, "savingThrowOutcome")).toEqual(hole);
+  });
+
+  test.each([
+    {
+      direction: "keepsOut",
+      before: [spellTargetId],
+      after: [spellTargetId, fiendId],
+    },
+    {
+      direction: "keepsIn",
+      before: [spellTargetId, fiendId],
+      after: [spellTargetId],
+    },
+  ] as const)(
+    "crosses on a success and stays on a failure ($direction)",
+    ({ direction, before, after }) => {
+      const session = atNextTurnOf(ward(direction, before), fiendId);
+      const { asked, resolve } = crossingSave(session, fiendId);
+      const hole = requireResultHole(asked, "savingThrowOutcome");
+      const save = (succeeded: boolean) =>
+        requireResolved(
+          resolve([
+            savingThrowOutcomeFill(hole, [
+              { targetId: fiendId, succeeded, withoutRoll: true },
+            ]),
+          ]),
+        ).state;
+      expect(onlyWard(save(true)).insideIds).toEqual(after);
+      expect(onlyWard(save(false))).toEqual(onlyWard(session.state));
+      // Across it, the ward no longer stands in its way.
+      expect(crossingActs(save(true))).toEqual([]);
+    },
+  );
+
+  test("can come on another creature's turn", () => {
+    const session = ward("keepsOut", []);
+    expect(currentActorId(session.state)).toBe(spellCasterId);
+    expect(crossingActs(session.state)).toEqual([]);
+    expect(crossingSave(session, fiendId).asked.tag).toBe("needsHoles");
+  });
+
+  test("isn't made by a creature the ward doesn't bar", () => {
+    const stale = { tag: "invalid", reason: "staleSubject" };
+    expect(crossingSave(ward("keepsOut", []), beastId).asked).toMatchObject(
+      stale,
+    );
+    expect(
+      crossingSave(ward("keepsOut", [fiendId]), fiendId).asked,
+    ).toMatchObject(stale);
+    expect(crossingSave(ward("keepsIn", []), fiendId).asked).toMatchObject(
+      stale,
+    );
+  });
+
+  test("isn't made by a creature that can't act", () => {
+    const session = atNextTurnOf(ward("keepsOut", []), fiendId);
+    const fiend = requireCombatant(session.state, fiendId);
+    const stunned = withState(session, {
+      ...session.state,
+      combatants: new Map(session.state.combatants).set(
+        fiendId,
+        testBattleCreatureStateWithConditions(
+          fiend,
+          applyCondition(fiend.standaloneConditions, "stunned"),
+        ),
+      ),
+    });
+    expect(crossingActs(stunned.state)).toEqual([]);
+    expect(crossingSave(stunned, fiendId).asked).toMatchObject({
+      tag: "invalid",
+      reason: "staleSubject",
+    });
+  });
+
+  test("refuses another creature's outcome, and two of them", () => {
+    const session = ward("keepsOut", []);
+    const { asked, resolve } = crossingSave(session, fiendId);
+    const hole = requireResultHole(asked, "savingThrowOutcome");
+    const outcome = (targetId: CombatantId) =>
+      ({ targetId, succeeded: true, withoutRoll: true }) as const;
+    const right = savingThrowOutcomeFill(hole, [outcome(fiendId)]);
+    for (const fills of [
+      [savingThrowOutcomeFill(hole, [outcome(beastId)])],
+      [savingThrowOutcomeFill(hole, [outcome(fiendId), outcome(beastId)])],
+      [{ ...right, holeId: "another-hole" as typeof right.holeId }],
+      [right, right],
+    ]) {
+      expect(resolve(fills)).toMatchObject({
+        tag: "invalid",
+        reason: "invalidFill",
+      });
+    }
+  });
+});
+
+describe("other magic against a ward", () => {
+  const warded = (spellId: string) =>
+    atNextTurnOf(
+      withWard(wardBattle({}, [spellId]), { insideIds: [spellTargetId] }),
+      spellCasterId,
+    );
+
+  test("Dispel Magic ends it", () => {
+    const session = warded("dispel_magic");
+    const act = spellAct({ session, spellId: "dispel_magic", slotLevel: 3 });
+    const hole = requireHole(act.initialHoles, "ongoingSpellTargetChoice");
+    const target = {
+      kind: "magicalEffect",
+      effect: {
+        kind: "spellActiveEffect",
+        activeEffectKind: "creatureTypeWardedArea",
+        effectRef: onlyWard(session.state).effectRef,
+      },
+    } as const;
+    expect(hole.choices).toContainEqual(target);
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: act.subject,
+        fills: [
+          {
+            kind: "ongoingSpellTargetChoice",
+            holeId: hole.holeId,
+            value: target,
+            spatialFacts: [
+              {
+                kind: "ongoingSpellTargetWithinRange",
+                casterId: spellCasterId,
+                sourceProcedureRef: hole.procedureRef,
+                target,
+                rangeFeet: movementFeet(120),
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(creatureTypeWardedAreas(state)).toEqual([]);
+  });
+
+  test("Antimagic Field suppresses it", () => {
+    const session = warded("antimagic_field");
+    const { effectRef } = onlyWard(session.state);
+    const act = spellAct({ session, spellId: "antimagic_field", slotLevel: 8 });
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: act.subject,
+        fills: [
+          {
+            kind: "spellAreaChoice",
+            holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
+            value: {
+              kind: "magicSuppressionSelfEmanation",
+              areaId: battleAreaId("suppression"),
+              auraMembership: {
+                kind: "magicSuppressionEmanationMembership",
+                originIncluded: true,
+                nonOriginCombatantIds: [],
+              },
+              affectedOngoingSpellEffects: [
+                {
+                  kind: "magicSuppressionAffectedOngoingSpellEffect",
+                  effect: {
+                    kind: "spellActiveEffect",
+                    activeEffectKind: "creatureTypeWardedArea",
+                    effectRef,
+                  },
+                  sourceKind: "ordinarySpell",
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    const suppressed = withState(session, state);
+    expect(onlyWard(state).effectRef).toBe(effectRef);
+    expect(hindered(suppressed, fiendId, spellTargetId)).toEqual(UNHINDERED);
+    expect(crossingSave(suppressed, fiendId).asked.tag).toBe("invalid");
+  });
+
+  test("a creature that is away is neither protected nor hampered", () => {
+    const session = ward("keepsOut", [spellTargetId]);
+    const away = withState(
+      session,
+      withCombatant(session.state, spellTargetId, { onAnotherPlane: true }),
+    );
+    expect(hindered(away, fiendId, spellTargetId)).toEqual(UNHINDERED);
+  });
+});
+
+test("a ward cast with a creature already inside protects at once", () => {
+  const ready = readyToComplete(wardBattle());
+  const { state } = requireResolved(
+    completeWard(ready, { insideIds: [spellTargetId] }),
+  );
+  expect(hindered(withState(ready, state), fiendId, spellTargetId)).toEqual(
+    HINDERED,
+  );
+});
