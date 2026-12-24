@@ -3421,8 +3421,24 @@ const SpellObjectTargetSpatialFactRequestFields = {
   requiresAttackerSight: Schema.Literal(true),
 };
 
+const BattleDamageTakenReactionRequestsFields = {
+  damageTakenReactionRequests: Schema.optionalKey(
+    Schema.NonEmptyArray(
+      Schema.Struct({
+        kind: Schema.Literal("damageSourceWithinReactionRange"),
+        reactorId: CombatantId,
+        damageSourceId: CombatantId,
+        sourceProcedureRef: BattleProcedureExecutionRef,
+        rangeFeet: MovementFeet,
+        requiresVisibleSource: Schema.Boolean,
+      }),
+    ),
+  ),
+} as const;
+
 const BattleSpellSavingThrowOutcomeHoleFieldsSchema = {
   ...BattleHoleBaseFieldsSchema,
+  ...BattleDamageTakenReactionRequestsFields,
   kind: Schema.Literal("savingThrowOutcome"),
   sourceProcedureRef: BattleProcedureExecutionRef,
   ability: AbilitySchema,
@@ -3463,6 +3479,7 @@ const BattleAttackTargetRequestFields = {
   forcedMovementRider: Schema.optionalKey(
     StatBlockAttackForcedMovementRiderSchema,
   ),
+  endsReactionIfImpossible: Schema.optionalKey(Schema.Literal(true)),
 } as const;
 
 const BattleAbilityCheckSpatialFactSchema = Schema.Struct({
@@ -3513,6 +3530,7 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("targetChoice"),
+    ...BattleDamageTakenReactionRequestsFields,
     choices: Schema.Array(CombatantId),
     procedureRef: Schema.optionalKey(BattleProcedureExecutionRef),
     requiresTableSpatialFact: Schema.optionalKey(Schema.Boolean),
@@ -3830,6 +3848,7 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("spellTargetAllocation"),
+    ...BattleDamageTakenReactionRequestsFields,
     sourceProcedureRef: BattleProcedureExecutionRef,
     allocationCount: Schema.Finite,
     choices: Schema.Array(CombatantId),
@@ -3848,6 +3867,7 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
     kind: Schema.Literal("spellTargetList"),
+    ...BattleDamageTakenReactionRequestsFields,
     sourceProcedureRef: BattleProcedureExecutionRef,
     procedure: Schema.optionalKey(Schema.Never),
     minTargets: Schema.Literals([0, 1]),
