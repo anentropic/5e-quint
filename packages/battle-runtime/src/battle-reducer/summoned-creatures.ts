@@ -1,4 +1,5 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CREATURE_SUMMONING
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-creature-summoning
 //
 // Creatures that a spell brought into the battle, and what ends their stay.
 // RAW: .references/srd-5.2.1/spells.md, "Find Steed" ("If you already have a

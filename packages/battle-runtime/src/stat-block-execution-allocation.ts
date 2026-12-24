@@ -231,10 +231,7 @@ export function allocateStatBlockExecution(
       },
       resourcePoolRefs: [
         ...resourcePoolRefs,
-        ...(occurrence.section !== "legendaryActions" ||
-        legendaryPool === undefined
-          ? []
-          : [legendaryPool.resourcePoolRef]),
+        ...legendaryPoolRefs(occurrence, legendaryPool),
       ],
     });
   }
@@ -325,15 +322,9 @@ export function allocateStatBlockExecution(
         section: spellcasting.section,
         procedureOrdinal: spellcasting.procedureOrdinal,
         ability: spellcasting.ability,
-        ...(spellcasting.spellSaveDc === undefined
-          ? {}
-          : { spellSaveDc: spellcasting.spellSaveDc }),
-        ...(spellcasting.spellAttackBonus === undefined
-          ? {}
-          : { spellAttackBonus: spellcasting.spellAttackBonus }),
-        ...(spellcasting.components === undefined
-          ? {}
-          : { components: spellcasting.components }),
+        ...optionalProperty("spellSaveDc", spellcasting.spellSaveDc),
+        ...optionalProperty("spellAttackBonus", spellcasting.spellAttackBonus),
+        ...optionalProperty("components", spellcasting.components),
         groups,
       },
       // Group resource pools are selected by a child spell invocation. They
@@ -375,6 +366,16 @@ export function allocateStatBlockExecution(
     }),
     procedureRefs,
   };
+}
+
+/** A legendary action also spends one of the creature's uses of them. */
+function legendaryPoolRefs(
+  { section }: AdmittedAttackOccurrence,
+  legendaryPool: StatBlockResourcePoolState | undefined,
+): readonly BattleResourcePoolExecutionRef[] {
+  return section !== "legendaryActions" || legendaryPool === undefined
+    ? []
+    : [legendaryPool.resourcePoolRef];
 }
 
 /** A creature's heads as the battle begins, all of them living. */

@@ -44,7 +44,7 @@ import { mapReadonlyNonEmptyArray } from "../../readonly-non-empty-array.ts";
 import {
   printedSummonableCreatures,
   spellPrintsItsCreature,
-} from "../../summonable-creature-projection.ts";
+} from "../../summonable-creature-mechanics.ts";
 import {
   LeveledSpellAccessSchema,
   LeveledSpellInvocationResourceSchema,
@@ -155,6 +155,32 @@ type Facts = SpellMechanicsAdmissionSource["spellDefinitionRuleFacts"] & {
   readonly summoning: SpellCreatureSummoning;
 };
 
+function unsupportedFacts(
+  mechanics: SpawnedCreatureMechanics,
+  rangeFeet: ReturnType<typeof spellDefinitionPointRangeFeet>,
+  forms: ReturnType<typeof printedSummonableCreatures>,
+): readonly Issue[] {
+  return [
+    ...(mechanics.castingTime.kind === "action"
+      ? []
+      : [issue("castingTime", spellMechanicsHeaderPath("castingTime"))]),
+    ...(rangeFeet === undefined
+      ? [issue("range", spellMechanicsHeaderPath("range"))]
+      : []),
+    ...(forms === null ||
+    mechanics.mount !== undefined ||
+    mechanics.companionLifecycle !== undefined
+      ? [issue("creature", spellSpawnedCreaturePath())]
+      : []),
+    ...(controlIsSupported(mechanics)
+      ? []
+      : [issue("control", spellSpawnedCreatureControlPath())]),
+    ...(dismissalIsSupported(mechanics)
+      ? []
+      : [issue("dismissal", spellSpawnedCreatureDismissalPath())]),
+  ];
+}
+
 function admitMechanics(
   source: SpellMechanicsAdmissionSource,
 ): SpellProcedureMechanicsInspection<
@@ -173,25 +199,9 @@ function admitMechanics(
   }
   const rangeFeet = spellDefinitionPointRangeFeet(mechanics.range);
   const forms = printedSummonableCreatures(mechanics);
-  const unsupported = spellProcedureNonEmpty([
-    ...(mechanics.castingTime.kind === "action"
-      ? []
-      : [issue("castingTime", spellMechanicsHeaderPath("castingTime"))]),
-    ...(rangeFeet === undefined
-      ? [issue("range", spellMechanicsHeaderPath("range"))]
-      : []),
-    ...(forms === null ||
-    mechanics.mount !== undefined ||
-    mechanics.companionLifecycle !== undefined
-      ? [issue("creature", spellSpawnedCreaturePath())]
-      : []),
-    ...(controlIsSupported(mechanics)
-      ? []
-      : [issue("control", spellSpawnedCreatureControlPath())]),
-    ...(dismissalIsSupported(mechanics)
-      ? []
-      : [issue("dismissal", spellSpawnedCreatureDismissalPath())]),
-  ]);
+  const unsupported = spellProcedureNonEmpty(
+    unsupportedFacts(mechanics, rangeFeet, forms),
+  );
   if (unsupported !== undefined)
     return { tag: "unsupported", issues: unsupported };
   /* v8 ignore next 2 -- @preserve -- Internal invariant: both are issues above. */

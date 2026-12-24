@@ -197,6 +197,69 @@ export function admittedStatBlockOccurrences(
     | "failedSavingThrowSuccessUses"
   >,
 ): AdmittedStatBlockOccurrences {
+  const attacks = admittedAttacks(statBlock);
+  const actionAttacks = attacks.filter(({ section }) => section === "actions");
+  const multiattacks: AdmittedMultiattackOccurrence[] = [];
+  for (const multiattack of statBlock.procedures) {
+    if (multiattack.kind !== "multiattack") continue;
+    const dispatches = admittedMultiattackDispatches(
+      multiattack,
+      actionAttacks,
+    );
+    if (dispatches === null) continue;
+    const occurrence: AdmittedMultiattackOccurrence = {
+      kind: "multiattack",
+      procedureOrdinal: multiattack.procedureOrdinal,
+      resourceRefs: multiattack.resourceRefs,
+      dispatches,
+      ...optionalProperty("perLivingHead", multiattack.perLivingHead),
+    };
+    multiattacks.push(occurrence);
+  }
+
+  const spellcastings: AdmittedSpellcastingOccurrence[] = [];
+  for (const procedure of statBlock.procedures) {
+    if (procedure.kind !== "spellcasting") continue;
+    spellcastings.push({
+      kind: "spellcasting",
+      procedureOrdinal: procedure.procedureOrdinal,
+      section: procedure.section,
+      ability: procedure.ability,
+      ...optionalProperty("spellSaveDc", procedure.spellSaveDc),
+      ...optionalProperty("spellAttackBonus", procedure.spellAttackBonus),
+      ...optionalProperty("components", procedure.components),
+      groups: procedure.groups,
+    });
+  }
+
+  return {
+    ...optionalProperty(
+      "legendaryActionUses",
+      attacks.some(({ section }) => section === "legendaryActions")
+        ? statBlock.legendaryActionUses
+        : undefined,
+    ),
+    ...optionalProperty(
+      "failedSavingThrowSuccessUses",
+      statBlock.failedSavingThrowSuccessUses,
+    ),
+    attacks,
+    unarmedStrike: admittedUnarmedStrike(statBlock),
+    multiattacks,
+    bonusActions: admittedBonusActions(statBlock),
+    spellcastings,
+    emanationAuras: statBlock.statBlock.emanationAuras,
+    ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
+    resources: statBlock.resources,
+  };
+}
+
+function admittedAttacks(
+  statBlock: Pick<
+    BattleStatBlockClosedResourceGraph,
+    "procedures" | "legendaryActionUses"
+  >,
+): readonly AdmittedAttackOccurrence[] {
   const attacks: AdmittedAttackOccurrence[] = [];
   for (const procedure of statBlock.procedures) {
     if (procedure.kind !== "attack") continue;
@@ -221,25 +284,12 @@ export function admittedStatBlockOccurrences(
     };
     attacks.push(occurrence);
   }
-  const actionAttacks = attacks.filter(({ section }) => section === "actions");
-  const multiattacks: AdmittedMultiattackOccurrence[] = [];
-  for (const multiattack of statBlock.procedures) {
-    if (multiattack.kind !== "multiattack") continue;
-    const dispatches = admittedMultiattackDispatches(
-      multiattack,
-      actionAttacks,
-    );
-    if (dispatches === null) continue;
-    const occurrence: AdmittedMultiattackOccurrence = {
-      kind: "multiattack",
-      procedureOrdinal: multiattack.procedureOrdinal,
-      resourceRefs: multiattack.resourceRefs,
-      dispatches,
-      ...optionalProperty("perLivingHead", multiattack.perLivingHead),
-    };
-    multiattacks.push(occurrence);
-  }
+  return attacks;
+}
 
+function admittedBonusActions(
+  statBlock: Pick<BattleStatBlockClosedResourceGraph, "procedures">,
+): readonly AdmittedBonusActionOccurrence[] {
   const bonusActions: AdmittedBonusActionOccurrence[] = [];
   for (const option of statBlock.procedures) {
     if (option.kind !== "bonusActionOption") continue;
@@ -251,48 +301,7 @@ export function admittedStatBlockOccurrences(
     };
     bonusActions.push(occurrence);
   }
-
-  const spellcastings: AdmittedSpellcastingOccurrence[] = [];
-  for (const procedure of statBlock.procedures) {
-    if (procedure.kind !== "spellcasting") continue;
-    spellcastings.push({
-      kind: "spellcasting",
-      procedureOrdinal: procedure.procedureOrdinal,
-      section: procedure.section,
-      ability: procedure.ability,
-      ...(procedure.spellSaveDc === undefined
-        ? {}
-        : { spellSaveDc: procedure.spellSaveDc }),
-      ...(procedure.spellAttackBonus === undefined
-        ? {}
-        : { spellAttackBonus: procedure.spellAttackBonus }),
-      ...(procedure.components === undefined
-        ? {}
-        : { components: procedure.components }),
-      groups: procedure.groups,
-    });
-  }
-
-  return {
-    ...(statBlock.legendaryActionUses === undefined ||
-    !attacks.some((attack) => attack.section === "legendaryActions")
-      ? {}
-      : {
-          legendaryActionUses: statBlock.legendaryActionUses,
-        }),
-    ...optionalProperty(
-      "failedSavingThrowSuccessUses",
-      statBlock.failedSavingThrowSuccessUses,
-    ),
-    attacks,
-    unarmedStrike: admittedUnarmedStrike(statBlock),
-    multiattacks,
-    bonusActions,
-    spellcastings,
-    emanationAuras: statBlock.statBlock.emanationAuras,
-    ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
-    resources: statBlock.resources,
-  };
+  return bonusActions;
 }
 
 function statBlockProficiencyBonus(

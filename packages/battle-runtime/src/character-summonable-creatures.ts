@@ -16,8 +16,8 @@ import type { CombatantId } from "./identity.ts";
 import { mapReadonlyNonEmptyArray } from "./readonly-non-empty-array.ts";
 import { admitStatBlockCombatantTemplate } from "./stat-block-combatant-admission.ts";
 import type { BattleStatBlockExecutionSource } from "./stat-block-execution-state.ts";
+import { spellPrintsItsCreature } from "./summonable-creature-mechanics.ts";
 import {
-  spellPrintsItsCreature,
   summonableCreatureProjections,
   type SummonableCreatureProjection,
 } from "./summonable-creature-projection.ts";

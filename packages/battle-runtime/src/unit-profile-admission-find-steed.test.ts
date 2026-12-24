@@ -7,32 +7,11 @@
 import { movementFeet } from "@dnd/shared/types";
 import type { StatBlockRecord } from "@dnd/surface/surface/types";
 import { describe, expect, test } from "vitest";
-
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
 import { SPELL_CAST_REACTION_FACTS_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
 import { creatureSummoningProfile } from "./battle-reducer/spell-procedure-profiles/creature-summoning.ts";
-import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
-import {
-  applyIsolatedHpDamageForTest,
-  attackDamageDispositionFill,
-  attackRollFill,
-  attackTargetFill,
-  damageRollFillWithGroups,
-  transactionHoleForTest,
-} from "./battle-runtime.test-support.ts";
-import {
-  settleBattleRuntimeTransaction,
-  type BattleRuntimeTransactionResult,
-} from "./battle-runtime-transaction.ts";
-import {
-  battleTablePositionId,
-  discoverBattleActs,
-  snapshotBattle,
-  type AvailableBattleAct,
-  type BattleFill,
-  type BattleRuntimeSession,
-  type CombatantId,
-} from "./index.ts";
+import { settleBattleRuntimeTransaction } from "./battle-runtime-transaction.ts";
+import { snapshotBattle } from "./index.ts";
 import { withKilledCreature } from "./revivify.test-support.ts";
 import { readBack } from "./stat-block-attack-rider.test-support.ts";
 import {
@@ -48,7 +27,6 @@ import {
 import {
   counterspellSeesCasterFact,
   counterspellTargetSpellcasting,
-  spellBattle,
 } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   maybeSpellAct,
@@ -61,184 +39,25 @@ import {
   spellRecord,
 } from "./unit-profile-admission-spell-record.test-support.ts";
 import { combatantId } from "./unit-profile-admission.test-support.ts";
-
-const findSteedUnitId = "find_steed";
-const steedId = combatantId("unit-profile-find-steed-steed");
-const secondSteedId = combatantId("unit-profile-find-steed-second-steed");
-const FORMS = { celestial: 1, fey: 2, fiend: 3 } as const;
-/** The caster's spell attack modifier: 3 + 2. */
-const SPELL_ATTACK_BONUS = 5;
-const HIT = { total: 25, naturalD20: 15 } as const;
-
-type Placement = Parameters<typeof summonedCreaturePlacementFill>[1];
-
-/** The caster takes the first turn, then the target. */
-function steedBattle(
-  input: Partial<Parameters<typeof spellBattle>[0]> = {},
-): BattleRuntimeSession {
-  return spellBattle({
-    preparedSpells: [spellRecord(findSteedUnitId)],
-    spellSlots: [
-      { spellLevel: 2, count: 2 },
-      { spellLevel: 4, count: 1 },
-    ],
-    casterHp: 100,
-    casterMaxHp: 100,
-    targetHp: 100,
-    targetMaxHp: 100,
-    ...input,
-  });
-}
-
-/** Answers one question at a time, the way a host does. */
-function answered(
-  session: BattleRuntimeSession,
-  { subject }: Pick<AvailableBattleAct, "subject">,
-  answers: readonly ((result: BattleRuntimeTransactionResult) => BattleFill)[],
-): BattleRuntimeTransactionResult {
-  let result = settleBattleRuntimeTransaction({
-    session,
-    transaction: null,
-    operation: { kind: "ordinarySubject", subject, fills: [] },
-  });
-  for (const answer of answers) {
-    if (result.tag !== "needsHoles")
-      throw new Error(`Expected a question, got ${result.tag}.`);
-    result = settleBattleRuntimeTransaction({
-      session: result.resolution.session,
-      transaction: result.transaction,
-      operation: { kind: "ordinarySubject", subject, fills: [answer(result)] },
-    });
-  }
-  return result;
-}
-
-function settled(result: BattleRuntimeTransactionResult): BattleRuntimeSession {
-  if (result.tag !== "settled")
-    throw new Error(
-      `Expected a settled battle, got ${result.tag}${
-        result.tag === "invalid" ? `: ${result.resolution.message}` : ""
-      }.`,
-    );
-  return result.session;
-}
-
-function castSteed(
-  session: BattleRuntimeSession,
-  placement: Placement = {},
-  slotLevel = 2,
-): BattleRuntimeTransactionResult {
-  return answered(
-    session,
-    spellAct({ session, spellId: findSteedUnitId, slotLevel }),
-    [
-      (result) =>
-        summonedCreaturePlacementFill(
-          transactionHoleForTest(result, "summonedCreaturePlacement"),
-          { combatantId: steedId, ...placement },
-        ),
-    ],
-  );
-}
-
-/** The battle after a casting, on the caster's turn. */
-const withSteed = (
-  session = steedBattle(),
-  ...cast: [placement?: Placement, slotLevel?: number]
-) => settled(castSteed(session, ...cast));
-
-function actOf(
-  session: BattleRuntimeSession,
-  is: (act: AvailableBattleAct) => boolean,
-): AvailableBattleAct {
-  const act = discoverBattleActs(session).find(is);
-  if (act === undefined) throw new Error("Expected the act.");
-  return act;
-}
-
-const turnEnded = (session: BattleRuntimeSession) =>
-  settled(
-    answered(
-      session,
-      actOf(
-        session,
-        ({ subject }) =>
-          subject.tag === "runtimeCommand" && subject.command === "endTurn",
-      ),
-      [],
-    ),
-  );
-
-/** A hit of the acting creature's first attack, for its dice of `die`. */
-function attacked(
-  session: BattleRuntimeSession,
-  attackerId: CombatantId,
-  targetId: CombatantId,
-  die: number,
-  disposition?: "ordinaryDamage" | "knockOut",
-): BattleRuntimeSession {
-  const act = actOf(
-    session,
-    ({ subject }) =>
-      subject.tag === "action" &&
-      subject.action === "attack" &&
-      subject.actorId === attackerId,
-  );
-  return settled(
-    answered(session, act, [
-      (result) =>
-        attackTargetFill(
-          transactionHoleForTest(result, "targetChoice"),
-          attackerId,
-          targetId,
-        ),
-      (result) =>
-        attackRollFill(transactionHoleForTest(result, "attackRoll"), HIT),
-      (result) =>
-        damageRollFillWithGroups(transactionHoleForTest(result, "rolledDice"), [
-          [die],
-        ]),
-      ...(disposition === undefined
-        ? []
-        : [
-            (result: BattleRuntimeTransactionResult) =>
-              attackDamageDispositionFill(
-                transactionHoleForTest(result, "attackDamageDisposition"),
-                { kind: disposition },
-              ),
-          ]),
-    ]),
-  );
-}
-
-const order = ({ state }: BattleRuntimeSession) =>
-  snapshotBattle(state).turnOrder;
-const snapshotOf = ({ state }: BattleRuntimeSession, id: CombatantId) => {
-  const creature = snapshotBattle(state).combatants.find(
-    (candidate) => candidate.combatantId === id,
-  );
-  if (creature === undefined) throw new Error("Expected the creature.");
-  return creature;
-};
-const has = ({ state }: BattleRuntimeSession, id: CombatantId) =>
-  state.combatants.has(id);
-
-const damaged = (
-  session: BattleRuntimeSession,
-  id: CombatantId,
-  hp: number,
-): BattleRuntimeSession => {
-  const creature = requireCombatant(session.state, id);
-  return battleRuntimeSessionWithState(session, {
-    ...session.state,
-    combatants: new Map(session.state.combatants).set(
-      id,
-      applyIsolatedHpDamageForTest(creature, Number(creature.hp) - hp, {
-        deathFailuresAtZeroHp: 1,
-      }),
-    ),
-  });
-};
+import {
+  findSteedUnitId,
+  steedId,
+  secondSteedId,
+  FORMS,
+  SPELL_ATTACK_BONUS,
+  type Placement,
+  steedBattle,
+  answered,
+  settled,
+  castSteed,
+  withSteed,
+  turnEnded,
+  attacked,
+  order,
+  snapshotOf,
+  has,
+  damaged,
+} from "./find-steed.test-support.ts";
 
 describe("Find Steed", () => {
   test("asks once for the steed's type and an unoccupied space within 30 feet", () => {

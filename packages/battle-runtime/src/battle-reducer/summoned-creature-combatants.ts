@@ -1,4 +1,5 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CREATURE_SUMMONING
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-creature-summoning
 
 import { Hp } from "@dnd/shared/types";
 import { Result } from "effect";
