@@ -1180,6 +1180,19 @@ export type ControlledVerticalSuspensionSpellProcedureExecution =
     readonly targeting: SpellTargetListTargeting;
   };
 
+export type SoundlessAreaSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "soundlessArea";
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: {
+      readonly kind: "pointOriginSphere";
+      readonly radiusFeet: MovementFeet;
+    };
+  };
+
 export type MagicalDarknessPointOriginSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
@@ -2182,6 +2195,7 @@ export interface SpellProcedureExecutionByProcedure {
   readonly fixedCostMovementReplacement: FixedCostMovementReplacementSpellProcedureExecution;
   readonly controlledVerticalSuspension: ControlledVerticalSuspensionSpellProcedureExecution;
   readonly magicalDarknessPointOrigin: MagicalDarknessPointOriginSpellProcedureExecution;
+  readonly soundlessArea: SoundlessAreaSpellProcedureExecution;
   readonly weaponAttackDamageEnhancement: WeaponAttackDamageEnhancementSpellProcedureExecution;
   readonly makeStable: MakeStableSpellProcedureExecution;
   readonly reviveDeadCreature: ReviveDeadCreatureSpellProcedureExecution;

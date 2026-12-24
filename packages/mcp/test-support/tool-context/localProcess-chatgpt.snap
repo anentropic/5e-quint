@@ -1,4 +1,4 @@
-{"toolCount":149,"totalBytes":262638,"definitionCount":166,"responseBytes":262672}
+{"toolCount":149,"totalBytes":262862,"definitionCount":166,"responseBytes":262896}
 {"name":"activate_held_magic_item","totalBytes":1365,"inputBytes":651,"outputBytes":0,"descriptionBytes":423,"definitionCount":0,"sha256":"ed0a561ac7076931a7ae00f275f96527c9005db126a90655bd31503cdbe3acb6"}
 {"name":"add_combatant","totalBytes":4121,"inputBytes":3738,"outputBytes":0,"descriptionBytes":114,"definitionCount":2,"sha256":"d6f8e43d8e4d82838228ea606a607f45713ea71a04098942b63ba57f52bad1bb"}
 {"name":"adjust_spell_altitude","totalBytes":1299,"inputBytes":651,"outputBytes":0,"descriptionBytes":363,"definitionCount":0,"sha256":"66f33678526f404d366582b4cd639fc9620ae9632239f061cae1a27196398dd0"}
@@ -112,7 +112,7 @@
 {"name":"replace_druid_wild_shape_known_form","totalBytes":1303,"inputBytes":893,"outputBytes":0,"descriptionBytes":97,"definitionCount":1,"sha256":"6966f93359e7ae66fb20496224e7c40eee91fd57572eb62d677a50a1b3d4b8ef"}
 {"name":"report_area_departure","totalBytes":1290,"inputBytes":651,"outputBytes":0,"descriptionBytes":354,"definitionCount":0,"sha256":"a5592a5dcde162d5a44bbe244d73058610b09629d617b9495e3059423e154de4"}
 {"name":"report_area_removal","totalBytes":1261,"inputBytes":651,"outputBytes":0,"descriptionBytes":329,"definitionCount":0,"sha256":"124bc5b1f89191f6107cd0944f38fd28b5c08e666a280e2a8bbeefcfc0238290"}
-{"name":"report_aura_members","totalBytes":2175,"inputBytes":900,"outputBytes":0,"descriptionBytes":994,"definitionCount":0,"sha256":"bf2c35396fa65348b175bbbd3f98ca488a7d8155d886d9c63866cb1015273b66"}
+{"name":"report_aura_members","totalBytes":2399,"inputBytes":981,"outputBytes":0,"descriptionBytes":1137,"definitionCount":0,"sha256":"a9e1f272a47c1e4c6174cdd272ecdafaf7dfbac824d224165ef48eba4dad6804"}
 {"name":"report_condition_attempt","totalBytes":1309,"inputBytes":651,"outputBytes":0,"descriptionBytes":367,"definitionCount":0,"sha256":"12d3c84abb409b0a6b4bf627f8a1484f0885f7d2f38f67a7a3cd27908b0639cf"}
 {"name":"report_creature_fall","totalBytes":2208,"inputBytes":1525,"outputBytes":0,"descriptionBytes":400,"definitionCount":3,"sha256":"1760a9560232d17e8a845c17df849e71eb64a5a805a51ff7bff84f656ff7157c"}
 {"name":"report_fire_out","totalBytes":1266,"inputBytes":651,"outputBytes":0,"descriptionBytes":342,"definitionCount":0,"sha256":"81fdcc5df64047bfdc63dfecbf07767fd7154e069c3eddea203a5e29622a4778"}

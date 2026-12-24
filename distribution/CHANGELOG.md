@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Silence works in battle. Its cast asks one `spellAreaChoice` hole for a
+  `pointOriginSphere`, answered with `kind: "soundlessArea"`, a name for the area
+  (`areaId`) and the creatures entirely inside it (`insideIds`, the caster too if
+  it is one). They take no Thunder damage, have the Deafened condition, and can't
+  cast a spell with a Verbal component. A Sorcerer who knows Subtle Spell is
+  offered its Magic action casts with Subtle Spell only. When a creature crosses
+  the edge, report who is inside with the `runtimeCommand`
+  `reportSoundlessAreaOccupants`, or `report_aura_members` in ChatGPT, on
+  any creature's turn. The snapshot lists the areas in `soundlessAreas`. Sound,
+  objects and the Sphere's place stay with the table (ASSUMPTIONS A187).
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,
