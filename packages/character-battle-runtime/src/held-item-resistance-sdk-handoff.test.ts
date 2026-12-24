@@ -11,6 +11,7 @@ import { withKilledCreature } from "../../battle-runtime/src/revivify.test-suppo
 import {
   chargePool,
   chargedItemBattle,
+  drops,
   endTurn,
   enemyId,
   failedSaveOf,
@@ -20,7 +21,7 @@ import {
   ownCasting,
   roll,
   runtimeCommandAct,
-  wildShapeDroppingItem,
+  wildShapeWithItem,
   wizard,
   type Holding,
 } from "./charged-item-sdk.test-support.ts";
@@ -101,7 +102,9 @@ describe("a Staff of Fire", () => {
 
   test("Wall of Fire takes 4 charges and its holder's Concentration", () => {
     const { session } = chargedItemBattle(wizard(), staff());
-    const cast = settle(session, staffCast(session, "wall_of_fire").subject, [
+    const { subject } = staffCast(session, "wall_of_fire");
+    if (subject.tag !== "actionSpell") throw new Error("Expected a casting.");
+    const cast = settle(session, subject, [
       (holes) => ({
         kind: "spellAreaChoice",
         holeId: requireHoleFromList(holes, "spellAreaChoice").holeId,
@@ -113,7 +116,10 @@ describe("a Staff of Fire", () => {
       }),
     ]);
     const holder = requireCombatant(cast.state, holderId);
-    expect(holder.concentration).not.toBeNull();
+    expect(holder.concentration).toEqual({
+      sourceProcedureRef: subject.procedureRef,
+      effectKind: "spellEffect",
+    });
     expect(holder.activeEffects.map(({ kind }) => kind)).toContain(
       "persistentAreaSaveDamage",
     );
@@ -169,7 +175,20 @@ describe("a Staff of Fire", () => {
     },
   );
 
-  test("stops protecting a holder who drops it or whose Attunement ends", () => {
+  test("stops protecting a holder who drops it", () => {
+    const { session } = chargedItemBattle(wizard(), staff(), {
+      enemy: wizard("fear"),
+    });
+    const enemyTurn = endTurn(session);
+    expect(resisted(enemyTurn)).toEqual(["fire"]);
+    const dropped = settle(enemyTurn, ownCasting(enemyTurn).subject, [
+      failsInConeOf(enemyId, holderId),
+      drops,
+    ]);
+    expect(resisted(dropped)).toEqual([]);
+  });
+
+  test("stops protecting in a form without hands or once Attunement ends", () => {
     const { session } = chargedItemBattle(
       levelFiveDruidBuild({ preparedSpells: [] }),
       staff(),
@@ -179,7 +198,8 @@ describe("a Staff of Fire", () => {
       },
     );
     expect(resisted(session)).toEqual(["fire"]);
-    expect(resisted(wildShapeDroppingItem(session))).toEqual([]);
+    for (const disposition of ["falls", "merges"] as const)
+      expect(resisted(wildShapeWithItem(session, disposition))).toEqual([]);
     expect(resisted(withKilledCreature(session, holderId))).toEqual([]);
   });
 });
