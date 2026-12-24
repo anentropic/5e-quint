@@ -1440,11 +1440,12 @@
   Blessed Warrior or Druidic Warrior, then the feat or the two cantrips. A gain
   that misses one fails with `invalidClassLevelChoices`, naming it. Before, the
   character silently went without.
-- A level gain refused for missing or illegal choices lists the open ones with
-  their options, also for the first level in a new class: over MCP in
-  `details.openChoices`, each with the start of the `gainedChoices` entry that
-  answers it, and in the SDK in the issue's `openChoices`. A gain with too few
-  or too many prepared spells is told how many the level gives.
+- A level gain refused for missing or illegal `gainedChoices` lists the open ones
+  with their options, also for the first level in a new class: over MCP in
+  `details.openChoices`, each with the start of the entry that answers it, and in
+  the SDK in the issue's `openChoices`. A gain with too few or too many prepared
+  spells is told how many the level gives. What other fields of the gain choose,
+  such as spells, Metamagic or Weapon Mastery, isn't listed.
 - A character with Spellcasting from two classes gets the shared spell slots of
   the SRD's Multiclass Spellcaster table, at creation and at each later level:
   a Cleric 1 / Wizard 2 has four level 1 and two level 2 slots, and still
