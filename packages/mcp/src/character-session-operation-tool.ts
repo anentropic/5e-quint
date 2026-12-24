@@ -30,6 +30,7 @@ import {
 } from "./character-session-resource-operation.ts";
 import {
   characterBuildClassLevelGainFromTool,
+  openClassLevelChoices,
   runtimeIssueMessage,
 } from "./character-session-class-level-gain.ts";
 import { rebuildCharacterSheetForOperation } from "./character-session-sheet-rebuild.ts";
@@ -200,10 +201,13 @@ function applyAdvanceClassLevelOperation(
     supportProfile: root.characterCreationSupportProfile,
   });
   if (Result.isFailure(build)) {
-    return characterSessionOperationInvalid(
-      input.characterId,
-      runtimeIssueMessage(build.failure),
-    );
+    const openChoices = openClassLevelChoices(build.failure);
+    return errorContent("Character session operation failed.", {
+      code: "CHARACTER_SESSION_OPERATION_INVALID",
+      characterId: input.characterId,
+      message: runtimeIssueMessage(build.failure),
+      ...(openChoices === undefined ? {} : { openChoices }),
+    });
   }
   return commitAvailableCharacterSheetOperation(root, {
     characterId: input.characterId,

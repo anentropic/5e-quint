@@ -340,6 +340,7 @@ export {
   type CharacterBuildFightingStyleReplacementRoute,
   type CharacterBuildFightingStyleReplacementRouteEvent,
   type CharacterBuildFightingStyleReplacementRouteFill,
+  type ClassLevelOpenChoices,
   type CharacterBuildFightingStyleReplacementRouteOwner,
   type CharacterBuildFightingStyleReplacementRouteSubject,
   type CharacterBuildFightingStyleCantripReplacementLevelGain,

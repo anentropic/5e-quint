@@ -3,6 +3,10 @@
 // Features; classes.md "As a Multiclass Character" in each class.
 import { Result } from "effect";
 import type { ClassRecord, UnitRecord } from "@dnd/surface/surface/types";
+import {
+  characterClassLevel,
+  type CharacterClassLevel,
+} from "@dnd/shared/game-facts";
 import type {
   CharacterBuildAdvancementIssue,
   CharacterBuildChoiceGain,
@@ -52,7 +56,7 @@ import type {
   UnitCatalog,
 } from "./types.ts";
 
-const FIRST_CLASS_LEVEL = 1;
+const FIRST_CLASS_LEVEL = characterClassLevel(1);
 
 type UnitChoiceSelection = Extract<
   CharacterChoiceSelection,
@@ -189,7 +193,8 @@ export function applyNewClassChoices(input: {
     const choices = yield* gainedSelections({
       holes,
       gainedChoices: levelGain.gainedChoices ?? [],
-      level: `the first level in ${classUnit.id}`,
+      classUnitId: classUnit.id,
+      classLevel: FIRST_CLASS_LEVEL,
     });
     return yield* withGainedChoices({
       build: withNewClassSpellcasting(input, choices),
@@ -309,29 +314,33 @@ function choiceProficiencySubjects(
 export function gainedSelections(input: {
   readonly holes: readonly ChoiceCreationHole[];
   readonly gainedChoices: readonly CharacterBuildChoiceGain[];
-  /** The level that asks, for the messages. */
-  readonly level: string;
+  readonly classUnitId: ClassRecord["id"];
+  /** The level gained in the class. */
+  readonly classLevel: CharacterClassLevel;
 }): Result.Result<
   readonly UnitChoiceSelection[],
   CharacterBuildAdvancementIssue
 > {
-  const { holes, gainedChoices, level } = input;
+  const { holes, gainedChoices, classLevel } = input;
+  const level = `level ${classLevel} in ${input.classUnitId}`;
   const gains = unitChoiceGains(gainedChoices);
   const selections: UnitChoiceSelection[] = [];
-  const unmet: string[] = [];
+  const unmet: ChoiceCreationHole[] = [];
   for (const hole of holes) {
     if (isFeatHole(hole)) {
-      if (!hasFeatGain(hole, gainedChoices)) unmet.push(choiceLabel(hole));
+      if (!hasFeatGain(hole, gainedChoices)) unmet.push(hole);
       continue;
     }
     const selection = gainedSelectionForHole(hole, gains);
-    if (selection === undefined) unmet.push(choiceLabel(hole));
+    if (selection === undefined) unmet.push(hole);
     else selections.push(selection);
   }
   if (unmet.length > 0)
-    return invalidChoices(
-      `Exactly one legal gained choice is needed from ${level} for each of: ${unmet.join(", ")}.`,
-    );
+    return Result.fail({
+      code: "invalidClassLevelChoices",
+      message: `Exactly one legal gained choice is needed from ${level} for each of: ${unmet.map(choiceLabel).join(", ")}.`,
+      openChoices: { classLevel, holes: unmet },
+    });
   return selections.length === gains.length
     ? Result.succeed(selections)
     : invalidChoices(`Every gained choice must come from ${level}.`);
