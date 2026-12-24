@@ -9169,6 +9169,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
         }
       ]
     },
@@ -31750,7 +31754,7 @@
     },
     {
       "claimKind": "completed-runtime-parity",
-      "note": "Runtime witnesses cover the published record from a character's owned copy through drinking and administering, and in Battle: the form's exact effects without Concentration, its hour, saving and restoring, 0 Hit Points, ending it with a Bonus Action and not a Magic action, a casting of Gaseous Form on the same creature, and a creature kept from shape-shifting.",
+      "note": "Runtime witnesses cover the published record from a character's owned copy through drinking and administering, and in Battle: the form's exact effects without Concentration, its hour, saving and restoring, 0 Hit Points, ending it with a Bonus Action and not a Magic action, a casting of Gaseous Form on the same creature, and a creature kept from shape-shifting. Through the MCP tools, on both tool surfaces, a table plays the potion drunk and administered, the form ended with a Bonus Action and the battle ended.",
       "profileIds": [
         "magic-item.owned-consumable-effects"
       ],
@@ -70051,6 +70055,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70126,6 +70134,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70201,6 +70213,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70276,6 +70292,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70351,6 +70371,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70426,6 +70450,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70501,6 +70529,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70576,6 +70608,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70651,6 +70687,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70726,6 +70766,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -70801,6 +70845,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -71228,6 +71276,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -71303,6 +71355,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -71378,6 +71434,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
@@ -71453,6 +71513,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/battle-runtime/src/battle-reducer/held-potion-gaseous-form.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/mcp/src/gaseous-form-potion-battle.test.ts"
             }
           ]
         }
