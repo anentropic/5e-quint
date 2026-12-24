@@ -48,6 +48,7 @@ module ruleCoreStatBlockMultiattackMbt {
     else if (qPhase == MbtTurnEnded) StatBlockMultiattackTurnEnded
     else StatBlockMultiattackDispatching({
       pendingOccurrences: qPendingOccurrences,
+      alternativeOccurrences: List(),
       allowance: AllListedDispatches,
     })
 
@@ -77,6 +78,7 @@ module ruleCoreStatBlockMultiattackMbt {
   action doStartMultiattack = {
     val profile = {
       dispatchOccurrences: List(List(0), List(1, 2), List(1, 2)),
+      alternativeOccurrences: List(),
     }
     val activated = activateStatBlockMultiattack(
       initialStatBlockMultiattackState,

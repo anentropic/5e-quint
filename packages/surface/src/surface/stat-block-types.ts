@@ -629,6 +629,17 @@ export function multiattackDispatchProcedureOrdinals(
     : [dispatch.procedureOrdinal];
 }
 
+/** Every dispatch of a Multiattack, whichever of its two options has it. */
+export function multiattackDispatches(procedure: {
+  readonly dispatches: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
+  readonly alternativeDispatches?:
+    | ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>
+    | undefined;
+}): ReadonlyNonEmptyArray<AuthoredMultiattackDispatch> {
+  const [first, ...rest] = procedure.dispatches;
+  return [first, ...rest, ...(procedure.alternativeDispatches ?? [])];
+}
+
 /** The Gear entry at a one-based ordinal, in authored order. */
 export function statBlockGearEntry<TEntry>(
   gear: readonly TEntry[] | undefined,
@@ -641,6 +652,11 @@ type AuthoredMultiattackProcedure = {
   readonly kind: "multiattack";
   readonly name: string;
   readonly dispatches: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
+  /**
+   * What the creature can make instead of all of `dispatches`: "or it makes two
+   * Hurl Flame attacks". They share no procedure with `dispatches`.
+   */
+  readonly alternativeDispatches?: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
   /** The dispatches are made once for each head the creature has. */
   readonly perLivingHead?: true;
 };

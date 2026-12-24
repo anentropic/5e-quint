@@ -551,6 +551,8 @@ export type BattleStatBlockRuntimeProcedure =
       readonly section: "actions";
       readonly procedureOrdinal: StatBlockProcedureOrdinal;
       readonly dispatches: ReadonlyNonEmptyArray<BattleStatBlockRuntimeMultiattackDispatch>;
+      /** What the creature can make instead of all of `dispatches`. */
+      readonly alternativeDispatches?: ReadonlyNonEmptyArray<BattleStatBlockRuntimeMultiattackDispatch>;
       /** The dispatches are made once per living head. */
       readonly perLivingHead?: true;
       readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
@@ -657,6 +659,14 @@ export type StatBlockMultiattackProcedure = {
   readonly dispatchOccurrences: ReadonlyNonEmptyArray<
     ReadonlyNonEmptyArray<BattleStatBlockProcedureExecutionRef>
   >;
+  /**
+   * What the creature can make instead of all of `dispatchOccurrences` ("or it
+   * makes two Hurl Flame attacks"). The two share no procedure, so its first
+   * attack picks between them.
+   */
+  readonly alternativeOccurrences?: ReadonlyNonEmptyArray<
+    ReadonlyNonEmptyArray<BattleStatBlockProcedureExecutionRef>
+  >;
   /** The occurrences repeat once per living head ("as many ... as it has heads"). */
   readonly perLivingHead?: true;
 };
@@ -676,17 +686,34 @@ export type StatBlockMultipleHeadsState = {
   readonly headsAtMultiattack: NonNegativeIntegerType;
 };
 
+type StatBlockMultiattackOccurrence =
+  StatBlockMultiattackProcedure["dispatchOccurrences"][number];
+
+/** The sets of attacks a Multiattack lets the creature choose between. */
+export function statBlockMultiattackOptions(
+  procedure: StatBlockMultiattackProcedure,
+): ReadonlyNonEmptyArray<
+  ReadonlyNonEmptyArray<StatBlockMultiattackOccurrence>
+> {
+  return procedure.alternativeOccurrences === undefined
+    ? [procedure.dispatchOccurrences]
+    : [procedure.dispatchOccurrences, procedure.alternativeOccurrences];
+}
+
 /**
- * The attacks a Multiattack grants a creature with this many heads. One not
+ * The options of a Multiattack for a creature with this many heads. One not
  * made per head grants its occurrences once.
  */
-export function statBlockMultiattackOccurrencesForHeads(
+export function statBlockMultiattackOptionsForHeads(
   procedure: StatBlockMultiattackProcedure,
   heads: number,
-): readonly StatBlockMultiattackProcedure["dispatchOccurrences"][number][] {
+): readonly (readonly StatBlockMultiattackOccurrence[])[] {
+  const options = statBlockMultiattackOptions(procedure);
   return procedure.perLivingHead === true
-    ? Array.from({ length: heads }, () => procedure.dispatchOccurrences).flat()
-    : procedure.dispatchOccurrences;
+    ? options.map((occurrences) =>
+        Array.from({ length: heads }, () => occurrences).flat(),
+      )
+    : options;
 }
 
 /**
@@ -697,7 +724,11 @@ export function statBlockMultiattackListedProcedureRefs(
   procedure: StatBlockMultiattackProcedure,
 ): ReadonlyNonEmptyArray<BattleStatBlockProcedureExecutionRef> {
   const [first, ...rest] = procedure.dispatchOccurrences;
-  return [...first, ...rest.flat()];
+  return [
+    ...first,
+    ...rest.flat(),
+    ...(procedure.alternativeOccurrences ?? []).flat(),
+  ];
 }
 
 export type StatBlockBonusActionOptionProcedure = {
@@ -1053,9 +1084,7 @@ export function statBlockProcedureResourcesAvailable(
 export type StatBlockMultiattackDispatchResourceDemand =
   | {
       readonly kind: "allListedDispatches";
-      readonly occurrences: ReturnType<
-        typeof statBlockMultiattackOccurrencesForHeads
-      >;
+      readonly options: ReturnType<typeof statBlockMultiattackOptionsForHeads>;
     }
   | {
       readonly kind: "oneListedDispatch";
@@ -1064,7 +1093,7 @@ export type StatBlockMultiattackDispatchResourceDemand =
 
 /**
  * An unrestricted Multiattack must be able to pay every listed dispatch
- * occurrence together: some pick of one procedure per occurrence (a fixed
+ * occurrence of one of its options together: some pick of one procedure per occurrence (a fixed
  * occurrence has one to pick) whose resources the pools hold at once. A
  * one-dispatch cap instead requires the activation resources and at least one
  * individually payable listed dispatch, leaving the choice to the resolving
@@ -1087,10 +1116,25 @@ export function statBlockMultiattackResourcesAvailable(
           ) !== undefined,
       ),
     ),
-    Match.when({ kind: "allListedDispatches" }, ({ occurrences }) =>
-      occurrencesPayableAlongside(execution, occurrences, requiredUsesByPool),
+    Match.when(
+      { kind: "allListedDispatches" },
+      ({ options }) =>
+        payableStatBlockMultiattackOptions(execution, binding, options).length >
+        0,
     ),
     Match.exhaustive,
+  );
+}
+
+/** The options of a Multiattack whose attacks the pools can pay together. */
+export function payableStatBlockMultiattackOptions(
+  execution: StatBlockExecutionState,
+  binding: StatBlockProcedureBindingFor<StatBlockMultiattackProcedure>,
+  options: ReturnType<typeof statBlockMultiattackOptionsForHeads>,
+): ReturnType<typeof statBlockMultiattackOptionsForHeads> {
+  const requiredUsesByPool = resourcePoolUsesForRefs(binding.resourcePoolRefs);
+  return options.filter((occurrences) =>
+    occurrencesPayableAlongside(execution, occurrences, requiredUsesByPool),
   );
 }
 

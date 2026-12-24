@@ -2457,7 +2457,7 @@ describe("battle runtime: Stat Block actions", () => {
           expect(
             dispatchResourceDemand.kind === "oneListedDispatch"
               ? dispatchResourceDemand.procedureRefs
-              : dispatchResourceDemand.occurrences.flat(),
+              : dispatchResourceDemand.options.flat(2),
           ).toEqual(repeatedProcedureRefs(secondAttackRef, dispatchCount));
           expect(
             statBlockMultiattackResourcesAvailable(
@@ -2578,7 +2578,7 @@ describe("battle runtime: Stat Block actions", () => {
     });
     expect(unslowedDemand).toEqual({
       kind: "allListedDispatches",
-      occurrences: [choice, choice],
+      options: [[choice, choice]],
     });
     const available = (
       demand: typeof slowedDemand,

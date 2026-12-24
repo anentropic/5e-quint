@@ -84,7 +84,7 @@ describe("Stat Block execution stale references", () => {
     expect(
       statBlockMultiattackResourcesAvailable(currentExecution, binding, {
         kind: "allListedDispatches",
-        occurrences: [[staleDispatchProcedureRef]],
+        options: [[[staleDispatchProcedureRef]]],
       }),
     ).toBe(false);
     expect(
@@ -108,15 +108,14 @@ describe("Stat Block execution stale references", () => {
     expect(
       statBlockMultiattackResourcesAvailable(currentExecution, binding, {
         kind: "allListedDispatches",
-        occurrences: [[staleProcedureRef, currentProcedureRef]],
+        options: [[[staleProcedureRef, currentProcedureRef]]],
       }),
     ).toBe(true);
     expect(
       statBlockMultiattackResourcesAvailable(currentExecution, binding, {
         kind: "allListedDispatches",
-        occurrences: [
-          [currentProcedureRef],
-          [staleProcedureRef, staleProcedureRef],
+        options: [
+          [[currentProcedureRef], [staleProcedureRef, staleProcedureRef]],
         ],
       }),
     ).toBe(false);

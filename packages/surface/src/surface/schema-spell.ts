@@ -7190,6 +7190,9 @@ const AuthoredMultiattackProcedureSchema = Schema.Struct({
   kind: Schema.Literal("multiattack"),
   name: surfaceIdentity(NonEmptyTrimmedStringSchema, "name"),
   dispatches: nonEmpty(AuthoredMultiattackDispatchSchema),
+  alternativeDispatches: optionalExact(
+    nonEmpty(AuthoredMultiattackDispatchSchema),
+  ),
   perLivingHead: optionalExact(Schema.Literal(true)),
 });
 
@@ -7586,18 +7589,25 @@ function hasExecutableMultiattackDispatches(
     if (entry.kind !== "executable" || entry.procedure.kind !== "multiattack") {
       return true;
     }
-    const dispatchOrdinals = entry.procedure.dispatches.map(
-      multiattackDispatchProcedureOrdinals,
-    );
-    const ordinals = dispatchOrdinals.flat();
+    const options = [
+      entry.procedure.dispatches,
+      ...(entry.procedure.alternativeDispatches === undefined
+        ? []
+        : [entry.procedure.alternativeDispatches]),
+    ].map((dispatches) => dispatches.map(multiattackDispatchProcedureOrdinals));
+    const ordinals = options.flat(2);
     return (
-      dispatchOrdinals.every((choice) =>
+      options
+        .flat()
+        .every((choice) =>
+          hasStrictlyIncreasingProcedureOrdinals(
+            choice.map((procedureOrdinal) => ({ procedureOrdinal })),
+          ),
+        ) &&
+      options.every((dispatchOrdinals) =>
         hasStrictlyIncreasingProcedureOrdinals(
-          choice.map((procedureOrdinal) => ({ procedureOrdinal })),
+          dispatchOrdinals.map(([procedureOrdinal]) => ({ procedureOrdinal })),
         ),
-      ) &&
-      hasStrictlyIncreasingProcedureOrdinals(
-        dispatchOrdinals.map(([procedureOrdinal]) => ({ procedureOrdinal })),
       ) &&
       new Set(ordinals).size === ordinals.length &&
       ordinals.every((procedureOrdinal) => {

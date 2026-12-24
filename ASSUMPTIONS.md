@@ -138,7 +138,9 @@ monster's movement or to a readied trigger the table reports, is resolved in
 between, and the attacks left stay open. Where the Multiattack lets
 the creature choose among named attacks ("using Slam or Rock Launch in any
 combination"), each such attack is chosen when it is made, and it uses up one
-of those choice occurrences.
+of those choice occurrences. Where it lets the creature make some attacks or
+others ("one Claws attack and one Tail attack, or it makes two Hurl Flame
+attacks"), its first attack, hit or miss, picks between the two.
 
 **Rules basis / gap:** SRD 5.2.1 `monsters.md`, Multiattack, makes its listed
 attacks and abilities part of the Attack action. `rules-glossary.md`, Attack and

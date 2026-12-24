@@ -22,7 +22,7 @@ import {
 } from "../battle-state-execution.ts";
 import {
   statBlockMultiattackListedProcedureRefs,
-  statBlockMultiattackOccurrencesForHeads,
+  statBlockMultiattackOptionsForHeads,
   statBlockProcedureBinding,
   spendStatBlockProcedureResources,
   spendStatBlockThrownWeapon,
@@ -50,7 +50,7 @@ export function statBlockMultiattackDispatchResourceDemandForActor(
       }
     : {
         kind: "allListedDispatches",
-        occurrences: statBlockMultiattackOccurrencesForHeads(
+        options: statBlockMultiattackOptionsForHeads(
           binding.procedure,
           Number(actor.origin.execution.multipleHeads?.livingHeads ?? 0),
         ),

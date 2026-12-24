@@ -85,6 +85,7 @@ import type {
 } from "./stat-block-types.ts";
 import {
   multiattackDispatchProcedureOrdinals,
+  type AuthoredMultiattackDispatch,
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
@@ -817,6 +818,20 @@ const AttackAdvantageCircumstanceSchema = Schema.Literals(
 type AttackAdvantageCircumstance =
   typeof AttackAdvantageCircumstanceSchema.Type;
 
+const MultiattackDispatchProjectionSchema = Schema.Union([
+  Schema.Struct({
+    procedureName: NonEmptyStringSchema,
+    count: PositiveIntegerSchema,
+  }),
+  Schema.Struct({
+    procedureNames: Schema.TupleWithRest(
+      Schema.Tuple([NonEmptyStringSchema, NonEmptyStringSchema]),
+      [NonEmptyStringSchema],
+    ),
+    count: PositiveIntegerSchema,
+  }),
+]);
+
 const ProcedureProjectionSchema = Schema.Union([
   Schema.Struct({
     ...ProcedureBaseFields,
@@ -887,20 +902,9 @@ const ProcedureProjectionSchema = Schema.Union([
   Schema.Struct({
     ...ProcedureBaseFields,
     kind: Schema.Literal("multiattack"),
-    dispatches: nonEmpty(
-      Schema.Union([
-        Schema.Struct({
-          procedureName: NonEmptyStringSchema,
-          count: PositiveIntegerSchema,
-        }),
-        Schema.Struct({
-          procedureNames: Schema.TupleWithRest(
-            Schema.Tuple([NonEmptyStringSchema, NonEmptyStringSchema]),
-            [NonEmptyStringSchema],
-          ),
-          count: PositiveIntegerSchema,
-        }),
-      ]),
+    dispatches: nonEmpty(MultiattackDispatchProjectionSchema),
+    alternativeDispatches: exactOptional(
+      nonEmpty(MultiattackDispatchProjectionSchema),
     ),
     perLivingHead: exactOptional(Schema.Literal(true)),
   }),
@@ -5720,15 +5724,31 @@ const parseSimpleSave = (
 const numberWordValue = (value: string | undefined): number | undefined =>
   NUMBER_WORDS.find(([word]) => word === value)?.[1];
 
+type ListedMultiattackDispatch = {
+  readonly procedureName: string;
+  readonly count: number;
+};
+
 /** One of the attacks a Multiattack lists: "two Devilish Claw attacks". */
 const listedMultiattackDispatches = (
   attacks: string,
-): readonly { readonly procedureName: string; readonly count: number }[] => {
+): readonly ListedMultiattackDispatch[] => {
   const match = attacks.match(/^(one|two|three) (.+?) attacks?$/);
   const count = numberWordValue(match?.[1]);
   return match === null || count === undefined
     ? []
     : [{ procedureName: matchCapture(match, 2), count }];
+};
+
+/** Every attack of "one X attack, two Y attacks, and one Z attack". */
+const listedAttacks = (
+  attacks: string | undefined,
+): ReadonlyNonEmptyArray<ListedMultiattackDispatch> | undefined => {
+  const listed = attacks?.split(/,? and |, /) ?? [];
+  const [first, ...rest] = listed.flatMap(listedMultiattackDispatches);
+  return first === undefined || rest.length + 1 < listed.length
+    ? undefined
+    : [first, ...rest];
 };
 
 /** Projects "makes one X attack, two Y attacks, and one Z attack". */
@@ -5737,21 +5757,39 @@ const parseListedMultiattack = (
   entry: RawEntry,
   section: ProcedureSection,
 ): ProcedureProjection | undefined => {
-  const listed =
-    entry.description
-      .match(/^The [^,]+? makes (.+)\.$/)?.[1]
-      ?.split(/,? and |, /) ?? [];
-  const dispatches = listed.flatMap(listedMultiattackDispatches);
-  const [first, second, ...rest] = dispatches;
-  return first === undefined ||
-    second === undefined ||
-    dispatches.length < listed.length
+  const dispatches = listedAttacks(
+    entry.description.match(/^The [^,]+? makes (.+)\.$/)?.[1],
+  );
+  return dispatches === undefined || dispatches.length < 2
     ? undefined
     : {
         section,
         name: normalizedProcedureName(entry.name),
         kind: "multiattack",
-        dispatches: [first, second, ...rest],
+        dispatches,
+        resourceLimits: parseRawResourceLimits(issueContext, entry.name),
+      };
+};
+
+/** Projects "makes one X attack and one Y attack, or it makes two Z attacks". */
+const parseAlternativeMultiattack = (
+  issueContext: ProjectionIssueContext,
+  entry: RawEntry,
+  section: ProcedureSection,
+): ProcedureProjection | undefined => {
+  const [, first, second] =
+    entry.description.match(/^The [^,]+? makes (.+), or it makes (.+)\.$/) ??
+    [];
+  const dispatches = listedAttacks(first);
+  const alternativeDispatches = listedAttacks(second);
+  return dispatches === undefined || alternativeDispatches === undefined
+    ? undefined
+    : {
+        section,
+        name: normalizedProcedureName(entry.name),
+        kind: "multiattack",
+        dispatches,
+        alternativeDispatches,
         resourceLimits: parseRawResourceLimits(issueContext, entry.name),
       };
 };
@@ -5876,6 +5914,47 @@ const parseChoiceMultiattack = (
   };
 };
 
+const authoredDispatchProjections = (
+  issueContext: ProjectionIssueContext,
+  multiattackName: string,
+  dispatches: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>,
+  namesByOrdinal: ReadonlyMap<number, string>,
+): ReadonlyNonEmptyArray<MultiattackDispatchProjection> =>
+  nonEmptyValues(
+    issueContext,
+    dispatches.map((dispatch): MultiattackDispatchProjection => {
+      const ordinals = multiattackDispatchProcedureOrdinals(dispatch);
+      const names = ordinals.flatMap((procedureOrdinal) => {
+        const name = namesByOrdinal.get(procedureOrdinal);
+        return name === undefined ? [] : [normalizedProcedureName(name)];
+      });
+      const [first, second, ...rest] = names.sort();
+      const unresolvedOrdinals = ordinals.filter(
+        (procedureOrdinal) => !namesByOrdinal.has(procedureOrdinal),
+      );
+      if (unresolvedOrdinals.length > 0 || first === undefined) {
+        return unresolvedReference(
+          issueContext,
+          `procedures.${multiattackName}.dispatches`,
+          `procedure ordinal ${unresolvedOrdinals.join(", ")}`,
+          {
+            procedureName: normalizedProcedureName(multiattackName),
+            count: 1,
+          },
+        );
+      }
+      const count = literalValue(dispatch.count);
+      return second === undefined
+        ? { procedureName: first, count }
+        : { procedureNames: [first, second, ...rest], count };
+    }),
+    `procedures.${multiattackName}.dispatches`,
+    {
+      procedureName: normalizedProcedureName(multiattackName),
+      count: 1,
+    },
+  );
+
 const multiattackDispatchProcedureNames = (
   dispatch: MultiattackDispatchProjection,
 ): readonly string[] =>
@@ -5896,6 +5975,7 @@ const parseSimpleMultiattack = (
   if (choice !== undefined) return choice;
   return (
     parseListedMultiattack(issueContext, entry, section) ??
+    parseAlternativeMultiattack(issueContext, entry, section) ??
     parseSingleMultiattack(issueContext, entry, section)
   );
 };
@@ -6703,7 +6783,10 @@ const projectRawStatBlockUnsafe = (
       Match.value(procedure).pipe(
         Match.when({ kind: "multiattack" }, (multiattack) => {
           if (
-            multiattack.dispatches.every((dispatch) =>
+            [
+              ...multiattack.dispatches,
+              ...(multiattack.alternativeDispatches ?? []),
+            ].every((dispatch) =>
               multiattackDispatchProcedureNames(dispatch).every((name) =>
                 structurallyPresentNames.has(name),
               ),
@@ -7507,42 +7590,22 @@ const projectExecutableProcedure = (
       section,
       name: normalizedProcedureName(multiattack.name),
       kind: "multiattack" as const,
-      dispatches: nonEmptyValues(
+      dispatches: authoredDispatchProjections(
         issueContext,
-        multiattack.dispatches.map(
-          (dispatch): MultiattackDispatchProjection => {
-            const ordinals = multiattackDispatchProcedureOrdinals(dispatch);
-            const names = ordinals.flatMap((procedureOrdinal) => {
-              const name = namesByOrdinal.get(procedureOrdinal);
-              return name === undefined ? [] : [normalizedProcedureName(name)];
-            });
-            const [first, second, ...rest] = names.sort();
-            const unresolvedOrdinals = ordinals.filter(
-              (procedureOrdinal) => !namesByOrdinal.has(procedureOrdinal),
-            );
-            if (unresolvedOrdinals.length > 0 || first === undefined) {
-              return unresolvedReference(
-                issueContext,
-                `procedures.${multiattack.name}.dispatches`,
-                `procedure ordinal ${unresolvedOrdinals.join(", ")}`,
-                {
-                  procedureName: normalizedProcedureName(multiattack.name),
-                  count: 1,
-                },
-              );
-            }
-            const count = literalValue(dispatch.count);
-            return second === undefined
-              ? { procedureName: first, count }
-              : { procedureNames: [first, second, ...rest], count };
-          },
-        ),
-        `procedures.${multiattack.name}.dispatches`,
-        {
-          procedureName: normalizedProcedureName(multiattack.name),
-          count: 1,
-        },
+        multiattack.name,
+        multiattack.dispatches,
+        namesByOrdinal,
       ),
+      ...(multiattack.alternativeDispatches === undefined
+        ? {}
+        : {
+            alternativeDispatches: authoredDispatchProjections(
+              issueContext,
+              multiattack.name,
+              multiattack.alternativeDispatches,
+              namesByOrdinal,
+            ),
+          }),
       ...(multiattack.perLivingHead === undefined
         ? {}
         : { perLivingHead: multiattack.perLivingHead }),

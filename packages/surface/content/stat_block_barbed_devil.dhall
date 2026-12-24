@@ -8,7 +8,21 @@ in  { challengeRating = 5
         { abilityScores = { str = 16, dex = 17, con = 18, int = 12, wis = 14, cha = 14 }
         , ac = { value = { kind = "literal", value = 15 } }
         , actions =
-            [ T.textOnly { procedureOrdinal = 1, name = "Multiattack", description = "The devil makes one Claws attack and one Tail attack, or it makes two Hurl Flame attacks.", reason = "unsupported_action_shape" }
+            [ T.executable
+                { procedureOrdinal = 1
+                , procedure =
+                    T.multiattackWithAlternative
+                      { name = "Multiattack"
+                      , dispatches =
+                        { first = { procedureOrdinal = 2, count = { kind = "literal", value = +1 } }
+                        , rest = [ { procedureOrdinal = 3, count = { kind = "literal", value = +1 } } ]
+                        }
+                      , alternativeDispatches =
+                        { first = { procedureOrdinal = 4, count = { kind = "literal", value = +2 } }
+                        , rest = [] : List T.Dispatch
+                        }
+                      }
+                }
             , T.executable
                 { procedureOrdinal = 2
                 , procedure =

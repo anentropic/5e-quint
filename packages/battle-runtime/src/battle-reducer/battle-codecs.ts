@@ -8758,6 +8758,11 @@ const StatBlockMultiattackProcedureSchema = Schema.Struct({
   dispatchOccurrences: Schema.NonEmptyArray(
     Schema.NonEmptyArray(BattleStatBlockProcedureExecutionRef),
   ),
+  alternativeOccurrences: Schema.optionalKey(
+    Schema.NonEmptyArray(
+      Schema.NonEmptyArray(BattleStatBlockProcedureExecutionRef),
+    ),
+  ),
   perLivingHead: Schema.optionalKey(Schema.Literal(true)),
 });
 
@@ -9211,11 +9216,15 @@ function multiattackBindingDispatchIsValid(
   limitedUseActionAttackRefs: ReadonlySet<BattleStatBlockProcedureExecutionRef>,
 ): boolean {
   if (binding.procedure.kind !== "multiattack") return true;
-  const occurrences = binding.procedure.dispatchOccurrences;
+  const { dispatchOccurrences, alternativeOccurrences = [] } =
+    binding.procedure;
+  const occurrences = [...dispatchOccurrences, ...alternativeOccurrences];
   const dispatchRefs = occurrences.flat();
+  const alternativeRefs = new Set(alternativeOccurrences.flat());
   return (
     dispatchRefs.length > 0 &&
     dispatchRefs.every((ref) => actionAttackRefs.has(ref)) &&
+    !dispatchOccurrences.flat().some((ref) => alternativeRefs.has(ref)) &&
     multiattackOccurrencesAreEqualOrDisjoint(occurrences) &&
     multiattackDispatchesRespectLimitedUse(
       occurrences.flatMap((occurrence) =>
