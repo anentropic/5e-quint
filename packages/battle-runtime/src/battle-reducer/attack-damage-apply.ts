@@ -801,9 +801,9 @@ function carriedThrownWeaponAttackOptions(
   );
 }
 
-function uniqueAttackExecutionSelectionOptions(
-  candidates: readonly BoundSupportedAttackActionOption[],
-): readonly BoundSupportedAttackActionOption[] {
+function uniqueAttackExecutionSelectionOptions<
+  Option extends BoundSupportedAttackActionOption,
+>(candidates: readonly Option[]): readonly Option[] {
   const selectionKeys = new Set<string>();
   return candidates.filter((candidate) => {
     const selectionKey = boundAttackExecutionSelectionKey(
@@ -862,18 +862,20 @@ export function offHandAttackActionOptionsForActor(
     activeWildShapeEffect === null
       ? offHand
       : weaponAttackWithAbilityScoresInEffect(state, actor, offHand);
-  return weaponAttackOptionsForActor(
-    state,
-    actor,
-    offHandAttack,
-    offHandWeaponItemIdForAttack(state, actor, offHand),
-    {
-      kind: "lightExtraAttack",
-      procedureRefs:
-        characterLightExtraAttackDamageAbilityModifierSupportProcedureRefs(
-          actor,
-        ),
-    },
+  return uniqueAttackExecutionSelectionOptions(
+    weaponAttackOptionsForActor(
+      state,
+      actor,
+      offHandAttack,
+      offHandWeaponItemIdForAttack(state, actor, offHand),
+      {
+        kind: "lightExtraAttack",
+        procedureRefs:
+          characterLightExtraAttackDamageAbilityModifierSupportProcedureRefs(
+            actor,
+          ),
+      },
+    ),
   )
     .filter(offHandDeliveries)
     .filter((attack) => ammunitionForAttackIsReady(state, actor, attack));

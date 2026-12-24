@@ -3090,7 +3090,9 @@ function requireAct(
               candidate.subject.statBlockDamageSelection.every(
                 ({ notation }) => notation === "rolled",
               ))) &&
-          candidate.summary === `Take the Attack action with ${attackName}.`)),
+          candidate.summary.startsWith(
+            `Take the Attack action with ${attackName}.`,
+          ))),
   );
   const [act] = matchingActs;
   if (

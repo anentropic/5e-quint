@@ -753,6 +753,8 @@ export type CharacterBattleSpellSlotState = {
 export type CharacterBattleAdmittedSpell = {
   readonly spell: SpellRecord;
   readonly castingSource: CharacterSpellCastingSource;
+  /** The feat or species trait that gives the spell. */
+  readonly accessName?: string;
   readonly spellAccessFreeCastResourcePoolRefs: readonly BattleResourcePoolExecutionRef[];
   /** Present when an item in hand casts the spell, and only for its charges. */
   readonly heldItemCastOptions?: readonly HeldItemCastOption[];
@@ -2659,6 +2661,9 @@ export function characterSpellcastingState(
       const sourceUnitId = source.source.sourceUnit.id;
       return {
         spell: access.spell,
+        ...(source.source.tag === "heldItem"
+          ? {}
+          : { accessName: source.source.sourceUnit.name }),
         castingSource: {
           tag: "spellAccess" as const,
           spellAccessRef: battleSpellAccessExecutionRef(

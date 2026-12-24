@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Acts of a turn that had the same label and summary now differ in their summary,
+  in the SDK and over MCP. Only acts that repeat get more words: the weapon
+  stowed, dropped or equipped first, a Stat Block attack's damage as rolled or as
+  printed, the Speed a Dash uses, the form or weapon of a spell, and how a spell
+  is cast (its class, feat or species trait, the slot level and pool, a free
+  casting or an item's charges). A client that looks for an act by its whole
+  summary, such as "Take the Attack action with Scimitar.", should match how it
+  begins, or its `subject`.
+- Fixed: the Bonus Action attack of the Light property was offered twice with one
+  weapon that Shillelagh is on.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,
@@ -718,9 +728,6 @@
   said only `caster_spell_save_dc`, and a caster with two spellcasting classes
   has two. That form remains in a hole only when the battle can't tell the
   number, as when the caster has left it.
-- In the ChatGPT app, castings of one spell that read the same now differ in
-  their summary: the slot level and whether it is a Spell Slot, a Pact Slot or a
-  free casting, and the class where a caster has several.
 - In the ChatGPT app, `report_light_exposure` takes `inLight` and
   `report_aura_members` takes `memberIds` beside the Act's key. Both took the key
   alone, which could only repeat the last report, so a trait such as Sunlight

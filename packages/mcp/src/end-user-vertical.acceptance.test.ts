@@ -2284,7 +2284,7 @@ function requireAttackAct(
           act.subject.statBlockDamageSelection.every(
             ({ notation }) => notation === "rolled",
           ))) &&
-      act.summary === `Take the Attack action with ${attackName}.`,
+      act.summary.startsWith(`Take the Attack action with ${attackName}.`),
   );
   const [act] = matchingActs;
   if (matchingActs.length !== 1 || act === undefined) {

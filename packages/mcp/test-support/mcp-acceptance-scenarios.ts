@@ -4599,7 +4599,10 @@ function attackActFromActs(
       subject.tag === "action" &&
       subject.action === "attack" &&
       subject.actorId === actorId &&
-      candidate.summary === `Take the Attack action with ${attackName}.` &&
+      typeof candidate.summary === "string" &&
+      candidate.summary.startsWith(
+        `Take the Attack action with ${attackName}.`,
+      ) &&
       (subject.statBlockDamageSelection === undefined ||
         (Array.isArray(subject.statBlockDamageSelection) &&
           subject.statBlockDamageSelection.length > 0 &&

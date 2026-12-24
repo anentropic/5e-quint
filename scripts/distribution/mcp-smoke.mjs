@@ -93,7 +93,7 @@ try {
     const subject = candidate.subject;
     const selection = subject?.statBlockDamageSelection;
     return (
-      candidate.summary === "Take the Attack action with Scimitar." &&
+      candidate.summary.startsWith("Take the Attack action with Scimitar.") &&
       subject?.tag === "action" &&
       subject.action === "attack" &&
       subject.actorId === "goblin" &&

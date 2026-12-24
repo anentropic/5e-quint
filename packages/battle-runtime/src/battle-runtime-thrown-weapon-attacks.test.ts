@@ -514,12 +514,13 @@ describe("battle runtime: thrown weapon attacks", () => {
           : [],
       );
 
+    // Another Dagger is in the other hand, so each is named with its id.
     expect(summariesAfter("stow")).toEqual([
-      "Take the Attack action by throwing Dagger.",
-      "Take the Attack action with Unarmed Strike.",
+      `Take the Attack action by throwing Dagger. Stow Dagger (${mainDaggerId}) first.`,
+      `Take the Attack action with Unarmed Strike. Stow Dagger (${mainDaggerId}) first.`,
     ]);
     expect(summariesAfter("drop")).toEqual([
-      "Take the Attack action with Unarmed Strike.",
+      `Take the Attack action with Unarmed Strike. Drop Dagger (${mainDaggerId}) first.`,
     ]);
   });
 

@@ -57,15 +57,6 @@ const named =
     act.label === label && !act.summary.startsWith("Ready");
 
 /**
- * The attack that drops the weapon first. It comes after the one that changes
- * no weapon and the one that stows it, under the same name.
- */
-const droppingFirst = (summary: string) => (): Match => {
-  let earlier = 0;
-  return (act) => act.summary === summary && ++earlier === 3;
-};
-
-/**
  * Everything the host can read about the battle, with what can be done in it.
  * The keys of the acts are new after each selection, against delayed calls.
  */
@@ -284,7 +275,7 @@ const IMPOSSIBLE: readonly Play[] = [
     ([attack, impossible]): Play => ({
       play: `${attack} The weapon is dropped first, and nobody is in reach`,
       battle: () => berserkerAndOgre("barbarian"),
-      act: droppingFirst(attack),
+      act: () => (act) => act.summary === `${attack} Drop Longsword first.`,
       chosen: says("weaponDropPosition", { positionId: "at-its-feet" }),
       impossible: [impossible],
     }),

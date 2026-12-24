@@ -600,14 +600,14 @@ describe("SRDINV84H deterministic Shillelagh weapon override admission", () => {
       },
     });
     expect(
-      discoverBattleActs(offHandReadySession).some(
+      discoverBattleActs(offHandReadySession).filter(
         (candidate) =>
           candidate.subject.tag === "bonusAction" &&
           candidate.subject.action === "offHandAttack" &&
           candidate.presentation.kind === "attack" &&
           candidate.presentation.name === "Club (force)",
       ),
-    ).toBe(true);
+    ).toHaveLength(1);
   });
 
   test("shillelagh recast replaces the prior weapon override and let-go removes the active effect", () => {

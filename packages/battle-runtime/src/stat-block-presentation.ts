@@ -567,6 +567,44 @@ function characterWeaponItemName(
     : source.name;
 }
 
+/**
+ * The name of a weapon a character owns, wherever it is. The id the table knows
+ * it by tells it from another weapon of the same name.
+ */
+export function ownedWeaponPresentationName(
+  state: BattleState,
+  context: BattleRuntimeContext,
+  actorId: CombatantId,
+  weaponObjectId: CharacterWeaponAttackActionOption["weaponObjectId"],
+): string {
+  const actor = state.combatants.get(actorId);
+  const characterContext = context.characters.get(actorId);
+  const weapons =
+    characterContext === undefined || !isCharacterBattleCreatureState(actor)
+      ? []
+      : characterBoundWeaponAttacks(actor).flatMap((attack) => {
+          const source = characterWeaponPresentationSource(
+            characterContext,
+            attack.weapon.weaponUnitId,
+          );
+          return Result.isFailure(source)
+            ? []
+            : [
+                {
+                  id: attack.weaponObjectId,
+                  name: characterWeaponItemName(attack, source.success),
+                },
+              ];
+        });
+  const name = weapons.find(({ id }) => id === weaponObjectId)?.name;
+  if (name === undefined) return weaponObjectId;
+  return weapons.some(
+    (other) => other.id !== weaponObjectId && other.name === name,
+  )
+    ? `${name} (${weaponObjectId})`
+    : name;
+}
+
 /** The attack Battle bound for this weapon, whichever owned weapon it is. */
 function characterWeaponBaseAttack(
   state: BattleState,

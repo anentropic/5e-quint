@@ -32,6 +32,7 @@ import {
 } from "./battle-runtime.test-support.ts";
 import {
   restoreBattleRuntimeContinuation,
+  discoverBattleActs,
   retainBattleRuntimeContinuation,
   type BattleFill,
   type BattleState,
@@ -502,6 +503,16 @@ test("Magic Initiate's free cast is the feat's, not that of a class that prepare
   );
 
   expect(freeCastSaveDcsOf(session, "burning_hands")).toEqual([12]);
+  expect(
+    discoverBattleActs(session).flatMap(({ label, summary }) =>
+      label === "Burning Hands" ? [summary] : [],
+    ),
+  ).toEqual([
+    "Use Burning Hands. Sorcerer spell. Level 1 Spell Slot.",
+    "Use Burning Hands. Wizard spell. Level 1 Spell Slot.",
+    "Use Burning Hands. Magic Initiate (Wizard) spell. Level 1 Spell Slot.",
+    "Use Burning Hands. Magic Initiate (Wizard) spell. Free casting, no Spell Slot.",
+  ]);
   // With a slot, the spell is cast through either class or the feat.
   expect(new Set(saveDcsOf(session, "burning_hands"))).toEqual(
     new Set([11, 12, 13]),

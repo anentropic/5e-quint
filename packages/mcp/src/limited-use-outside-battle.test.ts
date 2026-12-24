@@ -67,14 +67,17 @@ async function tableOn(surface: Surface) {
     return reply.payload;
   };
 
-  /** Opens the first act with this summary, the way the surface offers it. */
+  /** Opens the first act whose summary starts so, the way the surface offers it. */
   const openAct = async (summary: string) => {
     const discovered = await accepted("discover_battle_acts", {});
     const acts = jsonObjectArrayAt(
       discovered,
       "operation.result.envelope.frontier.acts",
     );
-    const index = acts.findIndex((act) => act.summary === summary);
+    const index = acts.findIndex(
+      (act) =>
+        typeof act.summary === "string" && act.summary.startsWith(summary),
+    );
     const subject = acts[index]?.subject;
     if (!isJsonObject(subject)) throw new Error(`No act: ${summary}`);
     if (surface === "chatgpt") {
