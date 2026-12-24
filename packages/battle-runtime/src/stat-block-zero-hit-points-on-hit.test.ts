@@ -446,6 +446,31 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
       expect(combatantHasCondition(hit, "paralyzed")).toBe(true);
     }
   });
+
+  test("Poisoned and Paralyzed end after an hour, and the target stays Stable", () => {
+    const roundAfter = (state: BattleState) =>
+      [goblinId, fighterId].reduce(
+        (battle, actorId) =>
+          requireResolved(endTurn({ state: battle, actorId })).state,
+        state,
+      );
+    const afterRounds = (state: BattleState, rounds: number): BattleState =>
+      rounds === 0 ? state : afterRounds(roundAfter(state), rounds - 1);
+    const almost = afterRounds(
+      afterHit(battleAgainst("phase_spider", 5), BITE),
+      599,
+    );
+    expect(conditionsOf(almost)).toEqual(
+      expect.arrayContaining(["paralyzed", "poisoned"]),
+    );
+    const hourLater = afterRounds(almost, 1);
+    expect(conditionsOf(hourLater)).toEqual([
+      "incapacitated",
+      "prone",
+      "unconscious",
+    ]);
+    expect(fighter(hourLater).zeroHpLifecycle).toEqual(STABLE);
+  });
 });
 
 describe("battle runtime: a hit whose target dies at 0 Hit Points", () => {
