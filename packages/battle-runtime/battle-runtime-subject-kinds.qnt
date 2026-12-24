@@ -49,6 +49,7 @@ module battleRuntimeSubjectKinds {
     | RuntimeHeldItemChargeActivationSubjectKind
     | RuntimeHeldItemDestructionRollSubjectKind
     | RuntimeWornItemChargeThrowSubjectKind
+    | RuntimeWeaponBoltThrowSubjectKind
     | RuntimeCommandConsumeHeldPotionSubjectKind
     | RuntimeWeaponGripSubjectKind
     | RuntimeSpellSlotForFeatureUseExchangeSubjectKind

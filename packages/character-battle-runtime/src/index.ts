@@ -122,6 +122,7 @@ import {
   type CharacterBattleRouteEvent,
 } from "./character-battle-route.ts";
 import { settleCompanionFromBattle } from "./companion-handoff.ts";
+import { settleWeaponDawnUsesFromBattle } from "./weapon-dawn-use-settlement.ts";
 import {
   characterBattleInitProjectionFromInit,
   hasMixedSpellAndPactSlotState,
@@ -413,6 +414,10 @@ export function settleCharacterSheetFromBattle<
         combatant,
         unitLibrary: input.unitLibrary,
       }),
+  ).pipe(
+    Result.flatMap((sheet) =>
+      settleWeaponDawnUsesFromBattle({ sheet, combatant }),
+    ),
   );
   if (Result.isFailure(settledItems)) return settledItems;
   return settleCompanionFromBattle({

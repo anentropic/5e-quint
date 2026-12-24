@@ -549,7 +549,7 @@ describe("what a detonation refuses", () => {
     const save = areaFill(hole, [[nearId, false]]);
     const { damage } = thrown(session, [[nearId, false]]);
     const roll = damageRollFillWithGroups(damage, ones(8));
-    const ROLL = "Roll only the damage of the thrown item's detonation.";
+    const ROLL = "Roll only the damage of the item's area.";
     expect(refusal(session, [save, save])).toBe(ROLL);
     expect(refusal(session, [save, { ...roll, holeId: hole.holeId }])).toBe(
       ROLL,

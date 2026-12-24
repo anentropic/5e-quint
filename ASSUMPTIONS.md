@@ -2386,3 +2386,42 @@ spell, where several beads land, or what becomes of an empty necklace.
 [Throw](packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts) ·
 [Damage](packages/battle-runtime/src/battle-reducer/saved-area-damage.ts) ·
 [Rule core](packages/shared-algebras/proofs/rule-core/worn-item-detonation-core.qnt).
+
+## A166: A Javelin of Lightning becomes a bolt in the place of one attack of the Attack action
+
+**Assumption:** The bolt is a throw that forgoes its attack roll, so it takes
+the place of one attack of the Attack action. It is a magical effect of the
+weapon, not a spell or an attack roll: nothing that answers a hit or a miss
+applies, Counterspell doesn't answer it, Magic Resistance applies to the save,
+and it doesn't reach into an Antimagic Field.
+
+The target is a creature, since it makes a saving throw. The table picks it
+within 120 feet and says which other creatures are in the Line. The 120 feet
+replace the Javelin's normal and long range, and nothing gives the bolt
+Disadvantage.
+
+A javelin that is stowed can be drawn for the throw, as for any Thrown weapon,
+if a hand is free for it. The weapon ends in that hand, never on the ground. The
+attack it replaces then allows one weapon to be equipped or stowed after it. A
+Wild Shape form throws no bolt.
+
+A bolt isn't offered for an attack outside the Attack action: a Reaction, a
+Bonus Action attack, or the extra attack of the Light property.
+
+Copies of the weapon are alike, so a character who has some with the bolt left
+has those in hand first when a battle starts. An identified dawn gives every
+copy its use back.
+
+**Rules basis / gap:** `.references/srd-5.2.1/magic-items.md`, "Javelin of
+Lightning": "When you throw this weapon at a target no farther than 120 feet
+from you, you can forgo making a ranged attack roll and instead turn the weapon
+into a bolt of lightning." "Immediately after dealing this damage, the weapon
+reappears in your hand. This property can't be used again until the next dawn."
+It doesn't say which throws qualify, or whether the weapon must be in hand
+first. `.references/srd-5.2.1/equipment.md`, "Thrown": "If a weapon has the
+Thrown property, you can throw the weapon to make a ranged attack, and you can
+draw that weapon as part of the attack."
+
+[Bolt](packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts) ·
+[Uses until dawn](packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts) ·
+[Rule core](packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt).

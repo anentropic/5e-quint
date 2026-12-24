@@ -454,6 +454,20 @@
   saves in one `savingThrowOutcome`, then for the one damage roll, and settles
   each creature's damage in turn. The Character Sheet keeps the beads that are
   left (ASSUMPTIONS A164).
+- The Javelin of Lightning is published, as a magic template variant of the
+  Javelin: own it as `main:weapon_javelin+magic_item_javelin_of_lightning`. Its
+  attacks offer Lightning beside Piercing as their `attackDamageType`. While an
+  attack of the Attack action is left, the new `throwWeaponAsBolt` command throws
+  a javelin that is in hand, or can be drawn, as a bolt in that attack's place.
+  It asks for the creatures in the Line and their saves in one
+  `savingThrowOutcome`, then for the one damage roll, and the javelin is back in
+  hand (ASSUMPTIONS A166).
+- Owned equipment can carry `weaponDawnUses`: how many copies of a magic weapon
+  have spent a use that returns at dawn. Settling a battle records the bolts it
+  spent, and `applyCharacterSheetWeaponDawnReset` gives them back for an
+  identified dawn, once for each dawn.
+- A character whose off hand names a copy of a weapon that is owned under its
+  main-hand id no longer brings one copy too many into battle.
 - Magic Resistance applies to a repeated save against a magical condition even
   after the creature that caused it has left the battle.
 - A repeated save against a condition from an item's spell keeps the DC that the
@@ -506,6 +520,15 @@
 - Surface: a magic item can have `thrown_spell_detonation` mechanics: a worn item
   with a pool of charges that never return, thrown to detonate together as the
   spell it names. The record of the Necklace of Fireballs changes to it.
+- Surface: a magic weapon template can be for one named weapon
+  (`template: "named_weapon_magic"` with `weaponApplicability.kind:
+"named_weapon"`), and a variant can have `thrown_weapon_bolt` mechanics. The
+  record of the Javelin of Lightning changes from a `magic_item` to such a
+  `weapon_template`.
+- Breaking: a character weapon's `magic` has the new kind `thrownBoltTemplate`,
+  which says whether the bolt is `ready` or `spentUntilDawn`. The `areaInput` of
+  a feature's `savingThrowOutcome` can be an `areaMembership` with a
+  `lineToTarget`.
 - Breaking: a worn item's benefits can include `thrownDetonation`, the first that
   counts charges, and a character's execution has the new procedure binding kind
   `wornChargedItem` for it. The `areaInput` of a feature's `savingThrowOutcome`

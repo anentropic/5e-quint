@@ -120,13 +120,13 @@
   "metrics": {
     "authoredSurfaceExecutableCatalogAdmissionCoverage": {
       "denominator": 591,
-      "numerator": 495,
-      "percent": "83.8%"
+      "numerator": 496,
+      "percent": "83.9%"
     },
     "authoredSurfaceUnitCatalogAdmissionCoverage": {
       "denominator": 679,
-      "numerator": 582,
-      "percent": "85.7%"
+      "numerator": 583,
+      "percent": "85.9%"
     },
     "classicNonSrdExpressionGate": {
       "denominator": 1,
@@ -135,62 +135,62 @@
     },
     "collectionInventoryCount": {
       "unit": "Units",
-      "value": 583
+      "value": 584
     },
     "deterministicAdmissionProjectionCoverage": {
-      "denominator": 319,
+      "denominator": 320,
       "numerator": 262,
-      "percent": "82.1%"
+      "percent": "81.9%"
     },
     "profileClassificationCoverage": {
-      "denominator": 583,
-      "numerator": 583,
+      "denominator": 584,
+      "numerator": 584,
       "percent": "100%"
     },
     "qntProfileModelingCoverage": {
-      "denominator": 235,
-      "numerator": 230,
+      "denominator": 236,
+      "numerator": 231,
       "percent": "97.9%"
     },
     "qntProofCoverage": {
-      "denominator": 235,
-      "numerator": 224,
+      "denominator": 236,
+      "numerator": 225,
       "percent": "95.3%"
     },
     "rulesKernelCoveredProfileCoverage": {
-      "denominator": 281,
-      "numerator": 256,
+      "denominator": 282,
+      "numerator": 257,
       "percent": "91.1%"
     },
     "rulesKernelProfileJoinCoverage": {
-      "denominator": 281,
-      "numerator": 279,
+      "denominator": 282,
+      "numerator": 280,
       "percent": "99.3%"
     },
     "rulesKernelSupportedUnitCoverage": {
-      "denominator": 305,
-      "numerator": 258,
+      "denominator": 306,
+      "numerator": 259,
       "percent": "84.6%"
     },
     "runtimeMappingCoverage": {
-      "denominator": 235,
-      "numerator": 230,
+      "denominator": 236,
+      "numerator": 231,
       "percent": "97.9%"
     },
     "runtimeParityCoverage": {
-      "denominator": 235,
-      "numerator": 230,
+      "denominator": 236,
+      "numerator": 231,
       "percent": "97.9%"
     },
     "selectedIdentityReplayCoverage": {
-      "denominator": 276,
+      "denominator": 277,
       "numerator": 213,
-      "percent": "77.2%"
+      "percent": "76.9%"
     },
     "supportedProfileCoverage": {
-      "denominator": 496,
-      "numerator": 319,
-      "percent": "64.3%"
+      "denominator": 497,
+      "numerator": 320,
+      "percent": "64.4%"
     }
   },
   "profiles": [
@@ -10447,6 +10447,7 @@
         "packages/shared-algebras/src/worn-item-algebra.ts",
         "packages/character-creation-runtime/src/character-build-worn-detonation.ts",
         "packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts",
+        "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
         "packages/battle-runtime/src/battle-reducer/saved-area-damage.ts",
         "packages/battle-runtime/src/battle-reducer/ordered-damage-answers.ts"
       ],
@@ -10479,6 +10480,55 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/worn-item-detonation-sdk-handoff.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "magic-item.thrown-weapon-bolt",
+      "profileKind": "resource",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/procedure-admission/weapon-magic-template.ts",
+        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
+        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
+        "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
+        "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
+        "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
+        "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
+        "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
+      ],
+      "sourceBoundary": "A magic weapon template variant with thrown_weapon_bolt mechanics that needs no Attunement and is never destroyed. Its record gives the damage type a hit can deal instead, how far the target can be, the Line's width, the save and the damage. The table owns which creature is the target and which others are in the Line. The Character Sheet counts the copies whose use is spent until the next dawn, and the table says when a dawn comes.",
+      "taskRefs": [
+        "GH648-JAVELIN-OF-LIGHTNING"
+      ],
+      "title": "A magic weapon that can be thrown as a bolt once until dawn",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/procedure-admission/weapon-magic-template.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-creation-runtime/src/character-build-weapon-dawn-use.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-sheet-runtime/src/weapon-dawn-reset.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/javelin-of-lightning-sdk-handoff.test.ts"
         }
       ]
     },
@@ -10635,13 +10685,13 @@
   "rulesKernelProfileJoin": {
     "metrics": {
       "rulesKernelCoveredProfileCoverage": {
-        "denominator": 281,
-        "numerator": 256,
+        "denominator": 282,
+        "numerator": 257,
         "percent": "91.1%"
       },
       "rulesKernelProfileJoinCoverage": {
-        "denominator": 281,
-        "numerator": 279,
+        "denominator": 282,
+        "numerator": 280,
         "percent": "99.3%"
       }
     },
@@ -15450,6 +15500,29 @@
         "joinStatus": "covered",
         "obligations": [
           {
+            "obligationId": "BATTLE.ITEM.THROWN_WEAPON_BOLT",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "A magic weapon thrown as a bolt takes the place of an attack, deals its damage in a Line and returns to hand"
+          },
+          {
+            "obligationId": "SHEET.ITEM.WEAPON_DAWN_USE",
+            "runtime": "character-sheet",
+            "status": "covered",
+            "title": "Copies of a magic weapon spend a use in battle and get it back at an identified dawn"
+          }
+        ],
+        "profileId": "magic-item.thrown-weapon-bolt",
+        "profileKind": "resource",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt",
+          "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
             "obligationId": "BATTLE.ITEM.ARMOR_MAGIC_TEMPLATE",
             "runtime": "battle",
             "status": "covered",
@@ -15534,8 +15607,8 @@
     "supportedUnitJoin": {
       "metrics": {
         "rulesKernelSupportedUnitCoverage": {
-          "denominator": 305,
-          "numerator": 258,
+          "denominator": 306,
+          "numerator": 259,
           "percent": "84.6%"
         }
       },
@@ -19564,6 +19637,35 @@
             }
           ],
           "unitId": "magic_item_headband_of_intellect"
+        },
+        {
+          "joinStatus": "covered",
+          "profiles": [
+            {
+              "joinStatus": "covered",
+              "obligations": [
+                {
+                  "obligationId": "BATTLE.ITEM.THROWN_WEAPON_BOLT",
+                  "runtime": "battle",
+                  "status": "covered",
+                  "title": "A magic weapon thrown as a bolt takes the place of an attack, deals its damage in a Line and returns to hand"
+                },
+                {
+                  "obligationId": "SHEET.ITEM.WEAPON_DAWN_USE",
+                  "runtime": "character-sheet",
+                  "status": "covered",
+                  "title": "Copies of a magic weapon spend a use in battle and get it back at an identified dawn"
+                }
+              ],
+              "profileId": "magic-item.thrown-weapon-bolt",
+              "profileKind": "resource",
+              "qntOwners": [
+                "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt",
+                "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt"
+              ]
+            }
+          ],
+          "unitId": "magic_item_javelin_of_lightning"
         },
         {
           "joinStatus": "covered",
@@ -24163,7 +24265,7 @@
       "evidenceTag": "selected-identity-replay"
     },
     "deferredNonApplicableRows": [],
-    "rowCount": 66,
+    "rowCount": 67,
     "rows": [
       {
         "catalogAdmissionStatus": "installed",
@@ -25287,6 +25389,23 @@
           "tag": "supported-profile"
         },
         "unitId": "magic_item_ammunition_1_2_or_3"
+      },
+      {
+        "catalogAdmissionStatus": "installed",
+        "collectionId": "srd-5.2.1",
+        "kind": "weapon_template",
+        "selectedIdentity": {
+          "reason": "The Unit has no selected-identity-replay evidence.",
+          "status": "missing-witness"
+        },
+        "sourceRecordPath": "packages/surface/content/magic_item_javelin_of_lightning.json",
+        "support": {
+          "profileIds": [
+            "magic-item.thrown-weapon-bolt"
+          ],
+          "tag": "supported-profile"
+        },
+        "unitId": "magic_item_javelin_of_lightning"
       },
       {
         "catalogAdmissionStatus": "installed",
@@ -31271,6 +31390,22 @@
         "magic-item.worn-thrown-detonation"
       ],
       "taskId": "GH648-NECKLACE-OF-FIREBALLS"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "Thrown weapon bolt examples cover a throw from the hand and one drawn for it, a weapon out of reach, a spent use, no attack left, a Wild Shape form, an Antimagic Field, the range, a Line without a creature, the bounds of the damage roll, both saves, the damage types of a hit, spent copies, and a dawn that gives a use back once.",
+      "profileIds": [
+        "magic-item.thrown-weapon-bolt"
+      ],
+      "taskId": "GH648-JAVELIN-OF-LIGHTNING"
+    },
+    {
+      "claimKind": "completed-runtime-parity",
+      "note": "Runtime witnesses cover the published javelin from a character's owned copies: its admission, the Line and save, half damage, a bolt from either hand or drawn for the throw, the attack it replaces and Extra Attack, a second javelin, a javelin on the ground, Wild Shape, Antimagic Fields, Magic Resistance, refused areas and rolls, Lightning damage from an attack and from True Strike, save and restore, the end of an Attunement, and the uses the Character Sheet keeps until dawn.",
+      "profileIds": [
+        "magic-item.thrown-weapon-bolt"
+      ],
+      "taskId": "GH648-JAVELIN-OF-LIGHTNING"
     }
   ],
   "unitGroupDenominatorAudit": {
@@ -70305,6 +70440,7 @@
             "packages/shared-algebras/src/worn-item-algebra.ts",
             "packages/character-creation-runtime/src/character-build-worn-detonation.ts",
             "packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts",
+            "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
             "packages/battle-runtime/src/battle-reducer/saved-area-damage.ts",
             "packages/battle-runtime/src/battle-reducer/ordered-damage-answers.ts"
           ],
@@ -70343,6 +70479,81 @@
       ],
       "sourceRecordPath": "packages/surface/content/magic_item_necklace_of_fireballs.json",
       "unitId": "magic_item_necklace_of_fireballs"
+    },
+    {
+      "authoredSurfaceDuplicateIdCount": 1,
+      "catalogAdmission": {
+        "collectionId": "srd-5.2.1",
+        "status": "installed"
+      },
+      "claim": {
+        "profileIds": [
+          "magic-item.thrown-weapon-bolt"
+        ],
+        "supportedMechanics": [
+          "A hit with the javelin deals Piercing damage or, if its wielder chooses, Lightning damage.",
+          "Once until the next dawn, the javelin is thrown as a bolt in the place of one attack of the Attack action: its target within 120 feet and every other creature in the 5-foot-wide Line to it make a DC 13 Dexterity saving throw and take 4d6 Lightning damage, or half as much on a success. The javelin is back in its thrower's hand afterwards.",
+          "The Character Sheet counts how many of its owner's javelins have spent the bolt, and an identified dawn gives them all back."
+        ],
+        "tag": "supported-profile"
+      },
+      "collectionId": "srd-5.2.1",
+      "evidence": [],
+      "executableMechanics": true,
+      "kind": "weapon_template",
+      "profiles": [
+        {
+          "id": "magic-item.thrown-weapon-bolt",
+          "profileKind": "resource",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt",
+            "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/procedure-admission/weapon-magic-template.ts",
+            "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
+            "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
+            "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
+            "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
+            "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
+            "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
+            "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
+          ],
+          "sourceBoundary": "A magic weapon template variant with thrown_weapon_bolt mechanics that needs no Attunement and is never destroyed. Its record gives the damage type a hit can deal instead, how far the target can be, the Line's width, the save and the damage. The table owns which creature is the target and which others are in the Line. The Character Sheet counts the copies whose use is spent until the next dawn, and the table says when a dawn comes.",
+          "taskRefs": [
+            "GH648-JAVELIN-OF-LIGHTNING"
+          ],
+          "title": "A magic weapon that can be thrown as a bolt once until dawn",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/procedure-admission/weapon-magic-template.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-creation-runtime/src/character-build-weapon-dawn-use.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/weapon-dawn-reset.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-battle-runtime/src/javelin-of-lightning-sdk-handoff.test.ts"
+            }
+          ]
+        }
+      ],
+      "sourceRecordPath": "packages/surface/content/magic_item_javelin_of_lightning.json",
+      "unitId": "magic_item_javelin_of_lightning"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,
@@ -72565,24 +72776,6 @@
       "profiles": [],
       "sourceRecordPath": "packages/surface/content/magic_item_instant_fortress.json",
       "unitId": "magic_item_instant_fortress"
-    },
-    {
-      "authoredSurfaceDuplicateIdCount": 1,
-      "catalogAdmission": {
-        "disposition": {
-          "category": "intentional-backlog",
-          "planningLane": "future magic item profile intake",
-          "reason": "SRD magic item mechanics are authored, but this QMBT lane is focused on Unit feature and spell admission."
-        },
-        "expectedCollectionId": "srd-5.2.1",
-        "status": "not-in-unit-catalog"
-      },
-      "evidence": [],
-      "executableMechanics": true,
-      "kind": "magic_item",
-      "profiles": [],
-      "sourceRecordPath": "packages/surface/content/magic_item_javelin_of_lightning.json",
-      "unitId": "magic_item_javelin_of_lightning"
     },
     {
       "authoredSurfaceDuplicateIdCount": 1,

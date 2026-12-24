@@ -17299,6 +17299,8 @@ function handoffBranchCombatant(
       resources: [],
       heroicInspiration: NO_HEROIC_INSPIRATION,
       selectedLoadout: {},
+      attack: null,
+      otherOwnedWeaponAttacks: [],
       ...combatant.origin,
     },
   } as BattleCreatureState;
