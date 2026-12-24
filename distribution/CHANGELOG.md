@@ -1280,16 +1280,17 @@
   worn, the new `throwWornItemCharges` command offers a throw of each number of
   beads. It asks for the creatures and objects in the Sphere and the creatures'
   saves in one `savingThrowOutcome`, then for the one damage roll, and settles
-  each creature's damage in turn. The Character Sheet keeps the beads that are
-  left (ASSUMPTIONS A169).
+  each creature's damage in turn. The first question also asks which creatures
+  could take a Reaction to the damage (`damageTakenReactionRequests`). The
+  Character Sheet keeps the beads that are left (ASSUMPTIONS A169).
 - The Javelin of Lightning is published, as a magic template variant of the
   Javelin: own it as `main:weapon_javelin+magic_item_javelin_of_lightning`. Its
   attacks offer Lightning beside Piercing as their `attackDamageType`. While an
   attack of the Attack action is left, the new `throwWeaponAsBolt` command throws
   a javelin that is in hand, or can be drawn, as a bolt in that attack's place.
-  It asks for the creatures in the Line and their saves in one
-  `savingThrowOutcome`, then for the one damage roll, and the javelin is back in
-  hand (ASSUMPTIONS A170).
+  It asks for the creatures in the Line, their saves and who could take a
+  Reaction to the damage in one `savingThrowOutcome`, then for the one damage
+  roll, and the javelin is back in hand (ASSUMPTIONS A170).
 - Owned equipment can carry `weaponDawnUses`: how many copies of a magic weapon
   have spent a use that returns at dawn. Settling a battle records the bolts it
   spent, and `applyCharacterSheetWeaponDawnReset` gives them back for an

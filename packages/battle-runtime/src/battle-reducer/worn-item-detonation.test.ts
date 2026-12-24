@@ -36,6 +36,7 @@ import {
   characterSeed,
   combatantId,
   damageRollFillWithGroups,
+  evasionFeature,
   findHole,
   goblinId,
   requireCharacterUnitProcedureRefForTest,
@@ -482,6 +483,55 @@ test("Magic Resistance gives Advantage on the detonation's save", () => {
   });
 });
 
+// monsters-A-Z.md, "Rakshasa", Greater Magic Resistance: "The rakshasa
+// automatically succeeds on saving throws against spells and other magical
+// effects".
+test("a Rakshasa in the battle leaves a question that a host can read", () => {
+  const session = necklaceSession({
+    statBlocks: [
+      {
+        initiative: 1,
+        statBlock: assertStatBlockForTest(
+          statBlockCatalog,
+          statBlockId("stat_block_rakshasa"),
+        ),
+      },
+    ],
+  });
+  const { hole } = throwOf(session);
+  expect(hole).toMatchObject({ targetAutomaticSuccesses: [goblinId] });
+  expect(
+    Schema.encodeUnknownSync(BattleHoleSchema, { onExcessProperty: "error" })(
+      hole,
+    ),
+  ).toMatchObject({ targetAutomaticSuccesses: [goblinId] });
+});
+
+// classes.md, "Evasion": "When you're subjected to an effect that allows you to
+// make a Dexterity saving throw to take only half damage, you instead take no
+// damage if you succeed on the saving throw and only half damage if you fail."
+test("Evasion leaves half the damage after a failed save and none after a success", () => {
+  const session = necklaceSession({
+    near: { unitFeatures: [evasionFeature()] },
+  });
+  for (const [succeeded, damage] of [
+    [false, 24],
+    [true, 0],
+  ] as const) {
+    const { result } = thrown(
+      session,
+      [
+        [nearId, succeeded],
+        [farId, false],
+      ],
+      { groups: sixes(8) },
+    );
+    const state = settledState(result);
+    expect(damageTo(session, state, nearId)).toBe(damage);
+    expect(damageTo(session, state, farId)).toBe(48);
+  }
+});
+
 describe("what a detonation refuses", () => {
   const NOT_SAVES =
     "The saving throws do not answer this thrown item's detonation.";
@@ -787,7 +837,8 @@ describe("what the detonation's damage asks", () => {
     expect(damageTo(session, state, farId)).toBe(8);
   });
 
-  test("a creature it damages can answer with Hellish Rebuke", () => {
+  /** The near creature has Hellish Rebuke ready, and the hole asks about it. */
+  function rebukeBattle() {
     const session = necklaceSession({
       near: {
         attack: null,
@@ -797,29 +848,43 @@ describe("what the detonation's damage asks", () => {
         }),
       },
     });
-    const near = requireCombatant(session.state, nearId);
-    const rebuke = isCharacterBattleCreatureState(near)
-      ? near.origin.execution.procedureBindings.find(
-          ({ procedure }) => procedure.kind === "spellInvocation",
-        )
-      : undefined;
-    if (rebuke === undefined) throw new Error("Expected the Reaction spell.");
-    const request = {
-      kind: "damageSourceWithinReactionRange",
+    const { hole } = throwOf(session);
+    const [request] =
+      "damageTakenReactionRequests" in hole
+        ? (hole.damageTakenReactionRequests ?? [])
+        : [];
+    if (request === undefined)
+      throw new Error("Expected the Reaction's facts.");
+    return { session, hole, request };
+  }
+
+  test("Hellish Rebuke answers only a thrower that the table reports as near and seen", () => {
+    const { session, hole, request } = rebukeBattle();
+    const { requiresVisibleSource: _asked, ...fact } = request;
+    const unseen = { ...fact, reactorCanSeeSource: false };
+    for (const spatialFacts of [[], [unseen]])
+      settledState(thrown(session, [[nearId, false]], { spatialFacts }).result);
+    expect(
+      refusal(session, [
+        {
+          ...areaFill(hole, [[nearId, false]]),
+          spatialFacts: [unseen, { ...fact, reactorCanSeeSource: true }],
+        },
+      ]),
+    ).toContain("at most one witness");
+  });
+
+  test("a creature it damages can answer with Hellish Rebuke", () => {
+    const { session, request } = rebukeBattle();
+    const { requiresVisibleSource, ...fact } = request;
+    expect(request).toMatchObject({
       reactorId: nearId,
       damageSourceId: throwerId,
-      sourceProcedureRef: rebuke.procedureRef,
       rangeFeet: movementFeet(60),
-    } as const;
-    const { hole } = throwOf(session, 1);
-    expect(hole).toMatchObject({
-      damageTakenReactionRequests: [
-        { ...request, requiresVisibleSource: true },
-      ],
+      requiresVisibleSource: true,
     });
-    expect(Schema.decodeUnknownSync(BattleHoleSchema)(hole)).toEqual(hole);
     const { table, result } = thrown(session, [[nearId, false]], {
-      spatialFacts: [{ ...request, reactorCanSeeSource: true }],
+      spatialFacts: [{ ...fact, reactorCanSeeSource: requiresVisibleSource }],
     });
     if (
       result.tag !== "needsHoles" ||

@@ -77,7 +77,7 @@ export function battleFeatureAreaInstructions(
     ];
   return "radiusFeet" in area
     ? [
-        "The table picks a point within areaInput.rangeFeet of the acting creature, computes the Sphere of areaInput.radiusFeet around it, and reports every affectedTargetId; geometry is not inferred by the engine.",
+        "The table picks a point within areaInput.rangeFeet of the acting creature, computes the Sphere of areaInput.radiusFeet around it, and reports every affectedTargetId; geometry is not inferred by the engine. If that point is inside an Antimagic Field, nothing detonates: report no affectedTargetIds and no objectIgnitionFacts.",
       ]
     : undefined;
 }
