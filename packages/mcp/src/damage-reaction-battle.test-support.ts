@@ -7,17 +7,19 @@ import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spe
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { bardLevelPathScenario } from "../../character-creation-runtime/src/bard-level-path-scenario.test-support.ts";
 import { wizardLevelPathScenario } from "../../character-creation-runtime/src/wizard-level-path-scenario.test-support.ts";
-import { paladinLevelPathScenario } from "../../character-creation-runtime/src/paladin-level-path-scenario.test-support.ts";
 import { fighterLevelPathScenario } from "../../character-creation-runtime/src/fighter-level-path-scenario.test-support.ts";
 import { barbarianLevelPathScenario } from "../../character-creation-runtime/src/barbarian-level-path-scenario.test-support.ts";
 import {
   CLASS_CANTRIP_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
+  WIZARD_PREPARED_SPELL_CHOICE_KEY,
+  WIZARD_SPELLBOOK_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
   classUnitId,
   creationChoiceOptionId,
   finalizeCharacterDraft,
+  type UnitChoiceKey,
 } from "../../character-creation-runtime/src/index.ts";
 import {
   completeSupportedProgressionDraft,
@@ -55,7 +57,6 @@ import {
   FIGHTER,
   type Json,
   OGRE,
-  PALADIN,
   SATYR,
   SECOND_OGRE,
   WARLOCK,
@@ -133,16 +134,36 @@ const satyr = (initiative: number) =>
     srdStatBlock(statBlockId("stat_block_satyr")),
   );
 
-/** A Paladin 9 who has Magic Circle prepared, on its turn before a Satyr's. */
-export const paladinAndSatyr = () =>
+const wizardChoice = (choiceKey: UnitChoiceKey) =>
+  classChoice(unitId("class_wizard"), choiceKey);
+
+/** A Wizard 9 with Magic Circle, Dispel Magic and Shield, on its turn before a Satyr's. */
+export const magicCircleWizardAndSatyr = () =>
   battleOf({
     battleIdText: "battle:magic-circle",
     characters: [
       characterSheet({
-        characterIdText: "character:paladin",
-        combatantId: combatantId(PALADIN),
+        characterIdText: "character:caster",
+        combatantId: combatantId(CASTER),
         build: createClassLevelPathBuild(
-          paladinLevelPathScenario,
+          {
+            ...wizardLevelPathScenario,
+            levels: {
+              ...wizardLevelPathScenario.levels,
+              9: {
+                choices: [
+                  wizardChoice(WIZARD_SPELLBOOK_CHOICE_KEY)([
+                    "magic_circle",
+                    "cone_of_cold",
+                  ]),
+                  wizardChoice(WIZARD_PREPARED_SPELL_CHOICE_KEY)([
+                    "magic_circle",
+                    "dispel_magic",
+                  ]),
+                ],
+              },
+            },
+          },
           unitLibrary,
           9,
         ),

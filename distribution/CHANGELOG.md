@@ -7,7 +7,8 @@
   ward, the caster's view of its point, the creature types, the direction
   (`keepsOut` or `keepsIn`) and the creatures inside. The ward gives creatures of
   those types Disadvantage on attack rolls against the targets it protects, and
-  keeps them from possessing, charming or frightening those targets. Report who
+  keeps them from possessing, charming or frightening those targets. A point
+  farther away than 10 feet, or behind Total Cover, is refused. Report who
   is inside with `reportCreatureTypeWardedAreaOccupants` whenever it changes; a
   creature that teleports across makes a Charisma save with
   `creatureTypeWardedAreaCrossingSave`, offered on any turn. Snapshots list the wards in
@@ -16,7 +17,7 @@
   as Stat Blocks could. `startSpellCasting` and `continueSpellCasting` take the
   Magic action of each turn and hold Concentration; on the last turn the spell's
   own cast is offered, and only then is the Spell Slot spent. Magic Circle is the
-  first such spell. Both acts now name the spell, and their `presentation` is of
+  first such spell. Both acts now name the spell and its level, and their `presentation` is of
   kind `spell` instead of `intrinsic`, also for a Stat Block's casting.
 
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
