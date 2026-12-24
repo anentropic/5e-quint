@@ -81,7 +81,7 @@ function battleWithSeveredLimb(
       reactionAvailable: true,
     },
   });
-  /* v8 ignore start -- @preserve -- Internal invariant: the limb was admitted with the creature, and combatantIdIsInUse keeps its id from every other combatant. */
+  /* v8 ignore start -- @preserve -- Internal invariant: the limb was admitted with the creature, and its id is one that no combatant has had (idThatKeepsCreatureOut, combatantIdIsInUse). */
   if (Result.isFailure(added)) {
     throw new Error("A severed limb was admitted with its creature.");
   }

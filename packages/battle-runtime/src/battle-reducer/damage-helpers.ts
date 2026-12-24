@@ -1130,7 +1130,7 @@ export type DamageTaken = {
   /**
    * The damage of each type some of it is of. The types can add up to less than
    * `damageAmount`: a creature that halves its damage halves the whole once,
-   * and each type here is rounded down.
+   * and each type here is rounded down, to 0 for 1 damage of a type.
    */
   readonly damageByType: ReadonlyMap<DamageType, number>;
   /**
@@ -1249,15 +1249,12 @@ function damageSharedWithHeldCreature(
     ...taken,
     damageAmount,
     damageByType: new Map(
-      [...taken.damageByType]
-        .map(
-          ([damageType, amount]) =>
-            [
-              damageType,
-              damageAmountSharedWithHeldCreature(state, target, amount),
-            ] as const,
-        )
-        .filter(([, amount]) => amount > 0),
+      damageAmount === 0
+        ? []
+        : [...taken.damageByType].map(([damageType, amount]) => [
+            damageType,
+            damageAmountSharedWithHeldCreature(state, target, amount),
+          ]),
     ),
   };
 }

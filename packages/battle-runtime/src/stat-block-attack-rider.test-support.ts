@@ -58,6 +58,7 @@ import {
   type BattleSubject,
   type CombatantId,
 } from "./index.ts";
+import { severedLimbStatBlock } from "./stat-block-authored-projection.ts";
 import {
   statBlockAttackDamageSelectionUsesOnlyComponentNotation,
   type StatBlockDamageComponentNotation,
@@ -75,6 +76,7 @@ export const monster = (
     statBlockId(`stat_block_${slug}`),
   );
   const statBlock = onlyItsActions ? withOnlyItsActions(authored) : authored;
+  const limb = severedLimbStatBlock(statBlock, statBlockCatalog);
   return {
     combatantId,
     statBlock,
@@ -88,6 +90,7 @@ export const monster = (
       ? {}
       : { size: "medium" as const }),
     ...(chosenDamageType === undefined ? {} : { chosenDamageType }),
+    ...(limb === undefined ? {} : { severedLimbStatBlock: limb }),
   };
 };
 

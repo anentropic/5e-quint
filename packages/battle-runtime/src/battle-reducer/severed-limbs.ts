@@ -115,6 +115,22 @@ export function combatantIdIsInUse(
   );
 }
 
+/**
+ * An id that keeps the creature out of the battle: its own, or one of its
+ * limbs'. A limb is admitted for a combatant that is new to the battle, so its
+ * id can't be that of one that left either.
+ */
+export function idThatKeepsCreatureOut(
+  state: Pick<BattleState, "combatants" | "executionScopeCursors">,
+  creature: BattleCreatureState,
+): CombatantId | undefined {
+  return combatantIdIsInUse(state, creature.combatantId)
+    ? creature.combatantId
+    : severableLimbIds(creature).find((id) =>
+        state.executionScopeCursors.has(id),
+      );
+}
+
 /** The creature as a turn ends that severed a limb, which became this one. */
 export function creatureAfterLimbSevered(
   { creature, limbs }: CreatureWithSeverableLimbs,

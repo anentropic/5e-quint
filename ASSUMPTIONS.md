@@ -3494,7 +3494,8 @@ becomes a magic weapon".
 - Slashing damage counts as the Troll takes it, after Resistance and the like,
   also what Temporary Hit Points take in its place. Damage at the end of a turn
   still belongs to that turn. A Troll that takes half of another creature's damage
-  counts half of each type, rounded down.
+  counts half of each type, rounded down. Half of 1 Fire damage is still Fire
+  damage for its Regeneration.
 - As any creature's turn ends, a living Troll that is Bloodied then loses one limb
   at most, however much damage it took. A Troll at 0 Hit Points is Bloodied and
   alive (A161), so it can lose one. One that is off the battlefield, in a

@@ -8,7 +8,8 @@
   Troll's, and the Troll has 1 Exhaustion level for each missing limb until it
   regains Hit Points (ASSUMPTIONS.md A186).
 - The limbs' ids are `<the Troll's id>-severed-limb-<number>`. No other combatant
-  of the battle can have one of them.
+  of the battle can have one of them, and a Troll can't join a battle where a
+  combatant has or had one.
 - Breaking: `startBattle` needs the Stat Block of the Troll Limb in the new
   `severedLimbStatBlock` of a Troll's input. The new `severedLimbStatBlock`
   function finds it in a Stat Block catalog, for any creature. A battle without it
