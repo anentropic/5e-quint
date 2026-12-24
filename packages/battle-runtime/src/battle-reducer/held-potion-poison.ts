@@ -181,6 +181,7 @@ function appliedPoisonDamage(
     fills,
     target,
     damageAmount: damage.damageAmount,
+    absorbedDamage: damage.absorbedDamage,
     repeatSaveOccurrenceKey: saveGatedConditionDamageOccurrenceKeyForHole(
       roll.holeId,
     ),

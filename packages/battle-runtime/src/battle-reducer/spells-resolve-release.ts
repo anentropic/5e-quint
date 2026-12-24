@@ -90,7 +90,7 @@ import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition
 import { resolveDamageRelationshipApplication } from "./damage-relationship-decisions.ts";
 import {
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
@@ -1851,7 +1851,10 @@ function resolveTargetedSpellSourceDamagePreparation(
 type TargetedSpellDamageAmountInput = Pick<
   TargetedSpellDamageLifecycleInput,
   "input" | "fillSet" | "target" | "releaseDamageBaseState" | "damageRoll"
-> & { readonly spellDamageAmount: number };
+> & {
+  readonly spellDamageAmount: number;
+  readonly absorbedDamage: number;
+};
 
 type TargetedSpellConcentrationPreparation =
   | { readonly tag: "result"; readonly result: BattleResolutionResult }
@@ -2004,6 +2007,7 @@ function resolveTargetedSpellDamageDisposition(
     damageSourceId: input.input.subject.actorId,
     target: input.target,
     damageAmount: input.spellDamageAmount,
+    absorbedDamage: input.absorbedDamage,
   });
   const damageDispositionValidation = damageDispositionFillsValidation({
     holes: damageDispositionHole === null ? [] : [damageDispositionHole],
@@ -2060,11 +2064,8 @@ function resolveTargetedSpellDamageLifecycle(
     sourceDamageRollPenaltyRoll,
     sourcePenaltyDamageByType,
   } = lifecycleInput;
-  const spellDamageAmount = damageAmountByTypeAfterTargetAdjustments(
-    input.state,
-    target,
-    sourcePenaltyDamageByType,
-  );
+  const { damageAmount: spellDamageAmount, absorbedDamage } =
+    damageTakenByTarget(input.state, target, sourcePenaltyDamageByType);
   const damageAmountInput = {
     input,
     fillSet,
@@ -2072,6 +2073,7 @@ function resolveTargetedSpellDamageLifecycle(
     releaseDamageBaseState,
     damageRoll: lifecycleInput.damageRoll,
     spellDamageAmount,
+    absorbedDamage,
   } satisfies TargetedSpellDamageAmountInput;
   const concentrationPreparation =
     resolveTargetedSpellConcentrationLifecycle(damageAmountInput);

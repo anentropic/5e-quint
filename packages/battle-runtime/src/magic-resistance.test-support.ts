@@ -46,7 +46,7 @@ export function battleStateWithMagicResistanceForTest(
   });
 }
 
-/** The state with a Stat Block creature at 1 Hit Point that absorbs the type. */
+/** The state with a Stat Block creature at 1 Hit Point that is Immune to the type and absorbs it. */
 export function battleStateWithDamageAbsorptionForTest(
   state: BattleState,
   targetId: CombatantId,
@@ -54,6 +54,7 @@ export function battleStateWithDamageAbsorptionForTest(
 ): BattleState {
   const absorbing = battleStateWithStatBlockMechanicsForTest(state, targetId, {
     absorbedDamageTypes: [damageType],
+    immunities: { damageTypes: [damageType], conditions: [] },
   });
   return battleStateWithHitPointsForTest(absorbing, targetId, 1);
 }

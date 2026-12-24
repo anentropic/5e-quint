@@ -9,6 +9,11 @@
   attack rolls and ability checks, until the end of its next turn. The SRD's seven
   swarms can't regain Hit Points or gain Temporary Hit Points (ASSUMPTIONS.md
   A164).
+- When one hit deals damage a golem or a Shambling Mound absorbs along with other
+  damage, whoever's turn it is decides which comes first. The
+  `attackDamageDisposition` hole asks when it matters: a choice with
+  `absorbedDamageFirst: true` heals the creature first, and
+  `absorbedDamageOrderChooserId` says whose choice that is.
 - Breaking: these traits have the new effect kinds `regain_hit_points_from_damage`,
   `speed_reduction_until_end_of_next_turn_after_damage`,
   `attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage`

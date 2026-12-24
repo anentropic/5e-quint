@@ -97,7 +97,7 @@ import {
 } from "./damage-relationship-decisions.ts";
 import {
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
+  NO_DAMAGE_TAKEN,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
@@ -1120,14 +1120,14 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
       ...attackSourcePenalty.holes,
     ]);
   }
-  const attackDamageAmount =
+  const { damageAmount: attackDamageAmount, absorbedDamage } =
     hitTarget && input.fillSet.attackBurstDamageRoll !== undefined
-      ? damageAmountByTypeAfterTargetAdjustments(
+      ? damageTakenByTarget(
           postAttackHitUsesState,
           target,
           attackSourcePenalty.damageByType,
         )
-      : 0;
+      : NO_DAMAGE_TAKEN;
   const attackDamageEventKey = saveGatedConditionDamageOccurrenceKeyForHole(
     attackBurstDamageDispositionHoleKey("attack", target.combatantId).holeId,
   );
@@ -1138,6 +1138,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
           damageSourceId: input.actorId,
           target,
           damageAmount: attackDamageAmount,
+          absorbedDamage,
           holeKey: attackBurstDamageDispositionHoleKey(
             "attack",
             target.combatantId,
@@ -1714,7 +1715,7 @@ function resolveAttackBurstDispositions(
   );
   const burstDamageDispositionHoles = Array.from(
     burstDamageByTargetId,
-    ([targetId, { damageAmount }]) => {
+    ([targetId, { damageAmount, absorbedDamage }]) => {
       const burstTarget = damagedByAttack.combatants.get(targetId);
       /* v8 ignore start -- @preserve -- Internal replay invariant: burstDamageByTargetId contains only targets retained from the immediately preceding validated roster projection. */
       if (burstTarget === undefined) {
@@ -1726,6 +1727,7 @@ function resolveAttackBurstDispositions(
         damageSourceId: input.actorId,
         target: burstTarget,
         damageAmount,
+        absorbedDamage,
         holeKey: attackBurstDamageDispositionHoleKey("burst", targetId),
       });
     },

@@ -126,6 +126,7 @@ import {
   STAT_BLOCK_RECHARGE_ROLL_HOLE_ID,
   STAT_BLOCK_RECHARGE_ROLL_HOLE_INSTANCE,
 } from "./battle-runtime-protocol.ts";
+import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import { zeroHpLifecycleIsTerminal } from "./creature-state-leaves.ts";
 import {
   resourceHasUsesRemaining,
@@ -1536,10 +1537,56 @@ type ResolveHpDamageInput = {
   readonly damageDisposition?: BattleAttackDamageDisposition;
 };
 
+function damageDispositionWithoutOrder({
+  absorbedDamageFirst: _order,
+  ...disposition
+}: BattleAttackDamageDisposition): BattleAttackDamageDisposition {
+  return disposition;
+}
+
+/**
+ * Whether it matters to the target which comes first, what its trait absorbs or
+ * the rest of the damage.
+ */
+export function absorbedDamageOrderMatters(
+  input: Pick<
+    ResolveHpDamageInput,
+    "state" | "target" | "damageAmount" | "absorbedDamage"
+  > & { readonly damageDisposition: BattleAttackDamageDisposition },
+): boolean {
+  if (!(input.damageAmount > 0 && input.absorbedDamage > 0)) return false;
+  // Neither the types nor the failed Death Saving Throws depend on the order.
+  const damage = {
+    ...input,
+    damageTypes: [],
+    deathFailuresAtZeroHp: 1,
+  } as const;
+  return (
+    canonicalStructuralKey(resolveHpDamage(damage)) !==
+    canonicalStructuralKey(
+      resolveHpDamage({
+        ...damage,
+        damageDisposition: {
+          ...input.damageDisposition,
+          absorbedDamageFirst: true,
+        },
+      }),
+    )
+  );
+}
+
 export function resolveHpDamage(input: ResolveHpDamageInput): {
   readonly damaged: BattleCreatureState;
   readonly targetReducedToZeroHitPoints: boolean;
 } {
+  if (input.damageDisposition?.absorbedDamageFirst === true) {
+    return resolveHpDamage({
+      ...input,
+      target: applyHpHealing(input.target, input.absorbedDamage),
+      absorbedDamage: 0,
+      damageDisposition: damageDispositionWithoutOrder(input.damageDisposition),
+    });
+  }
   const projection = hpDamageProjection(input.target, input.damageAmount);
   const outcome = projectPositiveHpDamageOutcome({ ...input, projection });
   const resolved = applyHpDamage(input.target, projection, input, outcome);
@@ -1560,8 +1607,8 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     };
   }
   return {
-    // What its trait turns into Hit Points comes after the rest of the damage:
-    // a creature that it kills regains none (ASSUMPTIONS.md A164).
+    // Unless it was chosen to come first, what its trait turns into Hit Points
+    // follows the rest of the damage: a creature that dies of it regains none.
     damaged: applyHpHealing(damaged, input.absorbedDamage),
     // #739 retains the original reduction for optional Relentless Endurance.
     // A mandatory spell replacement or a chosen Knock Out prevents the drop.

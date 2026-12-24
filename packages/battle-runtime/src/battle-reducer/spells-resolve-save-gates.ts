@@ -1979,12 +1979,13 @@ export function resolveSaveGateDamageSpellAct(input: {
     ]),
   );
   const damageDispositionHoles = resolvedTargetDamages.flatMap(
-    ({ target, damageAmount }) => {
+    ({ target, damageAmount, absorbedDamage }) => {
       const hole = zeroHitPointReplacementDispositionHole({
         state: stateAfterCastConcentrationBreak,
         damageSourceId: input.actorId,
         target,
         damageAmount,
+        absorbedDamage,
       });
       return hole === null ? [] : [hole];
     },

@@ -30,6 +30,8 @@ type DamageLifecycleInput = {
   readonly target: BattleCreatureState;
   /** The damage after what the target resists. */
   readonly damageAmount: number;
+  /** What the target regains instead of taking. */
+  readonly absorbedDamage: number;
   readonly repeatSaveOccurrenceKey: SaveGatedConditionDamageOccurrenceKey;
   /** The creature that deals the damage, if any does. */
   readonly damageSourceId?: CombatantId;

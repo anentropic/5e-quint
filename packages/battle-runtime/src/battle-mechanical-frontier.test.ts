@@ -243,7 +243,11 @@ const projectionHoles = [
     damageOccurrence: { kind: "untrackedDamage" },
     attackerId: "projection-attacker",
     targetId: "projection-target",
-    choices: [],
+    absorbedDamageOrderChooserId: "projection-attacker",
+    choices: [
+      { kind: "ordinaryDamage" },
+      { kind: "ordinaryDamage", absorbedDamageFirst: true },
+    ],
   }),
   projectionHole("attackRoll", {
     sourceProcedureRef: projectionProcedureRef,

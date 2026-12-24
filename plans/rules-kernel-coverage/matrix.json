@@ -6274,12 +6274,13 @@
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
       ],
-      "reason": "The QNT owner covers the Hit Points regained with and without Resistance, the maximum, the rest of the hit that comes first and can kill, and Temporary Hit Points left alone. damage-response-traits says which types a creature absorbs, damage-helpers splits off what it absorbs from every damage, and damage-apply gives it back after the damage. The runtime contract covers each creature, Resistance, another Immunity, a hit with both kinds of damage, a creature the rest kills or that was knocked out, a dead one, and spell attacks, saving throws and weapon hits; tests of Dragon's Breath and Glyph of Warding cover the two routes that skip damage of 0. It does not claim model-based sequencing parity.",
+      "reason": "The QNT owner covers the Hit Points regained with and without Resistance, the maximum, the rest of the hit that can come first and kill, the absorbed part that can come first instead, when that order is asked, and Temporary Hit Points left alone. damage-response-traits says which types a creature absorbs, damage-helpers splits off what it absorbs from every damage, damage-apply gives it back in the order chosen, and attack-damage-apply asks for that order when it matters. The runtime contract covers each creature, Resistance, another Immunity, a hit with both kinds of damage in either order and who chooses, a creature the rest kills or that was knocked out, a dead one, and spell attacks, saving throws, weapon hits and a spell of two damage types; tests of Dragon's Breath and Glyph of Warding cover the two routes that skip damage of 0. It does not claim model-based sequencing parity.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/damage-response-traits.ts",
         "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
-        "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
@@ -6289,7 +6290,7 @@
         ".references/srd-5.2.1/monsters-A-Z.md#Shambling Mound",
         "ASSUMPTIONS.md#A164"
       ],
-      "title": "A creature that absorbs a type of damage regains it as Hit Points instead of taking it, after the rest of the damage"
+      "title": "A creature that absorbs a type of damage regains it as Hit Points instead of taking it, before or after the rest of the damage as whoever's turn it is decides"
     },
     {
       "id": "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE",
@@ -15817,7 +15818,7 @@
       "role": "semantic-core"
     },
     {
-      "evidence": "Focused run-block evidence for absorbed damage with the rest of its hit first, Temporary Hit Points, a Swarm's healing, and a penalty from damage on the creature's own turn and on others.",
+      "evidence": "Focused run-block evidence for absorbed damage before and after the rest of its hit, Temporary Hit Points, a Swarm's healing, and a penalty from damage on the creature's own turn and on others.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses-tests.qnt",
       "role": "proof-only"

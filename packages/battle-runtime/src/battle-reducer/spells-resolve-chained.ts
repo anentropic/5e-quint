@@ -1173,6 +1173,7 @@ export function resolveChainedSpellAttackDamageAct(
       damageSourceId: input.actorId,
       target,
       damageAmount,
+      absorbedDamage: damageTaken.absorbedDamage,
     });
     if (dispositionHole !== null) {
       damageDispositionHoles.push(dispositionHole);

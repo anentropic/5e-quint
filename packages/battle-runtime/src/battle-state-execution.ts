@@ -1538,13 +1538,20 @@ export type BattleAttackDamageEvent =
       readonly kind: "rolledDamage";
       readonly damageRollByType: readonly DamageAmountByTypeEntry[];
     };
-export type BattleAttackDamageDisposition =
+export type BattleAttackDamageDisposition = (
   | { readonly kind: "ordinaryDamage" }
   | { readonly kind: "knockOut" }
   | {
       readonly kind: "zeroHitPointReplacement";
       readonly procedureRef: BattleProcedureExecutionRef;
-    };
+    }
+) & {
+  /**
+   * The target regains the damage its trait absorbs before it takes the rest,
+   * not after (ASSUMPTIONS.md A164).
+   */
+  readonly absorbedDamageFirst?: true;
+};
 export type BattleInterruptProcedureChoice =
   | {
       readonly kind: "nestedProcedure";
@@ -9714,6 +9721,12 @@ export type BattleAttackDamageDispositionHole = {
   /** The creature that deals the damage. Absent when none does. */
   readonly attackerId?: CombatantId;
   readonly targetId: CombatantId;
+  /**
+   * The creature whose turn it is, who decides whether the damage the target's
+   * trait absorbs comes first (Simultaneous Effects). Present when a choice
+   * offers that.
+   */
+  readonly absorbedDamageOrderChooserId?: CombatantId;
   readonly choices: readonly BattleAttackDamageDisposition[];
 };
 export type BattleOngoingSpellTargetChoiceHole = {
