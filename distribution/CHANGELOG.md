@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- Stat Block attacks run whose hit does something to a target it reduces to 0 Hit
+  Points: the Phase Spider's Bite, the Gibbering Mouther's Bite and the Vampire
+  Familiar's Umbral Dagger, with the Multiattacks of the first and the last. The
+  spider and the familiar leave any target Stable, a monster included, Poisoned
+  for 1 hour, and Paralyzed while Poisoned. The mouther kills its target and
+  absorbs the body, so Revivify can't target it (ASSUMPTIONS A165). A battle
+  still can't start with a Vampire Familiar, whose Immunity to the Charmed
+  condition has an exception. Breaking: an authored `onHit` effect's `kind` can
+  be `target_reduced_to_0_hit_points`; the attack option can have
+  `zeroHitPointRider`; a monster's `zeroHpLifecycle` can have the policy
+  `usesDeathSavingThrows`; and a combatant can have `bodyAbsorbed`.
 - The Roper's Tentacle runs, the first Stat Block attack whose hit deals no
   damage. It holds up to six creatures, each Poisoned until its grapple ends. The
   table reports a destroyed tentacle with the new `destroyGrapplingPart` command,

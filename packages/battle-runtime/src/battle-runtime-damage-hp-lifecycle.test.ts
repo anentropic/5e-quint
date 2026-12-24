@@ -339,7 +339,7 @@ describe("damage and hit point lifecycle helpers", () => {
         currentHp: Number(goblin.hp),
         hpDamage: 0,
         nextHp: goblin.hp,
-        hitPointMaximumDeathTestKills: false,
+        killsOutright: false,
       }),
     ).toMatchObject({ tempHp: 1 });
   });
@@ -421,7 +421,7 @@ describe("damage and hit point lifecycle helpers", () => {
     const maximum = Number(effectiveHitPointMaximum(withTemporaryHitPoints));
     expect(hpDamageProjection(withTemporaryHitPoints, maximum)).toMatchObject({
       hpDamage: maximum - 5,
-      hitPointMaximumDeathTestKills: true,
+      killsOutright: true,
     });
     expect(
       applyIsolatedHpDamageForTest(withTemporaryHitPoints, maximum, {
@@ -434,7 +434,7 @@ describe("damage and hit point lifecycle helpers", () => {
     expect(
       hpDamageProjection(withTemporaryHitPoints, maximum - 1),
     ).toMatchObject({
-      hitPointMaximumDeathTestKills: false,
+      killsOutright: false,
     });
   });
 
@@ -740,7 +740,7 @@ describe("damage and hit point lifecycle helpers", () => {
         currentHp: 1,
         hpDamage: 0,
         nextHp: Hp(1),
-        hitPointMaximumDeathTestKills: false,
+        killsOutright: false,
       },
     );
     expect(preservedKnockout.positiveHpUnconscious).not.toBeNull();
@@ -751,7 +751,7 @@ describe("damage and hit point lifecycle helpers", () => {
       currentHp: 1,
       hpDamage: 0,
       nextHp: Hp(2),
-      hitPointMaximumDeathTestKills: false,
+      killsOutright: false,
     });
     expect(releasedKnockout.positiveHpUnconscious).toBeNull();
     const escapeEffect = allocateBattleEffectOccurrenceForCreature({

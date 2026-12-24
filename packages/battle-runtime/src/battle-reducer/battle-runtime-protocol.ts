@@ -380,5 +380,6 @@ export type HpDamageProjection = {
   readonly currentHp: number;
   readonly hpDamage: number;
   readonly nextHp: Hp;
-  readonly hitPointMaximumDeathTestKills: boolean;
+  /** Whether a drop to 0 Hit Points, or damage taken at 0, kills at once. */
+  readonly killsOutright: boolean;
 };

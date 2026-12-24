@@ -56,7 +56,12 @@ export function supportedStatBlockAttackHitConditionRiders(
     const rider = supportedStatBlockAttackHitConditionRiderEffect(effect);
     if (rider === null) {
       if (statBlockAttackHitEffectIsConditionRider(effect)) return null;
-      if (conditionRiderSeen) return null;
+      if (
+        conditionRiderSeen &&
+        effect.kind !== "target_reduced_to_0_hit_points"
+      ) {
+        return null;
+      }
       continue;
     }
     if (riders.length > 0) {

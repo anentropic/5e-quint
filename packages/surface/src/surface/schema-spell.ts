@@ -6161,6 +6161,33 @@ const StatBlockStartBurningEffectSchema = Schema.Struct({
 });
 
 /**
+ * What a hit does if its damage reduces the target to 0 Hit Points:
+ *
+ * - `becomes_stable`: "the target becomes Stable, and it has the Poisoned
+ *   condition for 1 hour. While Poisoned, the target also has the Paralyzed
+ *   condition."
+ * - `dies`: "The target dies if it is reduced to 0 Hit Points by this attack.
+ *   Its body is then absorbed into the mouther, leaving only equipment behind."
+ */
+const statBlockReducedToZeroHitPointsFields = <Amount extends Schema.Top>(
+  amount: Amount,
+) => ({
+  kind: Schema.Literal("target_reduced_to_0_hit_points"),
+  outcome: Schema.Union([
+    Schema.Struct({
+      kind: Schema.Literal("becomes_stable"),
+      condition: ConditionSchema,
+      ...statBlockConditionDurationFields(amount),
+      whileAffected: Schema.Struct({ condition: ConditionSchema }),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("dies"),
+      body: Schema.Literal("absorbed_leaving_equipment"),
+    }),
+  ]),
+});
+
+/**
  * "The stirge attaches to the target", with what that does until it detaches:
  *
  * - `turnStartDamage`: "the target takes 5 (2d4) Necrotic damage at the start
@@ -6500,6 +6527,7 @@ const creatureAttackEffectAtomUnionSchema = Schema.Union([
   StatBlockPreventReactionsEffectSchema,
   StatBlockStartBurningEffectSchema,
   Schema.Struct(statBlockDecreaseSpeedFields(Schema.Finite)),
+  Schema.Struct(statBlockReducedToZeroHitPointsFields(Schema.Finite)),
   Schema.Struct(
     statBlockAttachToTargetFields(
       Schema.Finite,
@@ -6893,6 +6921,11 @@ const authoredProcedureEffectAtomUnionSchema = Schema.Union([
   StatBlockStartBurningEffectSchema,
   Schema.Struct(
     statBlockDecreaseSpeedFields(StatBlockProcedurePositiveIntegerSchema),
+  ),
+  Schema.Struct(
+    statBlockReducedToZeroHitPointsFields(
+      StatBlockProcedurePositiveIntegerSchema,
+    ),
   ),
   Schema.Struct(
     statBlockAttachToTargetFields(

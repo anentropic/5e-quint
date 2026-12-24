@@ -459,6 +459,24 @@ type StatBlockProcedureEffect =
       readonly flammableObjects: "any" | "not_worn_or_carried";
     }
   /**
+   * "If this damage reduces the target to 0 Hit Points, the target becomes
+   * Stable"; the Gibbering Mouther's Bite kills it and absorbs its body.
+   */
+  | {
+      readonly kind: "target_reduced_to_0_hit_points";
+      readonly outcome:
+        | {
+            readonly kind: "becomes_stable";
+            readonly condition: SurfaceCondition;
+            readonly duration: StatBlockConditionDuration;
+            readonly whileAffected: { readonly condition: SurfaceCondition };
+          }
+        | {
+            readonly kind: "dies";
+            readonly body: "absorbed_leaving_equipment";
+          };
+    }
+  /**
    * "The stirge attaches to the target", with what that does until it
    * detaches. The Cloaker's Attach and the Darkmantle's Crush attach too.
    */

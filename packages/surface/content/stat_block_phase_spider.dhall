@@ -1,3 +1,6 @@
+let T = ./_stat_block_types.dhall
+
+in
 { challengeRating = 3
 , id = "stat_block_phase_spider"
 , kind = "statBlock"
@@ -8,21 +11,54 @@
   { abilityScores = { cha = 6, con = 12, dex = 16, int = 6, str = 15, wis = 10 }
   , ac.value = { kind = "literal", value = 14 }
   , actions =
-    [ { description = "The spider makes two Bite attacks."
-      , kind = "textOnly"
-      , name = "Multiattack"
-      , procedureOrdinal = 1
-      , reason = "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
-    , { description =
-          "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition."
-      , kind = "textOnly"
-      , name = "Bite"
-      , procedureOrdinal = 2
-      , reason = "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
+    [ T.executable
+        { procedureOrdinal = 1
+        , procedure =
+            T.multiattack
+              { name = "Multiattack"
+              , dispatches =
+                { first =
+                  { procedureOrdinal = 2
+                  , count = { kind = "literal", value = +2 }
+                  }
+                , rest = [] : List T.Dispatch
+                }
+              }
+        }
+    , T.executable
+        { procedureOrdinal = 2
+        , procedure =
+            T.meleeAttack
+              { name = "Bite"
+              , attackAbility = "dex"
+              , attackBonus = +5
+              , reachFeet = 5
+              , onHit =
+                { first =
+                    T.damage
+                          { damageType = "piercing"
+                          , dice = 1
+                          , dieSize = 10
+                          , flat = Some +3
+                          , static = 8
+                          }
+                , rest =
+                  [ T.damage
+                          { damageType = "poison"
+                          , dice = 2
+                          , dieSize = 8
+                          , flat = None Integer
+                          , static = 9
+                          }
+                  , T.stableAtZeroHitPoints
+                          { condition = "poisoned"
+                          , duration = { unit = "hour", amount = 1 }
+                          , whileAffectedCondition = "paralyzed"
+                          }
+                  ]
+                }
+              }
+        }
     ]
   , alignment = "unaligned"
   , bonusActions =

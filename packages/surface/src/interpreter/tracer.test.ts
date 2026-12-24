@@ -953,6 +953,22 @@ describe("Surface trace interpreter", () => {
                       flammableObjects: "not_worn_or_carried",
                     },
                     {
+                      kind: "target_reduced_to_0_hit_points",
+                      outcome: {
+                        kind: "becomes_stable",
+                        condition: "poisoned",
+                        duration: { amount: 1, unit: "hour" },
+                        whileAffected: { condition: "paralyzed" },
+                      },
+                    },
+                    {
+                      kind: "target_reduced_to_0_hit_points",
+                      outcome: {
+                        kind: "dies",
+                        body: "absorbed_leaving_equipment",
+                      },
+                    },
+                    {
                       kind: "attach_to_target",
                       whileAttached: {
                         sourceAttacks: "cannot_repeat_this_attack",
@@ -1336,6 +1352,8 @@ describe("Surface trace interpreter", () => {
       "decrease_speed\n-10 feet\nuntil target_next_turn_end",
       "start_burning\nflammable objects: not_worn_or_carried",
       "start_burning\ncreatures: unaffected\nflammable objects: not_worn_or_carried",
+      "target_reduced_to_0_hit_points\nbecomes_stable, poisoned for 1 hour, with paralyzed",
+      "target_reduced_to_0_hit_points\ndies, body absorbed_leaving_equipment",
       "attach_to_target\nattached creature: cannot_repeat_this_attack\ntarget takes 2d4 necrotic at each of the attached creature's turn starts\ndetaches with 5 feet of movement, or an action by target_or_creature_within_5_feet",
       "attach_to_target\ntarget size <= large\nattached creature: repeats_this_attack_only_against_target\ntarget: blinded\ndamage halved, target takes the same\ndetaches with 5 feet of movement, or an action by target_or_creature_within_5_feet (str athletics DC 14)",
       "attach_to_target\nattached creature: attacks_only_target_with_advantage\ncovers a target of size <= medium when attack_roll_had_advantage: blinded, suffocating\nSpeed 0, moves with the target\ndetaches with 5 feet of movement, or an action by target (str athletics DC 13)",
@@ -1593,6 +1611,18 @@ describe("Surface trace interpreter", () => {
         atomKind: "start_burning",
         label:
           "start_burning\ncreatures: unaffected\nflammable objects: not_worn_or_carried",
+      },
+      {
+        category: "effect",
+        atomKind: "target_reduced_to_0_hit_points",
+        label:
+          "target_reduced_to_0_hit_points\nbecomes_stable, poisoned for 1 hour, with paralyzed",
+      },
+      {
+        category: "effect",
+        atomKind: "target_reduced_to_0_hit_points",
+        label:
+          "target_reduced_to_0_hit_points\ndies, body absorbed_leaving_equipment",
       },
       {
         category: "effect",

@@ -342,6 +342,14 @@ let Detach : Type =
       , action : { actor : Text, check : Optional DetachCheck }
       }
 
+let ReducedToZeroHitPointsOutcome : Type =
+      { kind : Text
+      , condition : Optional Text
+      , duration : Optional ConditionDuration
+      , whileAffected : Optional { condition : Text }
+      , body : Optional Text
+      }
+
 let Effect : Type =
       { kind : Text
       , damageType : Optional Text
@@ -379,6 +387,7 @@ let Effect : Type =
       , when : Optional { kind : Text, types : Optional (List Text) }
       , whileAttached : Optional WhileAttached
       , detach : Optional Detach
+      , outcome : Optional ReducedToZeroHitPointsOutcome
       }
 
 let defaultEffect : Effect =
@@ -418,6 +427,7 @@ let defaultEffect : Effect =
       , when = None { kind : Text, types : Optional (List Text) }
       , whileAttached = None WhileAttached
       , detach = None Detach
+      , outcome = None ReducedToZeroHitPointsOutcome
       }
 
 let NonEmpty = λ(element : Type) -> { first : element, rest : List element }
@@ -824,6 +834,38 @@ let decreaseSpeed : { feet : Natural } -> Effect =
             , feet = Some input.feet
             , expiresAt = Some { kind = "target_next_turn_end" }
             }
+
+let StableAtZeroHitPointsInput : Type =
+      { condition : Text
+      , duration : ConditionDuration
+      , whileAffectedCondition : Text
+      }
+
+let stableAtZeroHitPoints : StableAtZeroHitPointsInput -> Effect =
+      λ(input : StableAtZeroHitPointsInput) ->
+        defaultEffect
+        //  { kind = "target_reduced_to_0_hit_points"
+            , outcome = Some
+              { kind = "becomes_stable"
+              , condition = Some input.condition
+              , duration = Some input.duration
+              , whileAffected = Some
+                { condition = input.whileAffectedCondition }
+              , body = None Text
+              }
+            }
+
+let diesAtZeroHitPointsAndIsAbsorbed : Effect =
+          defaultEffect
+      //  { kind = "target_reduced_to_0_hit_points"
+          , outcome = Some
+            { kind = "dies"
+            , condition = None Text
+            , duration = None ConditionDuration
+            , whileAffected = None { condition : Text }
+            , body = Some "absorbed_leaving_equipment"
+            }
+          }
 
 let startBurning : Effect =
       defaultEffect // { kind = "start_burning", flammableObjects = Some "any" }
@@ -1944,6 +1986,8 @@ in  { Effect
     , decreaseHitPointMaximumByDamageTaken
     , damageOfChosenResistanceType
     , damageUnaffectedByUnderwaterResistance
+    , stableAtZeroHitPoints
+    , diesAtZeroHitPointsAndIsAbsorbed
     , startBurning
     , startBurningUnlessWornOrCarried
     , startBurningObjectUnlessWornOrCarried

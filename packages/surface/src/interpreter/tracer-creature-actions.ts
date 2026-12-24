@@ -383,6 +383,7 @@ function traceMovementSaveOrScalingEffect(
   effect:
     | Parameters<typeof traceForcedMovement>[0]
     | Parameters<typeof traceStartBurning>[0]
+    | Parameters<typeof traceReducedToZeroHitPoints>[0]
     | AttachToTargetEffect
     | Parameters<typeof traceShortLivedEffect>[0]
     | Parameters<typeof traceTargetSavingThrow>[0]
@@ -399,6 +400,9 @@ function traceMovementSaveOrScalingEffect(
   }
   if (effect.kind === "start_burning") {
     return traceStartBurning(effect, nodes, ids);
+  }
+  if (effect.kind === "target_reduced_to_0_hit_points") {
+    return traceReducedToZeroHitPoints(effect, nodes, ids);
   }
   if (effect.kind === "attach_to_target") {
     return traceAttachToTarget(effect, nodes, ids);
@@ -682,6 +686,31 @@ function traceStartBurning(
         : ["creatures: unaffected"]),
       `flammable objects: ${effect.flammableObjects}`,
     ].join("\n"),
+  });
+  return { effectId, scalingEffect: null };
+}
+
+function traceReducedToZeroHitPoints(
+  effect: Extract<
+    CreatureAttackEffect,
+    { readonly kind: "target_reduced_to_0_hit_points" }
+  >,
+  nodes: TraceNode[],
+  ids: IdGen,
+): AttackEffectEntry {
+  const effectId = ids("eff");
+  const outcome = Match.value(effect.outcome).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      becomes_stable: ({ kind, condition, duration, whileAffected }) =>
+        `${kind}, ${condition} for ${durationLabel(duration)}, with ${whileAffected.condition}`,
+      dies: ({ kind, body }) => `${kind}, body ${body}`,
+    }),
+  );
+  nodes.push({
+    id: effectId,
+    category: "effect",
+    atomKind: effect.kind,
+    label: [effect.kind, outcome].join("\n"),
   });
   return { effectId, scalingEffect: null };
 }

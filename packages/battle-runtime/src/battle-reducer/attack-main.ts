@@ -305,6 +305,7 @@ import {
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
 import { battleWithAttackersNextAttackRollRider } from "./stat-block-next-attack-roll.ts";
 import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackZeroHitPointOutcome } from "../statblock-attack-zero-hit-point-support.ts";
 import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import type {
   BrutalStrikeEligibleAttack,
@@ -3129,6 +3130,7 @@ function resolveSelectedAttackBeforeDamage<
         ),
         timedConditions: attackTimedConditions(attack),
         limit: attackLimit(attack),
+        zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
         damageDisposition: fillSet.damageDisposition,
         attackDamageRiders: [],
         concentrationSavingThrow: primaryConcentrationSavingThrow,
@@ -3715,6 +3717,7 @@ function resolveSelectedAttackBeforeDamage<
         ),
         timedConditions: attackTimedConditions(attack),
         limit: attackLimit(attack),
+        zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
         damageDisposition: fillSet.damageDisposition,
         attackDamageRiders: hitDamageRiders,
         weaponDamageDiceRollChoice: selectedDamageDiceChoice ?? undefined,

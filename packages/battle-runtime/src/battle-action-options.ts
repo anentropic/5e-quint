@@ -231,6 +231,20 @@ export type StatBlockAttackStartBurningEffect = Extract<
   { readonly kind: "start_burning" }
 >;
 
+/** What a hit that reduces its target to 0 Hit Points does (Umbral Dagger). */
+export type StatBlockAttackReducedToZeroHitPointsEffect = Extract<
+  CreatureAttackRollMechanics["onHit"][number],
+  { readonly kind: "target_reduced_to_0_hit_points" }
+> & {
+  readonly outcome:
+    | {
+        readonly kind: "becomes_stable";
+        readonly condition: "poisoned";
+        readonly whileAffected: { readonly condition: "paralyzed" };
+      }
+    | { readonly kind: "dies" };
+};
+
 /** The monster's attachment to its target (Proboscis, Attach, Crush). */
 export type StatBlockAttackAttachEffect = Extract<
   CreatureAttackRollMechanics["onHit"][number],
@@ -689,6 +703,32 @@ export type StatBlockAttackBurningRider = Omit<
 >;
 
 /**
+ * "The target becomes Stable, and it has the Poisoned condition for 1 hour.
+ * While Poisoned, the target also has the Paralyzed condition."
+ */
+export type StatBlockAttackStableTargetRider = {
+  readonly kind: "becomesStable";
+  readonly condition: "poisoned";
+  readonly durationTicks: ElapsedTimeTicks;
+  readonly dependentCondition: "paralyzed";
+};
+
+/** What the hit does to a target that its damage reduces to 0 Hit Points. */
+export type StatBlockAttackZeroHitPointRider =
+  | StatBlockAttackStableTargetRider
+  /**
+   * "The target dies if it is reduced to 0 Hit Points by this attack. Its body
+   * is then absorbed into the mouther, leaving only equipment behind."
+   */
+  | { readonly kind: "diesAndIsAbsorbed" };
+
+/** The rider with the attack that has it. */
+export type StatBlockAttackZeroHitPointOutcome = {
+  readonly procedureRef: BattleStatBlockProcedureExecutionRef;
+  readonly rider: StatBlockAttackZeroHitPointRider;
+};
+
+/**
  * "The stirge attaches to the target", what that does, and which targets it
  * covers when its attack roll had Advantage.
  */
@@ -1145,6 +1185,7 @@ export type SelectedStatBlockAttackHitEffects = {
   readonly limitRider?: StatBlockAttackLimitRider;
   readonly burningRider?: StatBlockAttackBurningRider;
   readonly attachRider?: StatBlockAttackAttachRider;
+  readonly zeroHitPointRider?: StatBlockAttackZeroHitPointRider;
   readonly savingThrowRider?: StatBlockAttackSavingThrowRider;
   /**
    * The hit drains the target's Hit Point maximum by the damage it takes, or

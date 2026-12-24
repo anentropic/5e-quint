@@ -1,3 +1,6 @@
+let T = ./_stat_block_types.dhall
+
+in
 { challengeRating = 3
 , id = "stat_block_vampire_familiar"
 , kind = "statBlock"
@@ -9,21 +12,56 @@
     { cha = 14, con = 15, dex = 16, int = 10, str = 17, wis = 10 }
   , ac.value = { kind = "literal", value = 15 }
   , actions =
-    [ { description = "The familiar makes two Umbral Dagger attacks."
-      , kind = "textOnly"
-      , name = "Multiattack"
-      , procedureOrdinal = 1
-      , reason = "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
-    , { description =
-          "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition."
-      , kind = "textOnly"
-      , name = "Umbral Dagger"
-      , procedureOrdinal = 2
-      , reason = "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
+    [ T.executable
+        { procedureOrdinal = 1
+        , procedure =
+            T.multiattack
+              { name = "Multiattack"
+              , dispatches =
+                { first =
+                  { procedureOrdinal = 2
+                  , count = { kind = "literal", value = +2 }
+                  }
+                , rest = [] : List T.Dispatch
+                }
+              }
+        }
+    , T.executable
+        { procedureOrdinal = 2
+        , procedure =
+            T.meleeOrRangedAttack
+              { name = "Umbral Dagger"
+              , attackAbility = "str"
+              , attackBonus = +5
+              , reachFeet = 5
+              , rangeFeet = { normal = 20, long = 60 }
+              , thrownWeapon = None T.ThrownWeapon
+              , onHit =
+                { first =
+                    T.damage
+                          { damageType = "piercing"
+                          , dice = 1
+                          , dieSize = 4
+                          , flat = Some +3
+                          , static = 5
+                          }
+                , rest =
+                  [ T.damage
+                          { damageType = "necrotic"
+                          , dice = 3
+                          , dieSize = 4
+                          , flat = None Integer
+                          , static = 7
+                          }
+                  , T.stableAtZeroHitPoints
+                          { condition = "poisoned"
+                          , duration = { unit = "hour", amount = 1 }
+                          , whileAffectedCondition = "paralyzed"
+                          }
+                  ]
+                }
+              }
+        }
     ]
   , alignment = { morality = "evil", order = "neutral" }
   , bonusActions =

@@ -100,9 +100,13 @@ import {
 } from "./action-resource-kinds.ts";
 import { weaponAttackDamageEnhancementBonus } from "./spell-modifier-binding.ts";
 import { attackDamageDieFloorChoiceProcedureRefs } from "./attack-damage-die-floor-choice.ts";
+import { attackZeroHitPointOutcome } from "../statblock-attack-zero-hit-point-support.ts";
+import type { StatBlockAttackZeroHitPointOutcome } from "../battle-action-options.ts";
 import {
   damageAllowsKnockOut,
+  dropToZeroOutcome,
   hpDamageProjection,
+  hpDamageProjectionWithDropToZeroOutcome,
   projectPositiveHpDamageOutcome,
   zeroHitPointReplacementCapabilities,
 } from "./damage-apply.ts";
@@ -273,6 +277,7 @@ export function attackDamageDispositionHole(input: {
       input.state,
       input.target,
       input.damageAmount,
+      attackZeroHitPointOutcome(input.attack),
     ),
     ...(attackCanCarryKnockOutChoice(input.attack) &&
     damageAllowsKnockOut(input.target, input.damageAmount)
@@ -464,11 +469,15 @@ export function zeroHitPointReplacementChoices(
   state: BattleState,
   target: BattleCreatureState,
   damageAmount: number,
+  zeroHitPointOutcome?: StatBlockAttackZeroHitPointOutcome,
 ): readonly BattleAttackDamageDisposition[] {
   return zeroHitPointReplacementChoicesForProjection(
     state,
     target,
-    hpDamageProjection(target, damageAmount),
+    hpDamageProjectionWithDropToZeroOutcome(
+      hpDamageProjection(target, damageAmount),
+      zeroHitPointOutcome && dropToZeroOutcome(zeroHitPointOutcome.rider),
+    ),
   );
 }
 
@@ -480,7 +489,7 @@ function zeroHitPointReplacementChoicesForProjection(
   if (
     projectPositiveHpDamageOutcome({ state, target, projection }).kind !==
       "ordinaryDropToZero" ||
-    projection.hitPointMaximumDeathTestKills ||
+    projection.killsOutright ||
     target.origin.kind !== "character"
   ) {
     return [];
