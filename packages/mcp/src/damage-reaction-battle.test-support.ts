@@ -127,7 +127,7 @@ export const berserkerAndSatyr = () =>
 /** A Berserker 10 beside a monster, whose turn comes first. */
 export const berserkerAnd = (monster: string, combatantIdText: string) =>
   battleOf({
-    battleIdText: "battle:trait-damage",
+    battleIdText: "battle:monster-trait",
     characters: [barbarian(1)],
     monsters: [
       monsterBattleInput(

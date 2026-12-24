@@ -1,16 +1,25 @@
 // SRD 5.2.1 monsters-A-Z.md, "Oni", "Shield Guardian" and "Troll",
 // Regeneration, as a table plays it: it starts the battle, attacks the monster,
 // ends the turns and ends the battle, and is asked nothing about the trait.
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
   attacksFrom,
+  declines,
   hits,
   knocksNobodyOut,
   rollsHighest,
+  rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
+import { berserkerAnd } from "./damage-reaction-battle.test-support.ts";
+import type { Played } from "./damage-reaction-played.test-support.ts";
 import {
+  type Answer,
+  BARBARIAN,
   creatureOf,
   hitPointsOf,
+  type Json,
+  offeredCommands,
   SURFACES,
   type Surface,
   Table,
@@ -52,6 +61,60 @@ const strikes = (table: Table, giant: keyof typeof GIANTS) =>
 
 const takesMultiattack = (table: Table) =>
   table.act(({ label }) => label === "Multiattack", []);
+
+const OccurrencesSchema = Schema.Struct({
+  occurrences: Schema.Array(
+    Schema.Struct({ occurrenceId: Schema.String, kind: Schema.String }),
+  ),
+});
+/** Puts what happens as the turn starts in the order these kinds are listed. */
+const inOrder =
+  (...kinds: readonly string[]): Answer =>
+  (hole: Json) => {
+    if (hole.kind !== "startTurnOccurrenceOrder") return undefined;
+    const { occurrences } = Schema.decodeUnknownSync(OccurrencesSchema)(hole);
+    return {
+      value: {
+        occurrenceIds: kinds.map(
+          (kind) =>
+            occurrences.find((candidate) => candidate.kind === kind)
+              ?.occurrenceId ?? kind,
+        ),
+      },
+    };
+  };
+
+/** Burning deals 2 of its 1d4 Fire damage. */
+const burnsForTwo: Answer = (hole) =>
+  hole.kind === "rolledDice" && hole.spellTurnStartDamage !== undefined
+    ? { value: [{ results: [2] }] }
+    : undefined;
+
+const endsTurn = (table: Table, ...answers: readonly Answer[]) =>
+  table.act(({ label }) => label === "End Turn", answers);
+
+/** A Fire Elemental's hit starts the Oni burning, and its turn ends. */
+const burningOni = (
+  surface: Surface,
+  game: (table: Table, burned: Played) => Promise<void>,
+) =>
+  Table.start(
+    surface,
+    [
+      { combatantId: "elemental", statBlockId: "stat_block_fire_elemental" },
+      { combatantId: MONSTER, statBlockId: "stat_block_oni" },
+    ],
+    async (table) =>
+      game(
+        table,
+        await table.act(
+          ({ summary }) => summary.endsWith("with Burn."),
+          [attacksFrom(MONSTER, 5), hits, rollsTwos, knocksNobodyOut],
+        ),
+      ),
+  );
+
+const ONI_HIT_POINTS = 119;
 
 describe.each(SURFACES)("Regeneration on the %s surface", (surface) => {
   it.each(["oni", "shield_guardian"])(
@@ -152,4 +215,81 @@ describe.each(SURFACES)("Regeneration on the %s surface", (surface) => {
       });
     },
   );
+
+  it.each([
+    {
+      first: "regeneration",
+      second: "burningDamage",
+      // The Oni is whole again before it burns.
+      left: ONI_HIT_POINTS - 2,
+    },
+    {
+      first: "burningDamage",
+      second: "regeneration",
+      left: ONI_HIT_POINTS,
+    },
+  ])(
+    "an Oni that burns too is asked for the order, and takes $first first",
+    async ({ first, second, left }) => {
+      await burningOni(surface, async (table, burned) => {
+        expect(hitPointsOf(burned, MONSTER)).toBe(ONI_HIT_POINTS - 7);
+
+        const itsTurn = await endsTurn(
+          table,
+          inOrder(first, second),
+          burnsForTwo,
+        );
+
+        expect(hitPointsOf(itsTurn, MONSTER)).toBe(left);
+        await table.goesOn();
+      });
+    },
+  );
+
+  it("refuses an order that leaves Regeneration out, repeats it or names something else, and goes on", async () => {
+    await burningOni(surface, async (table) => {
+      await expect(
+        endsTurn(table, inOrder("regeneration", "regeneration")),
+      ).rejects.toThrow("occurrence");
+      const open = await table.played("read_battle_state", {});
+      for (const wrong of [["regeneration"], ["regeneration", "deathSave"]]) {
+        await expect(table.settle(open, [inOrder(...wrong)])).rejects.toThrow(
+          "ccurrence",
+        );
+      }
+      expect((await table.call("end_battle", {})).refused).toBe(true);
+
+      const itsTurn = await table.settle(open, [
+        inOrder("regeneration", "burningDamage"),
+        burnsForTwo,
+      ]);
+
+      expect(hitPointsOf(itsTurn, MONSTER)).toBe(ONI_HIT_POINTS - 2);
+      await table.goesOn();
+    });
+  });
+
+  it("a Troll hurt by Retaliation in its own turn regenerates as the next one starts", async () => {
+    await Table.play(surface, berserkerAnd("troll", MONSTER), async (table) => {
+      const offered = await table.act(
+        ({ summary }) => summary.includes("Rend"),
+        [attacksFrom(BARBARIAN, 5), hits, rollsTwos, declines],
+      );
+      expect(offeredCommands(offered)).toContain("retaliationAttack");
+      const struck = await table.react(offered, "retaliationAttack", [
+        attacksFrom(MONSTER, 5),
+        hits,
+        rollsTwos,
+        declines,
+      ]);
+      const hurt = Number(hitPointsOf(struck, MONSTER));
+      expect(hurt).toBeLessThan(94);
+
+      await table.endTurn();
+      const nextTurn = await table.endTurn();
+
+      expect(hitPointsOf(nextTurn, MONSTER)).toBe(Math.min(94, hurt + 15));
+      await table.goesOn();
+    });
+  });
 });
