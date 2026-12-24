@@ -158,7 +158,7 @@ const foreignCharacterCalls = {
   give_magic_item: {
     operation: {
       kind: "giveMagicItem",
-      item: { kind: "magicItem", unitId: "synthetic-item" },
+      item: { kind: "itemInstance", unitId: "synthetic-item" },
     },
   },
   pass_dawn: {

@@ -68,14 +68,10 @@ export const battleOf = (
   input: Parameters<typeof battleSessionFromSheets>[0],
 ): Battle => ({
   session: battleSessionFromSheets(input),
-  sheets: sheetsOf(input.characters),
+  sheets: input.characters.flatMap(({ sheet }) =>
+    hasCreationHistory(sheet) ? [sheet] : [],
+  ),
 });
-
-/** The sheets a session can keep: those with the history of their creation. */
-export const sheetsOf = (
-  characters: Parameters<typeof battleSessionFromSheets>[0]["characters"],
-): readonly CharacterSheet[] =>
-  characters.flatMap(({ sheet }) => (hasCreationHistory(sheet) ? [sheet] : []));
 
 /** The path of a character who bought a Longsword. */
 export const buyingLongsword = (scenario: ClassLevelPathScenario) => ({

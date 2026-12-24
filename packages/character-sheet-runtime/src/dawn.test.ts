@@ -133,6 +133,9 @@ test("a dawn refuses a roll it didn't ask for and a roll that can't be", () => {
     "doesn't ask for the roll",
   );
   expect(refusal(atDawn(sheet, [rolled(hole, 7)]))).toContain("invalid");
+  expect(refusal(atDawn(sheet, [rolled(hole, 1), rolled(hole, 3)]))).toContain(
+    "two answers",
+  );
   expect(
     refusal(
       atDawn(sheet, [

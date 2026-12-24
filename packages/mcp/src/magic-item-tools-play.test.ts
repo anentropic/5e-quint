@@ -2,29 +2,14 @@
 // the character attunes to it and takes it into a battle, and a dawn returns
 // its charges.
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { combatantId } from "@dnd/battle-runtime";
-import { unitId } from "@dnd/shared/game-facts";
 import { Schema } from "effect";
 import { expect, test } from "vitest";
 
 import { SHARED_HOST_TEST_TIMEOUT_MILLISECONDS } from "../../../scripts/shared-host-test-policy.mjs";
-import { characterSheet } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
-import {
-  classUnitId,
-  creationChoiceOptionId,
-  finalizeCharacterDraft,
-} from "../../character-creation-runtime/src/index.ts";
-import { CLASS_PREPARED_SPELL_CHOICE_KEY } from "../../character-creation-runtime/src/phase1-manifest.ts";
-import { unitLibrary } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
-import {
-  completeSupportedProgressionDraft,
-  manifestFixtureOptionIds,
-  testProgression,
-  testUnitChoiceSourceKey,
-} from "../../character-creation-runtime/src/supported-progression-fill.test-support.ts";
 import {
   createAndFinalizeElfWizardTwo,
   createAndFinalizeOrcBarbarianOne,
+  createAndFinalizeOrcClericOne,
   testCharacterId,
 } from "../test-support/mcp-acceptance-scenarios.ts";
 import {
@@ -37,7 +22,6 @@ import {
   rollsSpellDamage,
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
-import { sheetsOf } from "./damage-reaction-battle.test-support.ts";
 import {
   type Answer,
   CASTER,
@@ -67,35 +51,10 @@ const party = async (client: Client) => {
   await createAndFinalizeElfWizardTwo(client, `draft:${CASTER}`);
   await createAndFinalizeOrcBarbarianOne(client, `draft:${BARBARIAN}`);
 };
-const characterIdOf = (id: string) =>
-  id === CLERIC ? `character:${id}` : testCharacterId(`draft:${id}`);
-
 /** A Cleric 1 who hasn't prepared Cure Wounds. */
-const cleric = () => {
-  const clericClass = classUnitId(unitId("class_cleric"));
-  const finalized = finalizeCharacterDraft({
-    draft: completeSupportedProgressionDraft({
-      draftId: "draft:staff-cleric",
-      unitLibrary,
-      fixtureOptionIds: manifestFixtureOptionIds,
-      progression: testProgression(unitLibrary, clericClass, 1),
-      preferredOptionIdsBySource: {
-        [testUnitChoiceSourceKey(clericClass, CLASS_PREPARED_SPELL_CHOICE_KEY)]:
-          ["bless", "command", "guiding_bolt", "sanctuary"].map(
-            creationChoiceOptionId,
-          ),
-      },
-    }),
-    unitLibrary,
-  });
-  if (finalized.tag !== "ready") throw new Error("Expected a legal Cleric.");
-  return characterSheet({
-    characterIdText: characterIdOf(CLERIC),
-    combatantId: combatantId(CLERIC),
-    build: finalized.build,
-    initiative: 1,
-  });
-};
+const cleric = (client: Client) =>
+  createAndFinalizeOrcClericOne(client, `draft:${CLERIC}`);
+const characterIdOf = (id: string) => testCharacterId(`draft:${id}`);
 
 const answered = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -254,7 +213,7 @@ test.each(SURFACES)(
     await Table.playFromCreation(surface, party, async (table) => {
       const items = betweenBattles(table);
       const wand = await items.gives(CASTER, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "magic_item_wand_of_fireballs",
         charges: 3,
       });
@@ -265,7 +224,7 @@ test.each(SURFACES)(
         heldItem: { instanceId: instanceIdOf(wand), hand: "right" },
       });
       const ring = await items.gives(BARBARIAN, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "magic_item_ring_of_resistance",
         damageType: "fire",
       });
@@ -355,12 +314,64 @@ test.each(SURFACES)(
 );
 
 test.each(SURFACES)(
+  "%s: a gift that the item doesn't allow is refused, and nothing is owned",
+  async (surface) => {
+    await Table.playFromCreation(surface, party, async (table) => {
+      const items = betweenBattles(table);
+      const before = await items.owned(BARBARIAN);
+      const instance = (id: string, more: Json = {}) => ({
+        kind: "itemInstance",
+        unitId: id,
+        ...more,
+      });
+      const template = (id: string, variant: string) => ({
+        kind: "catalogItem",
+        unitId: id,
+        magicVariantId: variant,
+      });
+      for (const [item, message] of [
+        [instance("magic_item_wand_of_fireballs", { charges: 8 }), "7"],
+        [instance("magic_item_ring_of_protection", { charges: 1 }), "0"],
+        [instance("magic_item_ring_of_resistance"), "fire"],
+        [
+          instance("magic_item_ring_of_protection", { damageType: "fire" }),
+          "damage type",
+        ],
+        [instance("no_such_item"), "no_such_item"],
+        [
+          template("weapon_longsword", "magic_item_armor_plus_1"),
+          "magic_item_armor_plus_1",
+        ],
+        [
+          template("potion_of_healing", "magic_item_weapon_plus_1"),
+          "isn't a weapon, a suit of armor or a Shield",
+        ],
+        [
+          template("weapon+longsword", "magic_item_weapon_plus_1"),
+          "isn't the id of a weapon",
+        ],
+      ] as const) {
+        const { refused, text } = await items.attempt(
+          "give_magic_item",
+          BARBARIAN,
+          { kind: "giveMagicItem", item },
+        );
+        expect(refused, text).toBe(true);
+        expect(text).toContain(message);
+      }
+      expect(await items.owned(BARBARIAN)).toEqual(before);
+    });
+  },
+  SHARED_HOST_TEST_TIMEOUT_MILLISECONDS,
+);
+
+test.each(SURFACES)(
   "%s: only a spellcaster attunes to a wand",
   async (surface) => {
     await Table.playFromCreation(surface, party, async (table) => {
       const items = betweenBattles(table);
       const wand = await items.gives(BARBARIAN, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "magic_item_wand_of_fireballs",
       });
       const { refused, text } = await items.triesToAttune(BARBARIAN, wand);
@@ -374,10 +385,10 @@ test.each(SURFACES)(
 test.each(SURFACES)(
   "%s: a staff heals with its charges",
   async (surface) => {
-    await Table.playFromSheets(surface, sheetsOf([cleric()]), async (table) => {
+    await Table.playFromCreation(surface, cleric, async (table) => {
       const items = betweenBattles(table);
       const staff = await items.gives(CLERIC, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "magic_item_staff_of_healing",
       });
       await items.attunes(CLERIC, staff);
@@ -393,8 +404,9 @@ test.each(SURFACES)(
         castsAt(CLERIC),
         rollsSpellDamage(1, 1),
       ]);
-      expect(hitPointsOf(healed, CLERIC)).toBeGreaterThan(
-        CLERIC_HIT_POINTS - OGRE_DAMAGE,
+      // Two 1s on 2d8, and 2 for Wisdom.
+      expect(hitPointsOf(healed, CLERIC)).toBe(
+        CLERIC_HIT_POINTS - OGRE_DAMAGE + 4,
       );
       await ends(table);
       expect(await items.owned(CLERIC)).toContainEqual(
@@ -414,7 +426,7 @@ test.each(SURFACES)(
     await Table.playFromCreation(surface, party, async (table) => {
       const items = betweenBattles(table);
       const potion = await items.gives(BARBARIAN, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "potion_of_healing",
       });
       await items.equips(BARBARIAN, {
@@ -447,7 +459,7 @@ test.each(SURFACES)(
     await Table.playFromCreation(surface, party, async (table) => {
       const items = betweenBattles(table);
       const ring = await items.gives(BARBARIAN, {
-        kind: "magicItem",
+        kind: "itemInstance",
         unitId: "magic_item_ring_of_protection",
       });
       await items.attunes(BARBARIAN, ring);
@@ -484,7 +496,7 @@ test.each(SURFACES)(
       const givesPlusOne = async (kind: string, unit: string) =>
         itemIdOf(
           await items.gives(BARBARIAN, {
-            kind: "magicEquipment",
+            kind: "catalogItem",
             unitId: unit,
             magicVariantId: `magic_item_${kind}_plus_1`,
           }),
