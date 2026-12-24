@@ -1,7 +1,5 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner character-sheet.cleric-divine-intervention-session-invocation
-import { unitId as authoredUnitId } from "@dnd/shared/game-facts";
 import {
-  DRUID_WILD_SHAPE_UNIT_ID,
   DRUID_WILD_SHAPE_KNOWN_FORM_ISSUE_CODES,
   MONK_MONKS_FOCUS_UNIT_ID,
   SORCERER_FONT_OF_MAGIC_UNIT_ID,
@@ -102,32 +100,6 @@ export const ARMOR_TRAINING_CATEGORY_VALUES = [
   "heavy",
   "shield",
 ] as const;
-// AUTHORED-IDENTITY DEBT — support gate; a tolerated exception, NOT a pattern to
-// copy. Enumerates the authored Unit ids whose use-count resource the sheet tracks
-// here. Admission can't key on the bare shape (class_feature + use_count +
-// resetCadence): ~10 SRD features share it (Rage, Action Surge, Bardic Inspiration,
-// …), so shape alone would over-admit. The durable form is a typed support-profile
-// discriminant in the authored data, not an id list. Keep additions tied to
-// supported Character Sheet resource profiles and focused owner evidence.
-// authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-export const CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS = [
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("bard_bardic_inspiration"),
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("fighter_action_surge"),
-  DRUID_WILD_SHAPE_UNIT_ID,
-  MONK_MONKS_FOCUS_UNIT_ID,
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("cleric_divine_intervention"),
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("cleric_channel_divinity"),
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("paladin_channel_divinity"),
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  authoredUnitId("ranger_tireless"),
-] as const satisfies ReadonlyArray<UnitRecord["id"]>;
-export type CharacterSheetUseCountResourceUnitId =
-  (typeof CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS)[number];
 // AUTHORED-IDENTITY DEBT — support gate; a tolerated exception, NOT a pattern to
 // copy. Enumerates the authored Unit ids whose point-pool resource the sheet tracks
 // here. The durable form is a typed support-profile discriminant in the authored
@@ -3988,18 +3960,6 @@ export type CharacterSheetSpellInvocation =
   | CharacterSheetSummonDragonInvocation
   | CharacterSheetPlanarBindingInvocation
   | CharacterSheetHallowInvocation;
-
-// AUTHORED-IDENTITY DEBT — not the norm. Matches the hard-coded use-count Unit-id
-// support set; the durable form admits via a typed support-profile discriminant
-// (the bare resource shape over-admits), not an id list.
-export function isCharacterSheetUseCountResourceUnitId(
-  unitId: UnitRecord["id"],
-): unitId is CharacterSheetUseCountResourceUnitId {
-  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
-  return CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS.some(
-    (supportedUnitId) => supportedUnitId === unitId,
-  );
-}
 
 // AUTHORED-IDENTITY DEBT — not the norm. Matches the hard-coded point-pool Unit-id
 // support set; the durable form admits via a typed support-profile discriminant,

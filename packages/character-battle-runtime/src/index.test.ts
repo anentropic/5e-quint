@@ -10304,7 +10304,7 @@ describe("Character Sheet battle handoff", () => {
       _tag: "Failure",
       failure: {
         message:
-          "Druid Wild Shape must use a Character Sheet use-count resource during battle handoff.",
+          "Class feature use-count battle resource requires matching Character Sheet resource capacity.",
       },
     });
   });

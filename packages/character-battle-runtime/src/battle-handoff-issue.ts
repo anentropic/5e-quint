@@ -60,7 +60,6 @@ export type CharacterSheetBattleHandoffValidationCheck =
   | "useCountCapacityMissing"
   | "freeCastCapacityMissing"
   | "wildShapeResourceDuplicate"
-  | "wildShapeResourceTypeInvalid"
   | "wildShapeRemainingUsesMissing"
   | "wildShapeCapacityMismatch"
   | "wildShapeRemainingUsesInvalid"

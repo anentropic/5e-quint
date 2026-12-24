@@ -55,6 +55,7 @@ import { Result, Match, Option } from "effect";
 import { characterSheetProficiencyBonusForCharacterLevel } from "./ability-checks.ts";
 import {
   projectCharacterSheetClassFeature,
+  projectCharacterSheetFeature,
   type CharacterSheetClassFeatureFacts,
 } from "./character-feature-projection.ts";
 import { recoverCharacterSheetHitPoints } from "./hit-points.ts";
@@ -72,7 +73,6 @@ import {
   characterSheetIssue,
   getRequiredUnit,
   isCharacterSheetPointPoolResourceUnitId,
-  isCharacterSheetUseCountResourceUnitId,
   type CharacterSheet,
   type CharacterSheetSpellAccessFreeCastKey,
   type CharacterSheetSpellAccessFreeCastResource,
@@ -997,21 +997,20 @@ function classFeatureUseCountResourcesForBuild(
 > {
   const resources: CharacterSheetUseCountResource[] = [];
   for (const resource of characterBuildResources(build, unitLibrary)) {
+    if (resource.resource.kind !== "use_count") continue;
     const unit = getRequiredUnit(unitLibrary, resource.unitId);
-    /* v8 ignore next -- @preserve -- An admitted point-pool resource id must resolve in the same Unit catalog. */
+    /* v8 ignore next -- @preserve -- An admitted use-count resource id must resolve in the same Unit catalog. */
     if (Result.isFailure(unit)) return Result.fail(unit.failure);
-    const baseResetCadence = admittedUseCountResourceResetCadence(unit.success);
-    if (Option.isNone(baseResetCadence)) continue;
     const resetCadence = resetCadenceWithUseCountResourceRecovery(
       build,
       unitLibrary,
       resource.unitId,
-      baseResetCadence.value,
+      useCountResourceResetCadence(unit.success),
     );
     /* v8 ignore start -- @preserve -- Malformed build/catalog correlation: an admitted use-count resource lacks its installed rest-reset feature shape. */
-    if (resource.resource.kind !== "use_count" || resetCadence === undefined) {
+    if (resetCadence === undefined) {
       return characterSheetIssue(
-        "Class feature use-count resource requires an installed rest-reset class feature.",
+        "A use-count resource requires an installed rest-reset feature.",
       );
     }
     /* v8 ignore stop -- @preserve */
@@ -1024,31 +1023,27 @@ function classFeatureUseCountResourcesForBuild(
   return Result.succeed(resources);
 }
 
-function admittedUseCountResourceResetCadence(
+function useCountResourceResetCadence(
   unit: UnitRecord,
-): Option.Option<RestResetCadence | undefined> {
-  const projectedCadence = Option.flatMap(
-    projectCharacterSheetClassFeature(unit),
-    ({ mechanics }) => {
-      if (mechanics.family === "martial_arts_self_healing") {
-        return Option.some(mechanics.resetCadence);
-      }
-      if (mechanics.family === "circle_spell_recovery") {
-        return Option.some(mechanics.preparedSpellFreeCast.resetCadence);
-      }
-      const restExhaustionActivation = shortRestExhaustionActivation(mechanics);
-      if (restExhaustionActivation !== undefined) {
-        return Option.some(restExhaustionActivation.resetCadence);
-      }
-      const ownUse = d20TestFeatureDieOwnUse(mechanics);
-      return ownUse === undefined
-        ? Option.none()
-        : Option.some(ownUse.resetCadence);
-    },
-  );
-  if (Option.isSome(projectedCadence)) return projectedCadence;
-  if (!isCharacterSheetUseCountResourceUnitId(unit.id)) return Option.none();
-  return Option.some(restResetCadenceForUseCountResourceUnit(unit));
+): RestResetCadence | undefined {
+  const feature = projectCharacterSheetClassFeature(unit);
+  const nestedCadence = Option.isNone(feature)
+    ? undefined
+    : nestedUseCountResetCadence(feature.value.mechanics);
+  return nestedCadence ?? restResetCadenceForResourceUnit(unit);
+}
+
+/** The cadence of a use a class feature keeps beside its other mechanics. */
+function nestedUseCountResetCadence(
+  mechanics: CharacterSheetClassFeatureFacts["mechanics"],
+): RestResetCadence | undefined {
+  if (mechanics.family === "circle_spell_recovery") {
+    return mechanics.preparedSpellFreeCast.resetCadence;
+  }
+  return (
+    shortRestExhaustionActivation(mechanics) ??
+    d20TestFeatureDieOwnUse(mechanics)
+  )?.resetCadence;
 }
 
 function resetCadenceWithUseCountResourceRecovery(
@@ -1116,9 +1111,7 @@ function classFeaturePointPoolResourcesForBuild(
     const unit = getRequiredUnit(unitLibrary, resource.unitId);
     /* v8 ignore next -- @preserve -- Malformed build/catalog correlation: every admitted point-pool resource id must resolve in the same Unit catalog. */
     if (Result.isFailure(unit)) return Result.fail(unit.failure);
-    const resetCadence = restResetCadenceForClassFeatureResourceUnit(
-      unit.success,
-    );
+    const resetCadence = restResetCadenceForResourceUnit(unit.success);
     /* v8 ignore start -- @preserve -- Malformed build/catalog correlation: an admitted point-pool resource lacks its installed Long-Rest reset feature shape. */
     if (
       resource.resource.kind !== "point_pool" ||
@@ -1299,20 +1292,14 @@ function isShortRestPointPoolRecovery(
   );
 }
 
-function restResetCadenceForUseCountResourceUnit(
+function restResetCadenceForResourceUnit(
   unit: UnitRecord,
 ): RestResetCadence | undefined {
-  return restResetCadenceForClassFeatureResourceUnit(unit);
-}
-
-function restResetCadenceForClassFeatureResourceUnit(
-  unit: UnitRecord,
-): RestResetCadence | undefined {
-  /* v8 ignore next -- @preserve -- Unsupported authored resource data: this projector is called only for admitted class-feature resource Units. */
-  const projection = projectCharacterSheetClassFeature(unit);
-  if (Option.isNone(projection)) return undefined;
-  const mechanics = projection.value.mechanics;
-  /* v8 ignore start -- @preserve -- Malformed admitted resource Unit: its class-feature mechanics omit a reset cadence or carry a cadence outside the closed rest roster. */
+  const projection = projectCharacterSheetFeature(unit);
+  /* v8 ignore next -- @preserve -- Unsupported authored resource data: this projector is called only for admitted feature and species-trait resource Units. */
+  if (projection.tag !== "readable") return undefined;
+  const mechanics = projection.value.facts.mechanics;
+  /* v8 ignore start -- @preserve -- Malformed admitted resource Unit: its mechanics omit a reset cadence or carry a cadence outside the closed rest roster. */
   if (!("resetCadence" in mechanics) || mechanics.resetCadence === undefined) {
     return undefined;
   }

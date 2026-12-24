@@ -3635,11 +3635,14 @@ function classFeatureLanguageChoiceOptions(
 }
 
 export function characterBuildResources(
-  build: Pick<CharacterBuild, "progression" | "features">,
+  build: Pick<CharacterBuild, "progression" | "features" | "species">,
   unitLibrary: UnitCatalog,
   supportProfile: CharacterCreationSupportProfile = CHARACTER_CREATION_SUPPORT_PROFILE,
 ): readonly CharacterBuildResource[] {
-  return characterBuildFeatureUnitIds(build, unitLibrary).flatMap((unitId) => {
+  return uniqueValues([
+    ...characterBuildFeatureUnitIds(build, unitLibrary),
+    ...speciesTraitUnitIds(build, unitLibrary),
+  ]).flatMap((unitId) => {
     const unit = unitLibrary.getUnit(unitId);
     return Option.isSome(unit)
       ? characterBuildResourcesForUnit(unit.value, supportProfile)
@@ -6642,11 +6645,14 @@ function supportedCharacterBuildResourceForUnit(
   supportProfile: CharacterCreationSupportProfile,
 ): CharacterBuildResource | undefined {
   const projection = projectCharacterCreationFeature(unit);
-  if (
-    projection.tag !== "readable" ||
-    projection.value.kind !== "class_feature"
-  )
-    return undefined;
+  if (projection.tag !== "readable") return undefined;
+  if (projection.value.kind === "species_trait") {
+    const { mechanics } = projection.value.facts;
+    return mechanics.family === "activation" && mechanics.resource !== undefined
+      ? { unitId: unit.id, resource: mechanics.resource }
+      : undefined;
+  }
+  if (projection.value.kind !== "class_feature") return undefined;
   const mechanics = projection.value.facts.mechanics;
   const projectedResource = classFeatureExecutionResource(mechanics);
   if (projectedResource !== undefined) {
@@ -6668,7 +6674,10 @@ function supportedCharacterBuildResourceForUnit(
 function classFeatureExecutionResource(
   mechanics: CharacterCreationClassFeatureFacts["mechanics"],
 ): CharacterBuildResource["resource"] | undefined {
-  if (mechanics.family === "martial_arts_self_healing") {
+  if (
+    mechanics.family === "martial_arts_self_healing" ||
+    mechanics.family === "failed_saving_throw_reroll"
+  ) {
     return mechanics.resource;
   }
   if (mechanics.family === "circle_spell_recovery") {

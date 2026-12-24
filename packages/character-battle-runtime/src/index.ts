@@ -55,7 +55,6 @@ import {
   characterSheetAfterEquipmentChange,
   characterSheetWithEquipment,
   isCharacterSheetPointPoolResourceUnitId,
-  isCharacterSheetUseCountResourceUnitId,
   replaceCharacterSheetSpellSlotSourceState,
   replaceOrdinarySpellSlotExpenditure,
   type CharacterPactSlotExpenditure,
@@ -67,7 +66,6 @@ import {
   type CharacterSheetResourceExpenditure,
   type CharacterSheetResourceState,
   type CharacterSheetSpellSlotSourceState,
-  type CharacterSheetUseCountResourceUnitId,
   type CharacterSheetZeroHpLifecycleInput,
 } from "@dnd/character-sheet-runtime";
 import { elapsedTimeTicks } from "@dnd/shared/elapsed-time";
@@ -88,7 +86,6 @@ import {
 } from "@dnd/shared-algebras/death-saves-algebra";
 import type { WornItem } from "@dnd/shared-algebras/worn-item-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
-import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import type { UnitRecord } from "@dnd/surface/surface/types";
 import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog";
@@ -2007,31 +2004,19 @@ function characterBattleOwnedUnitResource(input: {
   );
 }
 
+// The sheet tracks every limited use a battle can spend. A class feature's free
+// casts are tracked by spell instead, and an unlimited use has nothing to save.
 function characterSheetUseCountResourceUnitIdForBattleResource(
   resource: OwnedCharacterBattleResource,
 ): UnitRecord["id"] | null {
   if (
     resource.tag !== "unitResource" ||
-    resource.state.resource.kind !== "use_count"
+    resource.state.resource.kind !== "use_count" ||
+    ownedResourceExecutionFacts(resource).cap.kind === "unlimited" ||
+    classFeatureFreeCastSpellId(resource) !== null
   )
     return null;
-  const unit = resource.ownership.unit;
-  if (ownsTypedSheetUseCountResource(unit)) return unit.id;
-  if (
-    unit.kind === "class_feature" &&
-    d20TestFeatureDieOwnUse(unit.mechanics) !== undefined
-  ) {
-    return unit.id;
-  }
-  return isCharacterSheetUseCountResourceUnitId(unit.id) ? unit.id : null;
-}
-
-function ownsTypedSheetUseCountResource(unit: UnitRecord): boolean {
-  return (
-    unit.kind === "class_feature" &&
-    (unit.mechanics.family === "martial_arts_self_healing" ||
-      unit.mechanics.family === "circle_spell_recovery")
-  );
+  return resource.ownership.unit.id;
 }
 
 function sheetPointPoolResourceCapacity(input: {
@@ -2094,7 +2079,7 @@ type DruidWildShapeBattleResourceProjection =
         OwnedCharacterBattleResource,
         { readonly tag: "unitResource" }
       >;
-      readonly unitId: CharacterSheetUseCountResourceUnitId;
+      readonly unitId: UnitRecord["id"];
     };
 
 function druidWildShapeBattleResourceProjection(
@@ -2120,15 +2105,11 @@ function druidWildShapeBattleResourceProjection(
     );
   }
   const resource = resources[0];
-  if (resource === undefined) return Result.succeed({ tag: "absent" });
-  const unitId = resource.ownership.unit.id;
-  if (!isCharacterSheetUseCountResourceUnitId(unitId)) {
-    return characterBattleHandoffValidationIssue(
-      "wildShapeResourceTypeInvalid",
-      "Druid Wild Shape must use a Character Sheet use-count resource during battle handoff.",
-    );
-  }
-  return Result.succeed({ tag: "present", resource, unitId });
+  return Result.succeed(
+    resource === undefined
+      ? { tag: "absent" }
+      : { tag: "present", resource, unitId: resource.ownership.unit.id },
+  );
 }
 
 function druidWildShapeResourceExpenditureFromBattle(input: {
@@ -2183,7 +2164,7 @@ function druidWildShapeResourceExpenditureFromBattle(input: {
 }
 
 function druidWildShapeExpenditureFromRemainingUses(input: {
-  readonly unitId: CharacterSheetUseCountResourceUnitId;
+  readonly unitId: UnitRecord["id"];
   readonly maxUses: ResourceCount;
   readonly usesRemaining: ResourceCount;
 }): Result.Result<

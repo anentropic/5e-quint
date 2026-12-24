@@ -3824,6 +3824,14 @@ describe("character creation finalization", () => {
           kind: "use_count",
         },
       },
+      {
+        unitId: "orc_adrenaline_rush",
+        resource: { kind: "use_count", cap: { kind: "proficiency_bonus" } },
+      },
+      {
+        unitId: "orc_relentless_endurance",
+        resource: { kind: "use_count", cap: { kind: "fixed", uses: 1 } },
+      },
     ]);
     expect(
       characterBuildResources(
@@ -3831,7 +3839,10 @@ describe("character creation finalization", () => {
         unitLibrary,
         supportProfileWith({ characterBuildResourceUnitIds: [] }),
       ),
-    ).toEqual([]);
+    ).toMatchObject([
+      { unitId: "orc_adrenaline_rush" },
+      { unitId: "orc_relentless_endurance" },
+    ]);
     expect(
       characterBuildUnitRefs(result.build, unitLibrary).map(
         (ref) => ref.unitId,

@@ -38,7 +38,6 @@ export {
   characterSheetIssue,
   parseCharacterSheetRetainedCompanionId,
   isCharacterSheetPointPoolResourceUnitId,
-  isCharacterSheetUseCountResourceUnitId,
   retainedCompanionProtocolFacts,
 } from "./sheet-types.ts";
 export {
@@ -311,7 +310,6 @@ export type {
   CharacterSheetSpentHitDiePool,
   CharacterSheetStableRecovery,
   CharacterSheetTimePassedInput,
-  CharacterSheetUseCountResourceUnitId,
   CharacterSheetWeaponMasteryReselection,
   CharacterSheetWeaponMasteryReselectionAcceptedRoute,
   CharacterSheetWeaponMasteryReselectionRejectedRoute,
