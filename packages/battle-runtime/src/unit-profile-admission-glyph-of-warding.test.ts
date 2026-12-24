@@ -166,6 +166,7 @@ import {
   guidingBoltUnitId,
   glyphOfWardingUnitId,
   holdPersonUnitId,
+  suggestionUnitId,
   hasteUnitId,
   heroismUnitId,
   saveGatedAreaControlDurationTicks,
@@ -2033,6 +2034,91 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     expect(placeAfterRounds(0)).toBe("harmlessDemiplane");
     expect(placeAfterRounds(9)).toBe("harmlessDemiplane");
     expect(placeAfterRounds(10)).toBe("anotherPlane");
+  });
+
+  test("a stored Suggestion asks that its creature hears and understands, and the table still ends it", () => {
+    const storedInvocation = storedSpellInvocation(suggestionUnitId, 2);
+    const state = stateWithGlyphEffect(
+      requireCompletedGlyphEffect({
+        anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
+        release: { kind: "spellGlyph", storedInvocation },
+      }),
+      glyphBattle({
+        preparedSpells: [spellRecord(suggestionUnitId)],
+        spellSlots: [{ spellLevel: 2, count: 1 }],
+      }),
+    );
+    const sourceProcedureRef = storedSpellProcedureRefInState(
+      state,
+      storedInvocation,
+    );
+    const release = (
+      fills: readonly BattleFill[],
+      ...reports: readonly BattleTargetSpatialFact[]
+    ) =>
+      releaseGlyphStoredSpell({
+        executionRegistry,
+        state,
+        profile: requireGlyphStoredSpellProfile(),
+        witness: storedSingleCreatureReleaseWitness(
+          glyphEffectRef(state),
+          fills,
+          spellTargetId,
+          [
+            ...storedSingleCreatureSpellTargetFacts(
+              spellTargetId,
+              sourceProcedureRef,
+            ),
+            ...reports,
+          ],
+        ),
+      });
+    const hears = {
+      kind: "spellTargetHearsAndUnderstandsCaster",
+      casterId: spellCasterId,
+      targetId: spellTargetId,
+      sourceProcedureRef,
+    } as const;
+    expect(release([]).tag).not.toBe("needsHoles");
+    const save = requireReleaseHole(
+      expectNeedsReleaseHoles(release([], hears)),
+      "savingThrowOutcome",
+    );
+    const released = release(
+      [
+        savingThrowOutcomeFill(save, [
+          { targetId: spellTargetId, succeeded: false, withoutRoll: true },
+        ]),
+      ],
+      hears,
+    );
+
+    if (released.tag !== "released") throw new Error("Expected the release.");
+    const [charm] = requireCombatant(
+      released.state,
+      spellTargetId,
+    ).activeEffects;
+    expect(charm).toMatchObject({
+      kind: "condition",
+      conditions: ["charmed"],
+      expiresAt: { kind: "duration" },
+    });
+    if (charm === undefined) return;
+    const done = resolveBattleSubject({
+      state: released.state,
+      subject: {
+        tag: "runtimeCommand",
+        actorId: spellCasterId,
+        command: "completeSuggestedActivity",
+        effectRef: charm.effectRef,
+        targetId: spellTargetId,
+      },
+      fills: [],
+    });
+    if (done.tag !== "resolved") throw new Error(done.tag);
+    expect(requireCombatant(done.state, spellTargetId).activeEffects).toEqual(
+      [],
+    );
   });
 
   test("stored readied-compatible Concentration damage release lasts full duration without replacing Concentration", () => {

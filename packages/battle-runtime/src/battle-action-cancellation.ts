@@ -183,6 +183,7 @@ const CHOSEN_COMMANDS = {
   endPersistentAreaSaveDamageForEnvironment: false,
   endPersistentAreaTraitForEnvironment: false,
   linkedDefenseResistanceDamageShareSeparation: false,
+  completeSuggestedActivity: false,
   persistentAreaSaveDamageExit: false,
   directionalPersistentAreaSave: false,
   movableZoneSave: false,

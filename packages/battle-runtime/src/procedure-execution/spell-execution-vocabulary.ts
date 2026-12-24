@@ -332,6 +332,12 @@ export type SaveGatedConditionSpellEffect =
  * type (Shatter's Constructs), or an automatic failure for a creature type
  * (Blight's Plants).
  */
+/**
+ * A spell that speaks to its target: "one creature you can see within range
+ * that can hear and understand you" (SRD 5.2.1 "Suggestion").
+ */
+export type SpellAddresseeRequirement = "casterSeesAndIsUnderstoodBy";
+
 export type SpellSavingThrowRollModeRule =
   | {
       readonly kind: "hostileTarget";

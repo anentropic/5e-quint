@@ -1097,6 +1097,14 @@ export function spellTargetListFill(
           ? { distanceFeet: TEST_SPELL_TARGET_DISTANCE_FEET }
           : {}),
       })),
+      ...(hole.requiresTargetsHearAndUnderstandCaster === true
+        ? targetIds.map((targetId) => ({
+            kind: "spellTargetHearsAndUnderstandsCaster" as const,
+            casterId,
+            targetId,
+            sourceProcedureRef,
+          }))
+        : []),
     ],
   };
 }

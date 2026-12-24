@@ -9015,26 +9015,27 @@
     },
     {
       "catalogStatus": "installed",
-      "claimTag": "unsupported-profile",
+      "claimTag": "profile-subset-supported",
       "closureKinds": [
-        "social-knowledge-effect"
+        "outside-battle-runtime"
       ],
       "collectionId": "srd-5.2.1",
       "executableMechanics": true,
       "kind": "spell",
-      "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
+      "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
       "selectedIdentity": {
-        "reason": "Selected identity replay evidence is only required for supported profile claims.",
-        "status": "not-required"
+        "owner": "battle-runtime deterministic Suggestion admission owner",
+        "reason": "Focused runtime tests bind the authored SRD Unit identity to the executable typed profile; no separate selected Unit identity replay was run.",
+        "status": "not-applicable"
       },
       "sourceRecordPath": "packages/surface/content/suggestion.json",
       "sourceRows": [
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Bard spell list Suggestion",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -9043,14 +9044,14 @@
             "lineStart": 1242,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Sorcerer spell list Suggestion",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -9059,14 +9060,14 @@
             "lineStart": 8136,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Warlock spell list Suggestion",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -9075,14 +9076,14 @@
             "lineStart": 9418,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Wizard spell list Suggestion",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -9091,10 +9092,10 @@
             "lineStart": 10720,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         }
       ],
-      "status": "closed-runtime-detached-table-adjudication",
+      "status": "closed-outside-battle-runtime-boundary",
       "strictTargetClosed": true,
       "unitId": "suggestion"
     },
@@ -10448,7 +10449,7 @@
       ]
     },
     {
-      "count": 97,
+      "count": 96,
       "description": "The Unit claim records a runtime-detached presentation, exploration, table/perception, or durable social/knowledge closure.",
       "status": "closed-runtime-detached-table-adjudication",
       "unitIds": [
@@ -10533,7 +10534,6 @@
         "spike_growth",
         "spirit_guardians",
         "stone_shape",
-        "suggestion",
         "telekinesis",
         "telepathic_bond",
         "teleportation_circle",
@@ -10552,7 +10552,7 @@
       ]
     },
     {
-      "count": 41,
+      "count": 42,
       "description": "The remaining residuals are explicitly outside promoted battle-runtime ownership.",
       "status": "closed-outside-battle-runtime-boundary",
       "unitIds": [
@@ -10595,6 +10595,7 @@
         "sorcerer_metamagic",
         "stinking_cloud",
         "stoneskin",
+        "suggestion",
         "wizard_empowered_evocation",
         "wizard_sculpt_spells"
       ]
@@ -10654,8 +10655,8 @@
       "numerator": 1092,
       "percent": "99.7%",
       "rowsByStatus": {
-        "accepted": 748,
-        "accepted-no-battle-effect": 344,
+        "accepted": 752,
+        "accepted-no-battle-effect": 340,
         "owner-evidence-required": 3
       }
     },
@@ -22102,17 +22103,17 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 322,
-      "numerator": 322,
+      "denominator": 323,
+      "numerator": 323,
       "percent": "100%"
     },
     "readyRowsByStatus": {
-      "not-applicable": 71,
+      "not-applicable": 72,
       "witness-present": 251
     },
     "rowsByStatus": {
-      "not-applicable": 71,
-      "not-required": 65,
+      "not-applicable": 72,
+      "not-required": 64,
       "witness-present": 251
     }
   },
@@ -24090,17 +24091,17 @@
   "summary": {
     "candidateUnitIdsBeforeExclusions": 412,
     "groupsByClaimTag": {
-      "profile-subset-supported": 93,
+      "profile-subset-supported": 94,
       "supported-profile": 229,
-      "unsupported-profile": 65
+      "unsupported-profile": 64
     },
     "groupsByStatus": {
       "blocked-follow-up-split": 8,
       "closed-character-fact-and-runtime-detached-split": 4,
       "closed-companion-control-boundary": 7,
       "closed-later-level-only": 1,
-      "closed-outside-battle-runtime-boundary": 41,
-      "closed-runtime-detached-table-adjudication": 97,
+      "closed-outside-battle-runtime-boundary": 42,
+      "closed-runtime-detached-table-adjudication": 96,
       "supported-profile": 229
     },
     "nonSupportedFrontier": 158,

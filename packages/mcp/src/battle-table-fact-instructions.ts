@@ -42,6 +42,10 @@ export const IMPOSSIBLE_READIED_SPELL_INSTRUCTION =
 export const COMPELLED_ROUTE_INSTRUCTION =
   "When hole.compelledRoute is present, the creature has to move away from compelledRoute.sourceId (fact compelledFlee) or toward it (fact compelledApproach): add that field to value. value.compelledFlee is {kind: compelledFleeFastestAvailableRouteAwayFromSource}, with canGoNoFarther: true when the route ends short of its movement because it can get no farther. value.compelledApproach is {kind: compelledApproachShortestDirectRouteTowardSource, movedWithinFiveFeetOfSource}; the route ends within 5 feet of the source.";
 
+/** SRD 5.2.1 "Suggestion" (ASSUMPTIONS A187). */
+export const SPELL_ADDRESSEE_INSTRUCTION =
+  "When hole.requiresTargetsHearAndUnderstandCaster is true, the caster speaks to a target it can see, which must be able to hear and understand it: beside the target's spellTarget fact, include one spellTargetHearsAndUnderstandsCaster fact {casterId, targetId, sourceProcedureRef}. Without it the fill is refused. The words are the table's to judge: at most 25, for something that sounds achievable and that obviously deals no damage to the target or its allies. On a failed save the table plays how the creature pursues it, and reports when it is done.";
+
 /** A move that has nowhere to go, or an attack that a spell only allows. */
 export const NOT_TAKEN_INSTRUCTION =
   "When hole.acceptsNotTaken is true, {kind: notTaken, holeId} is an answer too. For a movement it says that the creature has nowhere to go (a wall, a corner, already beside the creature it approaches) and stays where it is; one that can go part of the way moves that far instead. For a targetChoice it says that the spell makes no attack, because no creature is within reach or its caster doesn't want one.";

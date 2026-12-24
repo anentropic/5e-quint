@@ -3465,3 +3465,31 @@ readies one attack with its own bonus and damage, so the model holds that one.
 
 [Ready](packages/battle-runtime/src/battle-reducer/ready.ts) ·
 [Checkpoint](packages/battle-runtime/src/battle-reducer/battle-codecs.ts).
+
+## A187: The table judges a Suggestion and says when it is done
+
+**Assumption:** Battle owns Suggestion's target, save, Charmed condition,
+Concentration and ends. The table decides the rest:
+
+- whether the target hears and understands the caster, which it reports with the
+  target. A Deafened creature isn't a legal target.
+- whether the words are at most 25, sound achievable and involve no obvious
+  damage. Battle keeps no text.
+- how the Charmed creature pursues the suggestion. Battle doesn't restrict its
+  turns.
+- when the activity is completed. The report is offered on every creature's turn
+  and costs nothing.
+
+The spell and the caster's Concentration end when the target succeeds on its
+save, can't be Charmed, takes damage from the caster or an ally, or completes
+the activity.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Suggestion": "to one
+creature you can see within range that can hear and understand you", "for the
+duration or until you or your allies deal damage to the target" and "the spell
+ends for the target upon completing it". The text doesn't say that Concentration
+ends with the spell's only target. The model ends it, since there is nothing left
+to concentrate on.
+
+[Suggested activity](packages/battle-runtime/src/battle-reducer/suggested-activity.ts) ·
+[Save-gated conditions](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-condition.ts).

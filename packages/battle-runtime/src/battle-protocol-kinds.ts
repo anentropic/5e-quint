@@ -531,6 +531,10 @@ function runtimeCommandSubjectKind(
         () => "runtimeEffectCleanup" as const,
       ),
       byCommand(
+        "completeSuggestedActivity",
+        () => "runtimeEffectCleanup" as const,
+      ),
+      byCommand(
         "fixedCostMovementReplacement",
         () => "runtimeMovement" as const,
       ),

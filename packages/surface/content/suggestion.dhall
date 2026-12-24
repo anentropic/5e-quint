@@ -15,12 +15,11 @@
 --    duration, but if the suggested activity can be completed in a
 --    shorter time, the spell ends for the target upon completing it."
 --
--- Runtime boundary: the target's hearing, understanding, suggested
--- activity text, achievable/obvious-damage judgment, pursuit, and
--- completion are table/social facts. The Surface record keeps the
--- authored spell identity, target/save/Charmed condition facts, and
--- duration/damage-ending facts without promoting a battle-runtime
--- compliance owner.
+-- Runtime boundary: the words of the suggestion, the judgment that it
+-- sounds achievable and harmless, and how the target pursues it belong to
+-- the table. The table also says whether the target hears and understands
+-- the caster, and when the suggested activity is completed; the record
+-- states both clauses so that the battle asks.
 
 let suggestion =
       { kind = "spell"
@@ -42,7 +41,9 @@ let suggestion =
               { kind = "concentration"
               , upTo = { unit = "hour", amount = 8 }
               , earlyEnd =
-                  [ { kind = "target_damaged_by_caster_or_ally" } ]
+                  [ { kind = "target_damaged_by_caster_or_ally" }
+                  , { kind = "target_completes_suggested_activity" }
+                  ]
               }
           , phases =
               [ { kind = "save_gate"
@@ -53,7 +54,11 @@ let suggestion =
                     , value =
                         { kind = "target"
                         , selection =
-                            { mode = "one", targetKinds = [ "creature" ] }
+                            { mode = "one"
+                            , targetKinds = [ "creature" ]
+                            , visibility = "caster_can_see"
+                            , comprehension = "hears_and_understands_caster"
+                            }
                         }
                     }
                 , ability = "wis"

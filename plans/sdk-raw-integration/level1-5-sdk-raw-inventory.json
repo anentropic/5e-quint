@@ -39223,23 +39223,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Suggestion",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "table-only-closure",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "table-only-closure-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1242,
         "lineStart": 1242,
@@ -39258,22 +39248,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table suggestion adjudication owner",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "suggestion"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -43908,23 +43898,13 @@
       "category": "spell Unit pressure",
       "className": "Sorcerer",
       "concept": "Sorcerer spell list Suggestion",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "table-only-closure",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "table-only-closure-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 8136,
         "lineStart": 8136,
@@ -43943,22 +43923,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table suggestion adjudication owner",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "suggestion"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -44467,23 +44447,13 @@
       "category": "spell Unit pressure",
       "className": "Warlock",
       "concept": "Warlock spell list Suggestion",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "table-only-closure",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "table-only-closure-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 9418,
         "lineStart": 9418,
@@ -44502,22 +44472,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table suggestion adjudication owner",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "suggestion"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -46275,23 +46245,13 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Suggestion",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "table-only-closure",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "table-only-closure-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 10720,
         "lineStart": 10720,
@@ -46310,22 +46270,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "social-knowledge-effect",
-          "owner": "runtime-detached table/social suggestion adjudication owner",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table suggestion adjudication owner",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "suggestion"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -58458,16 +58418,16 @@
           "unitId": "spike_growth"
         },
         {
-          "claimTag": "unsupported-profile",
+          "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
           "sourceRows": [
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Bard spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58476,14 +58436,14 @@
                 "lineStart": 1242,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Sorcerer spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58492,14 +58452,14 @@
                 "lineStart": 8136,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Warlock spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58508,14 +58468,14 @@
                 "lineStart": 9418,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Wizard spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58524,10 +58484,10 @@
                 "lineStart": 10720,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             }
           ],
-          "status": "closed-runtime-detached-table-adjudication",
+          "status": "closed-outside-battle-runtime-boundary",
           "unitId": "suggestion"
         },
         {
@@ -58652,8 +58612,8 @@
         "numerator": 607,
         "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 446,
-          "accepted-no-battle-effect": 161,
+          "accepted": 450,
+          "accepted-no-battle-effect": 157,
           "owner-evidence-required": 3
         }
       },
@@ -58671,16 +58631,16 @@
       "summary": {
         "candidateUnitIdsBeforeExclusions": 225,
         "groupsByClaimTag": {
-          "profile-subset-supported": 22,
+          "profile-subset-supported": 23,
           "supported-profile": 148,
-          "unsupported-profile": 37
+          "unsupported-profile": 36
         },
         "groupsByStatus": {
           "closed-character-fact-and-runtime-detached-split": 4,
           "closed-companion-control-boundary": 2,
           "closed-later-level-only": 2,
-          "closed-outside-battle-runtime-boundary": 8,
-          "closed-runtime-detached-table-adjudication": 43,
+          "closed-outside-battle-runtime-boundary": 9,
+          "closed-runtime-detached-table-adjudication": 42,
           "supported-profile": 148
         },
         "nonSupportedFrontier": 59,
@@ -61522,16 +61482,16 @@
           "unitId": "spike_growth"
         },
         {
-          "claimTag": "unsupported-profile",
+          "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Suggestion's hearing/understanding gate, suggested course of activity, achievable and obvious-damage judgment, Charmed target pursuit, and activity-completion ending require table/player choice and social adjudication facts; promoted battle runtime must not infer or enforce commanded behavior from authored spell identity.",
+          "reason": "The rules leave the course of activity to the caster's words and its judgment to the table. The engine keeps no text and doesn't choose the target's actions.",
           "sourceRows": [
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Bard spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61540,14 +61500,14 @@
                 "lineStart": 1242,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Sorcerer spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61556,14 +61516,14 @@
                 "lineStart": 8136,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Warlock spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61572,14 +61532,14 @@
                 "lineStart": 9418,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Wizard spell list Suggestion",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61588,10 +61548,10 @@
                 "lineStart": 10720,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             }
           ],
-          "status": "closed-runtime-detached-table-adjudication",
+          "status": "closed-outside-battle-runtime-boundary",
           "unitId": "suggestion"
         },
         {
@@ -61717,8 +61677,8 @@
         "numerator": 632,
         "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 459,
-          "accepted-no-battle-effect": 173,
+          "accepted": 463,
+          "accepted-no-battle-effect": 169,
           "owner-evidence-required": 3
         }
       },
@@ -61736,16 +61696,16 @@
       "summary": {
         "candidateUnitIdsBeforeExclusions": 238,
         "groupsByClaimTag": {
-          "profile-subset-supported": 22,
+          "profile-subset-supported": 23,
           "supported-profile": 161,
-          "unsupported-profile": 37
+          "unsupported-profile": 36
         },
         "groupsByStatus": {
           "closed-character-fact-and-runtime-detached-split": 4,
           "closed-companion-control-boundary": 2,
           "closed-later-level-only": 2,
-          "closed-outside-battle-runtime-boundary": 8,
-          "closed-runtime-detached-table-adjudication": 43,
+          "closed-outside-battle-runtime-boundary": 9,
+          "closed-runtime-detached-table-adjudication": 42,
           "supported-profile": 161
         },
         "nonSupportedFrontier": 59,
@@ -61800,8 +61760,8 @@
           "numerator": 607,
           "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 446,
-            "accepted-no-battle-effect": 161,
+            "accepted": 450,
+            "accepted-no-battle-effect": 157,
             "owner-evidence-required": 3
           }
         },
@@ -61819,8 +61779,8 @@
           "numerator": 632,
           "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 459,
-            "accepted-no-battle-effect": 173,
+            "accepted": 463,
+            "accepted-no-battle-effect": 169,
             "owner-evidence-required": 3
           }
         },
@@ -61882,7 +61842,7 @@
     },
     "levelOneFiveRowsByOwnerBoundary": {
       "build-progression": 60,
-      "character-battle-to-battle": 346,
+      "character-battle-to-battle": 350,
       "character-build-to-battle": 17,
       "character-build-to-sheet": 112,
       "character-creation": 28,
@@ -61891,7 +61851,7 @@
       "future-runtime-owner-before-sdk": 45,
       "multi-owner-sdk-split": 11,
       "spell-effect-owner-review": 106,
-      "table-only-closure": 26
+      "table-only-closure": 22
     },
     "levelOneFiveRowsByOwnerBoundaryStatus": {
       "resolved": 667,
@@ -61916,15 +61876,15 @@
       "explicit-closure-needed": 48,
       "explicit-closure-recorded": 12,
       "future-owner-before-sdk": 45,
-      "sdk-scenario-needed": 424,
+      "sdk-scenario-needed": 428,
       "seed-scenario-present": 112,
-      "table-only-closure-needed": 26
+      "table-only-closure-needed": 22
     },
     "levelOneFourRows": 635,
     "scenarioGroups": 435,
     "scenarioGroupsByLane": {
       "battle-feature-sdk": 27,
-      "battle-spell-sdk": 81,
+      "battle-spell-sdk": 82,
       "build-battle-sdk": 12,
       "build-sheet-sdk": 24,
       "character-creation-sdk": 28,
@@ -61935,7 +61895,7 @@
       "seed-present": 112,
       "sheet-spell-access-sdk": 12,
       "spell-effect-owner-review": 34,
-      "table-only-closure": 8
+      "table-only-closure": 7
     },
     "scenarioGroupsByTask": {
       "L15-SDK-RAW-03": 174,
@@ -77793,6 +77753,116 @@
       "taskId": "L15-SDK-RAW-05"
     },
     {
+      "candidateUnitIds": ["suggestion"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
+      "groupId": "l15-sdk-raw-05:battle-spell-sdk:suggestion",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-2"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-05\",\"battle-spell-sdk\",\"suggestion\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:10720",
+        ".references/srd-5.2.1/classes.md:1242",
+        ".references/srd-5.2.1/classes.md:8136",
+        ".references/srd-5.2.1/classes.md:9418",
+        ".references/srd-5.2.1/spells.md:5247"
+      ],
+      "rowCount": 4,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "suggestion",
+          "className": "Bard",
+          "concept": "Bard spell list Suggestion",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 1242,
+            "lineStart": 1242,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5247,
+            "lineStart": 5247,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "suggestion",
+          "className": "Sorcerer",
+          "concept": "Sorcerer spell list Suggestion",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 8136,
+            "lineStart": 8136,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5247,
+            "lineStart": 5247,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "suggestion",
+          "className": "Warlock",
+          "concept": "Warlock spell list Suggestion",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 9418,
+            "lineStart": 9418,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5247,
+            "lineStart": 5247,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "suggestion",
+          "className": "Wizard",
+          "concept": "Wizard spell list Suggestion",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 10720,
+            "lineStart": 10720,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5247,
+            "lineStart": 5247,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Bard spell list Suggestion",
+        "Sorcerer spell list Suggestion",
+        "Warlock spell list Suggestion",
+        "Wizard spell list Suggestion"
+      ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-05"
+    },
+    {
       "candidateUnitIds": ["warding_bond"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric", "Paladin"],
@@ -80256,116 +80326,6 @@
         "Bard spell list Detect Thoughts",
         "Sorcerer spell list Detect Thoughts",
         "Wizard spell list Detect Thoughts"
-      ],
-      "sdkInventoryDispositions": ["table-only-closure-needed"],
-      "taskId": "L15-SDK-RAW-05"
-    },
-    {
-      "candidateUnitIds": ["suggestion"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
-      "groupId": "l15-sdk-raw-05:table-only-closure:suggestion",
-      "lane": "table-only-closure",
-      "levelBands": ["spell-level-2"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["table-only-closure"],
-      "rawGroupKey": "[\"L15-SDK-RAW-05\",\"table-only-closure\",\"suggestion\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:10720",
-        ".references/srd-5.2.1/classes.md:1242",
-        ".references/srd-5.2.1/classes.md:8136",
-        ".references/srd-5.2.1/classes.md:9418",
-        ".references/srd-5.2.1/spells.md:5247"
-      ],
-      "rowCount": 4,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "suggestion",
-          "className": "Bard",
-          "concept": "Bard spell list Suggestion",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "table-only-closure",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_suggestion",
-          "sdkInventoryDisposition": "table-only-closure-needed",
-          "source": {
-            "lineEnd": 1242,
-            "lineStart": 1242,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5247,
-            "lineStart": 5247,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "suggestion",
-          "className": "Sorcerer",
-          "concept": "Sorcerer spell list Suggestion",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "table-only-closure",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:sorcerer_spell_list_suggestion",
-          "sdkInventoryDisposition": "table-only-closure-needed",
-          "source": {
-            "lineEnd": 8136,
-            "lineStart": 8136,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5247,
-            "lineStart": 5247,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "suggestion",
-          "className": "Warlock",
-          "concept": "Warlock spell list Suggestion",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "table-only-closure",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:warlock_spell_list_suggestion",
-          "sdkInventoryDisposition": "table-only-closure-needed",
-          "source": {
-            "lineEnd": 9418,
-            "lineStart": 9418,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5247,
-            "lineStart": 5247,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "suggestion",
-          "className": "Wizard",
-          "concept": "Wizard spell list Suggestion",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "table-only-closure",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:wizard_spell_list_suggestion",
-          "sdkInventoryDisposition": "table-only-closure-needed",
-          "source": {
-            "lineEnd": 10720,
-            "lineStart": 10720,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5247,
-            "lineStart": 5247,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Bard spell list Suggestion",
-        "Sorcerer spell list Suggestion",
-        "Warlock spell list Suggestion",
-        "Wizard spell list Suggestion"
       ],
       "sdkInventoryDispositions": ["table-only-closure-needed"],
       "taskId": "L15-SDK-RAW-05"

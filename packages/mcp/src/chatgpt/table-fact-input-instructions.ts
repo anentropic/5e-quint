@@ -12,6 +12,7 @@ import {
   NOT_TAKEN_INSTRUCTION,
   NO_TARGET_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
+  SPELL_ADDRESSEE_INSTRUCTION,
   SPELL_LEAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
@@ -54,6 +55,12 @@ const FACT_INSTRUCTIONS: readonly {
     applies: (hole) =>
       "compelledRoute" in hole && hole.compelledRoute !== undefined,
     instruction: COMPELLED_ROUTE_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      hole.kind === "spellTargetList" &&
+      hole.requiresTargetsHearAndUnderstandCaster === true,
+    instruction: SPELL_ADDRESSEE_INSTRUCTION,
   },
   { applies: battleHoleAcceptsNotTaken, instruction: NOT_TAKEN_INSTRUCTION },
   { applies: targetQuestionAcceptsDecline, instruction: NO_TARGET_INSTRUCTION },

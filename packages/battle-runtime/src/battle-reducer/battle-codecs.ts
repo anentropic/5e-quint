@@ -1152,6 +1152,12 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     sourceProcedureRef: BattleProcedureExecutionRef,
   }),
   Schema.Struct({
+    kind: Schema.Literal("spellTargetHearsAndUnderstandsCaster"),
+    casterId: CombatantId,
+    targetId: CombatantId,
+    sourceProcedureRef: BattleProcedureExecutionRef,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("spellTargetSpiritDecision"),
     casterId: CombatantId,
     targetId: CombatantId,
@@ -1844,6 +1850,7 @@ const BattleOngoingSpellActiveEffectRefSchema = Schema.Struct({
   activeEffectKind: Schema.Literals([
     ...BattleMagicSuppressionActiveEffectKinds,
     "spellEndTargetState",
+    "condition",
   ]),
 });
 const BattleOngoingSpellOccurrenceRefSchema = Schema.Union([
@@ -3918,6 +3925,9 @@ const BattleHolePayloadMembers = [
       }),
     ),
     requiresKnownWillingTargets: Schema.optionalKey(Schema.Literal(true)),
+    requiresTargetsHearAndUnderstandCaster: Schema.optionalKey(
+      Schema.Literal(true),
+    ),
     relationshipFactRequest: Schema.optionalKey(
       BattleSpellTargetListRelationshipFactRequestSchema,
     ),
@@ -6086,7 +6096,8 @@ type BattleFillEncoded =
                     | "spellObjectContactDamage"
                     | "spatialMeleeSpellAttackProxy"
                     | "spellDamageZeroHitPointProtection"
-                    | "spellEndTargetState";
+                    | "spellEndTargetState"
+                    | "condition";
                   readonly effectRef: string;
                 }
               | {
@@ -6122,7 +6133,8 @@ type BattleFillEncoded =
                       | "spellObjectContactDamage"
                       | "spatialMeleeSpellAttackProxy"
                       | "spellDamageZeroHitPointProtection"
-                      | "spellEndTargetState";
+                      | "spellEndTargetState"
+                      | "condition";
                     readonly effectRef: string;
                   }
                 | {
@@ -6523,6 +6535,12 @@ type BattleFillEncoded =
           }
         | {
             readonly kind: "spellTargetKnownWilling";
+            readonly casterId: string;
+            readonly targetId: string;
+            readonly sourceProcedureRef: string;
+          }
+        | {
+            readonly kind: "spellTargetHearsAndUnderstandsCaster";
             readonly casterId: string;
             readonly targetId: string;
             readonly sourceProcedureRef: string;
@@ -7625,6 +7643,12 @@ export const BattleFillSchema: Schema.Codec<
           }),
           Schema.Struct({
             kind: Schema.Literal("spellTargetKnownWilling"),
+            casterId: CombatantId,
+            targetId: CombatantId,
+            sourceProcedureRef: BattleProcedureExecutionRef,
+          }),
+          Schema.Struct({
+            kind: Schema.Literal("spellTargetHearsAndUnderstandsCaster"),
             casterId: CombatantId,
             targetId: CombatantId,
             sourceProcedureRef: BattleProcedureExecutionRef,
@@ -11630,6 +11654,7 @@ function serializedRuntimeCommandReferencePolicy(
       changeWeaponGrip: actorOwned,
       exchangeSpellSlotForFeatureUse: actorOwned,
       linkedDefenseResistanceDamageShareSeparation: actorOwned,
+      completeSuggestedActivity: actorOwned,
       endPersistentAreaSaveConditionEscapeForAreaRemoval: actorOwned,
       endPersistentAreaSaveConditionEscapeForDeparture: actorOwned,
       persistentAreaSaveConditionEscapeSave: actorOwned,
@@ -11971,7 +11996,8 @@ function serializedSpellcastingAbilityCheckTargetMatchesOccurrence(
             Match.value(target).pipe(
               Match.discriminatorsExhaustive("kind")({
                 combatant: ({ combatantId }) =>
-                  activeEffectKind === "spellEndTargetState" &&
+                  (activeEffectKind === "spellEndTargetState" ||
+                    activeEffectKind === "condition") &&
                   owner.combatantId === combatantId,
                 object: ({ objectId }) =>
                   activeEffectKind === "spellObjectContactDamage" &&
@@ -12442,6 +12468,7 @@ function selectedOccurrenceSubjectRequiresNoOccurrenceHole(
         ),
         Match.when("persistentAreaSaveDamageExit", () => true),
         Match.when("linkedDefenseResistanceDamageShareSeparation", () => true),
+        Match.when("completeSuggestedActivity", () => true),
         Match.when("detachFromCreature", () => true),
         Match.when("endAttachment", () => true),
         Match.orElse(() => false),

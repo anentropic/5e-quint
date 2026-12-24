@@ -2,6 +2,27 @@
 
 ## 0.2.0 — unreleased
 
+- Suggestion runs in battle, through `saveGatedCondition`: one creature within 30
+  feet that the caster sees is Charmed while the caster concentrates, up to 8
+  hours. Its `spellTargetList` hole has the new
+  `requiresTargetsHearAndUnderstandCaster`: answer it with a
+  `spellTargetHearsAndUnderstandsCaster` fact beside the `spellTarget` fact, or
+  the cast is refused. A Deafened creature isn't offered. The table plays how the
+  creature pursues the suggestion, and reports the activity done with the new
+  runtime command `completeSuggestedActivity`, the ChatGPT tool
+  `report_suggested_activity_done`, on any creature's turn. That ends the spell,
+  as damage from the caster or an ally does. The condition effect's
+  `targetDamagedByCasterOrAlly` escape has a new optional `alsoEndsWhen`
+  (ASSUMPTIONS A187).
+- Fixed: when a creature's save, an immunity or damage from the caster's side
+  ends a Concentration spell whose Charmed condition such damage ends, and it has
+  no other target, the caster stops concentrating.
+- Dispel Magic ends Suggestion, Charm Person and Charm Monster: aimed at the
+  charmed creature or at the spell itself (`activeEffectKind` `condition`), with
+  the ability check for a casting of level 4 or higher.
+- In the Surface schema a duration's `earlyEnd` can be
+  `target_completes_suggested_activity`, and a creature target selection can ask
+  for `comprehension`: `hears_and_understands_caster`.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,

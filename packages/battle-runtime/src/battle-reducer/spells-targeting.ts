@@ -74,7 +74,10 @@ import {
   type BattleTablePositionId,
   type CombatantId,
 } from "../identity.ts";
-import { spellTargetHasNonSpatialPrerequisites } from "./spell-target-prerequisites.ts";
+import {
+  spellSpeaksToItsTarget,
+  spellTargetHasNonSpatialPrerequisites,
+} from "./spell-target-prerequisites.ts";
 import {
   singleTargetSpellRangeFeet,
   spellAttackSequencePartName,
@@ -736,6 +739,9 @@ export function spellTargetListHole(
     ...(spellInvocationRequiresKnownWillingTarget(invocation)
       ? { requiresKnownWillingTargets: true as const }
       : {}),
+    ...(spellSpeaksToItsTarget(invocation)
+      ? { requiresTargetsHearAndUnderstandCaster: true as const }
+      : {}),
     ...("saveRollModeRule" in invocation &&
     invocation.saveRollModeRule?.kind === "hostileTarget"
       ? {
@@ -765,11 +771,9 @@ function ordinarySpellTargetSpatialFactRequest(
           casterId: actorId,
           sourceProcedureRef: invocation.sourceProcedureRef,
           rangeFeet,
-          visibility:
-            "visibility" in invocation &&
-            invocation.visibility === "caster_can_see"
-              ? ("requiresSight" as const)
-              : ("notSpecifiedByProcedure" as const),
+          visibility: spellAsksToSeeItsTarget(invocation)
+            ? ("requiresSight" as const)
+            : ("notSpecifiedByProcedure" as const),
           ...(spellAttackRequiresExactDistance(invocation)
             ? {
                 requiresExactDistance: true as const,
@@ -783,6 +787,16 @@ function ordinarySpellTargetSpatialFactRequest(
             : {}),
         },
       };
+}
+
+function spellAsksToSeeItsTarget(
+  invocation: BattleExecutableSpellInvocation,
+): boolean {
+  return (
+    ("visibility" in invocation &&
+      invocation.visibility === "caster_can_see") ||
+    spellSpeaksToItsTarget(invocation)
+  );
 }
 
 export function spellAttackRequiresExactDistance(
@@ -1586,6 +1600,18 @@ function validateSpellTargetListEntry(
     !spellTargetIsKnownWilling(actorId, targetId, invocation, facts)
   ) {
     return "Spell targets must be known willing combatants.";
+  }
+  if (
+    spellSpeaksToItsTarget(invocation) &&
+    !facts.some(
+      (fact) =>
+        fact.kind === "spellTargetHearsAndUnderstandsCaster" &&
+        fact.casterId === actorId &&
+        fact.targetId === targetId &&
+        fact.sourceProcedureRef === invocation.sourceProcedureRef,
+    )
+  ) {
+    return "The spell's target must hear and understand the caster.";
   }
   return null;
 }
