@@ -334,7 +334,10 @@ function actionSubjectKind(
     byAction("helpAttack", () => "actionSupport" as const),
     byAction("helpAbilityCheck", () => "actionSupport" as const),
     byAction("hide", () => "actionExploration" as const),
-    byAction("multiattack", () => "actionAttack" as const),
+    Match.when(
+      { action: Match.is("multiattack", "statBlockAreaSaveDamage") },
+      () => "actionAttack" as const,
+    ),
     byAction("search", () => "actionExploration" as const),
     byAction("ready", () => "actionReady" as const),
     byAction("grapple", () => "actionContest" as const),

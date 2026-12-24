@@ -108,6 +108,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_EXECUTION_OWNERS = [
   "battle-runtime delegated Bonus Action procedure",
   "battle-runtime generic Stat Block Multiattack control",
   "battle-runtime generic Stat Block attack procedure",
+  "battle-runtime generic Stat Block save-gated damage procedure",
   "battle-runtime generic Stat Block spellcasting procedure",
   "battle-runtime Stat Block at-will spellcasting group",
   "battle-runtime Stat Block limited spellcasting group",
@@ -133,6 +134,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_RUNTIME_SHAPES = [
   "multiattack",
   "reactionOnEveryTurn",
   "saveDamageReplacement",
+  "saveGatedDamage",
   "constantCondition",
   "automaticMagicDefense",
   "multipleHeads",
@@ -1185,6 +1187,15 @@ function procedureDisposition(
       ({ runtime }) => ({
         kind: "executable" as const,
         owner: "battle-runtime delegated Bonus Action procedure" as const,
+        runtimeShape: runtime.kind,
+      }),
+    ),
+    Match.when(
+      { kind: "executable", procedureKind: "save" },
+      ({ runtime }) => ({
+        kind: "executable" as const,
+        owner:
+          "battle-runtime generic Stat Block save-gated damage procedure" as const,
         runtimeShape: runtime.kind,
       }),
     ),

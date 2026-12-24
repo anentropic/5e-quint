@@ -8,6 +8,8 @@
 // Endurance": "When you are reduced to 0 Hit Points but not killed outright,
 // you can drop to 1 Hit Point instead."
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
+import { statBlockId } from "@dnd/shared/game-facts";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { describe, expect, test } from "vitest";
 
 import { battleStateWithAllocatedEffectForTest } from "./battle-effect-occurrence-allocation.test-support.ts";
@@ -28,6 +30,7 @@ import {
   endTurn,
   requireResolved,
   resolveBattleSubject,
+  statBlockCatalog,
   targetFill,
 } from "./battle-runtime.test-support.ts";
 import type { BattleSpellAreaChoice } from "./battle-state-execution.ts";
@@ -46,6 +49,7 @@ import {
 } from "./index.ts";
 import { projectSpellDefinitionRuleFacts } from "./procedure-admission/spell-definition-rule-facts.ts";
 import { parseBattleSpellEffectLevel } from "./procedure-execution/spell-effect-level.ts";
+import { breathOf } from "./stat-block-save-gated-damage.test-support.ts";
 import { ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE } from "./unit-profile-admission.test-support.ts";
 import {
   cloudkillUnitId,
@@ -69,6 +73,7 @@ import {
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 
 const wardedId = combatantId("warded-ally");
+const wolfId = combatantId("winter-wolf");
 
 type Caught = readonly [CombatantId, CombatantId];
 const ORDERS = {
@@ -169,6 +174,33 @@ const fireball = (caught: Caught, orcsHp: number): Area => {
       objectIgnitionFacts: [],
     },
     dice: [1, 1, 1, 1, 1, 1, 1, 1],
+  };
+};
+
+/** A monster's breath, on its own turn before the Orc's. */
+const monstersBreath = (caught: Caught, orcsHp: number): Area => {
+  const { state } = spellBattle({
+    ...orc(orcsHp),
+    preparedSpells: [],
+    spellSlots: [],
+    statBlockTargets: [
+      {
+        combatantId: wolfId,
+        statBlock: assertStatBlockForTest(
+          statBlockCatalog,
+          statBlockId("stat_block_winter_wolf"),
+        ),
+        initiative: 30,
+      },
+    ],
+  });
+  return {
+    resolve: ofSubject(
+      warded(concentrating(state)),
+      breathOf(state, wolfId).subject,
+    ),
+    membership: { originAnchorId: wolfId, affectedTargetIds: caught },
+    dice: [2, 2, 2, 2],
   };
 };
 
@@ -317,6 +349,7 @@ const AREAS: Readonly<
   "a moving Cloudkill": { damage: 10, on: movingCloudkill },
   Fireball: { damage: 8, on: fireball },
   "Ice Knife": { damage: 4, on: iceKnife },
+  "a monster's breath": { damage: 8, on: monstersBreath },
 };
 
 type Answers = {

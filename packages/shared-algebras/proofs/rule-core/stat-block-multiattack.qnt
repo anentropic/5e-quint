@@ -15,14 +15,11 @@ module statBlockMultiattack {
     | StatBlockBonusActionSubject
     | StatBlockOrdinaryActionSubject
 
-  // One entry per dispatch occurrence. A single-ref occurrence names a fixed
-  // attack; a longer one lists the attacks the creature may choose between for
-  // that occurrence ("using X or Y in any combination"). An occurrence shares no
-  // procedure with a later one, or the later one offers all of its procedures
-  // ("It can replace one attack with a Tail attack"). A dispatch consumes the
-  // first that offers its procedure, so wider choices stay open the longest.
-  // `alternativeOccurrences` is what the creature can make instead ("or it makes
-  // two Hurl Flame attacks"), often nothing. The first attack picks between them.
+  // One entry per dispatch: a fixed attack, or the attacks to choose between
+  // ("using X or Y in any combination"). An entry shares no procedure with a later
+  // one, unless that one offers all of its procedures ("It can replace one attack
+  // with a Tail attack"). A dispatch consumes the first that offers its procedure.
+  // `alternativeOccurrences`: what the first attack can pick instead ("or it makes").
   type StatBlockMultiattackProfile = {
     dispatchOccurrences: List[List[StatBlockProcedureRef]],
     alternativeOccurrences: List[List[StatBlockProcedureRef]],

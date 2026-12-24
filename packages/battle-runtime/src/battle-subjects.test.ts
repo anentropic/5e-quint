@@ -404,6 +404,7 @@ describe("BattleSubject identity", () => {
       helpAbilityCheck: {},
       hide: {},
       multiattack: { procedureRef: statBlockProcedureRef },
+      statBlockAreaSaveDamage: { procedureRef: statBlockProcedureRef },
       ready: {},
       search: {},
       grapple: {},

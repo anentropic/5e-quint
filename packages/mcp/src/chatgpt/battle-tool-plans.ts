@@ -301,6 +301,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Use when a combatant takes an action to stanch a wound that keeps losing Hit Points, its own or that of a creature within 5 feet.",
   },
+  use_stat_block_area_damage_action: {
+    family: "battleActions",
+    description:
+      "Use when a monster takes an action that deals damage in a Cone or Line and has each creature there make a saving throw for half, such as a dragon's breath. The table says which creatures are in the area.",
+  },
   stand_up: {
     family: "battleActions",
     description:

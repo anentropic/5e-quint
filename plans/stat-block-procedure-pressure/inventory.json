@@ -3976,12 +3976,12 @@
     "procedureReference": 170
   },
   "dispositionCounts": {
-    "executable": 1828,
+    "executable": 1876,
     "textOnly": 574,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
-    "missingOwner": 267,
+    "missingOwner": 219,
     "malformed": 0
   },
   "occurrences": [
@@ -12903,9 +12903,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 101,
@@ -14672,9 +14672,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 113,
@@ -14983,9 +14983,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 115,
@@ -15177,9 +15177,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 116,
@@ -15411,9 +15411,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 117,
@@ -15995,9 +15995,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 118,
@@ -16844,9 +16844,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 121,
@@ -17020,9 +17020,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 122,
@@ -17236,9 +17236,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 123,
@@ -17836,9 +17836,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 124,
@@ -18537,9 +18537,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 126,
@@ -18710,9 +18710,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 127,
@@ -18951,9 +18951,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 128,
@@ -19613,9 +19613,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 129,
@@ -20253,9 +20253,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 130,
@@ -20444,9 +20444,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 131,
@@ -20703,9 +20703,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 132,
@@ -21377,9 +21377,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 133,
@@ -22998,9 +22998,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 139,
@@ -24483,9 +24483,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 146,
@@ -24656,9 +24656,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 147,
@@ -24897,9 +24897,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 148,
@@ -25525,9 +25525,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 149,
@@ -35640,9 +35640,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 187,
@@ -35831,9 +35831,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 188,
@@ -36090,9 +36090,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 189,
@@ -36702,9 +36702,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 190,
@@ -37557,9 +37557,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 193,
@@ -37751,9 +37751,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 194,
@@ -37985,9 +37985,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 195,
@@ -38513,9 +38513,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 196,
@@ -40634,9 +40634,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 206,
@@ -43032,9 +43032,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 219,
@@ -48348,9 +48348,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 233,
@@ -48489,9 +48489,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 234,
@@ -55508,9 +55508,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 263,
@@ -55684,9 +55684,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 264,
@@ -55900,9 +55900,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 265,
@@ -56435,9 +56435,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 266,
@@ -58878,9 +58878,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 279,
@@ -59051,9 +59051,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 280,
@@ -59292,9 +59292,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 281,
@@ -59914,9 +59914,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 282,
@@ -69349,9 +69349,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 318,
@@ -69543,9 +69543,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 319,
@@ -69783,9 +69783,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 320,
@@ -70119,9 +70119,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 321,
@@ -70680,9 +70680,9 @@
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
       },
       "witness": {
         "recordOrdinal": 324,
@@ -71907,438 +71907,6 @@
             "procedureOrdinal": 5,
             "groupOrdinal": 1,
             "spellOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"con\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"cold\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 10,
-      "statBlockCount": 10,
-      "memberRowIds": [
-        "stat-block-233:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-279:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-280:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-281:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-282:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-318:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-319:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-320:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-321:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-324:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 233,
-          "statBlockId": "stat_block_ice_mephit",
-          "statBlockName": "Ice Mephit",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 11327,
-            "lastLine": 11405
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 279,
-          "statBlockId": "stat_block_silver_dragon_wyrmling",
-          "statBlockName": "Silver Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 15151,
-            "lastLine": 15224
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 280,
-          "statBlockId": "stat_block_young_silver_dragon",
-          "statBlockName": "Young Silver Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 15226,
-            "lastLine": 15299
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"con\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"poison\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 5,
-      "statBlockCount": 5,
-      "memberRowIds": [
-        "stat-block-193:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-194:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-195:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-196:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-219:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 193,
-          "statBlockId": "stat_block_green_dragon_wyrmling",
-          "statBlockName": "Green Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 8013,
-            "lastLine": 8090
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 194,
-          "statBlockId": "stat_block_young_green_dragon",
-          "statBlockName": "Young Green Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 8092,
-            "lastLine": 8169
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 195,
-          "statBlockId": "stat_block_adult_green_dragon",
-          "statBlockName": "Adult Green Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 8171,
-            "lastLine": 8266
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 11,
-      "statBlockCount": 11,
-      "memberRowIds": [
-        "stat-block-139:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":5}",
-        "stat-block-187:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-188:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-189:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-190:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-206:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-234:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-263:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-264:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-265:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-266:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 139,
-          "statBlockId": "stat_block_chimera",
-          "statBlockName": "Chimera",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 3559,
-            "lastLine": 3633
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 5
-          }
-        },
-        {
-          "recordOrdinal": 187,
-          "statBlockId": "stat_block_gold_dragon_wyrmling",
-          "statBlockName": "Gold Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 7491,
-            "lastLine": 7570
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 188,
-          "statBlockId": "stat_block_young_gold_dragon",
-          "statBlockName": "Young Gold Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 7572,
-            "lastLine": 7651
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"acid\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 9,
-      "statBlockCount": 9,
-      "memberRowIds": [
-        "stat-block-101:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-115:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-116:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-117:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-118:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-146:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-147:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-148:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-149:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 101,
-          "statBlockId": "stat_block_ankheg",
-          "statBlockName": "Ankheg",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 398,
-            "lastLine": 471
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 2
-          }
-        },
-        {
-          "recordOrdinal": 115,
-          "statBlockId": "stat_block_black_dragon_wyrmling",
-          "statBlockName": "Black Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 1499,
-            "lastLine": 1576
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 116,
-          "statBlockId": "stat_block_young_black_dragon",
-          "statBlockName": "Young Black Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 1578,
-            "lastLine": 1655
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 4,
-      "statBlockCount": 4,
-      "memberRowIds": [
-        "stat-block-126:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-127:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-128:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-129:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 126,
-          "statBlockId": "stat_block_brass_dragon_wyrmling",
-          "statBlockName": "Brass Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 2438,
-            "lastLine": 2509
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 2
-          }
-        },
-        {
-          "recordOrdinal": 127,
-          "statBlockId": "stat_block_young_brass_dragon",
-          "statBlockName": "Young Brass Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 2511,
-            "lastLine": 2584
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 128,
-          "statBlockId": "stat_block_adult_brass_dragon",
-          "statBlockName": "Adult Brass Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 2586,
-            "lastLine": 2681
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"lightning\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
-      "kind": "procedure",
-      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
-      "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-        "failedFacts": ["missingSaveProcedureOwner"]
-      },
-      "occurrenceCount": 9,
-      "statBlockCount": 9,
-      "memberRowIds": [
-        "stat-block-113:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
-        "stat-block-121:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-122:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-123:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-124:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-130:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-131:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-132:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-133:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 113,
-          "statBlockId": "stat_block_behir",
-          "statBlockName": "Behir",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 1339,
-            "lastLine": 1419
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 4
-          }
-        },
-        {
-          "recordOrdinal": 121,
-          "statBlockId": "stat_block_blue_dragon_wyrmling",
-          "statBlockName": "Blue Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 2016,
-            "lastLine": 2087
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        },
-        {
-          "recordOrdinal": 122,
-          "statBlockId": "stat_block_young_blue_dragon",
-          "statBlockName": "Young Blue Dragon",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 2089,
-            "lastLine": 2160
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
           }
         }
       ]
@@ -81284,6 +80852,438 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"con\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"cold\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"cold\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 10,
+      "statBlockCount": 10,
+      "memberRowIds": [
+        "stat-block-233:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-279:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-280:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-281:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-282:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-318:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-319:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-320:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-321:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-324:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 233,
+          "statBlockId": "stat_block_ice_mephit",
+          "statBlockName": "Ice Mephit",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 11327,
+            "lastLine": 11405
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 279,
+          "statBlockId": "stat_block_silver_dragon_wyrmling",
+          "statBlockName": "Silver Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 15151,
+            "lastLine": 15224
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 280,
+          "statBlockId": "stat_block_young_silver_dragon",
+          "statBlockName": "Young Silver Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 15226,
+            "lastLine": 15299
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"con\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"poison\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"con\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"poison\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 5,
+      "statBlockCount": 5,
+      "memberRowIds": [
+        "stat-block-193:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-194:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-195:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-196:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-219:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 193,
+          "statBlockId": "stat_block_green_dragon_wyrmling",
+          "statBlockName": "Green Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 8013,
+            "lastLine": 8090
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 194,
+          "statBlockId": "stat_block_young_green_dragon",
+          "statBlockName": "Young Green Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 8092,
+            "lastLine": 8169
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 195,
+          "statBlockId": "stat_block_adult_green_dragon",
+          "statBlockName": "Adult Green Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 8171,
+            "lastLine": 8266
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"cone\\\",\\\"lengthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"cone\",\"lengthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 11,
+      "statBlockCount": 11,
+      "memberRowIds": [
+        "stat-block-139:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":5}",
+        "stat-block-187:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-188:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-189:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-190:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-206:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-234:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-263:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-264:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-265:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-266:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 139,
+          "statBlockId": "stat_block_chimera",
+          "statBlockName": "Chimera",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 3559,
+            "lastLine": 3633
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 5
+          }
+        },
+        {
+          "recordOrdinal": 187,
+          "statBlockId": "stat_block_gold_dragon_wyrmling",
+          "statBlockName": "Gold Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 7491,
+            "lastLine": 7570
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 188,
+          "statBlockId": "stat_block_young_gold_dragon",
+          "statBlockName": "Young Gold Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 7572,
+            "lastLine": 7651
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"acid\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"acid\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 9,
+      "statBlockCount": 9,
+      "memberRowIds": [
+        "stat-block-101:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-115:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-116:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-117:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-118:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-146:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-147:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-148:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-149:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 101,
+          "statBlockId": "stat_block_ankheg",
+          "statBlockName": "Ankheg",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 398,
+            "lastLine": 471
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 2
+          }
+        },
+        {
+          "recordOrdinal": 115,
+          "statBlockId": "stat_block_black_dragon_wyrmling",
+          "statBlockName": "Black Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1499,
+            "lastLine": 1576
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 116,
+          "statBlockId": "stat_block_young_black_dragon",
+          "statBlockName": "Young Black Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1578,
+            "lastLine": 1655
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"fire\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 4,
+      "statBlockCount": 4,
+      "memberRowIds": [
+        "stat-block-126:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
+        "stat-block-127:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-128:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-129:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 126,
+          "statBlockId": "stat_block_brass_dragon_wyrmling",
+          "statBlockName": "Brass Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 2438,
+            "lastLine": 2509
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 2
+          }
+        },
+        {
+          "recordOrdinal": 127,
+          "statBlockId": "stat_block_young_brass_dragon",
+          "statBlockName": "Young Brass Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 2511,
+            "lastLine": 2584
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 128,
+          "statBlockId": "stat_block_adult_brass_dragon",
+          "statBlockName": "Adult Brass Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 2586,
+            "lastLine": 2681
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block save-gated damage procedure\",\"runtimeShape\":\"saveGatedDamage\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"dex\\\",\\\"area\\\":{\\\"kind\\\":\\\"line\\\",\\\"lengthFeet\\\":\\\"number\\\",\\\"widthFeet\\\":\\\"number\\\"},\\\"dc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"},\\\"kind\\\":\\\"save\\\",\\\"onFail\\\":{\\\"amount\\\":{\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"kind\\\":\\\"fixed\\\",\\\"static\\\":\\\"number\\\"},\\\"damageType\\\":\\\"lightning\\\",\\\"kind\\\":\\\"damage\\\"},\\\"onSuccess\\\":{\\\"kind\\\":\\\"half_damage\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"some\\\",\\\"ordinals\\\":[\\\"number\\\"]}}\"}",
+      "kind": "procedure",
+      "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"dex\",\"area\":{\"kind\":\"line\",\"lengthFeet\":\"number\",\"widthFeet\":\"number\"},\"dc\":{\"dc\":\"number\",\"kind\":\"fixed\"},\"kind\":\"save\",\"onFail\":{\"amount\":{\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"kind\":\"fixed\",\"static\":\"number\"},\"damageType\":\"lightning\",\"kind\":\"damage\"},\"onSuccess\":{\"kind\":\"half_damage\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"some\",\"ordinals\":[\"number\"]}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime generic Stat Block save-gated damage procedure",
+        "runtimeShape": "saveGatedDamage"
+      },
+      "occurrenceCount": 9,
+      "statBlockCount": 9,
+      "memberRowIds": [
+        "stat-block-113:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
+        "stat-block-121:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-122:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-123:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-124:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-130:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-131:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-132:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
+        "stat-block-133:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 113,
+          "statBlockId": "stat_block_behir",
+          "statBlockName": "Behir",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1339,
+            "lastLine": 1419
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 4
+          }
+        },
+        {
+          "recordOrdinal": 121,
+          "statBlockId": "stat_block_blue_dragon_wyrmling",
+          "statBlockName": "Blue Dragon Wyrmling",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 2016,
+            "lastLine": 2087
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        },
+        {
+          "recordOrdinal": 122,
+          "statBlockId": "stat_block_young_blue_dragon",
+          "statBlockName": "Young Blue Dragon",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 2089,
+            "lastLine": 2160
+          },
+          "location": {
+            "kind": "procedure",
+            "section": "actions",
+            "procedureOrdinal": 3
+          }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime generic Stat Block spellcasting procedure\",\"runtimeShape\":\"spellcasting\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"executable\\\",\\\"procedure\\\":{\\\"ability\\\":\\\"cha\\\",\\\"components\\\":{\\\"m\\\":false,\\\"s\\\":false,\\\"v\\\":false},\\\"groups\\\":[{\\\"kind\\\":\\\"at_will\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"none\\\"},\\\"spells\\\":[{}]}],\\\"kind\\\":\\\"spellcasting\\\",\\\"spellSaveDc\\\":{\\\"dc\\\":\\\"number\\\",\\\"kind\\\":\\\"fixed\\\"}},\\\"procedureOrdinal\\\":\\\"number\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"none\\\"}}\"}",
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"executable\",\"procedure\":{\"ability\":\"cha\",\"components\":{\"m\":false,\"s\":false,\"v\":false},\"groups\":[{\"kind\":\"at_will\",\"resourceRefs\":{\"kind\":\"none\"},\"spells\":[{}]}],\"kind\":\"spellcasting\",\"spellSaveDc\":{\"dc\":\"number\",\"kind\":\"fixed\"}},\"procedureOrdinal\":\"number\",\"resourceRefs\":{\"kind\":\"none\"}}",
@@ -89256,116 +89256,6 @@
     },
     {
       "rank": 2,
-      "structuralKey": "{\"failedFacts\":[\"missingSaveProcedureOwner\"],\"occurrenceKind\":\"procedure\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"save\"}}",
-      "occurrenceKind": "procedure",
-      "surfaceShape": { "kind": "procedure", "procedureKind": "save" },
-      "failedFacts": ["missingSaveProcedureOwner"],
-      "occurrenceCount": 48,
-      "statBlockCount": 48,
-      "pressureScore": 96,
-      "memberRowIds": [
-        "stat-block-101:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-113:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
-        "stat-block-115:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-116:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-117:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-118:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-121:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-122:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-123:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-124:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-126:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-127:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-128:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-129:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-130:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-131:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-132:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-133:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-139:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":5}",
-        "stat-block-146:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-147:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-148:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-149:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-187:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-188:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-189:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-190:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-193:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-194:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-195:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-196:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-206:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-219:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":4}",
-        "stat-block-233:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-234:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}",
-        "stat-block-263:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-264:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-265:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-266:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-279:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-280:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-281:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-282:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-318:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-319:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-320:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-321:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":3}",
-        "stat-block-324:{\"kind\":\"procedure\",\"section\":\"actions\",\"procedureOrdinal\":2}"
-      ],
-      "exampleWitnesses": [
-        {
-          "recordOrdinal": 101,
-          "statBlockId": "stat_block_ankheg",
-          "statBlockName": "Ankheg",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 398,
-            "lastLine": 471
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 2
-          }
-        },
-        {
-          "recordOrdinal": 113,
-          "statBlockId": "stat_block_behir",
-          "statBlockName": "Behir",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 1339,
-            "lastLine": 1419
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 4
-          }
-        },
-        {
-          "recordOrdinal": 115,
-          "statBlockId": "stat_block_black_dragon_wyrmling",
-          "statBlockName": "Black Dragon Wyrmling",
-          "source": {
-            "kind": "linked",
-            "path": ".references/srd-5.2.1/monsters-A-Z.md",
-            "firstLine": 1499,
-            "lastLine": 1576
-          },
-          "location": {
-            "kind": "procedure",
-            "section": "actions",
-            "procedureOrdinal": 3
-          }
-        }
-      ]
-    },
-    {
-      "rank": 3,
       "structuralKey": "{\"failedFacts\":[\"reactionTriggerAndResourceLifecycle\"],\"occurrenceKind\":\"section\",\"surfaceShape\":{\"kind\":\"reactionSection\"}}",
       "occurrenceKind": "section",
       "surfaceShape": { "kind": "reactionSection" },
@@ -89439,7 +89329,7 @@
       ]
     },
     {
-      "rank": 4,
+      "rank": 3,
       "structuralKey": "{\"failedFacts\":[\"missingDefinition\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"present\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89523,7 +89413,7 @@
       ]
     },
     {
-      "rank": 5,
+      "rank": 4,
       "structuralKey": "{\"failedFacts\":[\"unsupportedRestriction\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"present\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89600,7 +89490,7 @@
       ]
     },
     {
-      "rank": 6,
+      "rank": 5,
       "structuralKey": "{\"failedFacts\":[\"missingCasterAttackBonus\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89655,7 +89545,7 @@
       ]
     },
     {
-      "rank": 7,
+      "rank": 6,
       "structuralKey": "{\"failedFacts\":[\"unsupportedStandardAction\"],\"occurrenceKind\":\"procedure\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"action_option\"}}",
       "occurrenceKind": "procedure",
       "surfaceShape": { "kind": "procedure", "procedureKind": "action_option" },
@@ -89703,7 +89593,7 @@
       ]
     },
     {
-      "rank": 8,
+      "rank": 7,
       "structuralKey": "{\"failedFacts\":[\"missingCasterSaveDc\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89739,7 +89629,7 @@
       ]
     },
     {
-      "rank": 9,
+      "rank": 8,
       "structuralKey": "{\"failedFacts\":[\"missingDefinition\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89775,7 +89665,7 @@
       ]
     },
     {
-      "rank": 10,
+      "rank": 9,
       "structuralKey": "{\"failedFacts\":[\"unsupportedDeathAftermath\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {

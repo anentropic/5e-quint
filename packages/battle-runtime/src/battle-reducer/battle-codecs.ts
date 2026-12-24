@@ -394,6 +394,17 @@ const SaveGatedTurnConstraintSomaticFailurePercentSchema = Schema.Literal(
 const GrantedAreaSaveDamageConeLengthFeetSchema = Schema.Literal(
   GRANTED_AREA_SAVE_DAMAGE_CONE_LENGTH_FEET,
 ).pipe(Schema.brand("MovementFeet"));
+const StatBlockSaveGatedDamageAreaSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("cone"),
+    lengthFeet: PositiveIntegerSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("line"),
+    lengthFeet: PositiveIntegerSchema,
+    widthFeet: PositiveIntegerSchema,
+  }),
+]);
 const GrantedAreaSaveDamageDieSizeSchema = Schema.Literals([
   GRANTED_AREA_SAVE_DAMAGE_DIE_SIZE,
   REPEATABLE_AREA_SAVE_DAMAGE_AUTHORED_FACTS.damage.dieSize,
@@ -4061,6 +4072,18 @@ const BattleHolePayloadMembers = [
     },
     SpellDamageRollWithCursesHoleOptionsFields,
   ),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("rolledDice"),
+    statBlockSaveGatedDamage: Schema.Struct({
+      ...BattleExecutionSourceSchema,
+      damageType: DamageTypeSchema,
+      expr: Schema.Struct({
+        dice: PositiveIntegerSchema,
+        dieSize: DamageDieSizeSchema,
+      }),
+    }),
+  }),
   pairedBattleHoleMemberWithFields(
     {
       ...BattleHoleBaseFieldsSchema,
@@ -4823,6 +4846,33 @@ const BattleHolePayloadMembers = [
       ...BattleSpellSavingThrowOutcomeHoleFieldsSchema,
       outcomeTargeting: Schema.Literal("area"),
       areaInput: BattleSpellAreaInputRequestSchema,
+    },
+    SavingThrowAfterRollHoleOptionsFields,
+  ),
+  pairedBattleHoleMemberWithFields(
+    {
+      ...BattleHoleBaseFieldsSchema,
+      ...BattleDamageTakenReactionRequestsFields,
+      kind: Schema.Literal("savingThrowOutcome"),
+      statBlockSaveGatedDamage: Schema.Struct({
+        ...BattleExecutionSourceSchema,
+        area: StatBlockSaveGatedDamageAreaSchema,
+      }),
+      areaInput: Schema.Struct({
+        kind: Schema.Literal("areaMembership"),
+        originAnchorId: CombatantId,
+      }),
+      ability: AbilitySchema,
+      dc: DcSourceSchema,
+      targetIds: Schema.Array(CombatantId),
+      targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
+      targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
+      targetAutomaticFailures: Schema.Array(
+        BattleSavingThrowAutomaticFailureProjectionSchema,
+      ),
+      targetAutomaticSuccesses: Schema.optionalKey(
+        Schema.NonEmptyArray(CombatantId),
+      ),
     },
     SavingThrowAfterRollHoleOptionsFields,
   ),
@@ -8818,6 +8868,20 @@ const StatBlockBonusActionOptionProcedureSchema = Schema.Struct({
   ),
 });
 
+const StatBlockSaveGatedDamageProcedureSchema = Schema.Struct({
+  kind: Schema.Literal("saveGatedDamage"),
+  section: Schema.Literal("actions"),
+  procedureOrdinal: StatBlockProcedureOrdinalSchema,
+  ability: AbilitySchema,
+  dc: PositiveIntegerSchema,
+  area: StatBlockSaveGatedDamageAreaSchema,
+  damage: Schema.Struct({
+    dice: PositiveIntegerSchema,
+    dieSize: DamageDieSizeSchema,
+    damageType: DamageTypeSchema,
+  }),
+});
+
 type StatBlockProcedureBindingSnapshotMemberCodec<
   Procedure extends Schema.Top,
   ResourcePoolRefs extends Schema.Top,
@@ -8859,6 +8923,14 @@ const StatBlockBonusActionOptionProcedureBindingSnapshotMember: StatBlockProcedu
   procedure: StatBlockBonusActionOptionProcedureSchema,
   resourcePoolRefs: Schema.Array(BattleResourcePoolExecutionRef),
 });
+const StatBlockSaveGatedDamageProcedureBindingSnapshotMember: StatBlockProcedureBindingSnapshotMemberCodec<
+  typeof StatBlockSaveGatedDamageProcedureSchema,
+  Schema.$Array<typeof BattleResourcePoolExecutionRef>
+> = Schema.Struct({
+  procedureRef: BattleStatBlockProcedureExecutionRef,
+  procedure: StatBlockSaveGatedDamageProcedureSchema,
+  resourcePoolRefs: Schema.Array(BattleResourcePoolExecutionRef),
+});
 const StatBlockSpellcastingProcedureBindingSnapshotMember: StatBlockProcedureBindingSnapshotMemberCodec<
   typeof StatBlockSpellcastingProcedureSchema,
   Schema.Tuple<[]>
@@ -8889,6 +8961,7 @@ const StatBlockProcedureBindingSnapshotMembers = [
   StatBlockUnarmedStrikeProcedureBindingSnapshotMember,
   StatBlockMultiattackProcedureBindingSnapshotMember,
   StatBlockBonusActionOptionProcedureBindingSnapshotMember,
+  StatBlockSaveGatedDamageProcedureBindingSnapshotMember,
   StatBlockSpellcastingProcedureBindingSnapshotMember,
   StatBlockEmanationAuraProcedureBindingSnapshotMember,
   StatBlockEffectOccurrenceSourceProcedureBindingSnapshotMember,
@@ -9133,17 +9206,11 @@ function statBlockProcedurePoolShapeIsValid(
   if (statBlockProcedureRequiresNoResourcePools(binding.procedure.kind)) {
     return pools.length === 0;
   }
-  if (binding.procedure.kind === "multiattack") {
-    return legendaryPoolCount === 0;
-  }
+  // Only an attack can be a Legendary Action.
   if (
-    binding.procedure.kind === "bonusActionOption" ||
-    (binding.procedure.kind === "attack" &&
-      binding.procedure.section === "actions")
+    binding.procedure.kind !== "attack" ||
+    binding.procedure.section === "actions"
   ) {
-    return legendaryPoolCount === 0;
-  }
-  if (binding.procedure.kind === "spellcasting") {
     return legendaryPoolCount === 0;
   }
   return legendaryPoolCount <= 1 && limitedUsePoolCount <= 1;
@@ -10672,6 +10739,7 @@ function serializedBattleHoleExecutionReferences(
         { abilityD20TestRollModeEndTurnSave: Match.any },
         { protectionRelevantEffectSave: Match.any },
         { statBlockAttackHitSave: Match.any },
+        { statBlockSaveGatedDamage: Match.any },
         (hole) =>
           Match.value(hole).pipe(
             Match.when({ objectContactSave: Match.any }, (matched) =>
@@ -10733,6 +10801,9 @@ function serializedBattleHoleExecutionReferences(
             ),
             Match.when({ statBlockAttackHitSave: Match.any }, (matched) =>
               procedureSource(matched.statBlockAttackHitSave),
+            ),
+            Match.when({ statBlockSaveGatedDamage: Match.any }, (matched) =>
+              procedureSource(matched.statBlockSaveGatedDamage),
             ),
             Match.when(
               { abilityD20TestRollModeEndTurnSave: Match.any },
@@ -10935,6 +11006,9 @@ function serializedBattleHoleExecutionReferences(
           Match.orElse(() => []),
         ),
       ]),
+      Match.when({ statBlockSaveGatedDamage: Match.any }, (hole) =>
+        procedureSource(hole.statBlockSaveGatedDamage),
+      ),
       Match.when({ grantedAreaSaveDamageAction: Match.any }, (hole) => [
         ...procedureSource(hole.grantedAreaSaveDamageAction),
         ...spellTargetDamageRiderReferences(hole.spellTargetDamageRiders),

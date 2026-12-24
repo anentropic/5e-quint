@@ -1,4 +1,4 @@
-{"trackerId":"GH-421","coverageMetric":"missing-runtime-owner","requirementIds":["RAW-STAT-BLOCK-SAVE-PROCEDURE-001"]}
+{"trackerId":"GH-421","coverageMetric":"missing-qnt-owner","requirementIds":["RAW-STAT-BLOCK-SAVE-PROCEDURE-001"]}
 {"trackerId":"GH-423","coverageMetric":"missing-runtime-owner","requirementIds":["RAW-STAT-BLOCK-REACTION-LIFECYCLE-001"]}
 {"trackerId":"GH-424","coverageMetric":"missing-runtime-owner","requirementIds":["RAW-STAT-BLOCK-SPELL-INVOCATION-RESTRICTED-001"]}
 {"trackerId":"GH-425","coverageMetric":"missing-runtime-owner","requirementIds":["RAW-STAT-BLOCK-ATTACK-ADDITIONAL-EFFECT-001"]}

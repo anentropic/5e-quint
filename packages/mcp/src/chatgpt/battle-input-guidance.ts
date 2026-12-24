@@ -278,6 +278,10 @@ function savingThrowSpatialInstructions(
     return [
       "Use the acting creature as originAnchorId. The table computes one of areaInput.shapeChoices and reports every affectedTargetId; geometry is not inferred by the engine.",
     ];
+  if ("statBlockSaveGatedDamage" in hole)
+    return [
+      "Use the acting creature as originAnchorId. The table computes the Cone or Line of statBlockSaveGatedDamage.area from that creature and reports every creature in it in affectedTargetIds, allies included; geometry is not inferred by the engine. Give one outcome for each of them. With no creature in the area, leave affectedTargetIds and outcomes empty.",
+    ];
   if ("grantedAreaSaveDamageAction" in hole)
     return [
       hole.grantedAreaSaveDamageAction.area.kind === "attachedCreatureCone"

@@ -96,6 +96,7 @@ export const BATTLE_SUBJECT_ACTIONS = [
   "helpAbilityCheck",
   "hide",
   "multiattack",
+  "statBlockAreaSaveDamage",
   "ready",
   "search",
   "grapple",
@@ -1239,6 +1240,12 @@ export const BattleSubjectSchema = Schema.Union([
   Schema.Struct({
     tag: Schema.Literal("action"),
     actorId: CombatantId,
+    action: Schema.Literal("statBlockAreaSaveDamage"),
+    procedureRef: BattleStatBlockProcedureExecutionRef,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("action"),
+    actorId: CombatantId,
     action: Schema.Literal("ready"),
   }),
   // SRD 5.2.1 equipment.md, Nick: the Light property's extra attack made "as
@@ -1937,6 +1944,7 @@ function battleActionSubjectProcedureRefs(
       helpAbilityCheck: noProcedureExecutionReferences,
       hide: noProcedureExecutionReferences,
       multiattack: (value) => [value.procedureRef],
+      statBlockAreaSaveDamage: (value) => [value.procedureRef],
       ready: noProcedureExecutionReferences,
       search: noProcedureExecutionReferences,
       grapple: noProcedureExecutionReferences,
@@ -2211,6 +2219,7 @@ function battleActionSubjectBoundExecutionReferences(
       helpAbilityCheck: noBoundExecutionReferences,
       hide: noBoundExecutionReferences,
       multiattack: noBoundExecutionReferences,
+      statBlockAreaSaveDamage: noBoundExecutionReferences,
       ready: noBoundExecutionReferences,
       search: noBoundExecutionReferences,
       grapple: noBoundExecutionReferences,
@@ -2741,13 +2750,16 @@ function battleSubjectKey(subject: BattleSubject): string {
           Match.when({ tag: "action", action: "hide" }, (action) =>
             JSON.stringify([action.tag, action.actorId, action.action]),
           ),
-          Match.when({ tag: "action", action: "multiattack" }, (action) =>
-            JSON.stringify([
-              action.tag,
-              action.actorId,
-              action.action,
-              action.procedureRef,
-            ]),
+          Match.whenOr(
+            { tag: "action", action: "multiattack" },
+            { tag: "action", action: "statBlockAreaSaveDamage" },
+            (action) =>
+              JSON.stringify([
+                action.tag,
+                action.actorId,
+                action.action,
+                action.procedureRef,
+              ]),
           ),
           Match.when({ tag: "action", action: "ready" }, (action) =>
             JSON.stringify([action.tag, action.actorId, action.action]),

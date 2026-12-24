@@ -1,4 +1,4 @@
-{"toolCount":151,"totalBytes":263975,"definitionCount":162,"responseBytes":264009}
+{"toolCount":152,"totalBytes":265344,"definitionCount":162,"responseBytes":265378}
 {"name":"activate_held_magic_item","totalBytes":1365,"inputBytes":651,"outputBytes":0,"descriptionBytes":423,"definitionCount":0,"sha256":"ed0a561ac7076931a7ae00f275f96527c9005db126a90655bd31503cdbe3acb6"}
 {"name":"add_combatant","totalBytes":4121,"inputBytes":3738,"outputBytes":0,"descriptionBytes":114,"definitionCount":2,"sha256":"d6f8e43d8e4d82838228ea606a607f45713ea71a04098942b63ba57f52bad1bb"}
 {"name":"adjust_spell_altitude","totalBytes":1299,"inputBytes":651,"outputBytes":0,"descriptionBytes":363,"definitionCount":0,"sha256":"66f33678526f404d366582b4cd639fc9620ae9632239f061cae1a27196398dd0"}
@@ -150,3 +150,4 @@
 {"name":"transfer_spell_mark","totalBytes":1285,"inputBytes":651,"outputBytes":0,"descriptionBytes":353,"definitionCount":0,"sha256":"4f0d413f60c5a7e042e214d8b91e460748cf97d8b44d49ed4239a5ddc93ccbf0"}
 {"name":"use_granted_area_damage_action","totalBytes":1318,"inputBytes":651,"outputBytes":0,"descriptionBytes":364,"definitionCount":0,"sha256":"a86183f312ba05be959ebbe4cf3dd64d598ea82871447d36c6cf8eaf6e06c3a5"}
 {"name":"use_monk_uncanny_metabolism_when_rolling_initiative","totalBytes":1179,"inputBytes":732,"outputBytes":0,"descriptionBytes":102,"definitionCount":0,"sha256":"245430d8dfef35a213f04b6baa2f144d8dc85e00d62115130cf585534501123e"}
+{"name":"use_stat_block_area_damage_action","totalBytes":1368,"inputBytes":651,"outputBytes":0,"descriptionBytes":408,"definitionCount":0,"sha256":"d5182f24bf8e7488a55014ccc9ab05f80a9ce2a9b1e2fc5e04c56573e872eb92"}

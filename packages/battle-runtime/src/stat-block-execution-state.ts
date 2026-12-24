@@ -12,6 +12,8 @@ import {
   PositiveInteger,
   resourceCount,
   type D6RollResult,
+  type DamageDieSize,
+  type DamageType,
   type Integer as IntegerType,
   type NonNegativeInteger as NonNegativeIntegerType,
   type PositiveInteger as PositiveIntegerType,
@@ -564,7 +566,37 @@ export type BattleStatBlockRuntimeProcedure =
       readonly standardActions: ReadonlyNonEmptyArray<SupportedStatBlockBonusActionStandardAction>;
       readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
     }
+  | (StatBlockSaveGatedDamageMechanics & {
+      readonly kind: "saveGatedDamage";
+      readonly section: "actions";
+      readonly procedureOrdinal: StatBlockProcedureOrdinal;
+      readonly resourceRefs: readonly StatBlockProcedureResourceOrdinal[];
+    })
   | BattleStatBlockRuntimeSpellcastingProcedure;
+
+/** The area of a saving-throw action, starting from the creature that takes it. */
+export type StatBlockSaveGatedDamageArea =
+  | { readonly kind: "cone"; readonly lengthFeet: PositiveIntegerType }
+  | {
+      readonly kind: "line";
+      readonly lengthFeet: PositiveIntegerType;
+      readonly widthFeet: PositiveIntegerType;
+    };
+
+/**
+ * An action that deals damage to each creature in an area, all of it on a
+ * failed saving throw and half of it on a success.
+ */
+export type StatBlockSaveGatedDamageMechanics = {
+  readonly ability: Ability;
+  readonly dc: PositiveIntegerType;
+  readonly area: StatBlockSaveGatedDamageArea;
+  readonly damage: {
+    readonly dice: PositiveIntegerType;
+    readonly dieSize: DamageDieSize;
+    readonly damageType: DamageType;
+  };
+};
 
 export type StatBlockActionProjectionShape =
   | "attack"
@@ -741,6 +773,13 @@ export type StatBlockBonusActionOptionProcedure = {
   readonly standardActions: ReadonlyNonEmptyArray<SupportedStatBlockBonusActionStandardAction>;
 };
 
+export type StatBlockSaveGatedDamageProcedure =
+  StatBlockSaveGatedDamageMechanics & {
+    readonly kind: "saveGatedDamage";
+    readonly section: "actions";
+    readonly procedureOrdinal: StatBlockProcedureOrdinal;
+  };
+
 export type StatBlockSpellcastingGroup =
   | {
       readonly kind: "at_will";
@@ -884,6 +923,7 @@ export type StatBlockProcedure =
   | StatBlockUnarmedStrikeProcedure
   | StatBlockMultiattackProcedure
   | StatBlockBonusActionOptionProcedure
+  | StatBlockSaveGatedDamageProcedure
   | StatBlockSpellcastingProcedure
   | StatBlockEmanationAuraProcedure
   | EffectOccurrenceSourceProcedure;
@@ -1409,6 +1449,17 @@ export function statBlockMultiattackBindings(
       binding,
     ): binding is StatBlockProcedureBindingFor<StatBlockMultiattackProcedure> =>
       binding.procedure.kind === "multiattack",
+  );
+}
+
+export function statBlockSaveGatedDamageBindings(
+  execution: StatBlockExecutionState,
+): readonly StatBlockProcedureBindingFor<StatBlockSaveGatedDamageProcedure>[] {
+  return execution.procedureBindings.filter(
+    (
+      binding,
+    ): binding is StatBlockProcedureBindingFor<StatBlockSaveGatedDamageProcedure> =>
+      binding.procedure.kind === "saveGatedDamage",
   );
 }
 

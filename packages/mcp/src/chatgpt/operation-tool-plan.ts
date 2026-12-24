@@ -280,6 +280,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     effectOccurrenceSource: internal(),
     emanationAura: tool("report_aura_members"),
     multiattack: tool("multiattack"),
+    saveGatedDamage: tool("use_stat_block_area_damage_action"),
     spellcasting: refine("spellOperations"),
     unarmedStrike: tool("attack"),
   },

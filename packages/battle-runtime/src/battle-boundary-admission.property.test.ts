@@ -220,7 +220,8 @@ type ResourceOwningStatBlockProcedureBinding = Extract<
         | "attack"
         | "unarmedStrike"
         | "multiattack"
-        | "bonusActionOption";
+        | "bonusActionOption"
+        | "saveGatedDamage";
     };
   }
 >;
@@ -237,6 +238,7 @@ function isResourceOwningStatBlockProcedureBinding(
       spellcasting: () => false,
       effectOccurrenceSource: () => false,
       emanationAura: () => false,
+      saveGatedDamage: () => true,
     }),
   );
 }
