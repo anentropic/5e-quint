@@ -97,6 +97,7 @@ import {
 } from "./interrupt-execution.ts";
 import { resolveMoveAfterMovement } from "./movement-procedures.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
+import { distanceAfterPushField } from "./distance-after-push.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 import { invalidResult } from "./result-helpers.ts";
 import {
@@ -526,6 +527,7 @@ function settleResumedAttackDamage(
       damagedId: continuation.target.combatantId,
       damageSourceId: attackDamageInterruptionParticipantId(continuation),
     }),
+    ...distanceAfterResumedPushField(continuation),
   } satisfies BattleAfterDamageEvent;
   return resolveAttackDamageContinuationCunningStrike({
     state: stateAfterResumedVexDamage(
@@ -546,6 +548,23 @@ function settleResumedAttackDamage(
     subject: continuation.participant,
     fills: attackDamageContinuationCunningStrikePrefixFills(continuation),
     attackExecution,
+  });
+}
+
+/** The pushes of the hit whose damage waited for a Reaction. */
+function distanceAfterResumedPushField(
+  frame: Parameters<typeof attackDamageContinuationTargetSpatialFacts>[0],
+): ReturnType<typeof distanceAfterPushField> {
+  const { continuation } = frame;
+  return distanceAfterPushField({
+    attackerId: attackDamageInterruptionParticipantId(frame),
+    targetId: frame.target.combatantId,
+    facts: attackDamageContinuationTargetSpatialFacts(frame),
+    pushes: continuation.shovePushesBeforeDamage ?? [],
+    relocatedCreatureIds:
+      continuation.kind === "primaryAttackDamage"
+        ? continuation.hitAfterDamage.relocatedCreatureIds
+        : [],
   });
 }
 
