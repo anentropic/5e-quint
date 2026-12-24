@@ -4,6 +4,7 @@ import {
   attackDamageDispositionFill,
   battleId,
   characterSeed,
+  fighterId,
   goblinId,
   requireHole,
   requireResolved,
@@ -19,9 +20,23 @@ import {
   requireSuccess,
 } from "./continuation-saved-effect.test-support.ts";
 
-test.each(["phase_spider", "gibbering_mouther"])(
-  "a battle saved after the %s reduced its target to 0 Hit Points reopens",
-  (statBlockId) => {
+test.each([
+  [
+    "phase_spider",
+    {
+      zeroHpLifecycle: { deathSaves: { tag: "stable" } },
+      activeEffects: [
+        { end: { kind: "dependentCondition", endsOnDamage: false } },
+      ],
+    },
+  ],
+  [
+    "gibbering_mouther",
+    { zeroHpLifecycle: { deathSaves: { tag: "dead" } }, bodyAbsorbed: true },
+  ],
+])(
+  "a battle saved after the %s reduced its target to 0 Hit Points reopens unchanged",
+  (statBlockId, expected) => {
     const session = startBattleSessionRight({
       battleId: battleId("saved-zero-hit-points-on-hit"),
       combatants: [
@@ -49,9 +64,12 @@ test.each(["phase_spider", "gibbering_mouther"])(
       ).state,
     });
 
-    const reopened = requireSuccess(
+    const { battle } = requireSuccess(
       reopenedWithEffects(hit, (effect) => effect),
     );
-    expect(reopened.battle.tag).toBe("activeBattle");
+    if (battle.tag !== "activeBattle") throw new Error("Expected a battle.");
+    const target = battle.battle.sessions[0]?.state.combatants.get(fighterId);
+    expect(target).toEqual(hit.state.combatants.get(fighterId));
+    expect(target).toMatchObject({ hp: 0, ...expected });
   },
 );
