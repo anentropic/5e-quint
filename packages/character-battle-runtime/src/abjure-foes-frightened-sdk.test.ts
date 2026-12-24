@@ -25,6 +25,9 @@ import { expect, test } from "vitest";
 import { createClassLevelPathBuild } from "../../character-creation-runtime/src/class-level-path-comparison.test-support.ts";
 import { paladinLevelPathScenario } from "../../character-creation-runtime/src/paladin-level-path-scenario.test-support.ts";
 import {
+  attackRollFill,
+  attackSubject,
+  attackTargetFill,
   battleSessionFromSheets,
   characterSheet,
   levelFiveMartialBuild,
@@ -254,6 +257,60 @@ function dodged(session: BattleRuntimeSession): BattleRuntimeSession {
   );
 }
 
+function usedFeature(
+  session: BattleRuntimeSession,
+  feature: "orc_adrenaline_rush" | "fighter_action_surge",
+): BattleRuntimeSession {
+  const act = discoverBattleActs(session).find(
+    (candidate) => battleActUnitPresentation(candidate)?.unitId === feature,
+  );
+  if (act === undefined) throw new Error(`Expected ${feature}.`);
+  return resolvedRuntimeSubject(session, act.subject, []);
+}
+
+/** One attack of the ally's Attack action, which misses the rival. */
+function missedRival(session: BattleRuntimeSession): BattleRuntimeSession {
+  const subject = attackSubject(session, allyId, "Longsword");
+  const holesAfter = (fills: Parameters<typeof resolvedRuntimeSubject>[2]) => {
+    const result = resolveBattleRuntimeSubject({ session, subject, fills });
+    if (
+      result.tag !== "needsHoles" ||
+      result.envelope.frontier.kind !== "holes"
+    )
+      throw new Error(`Expected the attack's next question: ${result.tag}`);
+    return result.envelope.frontier.holes;
+  };
+  const target = attackTargetFill(
+    requireHoleFromList(holesAfter([]), "targetChoice"),
+    allyId,
+    rivalId,
+    "Longsword",
+  );
+  const sight = {
+    kind: "frightenedSourceSight" as const,
+    holeId: requireHoleFromList(holesAfter([target]), "frightenedSourceSight")
+      .holeId,
+    value: {
+      sourceFacts: [
+        {
+          sourceId: rivalId,
+          spatial: {
+            distanceFeet: movementFeet(5),
+            cover: "none" as const,
+            hasSightLine: true,
+            illumination: "brightLight" as const,
+          },
+        },
+      ],
+    },
+  };
+  const roll = attackRollFill(
+    requireHoleFromList(holesAfter([target, sight]), "attackRoll"),
+    { total: 2, naturalD20: 2, rollMode: "disadvantage" },
+  );
+  return resolvedRuntimeSubject(session, subject, [target, sight, roll]);
+}
+
 const ALL = ["move", "action", "bonusAction"];
 
 test("a creature Frightened by Abjure Foes does one of move, action or Bonus Action, but all three in Aura of Courage", () => {
@@ -293,9 +350,27 @@ test("the limit is back when the creature leaves Aura of Courage, and what it di
     "move",
   ]);
   expect(offered(savedAndRestored(inAura(dodged(inside), false)))).toEqual([]);
+  // A second one of the three ends its move too.
+  const movedAndRushed = usedFeature(moved(inside), "orc_adrenaline_rush");
+  expect(offered(savedAndRestored(inAura(movedAndRushed, false)))).toEqual([]);
 
   // Its next turn, still Frightened and out of the aura.
   const nextTurn = endTurn(endTurn(endTurn(left)));
   expect(offered(nextTurn)).toEqual(ALL);
   expect(offered(moved(nextTurn))).toEqual(["move"]);
+});
+
+test("the one action Abjure Foes leaves is the whole Attack action, and no second one", () => {
+  const turn = frightenedAllyTurn({ startsInAura: false });
+
+  const once = missedRival(turn);
+  expect(offered(once)).toEqual([]);
+  const twice = missedRival(savedAndRestored(once));
+  expect(() => attackSubject(twice, allyId, "Longsword")).toThrow();
+
+  expect(() => attackSubject(moved(turn), allyId, "Longsword")).toThrow();
+
+  const surged = usedFeature(turn, "fighter_action_surge");
+  expect(offered(surged)).toEqual(ALL);
+  expect(offered(dodged(surged))).toEqual([]);
 });
