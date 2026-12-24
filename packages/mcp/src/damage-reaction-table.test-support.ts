@@ -23,7 +23,7 @@ import { createDndMcpProtocolServer } from "./protocol-server.ts";
 import { openSqlitePlaySessionRepository } from "./recoverable-play-session.ts";
 
 export const SURFACES = ["regular", "chatgpt"] as const;
-type Surface = (typeof SURFACES)[number];
+export type Surface = (typeof SURFACES)[number];
 export type Json = Readonly<Record<string, unknown>>;
 
 const LOCAL_HOST = { tag: "localProcess" } as const;
@@ -124,6 +124,14 @@ export class Table {
     await new Table(surface, await connected(surface)).#play(battle, game);
   }
 
+  /** Plays from an empty session, with what the tools themselves make. */
+  static async open(
+    surface: Surface,
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    await new Table(surface, await connected(surface)).#host(game);
+  }
+
   /** Plays on a server that saves each call's game, so it can be reopened. */
   static async playSaved(
     surface: Surface,
@@ -144,11 +152,7 @@ export class Table {
     { session, sheets }: Battle,
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
-    try {
-      const { json } = await this.call("create_play_session", {});
-      this.#playSessionId = Schema.decodeUnknownSync(
-        Schema.Struct({ playSessionId: PlaySessionIdSchema }),
-      )(json).playSessionId;
+    await this.#host(async () => {
       const dealt = await this.#connection.host.playSessions.run(
         Schema.decodeUnknownSync(PlaySessionIdSchema)(this.#playSessionId),
         this.#databasePath === undefined ? LOCAL_HOST : SAVED_HOST,
@@ -161,6 +165,15 @@ export class Table {
         },
       );
       expect(Result.isSuccess(dealt)).toBe(true);
+      await game(this);
+    });
+  }
+
+  async #host(game: (table: Table) => Promise<void>): Promise<void> {
+    try {
+      this.#playSessionId = Schema.decodeUnknownSync(
+        Schema.Struct({ playSessionId: PlaySessionIdSchema }),
+      )(await this.accepted("create_play_session", {})).playSessionId;
       await game(this);
     } finally {
       await this.#connection.close();
@@ -194,10 +207,17 @@ export class Table {
     return { refused: result.isError === true, text, json };
   }
 
-  async played(name: string, args: Json): Promise<Played> {
+  /** Calls a tool that must not refuse, and gives what it answers. */
+  async accepted(name: string, args: Json): Promise<unknown> {
     const { refused, text, json } = await this.call(name, args);
     if (refused) throw new Error(`${name}: ${text}`);
-    return Schema.decodeUnknownSync(PlayedSchema)(json);
+    return json;
+  }
+
+  async played(name: string, args: Json): Promise<Played> {
+    return Schema.decodeUnknownSync(PlayedSchema)(
+      await this.accepted(name, args),
+    );
   }
 
   async acts() {
@@ -402,15 +422,14 @@ export class Table {
     return this.passes(await this.settle(declined, answers), answers);
   }
 
-  async endTurn(): Promise<void> {
-    await this.act(({ label }) => label === "End Turn", []);
+  endTurn(answers: readonly Answer[] = []): Promise<Played> {
+    return this.act(({ label }) => label === "End Turn", answers);
   }
 
   /** The table can go on: this turn ends, and then the battle does. */
   async goesOn(): Promise<void> {
     await this.endTurn();
-    const { refused, text } = await this.call("end_battle", {});
-    if (refused) throw new Error(`end_battle: ${text}`);
+    await this.accepted("end_battle", {});
   }
 }
 
@@ -436,6 +455,12 @@ export const reactionIsAvailable = (played: Played, id: string) =>
   played.operation.result.envelope.checkpoint.combatants.find(
     ({ combatantId: candidate }) => candidate === id,
   )?.reactionAvailable;
+
+/** Where the creature is while it isn't on the battlefield. */
+export const awayPlaceOf = (played: Played, id: string) =>
+  played.operation.result.envelope.checkpoint.combatants.find(
+    ({ combatantId: candidate }) => candidate === id,
+  )?.awayFromBattlefield;
 
 /** The creature's Hit Points. */
 export const hitPointsOf = (played: Played, id: string) =>

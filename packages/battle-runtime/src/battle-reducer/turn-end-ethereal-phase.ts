@@ -21,6 +21,7 @@ import type {
 } from "../battle-state-execution.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import { replaceTargetSpellActiveEffect } from "./active-effect-replacement.ts";
+import { stateWithoutTiesOffBattlefield } from "./battlefield-ties.ts";
 import { singleDiceRollForHole } from "./fill-hole-protocol.ts";
 import type { ParticipantTurn } from "./turn-order-advance.ts";
 
@@ -111,10 +112,12 @@ function stateWithCreatureOnEtherealPlane(
   { actorId }: ParticipantTurn,
   { sourceProcedureRef, sourceCombatantId }: TurnEndEtherealPhaseEffect,
 ): BattleState {
-  return replaceTargetSpellActiveEffect(state, actorId, () => false, {
-    kind: "etherealPhase",
-    sourceProcedureRef,
-    sourceCombatantId,
-    expiresAt: { kind: "startOfTurn", combatantId: actorId },
-  });
+  return stateWithoutTiesOffBattlefield(
+    replaceTargetSpellActiveEffect(state, actorId, () => false, {
+      kind: "etherealPhase",
+      sourceProcedureRef,
+      sourceCombatantId,
+      expiresAt: { kind: "startOfTurn", combatantId: actorId },
+    }),
+  );
 }

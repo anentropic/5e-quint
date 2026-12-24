@@ -34,6 +34,7 @@ import { attackTargetDistanceBranchMessage } from "./attack-target-distance-mess
 import {
   COMPELLED_ROUTE_INSTRUCTION,
   DAMAGE_TAKEN_REACTION_INSTRUCTION,
+  ETHEREAL_PHASE_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
@@ -112,6 +113,7 @@ export const fillBattleHoleInputSchema = mcpObjectJsonSchemaWithCopiedObjects(
       STOPPED_WALK_INSTRUCTION,
       COMPELLED_ROUTE_INSTRUCTION,
       NOT_TAKEN_INSTRUCTION,
+      ETHEREAL_PHASE_INSTRUCTION,
     ].join(" "),
   },
 );

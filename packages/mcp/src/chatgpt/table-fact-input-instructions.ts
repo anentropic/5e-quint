@@ -6,6 +6,7 @@ import { Match } from "effect";
 import {
   COMPELLED_ROUTE_INSTRUCTION,
   DAMAGE_TAKEN_REACTION_INSTRUCTION,
+  ETHEREAL_PHASE_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
@@ -54,6 +55,10 @@ const FACT_INSTRUCTIONS: readonly {
     applies: (hole) =>
       "compelledRoute" in hole && hole.compelledRoute !== undefined,
     instruction: COMPELLED_ROUTE_INSTRUCTION,
+  },
+  {
+    applies: (hole) => "turnEndEtherealPhase" in hole,
+    instruction: ETHEREAL_PHASE_INSTRUCTION,
   },
   { applies: battleHoleAcceptsNotTaken, instruction: NOT_TAKEN_INSTRUCTION },
   { applies: targetQuestionAcceptsDecline, instruction: NO_TARGET_INSTRUCTION },

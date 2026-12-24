@@ -52182,8 +52182,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane",
-          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table settles both.; Nothing else the runtime models takes a creature to the Ethereal Plane, and this spell has its caster back before its next roll, so neither comes up in a battle on one plane.",
+          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane; battle-runtime readied-spell owner",
+          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table answers each roll that is left with a 1.; The runtime takes no other creature to the Ethereal Plane, and this spell has its caster back before its next roll. A creature the table takes there itself can't affect the caster through the runtime.; The readied-spell owner admits only the spell procedures it releases, and this one isn't among them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -54036,8 +54036,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane",
-          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table settles both.; Nothing else the runtime models takes a creature to the Ethereal Plane, and this spell has its caster back before its next roll, so neither comes up in a battle on one plane.",
+          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane; battle-runtime readied-spell owner",
+          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table answers each roll that is left with a 1.; The runtime takes no other creature to the Ethereal Plane, and this spell has its caster back before its next roll. A creature the table takes there itself can't affect the caster through the runtime.; The readied-spell owner admits only the spell procedures it releases, and this one isn't among them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -75884,8 +75884,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane",
-          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table settles both.; Nothing else the runtime models takes a creature to the Ethereal Plane, and this spell has its caster back before its next roll, so neither comes up in a battle on one plane.",
+          "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field; table owner of creatures on the Ethereal Plane; battle-runtime readied-spell owner",
+          "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table answers each roll that is left with a 1.; The runtime takes no other creature to the Ethereal Plane, and this spell has its caster back before its next roll. A creature the table takes there itself can't affect the caster through the runtime.; The readied-spell owner admits only the spell procedures it releases, and this one isn't among them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },

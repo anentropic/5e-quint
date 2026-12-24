@@ -53090,14 +53090,14 @@
         "battleReadinessClosure": {
           "kind": "table-spatial-derivation",
           "owner": "battle-runtime turn-end Ethereal phase owner plus table spatial owners",
-          "reason": "The runtime owns cast admission, the roll, the time away and the return. The space where the caster reappears, within 10 feet of the one it left or the nearest unoccupied one, remains a table fact."
+          "reason": "The runtime owns cast admission, the roll, the time away and the return. The space where the caster reappears (one of its choice that it can see within 10 feet of the one it left, or the nearest unoccupied one) and what it sees within 60 feet while away remain table facts, which the tools ask the table to settle with the roll."
         },
         "deferredMechanics": [
           {
             "battleReadinessClosure": {
               "kind": "outside-battle-runtime",
               "owner": "tracked ongoing spell occurrence owners for Dispel Magic and Antimagic Field",
-              "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table settles both."
+              "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table answers each roll that is left with a 1."
             },
             "mechanic": "Dispel Magic ending the spell and Antimagic Field suppressing it"
           },
@@ -53105,9 +53105,17 @@
             "battleReadinessClosure": {
               "kind": "outside-battle-runtime",
               "owner": "table owner of creatures on the Ethereal Plane",
-              "reason": "Nothing else the runtime models takes a creature to the Ethereal Plane, and this spell has its caster back before its next roll, so neither comes up in a battle on one plane."
+              "reason": "The runtime takes no other creature to the Ethereal Plane, and this spell has its caster back before its next roll. A creature the table takes there itself can't affect the caster through the runtime."
             },
             "mechanic": "the spell ending at once when the caster is already on the Ethereal Plane, and other creatures there"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "battle-runtime readied-spell owner",
+              "reason": "The readied-spell owner admits only the spell procedures it releases, and this one isn't among them."
+            },
+            "mechanic": "readying the spell"
           }
         ],
         "profileIds": [
@@ -53125,8 +53133,8 @@
           "Magic Action level-3-or-higher Spell Slot casting from the authored SRD Blink Unit on the caster for 1 minute, without Concentration",
           "a d6 at the end of each of the caster's turns, ten in all with the turn of the casting, after everything else that ends with the turn; a second casting replaces the first",
           "on a 4 to 6 the caster is on the Ethereal Plane until the start of its next turn, even when the minute runs out first",
-          "while it is away the caster can't be targeted or affected and can't act on the battlefield, its grapples end, it is in no aura, and its light and the Emanations that move with it are gone (ASSUMPTIONS A173)",
-          "creatures on the battlefield can't see it there, except one that sees the Ethereal Plane with See Invisibility"
+          "while it is away the caster can't be targeted or affected and can't act on the battlefield, its grapples end, it leaves every aura, its light and the areas that start from it are gone, and its Warding Bond shares no damage with it (ASSUMPTIONS A173)",
+          "creatures on the battlefield can't see it there, except one that sees the Ethereal Plane with See Invisibility or Truesight; a creature it frightens has no line of sight to it otherwise"
         ],
         "tag": "profile-subset-supported"
       },

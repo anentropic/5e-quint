@@ -12,6 +12,7 @@ import type {
   PersistentAreaSaveConditionSpellProcedureExecution,
   PersistentAreaTraitSpellProcedureExecution,
 } from "../procedure-execution/spell-procedure-execution.ts";
+import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
 import { spellProcedureBoundToActiveEffect } from "./spell-active-effect-binding.ts";
 
 type EffectOf<Kind extends BattleActiveEffect["kind"]> = Extract<
@@ -118,10 +119,17 @@ export type BoundDirectionalPersistentAreaEffect =
       "movementCost" | "pushDistanceFeet"
     >;
 
+/** The Line starts from its caster, so there is none while the caster is away. */
 export function boundDirectionalPersistentAreaEffect(
   state: BattleState,
   effect: EffectOf<"directionalPersistentArea">,
 ): BoundDirectionalPersistentAreaEffect | undefined {
+  if (
+    combatantIsAwayFromBattlefield(
+      state.combatants.get(effect.sourceCombatantId),
+    )
+  )
+    return undefined;
   const facts = spellProcedureBoundToActiveEffect(state, effect);
   return facts?.procedure === "directionalPersistentArea"
     ? {
