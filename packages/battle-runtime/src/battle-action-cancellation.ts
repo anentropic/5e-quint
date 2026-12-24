@@ -173,6 +173,8 @@ const CHOSEN_COMMANDS = {
   reportReadyTrigger: false,
   reportEmanationAuraMembers: false,
   reportLightExposure: false,
+  reportCreatureTypeWardedAreaOccupants: false,
+  creatureTypeWardedAreaCrossingSave: false,
   creatureFalls: false,
   creatureTypeProtectionConditionAttempt: false,
   creatureTypeProtectionPossessionAttempt: false,

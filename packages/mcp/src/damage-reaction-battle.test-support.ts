@@ -7,6 +7,7 @@ import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spe
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { bardLevelPathScenario } from "../../character-creation-runtime/src/bard-level-path-scenario.test-support.ts";
 import { wizardLevelPathScenario } from "../../character-creation-runtime/src/wizard-level-path-scenario.test-support.ts";
+import { paladinLevelPathScenario } from "../../character-creation-runtime/src/paladin-level-path-scenario.test-support.ts";
 import { fighterLevelPathScenario } from "../../character-creation-runtime/src/fighter-level-path-scenario.test-support.ts";
 import { barbarianLevelPathScenario } from "../../character-creation-runtime/src/barbarian-level-path-scenario.test-support.ts";
 import {
@@ -54,6 +55,7 @@ import {
   FIGHTER,
   type Json,
   OGRE,
+  PALADIN,
   SATYR,
   SECOND_OGRE,
   WARLOCK,
@@ -130,6 +132,26 @@ const satyr = (initiative: number) =>
     initiative,
     srdStatBlock(statBlockId("stat_block_satyr")),
   );
+
+/** A Paladin 9 who has Magic Circle prepared, on its turn before a Satyr's. */
+export const paladinAndSatyr = () =>
+  battleOf({
+    battleIdText: "battle:magic-circle",
+    characters: [
+      characterSheet({
+        characterIdText: "character:paladin",
+        combatantId: combatantId(PALADIN),
+        build: createClassLevelPathBuild(
+          paladinLevelPathScenario,
+          unitLibrary,
+          9,
+        ),
+        initiative: 20,
+        unitLibrary,
+      }),
+    ],
+    monsters: [satyr(1)],
+  });
 
 /** A Fighter 10 with a Longsword and Tactical Master beside a Berserker 10. */
 export const tacticalMasterAndBerserker = () =>

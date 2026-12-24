@@ -42,6 +42,7 @@ export const DRAGONBORN = "dragonborn";
 
 export const CASTER = "caster";
 export const WARLOCK = "warlock";
+export const PALADIN = "paladin";
 
 /** What the table answers to a question, or nothing if it isn't asked that. */
 export type Answer = (hole: Json) => Json | undefined;
@@ -209,6 +210,17 @@ export class Table {
     );
   }
 
+  async #offered(match: (act: typeof ActSchema.Type) => boolean) {
+    const acts = await this.acts();
+    const act = acts.find(match);
+    if (act === undefined) {
+      throw new Error(
+        `Not among ${acts.map(({ summary }) => summary).join("; ")}`,
+      );
+    }
+    return act;
+  }
+
   /** Sends an answer to an open question as this surface does. */
   async answer(replaySubject: Json | undefined, fill: Json): Promise<Played> {
     if (this.#surface === "chatgpt")
@@ -235,13 +247,7 @@ export class Table {
     match: (act: typeof ActSchema.Type) => boolean,
     answers: readonly Answer[],
   ): Promise<Played> {
-    const acts = await this.acts();
-    const act = acts.find(match);
-    if (act === undefined) {
-      throw new Error(
-        `Not among ${acts.map(({ summary }) => summary).join("; ")}`,
-      );
-    }
+    const act = await this.#offered(match);
     const [ready] = act.readyCalls ?? [];
     if (this.#surface === "chatgpt") {
       if (ready === undefined) throw new Error(`${act.label} has no call.`);
@@ -258,6 +264,28 @@ export class Table {
         : await this.answer(subject, answered(initialHoles, answers)),
       answers,
     );
+  }
+
+  /**
+   * Makes a report that holds the ids of creatures: a regular host sets the
+   * field of the act's subject, and a ChatGPT host the argument it is asked for.
+   */
+  async reportCreatures(
+    match: (act: typeof ActSchema.Type) => boolean,
+    subjectField: string,
+    ids: readonly string[],
+  ): Promise<Played> {
+    const act = await this.#offered(match);
+    if (this.#surface === "regular") {
+      const subject = { ...act.subject, [subjectField]: ids };
+      return this.played("resolve_battle_act", { subject });
+    }
+    const [tool] = act.routing?.tools ?? [];
+    const [asked] = act.requiredArguments ?? [];
+    if (tool === undefined || asked === undefined) {
+      throw new Error(`${act.label} takes no report.`);
+    }
+    return this.played(tool, { ...act.arguments, [asked]: ids });
   }
 
   async settle(started: Played, answers: readonly Answer[]): Promise<Played> {

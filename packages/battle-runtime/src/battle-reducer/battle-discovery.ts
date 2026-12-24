@@ -862,14 +862,16 @@ function discoverBattleActsWithoutRouteEvents(
   if (state.subjectResolutionPhase.kind === "subjectContinuation") {
     return interruptTableEventActs;
   }
-  // Aura members, the light a creature is in and what a standing area does to a
-  // creature are reported only between subjects: a report changes the bonuses,
-  // roll modes and creatures that holes already offered would show.
+  // Aura members, the light a creature is in, the creatures inside a ward or
+  // crossing it and what a standing area does to a creature are reported only
+  // between subjects: a report changes the bonuses, roll modes and creatures that
+  // holes already offered would show.
   const tableEventActs = [
     ...interruptTableEventActs,
     ...reportEmanationAuraMembersActs(state, actorId),
     ...reportLightExposureActs(state, actorId),
     ...reportCreatureTypeWardedAreaOccupantsActs(state, actorId),
+    ...creatureTypeWardedAreaCrossingSaveActs(state),
     ...persistentAreaReportActs(state, battleObserverSenses),
   ];
   const acts: BattleActDiscoveryCandidate[] = [
@@ -1063,7 +1065,6 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...persistentAreaSaveConditionEscapeDepartureActs(state, actorId));
   acts.push(...movablePersistentAreaExitActs(state, actorId));
   acts.push(...protectionRelevantEffectSaveActs(state, actorId));
-  acts.push(...creatureTypeWardedAreaCrossingSaveActs(state, actorId));
   acts.push(...escapeGrappleWithMovementActs(state, actorId));
   acts.push(...proneTransitionActs(state, actor));
   acts.push(...detachFromCreatureActs(state, actorId));
@@ -2203,12 +2204,12 @@ function protectionRelevantEffectSaveActs(
   });
 }
 
+// A creature can try to cross on another's turn, for example with a readied spell.
 function creatureTypeWardedAreaCrossingSaveActs(
   state: BattleState,
-  actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] {
-  return creatureTypeWardedAreaCrossingSaveHoles(state, actorId).map(
-    (hole) => ({
+  return [...state.combatants.keys()].flatMap((actorId) =>
+    creatureTypeWardedAreaCrossingSaveHoles(state, actorId).map((hole) => ({
       subject: {
         tag: "runtimeCommand" as const,
         actorId,
@@ -2216,7 +2217,7 @@ function creatureTypeWardedAreaCrossingSaveActs(
         effectRef: hole.creatureTypeWardedAreaCrossing.effectRef,
       },
       initialHoles: [hole],
-    }),
+    })),
   );
 }
 

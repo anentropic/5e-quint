@@ -374,7 +374,14 @@ describe("the save to cross a ward by magic", () => {
   test("can come on another creature's turn", () => {
     const session = ward("keepsOut", []);
     expect(currentActorId(session.state)).toBe(spellCasterId);
-    expect(crossingActs(session.state)).toEqual([]);
+    expect(crossingActs(session.state).map(({ subject }) => subject)).toEqual([
+      {
+        tag: "runtimeCommand",
+        actorId: fiendId,
+        command: "creatureTypeWardedAreaCrossingSave",
+        effectRef: onlyWard(session.state).effectRef,
+      },
+    ]);
     expect(crossingSave(session, fiendId).asked.tag).toBe("needsHoles");
   });
 
