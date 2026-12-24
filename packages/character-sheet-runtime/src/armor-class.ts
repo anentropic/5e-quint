@@ -539,16 +539,16 @@ function selectedUnarmoredBaseSource(
     );
     /* v8 ignore stop -- @preserve */
   }
-  const classFeatureCandidates = candidates.filter(
-    (candidate) => candidate.choice.kind === "class_feature",
+  const [classFeatureBase, ...otherClassFeatureBases] =
+    classFeatureCandidateResult.success;
+  if (classFeatureBase === undefined) return Result.succeed(defaultBase.base);
+  if (otherClassFeatureBases.length === 0)
+    return Result.succeed(classFeatureBase.base);
+  const unitIds = classFeatureCandidateResult.success.flatMap(({ choice }) =>
+    choice.kind === "class_feature" ? [choice.unitId] : [],
   );
-  if (classFeatureCandidates.length === 0)
-    return Result.succeed(defaultBase.base);
-  if (classFeatureCandidates.length === 1) {
-    return Result.succeed(classFeatureCandidates[0].base);
-  }
   return characterSheetIssue(
-    "Multiple class-feature Armor Class base formulas are available; choose one.",
+    `Multiple class-feature Armor Class base formulas are available ${equipment.wieldingShield ? "with" : "without"} a Shield; choose one of: ${unitIds.join(", ")}.`,
   );
 }
 
