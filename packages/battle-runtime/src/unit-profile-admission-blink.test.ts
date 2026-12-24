@@ -12,6 +12,8 @@ import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import blinkInput from "../../surface/content/blink.json";
 import {
+  battleEffectExecutionRefForTest,
+  battleProcedureExecutionRefForTest,
   battleResolutionHolesForTest,
   characterAttackSubjectForTest,
   wizardSpellcasting,
@@ -25,6 +27,11 @@ import {
   combatantCanSee,
   currentActorId,
 } from "./battle-reducer/creature-state-leaves.ts";
+import { applyBattleHitPointDamage } from "./battle-reducer/damage-apply.ts";
+import {
+  frightenedSourceIds,
+  frightenedSourceIdsToSight,
+} from "./battle-reducer/frightened-source-sight.ts";
 import { resolveTurnEndEtherealPhase } from "./battle-reducer/turn-end-ethereal-phase.ts";
 import {
   damageRollFillWithGroups,
@@ -40,12 +47,16 @@ import type {
 import { battleAreaId, combatantId } from "./identity.ts";
 import {
   damageTypeChoiceFill,
+  directionalPersistentAreaEndTurnSaveAct,
+  directionalPersistentAreaSavingThrowOutcomeFill,
   discoverBattleActCandidates,
   elapsedTimeTicks,
   endTurn,
   holeId,
   inspectRegisteredSpellMechanicsForTest,
+  linkedDefenseResistanceDamageShareSpellTargetFill,
   movementFeet,
+  notTakenFill,
   requireCombatant,
   requireHole,
   requireResultHole,
@@ -670,6 +681,199 @@ describe("A caster on the Ethereal Plane", () => {
     expect(turnEndInArea(away).tag).toBe("needsHoles");
   });
 
+  test("takes its Gust of Wind along", () => {
+    const gust = spellBattle({
+      preparedSpells: [spellRecord(blinkUnitId), spellRecord("gust_of_wind")],
+      spellSlots: [
+        { spellLevel: 2, count: 1 },
+        { spellLevel: 3, count: 1 },
+      ],
+      targetAttack: null,
+    });
+    const { subject, initialHoles } = spellAct({
+      session: gust,
+      spellId: "gust_of_wind",
+      slotLevel: 2,
+    });
+    const line = directionalPersistentAreaSavingThrowOutcomeFill(
+      requireHole(initialHoles, "savingThrowOutcome"),
+      [],
+    );
+    const blowing = resolved(
+      resolveBattleSubject({ state: gust.state, subject, fills: [line] }),
+    ).state;
+    const blinking = blinksNext(gust, endOtherTurn(blowing));
+
+    // The target ends its turn in the Line, if there is one.
+    const { subject: lineSave } = directionalPersistentAreaEndTurnSaveAct(
+      endCastersTurn(blinking, STAYS),
+    );
+    const away = endCastersTurn(blinking, VANISHES);
+    expect(
+      resolveBattleSubject({ state: away, subject: lineSave, fills: [] }),
+    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
+    expect(() => directionalPersistentAreaEndTurnSaveAct(away)).toThrow();
+    // The caster still concentrates on it, and it blows again on its return.
+    const stays = endCastersTurn(untilCastersTurn(away), STAYS);
+    expect(directionalPersistentAreaEndTurnSaveAct(stays).subject).toEqual(
+      lineSave,
+    );
+  });
+
+  test("takes no share of the damage its Warding Bond is for", () => {
+    const session = battle({
+      preparedSpells: [spellRecord(blinkUnitId), spellRecord("warding_bond")],
+      spellSlots: [
+        { spellLevel: 2, count: 1 },
+        { spellLevel: 3, count: 1 },
+      ],
+    });
+    const { subject, initialHoles } = spellAct({
+      session,
+      spellId: "warding_bond",
+      slotLevel: 2,
+    });
+    const target = linkedDefenseResistanceDamageShareSpellTargetFill(
+      requireHole(initialHoles, "targetChoice"),
+      "warding_bond",
+      spellCasterId,
+      spellTargetId,
+    );
+    const bonded = resolved(
+      resolveBattleSubject({ state: session.state, subject, fills: [target] }),
+    ).state;
+    const blinking = blinksNext(session, endOtherTurn(bonded));
+    const hitPointsLost = (state: BattleState) => {
+      const damaged = applyBattleHitPointDamage({
+        saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
+        state,
+        target: requireCombatant(state, spellTargetId),
+        damageAmount: 4,
+        damageTypes: ["slashing"],
+        deathFailuresAtZeroHp: 1,
+      });
+      return [spellTargetId, spellCasterId].map(
+        (id) =>
+          Number(requireCombatant(state, id).hp) -
+          Number(requireCombatant(damaged, id).hp),
+      );
+    };
+
+    expect(hitPointsLost(endCastersTurn(blinking, STAYS))).toEqual([4, 4]);
+    const away = endCastersTurn(blinking, VANISHES);
+    expect(hitPointsLost(away)).toEqual([4, 0]);
+    expect(hitPointsLost(untilCastersTurn(away))).toEqual([4, 4]);
+  });
+
+  test("is out of sight of a creature that its Fear frightens", () => {
+    const session = battle({
+      preparedSpells: [spellRecord(blinkUnitId), spellRecord("fear")],
+      targetHp: 50,
+      targetMaxHp: 50,
+    });
+    const castersTurn = untilCastersTurn(
+      endCastersTurn(castBlink(session), STAYS),
+    );
+    const { subject, initialHoles } = spellAct({
+      session: battleRuntimeSessionWithState(session, castersTurn),
+      spellId: "fear",
+      slotLevel: 3,
+    });
+    const failed = savingThrowOutcomeFill(
+      requireHole(initialHoles, "savingThrowOutcome"),
+      [{ targetId: spellTargetId, succeeded: false, withoutRoll: true }],
+    );
+    const feared = resolved(
+      resolveBattleSubject({ state: castersTurn, subject, fills: [failed] }),
+    ).state;
+    const here = endCastersTurn(feared, STAYS);
+    const away = endCastersTurn(feared, VANISHES);
+    const saveAtTurnEnd = (state: BattleState) =>
+      requireResultHole(
+        endTurn({ state: standsStill(state), actorId: spellTargetId }),
+        "savingThrowOutcome",
+      );
+    const RULING = {
+      conditionEndTurnSave: { onlyWithoutLineOfSightToSource: true },
+    };
+
+    expect(frightenedSourceIdsToSight(here, spellTargetId)).toEqual([
+      spellCasterId,
+    ]);
+    expect(saveAtTurnEnd(here)).toMatchObject(RULING);
+    expect(frightenedSourceIdsToSight(away, spellTargetId)).toEqual([]);
+    expect(saveAtTurnEnd(away)).not.toMatchObject(RULING);
+    // Its save needs no ruling: a success ends the fear.
+    const free = resolved(
+      endTurn({
+        state: standsStill(away),
+        actorId: spellTargetId,
+        fills: [
+          savingThrowOutcomeFill(saveAtTurnEnd(away), [
+            { targetId: spellTargetId, succeeded: true, withoutRoll: true },
+          ]),
+        ],
+      }),
+    ).state;
+    expect(frightenedSourceIds(free, spellTargetId)).toEqual([]);
+
+    // The table still rules for a creature that sees the Ethereal Plane.
+    const seeing = seesInvisible(away, spellTargetId);
+    expect(frightenedSourceIdsToSight(seeing, spellTargetId)).toEqual([
+      spellCasterId,
+    ]);
+    expect(saveAtTurnEnd(seeing)).toMatchObject(RULING);
+  });
+
+  test("leaves an ally's aura, and is not in it on its return", () => {
+    const session = battle({
+      extraTargetIds: [allyId],
+      extraTargetSpellcasting: wizardSpellcasting({
+        cantrips: [],
+        preparedSpells: [spellRecord("aura_of_life")],
+        spellSlots: [{ spellLevel: 4, count: 1 }],
+      }),
+    });
+    const alliesTurn = endOtherTurn(endCastersTurn(castBlink(session), STAYS));
+    expect(currentActorId(alliesTurn)).toBe(allyId);
+    const aura = resolved(
+      resolveBattleSubject({
+        state: alliesTurn,
+        subject: spellAct({
+          session: battleRuntimeSessionWithState(session, alliesTurn),
+          spellId: "aura_of_life",
+          slotLevel: 4,
+        }).subject,
+        fills: [],
+      }),
+    ).state;
+    const auraRef = snapshotBattle(aura).emanationAuras[0]?.auraRef;
+    if (auraRef === undefined) throw new Error("Expected the ally's aura.");
+    const joined = resolved(
+      resolveBattleSubject({
+        state: aura,
+        subject: {
+          tag: "runtimeCommand",
+          actorId: allyId,
+          command: "reportEmanationAuraMembers",
+          originId: allyId,
+          auraRef,
+          memberIds: [spellCasterId],
+        },
+        fills: [],
+      }),
+    ).state;
+    const castersTurn = untilCastersTurn(joined);
+
+    expect(
+      endCastersTurn(castersTurn, STAYS).emanationAuraMembers,
+    ).toMatchObject([{ originId: allyId, memberIds: [spellCasterId] }]);
+    const away = endCastersTurn(castersTurn, VANISHES);
+    expect(away.emanationAuraMembers).toEqual([]);
+    // The table says so again if the caster comes back inside it.
+    expect(untilCastersTurn(away).emanationAuraMembers).toEqual([]);
+  });
+
   test("that is banished too goes back to the demiplane, not the fight", () => {
     const session = battle({
       targetSpellcasting: wizardSpellcasting({
@@ -691,6 +895,50 @@ describe("A caster on the Ethereal Plane", () => {
     expect(awayPlace(untilCastersTurn(phased))).toBe("harmlessDemiplane");
   });
 });
+
+/** The caster's next turn, on which it casts Blink. */
+function blinksNext(
+  session: BattleRuntimeSession,
+  state: BattleState,
+): BattleState {
+  return castBlink(
+    battleRuntimeSessionWithState(session, untilCastersTurn(state)),
+  );
+}
+
+/** The frightened creature has nowhere to run to. */
+function standsStill(state: BattleState): BattleState {
+  const flight = discoverBattleActCandidates(state).find(
+    ({ subject }) =>
+      subject.tag === "runtimeCommand" &&
+      subject.command === "executeCompelledFlee",
+  );
+  if (flight === undefined) throw new Error("Expected a flight.");
+  const { subject, initialHoles } = flight;
+  const stays = notTakenFill(requireHole(initialHoles, "movement"));
+  return resolved(resolveBattleSubject({ state, subject, fills: [stays] }))
+    .state;
+}
+
+function seesInvisible(state: BattleState, id: CombatantId): BattleState {
+  const creature = requireCombatant(state, id);
+  return {
+    ...state,
+    combatants: new Map(state.combatants).set(id, {
+      ...creature,
+      activeEffects: [
+        ...creature.activeEffects,
+        {
+          kind: "seeInvisibleAndEthereal",
+          effectRef: battleEffectExecutionRefForTest("blink-sees"),
+          sourceProcedureRef: battleProcedureExecutionRefForTest("blink-sees"),
+          sourceCombatantId: id,
+          expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(600) },
+        },
+      ],
+    }),
+  };
+}
 
 function castSpiritGuardians(session: BattleRuntimeSession): BattleState {
   const { state } = session;

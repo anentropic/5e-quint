@@ -5,6 +5,8 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { SHARED_HOST_TEST_TIMEOUT_MILLISECONDS } from "../../../scripts/shared-host-test-policy.mjs";
+import { ETHEREAL_PHASE_INSTRUCTION } from "./battle-table-fact-instructions.ts";
+import { fillBattleHoleInputSchema } from "./battle-tool-input.ts";
 import { createCharacter } from "./created-character.test-support.ts";
 import { attacksFrom, misses } from "./damage-reaction-answers.test-support.ts";
 import {
@@ -190,6 +192,17 @@ describe.each(SURFACES)("Blink played on the %s surface", (surface) => {
       ]);
     },
   );
+
+  played("tells the table where the caster comes back", async (table) => {
+    await castBlink(table);
+    await expect(table.endTurn()).rejects.toThrow("Nobody answers");
+    // The regular surface says it beside the fill, and ChatGPT beside the roll.
+    const told =
+      surface === "regular"
+        ? fillBattleHoleInputSchema
+        : await table.accepted("read_battle_state", {});
+    expect(JSON.stringify(told)).toContain(ETHEREAL_PHASE_INSTRUCTION);
+  });
 
   played(
     "keeps the caster on the Ethereal Plane out of an attack's reach",

@@ -1084,8 +1084,13 @@
   a 4 to 6 the caster is on the Ethereal Plane until the start of its next turn:
   the battle snapshot marks it with `awayFromBattlefield: "etherealPlane"`, and
   it is out of reach there as a banished creature is. A creature with See
-  Invisibility or Truesight still sees it. The table places it when it returns, within 10
-  feet of the space it left (ASSUMPTIONS A173).
+  Invisibility or Truesight still sees it. The table places it when it returns,
+  within 10 feet of the space it left. Dispel Magic doesn't end it yet
+  (ASSUMPTIONS A173).
+- While a creature isn't on the battlefield (Banishment, Blink), its Gust of Wind
+  doesn't blow, its Warding Bond shares no damage with it, and a creature it
+  frightens is no longer asked for the line of sight to it: its rolls have no
+  Disadvantage, and Fear's save at the end of the turn takes the save alone.
 
 - A creature's Stat Block condition immunities now keep every condition an
   active effect gives from affecting it. Until now only its immunity to Prone,

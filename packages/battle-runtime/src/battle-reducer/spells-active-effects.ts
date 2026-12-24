@@ -1,8 +1,5 @@
-import {
-  emanationAuraMembersEntry,
-  emanationAuraMembersWithout,
-} from "./emanation-aura.ts";
-import { normalizeBattleGrapples } from "./creature-state-leaves.ts";
+import { emanationAuraMembersWithout } from "./emanation-aura.ts";
+import { stateWithoutTiesOffBattlefield } from "./battlefield-ties.ts";
 import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
@@ -2023,26 +2020,6 @@ export function applyFailedSaveSpellConditionEffects(
     invocation.sourceProcedureRef,
     appliedEffect,
   );
-}
-
-/**
- * A creature that leaves the battlefield leaves its grapples and the Emanations
- * it is in, and its own Emanations lose the members they had there.
- */
-function stateWithoutTiesOffBattlefield(state: BattleState): BattleState {
-  const isAway = (id: CombatantId) =>
-    combatantIsAwayFromBattlefield(state.combatants.get(id));
-  return normalizeBattleGrapples({
-    ...state,
-    emanationAuraMembers: state.emanationAuraMembers.flatMap((entry) =>
-      isAway(entry.originId)
-        ? []
-        : emanationAuraMembersEntry(
-            entry,
-            entry.memberIds.filter((id) => !isAway(id)),
-          ),
-    ),
-  });
 }
 
 /** The ending clause of a condition effect whose target repeats the save. */

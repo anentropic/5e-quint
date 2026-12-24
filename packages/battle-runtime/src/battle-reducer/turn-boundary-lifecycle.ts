@@ -33,6 +33,7 @@ import {
 } from "../active-effect/condition-ledger.ts";
 import { activeEffectOutlivesSource } from "../active-effect/source.ts";
 import { combatantAfterTransportsLastedFullDuration } from "./away-from-battlefield.ts";
+import { canBeWithinLineOfSight } from "./frightened-source-sight.ts";
 import { singleDiceRollForHole } from "./fill-hole-protocol.ts";
 import { resolveTurnEndEtherealPhase } from "./turn-end-ethereal-phase.ts";
 import {
@@ -2656,7 +2657,11 @@ function conditionEndTurnSavingThrowOutcomeHole(
       save: effect.end.save,
       ...optionalProperty(
         "onlyWithoutLineOfSightToSource",
-        effect.end.onlyWithoutLineOfSightToSource,
+        // A source out of everyone's sight leaves the table nothing to rule on.
+        state === undefined ||
+          canBeWithinLineOfSight(state, targetId, effect.sourceCombatantId)
+          ? effect.end.onlyWithoutLineOfSightToSource
+          : undefined,
       ),
     },
   };

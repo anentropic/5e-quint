@@ -1388,8 +1388,8 @@ The observer's senses are its Stat Block's or Wild Shape form's, plus those of
 its class features, Eldritch Invocations (Devil's Sight) and species traits,
 including the lineage it chose (a Drow's Darkvision). In Wild Shape its species
 traits' senses, the lineage's among them, are set aside. Where two sources give
-the same sense, the longer range counts. No effect puts a combatant on the
-Ethereal Plane yet. Attack rolls keep their own contributions: Truesight within
+the same sense, the longer range counts. Blink puts its caster on the Ethereal
+Plane (A173). Attack rolls keep their own contributions: Truesight within
 range takes away an Invisible creature's attack benefit against that observer, as
 See Invisibility and Blindsight already did. Blur's Disadvantage goes when the
 attacker perceives the caster with Blindsight or Truesight within range; where
@@ -3339,20 +3339,34 @@ turn, before anything else that turn starts with. That holds after the tenth
 roll too, although the minute may run out a little earlier in the round. While
 it is away it is out of reach the way a creature in Banishment's demiplane is
 (A119): it can't be targeted or affected, it can't react, and its grapples, its
-auras, its light and the Emanations that move with it are gone from the
-battlefield. An area it left there, such as a Wall of Fire, goes on, and so do
-its Concentration and the spells on it. Nobody on the battlefield sees it except
-a creature that sees the Ethereal Plane, with See Invisibility or Truesight,
-which still can't reach it.
+auras, its light and the areas that start from it (Spirit Guardians, Gust of
+Wind) are gone from the battlefield. It leaves the auras of others, and is in
+them again when the table says so. Its Warding Bond gives it none of the damage
+the other creature takes. An area it left there, such as a Wall of Fire, goes
+on, and so do its Concentration and the spells on it. Nobody on the battlefield
+sees it except a creature that sees the Ethereal Plane, with See Invisibility or
+Truesight, or by a trait the table knows of (a Ghost's Ethereal Sight), which
+still can't reach it. So a creature its Fear frightens has no line of sight to
+it, unless it sees that plane and the table rules that it does.
 
 A banished caster that rolls 4 to 6 goes from the demiplane to the Ethereal
 Plane, and at the start of its next turn it is back in the demiplane if
 Banishment still lasts. A second casting of Blink replaces the first.
 
-The table places the caster when it returns, and knows of anyone else on the
-Ethereal Plane. The spell ends at once for a caster already there. That never
-comes up in battle: nothing else takes a creature there, and Blink has its
-caster back before the next roll.
+The table settles the rest:
+
+- It places the caster when it returns: in an unoccupied space of the caster's
+  choice that the caster can see within 10 feet of the space it left, or, if
+  there is none, in the nearest unoccupied space.
+- It tells the caster what it sees while it is away: the plane it left, in shades
+  of gray, up to 60 feet.
+- It knows of anyone else on the Ethereal Plane. The model takes no other
+  creature there, but a Phase Spider or a Ghost can go. The two could affect each
+  other by the rules, and the model refuses it, as it knows of one battlefield
+  only. A caster already there when it rolls would end the spell; Blink has it
+  back before each roll.
+- Dispel Magic and Antimagic Field don't reach the effect. To end the spell the
+  table answers each roll that is left with a 1.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md:842`, "Blink": "Roll 1d6
 at the end of each of your turns for the duration. On a roll of 4–6, you vanish
@@ -3367,8 +3381,8 @@ Effects"), so it could roll before an area's end-of-turn effect and vanish from
 it. The model has one order, and a table that wants the other reports no save
 for the area. The rules don't say whether a spell already on the battlefield
 counts as the caster affecting creatures there: the model takes the sentence to
-be about what the caster does while it is away, and about effects that are
-centred on it.
+be about what the caster does while it is away, and about effects that start
+from it or act on it.
 
 [Roll](packages/battle-runtime/src/battle-reducer/turn-end-ethereal-phase.ts) ·
 [Away from the battlefield](packages/battle-runtime/src/battle-reducer/away-from-battlefield.ts) ·
