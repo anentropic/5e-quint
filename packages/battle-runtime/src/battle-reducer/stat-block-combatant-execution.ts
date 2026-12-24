@@ -42,6 +42,11 @@ export function addBattleStatBlockCombatant(input: {
   readonly combatant: {
     readonly combatantId: CombatantId;
     readonly initiative: InitiativeScore;
+    /**
+     * The combatant whose turn its own follows, with the same Initiative.
+     * Omission puts it after everyone it ties with.
+     */
+    readonly directlyAfter?: CombatantId;
     readonly admission: AdmittedBattleStatBlockCombatant;
     readonly currentHp: Hp;
     readonly tempHp: Hp;
@@ -107,7 +112,46 @@ export function addBattleStatBlockCombatant(input: {
     size: initialization.size,
     origin: { kind: "statBlock", ...origin },
   };
-  const entries = initiativeEntries(input.state.initiative);
+  const executionScopeCursors = new Map(input.state.executionScopeCursors);
+  executionScopeCursors.set(combatant.combatantId, {
+    kind: "active",
+    nextScopeOrdinal: battleExecutionScopeCursor(
+      combatant.admission.cursorTransition.to,
+    ),
+  });
+  return Result.succeed({
+    ...input.state,
+    initiative: insertAtOrderIndex(
+      input.state.initiative,
+      initiativeInsertionIndex(input.state, combatant),
+      {
+        creature: combatant.combatantId,
+        initiative: combatant.initiative,
+      },
+    ),
+    combatants: new Map(input.state.combatants).set(
+      combatant.combatantId,
+      creature,
+    ),
+    executionScopeCursors,
+  });
+}
+
+function initiativeInsertionIndex(
+  state: BattleState,
+  combatant: {
+    readonly initiative: InitiativeScore;
+    readonly directlyAfter?: CombatantId;
+  },
+): number {
+  const entries = initiativeEntries(state.initiative);
+  if (combatant.directlyAfter !== undefined) {
+    return (
+      entries.findIndex(
+        ({ creature }) => creature === combatant.directlyAfter,
+      ) + 1
+    );
+  }
   const firstLower = entries.findIndex(
     (entry) => entry.initiative < combatant.initiative,
   );
@@ -121,29 +165,9 @@ export function addBattleStatBlockCombatant(input: {
       : entries
           .slice(firstTie)
           .findIndex((entry) => entry.initiative !== combatant.initiative);
-  const insertionIndex =
-    firstTie === -1
-      ? orderedIndex
-      : firstTie + (tieLength === -1 ? entries.length - firstTie : tieLength);
-  const executionScopeCursors = new Map(input.state.executionScopeCursors);
-  executionScopeCursors.set(combatant.combatantId, {
-    kind: "active",
-    nextScopeOrdinal: battleExecutionScopeCursor(
-      combatant.admission.cursorTransition.to,
-    ),
-  });
-  return Result.succeed({
-    ...input.state,
-    initiative: insertAtOrderIndex(input.state.initiative, insertionIndex, {
-      creature: combatant.combatantId,
-      initiative: combatant.initiative,
-    }),
-    combatants: new Map(input.state.combatants).set(
-      combatant.combatantId,
-      creature,
-    ),
-    executionScopeCursors,
-  });
+  return firstTie === -1
+    ? orderedIndex
+    : firstTie + (tieLength === -1 ? entries.length - firstTie : tieLength);
 }
 
 type StatBlockCombatantIdentityIssue =
