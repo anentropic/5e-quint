@@ -629,15 +629,26 @@ export function multiattackDispatchProcedureOrdinals(
     : [dispatch.procedureOrdinal];
 }
 
-/** Every dispatch of a Multiattack, whichever of its two options has it. */
-export function multiattackDispatches(procedure: {
-  readonly dispatches: ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>;
-  readonly alternativeDispatches?:
-    | ReadonlyNonEmptyArray<AuthoredMultiattackDispatch>
-    | undefined;
-}): ReadonlyNonEmptyArray<AuthoredMultiattackDispatch> {
-  const [first, ...rest] = procedure.dispatches;
-  return [first, ...rest, ...(procedure.alternativeDispatches ?? [])];
+type MultiattackWithOptions<TDispatch> = {
+  readonly dispatches: ReadonlyNonEmptyArray<TDispatch>;
+  readonly alternativeDispatches?: ReadonlyNonEmptyArray<TDispatch> | undefined;
+};
+
+/** The sets of dispatches a Multiattack lets the creature choose between. */
+export function multiattackOptions<TDispatch>(
+  procedure: MultiattackWithOptions<TDispatch>,
+): ReadonlyNonEmptyArray<ReadonlyNonEmptyArray<TDispatch>> {
+  return procedure.alternativeDispatches === undefined
+    ? [procedure.dispatches]
+    : [procedure.dispatches, procedure.alternativeDispatches];
+}
+
+/** Every dispatch of a Multiattack, whichever of its options has it. */
+export function multiattackDispatches<TDispatch>(
+  procedure: MultiattackWithOptions<TDispatch>,
+): ReadonlyNonEmptyArray<TDispatch> {
+  const [[first, ...rest], ...others] = multiattackOptions(procedure);
+  return [first, ...rest, ...others.flat()];
 }
 
 /** The Gear entry at a one-based ordinal, in authored order. */

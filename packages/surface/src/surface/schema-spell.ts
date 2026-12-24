@@ -3,6 +3,7 @@ import { AttackHitTriggerSchema } from "./schema-attack-outcome.ts";
 import {
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
   multiattackDispatchProcedureOrdinals,
+  multiattackOptions,
   statBlockGearEntry,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
@@ -7589,12 +7590,9 @@ function hasExecutableMultiattackDispatches(
     if (entry.kind !== "executable" || entry.procedure.kind !== "multiattack") {
       return true;
     }
-    const options = [
-      entry.procedure.dispatches,
-      ...(entry.procedure.alternativeDispatches === undefined
-        ? []
-        : [entry.procedure.alternativeDispatches]),
-    ].map((dispatches) => dispatches.map(multiattackDispatchProcedureOrdinals));
+    const options = multiattackOptions(entry.procedure).map((dispatches) =>
+      dispatches.map(multiattackDispatchProcedureOrdinals),
+    );
     const ordinals = options.flat(2);
     return (
       options

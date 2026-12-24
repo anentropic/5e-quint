@@ -5,6 +5,7 @@ import type {
 } from "../surface/stat-block-types.ts";
 import {
   multiattackDispatchProcedureOrdinals,
+  multiattackOptions,
   type AuthoredMultiattackDispatch,
 } from "../surface/stat-block-types.ts";
 import { Match } from "effect";
@@ -183,12 +184,9 @@ function traceStandaloneProcedures(
         }),
         multiattack: (multiattack) => ({
           atomKind: "multiattack",
-          detail: `${multiattack.perLivingHead === true ? "per living head, " : ""}dispatches: ${[
-            multiattack.dispatches,
-            ...(multiattack.alternativeDispatches === undefined
-              ? []
-              : [multiattack.alternativeDispatches]),
-          ]
+          detail: `${multiattack.perLivingHead === true ? "per living head, " : ""}dispatches: ${multiattackOptions(
+            multiattack,
+          )
             .map(describeMultiattackDispatches)
             .join(", or ")}`,
         }),
