@@ -20,8 +20,8 @@ module statBlockZeroHitPointsOnHitTests {
     assert(resultOfHit(DiesAndIsAbsorbed, DROP, NoReplacement) == DeadWithoutBody),
   }
 
-  run massiveDamageChangesNothing = all {
-    assert(resultOfHit(BecomesStable, MASSIVE_DROP, NoReplacement) == StableAtZero),
+  run massiveDamageStillKills = all {
+    assert(resultOfHit(BecomesStable, MASSIVE_DROP, NoReplacement) == Dead),
     assert(resultOfHit(DiesAndIsAbsorbed, MASSIVE_DROP, NoReplacement) == DeadWithoutBody),
   }
 
@@ -33,12 +33,14 @@ module statBlockZeroHitPointsOnHitTests {
   }
 
   run relentlessEnduranceNeedsATargetNotKilledOutright = all {
-    assert(resultOfHit(BecomesStable, MASSIVE_DROP, RelentlessEndurance) == StaysAtOneHitPoint),
+    assert(resultOfHit(BecomesStable, DROP, RelentlessEndurance) == StaysAtOneHitPoint),
+    assert(resultOfHit(BecomesStable, MASSIVE_DROP, RelentlessEndurance) == Dead),
     assert(resultOfHit(DiesAndIsAbsorbed, DROP, RelentlessEndurance) == DeadWithoutBody),
   }
 
   run onlyAStableTargetHasTheConditions = all {
     assert(conditionsFromHit(StableAtZero, NOT_IMMUNE) == POISONED_AND_PARALYZED),
+    assert(conditionsFromHit(Dead, NOT_IMMUNE) == NO_CONDITIONS),
     assert(conditionsFromHit(DeadWithoutBody, NOT_IMMUNE) == NO_CONDITIONS),
     assert(conditionsFromHit(StaysAtOneHitPoint, NOT_IMMUNE) == NO_CONDITIONS),
     assert(conditionsFromHit(RiderDoesNothing, NOT_IMMUNE) == NO_CONDITIONS),

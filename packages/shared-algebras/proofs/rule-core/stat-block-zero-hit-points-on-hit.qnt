@@ -11,7 +11,7 @@
 //   to 0 Hit Points by this attack. Its body is then absorbed into the mouther,
 //   leaving only equipment behind."
 // - playing-the-game.md, Dropping to 0 Hit Points: a creature "either dies
-//   outright or falls unconscious"; Knocking Out a Creature.
+//   outright or falls unconscious"; Instant Death; Knocking Out a Creature.
 // - ASSUMPTIONS.md A165: who becomes Stable, a target that already had 0 Hit
 //   Points, and what replaces the drop.
 module statBlockZeroHitPointsOnHit {
@@ -35,6 +35,7 @@ module statBlockZeroHitPointsOnHit {
     | RiderDoesNothing
     | StaysAtOneHitPoint
     | StableAtZero
+    | Dead
     | DeadWithoutBody
 
   type Immunities = { poisoned: bool, paralyzed: bool }
@@ -45,25 +46,30 @@ module statBlockZeroHitPointsOnHit {
 
   pure val NO_CONDITIONS: Conditions = { poisoned: false, paralyzed: false }
 
-  /// Relentless Endurance needs a creature that isn't killed outright, and the
-  /// mouther's Bite kills. The other two answer either attack.
-  pure def replacementApplies(rider: ZeroHitPointRider, replacement: Replacement): bool =
+  /// The mouther's Bite always kills. An attack that leaves its target Stable
+  /// kills it only with damage left over that equals its Hit Point maximum.
+  pure def killsOutright(rider: ZeroHitPointRider, damagePastMaximum: bool): bool =
+    rider == DiesAndIsAbsorbed or damagePastMaximum
+
+  /// Relentless Endurance needs a creature that isn't killed outright. The other
+  /// two answer any drop.
+  pure def replacementApplies(killed: bool, replacement: Replacement): bool =
     match replacement {
       | NoReplacement => false
       | DamageProtection => true
       | KnockOut => true
-      | RelentlessEndurance => rider == BecomesStable
+      | RelentlessEndurance => not(killed)
     }
 
-  /// How much damage is left over changes neither rider's result.
   pure def resultOfHit(rider: ZeroHitPointRider, outcome: HitPointOutcome, replacement: Replacement): ZeroHitPointResult =
     match outcome {
       | HitPointsLeft => RiderDoesNothing
       | AlreadyAtZero => RiderDoesNothing
-      | ReducedToZero(_) =>
-          if (replacementApplies(rider, replacement)) StaysAtOneHitPoint
-          else if (rider == BecomesStable) StableAtZero
-          else DeadWithoutBody
+      | ReducedToZero(drop) =>
+          if (replacementApplies(killsOutright(rider, drop.damagePastMaximum), replacement)) StaysAtOneHitPoint
+          else if (rider == DiesAndIsAbsorbed) DeadWithoutBody
+          else if (drop.damagePastMaximum) Dead
+          else StableAtZero
     }
 
   pure def conditionsFromHit(result: ZeroHitPointResult, immunities: Immunities): Conditions =
