@@ -35,6 +35,7 @@ import {
   currentActorId,
 } from "./creature-state-leaves.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
+import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { itemMagicReaches } from "./item-area-save-damage.ts";
 import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
@@ -159,6 +160,9 @@ export function boltSaveHole(
   { attack, bolt }: ThrowableWeapon,
 ): BoltSaveHole {
   const { save, targetRangeFeet, lineWidthFeet } = bolt;
+  const targetIds = combatantIdsOnBattlefield(state).filter(
+    (targetId) => targetId !== actorId && itemMagicReaches(state, targetId),
+  );
   return {
     kind: "savingThrowOutcome",
     ...boltHoleKey(state, actorId, attack.weaponObjectId, "save"),
@@ -171,12 +175,15 @@ export function boltSaveHole(
     ...unitFeatureSavingThrowProjection({
       state,
       actorId,
-      targetIds: combatantIdsOnBattlefield(state).filter(
-        (targetId) => targetId !== actorId && itemMagicReaches(state, targetId),
-      ),
+      targetIds,
       ability: save.ability,
       dc: { kind: "fixed", dc: save.dc },
       against: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
+    }),
+    ...damageTakenReactionRequestsField(state, {
+      damageSourceId: actorId,
+      damagedIds: targetIds,
+      distanceIsAsked: false,
     }),
   };
 }
