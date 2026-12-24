@@ -12,6 +12,11 @@
   each names a creature. Savage Attacker, Great Weapon Fighting, Peerless Aim and
   a spell's extra weapon damage now count on an object instead of refusing it.
   Grapple and Shove still need a creature.
+- The MCP tools ask for an object where an attack can hit one: the input of
+  `fill_battle_hole` says how to answer with an `objectTargetChoice`, and on the
+  ChatGPT surface the target question's `fillSchema` takes that answer. Before,
+  the schema took only creatures, and nothing at all when no creature was there
+  to attack.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,

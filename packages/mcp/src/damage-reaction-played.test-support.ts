@@ -72,6 +72,7 @@ export const PlayedSchema = Schema.Struct({
         Schema.Struct({
           tag: Schema.String,
           message: Schema.optionalKey(Schema.String),
+          objectDamages: Schema.optionalKey(Schema.Array(JsonSchema)),
         }),
       ),
     }),
@@ -80,6 +81,11 @@ export const PlayedSchema = Schema.Struct({
     Schema.Struct({
       acts: Schema.optionalKey(Schema.Array(ActSchema)),
       readyCalls: Schema.optionalKey(Schema.Array(ReadyCallSchema)),
+      inputs: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({ holeId: Schema.String, fillSchema: JsonSchema }),
+        ),
+      ),
     }),
   ),
 });

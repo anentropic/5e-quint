@@ -10,6 +10,10 @@ export const STRAIGHT_MOVEMENT_INSTRUCTION =
 export const FORCED_MOVEMENT_INSTRUCTION =
   "When hole.attack.forcedMovementRider is present, a hit pushes or pulls the target: include one attackForcedMovement fact {attackerId, targetId, disposition}, where disposition is {kind: pushed (awayFromAttacker) or pulled (towardAttacker), distanceFeet, destinationId, provokesOpportunityAttacks: false}, or {kind: blocked, distanceFeet, reason, provokesOpportunityAttacks: false} when nothing lets the target move; without it a hit leaves the target where it is, and a miss ignores it.";
 
+/** SRD 5.2.1 "Making an Attack" and "Breaking Objects". */
+export const OBJECT_TARGET_INSTRUCTION =
+  "When hole.attack.acceptsObjectTarget is true, the attack can target an object instead of a creature, also when hole.choices is empty: send this fill with kind objectTargetChoice, the hole's holeId, the table's id for the object as value, and one attackObjectTarget fact {actorId: hole.attack.actorId, objectId, range, attackerCanSeeObject, cover, armorClass, damageDisposition} in place of attackTargetDistance and rangedAttackEnemyProximity. range is {kind: meleeReach} for an object within reach, or {kind: rangedRange, band: normal or long, enemyWithin5FeetCanSeeAttacker} when hole.attack.targetConstraint.kind is rangedRange. cover is none, half or threeQuarters; an object behind Total Cover can't be the target. The table sets the armorClass and the damageDisposition: hitPoints, hitPointsWithDamageThreshold, or tableResolved to judge the damage itself. Add flammability to the fact when hole.attack.requiresObjectFlammability is true. The battle doesn't keep the object: objectDamages in the result reports its nextHitPoints, to state again for the next attack on it.";
+
 /** SRD 5.2.1 "Wind Wall" (ASSUMPTIONS A155). */
 export const PROJECTILE_DEFLECTION_INSTRUCTION =
   "When the target is behind a wall listed in hole.attack.projectileDeflectingEffectRefs and the projectile is ordinary (an arrow, not a boulder), set projectileDeflectedBy to that wall on the target's attackTargetDistance or attackObjectTarget fact: the attack misses.";
