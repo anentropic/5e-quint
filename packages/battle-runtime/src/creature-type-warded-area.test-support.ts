@@ -1,5 +1,6 @@
 import type { CreatureType } from "@dnd/shared/game-facts";
-import { spellSlotLevel } from "@dnd/shared/types";
+import type { StatBlockRecord } from "@dnd/surface/surface/types";
+import { movementFeet, spellSlotLevel } from "@dnd/shared/types";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
   requireCharacterSpellProcedureRefForTest,
@@ -35,11 +36,22 @@ export const wardAreaId = battleAreaId("warded-area");
 export const fiendId = combatantId("warded-area-fiend");
 export const beastId = combatantId("warded-area-beast");
 
+/** A point as far away as the spell reaches. */
+export const WARD_POINT = {
+  ...POINT_IN_PLAIN_VIEW,
+  distanceFeet: movementFeet(10),
+};
+
 export type WardChoice = Partial<BattleCreatureTypeWardedAreaChoice>;
 
 /** A caster of the ward and a target, with a Fiend and a Beast after them. */
 export function wardBattle(
-  input: Omit<Parameters<typeof spellBattle>[0], "statBlockTargets"> = {},
+  {
+    fiend = statBlockWithCreatureType("fiend"),
+    ...input
+  }: Omit<Parameters<typeof spellBattle>[0], "statBlockTargets"> & {
+    readonly fiend?: StatBlockRecord;
+  } = {},
   otherSpellIds: readonly string[] = [],
 ): BattleRuntimeSession {
   return spellBattle({
@@ -54,7 +66,7 @@ export function wardBattle(
     statBlockTargets: [
       {
         combatantId: fiendId,
-        statBlock: statBlockWithCreatureType("fiend"),
+        statBlock: fiend,
         initiative: 4,
       },
       {
@@ -152,7 +164,7 @@ export function wardFill(
       value: {
         kind: "creatureTypeWardedArea",
         areaId: wardAreaId,
-        casterSightFacts: POINT_IN_PLAIN_VIEW,
+        casterSightFacts: WARD_POINT,
         creatureTypes: ["fiend"],
         direction: "keepsOut",
         insideIds: [],

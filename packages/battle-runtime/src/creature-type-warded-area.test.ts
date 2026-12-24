@@ -25,9 +25,11 @@ import {
   applyCondition,
   battleEffectExecutionRefForTest,
   assertBattleSnapshotCodecRoundTripForTest,
+  monsterMultiattackStatBlock,
   testBattleCreatureStateWithConditions,
 } from "./battle-runtime.test-support.ts";
-import type { BattleRuntimeSession, BattleState } from "./index.ts";
+import type { BattleFill, BattleRuntimeSession, BattleState } from "./index.ts";
+import { afterMultiattack } from "./stat-block-attack-rider.test-support.ts";
 import {
   attackTargetFill,
   requireResultHole,
@@ -36,6 +38,7 @@ import {
 import {
   savingThrowOutcomeFill,
   spellAct,
+  spellTargetListFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
   conditionApplicationPreventedByCreatureTypeProtection,
@@ -374,7 +377,14 @@ describe("the save to cross a ward by magic", () => {
   test("can come on another creature's turn", () => {
     const session = ward("keepsOut", []);
     expect(currentActorId(session.state)).toBe(spellCasterId);
-    expect(crossingActs(session.state)).toEqual([]);
+    expect(crossingActs(session.state).map(({ subject }) => subject)).toEqual([
+      {
+        tag: "runtimeCommand",
+        actorId: fiendId,
+        command: "creatureTypeWardedAreaCrossingSave",
+        effectRef: onlyWard(session.state).effectRef,
+      },
+    ]);
     expect(crossingSave(session, fiendId).asked.tag).toBe("needsHoles");
   });
 
@@ -537,4 +547,93 @@ test("a ward cast with a creature already inside protects at once", () => {
   expect(hindered(withState(ready, state), fiendId, spellTargetId)).toEqual(
     HINDERED,
   );
+});
+
+/** The Fiend's turn, under the caster's Command to grovel. */
+function toldToGrovel(): BattleRuntimeSession {
+  const battle = wardBattle(
+    {
+      spellSlots: [
+        { spellLevel: 1, count: 1 },
+        { spellLevel: 3, count: 1 },
+      ],
+    },
+    ["command"],
+  );
+  const session = atNextTurnOf(
+    withWard(battle, { insideIds: [spellTargetId] }),
+    spellCasterId,
+  );
+  const { state } = session;
+  const { subject, initialHoles } = spellAct({ session, spellId: "command" });
+  const option = requireHole(initialHoles, "compelledBehaviorOptionChoice");
+  const chosen: readonly BattleFill[] = [
+    spellTargetListFill(
+      requireHole(initialHoles, "spellTargetList"),
+      spellCasterId,
+      "command",
+      [fiendId],
+    ),
+    {
+      kind: "compelledBehaviorOptionChoice",
+      holeId: option.holeId,
+      value: "grovel",
+    },
+  ];
+  const save = requireResultHole(
+    resolveBattleSubject({ state, subject, fills: chosen }),
+    "savingThrowOutcome",
+  );
+  const failed = savingThrowOutcomeFill(save, [
+    { targetId: fiendId, succeeded: false, withoutRoll: true },
+  ]);
+  const commanded = requireResolved(
+    resolveBattleSubject({ state, subject, fills: [...chosen, failed] }),
+  ).state;
+  return atNextTurnOf(withState(session, commanded), fiendId);
+}
+
+/** The Fiend's turn, between the attacks of its Multiattack. */
+function amidMultiattack(): BattleRuntimeSession {
+  const base = monsterMultiattackStatBlock();
+  const fiend = {
+    ...base,
+    statBlock: { ...base.statBlock, creatureType: "fiend" as const },
+  };
+  const session = atNextTurnOf(
+    withWard(wardBattle({ fiend }), { insideIds: [spellTargetId] }),
+    fiendId,
+  );
+  return withState(session, afterMultiattack(session.state));
+}
+
+describe("the table's reports on a turn that leaves its creature little else", () => {
+  test.each([
+    ["a Command to grovel", toldToGrovel, "executeCompelledGrovel"],
+    ["an open Multiattack", amidMultiattack, "endTurn"],
+  ] as const)("take the offered acts during %s", (_name, turn, owed) => {
+    const session = turn();
+    const offered = discoverBattleActCandidates(session.state).flatMap(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" ? [subject.command] : [],
+    );
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        owed,
+        "reportCreatureTypeWardedAreaOccupants",
+        "creatureTypeWardedAreaCrossingSave",
+      ]),
+    );
+    const pushedOut = requireResolved(reportInside(session, [])).state;
+    expect(onlyWard(pushedOut).insideIds).toEqual([]);
+    const { asked, resolve } = crossingSave(session, fiendId);
+    const crossed = requireResolved(
+      resolve([
+        savingThrowOutcomeFill(requireResultHole(asked, "savingThrowOutcome"), [
+          { targetId: fiendId, succeeded: true, withoutRoll: true },
+        ]),
+      ]),
+    ).state;
+    expect(onlyWard(crossed).insideIds).toEqual([spellTargetId, fiendId]);
+  });
 });

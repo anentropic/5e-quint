@@ -29,6 +29,7 @@ import {
   fiendId,
   onlyWard,
   readyToComplete,
+  WARD_POINT,
   wardAreaId,
   wardBattle,
   wardFill,
@@ -36,7 +37,10 @@ import {
   withState,
   withWard,
 } from "./creature-type-warded-area.test-support.ts";
-import { POINT_IN_PLAIN_VIEW } from "./call-lightning.test-support.ts";
+import {
+  battleActSpellPresentation,
+  discoverBattleActs,
+} from "./battle-act-composition.ts";
 import { battleAreaId, combatantId } from "./identity.ts";
 import {
   BattleFillSchema,
@@ -190,22 +194,24 @@ describe("creature-type warded area admission", () => {
 });
 
 describe("a character casting a spell that takes a minute", () => {
-  test("offers only the casting's first Magic action", () => {
-    const commands = discoverBattleActCandidates(wardBattle().state).flatMap(
-      ({ subject }) =>
-        subject.tag === "actionSpell"
-          ? [subject.tag]
-          : subject.tag === "runtimeCommand" &&
-              subject.command === "startSpellCasting"
-            ? [subject.command]
-            : [],
+  test("offers only the casting's first Magic action, at each slot level", () => {
+    const acts = discoverBattleActs(wardBattle()).filter(
+      (act) => battleActSpellPresentation(act) !== undefined,
     );
-    // One for each slot level it can be cast at.
-    expect(commands).toEqual([
-      "startSpellCasting",
-      "startSpellCasting",
-      "startSpellCasting",
-    ]);
+    // Whoever looks for a spell's act tells the casting's start by its subject.
+    expect(
+      acts.map(({ subject, label, summary }) => ({
+        command: "command" in subject && subject.command,
+        label,
+        summary,
+      })),
+    ).toEqual(
+      [3, 5, 8].map((level) => ({
+        command: "startSpellCasting",
+        label: "Start Casting Magic Circle",
+        summary: `Start casting Magic Circle at level ${level} with this turn's Magic action.`,
+      })),
+    );
   });
 
   test("takes ten turns' Magic actions and Concentration, then the slot", () => {
@@ -333,6 +339,7 @@ describe("casting the warded area", () => {
         kind: "creatureTypeWardedCylinder",
         radiusFeet: movementFeet(10),
         heightFeet: movementFeet(20),
+        rangeFeet: movementFeet(10),
         creatureTypeChoices: AFFECTED_TYPES,
       },
     );
@@ -414,8 +421,23 @@ describe("casting the warded area", () => {
   test.each([
     [
       "an unseen point",
-      { casterSightFacts: { ...POINT_IN_PLAIN_VIEW, hasSightLine: false } },
+      { casterSightFacts: { ...WARD_POINT, hasSightLine: false } },
       "The caster must see the point the warded area is centered on.",
+    ],
+    [
+      "a point out of range",
+      {
+        casterSightFacts: {
+          ...WARD_POINT,
+          distanceFeet: movementFeet(15),
+        },
+      },
+      "The point the warded area is centered on must be within 10 feet of the caster.",
+    ],
+    [
+      "a point behind Total Cover",
+      { casterSightFacts: { ...WARD_POINT, cover: "total" } },
+      "The point the warded area is centered on can't be behind Total Cover.",
     ],
     [
       "no name",

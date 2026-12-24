@@ -959,7 +959,10 @@ export function spellAreaChoiceHole(
     holeInstanceKey: holeInstanceKey(holeKey),
     label: `Spell area`,
     sourceProcedureRef: invocation.sourceProcedureRef,
-    area: invocation.targeting,
+    area:
+      invocation.procedure === "creatureTypeWardedArea"
+        ? { ...invocation.targeting, rangeFeet: invocation.rangeFeet }
+        : invocation.targeting,
   };
 }
 
