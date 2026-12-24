@@ -55,6 +55,7 @@ import {
   spellTargetFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
+import { withDefense } from "./weapon-attack-routes.test-support.ts";
 
 const CHROMATIC_ORB = "chromatic_orb";
 const allyId = combatantId("chromatic-orb-reactions-ally");
@@ -582,6 +583,36 @@ describe("Chromatic Orb past a duplicate, with Reactions and saves on the way", 
     });
   });
 
+  test("resumes at each question after Sanctuary moves the orb onto a duplicate", () => {
+    expect(
+      castOrb({
+        session: orbBattle({
+          wizardSpells: [mirrorImageUnitId, "sanctuary"],
+          allySpells: ["shield"],
+          beforeTurn: (session) =>
+            withDefense(ward(allyId)(session), wizardId, "mirrorImage"),
+        }),
+        chain: [
+          { target: allyId, redirectedTo: wizardId },
+          { target: guardId },
+          { target: allyId },
+        ],
+        reopen: (pending) => restoredCast(savedCast(pending)),
+      }),
+    ).toEqual({ ...settled, windows: [guardId, allyId] });
+  });
+
+  test("is refused with a target it didn't aim at the duplicate of", () => {
+    expect(
+      restoreForged(
+        { session: mirrored(), chain: at(wizardId, allyId, guardId) },
+        { chainTargetIds: [guardId] },
+      ),
+    ).toMatchObject({
+      failure: "Saved spell attack sequence progress has no admitted attack.",
+    });
+  });
+
   test("a creature whose duplicate took the hit isn't a target again", () => {
     expect(() =>
       castOrb({ session: mirrored(), chain: at(wizardId, allyId, wizardId) }),
@@ -617,27 +648,7 @@ describe("a saved Chromatic Orb", () => {
       forged: { chainTargetIds: [guardId] },
     },
   ])("is refused with $name", ({ forged }) => {
-    const archives: SavedCast[] = [];
-    castOrb({
-      session,
-      chain,
-      reopen: (pending) => {
-        archives.push(savedCast(pending));
-        return pending;
-      },
-    });
-    const progress = archives
-      .flatMap((archive) =>
-        openWindowProgress(archive.sessions).map((found) => ({
-          archive,
-          found,
-        })),
-      )
-      .find(({ found }) => found.partIndex === 1);
-    if (progress === undefined) throw new Error("Expected the leap's window.");
-    Object.assign(progress.found, forged);
-
-    expect(restoreBattleRuntimeContinuation(progress.archive)).toMatchObject({
+    expect(restoreForged({ session, chain }, forged)).toMatchObject({
       failure: "Saved spell attack sequence progress has no admitted attack.",
     });
   });
@@ -657,6 +668,32 @@ describe("a saved Chromatic Orb", () => {
     ).toThrow("Chained spell continuation does not match this cast.");
   });
 });
+
+/** Restores a cast saved in the first leap's window, with its progress forged. */
+function restoreForged(
+  cast: Pick<Parameters<typeof castOrb>[0], "session" | "chain">,
+  forged: object,
+) {
+  const archives: SavedCast[] = [];
+  castOrb({
+    ...cast,
+    reopen: (pending) => {
+      archives.push(savedCast(pending));
+      return pending;
+    },
+  });
+  const progress = archives
+    .flatMap((archive) =>
+      openWindowProgress(archive.sessions).map((found) => ({
+        archive,
+        found,
+      })),
+    )
+    .find(({ found }) => found.partIndex === 1);
+  if (progress === undefined) throw new Error("Expected the leap's window.");
+  Object.assign(progress.found, forged);
+  return restoreBattleRuntimeContinuation(progress.archive);
+}
 
 function openWindowProgress(
   sessions: readonly Pick<BattleRuntimeSession, "state">[],

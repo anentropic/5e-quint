@@ -112,6 +112,7 @@ import { spellEndTargetStateLethargyOwnershipIsValid } from "./battle-reducer/sp
 import { optionalProperty } from "./optional-property.ts";
 import {
   chainedSpellAttackRollHoleId,
+  chainedSpellTargetHoleId,
   spellAttackSequencePartAttackRollHoleId,
 } from "./battle-reducer/spells-damage-fills.ts";
 import { spellInvocationCastLevel } from "./battle-reducer/spells-effective-level.ts";
@@ -1510,43 +1511,52 @@ function retainedSpellAttackSequenceRollHoleIds(
       spellAttackSequencePartAttackRollHoleId(invocation, part),
     );
   if (invocation?.procedure !== "chainedSpellAttackDamage") return [];
-  const attackRollHoleIds = Array.from(
-    { length: Number(spellInvocationCastLevel(invocation)) + 1 },
-    (_, step) => chainedSpellAttackRollHoleId(invocation, step),
-  );
-  return retainedChainStepsHit(progress, attackRollHoleIds, fills)
-    ? attackRollHoleIds
+  return retainedChainStepsHit(progress, invocation, fills)
+    ? Array.from(
+        { length: Number(spellInvocationCastLevel(invocation)) + 1 },
+        (_, step) => chainedSpellAttackRollHoleId(invocation, step),
+      )
     : [];
 }
 
 /**
  * Whether each step before a chain's saved one hit: it damaged its target, or
- * rolled for the duplicates that could take the hit.
+ * it rolled for the duplicates of the creature it was aimed at.
  */
 function retainedChainStepsHit(
   progress: BattleSpellAttackSequenceProgress,
-  attackRollHoleIds: readonly BattleHoleId[],
+  invocation: Parameters<typeof chainedSpellAttackRollHoleId>[0],
   fills: readonly BattleFill[],
 ): boolean {
   const targetIds = progress.chainTargetIds ?? [];
   const damagedIds = progress.afterDamageEvents.map(
     ({ damagedId }) => damagedId,
   );
-  const rolledForDuplicates = (attackRollHoleId: BattleHoleId | undefined) =>
-    attackRollHoleId !== undefined &&
-    fills.some(
-      (fill) =>
-        fill.kind === "rolledDice" &&
-        fill.holeId === duplicateHitInterceptionRollHoleId(attackRollHoleId),
+  const rolledForDuplicatesOf = (targetId: CombatantId, step: number) => {
+    const targetHoleId = chainedSpellTargetHoleId(invocation, step);
+    const duplicatesHoleId = duplicateHitInterceptionRollHoleId(
+      chainedSpellAttackRollHoleId(invocation, step),
     );
+    return (
+      fills.some(
+        (fill) =>
+          fill.kind === "targetChoice" &&
+          fill.holeId === targetHoleId &&
+          fill.value === targetId,
+      ) &&
+      fills.some(
+        (fill) =>
+          fill.kind === "rolledDice" && fill.holeId === duplicatesHoleId,
+      )
+    );
+  };
   return (
     targetIds.length === Number(progress.partIndex) &&
     new Set(targetIds).size === targetIds.length &&
     damagedIds.every((damagedId) => targetIds.includes(damagedId)) &&
     targetIds.every(
       (targetId, step) =>
-        damagedIds.includes(targetId) ||
-        rolledForDuplicates(attackRollHoleIds[step]),
+        damagedIds.includes(targetId) || rolledForDuplicatesOf(targetId, step),
     )
   );
 }

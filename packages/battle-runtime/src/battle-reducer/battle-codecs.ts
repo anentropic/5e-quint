@@ -3861,6 +3861,7 @@ const BattleHolePayloadMembers = [
       kind: Schema.Literal("rolledDice"),
       critical: Schema.Boolean,
       sourceProcedureRef: BattleProcedureExecutionRef,
+      decidesOnlyLeap: Schema.optionalKey(Schema.Literal(true)),
       allocatedDamageDice: Schema.optionalKey(Schema.Never),
       spellTargetDamageRiders: Schema.optionalKey(
         Schema.Array(SpellTargetDamageRiderSchema),
