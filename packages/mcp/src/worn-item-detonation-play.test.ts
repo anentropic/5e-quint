@@ -17,9 +17,9 @@ import {
   levelFiveLegalFighterBuild,
 } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
 import { ownedWornItem } from "../../character-creation-runtime/src/worn-item.test-support.ts";
+import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import {
   hitPointsOf,
-  JsonSchema,
   SURFACES,
   Table,
   type Answer,
@@ -161,6 +161,9 @@ it.each(SURFACES)(
       ]);
       // 9d6 of 2 is 18, half on the save.
       expect(hitPointsOf(thrown, ENEMY)).toBe(Number(before) - 9);
+      expect(thrown.operation.result.result?.objectIgnitions).toMatchObject([
+        { kind: "startsBurning", objectId: "hay-bale" },
+      ]);
       expect((await table.acts()).filter(throws)).toEqual([]);
 
       await table.goesOn();
