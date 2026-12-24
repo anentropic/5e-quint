@@ -20,7 +20,7 @@ import { optionalProperty } from "./optional-property.ts";
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
 import { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
 import { ATTACK_HIT_EFFECT_SPELL_USE_LABEL } from "./battle-reducer/attack-hit-effect-spells.ts";
-import { retaliationReactionAttackTrigger } from "./battle-reducer/interrupt-execution.ts";
+import { retaliationReactionAttackTrigger } from "./battle-reducer/damage-taken-reaction-requests.ts";
 import type { WeaponMasteryPropertySupportProfile } from "./unit-feature-execution-constants.ts";
 import type { SpeedModifierFeature } from "./active-effect/speed-modifier.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
@@ -1967,12 +1967,12 @@ export function attackExecutionSelectionForSubjectForTest(
   if (subject.procedureRef === undefined) {
     throw new Error("Expected attack procedure execution reference.");
   }
-  return subject.attackAbility === undefined ||
-    subject.attackDamageType === undefined
+  return subject.attackAbility === undefined
     ? {
         procedureRef: subject.procedureRef,
         statBlockDamageSelection: subject.statBlockDamageSelection,
         ...optionalProperty("statBlockAttackType", subject.statBlockAttackType),
+        ...optionalProperty("attackDamageType", subject.attackDamageType),
       }
     : {
         procedureRef: subject.procedureRef,
@@ -6570,11 +6570,18 @@ export function opportunityAttackProcedureSelectionForTest(
     throw new Error("Expected an Opportunity Attack reaction choice.");
   }
   const selection: BattleInterruptAttackExecutionSelection =
-    choice.subject.attackAbility === undefined ||
-    choice.subject.attackDamageType === undefined
+    choice.subject.attackAbility === undefined
       ? {
           procedureRef: choice.subject.procedureRef,
           statBlockDamageSelection: choice.subject.statBlockDamageSelection,
+          ...optionalProperty(
+            "statBlockAttackType",
+            choice.subject.statBlockAttackType,
+          ),
+          ...optionalProperty(
+            "attackDamageType",
+            choice.subject.attackDamageType,
+          ),
         }
       : {
           procedureRef: choice.subject.procedureRef,
@@ -7014,6 +7021,18 @@ export function barbarianRageUnit(): Extract<
                 sign: "+",
               },
               abilityFilter: ["str"],
+            },
+            {
+              kind: "modify_roll_advantage",
+              mode: "advantage",
+              on: ["ability_check"],
+              abilityFilter: ["str"],
+            },
+            {
+              kind: "modify_roll_advantage",
+              mode: "advantage",
+              on: ["saving_throw"],
+              saveAbilityFilter: ["str"],
             },
           ],
         },

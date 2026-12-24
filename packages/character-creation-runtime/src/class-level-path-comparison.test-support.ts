@@ -349,7 +349,7 @@ function creationPreferences(
   );
 }
 
-function creationDraftInput(
+export function creationDraftInput(
   scenario: ClassLevelPathScenario,
   unitLibrary: UnitCatalog,
   level: DecisionLevel,
@@ -375,16 +375,23 @@ function creationDraftInput(
   };
 }
 
+export function completeClassLevelPathDraft(
+  scenario: ClassLevelPathScenario,
+  unitLibrary: UnitCatalog,
+  level: DecisionLevel,
+) {
+  return completeCreationDraftWithFill(
+    creationDraftInput(scenario, unitLibrary, level),
+  );
+}
+
 export function finalizeClassLevelPathDraft(
   scenario: ClassLevelPathScenario,
   unitLibrary: UnitCatalog,
   level: DecisionLevel,
 ) {
-  const draft = completeCreationDraftWithFill(
-    creationDraftInput(scenario, unitLibrary, level),
-  );
   return finalizeCharacterDraft({
-    draft,
+    draft: completeClassLevelPathDraft(scenario, unitLibrary, level),
     unitLibrary,
     ...supportProfileInput(scenario),
   });

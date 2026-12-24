@@ -10,6 +10,7 @@ import {
   jsonSchemaHasKind as hasKind,
 } from "../json-schema-sharing.ts";
 import type { McpOutputSchema } from "../schema-codec.ts";
+import { distanceLimit, spellTargetDistance } from "./target-distance.ts";
 
 /** Pins each named fact field of a target fact schema to one value. */
 export function pinFact<const Facts extends object>(
@@ -181,7 +182,10 @@ export function attackDistanceWitnesses(
       ...pinned,
       properties: {
         ...fields,
-        distanceFeet: { ...record(fields.distanceFeet), maximum },
+        distanceFeet: {
+          ...record(fields.distanceFeet),
+          ...distanceLimit(attack, maximum),
+        },
       },
     };
   });
@@ -242,6 +246,7 @@ export function targetSpatialConstraints(
       const request = hole.spellTargetSpatialFactRequest;
       if (request !== undefined) {
         const { casterId, sourceProcedureRef } = request;
+        const leap = hole.spellLeapTargetSpatialFactRequest;
         const aboutTarget = { casterId, sourceProcedureRef, targetId };
         requiredFacts.push({
           ...fact("spellTarget", { kind: "spellTarget", ...aboutTarget }),
@@ -250,13 +255,12 @@ export function targetSpatialConstraints(
               ...(request.requiresExactDistance === true
                 ? { required: ["distanceFeet"] }
                 : {}),
-              properties: { distanceFeet: { maximum: request.rangeFeet } },
+              properties: spellTargetDistance(request, leap),
             },
           ],
         });
         for (const kind of targetAnswerKinds(request, targetId))
           requiredFacts.push(fact(kind, { kind, ...aboutTarget }));
-        const leap = hole.spellLeapTargetSpatialFactRequest;
         if (leap !== undefined)
           requiredFacts.push(
             fact("spellLeapTargetWithinRange", {
@@ -389,9 +393,7 @@ export function rangedSpellTargetSchema(
                     }),
                     allOf: [
                       {
-                        properties: {
-                          distanceFeet: { maximum: request.rangeFeet },
-                        },
+                        properties: spellTargetDistance(request),
                       },
                     ],
                   })),

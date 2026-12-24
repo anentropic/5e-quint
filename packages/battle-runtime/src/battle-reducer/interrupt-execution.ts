@@ -1,4 +1,5 @@
 import { continueWithObjectOutcomes } from "./retained-object-outcomes.ts";
+import { battleStateBeforeHitStands } from "./attack-roll-defense.ts";
 import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { appendObjectOutcomeAccumulation } from "./object-outcome-accumulation.ts";
 import {
@@ -72,11 +73,16 @@ import {
   type ReadiedAttackRelease,
 } from "./readied-attack-weapon-change.ts";
 import { weaponChangeInitialHoles } from "./attack-weapon-change.ts";
-import { interruptDecisionHole, snapshotBattle } from "./battle-snapshot.ts";
+import {
+  currentInterruptCheckpoint,
+  interruptDecisionHole,
+  snapshotBattle,
+} from "./battle-snapshot.ts";
+import { copyInterruptCheckpointIdentity } from "./interrupt-checkpoint-identity.ts";
 import { interruptChoiceResponderId } from "../battle-state-execution.ts";
 import type { CharacterProcedureBinding } from "../character-execution-vocabulary.ts";
+import { retaliationReactionAttackTrigger } from "./damage-taken-reaction-requests.ts";
 import { damageTakenReactionTriggerMatches } from "./damage-taken-reaction-trigger-match.ts";
-import type { DamageTakenReactionTrigger } from "../damage-taken-reaction-trigger.ts";
 export {
   battleSnapshotProjection,
   battleTurnSnapshot,
@@ -130,6 +136,36 @@ export function interruptCheckpointFrame(
   frame: BattleInterruptCheckpoint,
 ): BattleInterruptCheckpointFrame {
   return { kind: "interruptCheckpoint", frame };
+}
+
+type BattleActiveInterrupt = NonNullable<
+  BattleInterruptCheckpoint["activeInterrupt"]
+>;
+
+/**
+ * The battle with the Reaction its open checkpoint is resolving revised. The
+ * revised checkpoint is the one on the stack still, so the transaction that
+ * opened it finds it again. Without a Reaction being resolved, the battle is
+ * unchanged.
+ */
+export function stateWithRevisedActiveInterrupt(
+  state: BattleState,
+  revise: (activeInterrupt: BattleActiveInterrupt) => BattleActiveInterrupt,
+): BattleState {
+  const checkpoint = currentInterruptCheckpoint(state);
+  if (checkpoint?.activeInterrupt === undefined) return state;
+  const revised: BattleInterruptCheckpoint = {
+    ...checkpoint,
+    activeInterrupt: revise(checkpoint.activeInterrupt),
+  };
+  copyInterruptCheckpointIdentity(checkpoint, revised);
+  return {
+    ...state,
+    interruptStack: [
+      ...state.interruptStack.slice(0, -1),
+      interruptCheckpointFrame(revised),
+    ],
+  };
 }
 
 export function spendReaction(
@@ -484,6 +520,7 @@ function openAfterDamageSequenceInterruptWindowInternal(
       damagedId: event.damagedId,
       damageAmount: event.damageAmount,
       reactionSpellTargetFacts: event.reactionSpellTargetFacts,
+      ...optionalProperty("distanceAfterPushFeet", event.distanceAfterPushFeet),
       continuation: retainedAfterDamageSequence(input, remainingEvents),
     },
     input.handledInterruptTrigger,
@@ -698,6 +735,10 @@ type BattleSightReactionCheckpointInput = Extract<
     readonly trigger: "attackHit" | "attackDamage" | "abilityCheckSucceeded";
   }
 >;
+type BattleAttackHitCheckpointInput = Extract<
+  BattleInterruptCheckpointInput,
+  { readonly trigger: "attackHit" }
+>;
 type BattleCheckpointInputWithoutSight = Exclude<
   BattleInterruptCheckpointInput,
   BattleSightReactionCheckpointInput
@@ -751,13 +792,30 @@ function checkpointWindowProgress(
       };
 }
 
-/**
- * Opens the Reaction window of a hit, an attack's damage or a successful
- * ability check.
- */
+/** Opens the Reaction window of a hit, which its Reactions can still undo. */
+export function maybeOpenAttackHitReactionWindow(input: {
+  readonly stateBeforeRoll: BattleState;
+  readonly stateAfterRoll: BattleState;
+  readonly frame: BattleAttackHitCheckpointInput;
+  readonly handledInterruptTrigger: BattleInterruptTrigger | undefined;
+  readonly battleObserverSenses: BattleObserverSenses | undefined;
+}): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
+  const progress = checkpointWindowProgress(
+    battleStateBeforeHitStands(input.stateAfterRoll, input.stateBeforeRoll),
+    input.frame,
+    input.handledInterruptTrigger,
+    input.battleObserverSenses,
+  );
+  return progress.tag === "windowOpened" ? progress.result : null;
+}
+
+/** Opens the Reaction window of an attack's damage or a successful ability check. */
 export function maybeOpenSightReactionWindow(
   state: BattleState,
-  frame: BattleSightReactionCheckpointInput,
+  frame: Exclude<
+    BattleSightReactionCheckpointInput,
+    BattleAttackHitCheckpointInput
+  >,
   handledInterruptTrigger: BattleInterruptTrigger | undefined,
   battleObserverSenses: BattleObserverSenses | undefined,
 ): Extract<BattleResolutionResult, { readonly tag: "needsHoles" }> | null {
@@ -1325,6 +1383,7 @@ export function retaliationReactionAttackChoices(
     state,
     reactorId,
     frame.damageSourceId,
+    frame.distanceAfterPushFeet,
   ).map((selection) => ({
     kind: "nestedProcedure" as const,
     initialHoles: [],
@@ -1347,22 +1406,6 @@ function combatantIsDeadOrUnconscious(
     Number(combatant.hp) === 0 ||
     hasCondition(combatantConditions(state, combatant), "unconscious")
   );
-}
-
-/**
- * The damage-taken trigger of a binding that grants a Retaliation-style
- * Reaction attack, or null for any other binding.
- */
-export function retaliationReactionAttackTrigger(
-  binding: CharacterProcedureBinding,
-): DamageTakenReactionTrigger | null {
-  const procedure = binding.procedure;
-  return (procedure.kind === "unitFeature" ||
-    procedure.kind === "unitSupportProfile") &&
-    typeof procedure.execution === "object" &&
-    procedure.execution.kind === "retaliationReactionAttack"
-    ? procedure.execution.retaliation.trigger
-    : null;
 }
 
 function retaliationBindingTriggered(

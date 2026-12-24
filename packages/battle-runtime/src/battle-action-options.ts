@@ -1030,6 +1030,12 @@ export type StatBlockAttackActionOption = {
    * instead of dealing damage. An offered option never has it.
    */
   readonly smothersInsteadOfDamage?: true;
+  /**
+   * Present when a feature such as Empowered Strikes lets the Unarmed Strike
+   * of a Wild Shape form deal another damage type: this option is one of the
+   * choices, so its selection names the type.
+   */
+  readonly damageTypeIsChosen?: true;
 };
 
 export type SupportedAttackActionOption =
@@ -1073,7 +1079,6 @@ export type CharacterAttackExecutionSelection = {
 type StatBlockAttackExecutionSelectionBase = {
   readonly procedureRef: BattleStatBlockProcedureExecutionRef;
   readonly attackAbility?: never;
-  readonly attackDamageType?: never;
   readonly weaponDelivery?: never;
   readonly ammunitionMagicBonus?: never;
 };
@@ -1082,6 +1087,8 @@ export type StatBlockAttackExecutionSelection =
     readonly statBlockDamageSelection: StatBlockAttackDamageSelection;
     /** The chosen type of a "Melee or Ranged" attack; absent for any other. */
     readonly statBlockAttackType?: StatBlockChosenAttackType;
+    /** The chosen damage type, when there is a choice; absent for any other. */
+    readonly attackDamageType?: DamageType;
   };
 export type BoundAttackExecutionSelection =
   | CharacterAttackExecutionSelection
@@ -1107,6 +1114,14 @@ function statBlockChosenAttackType(
   attack: StatBlockAttackActionOption,
 ): StatBlockChosenAttackType | undefined {
   return attack.meleeOrRanged === true ? attack.attack.attackType : undefined;
+}
+
+export function statBlockChosenDamageType(
+  attack: StatBlockAttackActionOption,
+): DamageType | undefined {
+  return attack.damageTypeIsChosen === true
+    ? attack.attack.onHit.damage.baseComponents[0].damageType
+    : undefined;
 }
 
 export function attackExecutionAmmunitionMagicBonus(
@@ -1145,6 +1160,10 @@ export function attackExecutionSelectionForOption(
         "statBlockAttackType",
         statBlockChosenAttackType(attack),
       ),
+      ...optionalProperty(
+        "attackDamageType",
+        statBlockChosenDamageType(attack),
+      ),
     };
   }
   return {
@@ -1171,9 +1190,9 @@ function statBlockAttackSelectionMatchesOption(
 ): boolean {
   return (
     selection.attackAbility === undefined &&
-    selection.attackDamageType === undefined &&
     "statBlockDamageSelection" in selection &&
     selection.statBlockAttackType === statBlockChosenAttackType(attack) &&
+    selection.attackDamageType === statBlockChosenDamageType(attack) &&
     statBlockAttackDamageSelectionsEqual(
       selection.statBlockDamageSelection,
       statBlockAttackDamageSelectionForDamage(attack.attack.onHit.damage),

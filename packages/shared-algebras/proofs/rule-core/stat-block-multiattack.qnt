@@ -127,10 +127,7 @@ module statBlockMultiattack {
     match state {
       | StatBlockMultiattackDispatching(active) => all {
           active.pendingOccurrences.length() > 0,
-          legalStatBlockMultiattackOptions(
-            active.pendingOccurrences,
-            active.alternativeOccurrences
-          ),
+          legalStatBlockMultiattackOptions(active.pendingOccurrences, active.alternativeOccurrences),
         }
       | _ => true
     }
@@ -167,9 +164,7 @@ module statBlockMultiattack {
     occurrences: List[List[StatBlockProcedureRef]],
     procedureRef: StatBlockProcedureRef
   ): bool =
-    occurrences.foldl(false, (found, occurrence) =>
-      found or statBlockProcedureRefsContain(occurrence, procedureRef)
-    )
+    statBlockProcedureRefsContain(flattenStatBlockMultiattackOccurrences(occurrences), procedureRef)
 
   // Removes the first pending occurrence that offers the procedure.
   pure def removeFirstStatBlockMultiattackOccurrence(
@@ -179,13 +174,9 @@ module statBlockMultiattack {
     occurrences.foldl(
       { removed: false, remaining: List() },
       (acc, candidate) =>
-        if (not(acc.removed) and statBlockProcedureRefsContain(candidate, procedureRef)) {
-          removed: true,
-          remaining: acc.remaining,
-        } else {
-          removed: acc.removed,
-          remaining: acc.remaining.append(candidate),
-        }
+        if (not(acc.removed) and statBlockProcedureRefsContain(candidate, procedureRef))
+          acc.with("removed", true)
+        else acc.with("remaining", acc.remaining.append(candidate))
     ).remaining
 
   pure def multiattackDispatchSubjectPermitted(

@@ -461,6 +461,45 @@ function unarmedStrikeWithDamageType(
 }
 
 /**
+ * The same choice for the Unarmed Strike of a Wild Shape form, which keeps the
+ * character's class features. Both options name their damage type.
+ */
+export function statBlockUnarmedStrikeDamageTypeOptions(
+  attack: StatBlockAttackActionOption,
+  alternateDamageType: CharacterUnarmedStrikeActionOption["alternateDamageType"],
+): readonly StatBlockAttackActionOption[] {
+  const damage = attack.attack.onHit.damage;
+  const [first] = damage.baseComponents;
+  if (
+    alternateDamageType === undefined ||
+    first === undefined ||
+    first.damageType === alternateDamageType
+  ) {
+    return [attack];
+  }
+  return [
+    { ...attack, damageTypeIsChosen: true },
+    {
+      ...attack,
+      damageTypeIsChosen: true,
+      attack: {
+        ...attack.attack,
+        onHit: {
+          ...attack.attack.onHit,
+          damage: {
+            ...damage,
+            baseComponents: damage.baseComponents.map((component) => ({
+              ...component,
+              damageType: alternateDamageType,
+            })),
+          },
+        },
+      },
+    },
+  ];
+}
+
+/**
  * SRD 5.2.1 "Thrown": a held Melee weapon with the Thrown property can also be
  * thrown to make a ranged attack, with the same ability modifier as its melee
  * attack. Both deliveries retain base weapon facts; the actor-owned option

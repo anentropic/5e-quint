@@ -1,0 +1,254 @@
+// Monster attacks that do more to a creature they drop to 0 Hit Points, played
+// from the attack to the end of the battle.
+import { combatantId } from "@dnd/battle-runtime";
+import { statBlockId } from "@dnd/shared/game-facts";
+import { Schema } from "effect";
+import { describe, expect, it } from "vitest";
+import {
+  characterSheet,
+  monsterBattleInput,
+  srdStatBlock,
+} from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
+import {
+  type ClassLevelPathScenario,
+  createClassLevelPathBuild,
+} from "../../character-creation-runtime/src/class-level-path-comparison.test-support.ts";
+import { clericLevelPathScenario } from "../../character-creation-runtime/src/cleric-level-path-scenario.test-support.ts";
+import { rangerLevelPathScenario } from "../../character-creation-runtime/src/ranger-level-path-scenario.test-support.ts";
+import { unitLibrary } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
+import {
+  attacksFrom,
+  castsAt,
+  hits,
+  rollsTwos,
+} from "./damage-reaction-answers.test-support.ts";
+import { battleOf } from "./damage-reaction-battle.test-support.ts";
+import {
+  type Answer,
+  casts,
+  SURFACES,
+  Table,
+} from "./damage-reaction-table.test-support.ts";
+
+const BITER = "biter";
+const CLERIC = "cleric";
+const RANGER = "ranger";
+const BYSTANDER = "bystander";
+
+const monster = (id: string, statBlock: string, initiative: number) =>
+  monsterBattleInput(
+    combatantId(id),
+    initiative,
+    srdStatBlock(statBlockId(`stat_block_${statBlock}`)),
+  );
+
+const character = (
+  id: string,
+  scenario: ClassLevelPathScenario,
+  initiative: number,
+  currentHp: number,
+) =>
+  characterSheet({
+    characterIdText: `character:${id}`,
+    combatantId: combatantId(id),
+    build: createClassLevelPathBuild(scenario, unitLibrary, 9),
+    initiative,
+    currentHp,
+    unitLibrary,
+  });
+
+/** The monster, then a Cleric with few Hit Points, then a Ranger. */
+const againstParty = (statBlock: string, clericHp: number) =>
+  battleOf({
+    battleIdText: "battle:zero-hit-points-on-hit",
+    characters: [
+      character(CLERIC, clericLevelPathScenario, 10, clericHp),
+      character(RANGER, rangerLevelPathScenario, 5, 40),
+    ],
+    monsters: [monster(BITER, statBlock, 20)],
+  });
+
+const againstMonster = (statBlock: string, bystander: string) =>
+  battleOf({
+    battleIdText: "battle:zero-hit-points-on-hit",
+    characters: [],
+    monsters: [
+      monster(BITER, statBlock, 20),
+      monster(BYSTANDER, bystander, 10),
+    ],
+  });
+
+/** Spends nothing to stay up, and doesn't knock the target out. */
+const dealsOrdinaryDamage: Answer = (hole) =>
+  hole.kind === "attackDamageDisposition"
+    ? { value: { kind: "ordinaryDamage" } }
+    : undefined;
+
+const endsPoisoned: Answer = (hole) =>
+  hole.kind === "conditionChoice" ? { value: "poisoned" } : undefined;
+
+const bites = (table: Table, targetId: string) =>
+  table.act(casts("Bite"), [
+    attacksFrom(targetId, 5),
+    hits,
+    rollsTwos,
+    dealsOrdinaryDamage,
+  ]);
+
+const StateSchema = Schema.Struct({
+  operation: Schema.Struct({
+    result: Schema.Struct({
+      envelope: Schema.Struct({
+        checkpoint: Schema.Struct({
+          combatants: Schema.Array(
+            Schema.Struct({
+              combatantId: Schema.String,
+              hp: Schema.Number,
+              conditions: Schema.Array(Schema.String),
+              zeroHpLifecycle: Schema.Unknown,
+              bodyAbsorbed: Schema.optionalKey(Schema.Unknown),
+            }),
+          ),
+        }),
+      }),
+    }),
+  }),
+});
+
+/** What the table reads about the creature. */
+async function creature(table: Table, id: string) {
+  const { json } = await table.call("read_battle_state", {});
+  const { combatants } =
+    Schema.decodeUnknownSync(StateSchema)(json).operation.result.envelope
+      .checkpoint;
+  return combatants.find((candidate) => candidate.combatantId === id);
+}
+
+const EndedSchema = Schema.Struct({
+  operation: Schema.Struct({
+    result: Schema.Struct({
+      characters: Schema.Array(
+        Schema.Struct({
+          characterId: Schema.String,
+          session: Schema.Struct({
+            hitPoints: Schema.Unknown,
+            conditions: Schema.Array(Schema.String),
+          }),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** Ends the battle, and gives the sheet the Cleric leaves it with. */
+async function clericSheetAfter(table: Table) {
+  const { refused, text, json } = await table.call("end_battle", {});
+  if (refused) throw new Error(text);
+  return Schema.decodeUnknownSync(EndedSchema)(
+    json,
+  ).operation.result.characters.find(
+    ({ characterId }) => characterId === `character:${CLERIC}`,
+  )?.session;
+}
+
+const STABLE = {
+  policy: "usesDeathSavingThrows",
+  deathSaves: { tag: "stable" },
+};
+
+const AFFLICTED = ["paralyzed", "poisoned", "unconscious"];
+
+describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
+  // monsters-A-Z.md, Phase Spider: "If this damage reduces the target to 0 Hit
+  // Points, the target becomes Stable, and it has the Poisoned condition for 1
+  // hour. While Poisoned, the target also has the Paralyzed condition."
+  describe("Phase Spider's Bite", () => {
+    it("leaves a character Stable, Poisoned and Paralyzed until cured", async () => {
+      await Table.play(on, againstParty("phase_spider", 5), async (table) => {
+        await bites(table, CLERIC);
+        const bitten = await creature(table, CLERIC);
+        expect(bitten).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
+        expect(bitten?.conditions).toEqual(expect.arrayContaining(AFFLICTED));
+
+        await table.endTurn();
+        // A Stable creature makes no Death Saving Throw.
+        expect((await table.acts()).map(({ label }) => label)).toEqual([
+          "End Turn",
+        ]);
+        await table.endTurn();
+
+        await table.act(casts("Lesser Restoration"), [
+          castsAt(CLERIC),
+          endsPoisoned,
+        ]);
+        const cured = await creature(table, CLERIC);
+        expect(cured).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
+        expect(cured?.conditions).not.toContain("poisoned");
+        expect(cured?.conditions).not.toContain("paralyzed");
+
+        await table.endTurn();
+        expect(await clericSheetAfter(table)).toMatchObject({
+          hitPoints: { tag: "zero", lifecycle: { tag: "stable" } },
+          conditions: ["incapacitated", "prone"],
+        });
+      });
+    });
+
+    it("leaves a monster Stable too", async () => {
+      await Table.play(
+        on,
+        againstMonster("phase_spider", "goblin_minion"),
+        async (table) => {
+          await bites(table, BYSTANDER);
+          const bitten = await creature(table, BYSTANDER);
+          expect(bitten).toMatchObject({ hp: 0, zeroHpLifecycle: STABLE });
+          expect(bitten?.conditions).toEqual(expect.arrayContaining(AFFLICTED));
+          await table.endTurn();
+          expect((await table.acts()).map(({ label }) => label)).toEqual([
+            "End Turn",
+          ]);
+          await table.goesOn();
+        },
+      );
+    });
+
+    it("kills a creature whose maximum the leftover damage reaches", async () => {
+      await Table.play(
+        on,
+        againstMonster("phase_spider", "rat"),
+        async (table) => {
+          await bites(table, BYSTANDER);
+          expect(await creature(table, BYSTANDER)).toMatchObject({
+            hp: 0,
+            zeroHpLifecycle: { policy: "diesAtZeroHp", dead: true },
+          });
+          await table.goesOn();
+        },
+      );
+    });
+  });
+
+  // monsters-A-Z.md, Gibbering Mouther: "The target dies if it is reduced to 0
+  // Hit Points by this attack. Its body is then absorbed into the mouther,
+  // leaving only equipment behind."
+  describe("Gibbering Mouther's Bite", () => {
+    it("kills a character and absorbs the body", async () => {
+      await Table.play(
+        on,
+        againstParty("gibbering_mouther", 3),
+        async (table) => {
+          await bites(table, CLERIC);
+          expect(await creature(table, CLERIC)).toMatchObject({
+            hp: 0,
+            zeroHpLifecycle: { deathSaves: { tag: "dead" } },
+            bodyAbsorbed: true,
+          });
+          await table.endTurn();
+          expect(await clericSheetAfter(table)).toMatchObject({
+            hitPoints: { tag: "zero", lifecycle: { tag: "dead" } },
+          });
+        },
+      );
+    });
+  });
+});

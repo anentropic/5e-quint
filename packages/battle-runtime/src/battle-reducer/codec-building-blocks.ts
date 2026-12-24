@@ -746,6 +746,7 @@ const StatBlockAttackActionOptionSchema = Schema.Struct({
   straightMovementRiderApplies: Schema.optionalKey(Schema.Literal(true)),
   alternativeDamageApplies: Schema.optionalKey(Schema.Literal(true)),
   smothersInsteadOfDamage: Schema.optionalKey(Schema.Literal(true)),
+  damageTypeIsChosen: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export const SupportedAttackActionOptionSchema = Schema.Union([
@@ -799,6 +800,7 @@ const MechanicalStatBlockAttackActionOptionSchema = Schema.Struct({
   straightMovementRiderApplies: Schema.optionalKey(Schema.Literal(true)),
   alternativeDamageApplies: Schema.optionalKey(Schema.Literal(true)),
   smothersInsteadOfDamage: Schema.optionalKey(Schema.Literal(true)),
+  damageTypeIsChosen: Schema.optionalKey(Schema.Literal(true)),
 });
 
 const MechanicalCharacterWeaponAttackActionOptionSchema = Schema.Struct({
