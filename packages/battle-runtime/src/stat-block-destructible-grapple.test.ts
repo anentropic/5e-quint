@@ -3,7 +3,7 @@
 // of it are in ASSUMPTIONS.md A162.
 import { armorClass } from "@dnd/shared-algebras/armor-class-algebra";
 import { statBlockId } from "@dnd/shared/game-facts";
-import { Hp } from "@dnd/shared/types";
+import { classLevel, Hp } from "@dnd/shared/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { describe, expect, test } from "vitest";
 
@@ -15,6 +15,7 @@ import {
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
   battleObjectId,
+  characterSeed,
   endTurn,
   fighterAttackSubject,
   fighterId,
@@ -22,8 +23,12 @@ import {
   requireHole,
   requireResolved,
   resolveBattleSubject,
+  startBattleRight,
   statBlockCatalog,
+  supportedBattleUnitRef,
+  unitLibrary,
 } from "./battle-runtime.test-support.ts";
+import { battleId } from "./identity.ts";
 import {
   combatantId,
   discoverBattleActCandidates,
@@ -368,6 +373,64 @@ describe("battle runtime: ending the condition a grapple gives", () => {
     const after = battleAfterConditionRemoval(held, other, "poisoned");
     expect(combatantHasCondition(after, "poisoned")).toBe(true);
     expect(combatantHasCondition(after, "poisoned", other)).toBe(false);
+  });
+});
+
+describe("battle runtime: Self-Restoration in a grapple", () => {
+  const heldMonk = () =>
+    afterTurnOf(
+      holding(
+        [fighterId],
+        startBattleRight({
+          battleId: battleId("held-monk"),
+          combatants: [
+            monster("roper", goblinId, 20),
+            characterSeed({
+              initiative: 10,
+              classLevels: [{ className: "monk", level: classLevel(10) }],
+              characterUnitRefs: [
+                supportedBattleUnitRef(
+                  unitLibrary.requireUnit("monk_self_restoration"),
+                ),
+              ],
+            }),
+          ],
+        }),
+      ),
+      goblinId,
+    );
+  const endMonksTurn = (state: BattleState, ...fills: BattleFill[]) =>
+    endTurn({ state, actorId: fighterId, fills });
+
+  test("a Monk ends the Poisoned condition and stays Grappled", () => {
+    const held = heldMonk();
+    const choice = requireHole(endMonksTurn(held), "selfRestorationChoice");
+
+    expect(choice.conditions).toEqual(["poisoned"]);
+    const after = requireResolved(
+      endMonksTurn(held, {
+        kind: "selfRestorationChoice",
+        holeId: choice.holeId,
+        value: { kind: "remove", condition: "poisoned" },
+      }),
+    ).state;
+    expect(combatantHasCondition(after, "poisoned")).toBe(false);
+    expect(combatantHasCondition(after, "grappled")).toBe(true);
+  });
+
+  test("a Monk who declines stays Poisoned", () => {
+    const held = heldMonk();
+    const { holeId } = requireHole(endMonksTurn(held), "selfRestorationChoice");
+
+    expectHeldAndPoisoned(
+      requireResolved(
+        endMonksTurn(held, {
+          kind: "selfRestorationChoice",
+          holeId,
+          value: { kind: "decline" },
+        }),
+      ).state,
+    );
   });
 });
 

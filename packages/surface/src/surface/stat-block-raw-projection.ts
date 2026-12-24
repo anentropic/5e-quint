@@ -4115,7 +4115,7 @@ const straightMovementAttackEffect = (
 };
 
 const GRAPPLE_TARGET_TEXT =
-  /(?:If the target is a (Tiny|Small|Medium|Large|Huge|Gargantuan) or smaller creature, it|The target|, and the target) has the Grappled condition \(escape DC (\d+)\)(?: from (?:one of (two|four|ten) [a-z]+|(?:both|all [a-z]+)(?: of the [a-z]+'s)?(?: [a-z]+)+))?(?:\. While Grappled, the target has the ([A-Z][a-z]+) condition(?: and can't be targeted by the [a-z]+'s ([A-Z][A-Za-z ]+))?|, and it has the ([A-Z][a-z]+) condition until the grapple ends|\. Until the grapple ends, the target has the ([A-Z][a-z]+) condition and can't teleport)?(\. Ability checks made to escape this grapple have Disadvantage)?$/;
+  /(?:If the target is a (Tiny|Small|Medium|Large|Huge|Gargantuan) or smaller creature, it|The target|, and the target) has the Grappled condition \(escape DC (\d+)\)(?: from (?:one of (two|four|six|ten) [a-z]+|(?:both|all [a-z]+)(?: of the [a-z]+'s)?(?: [a-z]+)+))?(?:\. While Grappled, the target has the ([A-Z][a-z]+) condition(?: and can't be targeted by the [a-z]+'s ([A-Z][A-Za-z ]+))?|, and (?:it|the target) has the ([A-Z][a-z]+) condition until the grapple ends|\. Until the grapple ends, the target has the ([A-Z][a-z]+) condition and can't teleport)?(\. Ability checks made to escape this grapple have Disadvantage)?$/;
 
 /**
  * How many creatures an attack holds when each takes one of its body parts.
@@ -4182,19 +4182,28 @@ const grappleTargetAttackEffect = (
   ];
 };
 
-/** The Roper's Tentacle: a hit that grapples and deals no damage. */
-const TENTACLE_GRAPPLE_TEXT =
-  /^The target has the Grappled condition \(escape DC (?<escapeDc>\d+)\) from one of (?<parts>six) (?<part>[a-z]+)s, and the target has the (?<condition>[A-Z][a-z]+) condition until the grapple ends\. The \k<part> can be damaged, freeing a creature it has Grappled when destroyed \(AC (?<armorClass>\d+), HP (?<hitPoints>\d+), Immunity to (?<firstImmunity>[A-Z][a-z]+) and (?<secondImmunity>[A-Z][a-z]+) damage\)\. Damaging the \k<part> deals no damage to the (?<source>[a-z]+), and a destroyed \k<part> regrows at the start of the \k<source>'s next turn$/;
+/**
+ * The Roper's Tentacle: a hit that only grapples, with a body part that can be
+ * destroyed. The part named in its last two sentences is the one that grapples.
+ */
+const DESTRUCTIBLE_GRAPPLE_TEXT =
+  /^(?<grapple>The target has the Grappled condition \(escape DC \d+\) from one of [a-z]+ (?<part>[a-z]+)s[^.]*)\. The \k<part> can be damaged, freeing a creature it has Grappled when destroyed \(AC (?<armorClass>\d+), HP (?<hitPoints>\d+), Immunity to (?<firstImmunity>[A-Z][a-z]+) and (?<secondImmunity>[A-Z][a-z]+) damage\)\. Damaging the \k<part> deals no damage to the (?<source>[a-z]+), and a destroyed \k<part> regrows at the start of the \k<source>'s next turn$/;
 
 /** What such a hit does, if the text is one. */
-const tentacleGrappleOnHit = (
+const destructibleGrappleOnHit = (
   issueContext: ProjectionIssueContext,
   hit: string,
   entryName: string,
 ): ReadonlyNonEmptyArray<AttackEffectProjection> | undefined => {
-  const groups = hit.match(TENTACLE_GRAPPLE_TEXT)?.groups;
+  const groups = hit.match(DESTRUCTIBLE_GRAPPLE_TEXT)?.groups;
   if (groups === undefined) return undefined;
-  const field = `procedures.${entryName}.grapple`;
+  const [grapple] = grappleTargetAttackEffect(
+    issueContext,
+    groups.grapple ?? "",
+    entryName,
+  );
+  if (grapple?.kind !== "grapple_target") return undefined;
+  const field = `procedures.${entryName}.grapple.destructiblePart`;
   const integer = (printed = "", name: string) =>
     positiveIntegerEvidence(issueContext, printed, `${field}.${name}`);
   const immunity = (printed = "") =>
@@ -4202,21 +4211,14 @@ const tentacleGrappleOnHit = (
       issueContext,
       DAMAGE_TYPES,
       printed.toLowerCase(),
-      `${field}.destructiblePart.damageImmunities`,
+      `${field}.damageImmunities`,
     );
   return [
     {
-      kind: "grapple_target",
-      escapeDc: integer(groups.escapeDc, "escapeDc"),
-      creatureLimit: GRAPPLING_BODY_PART_COUNTS.get(groups.parts) ?? 1,
-      conditionWhileGrappled: printedCondition(
-        issueContext,
-        groups.condition,
-        `${field}.condition`,
-      ),
+      ...grapple,
       destructiblePart: {
-        armorClass: integer(groups.armorClass, "destructiblePart.armorClass"),
-        hitPoints: integer(groups.hitPoints, "destructiblePart.hitPoints"),
+        armorClass: integer(groups.armorClass, "armorClass"),
+        hitPoints: integer(groups.hitPoints, "hitPoints"),
         damageImmunities: [
           immunity(groups.firstImmunity),
           immunity(groups.secondImmunity),
@@ -5336,7 +5338,7 @@ const parseSimpleAttack = (
   if (attack === undefined) return undefined;
   const { match, attackType, advantage, hitText } = attack;
   const onHit =
-    tentacleGrappleOnHit(issueContext, attack.hit, entry.name) ??
+    destructibleGrappleOnHit(issueContext, attack.hit, entry.name) ??
     damagingAttackOnHit(issueContext, attack.hit, entry.name);
   if (onHit === undefined) return undefined;
   const attackAbility = attackAbilityEvidence(
