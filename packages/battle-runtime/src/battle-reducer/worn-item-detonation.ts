@@ -50,6 +50,7 @@ import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { characterEffectiveLoadout } from "./character-effective-loadout.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
+import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { stateWithCreature } from "./held-potion-outcome.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
@@ -165,6 +166,14 @@ function detonationSave(
   { thrower: { combatantId: actorId }, thrown: { detonation } }: ThrowableItem,
 ): Omit<DetonationSaveHole, "holeId" | "holeInstanceKey"> {
   const { save, throwRangeFeet, radiusFeet } = detonation;
+  const targetIds = combatantIdsOnBattlefield(state).filter(
+    (targetId) =>
+      magicalEffectTargetsInterdictionMessage({
+        state,
+        source: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
+        targetIds: [targetId],
+      }) === null,
+  );
   return {
     kind: "savingThrowOutcome",
     label: `Thrown item charges ${save.ability.toUpperCase()} Saving Throws`,
@@ -176,17 +185,15 @@ function detonationSave(
     ...unitFeatureSavingThrowProjection({
       state,
       actorId,
-      targetIds: combatantIdsOnBattlefield(state).filter(
-        (targetId) =>
-          magicalEffectTargetsInterdictionMessage({
-            state,
-            source: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
-            targetIds: [targetId],
-          }) === null,
-      ),
+      targetIds,
       ability: save.ability,
       dc: { kind: "fixed", dc: save.dc },
       against: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
+    }),
+    ...damageTakenReactionRequestsField(state, {
+      damageSourceId: actorId,
+      damagedIds: targetIds,
+      distanceIsAsked: false,
     }),
   };
 }

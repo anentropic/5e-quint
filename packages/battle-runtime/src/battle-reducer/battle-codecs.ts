@@ -4904,6 +4904,7 @@ const BattleHolePayloadMembers = [
       ability: AbilitySchema,
       dc: DcSourceSchema,
       areaInput: UnitFeaturePointOriginSphereAreaInputRequestSchema,
+      ...BattleDamageTakenReactionRequestsFields,
       targetSpatialFactRequest: Schema.optionalKey(Schema.Never),
       targetIds: Schema.Array(CombatantId),
       targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),

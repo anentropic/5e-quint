@@ -796,24 +796,22 @@ describe("what the detonation's damage asks", () => {
         }),
       },
     });
-    const near = requireCombatant(session.state, nearId);
-    const rebuke = isCharacterBattleCreatureState(near)
-      ? near.origin.execution.procedureBindings.find(
-          ({ procedure }) => procedure.kind === "spellInvocation",
-        )
-      : undefined;
-    if (rebuke === undefined) throw new Error("Expected the Reaction spell.");
+    const { hole } = throwOf(session);
+    const [request] =
+      "damageTakenReactionRequests" in hole
+        ? (hole.damageTakenReactionRequests ?? [])
+        : [];
+    if (request === undefined)
+      throw new Error("Expected the Reaction's facts.");
+    const { requiresVisibleSource, ...fact } = request;
+    expect(request).toMatchObject({
+      reactorId: nearId,
+      damageSourceId: throwerId,
+      rangeFeet: movementFeet(60),
+      requiresVisibleSource: true,
+    });
     const { table, result } = thrown(session, [[nearId, false]], {
-      spatialFacts: [
-        {
-          kind: "damageSourceWithinReactionRange",
-          reactorId: nearId,
-          damageSourceId: throwerId,
-          sourceProcedureRef: rebuke.procedureRef,
-          rangeFeet: movementFeet(60),
-          reactorCanSeeSource: true,
-        },
-      ],
+      spatialFacts: [{ ...fact, reactorCanSeeSource: requiresVisibleSource }],
     });
     if (
       result.tag !== "needsHoles" ||
