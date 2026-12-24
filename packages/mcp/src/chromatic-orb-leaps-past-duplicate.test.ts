@@ -103,7 +103,7 @@ const AT_THE_DUPLICATE = [
   "rolledDice", // the duplicates
   "rolledDice", // the orb's damage, which nobody takes
 ];
-const AT_THE_OGRE = ["targetChoice", "attackRoll", "rolledDice"];
+const AT_A_CREATURE = ["targetChoice", "attackRoll", "rolledDice"];
 
 // .references/srd-5.2.1/spells.md, Mirror Image: "one of the duplicates is hit
 // instead of you, and the duplicate is destroyed. The duplicates otherwise
@@ -117,7 +117,7 @@ describe.each(SURFACES)(
     it("leaps on when dice match, until the last duplicate is gone and the battle ends", async () => {
       await Table.play(surface, orbAndMirrorWizards(), async (table) => {
         const mirrored = await table.act(casts("Mirror Image"), []);
-        const wizardHitPoints = hitPointsOf(mirrored, WIZARD);
+        const wizardHitPoints = hitPointsOf(mirrored, WIZARD) ?? 0;
         let ogreHitPoints = hitPointsOf(mirrored, OGRE) ?? 0;
         await table.endTurn();
 
@@ -130,7 +130,7 @@ describe.each(SURFACES)(
           expect(cast.duplicates).toEqual([duplicates]);
           expect(cast.asked).toEqual([
             ...AT_THE_DUPLICATE,
-            ...(leaps ? AT_THE_OGRE : []),
+            ...(leaps ? AT_A_CREATURE : []),
           ]);
           // Only the duplicate's damage roll is marked as deciding the leap.
           expect(cast.leapDecisions).toEqual(
@@ -142,6 +142,17 @@ describe.each(SURFACES)(
           // The turns of the caster, the Ogre and the Wizard.
           for (let turn = 0; turn < 3; turn += 1) await table.endTurn();
         }
+
+        // Mirror Image has ended: the next hit is the Wizard's own.
+        const unmirrored = await castsOrbAtWizard(table, [1, 2, 3]);
+        expect(unmirrored.asked).toEqual([
+          "damageTypeChoice",
+          ...AT_A_CREATURE,
+        ]);
+        expect(unmirrored.duplicates).toEqual([]);
+        expect(hitPointsOf(unmirrored.played, WIZARD)).toBe(
+          wizardHitPoints - 6,
+        );
         await table.goesOn();
       });
     }, 60_000);

@@ -268,7 +268,10 @@ export const casterAndTwoOgres = (cantrip: ReadiedCantrip) =>
 
 const { 8: wizardThroughEight } = wizardLevelPathScenario.levels;
 
-/** The Wizard, with Chromatic Orb and Mirror Image for its two Reactions. */
+/**
+ * The Wizard, with Chromatic Orb and Mirror Image prepared instead of Shield and
+ * Counterspell, so no Reaction to a casting or a hit interrupts the play.
+ */
 const mirroringWizardScenario = {
   ...wizardLevelPathScenario,
   levels: {
