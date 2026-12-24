@@ -6,10 +6,7 @@
 // reaches the end of its trajectory, the bead detonates as a level 3 Fireball
 // (save DC 15). You can hurl multiple beads, or even the whole necklace, at one
 // time." Nobody casts a spell (ASSUMPTIONS.md A164).
-import {
-  canSpendAction,
-  spendActivationResource,
-} from "@dnd/shared-algebras/action-economy-algebra";
+import { spendActivationResource } from "@dnd/shared-algebras/action-economy-algebra";
 import {
   holeId,
   holeInstanceKey,
@@ -43,10 +40,6 @@ import {
 } from "./area-object-ignition.ts";
 import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { characterEffectiveLoadout } from "./character-effective-loadout.ts";
-import {
-  combatantCanTakeActions,
-  currentActorId,
-} from "./creature-state-leaves.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { stateWithCreature } from "./held-potion-outcome.ts";
@@ -56,7 +49,7 @@ import {
   resolveItemAreaDamage,
   type ItemAreaSaves,
 } from "./item-area-save-damage.ts";
-import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
+import { creatureCanTakeMagicItemAction } from "./magic-item-action.ts";
 import { MAGIC_ITEM_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult } from "./result-helpers.ts";
@@ -94,7 +87,7 @@ function throwableItems(
     !isCharacterBattleCreatureState(thrower) ||
     thrower.origin.selectedLoadout.wornItems === undefined ||
     combatantActiveDruidWildShape(state, thrower) !== null ||
-    !throwerCanTakeMagicAction(state, thrower)
+    !creatureCanTakeMagicItemAction(state, thrower)
   )
     return [];
   const { wornItems = [] } = characterEffectiveLoadout(state, thrower);
@@ -108,19 +101,6 @@ function throwableItems(
       ? []
       : [{ thrower, item, thrown, procedureRef }];
   });
-}
-
-function throwerCanTakeMagicAction(
-  state: BattleState,
-  thrower: CharacterBattleCreatureState,
-): boolean {
-  return (
-    thrower.combatantId === currentActorId(state) &&
-    state.currentTurnStart === "started" &&
-    combatantCanTakeActions(state, thrower) &&
-    canSpendAction(state.currentTurnResources, "magic") &&
-    !combatantInsideActiveMagicSuppressionEmanation(state, thrower.combatantId)
-  );
 }
 
 /** One act for each number of charges the wearer can throw together. */

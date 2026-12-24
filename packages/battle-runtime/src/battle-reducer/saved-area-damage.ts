@@ -167,7 +167,9 @@ function dealCreatureDamage(
   const { damageSourceId, spatialFacts, battleObserverSenses } = area;
   const occurrence = creatureOccurrence(area, answers, targetId);
   const current = state.combatants.get(targetId);
-  if (current === undefined) return invalidDamageAnswer();
+  // What an earlier creature's damage set off can take a later one out of the
+  // battle, such as a familiar that disappears at 0 Hit Points.
+  if (current === undefined) return { tag: "ok", state, events: [] };
   const target = applySpellDamageReductionConsumption(current, reduction);
   const damage = { state, target, damageAmount: amount };
   const lifecycle = readDamageConsequences(occurrence, damage);
