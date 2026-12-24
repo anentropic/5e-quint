@@ -87,7 +87,8 @@ const CASTERS = {
 } as const;
 type CasterClass = keyof typeof CASTERS;
 
-function casterSheet(
+/** A caster of level 5 with these cantrips and prepared spells. */
+export function casterSheet(
   className: CasterClass,
   id: typeof CASTER | typeof SECOND_CASTER,
   initiative: number,
