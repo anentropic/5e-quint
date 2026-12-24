@@ -79,7 +79,7 @@ type BoltSaveHole = Extract<
 type ThrowableWeapon = {
   readonly attack: BoundCharacterWeaponAttackActionOption;
   readonly bolt: WeaponThrownBoltTemplateMagic["bolt"];
-  /** How a carried weapon comes to hand, or undefined for one already held. */
+  /** How a carried weapon comes to hand, or null for one already held. */
   readonly draw: Extract<AttackWeaponChange, { readonly kind: "equip" }> | null;
 };
 
