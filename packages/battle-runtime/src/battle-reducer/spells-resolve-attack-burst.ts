@@ -1,3 +1,4 @@
+import { spellAttackRollHits } from "./spell-attack-roll-hits.ts";
 import { attackBurstProgressIssue } from "./attack-burst-progress.ts";
 import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import { subjectContinuationPhaseFor } from "./subject-continuation-phase.ts";
@@ -30,10 +31,7 @@ import { isReadonlyArrayNonEmpty } from "effect/Array";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.MIRROR_IMAGE_HIT_INTERCEPTION
 
 import { optionalProperty } from "../optional-property.ts";
-import {
-  attackRollHits,
-  attackRollResultIsValid,
-} from "@dnd/shared-algebras/attack-roll-algebra";
+import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebra";
 import type { AttackRollResult } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
   damageAmount as toDamageAmount,
@@ -65,7 +63,7 @@ import {
 import {
   maybeOpenInterruptWindow,
   maybeOpenSpellCastInterruptWindow,
-  maybeOpenSightReactionWindow,
+  maybeOpenAttackHitReactionWindow,
   openAfterDamageSequenceInterruptWindow,
 } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
@@ -80,13 +78,15 @@ import {
   zeroHitPointReplacementDispositionHole,
 } from "./attack-damage-apply.ts";
 import {
-  attackRollModeMatches,
+  attackRollModeStands,
+  attackRollRerollMode,
   consumeHelpAttackForAttackRoll,
   recordAttackRollOngoingFeatures,
   requiredSpellAttackRollMode,
 } from "./attack-roll.ts";
 import { armorClassAgainstAttack } from "./armor-class-collector.ts";
 import {
+  concentrationSavingThrowFillForDamagedTarget,
   damageLifecycleConcentrationSavingThrowHoles,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -104,6 +104,8 @@ import {
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
   damageByTypeWithCurseDamage,
+  damageTakenByTarget,
+  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
   spellAttackRollAfterRollDecisions,
@@ -135,7 +137,7 @@ import {
   resolvedSpellDamageApplication,
   spellDamageApplication,
   spellAttackRollHole,
-  spellBurstDamageByTypeForTarget,
+  spellBurstDamageByType,
   spellBurstDamageHole,
   spellDamageByTypeForTarget,
   spellDamageHole,
@@ -760,7 +762,13 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
       ]),
   });
   if (rollInput.tag === "result") return rollInput.result;
-  const { requiredRollMode, attackRoll } = rollInput;
+  const { attackRoll } = rollInput;
+  const judgedRoll = {
+    roll: attackRoll,
+    requiredMode: rollInput.requiredRollMode,
+    hitReactionsAreDone,
+  };
+  const requiredRollMode = attackRollRerollMode(judgedRoll);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (!attackRollResultIsValid(attackRoll)) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
@@ -783,7 +791,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (!attackRollModeMatches(attackRoll, requiredRollMode)) {
+  if (!attackRollModeStands(judgedRoll)) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
     return invalidResult(
       input.input.state,
@@ -805,7 +813,7 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
     attackRollHoleId: ATTACK_ROLL_HOLE_ID,
     attackRoll: attackRoll,
     requiredRollMode,
-    misses: (roll) => !attackRollHits(roll, targetArmorClass),
+    misses: (roll) => !spellAttackRollHits(target, roll, targetArmorClass),
   });
   if (afterRoll.tag === "decisionsRequired") {
     return needsHolesResult(input.input.state, input.input.subject, [
@@ -827,7 +835,11 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
   const effectiveAttackRoll = afterRoll.roll;
-  const ordinaryHit = attackRollHits(effectiveAttackRoll, targetArmorClass);
+  const ordinaryHit = spellAttackRollHits(
+    target,
+    effectiveAttackRoll,
+    targetArmorClass,
+  );
   const missToHitReplacement = selectedAttackRollMissToHitReplacement({
     state: input.input.state,
     subject: input.input.subject,
@@ -962,9 +974,10 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
   const spellTargetDamageRiders = targetDamage.riders;
 
   if (hitTarget && !hitReactionsAreDone) {
-    const reactionWindow = maybeOpenSightReactionWindow(
-      attackResolvedState,
-      {
+    const reactionWindow = maybeOpenAttackHitReactionWindow({
+      stateBeforeRoll: input.input.state,
+      stateAfterRoll: attackResolvedState,
+      frame: {
         trigger: "attackHit",
         attackRollHoleId: ATTACK_ROLL_HOLE_ID,
         attackRollDependentFillHoleIds: input.input.fills
@@ -992,9 +1005,9 @@ function resolveAttackBurstSaveDamageSpellAct(input: {
         ],
         continuation: spellReplayContinuation(input.input),
       },
-      input.input.handledInterruptTrigger,
-      input.input.battleObserverSenses,
-    );
+      handledInterruptTrigger: input.input.handledInterruptTrigger,
+      battleObserverSenses: input.input.battleObserverSenses,
+    });
     if (reactionWindow !== null) {
       return reactionWindow;
     }
@@ -1461,13 +1474,6 @@ function prepareAttackBurstContinuation(
     progress.completedLifecycleFillHoleIds,
   );
   const damagedByAttack = state;
-  const target = state.combatants.get(progress.targetId);
-  if (target === undefined)
-    return invalidResult(
-      state,
-      "missingCombatant",
-      "The burst's retained center is no longer in battle.",
-    );
   const caster = state.combatants.get(input.actorId);
   // The burst is an emanation from the primary target, so the cover ruled
   // between the caster and that target for the attack isn't cover against the
@@ -1478,7 +1484,7 @@ function prepareAttackBurstContinuation(
     state,
     input,
     damagedByAttack,
-    target,
+    targetId: progress.targetId,
     caster,
   };
 }
@@ -1489,7 +1495,7 @@ function resolveAttackBurstSaves(
     { tag: "continue" }
   >,
 ) {
-  const { input, damagedByAttack, target } = context;
+  const { input, damagedByAttack, targetId } = context;
   const savingThrowHole = spellSavingThrowOutcomeHole(
     damagedByAttack,
     input.actorId,
@@ -1507,7 +1513,7 @@ function resolveAttackBurstSaves(
     invocation: input.invocation,
     state: damagedByAttack,
     actorId: input.actorId,
-    targetId: target.combatantId,
+    targetId,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (Result.isFailure(savingThrowValidation)) {
@@ -1548,7 +1554,7 @@ function resolveAttackBurstDamageRoll(
     { tag: "continue" }
   >,
 ) {
-  const { input, target, caster, failedTargets, damagedByAttack } = context;
+  const { input, caster, failedTargets, damagedByAttack } = context;
   // The burst is a second damage roll of the spell, so a creature the attack
   // and the burst both damage takes the curse's extra damage from each.
   const burstCurseRiders = spellCurseDamageRidersForTargets(
@@ -1592,8 +1598,7 @@ function resolveAttackBurstDamageRoll(
   }
   const burstDamageByType =
     failedTargets.length > 0 && burstDamageRollResolution.ownRoll !== undefined
-      ? spellBurstDamageByTypeForTarget(
-          target,
+      ? spellBurstDamageByType(
           burstDamageRollResolution.invocation,
           burstDamageRollResolution.ownRoll,
           "full",
@@ -1682,7 +1687,7 @@ function resolveAttackBurstDispositions(
     burstDamageRollResolution,
   } = context;
   const burstDamageByTargetId = new Map(
-    failedTargets.flatMap((targetId): readonly [CombatantId, number][] => {
+    failedTargets.flatMap((targetId): readonly [CombatantId, DamageTaken][] => {
       const burstTarget = damagedByAttack.combatants.get(targetId);
       /* v8 ignore start -- @preserve -- Internal replay invariant: validated Ice Knife save outcomes name roster targets, and a failed save reaches this projection only after the burst damage roll is filled. */
       if (burstTarget === undefined || input.fillSet.damageRoll === undefined) {
@@ -1692,7 +1697,7 @@ function resolveAttackBurstDispositions(
       return [
         [
           targetId,
-          damageAmountByTypeAfterTargetAdjustments(
+          damageTakenByTarget(
             damagedByAttack,
             burstTarget,
             damageByTypeWithCurseDamage(
@@ -1710,7 +1715,7 @@ function resolveAttackBurstDispositions(
   );
   const burstDamageDispositionHoles = Array.from(
     burstDamageByTargetId,
-    ([targetId, damageAmount]) => {
+    ([targetId, { damageAmount }]) => {
       const burstTarget = damagedByAttack.combatants.get(targetId);
       /* v8 ignore start -- @preserve -- Internal replay invariant: burstDamageByTargetId contains only targets retained from the immediately preceding validated roster projection. */
       if (burstTarget === undefined) {
@@ -1766,7 +1771,7 @@ function resolveAttackBurstConcentration(
   const concentrationDamageByTargetId = burstDamageByTargetId;
   const concentrationSaves = Array.from(
     concentrationDamageByTargetId,
-    ([targetId, damageAmount]) => {
+    ([targetId, { damageAmount }]) => {
       const damagedTarget = damagedByAttack.combatants.get(targetId);
       /* v8 ignore start -- @preserve -- Internal replay invariant: concentrationDamageByTargetId contains only this burst occurrence's validated damaged targets. */
       if (damagedTarget === undefined) {
@@ -1811,19 +1816,9 @@ function resolveAttackBurstConcentration(
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationSaveByTargetId = new Map(
-    concentrationSaves.map((concentrationSave) => [
-      concentrationSave.combatantId,
-      concentrationSavingThrowFillFor(
-        input.fillSet.concentrationSavingThrows,
-        concentrationSave,
-      ),
-    ]),
-  );
   return {
     ...context,
     concentrationDamageByTargetId,
-    concentrationSaveByTargetId,
   };
 }
 
@@ -1837,7 +1832,7 @@ function resolveAttackBurstRepeatSaves(
     context;
   const burstStagedConditionSaveChecks = failedTargets.map((targetId) => {
     const damagedTarget = damagedByAttack.combatants.get(targetId);
-    const damageAmount = burstDamageByTargetId.get(targetId) ?? 0;
+    const damageAmount = burstDamageByTargetId.get(targetId)?.damageAmount ?? 0;
     const burstDamageEventKey = saveGatedConditionDamageOccurrenceKeyForHole(
       attackBurstDamageDispositionHoleKey("burst", targetId).holeId,
     );
@@ -1929,7 +1924,6 @@ function applyAttackBurstDamage(
     burstDamageByTargetId,
     burstDamageDispositionHoles,
     concentrationDamageByTargetId,
-    concentrationSaveByTargetId,
   } = context;
   const burstEvent = input.fillSet.damageRoll?.holeId;
   const burstRelated =
@@ -1939,21 +1933,25 @@ function applyAttackBurstDamage(
           state: damagedByAttack,
           items: failedTargets,
           application: (state, targetId) => {
-            const damageAmount = burstDamageByTargetId.get(targetId);
+            const damage = burstDamageByTargetId.get(targetId);
             const damagedTarget = state.combatants.get(targetId);
             /* v8 ignore start -- @preserve -- Internal replay invariant: every failed Ice Knife save target is retained in burstDamageByTargetId with its roster combatant before burst application. */
-            if (damageAmount === undefined || damagedTarget === undefined) {
+            if (damage === undefined || damagedTarget === undefined) {
               return undefined;
             }
             /* v8 ignore stop -- @preserve */
-            const concentrationLifecycleFills = fillsMatchingHoleIds(
-              input.fillSet.concentrationSavingThrows,
+            const { damageAmount } = damage;
+            const concentrationLifecycleHoles =
               damageLifecycleConcentrationSavingThrowHoles({
                 state,
                 target: damagedTarget,
                 damageAmount:
-                  concentrationDamageByTargetId.get(targetId) ?? damageAmount,
-              }).map(burstConcentrationHole),
+                  concentrationDamageByTargetId.get(targetId)?.damageAmount ??
+                  damageAmount,
+              });
+            const concentrationLifecycleFills = fillsMatchingHoleIds(
+              input.fillSet.concentrationSavingThrows,
+              concentrationLifecycleHoles.map(burstConcentrationHole),
             ).map(legacyConcentrationFill);
             const burstDamageEventKey =
               saveGatedConditionDamageOccurrenceKeyForHole(
@@ -1972,14 +1970,18 @@ function applyAttackBurstDamage(
             return resolvedSpellDamageApplication(
               state,
               {
+                ...damage,
                 targetId,
-                damageAmount,
                 spellDamageReductionConsumption: { kind: "none" },
               },
               false,
               {
                 concentrationSavingThrow:
-                  concentrationSaveByTargetId.get(targetId),
+                  concentrationSavingThrowFillForDamagedTarget(
+                    concentrationLifecycleFills,
+                    concentrationLifecycleHoles,
+                    targetId,
+                  ),
                 linkedDefenseResistanceDamageShareConcentrationSavingThrows:
                   concentrationLifecycleFills,
                 damageDisposition: damageDispositionForTarget(
@@ -2033,7 +2035,7 @@ function finishAttackBurstDamage(
 
   const afterDamageEvents: BattleAfterDamageEvent[] = [
     ...failedTargets.flatMap((targetId): readonly BattleAfterDamageEvent[] => {
-      const damageAmount = burstDamageByTargetId.get(targetId);
+      const damageAmount = burstDamageByTargetId.get(targetId)?.damageAmount;
       return damageAmount === undefined || damageAmount <= 0
         ? []
         : [

@@ -1,7 +1,8 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.EMANATION_AURA_ROLL_ADVANTAGE BATTLE.STAT_BLOCK.AUTOMATIC_MAGIC_DEFENSE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SAVING_THROW.MODIFIER_COLLECTOR BATTLE.FEATURE.EMANATION_AURA_SAVING_THROW_BONUS
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-saving-throw-roll-mode unit-feature.emanation-aura
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.passive-saving-throw-roll-mode unit-feature.emanation-aura unit-feature.bonus-action-ongoing-rage
 //
 // Every saving throw route asks this collector which Advantage, Disadvantage
 // and bonuses reach each target. Each source is written once here.
@@ -11,7 +12,11 @@
 // cancels, however many there are), and "Paralyzed", "Petrified", "Stunned"
 // and "Unconscious" ("You automatically fail Strength and Dexterity saving
 // throws"). monsters-A-Z.md, "Magic Resistance" ("Advantage on saving throws
-// against spells and other magical effects").
+// against spells and other magical effects"), "Greater Magic Resistance" ("The
+// rakshasa automatically succeeds on saving throws against spells and other
+// magical effects") and "Bloodied Frenzy" ("While Bloodied, the berserker has
+// Advantage on attack rolls and saving throws"). classes.md, "Rage" ("You have
+// Advantage on Strength checks and Strength saving throws").
 import { combatantConditions } from "./combatant-conditions.ts";
 import { Match } from "effect";
 import {
@@ -37,8 +42,10 @@ import type {
   SpellSavingThrowRollModeRule,
 } from "../battle-state-execution.ts";
 import type { RuntimeSpellProcedureExecution } from "../character-execution.ts";
+import { nonEmptyArrayProperty } from "../optional-property.ts";
 import { passiveSavingThrowRollModeDisposition } from "../unit-feature-execution-constants.ts";
 import { characterUnitProcedureExecutionsOfKind } from "../character-execution-queries.ts";
+import { activeOngoingFeatureSavingThrowRollModes } from "./creature-state-queries.ts";
 import { hasDodgeBenefit } from "./dodge-benefit.ts";
 import {
   activeCreatureSizeChangeEffect,
@@ -52,14 +59,19 @@ import { spellTargetIsHostileToCaster } from "./roll-trigger-relationship-facts.
 import { battleCreatureType } from "./domain-helpers.ts";
 import { uniqueSavingThrowRollModeProjections } from "./saving-throw-roll-mode-projections.ts";
 import { mechanicalD20TestRollMode } from "../d20-test-circumstance.ts";
+import { combatantIsBloodied } from "./hit-point-maximum.ts";
 import { d20RollModifierTerms } from "./d20-roll-modifier-terms.ts";
 import { emanationAuraSavingThrowTerms } from "./emanation-aura.ts";
-import { emanationAuraGrantsSavingThrowAdvantage } from "./emanation-aura-membership.ts";
+import {
+  emanationAuraGrantsD20RollAdvantage,
+  emanationAuraGrantsSavingThrowAdvantage,
+} from "./emanation-aura-membership.ts";
 import { wornItemSavingThrowTerms } from "./worn-items.ts";
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import { creatureRetainedSpellProcedureExecution } from "../creature-spell-procedure.ts";
 import { combatantStatBlockSavingThrowRollModes } from "./druid-wild-shape.ts";
+import { combatantIsInLight } from "./light-exposure.ts";
 import type { BattleMagicalEffectSource } from "./magic-suppression-magical-effect-interdiction.ts";
 
 /** Where a saving throw's Advantage or Disadvantage comes from. */
@@ -67,6 +79,7 @@ export const SAVING_THROW_ROLL_MODE_SOURCES = [
   "dodgingTarget",
   "targetCondition",
   "passiveFeature",
+  "ongoingFeature",
   "statBlockTrait",
   "activeEffect",
   "abilityD20TestEffect",
@@ -114,6 +127,10 @@ export type SavingThrowContribution =
       readonly role: "automaticFailure";
       readonly source: "spellSaveRule";
       readonly creatureType: CreatureType;
+    }
+  | {
+      readonly role: "automaticSuccess";
+      readonly source: "procedureRule" | "statBlockTrait";
     };
 
 /** A spell whose own text gives some targets Advantage or Disadvantage. */
@@ -131,8 +148,8 @@ export type SpellSaveRollModeRuleContext = {
 /**
  * Sources that only the save's own procedure knows: Heightened Spell's
  * Disadvantage, a size or damage trigger's Advantage, the cover the table
- * ruled for a target, and Careful Spell's protected targets, which
- * automatically succeed.
+ * ruled for a target, and the targets Careful Spell or a caster feature such as
+ * Sculpt Spells protects, which automatically succeed.
  */
 export type SavingThrowProcedureSources = {
   readonly rollModes: readonly BattleSavingThrowRollModeProjection[];
@@ -156,7 +173,7 @@ export type SavingThrowAgainst =
       readonly effect: Pick<
         BattleActiveEffectSource,
         "sourceCombatantId" | "sourceProcedureRef"
-      >;
+      > & { readonly magical?: true };
     };
 
 /** A saving throw no rule labels magical: a weapon, a trait, damage taken. */
@@ -177,6 +194,8 @@ export type SavingThrowTargetModifiers = {
   readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
   readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
   readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+  /** The targets that succeed without rolling, where nothing else counts. */
+  readonly targetAutomaticSuccesses?: ReadonlyNonEmptyArray<CombatantId>;
 };
 
 type RollModeContribution = Extract<
@@ -269,6 +288,21 @@ function passiveFeatureContributions(
     : rollModeContributions("passiveFeature", execution.savingThrow.mode);
 }
 
+// An active ongoing feature's roll mode on the target's saves with the ability
+// (Rage: "Advantage on ... Strength saving throws").
+function ongoingFeatureContributions(
+  state: BattleState,
+  target: BattleCreatureState,
+  ability: Ability,
+): readonly RollModeContribution[] {
+  return activeOngoingFeatureSavingThrowRollModes(state, target).flatMap(
+    (rollMode) =>
+      rollMode.ability === ability
+        ? rollModeContributions("ongoingFeature", rollMode.mode)
+        : [],
+  );
+}
+
 function savingThrowIsAgainstMagicalEffect(
   state: BattleState,
   against: SavingThrowAgainst,
@@ -280,6 +314,7 @@ function savingThrowIsAgainstMagicalEffect(
       otherMagicalEffect: () => true,
       nonmagicalEffect: () => false,
       activeEffect: ({ effect }) => {
+        if (effect.magical === true) return true;
         const source = state.combatants.get(effect.sourceCombatantId);
         return (
           source !== undefined &&
@@ -293,21 +328,28 @@ function savingThrowIsAgainstMagicalEffect(
   );
 }
 
-// Magic Resistance, on the creature's own Stat Block or its Wild Shape form's.
+// Magic Resistance, Bloodied Frenzy or Sunlight Weakness, on the creature's own
+// Stat Block or its Wild Shape form's.
 function statBlockTraitContributions(
   state: BattleState,
   target: BattleCreatureState,
   against: SavingThrowAgainst,
 ): readonly RollModeContribution[] {
   return combatantStatBlockSavingThrowRollModes(state, target).flatMap(
-    ({ mode, predicate }) =>
-      Match.value(predicate).pipe(
-        Match.when("againstSpellOrOtherMagicalEffect", () =>
+    (rollMode) =>
+      Match.value(rollMode).pipe(
+        Match.when({ predicate: "againstSpellOrOtherMagicalEffect" }, () =>
           savingThrowIsAgainstMagicalEffect(state, against),
+        ),
+        Match.when({ predicate: "whileBloodied" }, () =>
+          combatantIsBloodied(target),
+        ),
+        Match.when({ predicate: "whileInLight" }, ({ light }) =>
+          combatantIsInLight(target, light),
         ),
         Match.exhaustive,
       )
-        ? rollModeContributions("statBlockTrait", mode)
+        ? rollModeContributions("statBlockTrait", rollMode.mode)
         : [],
   );
 }
@@ -532,6 +574,7 @@ function targetCarriedContributions(
     ...targetConditionContributions(state, target, ability),
     ...automaticFailureContributions(state, target, ability),
     ...passiveFeatureContributions(state, target, ability, avoidsConditions),
+    ...ongoingFeatureContributions(state, target, ability),
     ...statBlockTraitContributions(state, target, context.against),
     ...target.activeEffects.flatMap((effect) =>
       activeEffectRollModeContributions(effect, ability, avoidsConditions),
@@ -569,30 +612,62 @@ function wornItemContributions(
   }));
 }
 
-// The Advantage an active spell aura the target benefits from gives every
-// saving throw it makes (Holy Aura).
+// The Advantage an active aura the target benefits from gives this saving
+// throw: every one it makes (Holy Aura, Aura of Authority), or those with one
+// ability (Conjure Animals).
 function emanationAuraRollModeContributions(
   state: BattleState,
   target: BattleCreatureState,
+  ability: Ability,
 ): readonly RollModeContribution[] {
-  return emanationAuraGrantsSavingThrowAdvantage(state, target.combatantId)
+  return emanationAuraGrantsSavingThrowAdvantage(
+    state,
+    target.combatantId,
+    ability,
+  ) ||
+    emanationAuraGrantsD20RollAdvantage(
+      state,
+      target.combatantId,
+      "savingThrow",
+    )
     ? rollModeContributions("emanationAura", "advantage")
     : [];
 }
 
-/** Every source that reaches this target's saving throw, each named. */
+// What makes the target succeed on this save without rolling: the save's own
+// procedure (Careful Spell, Sculpt Spells), or a trait of its Stat Block
+// (Greater Magic Resistance).
+function automaticSuccessContributions(
+  state: BattleState,
+  { combatantId, origin }: BattleCreatureState,
+  { against, procedureSources }: SavingThrowContext,
+): readonly SavingThrowContribution[] {
+  if (procedureSources?.automaticSuccessTargetIds.includes(combatantId)) {
+    return [{ role: "automaticSuccess", source: "procedureRule" }];
+  }
+  return origin.kind === "statBlock" &&
+    origin.mechanics.automaticMagicDefense &&
+    savingThrowIsAgainstMagicalEffect(state, against)
+    ? [{ role: "automaticSuccess", source: "statBlockTrait" }]
+    : [];
+}
+
+/**
+ * Every source that reaches this target's saving throw, each named. An
+ * automatic success stands alone: it leaves nothing to roll, and it holds even
+ * where a condition would fail the save (ASSUMPTIONS.md A153).
+ */
 export function savingThrowContributions(
   state: BattleState,
   target: BattleCreatureState,
   context: SavingThrowContext,
 ): readonly SavingThrowContribution[] {
-  if (
-    context.procedureSources?.automaticSuccessTargetIds.includes(
-      target.combatantId,
-    ) === true
-  ) {
-    return [];
-  }
+  const automaticSuccess = automaticSuccessContributions(
+    state,
+    target,
+    context,
+  );
+  if (automaticSuccess.length > 0) return automaticSuccess;
   return [
     ...dodgeContributions(state, target, context.ability),
     ...targetCarriedContributions(state, target, context),
@@ -600,7 +675,7 @@ export function savingThrowContributions(
     ...turnConstraintBonusContributions(state, target, context.ability),
     ...emanationAuraContributions(state, target),
     ...wornItemContributions(state, target),
-    ...emanationAuraRollModeContributions(state, target),
+    ...emanationAuraRollModeContributions(state, target, context.ability),
   ];
 }
 
@@ -640,7 +715,7 @@ function targetsFor(
 }
 
 /**
- * The roll mode, bonuses and automatic failure a saving throw hole
+ * The roll mode, bonuses and automatic failure or success a saving throw hole
  * carries for each target, from the collector's contributions.
  */
 export function savingThrowTargetModifiers(
@@ -666,6 +741,14 @@ export function savingThrowTargetModifiers(
     targetAutomaticFailures: contributions.flatMap(
       ({ targetId, contributions: entries }) =>
         automaticFailureProjections(targetId, entries),
+    ),
+    ...nonEmptyArrayProperty(
+      "targetAutomaticSuccesses",
+      contributions.flatMap(({ targetId, contributions: entries }) =>
+        entries.some(({ role }) => role === "automaticSuccess")
+          ? [targetId]
+          : [],
+      ),
     ),
   };
 }

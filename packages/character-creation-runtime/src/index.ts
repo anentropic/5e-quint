@@ -215,10 +215,10 @@ export { type SurfaceLanguageIdIssue } from "./language-codecs.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner character-creation.class-feature-source-fact-projection
 
 export {
-  LEVEL_ONE_ELDRITCH_INVOCATION_OPTIONS,
+  CREATION_ELDRITCH_INVOCATION_OPTIONS,
   SRD_ELDRITCH_INVOCATION_OPTIONS,
+  eldritchInvocationCreationChoiceOptions,
   knownWarlockCantripSatisfiesEldritchInvocationRule,
-  levelOneEldritchInvocationChoiceOptions,
   type EldritchInvocationOption,
   type EldritchInvocationPrerequisite,
 } from "./eldritch-invocations.ts";
@@ -324,6 +324,7 @@ export {
   fighterLevelGainWithFightingStyleReplacement,
   fightingStyleCantripUnitId,
   fightingStyleFeatUnitId,
+  newClassLevelGainChoiceHoles,
   sorcererClassUnitId,
   sorcererLevelGain,
   weaponMasteryFeatureUnitId,
@@ -422,6 +423,7 @@ export {
 } from "./phase1-manifest.ts";
 export {
   CHARACTER_CREATION_SUPPORT_PROFILE,
+  isSupportedClassPath,
   supportedHoleOptionIds,
   type CharacterCreationSupportProfile,
 } from "./support-gates.ts";

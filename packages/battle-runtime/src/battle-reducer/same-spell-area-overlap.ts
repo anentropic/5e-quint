@@ -22,7 +22,11 @@ import {
 } from "./caster-sight.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { initiativeOrder } from "@dnd/shared-algebras/initiative-algebra";
-import type { BattleTurnAnchor } from "../active-effect/types.ts";
+import type {
+  BattleTurnAnchor,
+  DamagedWithoutSaveThisTurn,
+  DamageWithoutSaveTrigger,
+} from "../active-effect/types.ts";
 import type { BattleState } from "../battle-state-execution.ts";
 import type { SameSpellAreaMembership } from "../battle-subjects.ts";
 import {
@@ -50,11 +54,15 @@ type AreaCasting = {
     readonly dieSize: number;
     readonly flat?: number;
   };
+  /** Set when only creatures its caster sees save against it. */
   readonly sightRequirement?: {
     readonly casterId: CombatantId;
-    readonly radiusFeet: MovementFeet;
+    /** The radius of an area around the caster itself; none around a pack it moves. */
+    readonly casterRadiusFeet: MovementFeet | null;
   };
   readonly savedThisTurn: readonly CombatantId[];
+  /** Missing for an area that only damages on a save. */
+  readonly damagedWithoutSaveThisTurn?: DamagedWithoutSaveThisTurn;
   /** Its origin and the creatures its caster left unaffected: it never affects them. */
   readonly unaffectedIds: readonly CombatantId[];
 };
@@ -72,6 +80,7 @@ function areaCastingOf(
         castOn: effect.appearanceOccurrence,
         damage: facts.damage.expr,
         savedThisTurn: effect.savedThisTurn,
+        damagedWithoutSaveThisTurn: effect.damagedWithoutSaveThisTurn,
         unaffectedIds: [],
       }),
       sourceTurnTranslation: ({ effect, facts }) => ({
@@ -92,7 +101,7 @@ function areaCastingOf(
           ? {
               sightRequirement: {
                 casterId: effect.sourceCombatantId,
-                radiusFeet: facts.targeting.radiusFeet,
+                casterRadiusFeet: facts.targeting.radiusFeet,
               },
             }
           : {}),
@@ -102,6 +111,28 @@ function areaCastingOf(
           effect.sourceCombatantId,
           ...effect.unaffectedCreatureIds,
         ],
+      }),
+      casterMoveReposition: ({ effect, facts }) => ({
+        effectRef: effect.effectRef,
+        spellCombiningKey: facts.spellCombiningKey,
+        castOn: effect.castOn,
+        sightRequirement: {
+          casterId: effect.sourceCombatantId,
+          casterRadiusFeet: null,
+        },
+        damage: facts.damage.expr,
+        savedThisTurn: effect.savedThisTurn,
+        unaffectedIds: [],
+      }),
+      // Its caster is never its own enemy. The table says whether another
+      // casting's area holds the creature as an enemy of that caster.
+      spatialManifestation: ({ effect, facts }) => ({
+        effectRef: effect.effectRef,
+        spellCombiningKey: facts.spellCombiningKey,
+        castOn: effect.castOn,
+        damage: { dice: 0, dieSize: 1, flat: facts.damage.amount },
+        savedThisTurn: effect.savedThisTurn,
+        unaffectedIds: [effect.sourceCombatantId],
       }),
       collisionReposition: () => undefined,
       directedReposition: () => undefined,
@@ -202,7 +233,8 @@ function holdingRivals(
 
 /**
  * Whether this casting's area makes the saver save now, given the other
- * castings of its spell. `factsMissing`: the table hasn't said, or said
+ * castings of its spell, or damages it when the area does that without a save.
+ * `factsMissing`: the table hasn't said, or said
  * wrongly, whether their areas hold the creature. `setAside`: one of the
  * areas that holds it already made it save this turn, or one of them is more
  * potent, or as potent and more recent, so this casting makes no save. A
@@ -219,6 +251,12 @@ type OverlapInput = {
   readonly effectRef: BattleEffectExecutionRef;
   readonly saverId: CombatantId;
   readonly membership: SameSpellAreaMembership | undefined;
+  /**
+   * What makes the area damage the creature without a save now (Wall of Fire
+   * after it appeared): each such trigger has its own limit a turn, apart from
+   * the saves'.
+   */
+  readonly withoutSaveTrigger?: DamageWithoutSaveTrigger;
   readonly battleObserverSenses?: BattleObserverSenses;
 };
 
@@ -232,10 +270,10 @@ function rivalSightIssue(
   if (!fact.holdsSaver || rival.sightRequirement === undefined) {
     return "Rival caster sight facts require an Emanation holding the saver whose caster must see it.";
   }
-  return casterSightSpatialIssue(
-    fact.casterSightFacts,
-    rival.sightRequirement.radiusFeet,
-  );
+  const { casterRadiusFeet } = rival.sightRequirement;
+  return casterRadiusFeet === null
+    ? null
+    : casterSightSpatialIssue(fact.casterSightFacts, casterRadiusFeet);
 }
 
 function rivalEligibility(
@@ -253,6 +291,17 @@ function rivalEligibility(
   });
   if (location.tag === "needsSpatialFacts") return "unknown";
   return location.tag === "bySight" ? "eligible" : "unseen";
+}
+
+// Which creatures a casting already affected this turn, by what the trigger
+// does: ask for a save, or damage the creature without one.
+function affectedThisTurn(
+  casting: AreaCasting,
+  withoutSaveTrigger: DamageWithoutSaveTrigger | undefined,
+): readonly CombatantId[] {
+  return withoutSaveTrigger === undefined
+    ? casting.savedThisTurn
+    : (casting.damagedWithoutSaveThisTurn?.[withoutSaveTrigger] ?? []);
 }
 
 export function sameSpellAreaOverlap(
@@ -282,12 +331,16 @@ export function sameSpellAreaOverlap(
   // A107 counts a previous save while the creature remains in that area,
   // even if its caster no longer sees the creature.
   if (
-    holding.some(({ rival }) => rival.savedThisTurn.includes(input.saverId))
+    holding.some(({ rival }) =>
+      affectedThisTurn(rival, input.withoutSaveTrigger).includes(input.saverId),
+    )
   ) {
     return {
       tag: "setAside",
       message:
-        "This creature already saved this turn against another casting of this spell whose area still holds it.",
+        input.withoutSaveTrigger === undefined
+          ? "This creature already saved this turn against another casting of this spell whose area still holds it."
+          : "Another casting of this spell whose area still holds this creature already damaged it for the same reason this turn.",
     };
   }
   return compareEligibleRivals(input, casting, holding);

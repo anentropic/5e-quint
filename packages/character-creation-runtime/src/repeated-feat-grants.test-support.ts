@@ -1,10 +1,18 @@
-import { classSpellcastingCreationAtLevel } from "./class-spellcasting.ts";
+import { Array as Arr } from "effect";
+import {
+  classSpellcastingCreationAtLevel,
+  isListPreparedSpellcastingCreation,
+} from "./class-spellcasting.ts";
 import { classLevelForUnit } from "./character-progression-types.ts";
-import type { CharacterBuildClassLevelGain } from "./index.ts";
-import { unitId } from "@dnd/shared/game-facts";
+import type {
+  CharacterBuildClassLevelGain,
+  CharacterBuildListPreparedSpellcastingLevelGain,
+} from "./index.ts";
+import { unitId, type UnitId } from "@dnd/shared/game-facts";
 import {
   buildUnitCatalog,
   srdUnitCollection,
+  type UnitCatalog,
 } from "@dnd/surface/surface/unit-catalog";
 import {
   creationChoiceOptionId,
@@ -148,4 +156,100 @@ export function wizardSpellcastingGainChoicesForBuild(
       optionIds: prepared.map(creationChoiceOptionId),
     },
   ];
+}
+
+type ListPreparedClass = {
+  readonly build: CharacterBuild;
+  readonly unitLibrary: UnitCatalog;
+  readonly classUnitId: UnitId;
+};
+
+function listPreparedAccessAtLevel(input: ListPreparedClass, level: number) {
+  const classUnit = input.unitLibrary.requireUnit(input.classUnitId);
+  const row =
+    classUnit.kind === "class" &&
+    "spellcasting" in classUnit &&
+    classUnit.spellcasting !== undefined
+      ? classSpellcastingCreationAtLevel(classUnit.spellcasting, level)
+      : undefined;
+  if (row === undefined || !isListPreparedSpellcastingCreation(row))
+    throw new Error(
+      `${input.classUnitId} ${level} needs a list-prepared Spellcasting row.`,
+    );
+  const highest = Math.max(
+    ...row.spellSlotProjection.slots.map(({ spellLevel }) => spellLevel),
+  );
+  return {
+    count: row.preparedAccess.choose,
+    spellIds: row.preparedAccess.spells
+      .filter(({ spellLevel }) => spellLevel <= highest)
+      .map(({ spellId }) => unitId(spellId)),
+    cantripCount: row.cantripAccess?.choose ?? 0,
+    cantripIds: (row.cantripAccess?.spellIds ?? []).map(unitId),
+  };
+}
+
+function listPreparedSource(input: ListPreparedClass) {
+  const { spellcasting } = input.build;
+  const source = spellcasting?.sources.find(
+    ({ sourceUnitId }) => sourceUnitId === input.classUnitId,
+  );
+  if (spellcasting === undefined || source === undefined)
+    throw new Error(`${input.classUnitId} needs a Spellcasting source.`);
+  return { spellcasting, source };
+}
+
+export function preparedSpellsFor(input: ListPreparedClass) {
+  return listPreparedSource(input).source.preparedSpells;
+}
+
+export function unpreparedListSpellsForNextLevel(input: ListPreparedClass) {
+  const preparedSpells = preparedSpellsFor(input);
+  const level = classLevelForUnit(input.build.progression, input.classUnitId);
+  return listPreparedAccessAtLevel(input, level + 1).spellIds.filter(
+    (spellId) => !preparedSpells.includes(spellId),
+  );
+}
+
+export function listPreparedSpellGainForNextLevel(
+  input: ListPreparedClass,
+): CharacterBuildListPreparedSpellcastingLevelGain {
+  const level = classLevelForUnit(input.build.progression, input.classUnitId);
+  const current = listPreparedAccessAtLevel(input, level);
+  const next = listPreparedAccessAtLevel(input, level + 1);
+  const { cantrips } = listPreparedSource(input).source;
+  return {
+    gainedCantrips: next.cantripIds
+      .filter((cantripId) => !cantrips.includes(cantripId))
+      .slice(0, next.cantripCount - current.cantripCount),
+    gainedPreparedSpells: unpreparedListSpellsForNextLevel(input).slice(
+      0,
+      next.count - current.count,
+    ),
+  };
+}
+
+export function withListPreparedSpellsAtCurrentLevel(
+  input: ListPreparedClass,
+): CharacterBuild {
+  const { spellcasting, source } = listPreparedSource(input);
+  const access = listPreparedAccessAtLevel(
+    input,
+    classLevelForUnit(input.build.progression, input.classUnitId),
+  );
+  const preparedSpells = [
+    ...source.preparedSpells,
+    ...access.spellIds.filter(
+      (spellId) => !source.preparedSpells.includes(spellId),
+    ),
+  ].slice(0, access.count);
+  return {
+    ...input.build,
+    spellcasting: {
+      ...spellcasting,
+      sources: Arr.map(spellcasting.sources, (candidate) =>
+        candidate === source ? { ...candidate, preparedSpells } : candidate,
+      ),
+    },
+  };
 }

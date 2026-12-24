@@ -80,6 +80,7 @@ export type {
   ClericClassFeatureRecord,
   CompositeClassFeatureMechanics,
   CompositeMagicItemMechanics,
+  ConsumableMagicItemMechanics,
   DruidClassFeatureMechanics,
   DruidClassFeatureRecord,
   FeatMechanics,
@@ -1203,6 +1204,9 @@ export type ClassCantripDamageAbilityModifierMechanics = Schema.Schema.Type<
 export type PotentCantripMechanics = Schema.Schema.Type<
   typeof SurfaceSchema.PotentCantripMechanicsSchema
 >;
+export type SpellSaveProtectedCreaturesMechanics = Schema.Schema.Type<
+  typeof SurfaceSchema.SpellSaveProtectedCreaturesMechanicsSchema
+>;
 export type ClassRecord = Schema.Schema.Type<
   typeof SurfaceSchema.ClassRecordSchema
 >;
@@ -1560,6 +1564,21 @@ export function circleLandPreparedSpellIds(
   return grant.spellsByLand[land]
     .filter((tier) => tier.minimumClassLevel <= druidLevel)
     .flatMap((tier) => tier.spellIds);
+}
+
+export function classFeaturePreparedSpellIds(
+  grant: EffectAtom,
+  classLevel: number,
+): readonly string[] {
+  if (grant.kind === "grant_spell_access" && grant.mode === "prepared") {
+    return [grant.spellId];
+  }
+  if (grant.kind === "grant_class_level_prepared_spell_access") {
+    return grant.tiers
+      .filter((tier) => tier.minimumClassLevel <= classLevel)
+      .flatMap((tier) => tier.spellIds);
+  }
+  return [];
 }
 
 export type ClassFeaturePreparedSpellFreeCastGrants = {

@@ -321,7 +321,7 @@ describe("stored Character Sheet resource and optional feature-state parsers", (
       name: "non-string use-count Unit id",
       value: [{ tag: "useCountResource", unitId: 1, expended: 0 }],
       expected:
-        "Character Sheet use-count expenditure requires a supported class feature Unit id.",
+        "Character Sheet use-count expenditure requires a supported Unit id.",
     },
     {
       name: "unsupported point-pool Unit id",
@@ -549,22 +549,22 @@ test("both public parsers restore a character made with a supplied support profi
     ...baseProfile,
     progressionCapabilities: {
       ...baseProfile.progressionCapabilities,
-      singleClassLevelFrontiers:
-        baseProfile.progressionCapabilities.singleClassLevelFrontiers.map(
+      classLevelFrontiers:
+        baseProfile.progressionCapabilities.classLevelFrontiers.map(
           (frontier) =>
             frontier.classUnitId === fighter
-              ? { ...frontier, throughClassLevel: characterClassLevel(9) }
+              ? { ...frontier, throughClassLevel: characterClassLevel(11) }
               : frontier,
         ),
     },
   };
-  const draft = draftFor("fighter", 8);
+  const draft = draftFor("fighter", 10);
   const finalized = finalizeCharacterDraft({
     draft: {
       ...draft,
       selections: {
         ...draft.selections,
-        progression: testProgression(unitLibrary, fighter, 9),
+        progression: testProgression(unitLibrary, fighter, 11),
       },
     },
     unitLibrary,

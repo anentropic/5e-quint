@@ -26,6 +26,7 @@ import {
   fillsMatchingHoleIds,
   resolveSaveGatedConditionDamageRepeatSave,
 } from "./damage-apply.ts";
+import { damageDispositionQuestions } from "./shared-damage-disposition.ts";
 import { casterSeesPoint } from "./caster-sight.ts";
 import type { BattleObserverSenses } from "./observer-sight.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
@@ -36,6 +37,7 @@ import {
   damageByTypeWithCurseDamage,
   isSpellDamageReductionRollFill,
   spellDamageReductionRollForTarget,
+  damageTakenByTarget,
 } from "./damage-helpers.ts";
 import { extendSavingThrowOngoingFeatures } from "./attack-roll.ts";
 import { parseSavingThrowRelationshipFacts } from "./roll-trigger-relationship-facts.ts";
@@ -43,13 +45,10 @@ import { combatantCanTakeActions } from "./creature-state-execution.ts";
 
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult } from "./result-helpers.ts";
-import {
-  damageDispositionFillFor,
-  damageDispositionFillsValidation,
-  zeroHitPointReplacementDispositionHole,
-} from "./attack-damage-apply.ts";
+import { damageDispositionFillsValidation } from "./attack-damage-apply.ts";
 import { battleStateAfterTargetActionEarlyEndForActor } from "./targeting-save-interdiction.ts";
 import type {
+  BattleAttackDamageDispositionHole,
   BattleCreatureState,
   BattleGrantedAreaSaveDamageActionArea,
   BattleGrantedAreaSaveDamageActionDamageRollHole,
@@ -67,6 +66,7 @@ import {
   laterSpellRolledDamage,
 } from "./later-spell-damage.ts";
 import { spellCurseDamageTo } from "./spell-curse-damage.ts";
+import { damageAfterHalfDamageSave } from "./save-damage-result.ts";
 import { stateWithLaterSpellDamageRollAbilityModifierUses } from "./spell-damage-roll-ability-modifier-uses.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 
@@ -358,9 +358,13 @@ function prepareGrantedAreaSaveDamageEntries(stage: {
     // Saving-throw fill validation proves every affected outcome target belongs
     // to this battle before damage entries are projected.
     const target = input.state.combatants.get(outcome.targetId)!;
-    const unadjusted = outcome.succeeded
-      ? Math.floor(rolledDamage / 2)
-      : rolledDamage;
+    const unadjusted = damageAfterHalfDamageSave({
+      state: input.state,
+      target,
+      ability: effect.save.ability,
+      savingThrowSucceeded: outcome.succeeded,
+      rolledDamage,
+    });
     const damageByType = damageByTypeWithCurseDamage(
       input.state,
       damageAmountByTypeEntriesToMap([
@@ -541,18 +545,6 @@ function resolveGrantedAreaSaveDamageLifecycle(stage: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  const damageDispositionHoles = resolvedDamageEntries.flatMap((entry) => {
-    const hole =
-      entry.damageAmount <= 0
-        ? null
-        : zeroHitPointReplacementDispositionHole({
-            state: input.state,
-            damageSourceId: input.actorId,
-            target: entry.targetForHoles,
-            damageAmount: entry.damageAmount,
-          });
-    return hole === null ? [] : [hole];
-  });
   const damageDispositions = input.fills.filter(
     (
       fill,
@@ -561,6 +553,18 @@ function resolveGrantedAreaSaveDamageLifecycle(stage: {
       { readonly kind: "attackDamageDisposition" }
     > => fill.kind === "attackDamageDisposition",
   );
+  const applied = applyGrantedAreaSaveDamageEntries({
+    input,
+    effect,
+    damageFill,
+    savingThrowTargetIds,
+    relationshipFacts,
+    resolvedDamageEntries,
+    concentrationFills,
+    damageDispositions,
+  });
+  if (applied.tag === "result") return applied.result;
+  const { state: damaged, damageDispositionHoles } = applied;
   const dispositionValidation = damageDispositionFillsValidation({
     holes: damageDispositionHoles,
     fills: damageDispositions,
@@ -570,16 +574,6 @@ function resolveGrantedAreaSaveDamageLifecycle(stage: {
     return invalidResult(input.holdState, "invalidFill", dispositionValidation);
   }
   /* v8 ignore stop -- @preserve */
-  const missingDispositionHoles = damageDispositionHoles.filter(
-    (hole) => damageDispositionFillFor(damageDispositions, hole) === undefined,
-  );
-  if (isReadonlyArrayNonEmpty(missingDispositionHoles)) {
-    return needsHolesResult(
-      input.holdState,
-      input.subject,
-      missingDispositionHoles,
-    );
-  }
   const fillsValidation = validateExpectedGrantedAreaSaveDamageFills(
     input.fills,
     [
@@ -610,18 +604,17 @@ function resolveGrantedAreaSaveDamageLifecycle(stage: {
   }
   /* v8 ignore stop -- @preserve */
 
-  return applyGrantedAreaSaveDamageEntries({
-    input,
-    effect,
-    damageFill,
-    savingThrowTargetIds,
-    relationshipFacts,
-    resolvedDamageEntries,
-    concentrationFills,
-    damageDispositions,
-  });
+  return {
+    tag: "resolved",
+    state: damaged,
+    snapshot: snapshotBattle(damaged),
+  };
 }
 
+/**
+ * Damages each creature in turn, and asks about a drop to 0 Hit Points when it
+ * comes: damage that a creature shares can come before or after its own.
+ */
 function applyGrantedAreaSaveDamageEntries(stage: {
   readonly input: GrantedAreaSaveDamageStrike;
   readonly effect: GrantedAreaSaveDamageActionEffect;
@@ -639,7 +632,13 @@ function applyGrantedAreaSaveDamageEntries(stage: {
     BattleFill,
     { readonly kind: "attackDamageDisposition" }
   >[];
-}): BattleResolutionResult {
+}):
+  | {
+      readonly tag: "applied";
+      readonly state: BattleState;
+      readonly damageDispositionHoles: readonly BattleAttackDamageDispositionHole[];
+    }
+  | { readonly tag: "result"; readonly result: BattleResolutionResult } {
   const {
     input,
     effect,
@@ -659,6 +658,7 @@ function applyGrantedAreaSaveDamageEntries(stage: {
     effect,
     damageFill,
   );
+  const damageDispositionHoles: BattleAttackDamageDispositionHole[] = [];
   for (const entry of resolvedDamageEntries) {
     // Damage application preserves combatant membership, and fill validation
     // proved this target was present before the sequential damage lifecycle.
@@ -670,27 +670,44 @@ function applyGrantedAreaSaveDamageEntries(stage: {
     );
     /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
     if (spellReduction.tag !== "ok") {
-      return invalidResult(
-        input.holdState,
-        "invalidFill",
-        "Spell damage reduction state changed before Granted area Save damage damage could resolve.",
-      );
+      return {
+        tag: "result",
+        result: invalidResult(
+          input.holdState,
+          "invalidFill",
+          "Spell damage reduction state changed before Granted area Save damage damage could resolve.",
+        ),
+      };
     }
     /* v8 ignore stop -- @preserve */
-    const damageAmount = damageAmountByTypeAfterTargetAdjustments(
+    const damage = damageTakenByTarget(
       damaged,
       spellReduction.target,
       spellReduction.damageByType,
     );
+    const { damageAmount } = damage;
     if (damageAmount <= 0) {
       continue;
     }
-    const dispositionHole = zeroHitPointReplacementDispositionHole({
+    const dispositions = damageDispositionQuestions({
       state: damaged,
-      damageSourceId: input.actorId,
       target: spellReduction.target,
       damageAmount,
+      damageSourceId: input.actorId,
+      damageEventHoleId: damageFill.holeId,
+      fills: damageDispositions,
     });
+    if (isReadonlyArrayNonEmpty(dispositions.missing)) {
+      return {
+        tag: "result",
+        result: needsHolesResult(
+          input.holdState,
+          input.subject,
+          dispositions.missing,
+        ),
+      };
+    }
+    damageDispositionHoles.push(...dispositions.holes);
     const targetConcentrationHole = concentrationSavingThrowHole(
       damaged,
       spellReduction.target,
@@ -706,7 +723,7 @@ function applyGrantedAreaSaveDamageEntries(stage: {
       saveGatedConditionDamageRepeatSave: entry.damageRepeatSave.context,
       state: damaged,
       target: spellReduction.target,
-      damageAmount,
+      ...damage,
       deathFailuresAtZeroHp: 1,
       damageSourceId: input.actorId,
       concentrationSavingThrow:
@@ -717,18 +734,10 @@ function applyGrantedAreaSaveDamageEntries(stage: {
             ),
       linkedDefenseResistanceDamageShareConcentrationSavingThrows:
         fillsMatchingHoleIds(concentrationFills, concentrationLifecycleHoles),
-      damageDisposition:
-        dispositionHole === null
-          ? { kind: "ordinaryDamage" }
-          : (damageDispositionFillFor(damageDispositions, dispositionHole)
-              ?.value ?? { kind: "ordinaryDamage" }),
+      ...dispositions.answers,
     });
   }
-  return {
-    tag: "resolved",
-    state: damaged,
-    snapshot: snapshotBattle(damaged),
-  };
+  return { tag: "applied", state: damaged, damageDispositionHoles };
 }
 
 function battleStateAfterGrantedAreaSaveDamageAction(

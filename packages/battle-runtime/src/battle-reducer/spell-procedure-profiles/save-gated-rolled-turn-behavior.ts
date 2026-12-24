@@ -65,6 +65,7 @@ import { spellSavingThrowOutcomeHoleId } from "../spells-holes-fills.ts";
 import { startSpellEffectConcentration } from "../spells-resolve-resources.ts";
 import {
   maybeOpenSpellSaveFailedInterruptWindow,
+  isStoredGlyphSpellRelease,
   resolveAreaSaveMetamagicFills,
 } from "../spells-resolve-save-gates.ts";
 import {
@@ -498,6 +499,8 @@ function resolve(input: ResolveInput): BattleResolutionResult {
     fills,
     metamagicApplications: input.metamagicApplications,
     savingThrowOutcomes: fillSet.savingThrowOutcomes,
+    storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   if (areaSave.tag !== "ready") return areaSave;
 

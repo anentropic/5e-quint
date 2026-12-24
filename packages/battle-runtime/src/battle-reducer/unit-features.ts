@@ -2,8 +2,13 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.activation-alternate-cost
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.ONGOING_CONDITION_IMMUNITY BATTLE.FEATURE.ACTIVATION_ALTERNATE_COST
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.ongoing-feature-condition-immunity
+import { featureTargetEvidenceIssue } from "./feature-target-evidence.ts";
 import { characterAbilityScores } from "../character-creature-execution-facts.ts";
-import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
+import {
+  combatantHalfHitPointMaximum,
+  combatantIsBloodied,
+  effectiveHitPointMaximum,
+} from "./hit-point-maximum.ts";
 import { battleCreatureWithActiveEffects } from "../active-effect/condition-ledger.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
 import { conditionsEndedOnOngoingFeatureEntry } from "./ongoing-feature-augment.ts";
@@ -36,7 +41,6 @@ import {
   characterUnitProcedure,
 } from "../character-execution-queries.ts";
 import {
-  enableMovementActionBonusActionExclusion,
   grantUnitActionResource,
   spendActivationResource,
 } from "@dnd/shared-algebras/action-economy-algebra";
@@ -55,7 +59,7 @@ import type {
   DifficultyClass,
   ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
-import type { DiceExpr } from "@dnd/surface/surface/types";
+import type { Ability, DiceExpr } from "@dnd/surface/surface/types";
 import * as Result from "effect/Result";
 import * as Match from "effect/Match";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
@@ -70,10 +74,7 @@ import {
   allocateBattleEffectOccurrenceForCreature,
   allocateBattleEffectOccurrencesForCreature,
 } from "../effect-execution-ref.ts";
-import {
-  currentActorId,
-  normalizeBattleGrapples,
-} from "./creature-state-leaves.ts";
+import { normalizeBattleGrapples } from "./creature-state-leaves.ts";
 import {
   activeOngoingFeatureOccurrencesForCombatant,
   isCharacterBattleCreatureState,
@@ -94,7 +95,7 @@ import {
   belongsToMarkedSecondaryDamage,
   settleAttributedCreatureDamage,
 } from "./marked-secondary-damage.ts";
-import { damageAmountByTypeAfterTargetAdjustments } from "./damage-helpers.ts";
+import { damageTakenByTarget, type DamageTaken } from "./damage-helpers.ts";
 import {
   extendSavingThrowOngoingFeatures,
   ongoingFeatureEnemyRelationshipDecisionRequired,
@@ -145,7 +146,6 @@ import type {
   BattleUnitFeatureSphereFactsHole,
   BattleUnitFeatureRollHole,
   BattleUnitFeatureSavingThrowOutcomeHole,
-  BattleUnitFeatureTargetSpatialFactRequest,
   CharacterBattleCreatureState,
   UnitFeatureBattleResolutionInput,
 } from "../battle-state-execution.ts";
@@ -158,6 +158,7 @@ import { resolveSelfHealingRoll } from "./self-healing-heroic-inspiration.ts";
 import type { UnitFeatureRolledDiceFill } from "./battle-runtime-protocol.ts";
 import { validateRolledDiceFillForDiceExpr } from "../battle-state-execution.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
+import { damageAfterHalfDamageSave } from "./save-damage-result.ts";
 import {
   type FeatureFailedSaveDamage,
   type FeatureFailedSaveDamageRollFills,
@@ -178,8 +179,6 @@ import {
   bardicInspirationGrantTargetHoleId,
   bardicInspirationTargetCanPerceiveSurroundings,
   characterTotalLevel,
-  combatantHalfHitPointMaximum,
-  combatantIsBloodied,
   diceExprLabel,
   magicActionAreaSaveDamageHealingDamageRollHole,
   magicActionAreaSaveDamageHealingDamageRollHoleId,
@@ -201,10 +200,7 @@ import {
 } from "./unit-feature-discovery.ts";
 import { resolveBonusActionHealingMovement } from "./bonus-action-healing-movement.ts";
 import type { BattleObserverSenses } from "./observer-sight.ts";
-import {
-  creatureChoiceSightIssue,
-  targetSightIssueMessage,
-} from "./visible-creature-choice.ts";
+import { creatureChoiceSightIssue } from "./visible-creature-choice.ts";
 import type {
   AttackActionAreaSaveDamageReplacementProfile,
   MagicActionAreaSaveDamageHealingProfile,
@@ -698,7 +694,11 @@ function resolveMagicActionHealingPoolUnitFeature(
     if (target !== undefined) {
       combatants.set(
         allocation.targetId,
-        applyHpHealing(target, Number(allocation.hitPoints)),
+        applyHpHealing(
+          { ...input.state, combatants },
+          target,
+          Number(allocation.hitPoints),
+        ),
       );
     }
   }
@@ -734,7 +734,11 @@ function resolveMagicActionAreaSaveDamageHealingUnitFeature(
       "Magic Action damage and healing has no resource uses remaining.",
     );
   }
-  const spellSaveDc = spellSaveDcForCaster(input.state, actor.combatantId);
+  const spellSaveDc = spellSaveDcForCaster(
+    input.state,
+    actor.combatantId,
+    input.subject.procedureRef,
+  );
   if (spellSaveDc === null) {
     return invalidResult(
       input.state,
@@ -833,6 +837,7 @@ function resolveMagicActionAreaSaveDamageHealingUnitFeature(
       resource.resourcePoolRef,
       resource.usesRemaining,
     ),
+    savingThrowAbility: unitFeature.damageHealing.save.ability,
     damageType: unitFeature.damageHealing.damage.damageType,
     damageTargetIds: validation.damageTargetIds,
     outcomesByTargetId: validation.outcomesByTargetId,
@@ -878,7 +883,7 @@ type UnitFeatureAreaDamageRepeatSave = Extract<
 
 type UnitFeatureAreaDamageEntry = {
   readonly targetId: CombatantId;
-  readonly damageAmount: number;
+  readonly damage: DamageTaken;
   readonly damageRepeatSave: UnitFeatureAreaDamageRepeatSave;
 };
 
@@ -889,6 +894,11 @@ function resolveUnitFeatureAreaDamageEntries(input: {
     CombatantId,
     BattleSavingThrowOutcome
   >;
+  /**
+   * The ability of the saving throw that halves the damage on a success, or
+   * null where only the creatures that failed take it, in full.
+   */
+  readonly halvingSaveAbility: Ability | null;
   readonly damageRollTotal: number;
   readonly damageType: DamageType;
   readonly damageRollHoleId: BattleHoleId;
@@ -913,10 +923,17 @@ function resolveUnitFeatureAreaDamageEntries(input: {
     if (target === undefined) continue;
     /* v8 ignore stop -- @preserve */
     const damageRollTotal =
-      input.outcomesByTargetId.get(targetId)?.succeeded === true
-        ? Math.floor(input.damageRollTotal / 2)
-        : input.damageRollTotal;
-    const damageAmount = damageAmountByTypeAfterTargetAdjustments(
+      input.halvingSaveAbility === null
+        ? input.damageRollTotal
+        : damageAfterHalfDamageSave({
+            state: input.state,
+            target,
+            ability: input.halvingSaveAbility,
+            savingThrowSucceeded:
+              input.outcomesByTargetId.get(targetId)?.succeeded === true,
+            rolledDamage: input.damageRollTotal,
+          });
+    const damage = damageTakenByTarget(
       input.state,
       target,
       new Map([[input.damageType, damageRollTotal]]),
@@ -924,7 +941,7 @@ function resolveUnitFeatureAreaDamageEntries(input: {
     const damageRepeatSave = resolveSaveGatedConditionDamageRepeatSave({
       state: input.state,
       target,
-      damageAmount,
+      damageAmount: damage.damageAmount,
       fills: input.damageRepeatSaves,
       damageOccurrenceKey: saveGatedConditionDamageOccurrenceKeyForHoleTarget({
         holeId: input.damageRollHoleId,
@@ -932,7 +949,7 @@ function resolveUnitFeatureAreaDamageEntries(input: {
       }),
     });
     if (damageRepeatSave.tag !== "ok") return damageRepeatSave;
-    entries.push({ targetId, damageAmount, damageRepeatSave });
+    entries.push({ targetId, damage, damageRepeatSave });
   }
   const acceptedHoleIds = new Set(
     entries.flatMap((entry) =>
@@ -979,7 +996,7 @@ function applyUnitFeatureAreaDamageEntries(input: {
         saveGatedConditionDamageRepeatSave: entry.damageRepeatSave.context,
         state,
         target,
-        damageAmount: entry.damageAmount,
+        ...entry.damage,
         deathFailuresAtZeroHp: 1,
         damageSourceId: input.damageSourceId,
         spatialFacts: input.spatialFacts,
@@ -1012,6 +1029,7 @@ function resolveMagicActionAreaSaveDamageHealingAfterSpend(input: {
     BattleSavingThrowOutcome
   >;
   readonly healingTargetId: CombatantId;
+  readonly savingThrowAbility: Ability;
   readonly damageType: DamageType;
   readonly damageRoll: MagicActionAreaSaveDamageHealingRollFill;
   readonly healingRoll: MagicActionAreaSaveDamageHealingRollFill;
@@ -1023,6 +1041,7 @@ function resolveMagicActionAreaSaveDamageHealingAfterSpend(input: {
     state: input.input.state,
     damageTargetIds: input.damageTargetIds,
     outcomesByTargetId: input.outcomesByTargetId,
+    halvingSaveAbility: input.savingThrowAbility,
     damageRollTotal: rolledDiceTotal(input.damageRoll.value),
     damageType: input.damageType,
     damageRollHoleId: input.damageRoll.holeId,
@@ -1073,6 +1092,7 @@ function resolveMagicActionAreaSaveDamageHealingAfterSpend(input: {
     combatants: new Map(stateAfterDamage.combatants).set(
       input.healingTargetId,
       applyHpHealing(
+        stateAfterDamage,
         healingTarget,
         healingDiceTotal(healingTarget, input.healingRoll, input.healingDice),
       ),
@@ -1102,7 +1122,11 @@ function resolveMagicActionSaveGatedConditionUnitFeature(
       "Magic Action condition has no resource uses remaining.",
     );
   }
-  const spellSaveDc = spellSaveDcForCaster(input.state, actor.combatantId);
+  const spellSaveDc = spellSaveDcForCaster(
+    input.state,
+    actor.combatantId,
+    input.subject.procedureRef,
+  );
   if (spellSaveDc === null) {
     return invalidResult(
       input.state,
@@ -1341,6 +1365,7 @@ function featureFailedSaveDamageEntries(
     outcomesByTargetId: new Map(
       input.outcomes.map((outcome) => [outcome.targetId, outcome]),
     ),
+    halvingSaveAbility: null,
     damageRollTotal: damage.total,
     damageType: damage.damageType,
     damageRollHoleId: damage.rollHoleId,
@@ -2243,6 +2268,7 @@ function resolveAttackActionAreaSaveDamageReplacementUnitFeature(
     stateAfterSpend,
     damageTargetIds: validation.damageTargetIds,
     outcomesByTargetId: validation.outcomesByTargetId,
+    savingThrowAbility: unitFeature.breath.save.ability,
     damageType: unitFeature.breath.damage.damageType.value,
     damageRoll,
     damageRepeatSaves: fills.value.damageRepeatSaves,
@@ -2260,6 +2286,7 @@ function resolveAttackActionAreaSaveDamageAfterSpend(input: {
     CombatantId,
     BattleSavingThrowOutcome
   >;
+  readonly savingThrowAbility: Ability;
   readonly damageType: DamageType;
   readonly damageRoll: AttackActionAreaSaveDamageReplacementRollFill;
   readonly damageRepeatSaves: readonly AttackActionAreaSaveDamageReplacementSavingThrowFill[];
@@ -2269,6 +2296,7 @@ function resolveAttackActionAreaSaveDamageAfterSpend(input: {
     state: input.input.state,
     damageTargetIds: input.damageTargetIds,
     outcomesByTargetId: input.outcomesByTargetId,
+    halvingSaveAbility: input.savingThrowAbility,
     damageRollTotal: rolledDiceTotal(input.damageRoll.value),
     damageType: input.damageType,
     damageRollHoleId: input.damageRoll.holeId,
@@ -2792,13 +2820,11 @@ function validateMagicActionSaveGatedCondition(input: {
       };
     }
     /* v8 ignore stop -- @preserve */
-    const evidenceIssue = magicActionSaveGatedConditionTargetEvidenceIssue({
+    const evidenceIssue = featureTargetEvidenceIssue({
       state: input.state,
-      facts: magicActionSaveGatedConditionTargetFacts(
-        input.savingThrows.spatialFacts ?? [],
-        hole.targetSpatialFactRequest,
-        outcome.targetId,
-      ),
+      spatialFacts: input.savingThrows.spatialFacts,
+      request: hole.targetSpatialFactRequest,
+      targetId: outcome.targetId,
       battleObserverSenses: input.battleObserverSenses,
     });
     if (evidenceIssue !== null) {
@@ -2829,54 +2855,6 @@ function magicActionSaveGatedConditionMaxTargets(
       chosenCreaturesOfTypeWithinRange: () => choiceCount,
     }),
   );
-}
-
-type UnitFeatureTargetFact = Extract<
-  BattleTargetSpatialFact,
-  { readonly kind: BattleUnitFeatureTargetSpatialFactRequest["kind"] }
->;
-
-/** The table's facts that answer the hole's request for this target. */
-function magicActionSaveGatedConditionTargetFacts(
-  facts: readonly BattleTargetSpatialFact[],
-  request: BattleUnitFeatureTargetSpatialFactRequest,
-  targetId: CombatantId,
-): readonly UnitFeatureTargetFact[] {
-  return facts.filter(
-    (fact): fact is UnitFeatureTargetFact =>
-      fact.kind === request.kind &&
-      fact.actorId === request.actorId &&
-      fact.targetId === targetId &&
-      fact.sourceProcedureRef === request.sourceProcedureRef &&
-      fact.rangeFeet === request.rangeFeet,
-  );
-}
-
-/** Why the table's facts don't let the feature target the creature. */
-function magicActionSaveGatedConditionTargetEvidenceIssue(input: {
-  readonly state: BattleState;
-  readonly facts: readonly UnitFeatureTargetFact[];
-  readonly battleObserverSenses: BattleObserverSenses | undefined;
-}): string | null {
-  const { state, facts, battleObserverSenses } = input;
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (facts.length === 0) {
-    return "Magic Action condition target requires the table-supplied target evidence its hole asks for.";
-  }
-  /* v8 ignore stop -- @preserve */
-  for (const fact of facts) {
-    if (fact.kind !== "unitFeatureVisibleTargetWithinRange") continue;
-    const issue = creatureChoiceSightIssue({
-      state,
-      observerId: fact.actorId,
-      targetId: fact.targetId,
-      battleObserverSenses,
-      sightFacts: fact.sightFacts,
-      withinFeet: fact.rangeFeet,
-    });
-    if (issue !== null) return targetSightIssueMessage(issue);
-  }
-  return null;
 }
 
 /**
@@ -2943,7 +2921,6 @@ function applyMagicActionSaveGatedConditionFailures(
   targetIds: readonly CombatantId[],
 ): BattleState {
   const combatants = new Map(state.combatants);
-  let currentTurnResources = state.currentTurnResources;
   const effectFields = magicActionSaveGatedConditionEffectFields(
     unitFeature.condition.onFail,
   );
@@ -2983,19 +2960,9 @@ function applyMagicActionSaveGatedConditionFailures(
       allocation.effect,
     ]);
     combatants.set(targetId, nextTarget);
-    if (
-      targetId === currentActorId(state) &&
-      effectFields.turnRestriction?.kind === "moveActionOrBonusAction"
-    ) {
-      currentTurnResources = enableMovementActionBonusActionExclusion(
-        currentTurnResources,
-        Number(target.movementSpentFeet) > 0,
-      );
-    }
   }
   return targetIds.reduce(breakConcentrationIfCombatantIsIncapacitated, {
     ...state,
-    currentTurnResources,
     combatants,
   });
 }
@@ -3576,7 +3543,7 @@ export function resolveSelfBonusActionHealingUnitFeature(
     ...input.state,
     combatants: new Map(input.state.combatants).set(
       input.subject.actorId,
-      applyHpHealing(actor, healingAmountFor(actor)),
+      applyHpHealing(input.state, actor, healingAmountFor(actor)),
     ),
   };
 
@@ -3655,11 +3622,19 @@ function finishSelfBonusActionHealingUnitFeature(
       ? Match.value(movement.order).pipe(
           Match.when("healFirst", () => resourcedActor),
           Match.when("moveFirst", () =>
-            applyHpHealing(resourcedActor, healingAmountFor(resourcedActor)),
+            applyHpHealing(
+              movement.state,
+              resourcedActor,
+              healingAmountFor(resourcedActor),
+            ),
           ),
           Match.exhaustive,
         )
-      : applyHpHealing(resourcedActor, healingAmountFor(resourcedActor));
+      : applyHpHealing(
+          movement.state,
+          resourcedActor,
+          healingAmountFor(resourcedActor),
+        );
   const nextState = {
     ...movement.state,
     combatants: new Map(movement.state.combatants).set(

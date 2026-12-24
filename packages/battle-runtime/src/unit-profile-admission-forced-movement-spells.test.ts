@@ -87,13 +87,13 @@ describe("SRDINV51 deterministic Thunderwave Spell Unit admission", () => {
       expect.objectContaining({
         label: "Spell self-origin Cube Saving Throw outcomes",
         ability: "con",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: 13 },
       }),
     );
     expect(spellHoleInvocation(state, [savingThrow])).toEqual(
       expect.objectContaining({
         procedure: "saveGatedDamage",
-        resource: { tag: "spellSlot", slotLevel: 2 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 2 },
         ability: "con",
         targeting: { kind: "selfOriginCube", sideFeet: 15 },
         damage: {
@@ -462,13 +462,13 @@ describe("SRDINV52 deterministic Dissonant Whispers Spell Unit admission", () =>
       expect.objectContaining({
         label: "Spell Saving Throw outcome",
         ability: "wis",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: 13 },
       }),
     );
     expect(spellHoleInvocation(state, [savingThrow])).toEqual(
       expect.objectContaining({
         procedure: "saveGatedDamage",
-        resource: { tag: "spellSlot", slotLevel: 2 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 2 },
         ability: "wis",
         targeting: { kind: "singleCombatant" },
         damage: {

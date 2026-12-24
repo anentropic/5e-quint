@@ -55,6 +55,7 @@ import {
   UnitChoiceSourceSchema,
 } from "./character-build-value-schemas.ts";
 import { holeIdForSource } from "./hole-factories.ts";
+import type { EldritchInvocationPrerequisite } from "./eldritch-invocations.ts";
 import {
   CharacterProgressionEntrySchema,
   CharacterProgressionSchema,
@@ -616,6 +617,31 @@ const CharacterBuildProjectionCauseFactSchema = Schema.Union([
     language: Schema.Literals(LANGUAGES),
   }),
   Schema.Struct({
+    tag: Schema.Literal("invalidEldritchInvocationSelectionCount"),
+    featureUnitId: UnitIdSchema,
+    warlockLevel: PositiveIntegerSchema,
+    expectedCount: NonNegativeIntegerSchema,
+    actualCount: NonNegativeIntegerSchema,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("unmetEldritchInvocationPrerequisite"),
+    invocationId: EldritchInvocationIdSchema,
+    prerequisite: Schema.Union([
+      Schema.Struct({
+        kind: Schema.Literal("minimumWarlockLevel"),
+        level: Schema.Number,
+      }),
+      Schema.Struct({
+        kind: Schema.Literal("knownWarlockCantrip"),
+        cantrip: Schema.Literals(["deals_damage", "attack_roll_damage"]),
+      }),
+      Schema.Struct({
+        kind: Schema.Literal("knownInvocation"),
+        invocationId: EldritchInvocationIdSchema,
+      }),
+    ]),
+  }),
+  Schema.Struct({
     tag: Schema.Literal("unprojectableAbilityCheckBonus"),
     featureUnitId: UnitIdSchema,
     optionId: Schema.String,
@@ -703,6 +729,7 @@ const CreationFinalizationUnsupportedCauseFactSchema = Schema.Union([
   Schema.Struct({ tag: Schema.Literal("duplicateMagicInitiateSpellList") }),
   Schema.Struct({ tag: Schema.Literal("missingSpellcastingFacts") }),
   Schema.Struct({ tag: Schema.Literal("preparedSpellSelectionMismatch") }),
+  Schema.Struct({ tag: Schema.Literal("preparedSpellListExpansionExceeded") }),
   Schema.Struct({ tag: Schema.Literal("duplicateWizardSpellbookSelection") }),
   Schema.Struct({ tag: Schema.Literal("unsupportedEquipmentSelection") }),
 ]);
@@ -1785,6 +1812,40 @@ function abilityScoreCapExceededFact(
   );
 }
 
+type EldritchInvocationPrerequisiteFact = Extract<
+  CharacterBuildProjectionCauseFact,
+  { readonly tag: "unmetEldritchInvocationPrerequisite" }
+>["prerequisite"];
+
+function eldritchInvocationPrerequisiteFact(
+  prerequisite: EldritchInvocationPrerequisite,
+): EldritchInvocationPrerequisiteFact {
+  return Match.value(prerequisite).pipe(
+    Match.when(
+      { kind: "minimumWarlockLevel" },
+      ({ kind, level, ...unprojected }) => {
+        noUnprojectedFields(unprojected);
+        return { kind, level };
+      },
+    ),
+    Match.when(
+      { kind: "knownWarlockCantrip" },
+      ({ kind, cantrip, ...unprojected }) => {
+        noUnprojectedFields(unprojected);
+        return { kind, cantrip };
+      },
+    ),
+    Match.when(
+      { kind: "knownInvocation" },
+      ({ kind, invocationId, ...unprojected }) => {
+        noUnprojectedFields(unprojected);
+        return { kind, invocationId };
+      },
+    ),
+    Match.exhaustive,
+  );
+}
+
 type RemainingCharacterBuildProjectionCause = Extract<
   CharacterBuildProjectionCause,
   {
@@ -1801,7 +1862,9 @@ type RemainingCharacterBuildProjectionCause = Extract<
       | "unsupportedToolProficiency"
       | "invalidChoiceOption"
       | "constitutionModifierAtGainAboveCurrent"
-      | "constitutionModifierAtGainBelowEarlier";
+      | "constitutionModifierAtGainBelowEarlier"
+      | "invalidEldritchInvocationSelectionCount"
+      | "unmetEldritchInvocationPrerequisite";
   }
 >;
 
@@ -1880,6 +1943,31 @@ function characterBuildProjectionCauseFactRemaining(
           tag,
           optionId,
           reason: creationChoiceOptionDecodeCauseFact(reason),
+        };
+      },
+    ),
+    byTag(
+      "invalidEldritchInvocationSelectionCount",
+      ({
+        tag,
+        featureUnitId,
+        warlockLevel,
+        expectedCount,
+        actualCount,
+        ...unprojected
+      }) => {
+        noUnprojectedFields(unprojected);
+        return { tag, featureUnitId, warlockLevel, expectedCount, actualCount };
+      },
+    ),
+    byTag(
+      "unmetEldritchInvocationPrerequisite",
+      ({ tag, invocationId, prerequisite, ...unprojected }) => {
+        noUnprojectedFields(unprojected);
+        return {
+          tag,
+          invocationId,
+          prerequisite: eldritchInvocationPrerequisiteFact(prerequisite),
         };
       },
     ),
@@ -2079,6 +2167,10 @@ function creationFinalizationUnsupportedCauseFact(
       return { tag };
     }),
     byTag("preparedSpellSelectionMismatch", ({ tag, ...unprojected }) => {
+      noUnprojectedFields(unprojected);
+      return { tag };
+    }),
+    byTag("preparedSpellListExpansionExceeded", ({ tag, ...unprojected }) => {
       noUnprojectedFields(unprojected);
       return { tag };
     }),

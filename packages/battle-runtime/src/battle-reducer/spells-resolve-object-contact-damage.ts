@@ -14,6 +14,7 @@ import {
   withSpellCurseDamageRiders,
 } from "./spell-curse-damage.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion } from "./spell-save-dc.ts";
 import {
   nonEmptyArrayProperty,
   optionalProperty,
@@ -91,11 +92,12 @@ import { battleStateAfterTargetActionEarlyEndForActor } from "./targeting-save-i
 import { spellCastInterruptFrame } from "./spell-cast-interrupt-frame.ts";
 import {
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
   damageByTypeWithCurseDamage,
+  damageTakenByTarget,
+  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
   resolvedSpellDamageApplication,
@@ -786,7 +788,7 @@ function resolveObjectContactDamage(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  const resolvedDamageTargets: BattleDamageTarget<number>[] = [];
+  const resolvedDamageTargets: BattleDamageTarget<DamageTaken>[] = [];
   const unresolvedSourcePenaltyHoles: BattleOrdinaryHole[] = [];
   for (const damageTarget of damageTargets) {
     const check = applyAvailableSourceDamageRollPenalty(
@@ -816,7 +818,7 @@ function resolveObjectContactDamage(input: {
     }
     resolvedDamageTargets.push({
       target: damageTarget.target,
-      damage: damageAmountByTypeAfterTargetAdjustments(
+      damage: damageTakenByTarget(
         input.state,
         damageTarget.target,
         damageByTypeWithCurseDamage(
@@ -843,7 +845,7 @@ function resolveObjectContactDamage(input: {
       damageLifecycleConcentrationSavingThrowHoles({
         state: input.state,
         target,
-        damageAmount: damage,
+        damageAmount: damage.damageAmount,
       }),
   );
   const missingConcentrationSaves = concentrationSaves.filter(
@@ -883,7 +885,7 @@ function resolveObjectContactDamage(input: {
         state: input.state,
         damageSourceId: input.actorId,
         target,
-        damageAmount: damage,
+        damageAmount: damage.damageAmount,
       });
       return hole === null ? [] : [hole];
     },
@@ -921,7 +923,7 @@ function resolveObjectContactDamage(input: {
         damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles({
           state: input.state,
           target,
-          damageAmount: damage,
+          damageAmount: damage.damageAmount,
           damageOccurrenceKey:
             saveGatedConditionDamageOccurrenceKeyForHoleTarget({
               holeId: damageRoll.holeId,
@@ -932,7 +934,7 @@ function resolveObjectContactDamage(input: {
         {
           state: input.state,
           target,
-          damageAmount: damage,
+          damageAmount: damage.damageAmount,
           fills: fillsMatchingHoleIds(
             input.fillSet.saveGatedConditionWithRepeatDamageRepeatSaves,
             holes,
@@ -1128,7 +1130,7 @@ function resolveObjectContactDamage(input: {
     items: resolvedDamageTargets,
     application: (state, damageTarget) => {
       const targetId = damageTarget.target.combatantId;
-      const damageAmount = damageTarget.damage;
+      const { damageAmount } = damageTarget.damage;
       const target = state.combatants.get(targetId);
       /* v8 ignore start -- @preserve -- Validated target IDs are unique current members; an earlier damage application can remove only its own zero-HP familiar, never a distinct later target. */
       if (target === undefined) {
@@ -1169,8 +1171,8 @@ function resolveObjectContactDamage(input: {
       return resolvedSpellDamageApplication(
         state,
         {
-          targetId: targetId,
-          damageAmount: damageAmount,
+          ...damageTarget.damage,
+          targetId,
           spellDamageReductionConsumption: { kind: "none" },
         },
         false,
@@ -1226,7 +1228,7 @@ function resolveObjectContactDamage(input: {
     events: resolvedDamageTargets.map(({ target, damage }) => ({
       damageSourceId: input.actorId,
       damagedId: target.combatantId,
-      damageAmount: toDamageAmount(damage),
+      damageAmount: toDamageAmount(damage.damageAmount),
       reactionSpellTargetFacts: reactionSpellTargetFactsForAfterDamage({
         facts: input.contactFacts,
         damagedId: target.combatantId,
@@ -1237,7 +1239,7 @@ function resolveObjectContactDamage(input: {
 }
 
 function objectContactDamagedHoldingOrWearingTargets(input: {
-  readonly damageTargets: readonly BattleDamageTarget<number>[];
+  readonly damageTargets: readonly BattleDamageTarget<DamageTaken>[];
   readonly holdingOrWearingByTarget: ReadonlyMap<
     CombatantId,
     ObjectContactHoldingOrWearingRelation
@@ -1248,7 +1250,7 @@ function objectContactDamagedHoldingOrWearingTargets(input: {
     if (relation === undefined) {
       return [];
     }
-    return damage <= 0 ? [] : [target];
+    return damage.damageAmount <= 0 ? [] : [target];
   });
 }
 
@@ -1282,7 +1284,16 @@ function objectContactSavingThrowOutcomeHole(input: {
       targetIds: input.targets.map((target) => target.combatantId),
     },
     ability: "con",
-    dc: { kind: "caster_spell_save_dc" },
+    dc: saveDcForQuestion(
+      input.state,
+      {
+        sourceCombatantId: input.actorId,
+        sourceProcedureRef: objectContactDamageSourceProcedureRef(
+          input.invocation,
+        ),
+      },
+      { kind: "caster_spell_save_dc" },
+    ),
     areaChoices: [],
     ...savingThrowTargetModifiers(
       input.state,

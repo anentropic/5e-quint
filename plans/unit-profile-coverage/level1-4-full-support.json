@@ -1532,12 +1532,7 @@
       "unitId": "enthrall"
     },
     {
-      "catalogDisposition": {
-        "category": "srd-candidate",
-        "planningLane": "QMBT14-QMBT16",
-        "reason": "SRD spell Unit with executable mechanics; spell admission evidence needs a dedicated tracer and expansion lane."
-      },
-      "catalogStatus": "not-in-unit-catalog",
+      "catalogStatus": "installed",
       "claimTag": "unsupported-profile",
       "closureKinds": [
         "companion-control-boundary"
@@ -1554,7 +1549,7 @@
       "sourceRows": [
         {
           "battleReadinessStatus": "accepted-no-battle-effect",
-          "catalogAdmissionState": "not-installed",
+          "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Paladin spell list Find Steed",
           "finalDisposition": "catalog-only/dead-for-now",
@@ -4028,22 +4023,22 @@
   "metrics": {
     "productReadiness": {
       "denominator": 635,
-      "numerator": 633,
-      "percent": "99.7%",
+      "numerator": 632,
+      "percent": "99.5%",
       "rowsByStatus": {
-        "accepted": 460,
+        "accepted": 459,
         "accepted-no-battle-effect": 173,
-        "owner-evidence-required": 2
+        "owner-evidence-required": 3
       }
     },
     "rulesKernelCoveredProfileJoin": {
-      "denominator": 113,
-      "numerator": 101,
-      "percent": "89.4%"
+      "denominator": 114,
+      "numerator": 102,
+      "percent": "89.5%"
     },
     "rulesKernelProfileJoin": {
-      "denominator": 113,
-      "numerator": 113,
+      "denominator": 114,
+      "numerator": 114,
       "percent": "100%"
     },
     "rulesKernelSupportedUnitCoverage": {
@@ -7721,6 +7716,23 @@
             "joinStatus": "covered",
             "obligations": [
               {
+                "obligationId": "SHEET.FEATURE_RESOURCES.TRANSITIONS",
+                "runtime": "character-sheet",
+                "status": "covered",
+                "title": "Character Sheet non-slot feature-resource spend, recovery, reset, conversion, and battle bridge transitions"
+              }
+            ],
+            "profileId": "character-sheet.class-feature-use-count-resource",
+            "profileKind": "character-sheet",
+            "qntOwners": [
+              "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt",
+              "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt"
+            ]
+          },
+          {
+            "joinStatus": "covered",
+            "obligations": [
+              {
                 "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                 "runtime": "battle",
                 "status": "covered",
@@ -9025,6 +9037,23 @@
             "joinStatus": "covered",
             "obligations": [
               {
+                "obligationId": "SHEET.FEATURE_RESOURCES.TRANSITIONS",
+                "runtime": "character-sheet",
+                "status": "covered",
+                "title": "Character Sheet non-slot feature-resource spend, recovery, reset, conversion, and battle bridge transitions"
+              }
+            ],
+            "profileId": "character-sheet.class-feature-use-count-resource",
+            "profileKind": "character-sheet",
+            "qntOwners": [
+              "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt",
+              "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt"
+            ]
+          },
+          {
+            "joinStatus": "covered",
+            "obligations": [
+              {
                 "obligationId": "BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS",
                 "runtime": "battle",
                 "status": "covered",
@@ -9127,6 +9156,23 @@
       {
         "joinStatus": "covered",
         "profiles": [
+          {
+            "joinStatus": "covered",
+            "obligations": [
+              {
+                "obligationId": "SHEET.FEATURE_RESOURCES.TRANSITIONS",
+                "runtime": "character-sheet",
+                "status": "covered",
+                "title": "Character Sheet non-slot feature-resource spend, recovery, reset, conversion, and battle bridge transitions"
+              }
+            ],
+            "profileId": "character-sheet.class-feature-use-count-resource",
+            "profileKind": "character-sheet",
+            "qntOwners": [
+              "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt",
+              "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt"
+            ]
+          },
           {
             "joinStatus": "covered",
             "obligations": [
@@ -11689,6 +11735,23 @@
       {
         "joinStatus": "covered",
         "profiles": [
+          {
+            "joinStatus": "covered",
+            "obligations": [
+              {
+                "obligationId": "SHEET.FEATURE_RESOURCES.TRANSITIONS",
+                "runtime": "character-sheet",
+                "status": "covered",
+                "title": "Character Sheet non-slot feature-resource spend, recovery, reset, conversion, and battle bridge transitions"
+              }
+            ],
+            "profileId": "character-sheet.class-feature-use-count-resource",
+            "profileKind": "character-sheet",
+            "qntOwners": [
+              "packages/character-battle-runtime/character-sheet-feature-resources.mbt.qnt",
+              "packages/shared-algebras/proofs/rule-core/feature-resource-pool.qnt"
+            ]
+          },
           {
             "joinStatus": "covered",
             "obligations": [

@@ -70,14 +70,17 @@ export type ReadiedFireBoltObjectScenario = {
   readonly completed: ResolvedBattleResult;
 };
 
-/**
- * Runs the public Ready → attack-hit interrupt → object-target release path.
- * Callers own the behavior assertions; this helper only returns the typed
- * protocol facts produced by the shared reducer sequence.
- */
-export function resolveReadiedFireBoltObjectScenario(input: {
+/** The Skeleton hits the Wizard, who releases the spell readied for that. */
+export function releaseReadiedSpellAfterHit(input: {
   readonly battleIdValue: ReturnType<typeof battleId>;
-}): ReadiedFireBoltObjectScenario {
+  readonly spells: NonNullable<Parameters<typeof wizardSpellcasting>[0]>;
+  readonly invocation: Parameters<
+    typeof requireCharacterSpellProcedureRefForTest
+  >[2];
+  readonly characterUnitRefs?: NonNullable<
+    Parameters<typeof characterSeed>[0]["characterUnitRefs"]
+  >;
+}) {
   const session = startBattleSessionRight({
     battleId: input.battleIdValue,
     combatants: [
@@ -87,10 +90,10 @@ export function resolveReadiedFireBoltObjectScenario(input: {
         initiative: 20,
         attack: null,
         classLevel: 5,
-        spellcasting: wizardSpellcasting({
-          cantrips: [spellRecord("fire_bolt")],
-          preparedSpells: [],
-        }),
+        spellcasting: wizardSpellcasting(input.spells),
+        ...(input.characterUnitRefs === undefined
+          ? {}
+          : { characterUnitRefs: input.characterUnitRefs }),
       }),
       skeletonCreatureInit({ initiative: 10 }),
     ],
@@ -98,7 +101,7 @@ export function resolveReadiedFireBoltObjectScenario(input: {
   const procedureRef = requireCharacterSpellProcedureRefForTest(
     session,
     wizardId,
-    cantripSpellInvocationRef("fire_bolt", "spellAttackDamage"),
+    input.invocation,
   );
   const ready = requireResolved(
     resolveReadySpellForTest({
@@ -165,6 +168,34 @@ export function resolveReadiedFireBoltObjectScenario(input: {
       }),
     }),
   );
+  return {
+    skeletonTurn,
+    attackSubject,
+    awaitingRelease,
+    releaseSubject,
+    releaseStart,
+  };
+}
+
+/**
+ * Runs the public Ready → attack-hit interrupt → object-target release path.
+ * Callers own the behavior assertions; this helper only returns the typed
+ * protocol facts produced by the shared reducer sequence.
+ */
+export function resolveReadiedFireBoltObjectScenario(input: {
+  readonly battleIdValue: ReturnType<typeof battleId>;
+}): ReadiedFireBoltObjectScenario {
+  const {
+    skeletonTurn,
+    attackSubject,
+    awaitingRelease,
+    releaseSubject,
+    releaseStart,
+  } = releaseReadiedSpellAfterHit({
+    battleIdValue: input.battleIdValue,
+    spells: { cantrips: [spellRecord("fire_bolt")], preparedSpells: [] },
+    invocation: cantripSpellInvocationRef("fire_bolt", "spellAttackDamage"),
+  });
   const objectHole = findHole(
     battleResolutionHolesForTest(releaseStart),
     "objectTargetChoice",

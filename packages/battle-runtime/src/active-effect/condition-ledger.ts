@@ -1,5 +1,8 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.CONSTANT_CONDITION
+// KERNEL-COVERAGE: runtime-owner BATTLE.CONDITION.PETRIFIED_DEFENSES
 // A creature's conditions, derived from what gives each one: its standalone
-// conditions, and the conditions its active effects give.
+// conditions, those its Stat Block's traits say it has, and the conditions its
+// active effects give.
 // RAW:
 // - .references/srd-5.2.1/rules-glossary.md, "Condition": "A condition is a
 //   temporary game state. The definition of a condition says how it affects
@@ -112,6 +115,16 @@ function statBlockConditionImmunities({
     : [];
 }
 
+// The conditions its Stat Block's traits say it has, which nothing in the battle
+// gave it: "The stalker has the Invisible condition."
+function statBlockConstantConditions({
+  origin,
+}: ConditionLedgerCreature): readonly Condition[] {
+  return origin?.kind === "statBlock"
+    ? origin.mechanics.constantConditions
+    : [];
+}
+
 /**
  * Whether this effect's Charmed also gives the creature the Incapacitated
  * condition and a Speed of 0: it does unless the creature is immune to
@@ -134,20 +147,44 @@ export function conditionEffectHasCharmedConsequences(
 }
 
 /**
- * A creature's conditions: its standalone conditions and the conditions its
- * active effects give, less those an effect, an aura or a worn magic item
- * makes it immune to while that lasts, and those its Stat Block makes it immune to. RAW: rules-glossary.md, "Immunity": "If
- * you have Immunity to a damage type or a condition, it doesn't affect you in
- * any way." `grantedImmunities` are the conditions the auras the creature
- * benefits from (Aura of Courage, Aura of Devotion) and the magic items it
- * still wears (Periapt of Proof against Poison) make it immune to: facts of the
- * battle, not of the creature, so the caller reads them from it.
- * An effect that keeps movement free also stops magical Paralyzed and
- * Restrained while it lasts (Freedom of Movement).
+ * A creature's conditions: its standalone conditions, those its Stat Block's
+ * traits say it has, those its active effects give, those of a monster holding
+ * on to it included, and those a grapple gives it, less those an effect, an
+ * aura or a worn magic item makes it immune to while that lasts, and those its
+ * Stat Block makes it immune to. RAW: rules-glossary.md, "Immunity": "If you
+ * have Immunity to a damage type or a condition, it doesn't affect you in any
+ * way." `grantedImmunities` are the conditions the auras the creature benefits
+ * from (Aura of Courage, Aura of Devotion) and the magic items it still wears
+ * (Periapt of Proof against Poison) make it immune to: facts of the battle, not
+ * of the creature, so the caller reads them from it. `grappleConditions`, the
+ * conditions it has while Grappled, are too. An effect that keeps movement free
+ * also stops magical Paralyzed and Restrained while it lasts (Freedom of
+ * Movement). A Petrified creature has Immunity to the Poisoned condition
+ * (rules-glossary.md, "Petrified").
  */
 export function combatantConditionsUnderImmunities(
   creature: ConditionLedgerCreature,
   grantedImmunities: readonly Condition[],
+  grappleConditions: readonly Condition[],
+): ConditionState {
+  const conditions = conditionsLessImmunities(
+    creature,
+    grantedImmunities,
+    grappleConditions,
+  );
+  return conditions.petrified && !grantedImmunities.includes("poisoned")
+    ? conditionsLessImmunities(
+        creature,
+        [...grantedImmunities, "poisoned"],
+        grappleConditions,
+      )
+    : conditions;
+}
+
+function conditionsLessImmunities(
+  creature: ConditionLedgerCreature,
+  grantedImmunities: readonly Condition[],
+  grappleConditions: readonly Condition[],
 ): ConditionState {
   const immunities = effectAndGrantedConditionImmunities(
     creature,
@@ -159,11 +196,15 @@ export function combatantConditionsUnderImmunities(
   );
   const standalone = immunities.reduce(
     (conditions, immunity) => removeCondition(conditions, immunity),
-    creature.standaloneConditions,
+    statBlockConstantConditions(creature).reduce(
+      applyCondition,
+      creature.standaloneConditions,
+    ),
   );
   const movementIsFree = unhinderedMovementEffect(creature) !== undefined;
   const conditions = creature.activeEffects
     .filter(isConditionActiveEffect)
+    .filter((effect) => !dependsOnConditionIn(effect, immunities))
     .flatMap((effect): readonly Condition[] => {
       const given: readonly Condition[] = conditionEffectHasCharmedConsequences(
         creature,
@@ -179,6 +220,7 @@ export function combatantConditionsUnderImmunities(
           )
         : given;
     })
+    .concat(grappleConditions, monsterHoldConditions(creature))
     .filter(
       (condition) =>
         !immunities.includes(condition) &&
@@ -188,16 +230,46 @@ export function combatantConditionsUnderImmunities(
   return immuneToProne ? { ...conditions, prone: false } : conditions;
 }
 
+// Whether the effect gives its conditions only while one of these affects the
+// creature: "While Poisoned, the target has the Unconscious condition".
+function dependsOnConditionIn(
+  effect: ConditionActiveEffect,
+  conditions: readonly Condition[],
+): boolean {
+  const [required] = effect.conditions;
+  return (
+    effect.end.kind === "dependentConditionEndsOnDamage" &&
+    required !== undefined &&
+    conditions.includes(required)
+  );
+}
+
+// What a monster that holds on to the creature gives it: the Cloaker's own
+// condition, or the one a Darkmantle or an Animated Rug that covers it gives.
+function monsterHoldConditions({
+  activeEffects,
+}: ConditionLedgerCreature): readonly Condition[] {
+  return activeEffects.flatMap((effect) =>
+    effect.kind === "attachedMonster"
+      ? [effect.targetCondition, effect.covering?.condition].filter(
+          (condition) => condition !== undefined,
+        )
+      : effect.kind === "smotheringGrapple"
+        ? [effect.covering.condition]
+        : [],
+  );
+}
+
 /**
  * A creature's conditions apart from what the auras it benefits from and the
- * magic items it wears make it immune to. Whether an aura is active reads its
- * origin's conditions this way (ASSUMPTIONS A98), and a character takes these
- * back to its sheet.
+ * magic items it wears make it immune to, and from what a grapple gives it.
+ * Whether an aura is active reads its origin's conditions this way
+ * (ASSUMPTIONS A98), and a character takes these back to its sheet.
  */
 export function combatantOwnConditions(
   creature: ConditionLedgerCreature,
 ): ConditionState {
-  return combatantConditionsUnderImmunities(creature, []);
+  return combatantConditionsUnderImmunities(creature, [], []);
 }
 
 /**
@@ -215,17 +287,22 @@ export function standaloneConditionsWithActiveEffects<
 ): Conditions {
   const preventsProne = (condition: string) =>
     condition === "unconscious" || condition === "prone";
+  const immunities = conditionImmunities(activeEffects).map(
+    ({ condition }) => condition,
+  );
   const immune =
-    conditionImmunities(activeEffects).some(({ condition }) =>
-      preventsProne(condition),
-    ) ||
+    immunities.some(preventsProne) ||
     (origin.kind === "statBlock" &&
       origin.mechanics.immunities.conditions.some(preventsProne));
   return !immune &&
     !standaloneConditions.prone &&
     activeEffects
       .filter(isConditionActiveEffect)
-      .some((effect) => givesCondition(effect, "unconscious"))
+      .some(
+        (effect) =>
+          givesCondition(effect, "unconscious") &&
+          !dependsOnConditionIn(effect, immunities),
+      )
     ? { ...standaloneConditions, prone: true }
     : standaloneConditions;
 }

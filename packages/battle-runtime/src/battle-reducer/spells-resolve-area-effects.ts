@@ -10,7 +10,7 @@ import * as Result from "effect/Result";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-insect-plague-area-hazard
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-cloudkill-area-hazard
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-magical-darkness-point-origin
-// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.metamagic-heightened-save-disadvantage
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.metamagic-heightened-save-disadvantage unit-feature.spell-save-protected-creatures
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.FOG_CLOUD_OBSCUREMENT_LIFECYCLE BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.INSECT_PLAGUE_AREA_HAZARD_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE
@@ -31,7 +31,9 @@ import type {
   BattleDamageTypeChoiceHole,
   BattleSelfEmanationAreaChoice,
   BattleExecutableSpellInvocation,
+  BattleCasterMoveRepositionPersistentAreaSaveDamageInvocation,
   BattleOriginAttachedPersistentAreaSaveDamageInvocation,
+  BattleSpatialManifestationPersistentAreaSaveDamageInvocation,
   BattleSpellAreaIdentityChoice,
   BattleSpellAreaChoice,
   BattleResolutionResult,
@@ -39,7 +41,7 @@ import type {
   BattleTrackedOngoingSpellLightEmitter,
 } from "../battle-state-execution.ts";
 import type { GlyphStoredAreaOngoingProcedure } from "../glyph-stored-spell-invocation.ts";
-import type { CombatantId } from "../identity.ts";
+import type { BattleAreaId, CombatantId } from "../identity.ts";
 
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult } from "./result-helpers.ts";
@@ -51,6 +53,8 @@ import {
   applyMagicalDarknessPointOriginCastEffect,
   applyTranslatingPersistentAreaAreaHazardCastEffect,
   applyOriginAttachedPersistentAreaAreaHazardCastEffect,
+  applyCasterMoveRepositionPersistentAreaCastEffect,
+  applySpatialManifestationPersistentAreaCastEffect,
   applyStationaryPersistentAreaAreaHazardCastEffect,
   applyMovablePersistentAreaCastEffect,
   applyPersistentAreaSaveCompositeCastEffect,
@@ -62,11 +66,14 @@ import {
 } from "./spells-damage-fills.ts";
 import { spellAreaChoiceHole } from "./spells-holes-fills.ts";
 import { spendSpellCastResources } from "./spells-resolve-resources.ts";
+import { maybeOpenSpellCastReactionWindow } from "./spell-cast-reaction-window.ts";
+import { casterSeesPoint } from "./caster-sight.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import {
-  saveMetamagicSelectionState,
+  isStoredGlyphSpellRelease,
+  spellSaveSelectionState,
   resolveSavingThrowOutcomes,
 } from "./spells-resolve-save-gates.ts";
 import { validateDirectionalPersistentAreaAreaPushFacts } from "./directional-area-push-facts.ts";
@@ -90,6 +97,8 @@ type StoredGlyphCenteredSpellAreaChoice = Extract<
       | "pointOriginSphereDiameterArea"
       | "anchoredPointOriginSphereArea"
       | "anchoredPointOriginCylinderArea"
+      | "anchoredPointOriginGroundSquareArea"
+      | "anchoredPointOriginWallArea"
       | "pointOriginCubeArea";
   }
 >;
@@ -252,6 +261,18 @@ export function resolveStoredGlyphAreaOngoingSpellRelease(input: {
           "unsupportedSubject",
           "A glyph can't release a spell whose Emanation moves with its caster.",
         ),
+      ),
+      // A glyph stores no such spell: a manifestation stands in a space its
+      // caster picks, not around the creature that triggered the glyph.
+      Match.whenOr(
+        { lifecycle: { kind: "spatialManifestation" } },
+        { lifecycle: { kind: "casterMoveReposition" } },
+        () =>
+          invalidResult(
+            input.input.state,
+            "unsupportedSubject",
+            "A glyph can't release a spell that puts a manifestation in a space.",
+          ),
       ),
       Match.when(
         {
@@ -842,6 +863,100 @@ export function resolvePersistentAreaSaveCompositeSpellAct(input: {
   });
 }
 
+type StationaryPersistentAreaSpellInvocation = Extract<
+  BattleExecutableSpellInvocation,
+  {
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: { readonly kind: "stationary" };
+  }
+>;
+
+// Why the table's area can't be the one this spell's hole asks for, if so.
+function stationaryPersistentAreaChoiceIssue(input: {
+  readonly input:
+    | ActionSpellBattleResolutionInput
+    | BonusActionSpellBattleResolutionInput;
+  readonly actorId: CombatantId;
+  readonly invocation: StationaryPersistentAreaSpellInvocation;
+  readonly areaChoice: BattleSpellAreaIdentityChoice;
+  readonly releaseResource?: AreaOngoingSpellReleaseResource;
+}): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
+  const { areaChoice } = input;
+  const { state } = input.input;
+  if (input.invocation.targeting.kind === "pointOriginGroundSquare") {
+    return visibleGroundSquareChoiceIssue(input);
+  }
+  if (
+    input.invocation.targeting.kind === "pointOriginWall" ||
+    input.invocation.targeting.kind === "pointOriginDeflectingWall"
+  ) {
+    return areaChoice.kind === "anchoredPointOriginWallArea"
+      ? invalidStoredGlyphAreaCenterResult({
+          state,
+          areaChoice,
+          releaseResource: input.releaseResource,
+        })
+      : invalidResult(state, "invalidFill", "The area must be a wall.");
+  }
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  return areaChoice.kind !== "anchoredPointOriginSphereArea" ||
+    areaChoice.areaId.length === 0
+    ? invalidResult(
+        state,
+        "invalidFill",
+        "stationary persistent area area id must be a non-empty sphere area.",
+      )
+    : null;
+  /* v8 ignore stop -- @preserve */
+}
+
+// Black Tentacles fills "a 20-foot square on ground that you can see", so its
+// caster must see the ground it picks. A glyph that releases the spell centers
+// the square on the creature that triggered it instead, and nobody picks.
+function visibleGroundSquareChoiceIssue(input: {
+  readonly input:
+    | ActionSpellBattleResolutionInput
+    | BonusActionSpellBattleResolutionInput;
+  readonly actorId: CombatantId;
+  readonly areaChoice: BattleSpellAreaIdentityChoice;
+  readonly releaseResource?: AreaOngoingSpellReleaseResource;
+}): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
+  const { areaChoice, releaseResource } = input;
+  const { state } = input.input;
+  if (releaseResource?.kind === "storedGlyphSpellRelease") {
+    return areaChoice.kind === "anchoredPointOriginGroundSquareArea"
+      ? invalidStoredGlyphAreaCenterResult({
+          state,
+          areaChoice,
+          releaseResource,
+        })
+      : invalidResult(
+          state,
+          "invalidFill",
+          "A stored ground-square spell must be centered on the triggering creature.",
+        );
+  }
+  if (areaChoice.kind !== "unanchoredPointOriginGroundSquareArea") {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "The area must be a ground square with the caster's view of it.",
+    );
+  }
+  return casterSeesPoint({
+    state,
+    casterId: input.actorId,
+    battleObserverSenses: input.input.battleObserverSenses,
+    sightFacts: areaChoice.casterSightFacts,
+  })
+    ? null
+    : invalidResult(
+        state,
+        "invalidFill",
+        "The caster must see the ground the area fills.",
+      );
+}
+
 export function resolveStationaryPersistentAreaAreaHazardSpellAct(input: {
   readonly input:
     | ActionSpellBattleResolutionInput
@@ -862,7 +977,7 @@ export function resolveStationaryPersistentAreaAreaHazardSpellAct(input: {
     return invalidResult(
       input.input.state,
       "invalidFill",
-      "stationary persistent area uses one table-supplied sphere area fill.",
+      "stationary persistent area uses one table-supplied area fill.",
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -871,19 +986,12 @@ export function resolveStationaryPersistentAreaAreaHazardSpellAct(input: {
       spellAreaChoiceHole(input.invocation),
     ]);
   }
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (
-    input.fillSet.areaChoice.kind !== "anchoredPointOriginSphereArea" ||
-    input.fillSet.areaChoice.areaId.length === 0
-  ) {
-    return invalidResult(
-      input.input.state,
-      "invalidFill",
-      "stationary persistent area area id must be a non-empty sphere area.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
   const areaChoice = input.fillSet.areaChoice;
+  const areaIssue = stationaryPersistentAreaChoiceIssue({
+    ...input,
+    areaChoice,
+  });
+  if (areaIssue !== null) return areaIssue;
 
   return resolveAreaOngoingSpellEffect({
     state: input.input.state,
@@ -980,7 +1088,7 @@ function parsedCasterDesignatedSelfEmanation(
     return {
       tag: "invalid",
       message:
-        "A moving Emanation uses one caster-designated self-Emanation area fill.",
+        "The spell's area is a casterDesignatedSelfEmanationArea: its areaId, and the unaffectedCreatureIds the caster designates.",
     };
   const ids = area.unaffectedCreatureIds;
   return new Set(ids).size === ids.length &&
@@ -1094,17 +1202,16 @@ export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
     input.invocation,
     input.fillSet.damageTypeChoice,
   );
+  // Each answer is judged as it is given, before the other question is asked:
+  // once accepted it can't be given again.
+  if (damageType.tag === "invalid")
+    return invalidResult(state, "invalidFill", damageType.message);
   if (areaChoice === undefined) {
     return needsHolesResult(state, input.input.subject, [
       spellAreaChoiceHole(input.invocation),
       ...(damageType.tag === "needsChoice" ? [damageType.hole] : []),
     ]);
   }
-  if (damageType.tag === "needsChoice") {
-    return needsHolesResult(state, input.input.subject, [damageType.hole]);
-  }
-  if (damageType.tag === "invalid")
-    return invalidResult(state, "invalidFill", damageType.message);
   const area = parsedOriginAttachedSelfEmanation(
     state,
     input.actorId,
@@ -1113,6 +1220,9 @@ export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
   );
   if (area.tag === "invalid")
     return invalidResult(state, "invalidFill", area.message);
+  if (damageType.tag === "needsChoice") {
+    return needsHolesResult(state, input.input.subject, [damageType.hole]);
+  }
   return resolveAreaOngoingSpellEffect({
     state,
     actorId: input.actorId,
@@ -1127,6 +1237,135 @@ export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
         invocation: input.invocation,
       }),
   });
+}
+
+// Without Concentration a caster can have several manifestations standing, so
+// each needs an area id of its own: an effect replaces its caster's earlier one
+// of the same casting and area id.
+function casterManifestationHoldsArea(
+  state: BattleState,
+  casterId: CombatantId,
+  areaId: BattleAreaId,
+): boolean {
+  return (
+    state.combatants
+      .get(casterId)
+      ?.activeEffects.some(
+        (effect) =>
+          effect.kind === "persistentAreaSaveDamage" &&
+          effect.lifecycle === "spatialManifestation" &&
+          effect.areaId === areaId,
+      ) === true
+  );
+}
+
+/**
+ * Casts a spell that puts a manifestation in an unoccupied space its caster
+ * can see (Guardian of Faith, Conjure Animals). The table places it, and says
+ * what the caster's view of the space is.
+ */
+export function resolveSpatialManifestationPersistentAreaSpellAct(input: {
+  readonly input:
+    | ActionSpellBattleResolutionInput
+    | BonusActionSpellBattleResolutionInput;
+  readonly actorId: CombatantId;
+  readonly invocation:
+    | BattleSpatialManifestationPersistentAreaSaveDamageInvocation
+    | BattleCasterMoveRepositionPersistentAreaSaveDamageInvocation;
+  readonly fillSet: Extract<SpellFillSet, { readonly tag: "ok" }>;
+}): BattleResolutionResult {
+  const { state, battleObserverSenses } = input.input;
+  const { areaChoice } = input.fillSet;
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  if (areaOngoingSpellFillSetHasUnrelatedFills(input.fillSet)) {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "A manifestation in a space uses its area fill alone.",
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  if (areaChoice === undefined) {
+    return needsHolesResult(state, input.input.subject, [
+      spellAreaChoiceHole(input.invocation),
+    ]);
+  }
+  if (areaChoice.kind !== "unoccupiedSpaceOriginEmanationArea") {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "A manifestation in a space uses one unoccupied-space-origin Emanation area fill.",
+    );
+  }
+  if (
+    !casterSeesPoint({
+      state,
+      casterId: input.actorId,
+      battleObserverSenses,
+      sightFacts: areaChoice.casterSightFacts,
+    })
+  ) {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "The caster must see the unoccupied space the manifestation appears in.",
+    );
+  }
+  if (casterManifestationHoldsArea(state, input.actorId, areaChoice.areaId)) {
+    return invalidResult(
+      state,
+      "invalidFill",
+      "Another manifestation of the caster already has this area id.",
+    );
+  }
+  const reactionWindow = maybeOpenSpellCastReactionWindow(
+    input,
+    [],
+    { kind: "magicAction" },
+    undefined,
+  );
+  if (reactionWindow !== null) return reactionWindow;
+  return resolveAreaOngoingSpellEffect({
+    state,
+    actorId: input.actorId,
+    invocation: input.invocation,
+    resource: ordinarySpellCastResource(),
+    applyEffect: (next) =>
+      stateWithCastManifestation({
+        state: next,
+        actorId: input.actorId,
+        areaId: areaChoice.areaId,
+        invocation: input.invocation,
+      }),
+  });
+}
+
+function stateWithCastManifestation({
+  invocation,
+  ...cast
+}: {
+  readonly state: BattleState;
+  readonly actorId: CombatantId;
+  readonly areaId: BattleAreaId;
+  readonly invocation:
+    | BattleSpatialManifestationPersistentAreaSaveDamageInvocation
+    | BattleCasterMoveRepositionPersistentAreaSaveDamageInvocation;
+}): BattleState {
+  return Match.value(invocation).pipe(
+    Match.when({ lifecycle: { kind: "spatialManifestation" } }, (guardian) =>
+      applySpatialManifestationPersistentAreaCastEffect({
+        ...cast,
+        invocation: guardian,
+      }),
+    ),
+    Match.when({ lifecycle: { kind: "casterMoveReposition" } }, (pack) =>
+      applyCasterMoveRepositionPersistentAreaCastEffect({
+        ...cast,
+        invocation: pack,
+      }),
+    ),
+    Match.exhaustive,
+  );
 }
 
 export function resolveDirectionalPersistentAreaSpellAct(input: {
@@ -1171,13 +1410,15 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
 
-  const metamagicSelections = saveMetamagicSelectionState({
+  const metamagicSelections = spellSaveSelectionState({
     state: input.input.state,
     actorId: input.actorId,
     invocation: input.invocation,
     fills: input.input.fills,
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
+    storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -1295,6 +1536,8 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
         invocation: input.invocation,
         heightenedSpellTargetId:
           metamagicSelections.heightenedSpellTargetId ?? null,
+        featureProtectedTargetIds:
+          metamagicSelections.featureProtectedTargetIds,
       }),
   });
 }

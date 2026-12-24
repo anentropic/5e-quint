@@ -7,6 +7,7 @@ import {
   RolledCreationClassLevelSchema,
   creationChoiceOptionId,
   draftRevision,
+  ELDRITCH_INVOCATIONS_CHOICE_KEY,
   parseCreationHoleId,
   type CharacterDraftId,
   type CreationFill,
@@ -15,6 +16,7 @@ import {
   type DraftRevision,
   type ProgressionCreationFill,
 } from "@dnd/character-creation-runtime";
+import { CHARACTER_CLASS_LEVELS } from "@dnd/shared/game-facts";
 import { traverseValidation } from "@dnd/shared/validation";
 import { Match, Result, Schema } from "effect";
 
@@ -101,7 +103,7 @@ const AbilityScoreCreationFillArgsSchema = Schema.Struct({
 });
 
 const progressionClassPathDescription =
-  "One entry per character level, in level order. Level 1 is a class Unit id; for later levels, use a class Unit id for fixed HP or a rolled HP entry. Follow the hole's capabilities and the chosen class's hitPointDie.";
+  "One entry per character level, in level order. Level 1 is a class Unit id; for later levels, use a class Unit id for fixed HP or a rolled HP entry. Mix classes freely, each up to its throughClassLevel in the hole's capabilities, and at most 20 levels in all. A rolled result is at most the class's hitPointDie.";
 const ProgressionCreationFillArgsSchema = Schema.Struct({
   kind: Schema.Literal("progression"),
   holeId: Schema.String.pipe(
@@ -140,6 +142,11 @@ export const FillCreationHolesArgsSchema = Schema.Struct({
   ),
 });
 
+const submitInstructions =
+  "Submit this fill through apply_character_creation_choices.fills using the current draft revision as expectedRevision.";
+const eldritchInvocationInstructions =
+  "An option that names a cantrip can be combined with the same invocation for another cantrip. Lessons of the First Ones (Warlock level 2+) isn't offered, because the effect of its Origin feat isn't supported.";
+
 export function creationInputGuidance(holes: readonly CreationHole[]) {
   return holes.map((hole) => {
     const fillSchema = Match.value(hole).pipe(
@@ -169,12 +176,11 @@ export function creationInputGuidance(holes: readonly CreationHole[]) {
         ),
       ),
       Match.when({ kind: "progression" }, (progression) => {
-        const { singleClassLevelFrontiers, firstMulticlassLevelGains } =
-          progression.capabilities;
-        const maximumLevel = Math.max(
-          firstMulticlassLevelGains.length > 0 ? 2 : 0,
-          ...singleClassLevelFrontiers.map(
-            ({ throughClassLevel }) => throughClassLevel,
+        const maximumLevel = Math.min(
+          CHARACTER_CLASS_LEVELS.length,
+          progression.capabilities.classLevelFrontiers.reduce(
+            (total, { throughClassLevel }) => total + throughClassLevel,
+            0,
           ),
         );
         const classIds = Schema.Literals(
@@ -204,10 +210,18 @@ export function creationInputGuidance(holes: readonly CreationHole[]) {
     return {
       holeId: hole.holeId,
       fillSchema,
-      instructions:
-        "Submit this fill through apply_character_creation_choices.fills using the current draft revision as expectedRevision.",
+      instructions: isEldritchInvocationHole(hole)
+        ? `${submitInstructions} ${eldritchInvocationInstructions}`
+        : submitInstructions,
     };
   });
+}
+
+function isEldritchInvocationHole({ source }: CreationHole): boolean {
+  return (
+    source.tag === "unitChoice" &&
+    source.choiceKey === ELDRITCH_INVOCATIONS_CHOICE_KEY
+  );
 }
 
 type FillCreationHolesArgs = Schema.Schema.Type<

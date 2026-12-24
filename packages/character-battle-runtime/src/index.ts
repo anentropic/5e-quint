@@ -40,6 +40,7 @@ import {
   type ResourceFeatureAdmission,
   type CharacterBattleClassLevels,
   type CharacterBattleRuntimeContext,
+  type CharacterBattleSpellSlotState,
   battleStateInitIssueMessage,
   BATTLE_WITHOUT_AURAS,
   combatantOwnConditions,
@@ -59,9 +60,9 @@ import {
   replaceCharacterSheetSpellSlotSourceState,
   replaceOrdinarySpellSlotExpenditure,
   type CharacterPactSlotExpenditure,
+  type CharacterSheetPactSlotState,
   type CharacterSheet,
   type CharacterSheetBookOfShadowsPresence,
-  type CharacterSheetPactSlotState,
   type CharacterSheetPositiveHpUnconscious,
   type CharacterSheetPointPoolResourceUnitId,
   type CharacterSheetResourceExpenditure,
@@ -79,6 +80,7 @@ import {
   type Condition,
   type ResourceCount,
   type SpellSlotLevel,
+  type SpellSlotPool,
 } from "@dnd/shared/types";
 import {
   deathSaveStateFailures,
@@ -88,7 +90,6 @@ import {
 } from "@dnd/shared-algebras/death-saves-algebra";
 import type { WornItem } from "@dnd/shared-algebras/worn-item-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
-import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import type { UnitRecord } from "@dnd/surface/surface/types";
 import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog";
@@ -120,8 +121,6 @@ import {
 import { settleCompanionFromBattle } from "./companion-handoff.ts";
 import {
   characterBattleInitProjectionFromInit,
-  hasMixedSpellAndPactSlotState,
-  mixedSpellAndPactSlotStateMessage,
   rejectBuildHitPointBattleInitRoute,
   rejectCharacterBattleInitProjectionRoute,
   unsupportedStableRecoveryBattleBoundary,
@@ -450,11 +449,14 @@ function settleHeldItemFromBattle<History extends BattleSheetHistory>(input: {
   readonly unitLibrary: UnitCatalog;
 }): Result.Result<CharacterSheet<History>, CharacterSheetBattleHandoffIssue> {
   const { sheet, combatant, state, unitLibrary } = input;
-  const source = validateCharacterBattleHeldItem({
-    origin: combatant.origin,
-    equipment: sheet.build.equipment,
-    unitLibrary,
-  });
+  const source = Result.flatMap(
+    validateCharacterBattleHeldItem({
+      origin: combatant.origin,
+      equipment: sheet.build.equipment,
+      unitLibrary,
+    }),
+    heldItemSettlement,
+  );
   if (Result.isFailure(source)) return Result.fail(source.failure);
   if (source.success === undefined) return Result.succeed(sheet);
   const { copy, disposition } = source.success;
@@ -559,19 +561,45 @@ function settleWornItemsFromBattle<History extends BattleSheetHistory>(input: {
   );
 }
 
-type HeldItemSettlement = {
+type HeldItemChargePool = NonNullable<
+  CharacterBattleCreatureState["origin"]["heldItemChargePool"]
+>;
+/** The sheet's copy of the item in hand, and what the battle has done to it. */
+type HeldItemInBattle = {
   readonly copy: Extract<
     CharacterBuildEquipment["owned"][number],
     { kind: "itemInstance" }
   >;
   readonly disposition:
-    | NonNullable<
-        CharacterBattleCreatureState["origin"]["heldItemChargePool"]
-      >["disposition"]
+    | HeldItemChargePool["disposition"]
     | NonNullable<
         CharacterBattleCreatureState["origin"]["heldConsumable"]
       >["disposition"];
 };
+type HeldItemSettlement = {
+  readonly copy: HeldItemInBattle["copy"];
+  readonly disposition: Exclude<
+    HeldItemInBattle["disposition"],
+    { readonly kind: "lastChargeSpent" }
+  >;
+};
+
+/** An item that still owes its last-charge roll can't leave the battle. */
+function heldItemSettlement(
+  held: HeldItemInBattle | undefined,
+): Result.Result<
+  HeldItemSettlement | undefined,
+  CharacterSheetBattleHandoffIssue
+> {
+  if (held === undefined) return Result.succeed(undefined);
+  const { copy, disposition } = held;
+  return disposition.kind === "lastChargeSpent"
+    ? characterBattleHandoffValidationIssue(
+        "activeBattleLocalState",
+        "Battle handoff is blocked until the held item's last-charge destruction roll is made.",
+      )
+    : Result.succeed({ copy, disposition });
+}
 
 function heldItemCustodyMismatchMessage(
   disposition: HeldItemSettlement["disposition"],
@@ -615,7 +643,7 @@ function settledOwnedEquipment(
 
 function selectedOwnedCopy(
   equipment: CharacterBuildEquipment,
-  instanceId: HeldItemSettlement["copy"]["instanceId"],
+  instanceId: HeldItemInBattle["copy"]["instanceId"],
 ) {
   const copies = equipment.owned.filter(
     (item) => item.kind === "itemInstance" && item.instanceId === instanceId,
@@ -626,12 +654,17 @@ function selectedOwnedCopy(
     : undefined;
 }
 
+/**
+ * The item in hand must be the one its opening Sheet holds, in a state that the
+ * battle can have brought that copy to. The battle may still be going on, so
+ * the item may owe its last-charge roll; settling it is what waits for the roll.
+ */
 export function validateCharacterBattleHeldItem(input: {
   readonly origin: CharacterBattleCreatureState["origin"];
   readonly equipment: CharacterBuildEquipment;
   readonly unitLibrary: UnitCatalog;
 }): Result.Result<
-  HeldItemSettlement | undefined,
+  HeldItemInBattle | undefined,
   CharacterSheetBattleHandoffIssue
 > {
   const { origin, equipment, unitLibrary } = input;
@@ -666,20 +699,15 @@ export function validateCharacterBattleHeldItem(input: {
 }
 
 function heldItemDispositionFromOpeningCopy(
-  copy: HeldItemSettlement["copy"],
+  copy: HeldItemInBattle["copy"],
   origin: CharacterBattleCreatureState["origin"],
   unitLibrary: UnitCatalog,
-): HeldItemSettlement["disposition"] | undefined {
+): HeldItemInBattle["disposition"] | undefined {
   const { heldItemChargePool, heldConsumable } = origin;
   if (heldConsumable === undefined)
-    return heldItemChargePool !== undefined &&
-      heldChargePoolSettlesFromOpeningCopy(
-        copy,
-        heldItemChargePool,
-        unitLibrary,
-      )
-      ? heldItemChargePool.disposition
-      : undefined;
+    return heldItemChargePool === undefined
+      ? undefined
+      : chargeDispositionOfCopy(copy, heldItemChargePool, unitLibrary);
   if (heldItemChargePool !== undefined) return undefined;
   const { disposition, ...binding } = heldConsumable;
   const admitted = ownedConsumableForBattle(copy, unitLibrary);
@@ -691,7 +719,7 @@ function heldItemDispositionFromOpeningCopy(
 }
 
 function ownedConsumableForBattle(
-  { definitionId, damageType }: HeldItemSettlement["copy"],
+  { definitionId, damageType }: HeldItemInBattle["copy"],
   unitLibrary: UnitCatalog,
 ) {
   return unitLibrary.getUnit(definitionId).pipe(
@@ -707,13 +735,12 @@ function ownedConsumableForBattle(
   );
 }
 
-function heldChargePoolSettlesFromOpeningCopy(
-  copy: HeldItemSettlement["copy"],
-  pool: NonNullable<
-    CharacterBattleCreatureState["origin"]["heldItemChargePool"]
-  >,
+/** What became of the pool, or undefined if this copy can't have become it. */
+function chargeDispositionOfCopy(
+  copy: HeldItemInBattle["copy"],
+  pool: HeldItemChargePool,
   unitLibrary: UnitCatalog,
-): boolean {
+): HeldItemChargePool["disposition"] | undefined {
   const admitted = Option.getOrUndefined(
     Option.map(
       unitLibrary.getUnit(copy.definitionId),
@@ -733,13 +760,28 @@ function heldChargePoolSettlesFromOpeningCopy(
     copy.remaining > admitted.mechanics.pool.cap.uses ||
     canonicalStructuralKey(admitted) !== canonicalStructuralKey(boundPool)
   )
-    return false;
+    return undefined;
+  return chargeDispositionIsReachable(admitted.mechanics, disposition, copy)
+    ? disposition
+    : undefined;
+}
+
+/** Whether spending this copy's charges can have left it like this. */
+function chargeDispositionIsReachable(
+  mechanics: HeldItemChargePool["mechanics"],
+  disposition: HeldItemChargePool["disposition"],
+  copy: HeldItemInBattle["copy"],
+): boolean {
   if (disposition.kind === "live")
     return disposition.remaining <= copy.remaining;
+  if (!("activationId" in disposition))
+    return (
+      mechanics.family === "spellcasting_charge_pool" && copy.remaining > 0
+    );
   return (
-    admitted.lastChargeDestruction !== undefined &&
+    mechanics.family === "shared_charge_pool" &&
     disposition.preSpendRemaining <= copy.remaining &&
-    admitted.mechanics.activations.some(
+    mechanics.activations.some(
       (activation) =>
         activation.activationId === disposition.activationId &&
         activation.chargeCost === disposition.preSpendRemaining,
@@ -777,12 +819,6 @@ function validateBattleCombatantForCharacterSheet(input: {
     return characterBattleHandoffValidationIssue(
       "currentHitPointsExceedMaximum",
       "Battle handoff current HP exceeds Character Sheet maximum HP.",
-    );
-  }
-  if (hasMixedSpellAndPactSlotState(input.sheet)) {
-    return characterBattleHandoffValidationIssue(
-      "mixedSpellAndPactSlotState",
-      mixedSpellAndPactSlotStateMessage,
     );
   }
   if (combatantHasActiveDruidWildShape(BATTLE_WITHOUT_AURAS, input.combatant)) {
@@ -834,7 +870,6 @@ function settleBattleCombatantIntoCharacterSheet<
     );
     return Result.fail(firstIssue);
   }
-  const pactSlots = characterSheetPactSlots(input.sheet);
   const resourceExpenditures = characterResourceExpendituresFromBattle(input);
   if (Result.isFailure(resourceExpenditures)) {
     return Result.fail(
@@ -849,9 +884,7 @@ function settleBattleCombatantIntoCharacterSheet<
     );
   }
   const pactSlotExpenditure =
-    pactSlots === undefined
-      ? Result.succeed(undefined)
-      : characterSheetPactSlotExpenditureFromBattle(input, pactSlots);
+    characterSheetPactSlotExpenditureFromBattle(input);
   if (Result.isFailure(pactSlotExpenditure)) {
     return Result.fail(
       characterSheetBattleHandoffIssueFromIssue(pactSlotExpenditure.failure),
@@ -929,25 +962,23 @@ function characterSheetSpellSlotSourceStateFromBattle(input: {
   if (battleSpellcasting === undefined) {
     return Result.succeed(undefined);
   }
+  const battleSpellSlots = battleSpellSlotsFromPool(
+    battleSpellcasting.spellSlots,
+    "spellcasting",
+  );
   const sheetSpellSlots = characterSheetSpellSlots(input.sheet);
   const sheetSlotState = characterSheetSpellSlotSourceState(input.sheet);
-  if (
-    characterSheetPactSlots(input.sheet) !== undefined &&
-    (sheetSpellSlots === undefined || sheetSpellSlots.length === 0)
-  ) {
-    return Result.succeed(undefined);
-  }
   if (sheetSpellSlots === undefined || sheetSlotState === undefined) {
-    return battleSpellcasting.spellSlots.length === 0
+    return battleSpellSlots.length === 0
       ? Result.succeed(undefined)
       : characterBattleHandoffValidationIssue(
           "spellSlotStateMissing",
-          "Battle handoff Spell Slot state requires Character Sheet Spell Slot or Pact Slot state.",
+          "Battle handoff Spell Slot state requires Character Sheet Spell Slot state.",
         );
   }
 
   const battleLevels = new Set<number>();
-  for (const battleSlot of battleSpellcasting.spellSlots) {
+  for (const battleSlot of battleSpellSlots) {
     if (battleLevels.has(battleSlot.spellLevel)) {
       return characterBattleHandoffValidationIssue(
         "duplicateBattleSpellSlotLevel",
@@ -967,7 +998,7 @@ function characterSheetSpellSlotSourceStateFromBattle(input: {
     sheetSlotState.ordinarySpellSlotExpenditures;
   let createdSpellSlots = sheetSlotState.createdSpellSlots;
   for (const sheetSlot of sheetSpellSlots) {
-    const battleSlot = battleSpellcasting.spellSlots.find(
+    const battleSlot = battleSpellSlots.find(
       (candidate) => candidate.spellLevel === sheetSlot.spellLevel,
     );
     if (battleSlot === undefined || battleSlot.count !== sheetSlot.count) {
@@ -998,7 +1029,7 @@ function characterSheetSpellSlotSourceStateFromBattle(input: {
     createdSpellSlots = sourceSpend.success.createdSpellSlots;
   }
 
-  for (const battleSlot of battleSpellcasting.spellSlots) {
+  for (const battleSlot of battleSpellSlots) {
     if (
       !sheetSpellSlots.some(
         (sheetSlot) => sheetSlot.spellLevel === battleSlot.spellLevel,
@@ -1474,7 +1505,7 @@ function characterSheetUseCountExpenditureFromBattle(input: {
   ) {
     return characterBattleHandoffValidationIssue(
       "classFeatureUseCountRemainingUsesInvalid",
-      "Class feature use-count resources must carry finite remaining uses during battle handoff.",
+      "Use-count resources must carry finite remaining uses during battle handoff.",
     );
   }
   if (
@@ -1485,7 +1516,7 @@ function characterSheetUseCountExpenditureFromBattle(input: {
   ) {
     return characterBattleHandoffValidationIssue(
       "classFeatureUseCountCapacityMismatch",
-      "Class feature use-count battle capacity must match Character Sheet resource capacity.",
+      "Use-count battle capacity must match Character Sheet resource capacity.",
     );
   }
   const sheetCount = sheetUseCountResourceCapacity({
@@ -1496,7 +1527,7 @@ function characterSheetUseCountExpenditureFromBattle(input: {
   if (maxUses !== sheetCount.success) {
     return characterBattleHandoffValidationIssue(
       "classFeatureUseCountCapacityMismatch",
-      "Class feature use-count battle capacity must match Character Sheet resource capacity.",
+      "Use-count battle capacity must match Character Sheet resource capacity.",
     );
   }
   return characterSheetUseCountExpenditureFromRemainingUses({
@@ -1541,7 +1572,7 @@ function characterSheetUseCountExpenditureFromRemainingUses(input: {
   if (expended < 0) {
     return characterBattleHandoffValidationIssue(
       "classFeatureUseCountRemainingUsesInvalid",
-      "Class feature use-count remaining uses exceed the battle resource cap during battle handoff.",
+      "Use-count remaining uses exceed the battle resource cap during battle handoff.",
     );
   }
   return Result.succeed(
@@ -2007,31 +2038,18 @@ function characterBattleOwnedUnitResource(input: {
   );
 }
 
+// Every limited use count a battle holds belongs to the sheet. One that the
+// sheet does not list fails settlement, so its spent uses can't come back
+// unnoticed.
 function characterSheetUseCountResourceUnitIdForBattleResource(
   resource: OwnedCharacterBattleResource,
 ): UnitRecord["id"] | null {
-  if (
-    resource.tag !== "unitResource" ||
-    resource.state.resource.kind !== "use_count"
-  )
-    return null;
-  const unit = resource.ownership.unit;
-  if (ownsTypedSheetUseCountResource(unit)) return unit.id;
-  if (
-    unit.kind === "class_feature" &&
-    d20TestFeatureDieOwnUse(unit.mechanics) !== undefined
-  ) {
-    return unit.id;
-  }
-  return isCharacterSheetUseCountResourceUnitId(unit.id) ? unit.id : null;
-}
-
-function ownsTypedSheetUseCountResource(unit: UnitRecord): boolean {
-  return (
-    unit.kind === "class_feature" &&
-    (unit.mechanics.family === "martial_arts_self_healing" ||
-      unit.mechanics.family === "circle_spell_recovery")
-  );
+  if (resource.tag !== "unitResource") return null;
+  const executionFacts = ownedResourceExecutionFacts(resource);
+  return executionFacts.kind === "use_count" &&
+    executionFacts.cap.kind !== "unlimited"
+    ? resource.ownership.unit.id
+    : null;
 }
 
 function sheetPointPoolResourceCapacity(input: {
@@ -2062,7 +2080,7 @@ function sheetUseCountResourceCapacity(input: {
   return resource === undefined
     ? characterBattleHandoffValidationIssue(
         "useCountCapacityMissing",
-        "Class feature use-count battle resource requires matching Character Sheet resource capacity.",
+        "Use-count battle resource requires matching Character Sheet resource capacity.",
       )
     : Result.succeed(resource.count);
 }
@@ -2230,34 +2248,40 @@ function combatantHasActiveBattleLocalState(
   );
 }
 
-function characterSheetPactSlotExpenditureFromBattle(
-  input: {
-    readonly sheet: CharacterSheet<BattleSheetHistory>;
-    readonly combatant: CharacterBattleCreatureState;
-  },
-  pactSlots: CharacterSheetPactSlotState,
-): Result.Result<
-  CharacterPactSlotExpenditure,
+function battleSpellSlotsFromPool(
+  spellSlots: readonly CharacterBattleSpellSlotState[],
+  slotPool: SpellSlotPool,
+): readonly CharacterBattleSpellSlotState[] {
+  return spellSlots.filter((slot) => slot.slotPool === slotPool);
+}
+
+function characterSheetPactSlotExpenditureFromBattle(input: {
+  readonly sheet: CharacterSheet<BattleSheetHistory>;
+  readonly combatant: CharacterBattleCreatureState;
+}): Result.Result<
+  CharacterPactSlotExpenditure | undefined,
   CharacterSheetBattleHandoffIssue
 > {
+  const pactSlots = characterSheetPactSlots(input.sheet);
   const battleSpellcasting = input.combatant.origin.spellcasting;
   if (battleSpellcasting === undefined) {
-    return Result.succeed({ expended: pactSlots.expended });
-  }
-  if (battleSpellcasting.spellSlots.length !== 1) {
-    return characterBattleHandoffValidationIssue(
-      "pactSlotCapacityMismatch",
-      "Battle handoff Pact Slot state must match Character Sheet Pact Slot capacity.",
+    return Result.succeed(
+      pactSlots === undefined ? undefined : { expended: pactSlots.expended },
     );
   }
-  const battleSlot = battleSpellcasting.spellSlots[0];
+  const battlePactSlots = battleSpellSlotsFromPool(
+    battleSpellcasting.spellSlots,
+    "pactMagic",
+  );
+  if (pactSlots === undefined && battlePactSlots.length === 0) {
+    return Result.succeed(undefined);
+  }
+  const [battleSlot, ...otherBattleSlots] = battlePactSlots;
   if (
+    pactSlots === undefined ||
     battleSlot === undefined ||
-    battleSlot.spellLevel !== pactSlots.slotLevel ||
-    battleSlot.count !== pactSlots.count ||
-    !Number.isInteger(battleSlot.expended) ||
-    battleSlot.expended < pactSlots.expended ||
-    battleSlot.expended > pactSlots.count
+    otherBattleSlots.length > 0 ||
+    !battlePactSlotContinuesSheetPactSlots(battleSlot, pactSlots)
   ) {
     return characterBattleHandoffValidationIssue(
       "pactSlotCapacityMismatch",
@@ -2265,6 +2289,19 @@ function characterSheetPactSlotExpenditureFromBattle(
     );
   }
   return Result.succeed({ expended: battleSlot.expended });
+}
+
+function battlePactSlotContinuesSheetPactSlots(
+  battleSlot: CharacterBattleSpellSlotState,
+  pactSlots: CharacterSheetPactSlotState,
+): boolean {
+  return (
+    battleSlot.spellLevel === pactSlots.slotLevel &&
+    battleSlot.count === pactSlots.count &&
+    Number.isInteger(battleSlot.expended) &&
+    battleSlot.expended >= pactSlots.expended &&
+    battleSlot.expended <= pactSlots.count
+  );
 }
 
 function bookOfShadowsPresenceFromBattle(input: {

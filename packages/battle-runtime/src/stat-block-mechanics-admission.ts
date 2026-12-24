@@ -35,6 +35,7 @@ import {
   statBlockProcedureEffectIsSupported,
 } from "./statblock-attack-execution-mechanics.ts";
 import { parseStatBlockRuntimeResource } from "./stat-block-execution-state.ts";
+import { statBlockWithAnyChosenDamageType } from "./stat-block-damage-type-choice.ts";
 import {
   admitStatBlockSpellInvocationDelta,
   isArmorClassIncludedSpellInvocation,
@@ -117,8 +118,9 @@ export function admitCompleteStatBlockMechanicsGraph(
   const resourceOrdinals = inspectResources(source, issues);
   inspectGeneralFacts(source, issues);
   inspectTraits(source.traits, issues);
+  // The open Resistance choice is a general fact, reported above.
   const admittedProcedureCount = inspectSections(
-    source,
+    statBlockWithAnyChosenDamageType(source),
     unitIds,
     spellUnitIds,
     resourceOrdinals,
@@ -321,6 +323,17 @@ function inspectTraits(
   for (const [index, trait] of traits.entries()) {
     const traitPath = path(occurrenceAt("trait", index));
     const support = statBlockTraitSupport(trait);
+    if (
+      support.kind === "failedSavingThrowSuccess" &&
+      support.uses.kind === "lair_bonus"
+    ) {
+      addIssue(
+        issues,
+        "ambiguous_mechanics",
+        traitPath,
+        "The Stat Block trait's uses depend on whether the creature is in its lair.",
+      );
+    }
     if (support.kind === "textOnly" || support.kind === "unsupported") {
       addIssue(
         issues,

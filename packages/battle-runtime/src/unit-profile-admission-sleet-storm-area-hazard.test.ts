@@ -263,7 +263,7 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
     expect(spellHoleInvocation(state, [area])).toEqual(
       expect.objectContaining({
         procedure: "persistentAreaSaveComposite",
-        resource: { tag: "spellSlot", slotLevel: 3 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 3 },
         ability: "dex",
         dc: { kind: "caster_spell_save_dc" },
         targeting: {
@@ -278,7 +278,7 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
     expect(spellHoleInvocation(state, fourthLevelAct.initialHoles)).toEqual(
       expect.objectContaining({
         procedure: "persistentAreaSaveComposite",
-        resource: { tag: "spellSlot", slotLevel: 4 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 4 },
       }),
     );
   });
@@ -447,15 +447,20 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
     ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
   });
 
-  test("save commands require a caller-supplied area-membership trigger fact", () => {
+  test("save commands are offered for the table to report, each with its area-membership trigger", () => {
     const { targetTurn } = castSleetStorm();
     expect(
-      discoverBattleActCandidates(targetTurn).some(
-        (act) =>
-          act.subject.tag === "runtimeCommand" &&
-          act.subject.command === "persistentAreaSaveCompositeSave",
+      discoverBattleActCandidates(targetTurn).flatMap(({ subject }) =>
+        subject.tag === "runtimeCommand" &&
+        subject.command === "persistentAreaSaveCompositeSave"
+          ? [[subject.actorId, subject.areaMembershipTrigger.kind]]
+          : [],
       ),
-    ).toBe(false);
+    ).toEqual([
+      [spellCasterId, "firstEntryOnTurn"],
+      [spellTargetId, "firstEntryOnTurn"],
+      [spellTargetId, "turnStartInArea"],
+    ]);
 
     const entryAct = persistentAreaSaveCompositeSaveAct(
       targetTurn,
@@ -516,7 +521,8 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
       discoverBattleActCandidates(failed.state).some(
         (act) =>
           act.subject.tag === "runtimeCommand" &&
-          act.subject.command === "persistentAreaSaveCompositeSave",
+          act.subject.command === "persistentAreaSaveCompositeSave" &&
+          act.subject.actorId === spellTargetId,
       ),
     ).toBe(false);
   });
@@ -672,17 +678,17 @@ describe("Task 11 deterministic Sleet Storm area-hazard admission", () => {
     });
     expect(
       requireCombatant(succeeded.state, spellCasterId).activeEffects,
-    ).toEqual([
-      expect.objectContaining({
-        kind: "persistentAreaSaveComposite",
-        savedThisTurn: [spellTargetId],
-      }),
-    ]);
+    ).toEqual(
+      requireCombatant(targetTurn, spellCasterId).activeEffects.map(
+        (effect) => ({ ...effect, savedThisTurn: [spellTargetId] }),
+      ),
+    );
     expect(
       discoverBattleActCandidates(succeeded.state).some(
         (act) =>
           act.subject.tag === "runtimeCommand" &&
-          act.subject.command === "persistentAreaSaveCompositeSave",
+          act.subject.command === "persistentAreaSaveCompositeSave" &&
+          act.subject.actorId === spellTargetId,
       ),
     ).toBe(false);
 

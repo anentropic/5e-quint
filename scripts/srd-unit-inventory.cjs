@@ -733,14 +733,6 @@ const spellUnitMissingClassifications = new Map([
     },
   ],
   [
-    "black_tentacles",
-    {
-      kind: missingAuthoredRuntimeClosureKind,
-      reason:
-        "Ground-area Difficult Terrain, Strength save damage, Restrained application, once-per-turn area triggers, and Athletics escape require a future active area-control hazard owner plus table/spatial membership facts.",
-    },
-  ],
-  [
     "faithful_hound",
     {
       kind: missingAuthoredRuntimeClosureKind,
@@ -754,14 +746,6 @@ const spellUnitMissingClassifications = new Map([
       kind: missingAuthoredRuntimeClosureKind,
       reason:
         "Summoned creature lifecycle, form choice, slot-scaled embedded stat block, Initiative sharing, command/default behavior, attacks, and condition/speed riders require a future summoned-creature lifecycle/control owner.",
-    },
-  ],
-  [
-    "guardian_of_faith",
-    {
-      kind: missingAuthoredRuntimeClosureKind,
-      reason:
-        "Placed invulnerable guardian occupancy, enemy proximity triggers, Dexterity save Radiant damage, cumulative damage dealt, and vanish threshold require a future placed hazard Spell Effect plus table/spatial membership owner.",
     },
   ],
   [

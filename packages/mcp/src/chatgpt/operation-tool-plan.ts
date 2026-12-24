@@ -103,6 +103,9 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     "action.shakeAwakeFromStagedCondition":
       BATTLE_SUBJECT_EXPOSURE["action.shakeAwakeFromStagedCondition"],
     "action.shove": BATTLE_SUBJECT_EXPOSURE["action.shove"],
+    "action.stanchWound": BATTLE_SUBJECT_EXPOSURE["action.stanchWound"],
+    "action.detachCreature": BATTLE_SUBJECT_EXPOSURE["action.detachCreature"],
+    "action.extinguishFire": BATTLE_SUBJECT_EXPOSURE["action.extinguishFire"],
     "runtimeCommand.interactWithObject":
       BATTLE_SUBJECT_EXPOSURE["runtimeCommand.interactWithObject"],
     "runtimeCommand.pickUpHeldWeapon":
@@ -156,6 +159,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     objectDropResolution: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     objectInteractionRuling: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     compelledDropPosition: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    notTaken: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     weaponDropPosition: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     objectTargetChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     ongoingSpellTargetChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
@@ -262,6 +266,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
   },
   procedureBindings: {
     effectOccurrenceSource: internal(),
+    heldChargedItem: internal(),
     heldConsumable: internal(),
     spellInvocation: refine("spellOperations"),
     unavailableSpellInvocation: unavailable(),
@@ -274,6 +279,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     attack: tool("attack"),
     bonusActionOption: refine("statBlockBonusActions"),
     effectOccurrenceSource: internal(),
+    emanationAura: tool("report_aura_members"),
     multiattack: tool("multiattack"),
     spellcasting: refine("spellOperations"),
     unarmedStrike: tool("attack"),
@@ -306,6 +312,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     findFamiliarRitual: tool("cast_find_familiar_ritual"),
     retainOneAtATimeCompanion: tool("retain_one_at_a_time_companion"),
     setEquipmentLoadout: tool("set_equipment_loadout"),
+    spendLimitedUse: tool("spend_limited_use"),
     spendSpellAccessFreeCast: tool("spend_spell_access_free_cast"),
     useMonkUncannyMetabolismWhenRollingInitiative: tool(
       "use_monk_uncanny_metabolism_when_rolling_initiative",

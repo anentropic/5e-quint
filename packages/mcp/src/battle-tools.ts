@@ -29,6 +29,7 @@ import {
 import { handleStartBattleToolCall } from "./start-battle-tool.ts";
 import { handleBattleLifecycleToolCall } from "./battle-lifecycle-tool.ts";
 import {
+  battleMechanicsEnvelopeForSession,
   battlePresentationEnvelopeForSession,
   battlePresentationIssueContent,
   battleSessionPayload,
@@ -132,7 +133,7 @@ export function handleBattleToolCall(
         if (Result.isFailure(payload))
           return battlePresentationIssueContent(payload.failure);
         return errorContent(
-          "This Battle continuation cannot be cancelled. Complete its current input request; committed effects and accepted inputs are preserved.",
+          "This Battle continuation cannot be cancelled: a roll, a creature's movement, a spent resource or a Reaction stands, a question has told how the target is defended, or nobody chose it. Complete its current input request; committed effects and accepted inputs are preserved.",
           {
             code: "BATTLE_ACTION_CANCELLATION_UNAVAILABLE",
             reason: issue.reason,
@@ -246,9 +247,10 @@ function resolveAvailableBattleAct(
   if (Result.isFailure(presentation)) {
     return battlePresentationIssueContent(presentation.failure);
   }
+  const { frontier } = battleMechanicsEnvelopeForSession(root, session);
   const availableAct =
-    presentation.success.frontier.kind === "acts"
-      ? presentation.success.frontier.acts.find((act) =>
+    frontier.kind === "acts"
+      ? frontier.acts.find((act) =>
           sameBattleSubject(act.subject, input.subject),
         )
       : undefined;

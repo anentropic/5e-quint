@@ -4,9 +4,11 @@ import { initiativeOrder } from "@dnd/shared-algebras/initiative-algebra";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
 import { Match } from "effect";
 import { type BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
-import type {
-  BattleReadyResponse,
-  BattleReadyResponseSnapshot,
+import {
+  sameBattleSubject,
+  type BattleReadyResponse,
+  type BattleReadyResponseSnapshot,
+  type BattleSubject,
 } from "../battle-subjects.ts";
 import type { BattleCompanionSnapshot } from "../companion-state.ts";
 import { battleCompanionEntries } from "../spawned-companion-state.ts";
@@ -110,6 +112,7 @@ function battleSnapshotProjectionFromCommittedState(state: BattleState): {
       originId: aura.originId,
       auraRef: aura.auraRef,
       radiusFeet: aura.radiusFeet,
+      ...optionalProperty("aroundAreaId", aura.aroundAreaId),
       active: emanationAuraIsActive(state, aura),
       memberIds: reportedEmanationAuraMemberIds(state, aura),
     })),
@@ -241,6 +244,19 @@ export function currentInterruptCheckpoint(
 ): BattleInterruptCheckpoint | null {
   const frame = currentInterruptFrame(state);
   return frame?.kind === "interruptCheckpoint" ? frame.frame : null;
+}
+
+/** Whether the subject is the Reaction being taken in the open window. */
+export function isActiveInterruptSubject(
+  state: BattleState,
+  subject: BattleSubject,
+): boolean {
+  const activeInterruptSubject =
+    currentInterruptCheckpoint(state)?.activeInterrupt?.subject;
+  return (
+    activeInterruptSubject !== undefined &&
+    sameBattleSubject(subject, activeInterruptSubject)
+  );
 }
 
 export function interruptDecisionHole(

@@ -152,13 +152,26 @@ describe("MCP Stat Block summaries", () => {
         longRangeFeet: 120,
       },
     ],
+    [
+      "stat_block_bugbear_warrior",
+      {
+        attackName: "Light Hammer",
+        advantageWhen: "target_is_grappled_by_source",
+        reachFeet: 10,
+        normalRangeFeet: 20,
+        longRangeFeet: 60,
+        thrownWeapon: { kind: "gear", item: "Light Hammer", quantity: 3 },
+      },
+    ],
   ])("summarises %s's Melee or Ranged attack", (id, attack) => {
     const { statBlockCatalog } = createMcpPlaySessionRoot();
     const { attacks } = statBlockSummary(
       assertStatBlockForTest(statBlockCatalog, statBlockId(id)),
     );
 
-    expect(attacks).toEqual([
+    expect(
+      attacks.filter(({ attackType }) => attackType === "melee_or_ranged"),
+    ).toEqual([
       {
         attackType: "melee_or_ranged",
         attackBonus: expect.any(Number),
@@ -179,6 +192,17 @@ describe("MCP Stat Block summaries", () => {
       kind: "alternatives",
       options: ["medium", "small"],
     });
+  });
+
+  test("says whose uses depend on the lair", () => {
+    const root = createMcpPlaySessionRoot();
+    const usesDependOnLair = (id: string) =>
+      statBlockSummary(
+        assertStatBlockForTest(root.statBlockCatalog, statBlockId(id)),
+      ).usesDependOnLair;
+    expect(usesDependOnLair("stat_block_lich")).toBe(true);
+    expect(usesDependOnLair("stat_block_balor")).toBe(false);
+    expect(usesDependOnLair("stat_block_bandit")).toBe(false);
   });
 
   test("lists, discovers, and starts each Bandit Size alternative", () => {

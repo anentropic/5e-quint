@@ -93,6 +93,7 @@ import type {
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog-core";
 import { describe, expect, test } from "vitest";
 
+import { mixedClassBuild } from "../../character-creation-runtime/src/two-caster-build.test-support.ts";
 import {
   attackRollFill,
   attackSubject,
@@ -339,6 +340,13 @@ type DispelMagicClassAccessCase = {
   readonly build: FixtureBuild;
   readonly druidWildShapeKnownFormStatBlockIds?: readonly StatBlockRecord["id"][];
 };
+/** Proficiency Bonus 3, and an ability modifier of +4 for the Wizard, +3 for the rest. */
+const spellSaveDcOf = ({
+  sourceUnitId,
+}: {
+  readonly sourceUnitId: UnitRecord["id"];
+}) => (sourceUnitId === authoredUnitId("class_wizard") ? 15 : 14);
+
 type FireballClassAccessCase = {
   readonly sourceUnitId: UnitRecord["id"];
   readonly casterId: CombatantId;
@@ -518,6 +526,45 @@ describe("level 5 SDK tracer bullets", () => {
       attackName: "Longsword",
     });
   });
+
+  // SRD 5.2.1 character-creation.md "Multiclassing" > "Extra Attack".
+  test.each([fighterExtraAttackUnitId, paladinExtraAttackUnitId])(
+    "a created Fighter 5 / Paladin 5 has %s and still opens exactly one added attack slot",
+    (sourceUnitId) => {
+      const build = mixedClassBuild([
+        ["fighter", 5],
+        ["paladin", 5],
+      ]);
+      const daggerUnitId = authoredUnitId("weapon_dagger");
+      const loadout = requireSuccess(
+        setCharacterSheetEquipmentLoadout({
+          build,
+          patch: {
+            weapon: {
+              itemId: characterEquipmentItemId({
+                slot: "main",
+                unitId: requireSuccess(
+                  characterEquipmentItemUnitId(daggerUnitId),
+                ),
+              }),
+              grip: "one_handed",
+            },
+          },
+          unitLibrary,
+        }),
+      );
+      assertLevelFiveExtraAttackHandoff({
+        actorId: legalExtraAttackFighterId,
+        battleIdText: "battle:l5-tracer-extra-attack-fighter-paladin",
+        characterIdText: "character:l5-tracer-extra-attack-fighter-paladin",
+        classUnitId: authoredUnitId("class_fighter"),
+        build: { ...build, equipment: { ...build.equipment, loadout } },
+        sourceUnitId: authoredUnitId(sourceUnitId),
+        weaponUnitId: daggerUnitId,
+        attackName: "Dagger",
+      });
+    },
+  );
 
   test.each([
     { scope: "creation", fighterLevel: 4, barbarianLevel: 0, attacks: 1 },
@@ -1519,9 +1566,14 @@ describe("level 5 SDK tracer bullets", () => {
         ]),
       );
       expect(caster.origin.spellcasting?.spellSlots).toEqual([
-        { spellLevel: 1, count: 4, expended: 0 },
-        { spellLevel: 2, count: 3, expended: 0 },
-        { spellLevel: hasteCastLevel, count: 2, expended: 1 },
+        { slotPool: "spellcasting", spellLevel: 1, count: 4, expended: 0 },
+        { slotPool: "spellcasting", spellLevel: 2, count: 3, expended: 0 },
+        {
+          slotPool: "spellcasting",
+          spellLevel: hasteCastLevel,
+          count: 2,
+          expended: 1,
+        },
       ]);
       expect(caster.activeEffects).toEqual(
         expect.arrayContaining([
@@ -1894,7 +1946,7 @@ describe("level 5 SDK tracer bullets", () => {
 
       expect(entrySave).toMatchObject({
         ability: "dex",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: spellSaveDcOf(sleetStormCase) },
         persistentAreaSaveComposite: {
           trigger: "entersArea",
           areaId: sleetStormAreaId,
@@ -2043,7 +2095,7 @@ describe("level 5 SDK tracer bullets", () => {
       expect(savingThrow).toMatchObject({
         sourceProcedureRef: act.subject.procedureRef,
         ability: "wis",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: spellSaveDcOf(slowCase) },
       });
       expect(
         requireSpellProcedureExecution(
@@ -2643,7 +2695,7 @@ describe("level 5 SDK tracer bullets", () => {
       expect(savingThrow).toMatchObject({
         sourceProcedureRef: act.subject.procedureRef,
         ability: "dex",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: spellSaveDcOf(fireballCase) },
       });
       expect(
         requireSpellProcedureExecution(
@@ -2971,7 +3023,7 @@ describe("level 5 SDK tracer bullets", () => {
       expect(savingThrow).toMatchObject({
         sourceProcedureRef: act.subject.procedureRef,
         ability: "wis",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: spellSaveDcOf(hypnoticPatternCase) },
       });
       expect(
         requireSpellProcedureExecution(
@@ -3121,7 +3173,7 @@ describe("level 5 SDK tracer bullets", () => {
       expect(savingThrow).toMatchObject({
         sourceProcedureRef: act.subject.procedureRef,
         ability: "dex",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: spellSaveDcOf(lightningBoltCase) },
       });
       expect(
         requireSpellProcedureExecution(
@@ -3390,9 +3442,14 @@ describe("level 5 SDK tracer bullets", () => {
       );
       expect(caster.concentration).toBeNull();
       expect(caster.origin.spellcasting?.spellSlots).toEqual([
-        { spellLevel: 1, count: 4, expended: 0 },
-        { spellLevel: 2, count: 3, expended: 0 },
-        { spellLevel: massHealingWordCastLevel, count: 2, expended: 1 },
+        { slotPool: "spellcasting", spellLevel: 1, count: 4, expended: 0 },
+        { slotPool: "spellcasting", spellLevel: 2, count: 3, expended: 0 },
+        {
+          slotPool: "spellcasting",
+          spellLevel: massHealingWordCastLevel,
+          count: 2,
+          expended: 1,
+        },
       ]);
     }
   });

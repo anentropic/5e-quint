@@ -1277,6 +1277,7 @@ describe("Character Creation owner facts", () => {
         { tag: "duplicateMagicInitiateSpellList" },
         { tag: "missingSpellcastingFacts" },
         { tag: "preparedSpellSelectionMismatch" },
+        { tag: "preparedSpellListExpansionExceeded" },
         { tag: "duplicateWizardSpellbookSelection" },
         { tag: "unsupportedEquipmentSelection" },
       ]);
@@ -1406,6 +1407,21 @@ describe("Character Creation owner facts", () => {
           tag: "duplicateClassFeatureLanguageChoice",
           featureUnitId: syntheticFeatureUnitId,
           language: "Common",
+        },
+        {
+          tag: "invalidEldritchInvocationSelectionCount",
+          featureUnitId: syntheticFeatureUnitId,
+          warlockLevel: PositiveInteger(7),
+          expectedCount: NonNegativeInteger(6),
+          actualCount: NonNegativeInteger(0),
+        },
+        {
+          tag: "unmetEldritchInvocationPrerequisite",
+          invocationId: eldritchInvocationId("thirsting_blade"),
+          prerequisite: {
+            kind: "knownInvocation",
+            invocationId: eldritchInvocationId("pact_of_the_blade"),
+          },
         },
         {
           tag: "unprojectableAbilityCheckBonus",

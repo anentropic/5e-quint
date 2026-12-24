@@ -28,11 +28,20 @@
 //   archmage has Advantage on saving throws against spells and other magical
 //   effects." rules-glossary.md#Magical Effect says which effects are magical
 //   (ASSUMPTIONS.md A136).
-// - Feature, spell and procedure sources (Haste's "Advantage on Dexterity
-//   saving throws", Heightened Spell's Disadvantage, Slow's "-2 penalty to ...
-//   Dexterity saving throws", Warding Bond's "+1 bonus ... to saving throws",
-//   cover's "+2" and "+5 bonus to ... Dexterity saving throws") reach the save
-//   as counted Advantage, Disadvantage and bonuses.
+// - .references/srd-5.2.1/monsters-A-Z.md#Berserker, Bloodied Frenzy: "While
+//   Bloodied, the berserker has Advantage on attack rolls and saving throws."
+// - .references/srd-5.2.1/monsters-A-Z.md#Shadow, Sunlight Weakness: "While in
+//   sunlight, the shadow has Disadvantage on D20 Tests." The table reports the
+//   sunlight (ASSUMPTIONS.md A148).
+// - .references/srd-5.2.1/monsters-A-Z.md#Hobgoblin Captain, Aura of
+//   Authority: "the hobgoblin and its allies have Advantage on attack rolls
+//   and saving throws". The Emanation aura core adds it as one more source.
+// - Feature, spell and procedure sources (Rage's "Advantage on ... Strength
+//   saving throws", Haste's "Advantage on Dexterity saving throws", Heightened
+//   Spell's Disadvantage, Slow's "-2 penalty to ... Dexterity saving throws",
+//   Warding Bond's "+1 bonus ... to saving throws", cover's "+2" and "+5 bonus
+//   to ... Dexterity saving throws") reach the save as counted Advantage,
+//   Disadvantage and bonuses.
 //
 // Scope: how the sources that reach one target's saving throw combine. Which
 // feature, effect or procedure gives a source is owned by its own core; this
@@ -99,20 +108,45 @@ module savingThrowModifierCollectorCore {
         bonus: savingThrowBonus(c),
       })
 
-  // The requirement for a target whose Stat Block, or whose form's, has Magic
-  // Resistance: one more source of Advantage, on any ability, when the save is
-  // against a spell or another magical effect.
-  pure def magicResistantSavingThrowRequirement(
+  // The requirement for a target with a trait that is one more source of
+  // Advantage, on any ability, when it applies.
+  pure def traitSavingThrowRequirement(
     c: SavingThrowCircumstances,
-    againstMagicalEffect: bool,
+    applies: bool,
   ): SavingThrowRequirement =
-    if (againstMagicalEffect)
+    if (applies)
       savingThrowRequirement({
         ...c,
         otherAdvantageSources: c.otherAdvantageSources + 1,
       })
     else
       savingThrowRequirement(c)
+
+  // The requirement for a target whose Stat Block, or whose form's, has Magic
+  // Resistance: the save is against a spell or another magical effect.
+  pure def magicResistantSavingThrowRequirement(
+    c: SavingThrowCircumstances,
+    againstMagicalEffect: bool,
+  ): SavingThrowRequirement =
+    traitSavingThrowRequirement(c, againstMagicalEffect)
+
+  // The requirement for a target whose Stat Block gives Advantage on saving
+  // throws while it is Bloodied, against anything.
+  pure def bloodiedAdvantageSavingThrowRequirement(
+    c: SavingThrowCircumstances,
+    bloodied: bool,
+  ): SavingThrowRequirement =
+    traitSavingThrowRequirement(c, bloodied)
+
+  // The requirement for a target whose Stat Block gives Disadvantage on every
+  // D20 Test while it is in sunlight.
+  pure def sunlightWeakSavingThrowRequirement(
+    c: SavingThrowCircumstances,
+    inSunlight: bool,
+  ): SavingThrowRequirement =
+    savingThrowRequirement(
+      if (inSunlight) { ...c, otherDisadvantageSources: c.otherDisadvantageSources + 1 } else c
+    )
 
   // The requirement when the spell itself makes this target fail its save
   // (Blight against a Plant): an automatic failure, unless the save's own

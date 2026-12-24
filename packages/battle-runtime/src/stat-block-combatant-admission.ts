@@ -20,7 +20,7 @@ import type {
   BattleStatBlockCombatantInitialization,
 } from "./stat-block-combatant-execution-state.ts";
 import {
-  parseStatBlockLegendaryActionUses,
+  parseStatBlockCreatureUses,
   admitStatBlockResourceGraph,
   type BattleStatBlockCombatantFacts,
   type BattleStatBlockExecutionSource,
@@ -42,6 +42,9 @@ export type BattleStatBlockCombatantSource = {
   readonly resources: readonly BattleStatBlockRuntimeResource[];
   readonly legendaryActionUses?: NonNullable<
     BattleStatBlockExecutionSource["legendaryActionUses"]
+  >;
+  readonly failedSavingThrowSuccessUses?: NonNullable<
+    BattleStatBlockExecutionSource["failedSavingThrowSuccessUses"]
   >;
 } & Brand.Brand<"BattleStatBlockCombatantSource">;
 
@@ -219,6 +222,16 @@ function statBlockCombatantMechanics(
     abilityScores: statBlock.abilityScores,
     savingThrowModifiers: statBlock.savingThrowModifiers ?? [],
     savingThrowRollModes: statBlock.savingThrowRollModes,
+    stateAttackRollModes: statBlock.stateAttackRollModes,
+    abilityCheckRollModes: statBlock.abilityCheckRollModes,
+    unprovokingMovements: statBlock.unprovokingMovements,
+    reactionOnEveryTurn: statBlock.reactionOnEveryTurn,
+    saveDamageReplacements: statBlock.saveDamageReplacements,
+    constantConditions: statBlock.constantConditions,
+    automaticMagicDefense: statBlock.automaticMagicDefense,
+    ...optionalProperty("multipleHeads", statBlock.multipleHeads),
+    opportunityAttackReactionPerExtraHead:
+      statBlock.opportunityAttackReactionPerExtraHead,
     skillModifiers: statBlock.skillModifiers ?? [],
     vulnerabilities: statBlock.vulnerabilities?.damageTypes ?? [],
     resistances,
@@ -284,12 +297,12 @@ export function battleStatBlockCombatantSource(
       constraint: "concreteSizeRequired",
     });
   }
-  const legendaryActionUses = parseStatBlockLegendaryActionUses(
-    statBlock.legendaryActionUses,
-  );
-  if (Result.isFailure(legendaryActionUses)) {
+  const uses = parseStatBlockCreatureUses(statBlock);
+  if (Result.isFailure(uses)) {
     return issue(
-      "Battle runtime requires Stat Block Legendary Action uses to be a positive integer.",
+      uses.failure === "legendaryActionUses"
+        ? "Battle runtime requires Stat Block Legendary Action uses to be a positive integer."
+        : "Battle runtime requires Stat Block uses of a choice to succeed on a failed saving throw to be a positive integer.",
     );
   }
   const resourceGraph = admitStatBlockResourceGraph(statBlock);
@@ -301,12 +314,20 @@ export function battleStatBlockCombatantSource(
   }
   const {
     legendaryActionUses: _unbrandedLegendaryActionUses,
-    ...sourceWithoutLegendaryActionUses
+    failedSavingThrowSuccessUses: _unbrandedFailedSavingThrowSuccessUses,
+    ...sourceWithoutUses
   } = statBlock;
   return Result.succeed(
     BattleStatBlockCombatantSource({
-      ...sourceWithoutLegendaryActionUses,
-      ...optionalProperty("legendaryActionUses", legendaryActionUses.success),
+      ...sourceWithoutUses,
+      ...optionalProperty(
+        "legendaryActionUses",
+        uses.success.legendaryActionUses,
+      ),
+      ...optionalProperty(
+        "failedSavingThrowSuccessUses",
+        uses.success.failedSavingThrowSuccessUses,
+      ),
       resources: resourceGraph.success.resources,
       statBlock: {
         ...statBlock.statBlock,

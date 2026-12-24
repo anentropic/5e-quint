@@ -1,5 +1,9 @@
 import { finalizedFixtureBuild } from "../test-support/character-builds.ts";
 import {
+  newClassChoices,
+  newClassLevelGain,
+} from "../../character-creation-runtime/src/new-class-level-gain.test-support.ts";
+import {
   wizardFamiliarStart,
   wizardFamiliarInterval,
 } from "../test-support/find-familiar-ritual.ts";
@@ -599,6 +603,18 @@ describe("MCP server route", () => {
             tag: "useCountResource",
             unitId: "druid_wild_shape",
             count: 2,
+            expended: 0,
+          },
+          {
+            tag: "useCountResource",
+            unitId: "orc_adrenaline_rush",
+            count: 2,
+            expended: 0,
+          },
+          {
+            tag: "useCountResource",
+            unitId: "orc_relentless_endurance",
+            count: 1,
             expended: 0,
           },
         ],
@@ -1352,7 +1368,7 @@ describe("MCP server route", () => {
             ownerPath: ["characters", 0],
             characterId: testCharacterId(draftId),
             message:
-              "Class feature use-count resource requires an installed rest-reset class feature.",
+              "Use-count resource requires an installed rest-reset feature.",
           }),
         ],
       },
@@ -2468,6 +2484,7 @@ describe("MCP server route", () => {
       "replaceDruidWildShapeKnownForm",
       "setEquipmentLoadout",
       "spendSpellAccessFreeCast",
+      "spendLimitedUse",
       "useMonkUncannyMetabolismWhenRollingInitiative",
       "convertFontOfMagicSpellSlotToSorceryPoints",
       "convertFontOfMagicSorceryPointsToSpellSlot",
@@ -2669,14 +2686,9 @@ describe("MCP server route", () => {
             { classUnitId: "class_wizard", label: "Wizard", hitPointDie: 6 },
           ]),
           capabilities: {
-            singleClassLevelFrontiers: expect.arrayContaining([
-              { classUnitId: "class_fighter", throughClassLevel: 8 },
-            ]),
-            firstMulticlassLevelGains: expect.arrayContaining([
-              {
-                startingClassUnitId: "class_fighter",
-                gainedClassUnitId: "class_wizard",
-              },
+            classLevelFrontiers: expect.arrayContaining([
+              { classUnitId: "class_fighter", throughClassLevel: 10 },
+              { classUnitId: "class_wizard", throughClassLevel: 10 },
             ]),
           },
         }),
@@ -6422,6 +6434,70 @@ describe("MCP server route", () => {
     expect(stored.hitPoints).toMatchObject({ tag: "positive" });
   });
 
+  const slots = (count: number, expended: number) => ({
+    spellLevel: 1,
+    count,
+    expended,
+  });
+  const pactSlot = { slotLevel: 1, count: 1, expended: 0 };
+  test.each([
+    ["fighter", "wizard", [slots(2, 0)], undefined],
+    ["fighter", "warlock", [], pactSlot],
+    ["warlock", "wizard", [slots(2, 0)], pactSlot],
+    ["wizard", "warlock", [slots(2, 1)], pactSlot],
+    ["wizard", "cleric", [slots(3, 1)], undefined],
+  ] as const)(
+    "a %s's saved sheet gains a first level in %s with its spell slots",
+    (held, gained, spellSlots, pactSlots) => {
+      const root = createMcpPlaySessionRoot();
+      const characterId = testCharacterId(`draft:mcp-${held}-${gained}`);
+      const build = finalizedFixtureBuild(held, 1, {
+        fixtureOptionIds: manifestFixtureOptionIds,
+        standardArrayAssignment: {
+          str: 12,
+          dex: 10,
+          con: 8,
+          int: 14,
+          wis: 13,
+          cha: 15,
+        },
+      });
+      root.sessionStore.characters.set(
+        availableCharacterSessionRight({
+          characterId,
+          build,
+          currentHp: Hp(characterBuildMaximumHp(build, root.unitLibrary)),
+          tempHp: Hp(0),
+          hitPointMaximumReduction: Hp(0),
+          unitLibrary: root.unitLibrary,
+          ...(held === "wizard"
+            ? {
+                spellSlotExpenditures: [
+                  { spellLevel: spellSlotLevel(1), expended: resourceCount(1) },
+                ],
+              }
+            : {}),
+        }),
+      );
+      const advanced = readPayload(
+        handleToolCall(root, "apply_character_session_operation", {
+          characterId,
+          operation: {
+            kind: "advanceClassLevel",
+            levelGain: newClassLevelGain(
+              gained,
+              newClassChoices(build, gained, {
+                eldritch_invocations: ["pact_of_the_tome"],
+              }),
+            ),
+          },
+        }),
+      );
+      expect(advanced.detail.sheetProjection.spellSlots).toEqual(spellSlots);
+      expect(advanced.detail.sheetProjection.pactSlots).toEqual(pactSlots);
+    },
+  );
+
   test.each(["casting", "interrupted"] as const)(
     "advancing a Wizard returns the same %s Ritual state as character inspection",
     (stage) => {
@@ -9035,7 +9111,26 @@ describe("MCP server route", () => {
         hitDice: [
           { classUnitId: "class_fighter", dieSize: 10, total: 1, spent: 0 },
         ],
-        resources: [],
+        resources: [
+          {
+            tag: "useCountResource",
+            unitId: "fighter_second_wind",
+            count: 2,
+            expended: 0,
+          },
+          {
+            tag: "useCountResource",
+            unitId: "orc_adrenaline_rush",
+            count: 2,
+            expended: 0,
+          },
+          {
+            tag: "useCountResource",
+            unitId: "orc_relentless_endurance",
+            count: 1,
+            expended: 0,
+          },
+        ],
       }),
     ]);
     expect(characterList.characters[0]).not.toHaveProperty("spellSlots");
@@ -9112,6 +9207,7 @@ describe("MCP server route", () => {
           holeId: shoveOutcome.holeId,
           value: {
             succeeded: false,
+            withoutRoll: true,
             failedEffect: {
               kind: "pushAway",
               disposition: {
@@ -10132,12 +10228,12 @@ describe("MCP server route", () => {
         storedDraft: before,
       });
     }
+    // Fighter is supported through level 10.
     expect(
       apply(
         initialProgressionFill([
-          "class_fighter",
           "class_wizard",
-          "class_fighter",
+          ...Array.from({ length: 11 }, () => "class_fighter"),
         ]),
       ),
     ).toMatchObject({
@@ -10452,6 +10548,7 @@ describe("MCP server route", () => {
             },
             spellSlots: [
               {
+                slotPool: "spellcasting",
                 spellLevel: spellSlotLevel(1),
                 count: resourceCount(2),
                 expended: resourceCount(1),
