@@ -2551,7 +2551,17 @@ export function actorHasClassFeatureExtraAttackActionResource(
   );
 }
 
+/** What a creature can do between the attacks of its own or another's Multiattack. */
+const ANY_CREATURES_COMMANDS_DURING_MULTIATTACK = [
+  // SRD Grappling, "Ending a Grapple": "the grappler can release the target
+  // at any time (no action required)."
+  "releaseGrapple",
+  // A creature can cross a ward on another's turn, for example with a Reaction.
+  "creatureTypeWardedAreaCrossingSave",
+] as const satisfies readonly BattleRuntimeCommand[];
+
 const STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS = [
+  ...ANY_CREATURES_COMMANDS_DURING_MULTIATTACK,
   "endTurn",
   "move",
   "executeDirectedMove",
@@ -2559,8 +2569,10 @@ const STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS = [
   "detachFromCreature",
   "dropProne",
   "escapeGrappleWithMovement",
-  // The table's report of a readied trigger, not an act of the monster.
+  // The table's reports, not acts of the monster. A hit can push a creature
+  // across a ward's edge between two of the attacks.
   "reportReadyTrigger",
+  "reportCreatureTypeWardedAreaOccupants",
   ...OBJECT_INTERACTION_COMMANDS,
 ] as const satisfies readonly BattleRuntimeCommand[];
 
@@ -2570,15 +2582,11 @@ export function subjectAllowedDuringStatBlockMultiattackDispatch(
 ): boolean {
   const actorId = currentActorId(state);
   if (subject.tag === "runtimeCommand") {
-    // SRD Grappling, "Ending a Grapple": "the grappler can release the target
-    // at any time (no action required)."
-    if (subject.command === "releaseGrapple") return true;
-    return (
-      subject.actorId === actorId &&
-      STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS.some(
-        (command) => command === subject.command,
-      )
-    );
+    const commands: readonly BattleRuntimeCommand[] =
+      subject.actorId === actorId
+        ? STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS
+        : ANY_CREATURES_COMMANDS_DURING_MULTIATTACK;
+    return commands.includes(subject.command);
   }
   if (
     subject.tag !== "action" ||

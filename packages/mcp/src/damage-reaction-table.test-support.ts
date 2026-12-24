@@ -271,7 +271,7 @@ export class Table {
    */
   async reportCreatures(
     match: (act: typeof ActSchema.Type) => boolean,
-    subjectField: string,
+    subjectField: "insideIds" | "memberIds",
     ids: readonly string[],
   ): Promise<Played> {
     const act = await this.#offered(match);

@@ -1,4 +1,5 @@
 import type { CreatureType } from "@dnd/shared/game-facts";
+import type { StatBlockRecord } from "@dnd/surface/surface/types";
 import { movementFeet, spellSlotLevel } from "@dnd/shared/types";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
@@ -45,7 +46,12 @@ export type WardChoice = Partial<BattleCreatureTypeWardedAreaChoice>;
 
 /** A caster of the ward and a target, with a Fiend and a Beast after them. */
 export function wardBattle(
-  input: Omit<Parameters<typeof spellBattle>[0], "statBlockTargets"> = {},
+  {
+    fiend = statBlockWithCreatureType("fiend"),
+    ...input
+  }: Omit<Parameters<typeof spellBattle>[0], "statBlockTargets"> & {
+    readonly fiend?: StatBlockRecord;
+  } = {},
   otherSpellIds: readonly string[] = [],
 ): BattleRuntimeSession {
   return spellBattle({
@@ -60,7 +66,7 @@ export function wardBattle(
     statBlockTargets: [
       {
         combatantId: fiendId,
-        statBlock: statBlockWithCreatureType("fiend"),
+        statBlock: fiend,
         initiative: 4,
       },
       {
