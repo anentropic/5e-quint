@@ -22,8 +22,13 @@ import type {
 import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
 import type { CombatantId } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
-import { statBlockProcedureBinding } from "../stat-block-execution-state.ts";
+import {
+  statBlockAttackActionOptions,
+  statBlockProcedureBinding,
+} from "../stat-block-execution-state.ts";
 import { creatureSizeIsAtMost } from "../statblock-attack-hit-condition-support.ts";
+import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
+import { combatantsOnBattlefield } from "./away-from-battlefield.ts";
 import { battleWithCreature } from "./battle-with-creature.ts";
 import { grappledBy } from "./creature-state-leaves.ts";
 import { combatantEffectiveSize } from "./druid-wild-shape.ts";
@@ -124,9 +129,7 @@ export function grapplesLetAttackTarget(input: {
 }): boolean {
   const { state, attackerId, targetId, attack } = input;
   if (attack.kind !== "statBlockAttack") return true;
-  const held = state.grapples
-    .filter(isStatBlockAttackGrappleLink)
-    .filter((link) => link.grapplerId === attackerId);
+  const held = grapplesHeldBy(state, attackerId);
   const holdsTarget = (link: BattleGrappleLink) => link.targetId === targetId;
   const heldByAttack = held.filter(
     (link) => link.attackProcedureRef === attack.procedureRef,
@@ -135,8 +138,7 @@ export function grapplesLetAttackTarget(input: {
   return (
     (smothering === undefined || heldByAttack.length === 0) &&
     (creatureLimit === undefined ||
-      heldByAttack.length + destroyedPartsOfAttack(state, attackerId, attack) <
-        creatureLimit ||
+      partsInUse(state, attackerId, attack) < creatureLimit ||
       heldByAttack.some(holdsTarget)) &&
     !held
       .filter(holdsTarget)
@@ -153,46 +155,114 @@ export function grapplesWithDestructiblePart(
     .filter(({ destructiblePart }) => destructiblePart !== undefined);
 }
 
+/** A creature's body part that one of its attacks grapples with. */
+type GrapplingPart = Pick<
+  BattleStatBlockAttackGrappleLink,
+  "grapplerId" | "attackProcedureRef"
+>;
+
 /**
- * The battle once the part that holds the creature is destroyed: the grapple
- * ends, and the grappler has one part fewer until its next turn starts.
+ * The creatures with a body part that can be destroyed, holds nobody and isn't
+ * destroyed already, with one such part for each (ASSUMPTIONS A162).
  */
-export function battleWithGrapplingPartDestroyed(
+export function freeDestructibleGrapplingParts(
+  state: BattleState,
+): readonly GrapplingPart[] {
+  return combatantsOnBattlefield(state)
+    .filter((grappler) => !zeroHpLifecycleIsTerminal(grappler))
+    .flatMap((grappler) => {
+      const execution = statBlockExecutionForActor(state, grappler);
+      const attack =
+        execution &&
+        statBlockAttackActionOptions(execution).find((option) =>
+          attackHasFreeDestructiblePart(state, grappler.combatantId, option),
+        );
+      return attack === undefined
+        ? []
+        : [
+            {
+              grapplerId: grappler.combatantId,
+              attackProcedureRef: attack.procedureRef,
+            },
+          ];
+    });
+}
+
+function attackHasFreeDestructiblePart(
+  state: BattleState,
+  grapplerId: CombatantId,
+  attack: StatBlockAttackActionOption,
+): boolean {
+  const { destructiblePart, creatureLimit } =
+    attack.attack.onHit.grappleRider ?? {};
+  return (
+    destructiblePart !== undefined &&
+    creatureLimit !== undefined &&
+    partsInUse(state, grapplerId, attack) < creatureLimit
+  );
+}
+
+/** The battle once the part that holds the creature is destroyed: it is free. */
+export function battleWithHoldingPartDestroyed(
   state: BattleState,
   destroyed: BattleStatBlockAttackGrappleLink,
 ): BattleState {
-  const freed = {
-    ...state,
-    grapples: state.grapples.filter((link) => link !== destroyed),
-  };
-  const grappler = state.combatants.get(destroyed.grapplerId);
-  if (grappler === undefined) return freed;
+  return battleWithGrapplingPartDestroyed(
+    {
+      ...state,
+      grapples: state.grapples.filter((link) => link !== destroyed),
+    },
+    destroyed,
+  );
+}
+
+/** The grappler has one part fewer until its next turn starts. */
+export function battleWithGrapplingPartDestroyed(
+  state: BattleState,
+  { grapplerId, attackProcedureRef }: GrapplingPart,
+): BattleState {
+  const grappler = state.combatants.get(grapplerId);
+  if (grappler === undefined) return state;
   const { owner, effect } = allocateBattleEffectOccurrenceForCreature({
     owner: grappler,
     effect: {
       kind: "grapplingPartDestroyed",
-      sourceProcedureRef: destroyed.attackProcedureRef,
-      sourceCombatantId: destroyed.grapplerId,
+      sourceProcedureRef: attackProcedureRef,
+      sourceCombatantId: grapplerId,
       expiresAt: { kind: "startOfSourceTurn" },
     },
   });
-  return battleWithCreature(freed, {
+  return battleWithCreature(state, {
     ...owner,
     activeEffects: [...owner.activeEffects, effect],
   });
 }
 
-function destroyedPartsOfAttack(
-  { combatants }: Pick<BattleState, "combatants">,
-  attackerId: CombatantId,
-  attack: StatBlockAttackActionOption,
+function grapplesHeldBy(
+  state: Pick<BattleState, "grapples">,
+  grapplerId: CombatantId,
+): readonly BattleStatBlockAttackGrappleLink[] {
+  return state.grapples
+    .filter(isStatBlockAttackGrappleLink)
+    .filter((link) => link.grapplerId === grapplerId);
+}
+
+/** How many of the attack's body parts hold a creature or are destroyed. */
+function partsInUse(
+  state: Pick<BattleState, "combatants" | "grapples">,
+  grapplerId: CombatantId,
+  { procedureRef }: StatBlockAttackActionOption,
 ): number {
-  const effects = combatants.get(attackerId)?.activeEffects ?? [];
-  return effects.filter(
+  const holding = grapplesHeldBy(state, grapplerId).filter(
+    ({ attackProcedureRef }) => attackProcedureRef === procedureRef,
+  );
+  const effects = state.combatants.get(grapplerId)?.activeEffects ?? [];
+  const destroyed = effects.filter(
     (effect) =>
       effect.kind === "grapplingPartDestroyed" &&
-      effect.sourceProcedureRef === attack.procedureRef,
-  ).length;
+      effect.sourceProcedureRef === procedureRef,
+  );
+  return holding.length + destroyed.length;
 }
 
 function isStatBlockAttackGrappleLink(

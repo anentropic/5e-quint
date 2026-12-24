@@ -8,8 +8,8 @@
 //   creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison
 //   and Psychic damage). Damaging the tentacle deals no damage to the roper,
 //   and a destroyed tentacle regrows at the start of the roper's next turn."
-// - ASSUMPTIONS.md A162: the table reports a tentacle destroyed, only one that
-//   holds a creature can be, and ending Poisoned leaves the grapple.
+// - ASSUMPTIONS.md A162: the table reports a tentacle destroyed, whether or not
+//   it holds a creature, and ending Poisoned leaves the grapple.
 module statBlockDestructibleGrapplingPart {
   /// The body parts one attack grapples with. The rest of the limit is free.
   type Parts = { limit: int, holding: int, destroyed: int }
@@ -32,11 +32,15 @@ module statBlockDestructibleGrapplingPart {
     if (parts.holding > 0) { ...parts, holding: parts.holding - 1 }
     else parts
 
-  pure def canBeDestroyed(parts: Parts): bool = parts.holding > 0
-
-  pure def afterPartDestroyed(parts: Parts): Parts =
-    if (canBeDestroyed(parts))
+  pure def afterHoldingPartDestroyed(parts: Parts): Parts =
+    if (parts.holding > 0)
       { ...parts, holding: parts.holding - 1, destroyed: parts.destroyed + 1 }
+    else parts
+
+  /// A part that could take hold of a creature is free, and can be destroyed.
+  pure def afterFreePartDestroyed(parts: Parts): Parts =
+    if (canTakeHoldOfAnother(parts))
+      { ...parts, destroyed: parts.destroyed + 1 }
     else parts
 
   /// All of them regrow at once, and those that hold a creature go on.

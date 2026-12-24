@@ -878,6 +878,7 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   endBurningForEnvironment: "Fire Goes Out",
   endAttachment: "Attached Monster Comes Off",
   destroyGrapplingPart: "Grappling Body Part Destroyed",
+  destroyFreeGrapplingPart: "Free Grappling Body Part Destroyed",
   linkedDefenseResistanceDamageShareSeparation: "End Linked Effect",
   fixedCostMovementReplacement: "Jump",
   grantedAreaSaveDamageAction: "Use Granted Area Effect",

@@ -139,6 +139,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   detachFromCreature: false,
   endAttachment: false,
   destroyGrapplingPart: false,
+  destroyFreeGrapplingPart: false,
   opportunityAttack: false,
   retaliationAttack: false,
   persistentAreaSaveConditionSave: false,

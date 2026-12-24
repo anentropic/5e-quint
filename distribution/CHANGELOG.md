@@ -4,9 +4,10 @@
 
 - The Roper's Tentacle runs, the first Stat Block attack whose hit deals no
   damage. It holds up to six creatures, each Poisoned until its grapple ends. The
-  table reports a destroyed tentacle with the new `destroyGrapplingPart` command:
-  the creature is freed, and the Roper has one tentacle fewer until its next turn
-  starts (ASSUMPTIONS A162). Breaking: an authored `grapple_target`, the attack
+  table reports a destroyed tentacle with the new `destroyGrapplingPart` command,
+  which frees the creature it holds, or `destroyFreeGrapplingPart` for one that
+  holds nobody: the Roper has one tentacle fewer until its next turn starts
+  (ASSUMPTIONS A162). Breaking: an authored `grapple_target`, the attack
   option's `grappleRider` and a grapple can have `destructiblePart`, and their
   `conditionWhileGrappled` can be `poisoned`; the `baseComponents` of an attack's
   damage and a `statBlockDamageSelection` can be empty; and an active effect's

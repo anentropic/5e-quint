@@ -89,6 +89,9 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "runtimeCommand.destroyGrapplingPart": tool(
     "report_grappling_part_destroyed",
   ),
+  "runtimeCommand.destroyFreeGrapplingPart": tool(
+    "report_grappling_part_destroyed",
+  ),
   "runtimeCommand.endBurningForEnvironment": tool("report_fire_out"),
   "runtimeCommand.endConcentration": tool("end_concentration"),
   "runtimeCommand.endOngoingFeature": tool("end_ongoing_feature"),

@@ -838,6 +838,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.destroyFreeGrapplingPart": account(
+      "operation",
+      "runtimeCommand.destroyFreeGrapplingPart",
+      at(
+        "packages/battle-runtime/src/battle-reducer/destroy-grappling-part.ts",
+        "resolveDestroyFreeGrapplingPart",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.detachFromCreature": account(
       "operation",
       "runtimeCommand.detachFromCreature",

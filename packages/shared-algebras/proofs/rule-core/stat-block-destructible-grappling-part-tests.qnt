@@ -13,14 +13,14 @@ module statBlockDestructibleGrapplingPartTests {
   }
 
   run aDestroyedPartCannotTakeHoldUntilItRegrows = all {
-    assert(afterPartDestroyed(allHolding) == { limit: 6, holding: 5, destroyed: 1 }),
-    assert(not(canTakeHoldOfAnother(afterPartDestroyed(allHolding)))),
-    assert(canTakeHoldOfAnother(atGrapplersTurnStart(afterPartDestroyed(allHolding)))),
+    assert(afterHoldingPartDestroyed(allHolding) == { limit: 6, holding: 5, destroyed: 1 }),
+    assert(not(canTakeHoldOfAnother(afterHoldingPartDestroyed(allHolding)))),
+    assert(canTakeHoldOfAnother(atGrapplersTurnStart(afterHoldingPartDestroyed(allHolding)))),
   }
 
   run destroyedPartsAddUpAndRegrowTogether = all {
-    assert(afterPartDestroyed(afterPartDestroyed(allHolding)).destroyed == 2),
-    assert(atGrapplersTurnStart(afterPartDestroyed(afterPartDestroyed(allHolding))) == { limit: 6, holding: 4, destroyed: 0 }),
+    assert(afterHoldingPartDestroyed(afterHoldingPartDestroyed(allHolding)).destroyed == 2),
+    assert(atGrapplersTurnStart(afterHoldingPartDestroyed(afterHoldingPartDestroyed(allHolding))) == { limit: 6, holding: 4, destroyed: 0 }),
   }
 
   run aPartThatLetsGoIsWhole = all {
@@ -29,9 +29,16 @@ module statBlockDestructibleGrapplingPartTests {
     assert(afterLettingGo(allFree) == allFree),
   }
 
-  run onlyAPartThatHoldsACreatureIsDestroyed = all {
-    assert(not(canBeDestroyed(allFree))),
-    assert(afterPartDestroyed(allFree) == allFree),
+  run aFreePartIsDestroyedToo = all {
+    assert(afterFreePartDestroyed(allFree) == { limit: 6, holding: 0, destroyed: 1 }),
+    assert(atGrapplersTurnStart(afterFreePartDestroyed(allFree)) == allFree),
+    assert(not(canTakeHoldOfAnother(afterFreePartDestroyed({ limit: 6, holding: 5, destroyed: 0 })))),
+  }
+
+  run onlyAPartThatIsThereIsDestroyed = all {
+    assert(afterHoldingPartDestroyed(allFree) == allFree),
+    assert(afterFreePartDestroyed(allHolding) == allHolding),
+    assert(afterFreePartDestroyed({ limit: 6, holding: 0, destroyed: 6 }) == { limit: 6, holding: 0, destroyed: 6 }),
   }
 
   run aHitGrapplesWithTheConditionOrDoesNothing = all {

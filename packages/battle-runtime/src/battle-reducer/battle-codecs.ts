@@ -11121,6 +11121,7 @@ function serializedRuntimeCommandReferencePolicy(
       detachFromCreature: actorOwned,
       endAttachment: actorOwned,
       destroyGrapplingPart: actorOwned,
+      destroyFreeGrapplingPart: actorOwned,
       grantedAreaSaveDamageAction: actorOwned,
       endConcentration: actorOwned,
       endOngoingFeature: actorOwned,
