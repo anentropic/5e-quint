@@ -312,6 +312,7 @@ import {
 } from "./stat-block-hit-granted-attack.ts";
 import { battleWithAttackersNextAttackRollRider } from "./stat-block-next-attack-roll.ts";
 import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackCurse } from "../statblock-attack-curse-support.ts";
 import { attackZeroHitPointOutcome } from "../statblock-attack-zero-hit-point-support.ts";
 import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import type {
@@ -3182,6 +3183,7 @@ function resolveSelectedAttackBeforeDamage<
           reducedDamageEventAfterSpellReduction,
         ),
         timedConditions: attackTimedConditions(attack),
+        curse: attackCurse(attack),
         limit: attackLimit(attack),
         zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
         damageDisposition: fillSet.damageDisposition,
@@ -3764,6 +3766,7 @@ function resolveSelectedAttackBeforeDamage<
           reducedDamageEventAfterSpellReduction,
         ),
         timedConditions: attackTimedConditions(attack),
+        curse: attackCurse(attack),
         limit: attackLimit(attack),
         zeroHitPointOutcome: attackZeroHitPointOutcome(attack),
         damageDisposition: fillSet.damageDisposition,

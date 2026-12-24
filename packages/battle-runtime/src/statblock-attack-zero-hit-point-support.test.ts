@@ -43,7 +43,7 @@ const STABLE_RIDER = {
   durationTicks: 600,
   dependentCondition: "paralyzed",
 };
-const DIES_RIDER = { kind: "diesAndIsAbsorbed" };
+const DIES_RIDER = { kind: "diesWithoutBody", bodyLost: "absorbed" };
 
 const attackWith = (onHit: OnHit): CreatureAttackRollMechanics => ({
   attackAbility: "dex",

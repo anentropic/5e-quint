@@ -51,6 +51,10 @@ import {
   supportedStatBlockAttackBurningRiders,
 } from "./statblock-attack-burning-support.ts";
 import {
+  statBlockAttackHitEffectIsCurse,
+  supportedStatBlockAttackCurses,
+} from "./statblock-attack-curse-support.ts";
+import {
   statBlockAttackHitEffectIsReducedToZeroHitPoints,
   supportedStatBlockAttackZeroHitPointRiders,
 } from "./statblock-attack-zero-hit-point-support.ts";
@@ -228,8 +232,8 @@ function supportedStatBlockStraightMovementBonusDamage(
  * A supported hit effect that follows the damage: a size-gated condition, a
  * drain, a straight-movement rider, a grapple, a condition for a time, a push
  * or pull, Advantage or Disadvantage on a next attack roll, a saving throw, a
- * limit on Reactions or Speed, a fire it starts, an attachment, or what it
- * does at 0 Hit Points. The attack's damage walk skips it, and attack admission
+ * limit on Reactions or Speed, a fire it starts, an attachment, a curse, or what
+ * it does at 0 Hit Points. The attack's damage walk skips it, and attack admission
  * accepts it.
  */
 export function statBlockAttackHitEffectIsRider(
@@ -258,6 +262,7 @@ const riderGuards: readonly ((
   statBlockAttackHitEffectIsLimit,
   statBlockAttackHitEffectIsStartBurning,
   statBlockAttackHitEffectIsAttach,
+  statBlockAttackHitEffectIsCurse,
   statBlockAttackHitEffectIsReducedToZeroHitPoints,
 ];
 
@@ -416,6 +421,7 @@ export function selectedStatBlockAttackRollOptions(
   const [limitRider] = supportedStatBlockAttackLimitRiders(attack);
   const [burningRider] = supportedStatBlockAttackBurningRiders(attack);
   const [attachRider] = supportedStatBlockAttackAttachRiders(attack);
+  const [curse] = supportedStatBlockAttackCurses(attack);
   const [zeroHitPointRider] =
     supportedStatBlockAttackZeroHitPointRiders(attack);
   return selectedStatBlockAttackDamageOptions(damage).flatMap(
@@ -434,6 +440,7 @@ export function selectedStatBlockAttackRollOptions(
         ...optionalProperty("limitRider", limitRider),
         ...optionalProperty("burningRider", burningRider),
         ...optionalProperty("attachRider", attachRider),
+        ...optionalProperty("curse", curse),
         ...optionalProperty("zeroHitPointRider", zeroHitPointRider),
         ...optionalProperty("hitPointMaximumDecrease", hitPointMaximumDecrease),
       };

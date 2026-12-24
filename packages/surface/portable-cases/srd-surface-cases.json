@@ -91082,11 +91082,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "keeps_hit_point_maximum_reduced",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -91259,11 +91322,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 9
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 10,
+                            "flat": 4
+                          },
+                          "static": 15
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "gives_no_benefit",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -183402,11 +183528,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "keeps_hit_point_maximum_reduced",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -183579,11 +183768,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 9
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 10,
+                            "flat": 4
+                          },
+                          "static": 15
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "gives_no_benefit",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -252837,11 +253089,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "keeps_hit_point_maximum_reduced",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -253014,11 +253329,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 9
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 10,
+                            "flat": 4
+                          },
+                          "static": 15
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "gives_no_benefit",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -323527,11 +323905,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 5
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 1,
+                            "dieSize": 10,
+                            "flat": 3
+                          },
+                          "static": 8
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "keeps_hit_point_maximum_reduced",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -323704,11 +324145,74 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 2,
-                  "name": "Rotting Fist",
-                  "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 9
+                    },
+                    "reachFeet": 5,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "bludgeoning",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 10,
+                            "flat": 4
+                          },
+                          "static": 15
+                        }
+                      },
+                      {
+                        "kind": "damage",
+                        "damageType": "necrotic",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 3,
+                            "dieSize": 6
+                          },
+                          "static": 10
+                        }
+                      },
+                      {
+                        "kind": "curse_target",
+                        "whileCursed": {
+                          "preventsHitPointRegain": true,
+                          "longRest": "gives_no_benefit",
+                          "hitPointMaximumDecrease": {
+                            "amount": {
+                              "kind": "fixed",
+                              "expr": {
+                                "dice": 3,
+                                "dieSize": 6
+                              },
+                              "static": 10
+                            },
+                            "every": {
+                              "unit": "hour",
+                              "amount": 24
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "kind": "target_reduced_to_0_hit_points",
+                        "outcome": {
+                          "kind": "dies",
+                          "body": "turns_to_dust"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rotting Fist"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }

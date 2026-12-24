@@ -254,6 +254,12 @@ export type StatBlockAttackReducedToZeroHitPointsEffect = Extract<
     | { readonly kind: "dies" };
 };
 
+/** The curse the hit puts on its target (Rotting Fist). */
+export type StatBlockAttackCurseEffect = Extract<
+  CreatureAttackRollMechanics["onHit"][number],
+  { readonly kind: "curse_target" }
+>;
+
 /** The monster's attachment to its target (Proboscis, Attach, Crush). */
 export type StatBlockAttackAttachEffect = Extract<
   CreatureAttackRollMechanics["onHit"][number],
@@ -478,7 +484,10 @@ type SupportedStatBlockAttackEffectList =
     ]
   | readonly [
       ...SupportedStatBlockBaseDamageEffectList,
-      SupportedStatBlockAttackHitTargetSizeConditionEffect,
+      (
+        | SupportedStatBlockAttackHitTargetSizeConditionEffect
+        | StatBlockAttackCurseEffect
+      ),
       StatBlockAttackReducedToZeroHitPointsEffect,
     ];
 
@@ -768,19 +777,42 @@ export type StatBlockAttackStableTargetRider = {
   readonly dependentCondition: "paralyzed";
 };
 
+/** How a creature that an attack killed lost its body. */
+export const CREATURE_BODY_LOSSES = ["absorbed", "turnedToDust"] as const;
+export type CreatureBodyLoss = (typeof CREATURE_BODY_LOSSES)[number];
+
 /** What the hit does to a target that its damage reduces to 0 Hit Points. */
 export type StatBlockAttackZeroHitPointRider =
   | StatBlockAttackStableTargetRider
   /**
    * "The target dies if it is reduced to 0 Hit Points by this attack. Its body
-   * is then absorbed into the mouther, leaving only equipment behind."
+   * is then absorbed into the mouther, leaving only equipment behind." Or: "A
+   * creature dies and turns to dust if reduced to 0 Hit Points by this attack."
    */
-  | { readonly kind: "diesAndIsAbsorbed" };
+  | { readonly kind: "diesWithoutBody"; readonly bodyLost: CreatureBodyLoss };
 
 /** The rider with the attack that has it. */
 export type StatBlockAttackZeroHitPointOutcome = {
   readonly procedureRef: BattleStatBlockProcedureExecutionRef;
   readonly rider: StatBlockAttackZeroHitPointRider;
+};
+
+/**
+ * "While cursed, the target can't regain Hit Points, its Hit Point maximum
+ * doesn't return to normal when finishing a Long Rest, and its Hit Point maximum
+ * decreases by 10 (3d6) every 24 hours that elapse." Or: "it gains no benefit
+ * from finishing a Long Rest". The battle applies the first clause. The table
+ * applies the others, after the battle (ASSUMPTIONS A178).
+ */
+export type StatBlockAttackCurse = {
+  readonly longRest: "keepsHitPointMaximumReduced" | "givesNoBenefit";
+  readonly hitPointMaximumDecrease: {
+    readonly expr: DiceExpr;
+    readonly every: {
+      readonly amount: PositiveInteger;
+      readonly unit: TimeSpanUnit;
+    };
+  };
 };
 
 /**
@@ -1328,6 +1360,7 @@ export type SelectedStatBlockAttackHitEffects = {
   readonly limitRider?: StatBlockAttackLimitRider;
   readonly burningRider?: StatBlockAttackBurningRider;
   readonly attachRider?: StatBlockAttackAttachRider;
+  readonly curse?: StatBlockAttackCurse;
   readonly zeroHitPointRider?: StatBlockAttackZeroHitPointRider;
   readonly savingThrowRider?: StatBlockAttackSavingThrowRider;
   /**

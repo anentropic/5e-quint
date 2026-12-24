@@ -151,7 +151,10 @@ import {
   characterAttackExecutionProcedureRefs,
   characterAttackExecutionRefsMatchLayout,
 } from "../attack-execution.ts";
-import type { SupportedCreatureAttackRollMechanics } from "../battle-action-options.ts";
+import {
+  CREATURE_BODY_LOSSES,
+  type SupportedCreatureAttackRollMechanics,
+} from "../battle-action-options.ts";
 import { carriedAmmunitionStockIssues } from "../ammunition-stock.ts";
 import {
   WeaponBonusTemplateMagicSchema,
@@ -264,6 +267,7 @@ import {
   PositiveIntegerSchema,
   MechanicalSupportedAttackActionOptionSchema,
   SpellSlotLevel,
+  StatBlockAttackCurseSchema,
   StatBlockAttackForcedMovementRiderSchema,
   SupportedAttackActionOptionSchema,
   PointOriginWallTargetingSchema,
@@ -9540,7 +9544,8 @@ const BattleCreatureSnapshotCommonFields = {
   size: Schema.Literals(SIZES),
   exhaustionLevel: Schema.Literals(BATTLE_EXHAUSTION_LEVELS),
   zeroHpLifecycle: BattleCreatureZeroHpLifecycleSnapshotSchema,
-  bodyAbsorbed: Schema.optionalKey(Schema.Literal(true)),
+  curses: Schema.optionalKey(Schema.NonEmptyArray(StatBlockAttackCurseSchema)),
+  bodyLost: Schema.optionalKey(Schema.Literals(CREATURE_BODY_LOSSES)),
   conditions: Schema.Array(Schema.Literals(ALL_CONDITIONS)),
   awayFromBattlefield: Schema.optionalKey(
     Schema.Literals(BATTLE_CREATURE_AWAY_PLACES),

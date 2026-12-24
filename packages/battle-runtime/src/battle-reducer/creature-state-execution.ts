@@ -453,7 +453,8 @@ export function combatantSnapshot(
     size: combatantEffectiveSize(state, combatant),
     exhaustionLevel: combatant.exhaustionLevel,
     zeroHpLifecycle: combatantZeroHpLifecycleSnapshot(combatant),
-    ...optionalProperty("bodyAbsorbed", combatant.bodyAbsorbed),
+    ...optionalProperty("curses", combatant.curses),
+    ...optionalProperty("bodyLost", combatant.bodyLost),
     conditions: activeConditions(
       combatantConditions(state, combatant),
       sourceGrapple !== null,

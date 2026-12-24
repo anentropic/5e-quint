@@ -58,6 +58,7 @@ import {
   CombatantId,
 } from "../identity.ts";
 import {
+  CREATURE_BODY_LOSSES,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
   STAT_BLOCK_ATTACK_FORCED_MOVEMENT_DIRECTIONS,
   STAT_BLOCK_ATTACK_FORCED_MOVEMENT_DISTANCES,
@@ -560,8 +561,22 @@ const StatBlockAttackZeroHitPointRiderSchema = Schema.Union([
     durationTicks: ElapsedTimeTicksSchema,
     dependentCondition: Schema.Literal("paralyzed"),
   }),
-  Schema.Struct({ kind: Schema.Literal("diesAndIsAbsorbed") }),
+  Schema.Struct({
+    kind: Schema.Literal("diesWithoutBody"),
+    bodyLost: Schema.Literals(CREATURE_BODY_LOSSES),
+  }),
 ]);
+
+export const StatBlockAttackCurseSchema = Schema.Struct({
+  longRest: Schema.Literals(["keepsHitPointMaximumReduced", "givesNoBenefit"]),
+  hitPointMaximumDecrease: Schema.Struct({
+    expr: DiceExprSchema,
+    every: Schema.Struct({
+      amount: PositiveIntegerSchema,
+      unit: Schema.Literals(TIME_SPAN_UNITS),
+    }),
+  }),
+});
 
 const StatBlockAttackAttachRiderSchema = Schema.Struct({
   sourceAttacks: Schema.Literals(STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS),
@@ -688,6 +703,7 @@ const SelectedStatBlockAttackHitEffectsSchema = Schema.Struct({
   limitRider: Schema.optionalKey(StatBlockAttackLimitRiderSchema),
   burningRider: Schema.optionalKey(StatBlockAttackBurningRiderSchema),
   attachRider: Schema.optionalKey(StatBlockAttackAttachRiderSchema),
+  curse: Schema.optionalKey(StatBlockAttackCurseSchema),
   zeroHitPointRider: Schema.optionalKey(StatBlockAttackZeroHitPointRiderSchema),
   hitPointMaximumDecrease: Schema.optionalKey(
     Schema.Struct({

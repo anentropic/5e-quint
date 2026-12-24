@@ -487,12 +487,20 @@ function expectIndependentAttackEffect(effect: ProjectionAttackEffect): void {
       );
       expect(detach.sourceMovementFeet).toBeGreaterThan(0);
     }),
-    Match.when(
+    // Together, because a pipe has no room for another case.
+    Match.whenOr(
       { kind: "apply_condition_until_long_rest_save" },
-      ({ condition, dc, onFail }) => {
-        expect(condition).not.toBe("");
-        expect(dc).toBeGreaterThan(0);
-        expectIndependentDamageAmount(onFail.hitPointMaximumDecrease);
+      { kind: "curse_target" },
+      (lasting) => {
+        if (lasting.kind === "curse_target") {
+          const { amount, every } = lasting.whileCursed.hitPointMaximumDecrease;
+          expectIndependentDamageAmount(amount);
+          expect(every).toEqual({ amount: 24, unit: "hour" });
+          return;
+        }
+        expect(lasting.condition).not.toBe("");
+        expect(lasting.dc).toBeGreaterThan(0);
+        expectIndependentDamageAmount(lasting.onFail.hitPointMaximumDecrease);
       },
     ),
     Match.when({ kind: "target_saving_throw" }, ({ dc, onFail }) => {

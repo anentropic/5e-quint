@@ -5,7 +5,8 @@
 // the Paralyzed condition." Vampire Familiar, "Umbral Dagger", says the same of
 // the attack. Gibbering Mouther, "Bite": "The target dies if it is reduced to 0
 // Hit Points by this attack. Its body is then absorbed into the mouther,
-// leaving only equipment behind."
+// leaving only equipment behind." Mummy, "Rotting Fist": "A creature dies and
+// turns to dust if reduced to 0 Hit Points by this attack."
 import { elapsedTimeTicksFromTimeSpanDuration } from "@dnd/shared-algebras/elapsed-time-algebra";
 import type { CreatureAttackRollMechanics } from "@dnd/surface/surface/types";
 import { Match, Result } from "effect";
@@ -16,6 +17,7 @@ import type {
   SupportedAttackActionOption,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
+import { statBlockAttackHitEffectIsCurse } from "./statblock-attack-curse-support.ts";
 import { supportedStatBlockAttackHitConditionRiderEffect } from "./statblock-attack-hit-condition-support.ts";
 
 type CreatureAttackHitEffect = CreatureAttackRollMechanics["onHit"][number];
@@ -34,8 +36,8 @@ export function statBlockAttackHitEffectIsReducedToZeroHitPoints(
 /**
  * What a hit does to a target it reduces to 0 Hit Points: its last effect,
  * after base damage and at most a size-gated condition (the Gibbering
- * Mouther's Prone). An empty list is a hit without one; `null` is one the
- * battle can't place.
+ * Mouther's Prone) or a curse (the Mummy's). An empty list is a hit without
+ * one; `null` is one the battle can't place.
  */
 export function supportedStatBlockAttackZeroHitPointRiders(
   attack: SupportedCreatureAttackRollMechanics,
@@ -61,6 +63,7 @@ export function supportedStatBlockAttackZeroHitPointRiders({
       .every(
         (effect) =>
           effect.kind === "damage" ||
+          statBlockAttackHitEffectIsCurse(effect) ||
           supportedStatBlockAttackHitConditionRiderEffect(effect) !== null,
       )
     ? [zeroHitPointRider(last)]
@@ -81,7 +84,13 @@ function zeroHitPointRider({
         ),
         dependentCondition: whileAffected.condition,
       }),
-      dies: () => ({ kind: "diesAndIsAbsorbed" as const }),
+      dies: ({ body }) => ({
+        kind: "diesWithoutBody" as const,
+        bodyLost:
+          body === "turns_to_dust"
+            ? ("turnedToDust" as const)
+            : ("absorbed" as const),
+      }),
     }),
   );
 }

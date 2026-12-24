@@ -2,6 +2,15 @@
 
 ## 0.2.0 — unreleased
 
+- The Rotting Fist of the Mummy and the Mummy Lord runs. Its hit curses the
+  target, which can't regain Hit Points for the rest of the battle, and a target
+  it reduces to 0 Hit Points dies and turns to dust, so Revivify can't target it.
+  What the curse does to Long Rests, and to the Hit Point maximum every 24 hours,
+  is left to the table: the combatant's `curses` say what it is (ASSUMPTIONS
+  A178). Neither monster's Multiattack runs yet. Breaking: an authored
+  `onHit` effect's `kind` can be `curse_target`, and the `body` of one that kills
+  at 0 Hit Points can be `turns_to_dust`; the attack option can have `curse`; and
+  a combatant can have `curses`.
 - Multiattacks that make some attacks or others run: the Barbed Devil's (Claws
   and Tail, or two Hurl Flames) and the Medusa's (two Claws and Snake Hair, or
   three Poison Rays). The attacks of both are offered until the first one, which
@@ -29,7 +38,7 @@
   Familiar, whose Immunity to the Charmed condition has an exception. Breaking: an authored `onHit` effect's `kind` can
   be `target_reduced_to_0_hit_points`; the attack option can have
   `zeroHitPointRider`; a monster's `zeroHpLifecycle` can have the policy
-  `usesDeathSavingThrows`; a combatant can have `bodyAbsorbed`; and a condition
+  `usesDeathSavingThrows`; a combatant can have `bodyLost`; and a condition
   effect's `end` is `dependentCondition`, with `endsOnDamage`, instead of
   `dependentConditionEndsOnDamage`, so a play session saved while the
   Homunculus's poison lasts can't be continued.

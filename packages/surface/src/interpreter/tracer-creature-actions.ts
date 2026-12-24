@@ -384,6 +384,7 @@ function traceMovementSaveOrScalingEffect(
     | Parameters<typeof traceForcedMovement>[0]
     | Parameters<typeof traceStartBurning>[0]
     | Parameters<typeof traceReducedToZeroHitPoints>[0]
+    | Parameters<typeof traceCurseTarget>[0]
     | AttachToTargetEffect
     | Parameters<typeof traceShortLivedEffect>[0]
     | Parameters<typeof traceTargetSavingThrow>[0]
@@ -403,6 +404,9 @@ function traceMovementSaveOrScalingEffect(
   }
   if (effect.kind === "target_reduced_to_0_hit_points") {
     return traceReducedToZeroHitPoints(effect, nodes, ids);
+  }
+  if (effect.kind === "curse_target") {
+    return traceCurseTarget(effect, nodes, ids);
   }
   if (effect.kind === "attach_to_target") {
     return traceAttachToTarget(effect, nodes, ids);
@@ -711,6 +715,27 @@ function traceReducedToZeroHitPoints(
     category: "effect",
     atomKind: effect.kind,
     label: [effect.kind, outcome].join("\n"),
+  });
+  return { effectId, scalingEffect: null };
+}
+
+function traceCurseTarget(
+  effect: Extract<CreatureAttackEffect, { readonly kind: "curse_target" }>,
+  nodes: TraceNode[],
+  ids: IdGen,
+): AttackEffectEntry {
+  const effectId = ids("eff");
+  const { longRest, hitPointMaximumDecrease } = effect.whileCursed;
+  nodes.push({
+    id: effectId,
+    category: "effect",
+    atomKind: effect.kind,
+    label: [
+      effect.kind,
+      "can't regain Hit Points",
+      `Long Rest: ${longRest}`,
+      `${hitPointMaximumDecreaseLabel(hitPointMaximumDecrease.amount)} every ${durationLabel(hitPointMaximumDecrease.every)}`,
+    ].join("\n"),
   });
   return { effectId, scalingEffect: null };
 }

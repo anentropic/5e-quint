@@ -23,6 +23,7 @@ import {
 test.each([
   [
     "phase_spider",
+    "Bite",
     {
       zeroHpLifecycle: { deathSaves: { tag: "stable" } },
       activeEffects: [
@@ -32,11 +33,21 @@ test.each([
   ],
   [
     "gibbering_mouther",
-    { zeroHpLifecycle: { deathSaves: { tag: "dead" } }, bodyAbsorbed: true },
+    "Bite",
+    { zeroHpLifecycle: { deathSaves: { tag: "dead" } }, bodyLost: "absorbed" },
+  ],
+  [
+    "mummy",
+    "Rotting Fist",
+    {
+      zeroHpLifecycle: { deathSaves: { tag: "dead" } },
+      bodyLost: "turnedToDust",
+      curses: [{ longRest: "keepsHitPointMaximumReduced" }],
+    },
   ],
 ])(
   "a battle saved after the %s reduced its target to 0 Hit Points reopens unchanged",
-  (statBlockId, expected) => {
+  (statBlockId, attackName, expected) => {
     const session = startBattleSessionRight({
       battleId: battleId("saved-zero-hit-points-on-hit"),
       combatants: [
@@ -47,7 +58,7 @@ test.each([
     const { state } = session;
     const { subject, fills, result } = rolledAttack({
       state,
-      attackName: "Bite",
+      attackName,
       notation: "static",
     });
     const hole = requireHole(result, "attackDamageDisposition");

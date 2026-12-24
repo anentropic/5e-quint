@@ -2,6 +2,7 @@ import { TIME_SPAN_UNITS } from "@dnd/shared/elapsed-time";
 import { AttackHitTriggerSchema } from "./schema-attack-outcome.ts";
 import {
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
+  STAT_BLOCK_CURSE_LONG_REST_LIMITS,
   multiattackDispatchProcedureOrdinals,
   statBlockGearEntry,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
@@ -6236,6 +6237,8 @@ const StatBlockStartBurningEffectSchema = Schema.Struct({
  *   condition."
  * - `dies`: "The target dies if it is reduced to 0 Hit Points by this attack.
  *   Its body is then absorbed into the mouther, leaving only equipment behind."
+ *   Or: "A creature dies and turns to dust if reduced to 0 Hit Points by this
+ *   attack."
  */
 const statBlockReducedToZeroHitPointsFields = <Amount extends Schema.Top>(
   amount: Amount,
@@ -6250,7 +6253,7 @@ const statBlockReducedToZeroHitPointsFields = <Amount extends Schema.Top>(
     }),
     Schema.Struct({
       kind: Schema.Literal("dies"),
-      body: Schema.Literal("absorbed_leaving_equipment"),
+      body: Schema.Literals(["absorbed_leaving_equipment", "turns_to_dust"]),
     }),
   ]),
 });
@@ -6489,6 +6492,34 @@ const statBlockConditionUntilLongRestSaveFields = <
 });
 
 /**
+ * "If the target is a creature, it is cursed. While cursed, the target can't
+ * regain Hit Points, its Hit Point maximum doesn't return to normal when
+ * finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every
+ * 24 hours that elapse." The Mummy Lord's says instead that the target "gains no
+ * benefit from finishing a Long Rest".
+ */
+const statBlockCurseTargetFields = <
+  Integer extends Schema.Top,
+  RolledAmount extends Schema.Top,
+>(
+  integer: Integer,
+  rolledAmount: RolledAmount,
+) => ({
+  kind: Schema.Literal("curse_target"),
+  whileCursed: Schema.Struct({
+    preventsHitPointRegain: Schema.Literal(true),
+    longRest: Schema.Literals(STAT_BLOCK_CURSE_LONG_REST_LIMITS),
+    hitPointMaximumDecrease: Schema.Struct({
+      amount: rolledAmount,
+      every: Schema.Struct({
+        unit: Schema.Literals(TIME_SPAN_UNITS),
+        amount: integer,
+      }),
+    }),
+  }),
+});
+
+/**
  * "If the target is a creature that isn't an Undead or elf, it is subjected to
  * the following effect. Constitution Saving Throw: DC 10."
  */
@@ -6597,6 +6628,12 @@ const creatureAttackEffectAtomUnionSchema = Schema.Union([
   Schema.Struct(statBlockDecreaseSpeedFields(Schema.Finite)),
   Schema.Struct(statBlockLimitToMoveOrActionFields(Schema.Finite)),
   Schema.Struct(statBlockReducedToZeroHitPointsFields(Schema.Finite)),
+  Schema.Struct(
+    statBlockCurseTargetFields(
+      Schema.Finite,
+      StatBlockRolledDamageAmountSchema,
+    ),
+  ),
   Schema.Struct(
     statBlockAttachToTargetFields(
       Schema.Finite,
@@ -6997,6 +7034,12 @@ const authoredProcedureEffectAtomUnionSchema = Schema.Union([
   Schema.Struct(
     statBlockReducedToZeroHitPointsFields(
       StatBlockProcedurePositiveIntegerSchema,
+    ),
+  ),
+  Schema.Struct(
+    statBlockCurseTargetFields(
+      StatBlockProcedurePositiveIntegerSchema,
+      StatBlockProcedureRolledDamageAmountSchema,
     ),
   ),
   Schema.Struct(

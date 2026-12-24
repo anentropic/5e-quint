@@ -29,6 +29,7 @@ const WILD_SHAPE_FORM_EXECUTABLE_ATTACK_HIT_RIDER_CATEGORIES = [
   "attackHitSavingThrowRider",
   "attackHitLimitRider",
   "attackHitBurningRider",
+  "attackHitCurse",
   "attackHitZeroHitPointRider",
   "attackHitAttachRider",
 ] as const;
@@ -396,6 +397,7 @@ const attackHitEffectCategories: Partial<
   decrease_speed: "attackHitLimitRider",
   limit_to_move_or_action: "attackHitLimitRider",
   start_burning: "attackHitBurningRider",
+  curse_target: "attackHitCurse",
   target_reduced_to_0_hit_points: "attackHitZeroHitPointRider",
   attach_to_target: "attackHitAttachRider",
   apply_condition_until_long_rest_save: "attackHitTimedConditionRider",

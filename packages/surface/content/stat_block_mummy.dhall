@@ -18,12 +18,41 @@ in  { challengeRating = 3
                 "The mummy makes two Rotting Fist attacks and uses Dreadful Glare."
             , reason = "unsupported_action_shape"
             }
-        , T.textOnly
+        , T.executable
             { procedureOrdinal = 2
-            , name = "Rotting Fist"
-            , description =
-                "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
-            , reason = "unsupported_action_shape"
+            , procedure =
+                T.meleeAttack
+                  { name = "Rotting Fist"
+                  , attackAbility = "str"
+                  , attackBonus = +5
+                  , reachFeet = 5
+                  , onHit =
+                    { first =
+                        T.damage
+                          { damageType = "bludgeoning"
+                          , dice = 1
+                          , dieSize = 10
+                          , flat = Some +3
+                          , static = 8
+                          }
+                    , rest =
+                      [ T.damage
+                          { damageType = "necrotic"
+                          , dice = 3
+                          , dieSize = 6
+                          , flat = None Integer
+                          , static = 10
+                          }
+                      , T.curseTarget
+                          { longRest = "keeps_hit_point_maximum_reduced"
+                          , hitPointMaximumDecrease =
+                            { dice = 3, dieSize = 6, static = 10 }
+                          , every = { unit = "hour", amount = 24 }
+                          }
+                      , T.diesAtZeroHitPointsAndTurnsToDust
+                      ]
+                    }
+                  }
             }
         , T.textOnly
             { procedureOrdinal = 3

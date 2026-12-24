@@ -9,13 +9,14 @@
 //   attack, the target becomes Stable but has the Poisoned condition for 1 hour."
 // - monsters-A-Z.md, Gibbering Mouther, Bite: "The target dies if it is reduced
 //   to 0 Hit Points by this attack. Its body is then absorbed into the mouther,
-//   leaving only equipment behind."
+//   leaving only equipment behind." Mummy and Mummy Lord, Rotting Fist: "A
+//   creature dies and turns to dust if reduced to 0 Hit Points by this attack."
 // - playing-the-game.md, Dropping to 0 Hit Points: a creature "either dies
 //   outright or falls unconscious"; Instant Death; Knocking Out a Creature.
 // - ASSUMPTIONS.md A171: who becomes Stable, a target that already had 0 Hit
 //   Points, and what replaces the drop.
 module statBlockZeroHitPointsOnHit {
-  type ZeroHitPointRider = BecomesStable | DiesAndIsAbsorbed
+  type ZeroHitPointRider = BecomesStable | DiesWithoutBody
 
   /// What the attack's damage does to the target's Hit Points.
   type HitPointOutcome =
@@ -46,10 +47,10 @@ module statBlockZeroHitPointsOnHit {
 
   pure val NO_CONDITIONS: Conditions = { poisoned: false, paralyzed: false }
 
-  /// The mouther's Bite always kills. An attack that leaves its target Stable
+  /// An attack that leaves no body always kills. An attack that leaves its target Stable
   /// kills it only with damage left over that equals its Hit Point maximum.
   pure def killsOutright(rider: ZeroHitPointRider, damagePastMaximum: bool): bool =
-    rider == DiesAndIsAbsorbed or damagePastMaximum
+    rider == DiesWithoutBody or damagePastMaximum
 
   /// Relentless Endurance needs a creature that isn't killed outright. The other
   /// two answer any drop.
@@ -67,7 +68,7 @@ module statBlockZeroHitPointsOnHit {
       | AlreadyAtZero => RiderDoesNothing
       | ReducedToZero(drop) =>
           if (replacementApplies(killsOutright(rider, drop.damagePastMaximum), replacement)) StaysAtOneHitPoint
-          else if (rider == DiesAndIsAbsorbed) DeadWithoutBody
+          else if (rider == DiesWithoutBody) DeadWithoutBody
           else if (drop.damagePastMaximum) Dead
           else StableAtZero
     }

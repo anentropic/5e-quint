@@ -87,6 +87,7 @@ import {
   multiattackDispatchProcedureOrdinals,
   type AuthoredMultiattackDispatch,
   STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS,
+  STAT_BLOCK_CURSE_LONG_REST_LIMITS,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
   statBlockThrownWeaponProperty,
@@ -603,9 +604,20 @@ const AttackEffectProjectionSchema = Schema.Union([
       }),
       Schema.Struct({
         kind: Schema.Literal("dies"),
-        body: Schema.Literal("absorbed_leaving_equipment"),
+        body: Schema.Literals(["absorbed_leaving_equipment", "turns_to_dust"]),
       }),
     ]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("curse_target"),
+    whileCursed: Schema.Struct({
+      preventsHitPointRegain: Schema.Literal(true),
+      longRest: Schema.Literals(STAT_BLOCK_CURSE_LONG_REST_LIMITS),
+      hitPointMaximumDecrease: Schema.Struct({
+        amount: DamageAmountProjectionSchema,
+        every: ConditionDurationProjectionSchema,
+      }),
+    }),
   }),
   Schema.Struct({
     kind: Schema.Literal("attach_to_target"),
@@ -4657,6 +4669,9 @@ const STABLE_AT_ZERO_HIT_POINTS_TEXT =
 const DIES_AT_ZERO_HIT_POINTS_TEXT =
   /The target dies if it is reduced to 0 Hit Points by this attack\. Its body is then absorbed into the [a-z]+, leaving only equipment behind\.?$/;
 
+const TURNS_TO_DUST_AT_ZERO_HIT_POINTS_TEXT =
+  /A creature dies and turns to dust if reduced to 0 Hit Points by this attack\.?$/;
+
 /** What the hit does if it reduces its target to 0 Hit Points. */
 const reducedToZeroHitPointsEffect = (
   issueContext: ProjectionIssueContext,
@@ -4668,6 +4683,9 @@ const reducedToZeroHitPointsEffect = (
     return [
       { kind, outcome: { kind: "dies", body: "absorbed_leaving_equipment" } },
     ];
+  }
+  if (TURNS_TO_DUST_AT_ZERO_HIT_POINTS_TEXT.test(hit)) {
+    return [{ kind, outcome: { kind: "dies", body: "turns_to_dust" } }];
   }
   const groups = hit.match(STABLE_AT_ZERO_HIT_POINTS_TEXT)?.groups;
   if (groups === undefined) return [];
@@ -5034,6 +5052,9 @@ const LONG_REST_SAVE_TEXT = new RegExp(
   String.raw`, and the target has the (?<condition>[A-Z][a-z]+) condition\. Whenever the \k<condition> target finishes a Long Rest, it is subjected to the following effect\. (?<ability>[A-Z][a-z]+) Saving Throw: DC (?<dc>\d+)\. Failure: The target's Hit Point maximum decreases by (?<staticDecrease>\d+) \((?<decreaseDice>\d+)d(?<decreaseDieSize>\d+)\) and doesn't return to normal until the \k<condition> condition ends on the target\. Success: The \k<condition> condition ends$`,
 );
 
+const CURSED_TARGET_TEXT =
+  /If the target is a creature, it is cursed\. While cursed, the target can't regain Hit Points, (?:(?<keepsMaximumReduced>its Hit Point maximum doesn't return to normal when finishing a Long Rest)|it gains no benefit from finishing a Long Rest), and its Hit Point maximum decreases by (?<staticDecrease>\d+) \((?<decreaseDice>\d+)d(?<decreaseDieSize>\d+)\) every (?<everyAmount>\d+) (?<everyUnit>[a-z]+)s that elapse/;
+
 type TargetSavingThrowProjection = Extract<
   AttackEffectProjection,
   { readonly kind: "target_saving_throw" }
@@ -5322,6 +5343,38 @@ const longRestSaveAttackEffect = (
   ];
 };
 
+/** The curse a hit puts on a creature. */
+const cursedTargetEffect = (
+  issueContext: ProjectionIssueContext,
+  hit: string,
+  entryName: string,
+): readonly AttackEffectProjection[] => {
+  const groups = hit.match(CURSED_TARGET_TEXT)?.groups;
+  if (groups === undefined) return [];
+  const field = `procedures.${entryName}.curse`;
+  return [
+    {
+      kind: "curse_target",
+      whileCursed: {
+        preventsHitPointRegain: true,
+        longRest:
+          groups.keepsMaximumReduced === undefined
+            ? "gives_no_benefit"
+            : "keeps_hit_point_maximum_reduced",
+        hitPointMaximumDecrease: {
+          amount: hitPointMaximumDecreaseAmount(issueContext, groups, field),
+          every: conditionDuration(
+            issueContext,
+            `${field}.every`,
+            groups.everyAmount,
+            groups.everyUnit,
+          ),
+        },
+      },
+    },
+  ];
+};
+
 const attackConditionEffects = (
   issueContext: ProjectionIssueContext,
   hit: string,
@@ -5345,6 +5398,7 @@ const attackConditionEffects = (
   ...speedDecreaseEffect(issueContext, hit, entryName),
   ...moveOrActionLimitEffect(issueContext, hit, entryName),
   ...startBurningEffect(hit),
+  ...cursedTargetEffect(issueContext, hit, entryName),
   ...reducedToZeroHitPointsEffect(issueContext, hit, entryName),
   ...targetSavingThrowAttackEffect(issueContext, hit, entryName),
   ...longRestSaveAttackEffect(issueContext, hit, entryName),
@@ -5380,6 +5434,8 @@ const attackHitResidual = (hit: string): string =>
     .replace(START_BURNING_TEXT, "")
     .replace(STABLE_AT_ZERO_HIT_POINTS_TEXT, "")
     .replace(DIES_AT_ZERO_HIT_POINTS_TEXT, "")
+    .replace(CURSED_TARGET_TEXT, "")
+    .replace(TURNS_TO_DUST_AT_ZERO_HIT_POINTS_TEXT, "")
     .replace(
       /if (?:the attack roll|the [A-Za-z ]+) had Advantage(?: on the attack roll)?/i,
       "",
@@ -7186,6 +7242,21 @@ const projectAttackEffect = (
         },
       }),
     ),
+    Match.when({ kind: "curse_target" }, ({ kind, whileCursed }) => ({
+      kind,
+      whileCursed: {
+        ...whileCursed,
+        hitPointMaximumDecrease: {
+          ...whileCursed.hitPointMaximumDecrease,
+          amount: projectRolledAmount(
+            issueContext,
+            whileCursed.hitPointMaximumDecrease.amount,
+            "static Hit Point maximum decrease",
+            `${field}.whileCursed`,
+          ),
+        },
+      },
+    })),
     Match.when({ kind: "target_saving_throw" }, ({ onFail, ...save }) => ({
       ...save,
       onFail: projectSavingThrowFailure(
@@ -7494,6 +7565,7 @@ const projectExecutableProcedure = (
           { kind: "limit_to_move_or_action" },
           { kind: "start_burning" },
           { kind: "target_reduced_to_0_hit_points" },
+          { kind: "curse_target" },
           { kind: "attach_to_target" },
           { kind: "target_saving_throw" },
           { kind: "apply_condition_until_long_rest_save" },
@@ -7521,6 +7593,7 @@ const projectExecutableProcedure = (
           { kind: "limit_to_move_or_action" },
           { kind: "start_burning" },
           { kind: "target_reduced_to_0_hit_points" },
+          { kind: "curse_target" },
           { kind: "attach_to_target" },
           { kind: "target_saving_throw" },
           { kind: "apply_condition_until_long_rest_save" },

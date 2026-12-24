@@ -3337,7 +3337,8 @@ has Grappled" doesn't limit the attacks to a tentacle that holds a creature.
 **Assumption:** The Phase Spider's Bite and the Vampire Familiar's Umbral Dagger
 leave a target they reduce to 0 Hit Points Stable, Poisoned for 1 hour, and
 Paralyzed while Poisoned. The Gibbering Mouther's Bite kills it and leaves no
-body.
+body, and so does the Rotting Fist of the Mummy and the Mummy Lord, which turns
+it to dust.
 
 - A monster, which would die at 0 Hit Points, becomes Stable too. It is then
   Unconscious, takes failed Death Saving Throws from damage as a character does,
@@ -3346,11 +3347,11 @@ body.
   kills it, a character or a monster. It is then neither Stable nor Poisoned.
 - A target that already has 0 Hit Points isn't reduced to 0. Another hit does
   what any hit does to it: the target is no longer Stable, or it is one step
-  nearer to death, and its body isn't absorbed.
+  nearer to death, and its body is neither absorbed nor turned to dust.
 - What keeps the target at 1 Hit Point comes first: Death Ward, or an attacker
   that knocks the target out. Relentless Endurance can answer the spider's and
   the familiar's attacks unless the damage left over kills outright. It can't
-  answer the mouther's Bite, which always does.
+  answer the mouther's Bite or a Rotting Fist, which always do.
 - Hit Points regained end neither Poisoned nor Paralyzed. An effect that ends
   Poisoned ends both; one that ends Paralyzed leaves Poisoned. A target that is
   Immune to Poisoned gets neither, and is still Stable.
@@ -3362,8 +3363,9 @@ Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target
 also has the Paralyzed condition." "Vampire Familiar," Umbral Dagger, says the
 same. "Gibbering Mouther," Bite: "The target dies if it is reduced to 0 Hit
 Points by this attack. Its body is then absorbed into the mouther, leaving only
-equipment behind." `.references/srd-5.2.1/playing-the-game.md`, "Dropping to 0
-Hit Points," has a monster die at once, and a character die when the damage left
+equipment behind." "Mummy" and "Mummy Lord," Rotting Fist: "A creature dies and
+turns to dust if reduced to 0 Hit Points by this attack."
+`.references/srd-5.2.1/playing-the-game.md`, "Dropping to 0 Hit Points," has a monster die at once, and a character die when the damage left
 over equals or exceeds its Hit Point maximum. Nothing says whether "becomes
 Stable" replaces those deaths. It is read as replacing the first, since the
 sentence says "the target" of any creature, and not Instant Death.
@@ -3401,3 +3403,37 @@ did before the hit counts.
 [Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
 [What counts](packages/shared-algebras/src/action-economy-algebra.ts) ·
 [Rule](packages/shared-algebras/proofs/rule-core/stat-block-short-lived-effect-on-hit.qnt).
+
+## A178: What Rotting Fist's curse does in a battle, and what it leaves the table
+
+**Assumption:** A creature that a Mummy or a Mummy Lord hits with Rotting Fist is
+cursed, with no save. In a battle it then can't regain Hit Points.
+
+- The curse comes with the hit, even one whose damage is reduced to 0. Nothing in
+  a battle ends it: not being knocked out, not Death Ward, and not a return to
+  life, which sets the creature's Hit Points and isn't healing.
+- A 20 on a Death Saving Throw regains no Hit Point either, so a cursed creature
+  stays at 0. Temporary Hit Points and a higher Hit Point maximum still help it.
+- The same curse from another hit changes nothing. A creature that both a Mummy
+  and a Mummy Lord hit has both.
+- The rest of the curse is for the table, after the battle: what a Long Rest
+  doesn't give, the 3d6 the Hit Point maximum loses every 24 hours, and whatever
+  ends the curse. A combatant's `curses` say which Long Rest clause it has and
+  what it loses. A Character Sheet doesn't keep the curse, so a rest or healing
+  on the sheet, and the character's next battle, don't know about it.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Mummy," Rotting
+Fist: "If the target is a creature, it is cursed. While cursed, the target can't
+regain Hit Points, its Hit Point maximum doesn't return to normal when finishing
+a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that
+elapse." "Mummy Lord" has "it gains no benefit from finishing a Long Rest"
+instead of the second clause. Neither says how the curse ends, or whether a
+second one adds to the first; two decreases every 24 hours aren't printed, and
+`rules-glossary.md`, "Condition," has the closest rule: a condition "doesn't
+stack with itself". `rules-glossary.md`, "Dead," has a revived creature return
+"with any conditions, magical contagions, or curses that were affecting it at
+death".
+
+[Cursing the target](packages/battle-runtime/src/battle-reducer/stat-block-attack-curse.ts) ·
+[Which attacks](packages/battle-runtime/src/statblock-attack-curse-support.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/stat-block-curse-on-hit.qnt).

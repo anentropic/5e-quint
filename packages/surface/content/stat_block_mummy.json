@@ -34,11 +34,74 @@
         }
       },
       {
-        "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
-        "kind": "textOnly",
-        "name": "Rotting Fist",
+        "kind": "executable",
+        "procedure": {
+          "attackAbility": "str",
+          "attackBonus": {
+            "kind": "literal",
+            "value": 5
+          },
+          "attackType": "melee",
+          "kind": "attack_roll",
+          "name": "Rotting Fist",
+          "onHit": [
+            {
+              "amount": {
+                "expr": {
+                  "dice": 1,
+                  "dieSize": 10,
+                  "flat": 3
+                },
+                "kind": "fixed",
+                "static": 8
+              },
+              "damageType": "bludgeoning",
+              "kind": "damage"
+            },
+            {
+              "amount": {
+                "expr": {
+                  "dice": 3,
+                  "dieSize": 6
+                },
+                "kind": "fixed",
+                "static": 10
+              },
+              "damageType": "necrotic",
+              "kind": "damage"
+            },
+            {
+              "kind": "curse_target",
+              "whileCursed": {
+                "hitPointMaximumDecrease": {
+                  "amount": {
+                    "expr": {
+                      "dice": 3,
+                      "dieSize": 6
+                    },
+                    "kind": "fixed",
+                    "static": 10
+                  },
+                  "every": {
+                    "amount": 24,
+                    "unit": "hour"
+                  }
+                },
+                "longRest": "keeps_hit_point_maximum_reduced",
+                "preventsHitPointRegain": true
+              }
+            },
+            {
+              "kind": "target_reduced_to_0_hit_points",
+              "outcome": {
+                "body": "turns_to_dust",
+                "kind": "dies"
+              }
+            }
+          ],
+          "reachFeet": 5
+        },
         "procedureOrdinal": 2,
-        "reason": "unsupported_action_shape",
         "resourceRefs": {
           "kind": "none"
         }
