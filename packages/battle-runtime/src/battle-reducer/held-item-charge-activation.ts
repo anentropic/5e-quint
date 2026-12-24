@@ -1,10 +1,9 @@
-// KERNEL-COVERAGE: runtime-owner BATTLE.ITEM.HELD_CHARGE_HEALING BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION
-// UNIT-PROFILE-COVERAGE: runtime-owner magic-item.held-charge-healing magic-item.held-last-charge-destruction
+// KERNEL-COVERAGE: runtime-owner BATTLE.ITEM.HELD_CHARGE_HEALING BATTLE.ITEM.HELD_CHARGE_SAVING_THROW BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION
+// UNIT-PROFILE-COVERAGE: runtime-owner magic-item.held-charge-healing magic-item.held-charge-saving-throw magic-item.held-last-charge-destruction
 import {
   canSpendAction,
   spendActivationResource,
 } from "@dnd/shared-algebras/action-economy-algebra";
-import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import {
   holeId,
   holeInstanceKey,
@@ -14,25 +13,33 @@ import {
   type HeldOwnedItem,
   type ResourceCount,
 } from "@dnd/shared/types";
-import type { DiceExpr } from "@dnd/surface/surface/types";
-import { Result } from "effect";
+import { Match, Result } from "effect";
 
 import {
-  validateRolledDiceFillForDiceExpr,
   type BattleActDiscoveryCandidate,
   type BattleFill,
+  type BattleHole,
   type BattleResolutionResult,
-  type BattleRolledDiceFill,
   type BattleState,
-  type BattleTurnResources,
   type BattleUnitFeatureRollHole,
   type CharacterBattleCreatureState,
 } from "../battle-state-execution.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
-import type { BattleId, CombatantId } from "../identity.ts";
+import { characterHeldItemProcedureRef } from "../character-execution-queries.ts";
+import {
+  heldItemActivationOutcome,
+  type HeldItemActivationOutcome,
+} from "../held-item-activation-outcome.ts";
+import type {
+  BattleId,
+  BattleProcedureExecutionRef,
+  CombatantId,
+} from "../identity.ts";
 import {
   equivalentHeldItemChargePools,
-  type HeldItemChargePool,
+  isHeldItemActivationPool,
+  isIntactHeldItemPool,
+  type HeldItemActivationPool,
   type HeldItemLastChargeDestruction,
 } from "../held-item-charge-pool.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
@@ -45,11 +52,26 @@ import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { healingDiceTotal } from "./healing-dice.ts";
 import { applyHpHealing } from "./damage-apply.ts";
 import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
+import {
+  heldItemSavingThrowEffect,
+  heldItemSavingThrowHole,
+} from "./held-item-saving-throw.ts";
+import { stateWithCreature } from "./held-potion-outcome.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
+import {
+  answersHeldItemRoll,
+  heldItemRollIssue,
+  lastChargeRollDestroysItem,
+} from "./held-item-roll.ts";
+import type { BattleObserverSenses } from "./observer-sight.ts";
 import { invalidResult } from "./result-helpers.ts";
 
-type SharedChargePoolMechanics = HeldItemChargePool["mechanics"];
+type SharedChargePoolMechanics = HeldItemActivationPool["mechanics"];
 type SharedChargeActivation = SharedChargePoolMechanics["activations"][number];
+type HeldItemHealingAmount = Extract<
+  HeldItemActivationOutcome,
+  { readonly kind: "healing" }
+>["amount"];
 
 export type BattleHeldItemChargeActivationSubject = Extract<
   BattleSubject,
@@ -77,8 +99,10 @@ export function heldChargeActivationSubmissionIssue(
 type HeldChargeActivationAvailability = {
   readonly actor: CharacterBattleCreatureState;
   readonly item: HeldOwnedItem;
-  readonly pool: HeldItemChargePool;
+  readonly pool: HeldItemActivationPool;
   readonly remaining: ResourceCount;
+  /** The item as the source of the effects its activations leave behind. */
+  readonly procedureRef: BattleProcedureExecutionRef;
 };
 
 function heldChargeActivationAvailability(
@@ -89,10 +113,37 @@ function heldChargeActivationAvailability(
   if (!isCharacterBattleCreatureState(actor)) return undefined;
   if (!heldChargeMagicActionAvailable(state, actorId, actor)) return undefined;
   const item = effectiveHeldOwnedItem(state, actor);
-  const pool = actor.origin.heldItemChargePool;
-  if (item === undefined || pool?.disposition.kind !== "live") return undefined;
-  if ("unattuned" in pool) return undefined;
-  return { actor, item, pool, remaining: pool.disposition.remaining };
+  const pool = usableActivationPool(actor);
+  if (item === undefined || pool === undefined) return undefined;
+  const procedureRef = characterHeldItemProcedureRef(actor.origin.execution, {
+    kind: "heldChargedItem",
+    instanceId: item.instanceId,
+  });
+  return procedureRef === undefined
+    ? undefined
+    : {
+        actor,
+        item,
+        pool,
+        remaining: pool.disposition.remaining,
+        procedureRef,
+      };
+}
+
+type LiveActivationPool = Extract<
+  HeldItemActivationPool,
+  { readonly disposition: { readonly kind: "live" } }
+>;
+
+function usableActivationPool({
+  origin: { heldItemChargePool: pool },
+}: CharacterBattleCreatureState): LiveActivationPool | undefined {
+  return pool !== undefined &&
+    isHeldItemActivationPool(pool) &&
+    isIntactHeldItemPool(pool) &&
+    !("unattuned" in pool)
+    ? pool
+    : undefined;
 }
 
 function heldChargeMagicActionAvailable(
@@ -109,35 +160,57 @@ function heldChargeMagicActionAvailable(
   );
 }
 
+/** An activation the holder can pay for, and what it does. */
+type AffordableActivation = {
+  readonly activation: SharedChargeActivation;
+  readonly outcome: HeldItemActivationOutcome;
+};
+
 function affordableActivations({
   pool,
   remaining,
-}: HeldChargeActivationAvailability) {
-  return pool.mechanics.activations.filter(
-    (activation) =>
-      activation.chargeCost <= remaining &&
-      activation.phase.effects.length === 1,
-  );
+}: HeldChargeActivationAvailability): readonly AffordableActivation[] {
+  return pool.mechanics.activations.flatMap((activation) => {
+    const outcome = heldItemActivationOutcome(activation);
+    return activation.chargeCost <= remaining && outcome !== undefined
+      ? [{ activation, outcome }]
+      : [];
+  });
 }
 
 export function heldItemChargeActivationActs(
   state: BattleState,
   actorId: CombatantId,
+  battleObserverSenses: BattleObserverSenses | undefined,
 ): readonly BattleActDiscoveryCandidate[] {
   const availability = heldChargeActivationAvailability(state, actorId);
   if (availability === undefined) return [];
   const { item } = availability;
-  return affordableActivations(availability).map((activation) => ({
-    subject: {
-      tag: "runtimeCommand",
-      actorId,
-      command: "activateHeldItemCharge",
-      instanceId: item.instanceId,
-      activationId: activation.activationId,
-    },
-    initialHoles: [healingRollHole(state, availability, activation)],
-  }));
+  return affordableActivations(availability).flatMap((affordable) => {
+    const question = activationQuestion(
+      state,
+      availability,
+      affordable,
+      battleObserverSenses,
+    );
+    return question === undefined
+      ? []
+      : [
+          {
+            subject: {
+              tag: "runtimeCommand" as const,
+              actorId,
+              command: "activateHeldItemCharge" as const,
+              instanceId: item.instanceId,
+              activationId: affordable.activation.activationId,
+            },
+            initialHoles: [question.hole],
+          },
+        ];
+  });
 }
+
+type HeldChargeRollPhase = "healing" | "savingThrow" | "destruction";
 
 function heldChargeRollKey(input: {
   readonly battleId: BattleId;
@@ -147,7 +220,7 @@ function heldChargeRollKey(input: {
   readonly poolId: SharedChargePoolMechanics["pool"]["poolId"];
   readonly activationId: SharedChargeActivation["activationId"];
   readonly remaining: ResourceCount;
-  readonly phase: "healing" | "destruction";
+  readonly phase: HeldChargeRollPhase;
 }): string {
   const occurrence = JSON.stringify([
     input.battleId,
@@ -165,7 +238,7 @@ function currentHeldChargeRollKey(
   state: BattleState,
   { actor, item, remaining }: HeldChargeActivationAvailability,
   activation: SharedChargeActivation,
-  phase: "healing" | "destruction",
+  phase: HeldChargeRollPhase,
 ): string {
   return heldChargeRollKey({
     battleId: state.battleId,
@@ -183,7 +256,7 @@ export function heldChargeDestructionOccurrenceMatches(
   battleId: BattleId,
   origin: CharacterBattleCreatureState["origin"],
   item: HeldOwnedItem,
-  pool: HeldItemChargePool,
+  pool: HeldItemActivationPool,
 ): boolean {
   const { disposition } = pool;
   return (
@@ -202,18 +275,100 @@ export function heldChargeDestructionOccurrenceMatches(
   );
 }
 
-function healingRollHole(
+/** What an activation asks first, and what the answer does once it is paid for. */
+type ActivationQuestion = {
+  readonly hole:
+    | BattleUnitFeatureRollHole
+    | NonNullable<ReturnType<typeof heldItemSavingThrowHole>>;
+  readonly effectOf: (
+    fill: BattleFill,
+  ) => Result.Result<HeldItemActivationEffect, string>;
+};
+
+/** What it does to the battle, and to the holder, once the charges are spent. */
+type HeldItemActivationEffect = (
+  paid: BattleState,
+  holder: CharacterBattleCreatureState,
+) => BattleState;
+
+/** The kinds of hole that an activation asks. */
+export function heldChargeActivationAsks({
+  kind,
+}: Pick<BattleHole, "kind">): boolean {
+  return kind === "rolledDice" || kind === "savingThrowOutcome";
+}
+
+/** Undefined when the activation has no creature to target. */
+function activationQuestion(
+  state: BattleState,
+  available: HeldChargeActivationAvailability,
+  { activation, outcome }: AffordableActivation,
+  battleObserverSenses: BattleObserverSenses | undefined,
+): ActivationQuestion | undefined {
+  return Match.value(outcome).pipe(
+    Match.when({ kind: "healing" }, ({ amount }) =>
+      healingQuestion(state, available, activation, amount),
+    ),
+    Match.when({ kind: "savingThrow" }, (outcome) => {
+      const save = {
+        state,
+        actorId: available.actor.combatantId,
+        sourceProcedureRef: available.procedureRef,
+        outcome,
+        battleObserverSenses,
+      };
+      const hole = heldItemSavingThrowHole(
+        save,
+        currentHeldChargeRollKey(state, available, activation, "savingThrow"),
+      );
+      return hole === undefined
+        ? undefined
+        : {
+            hole,
+            effectOf: (fill: BattleFill) =>
+              heldItemSavingThrowEffect(save, hole, fill),
+          };
+    }),
+    Match.exhaustive,
+  );
+}
+
+function healingQuestion(
   state: BattleState,
   available: HeldChargeActivationAvailability,
   activation: SharedChargeActivation,
-): BattleUnitFeatureRollHole {
+  amount: HeldItemHealingAmount,
+): ActivationQuestion {
   const key = currentHeldChargeRollKey(state, available, activation, "healing");
-  const { dice, dieSize, flat } = activation.phase.effects[0].amount.expr;
-  return {
+  const { dice, dieSize, flat = 0 } = amount;
+  const hole: BattleUnitFeatureRollHole = {
     kind: "rolledDice",
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
-    label: `Held item self-healing for ${activation.chargeCost} charge(s) (${dice}d${dieSize}${flat === undefined ? "" : ` + ${flat}`})`,
+    label: `Held item self-healing for ${activation.chargeCost} charge(s) (${dice}d${dieSize}${amount.flat === undefined ? "" : ` + ${flat}`})`,
+  };
+  return {
+    hole,
+    effectOf: (fill) => {
+      if (!answersHeldItemRoll(fill, hole))
+        return Result.fail(
+          "The roll does not answer this held item activation.",
+        );
+      const issue = heldItemRollIssue(fill, amount);
+      return issue === null
+        ? Result.succeed((paid, holder) =>
+            stateWithCreature(
+              paid,
+              holder.combatantId,
+              applyHpHealing(
+                paid,
+                holder,
+                healingDiceTotal(holder, fill, amount) + flat,
+              ),
+            ),
+          )
+        : Result.fail(issue);
+    },
   };
 }
 
@@ -254,6 +409,7 @@ type HeldChargeResolutionInput = {
   readonly state: BattleState;
   readonly subject: BattleHeldItemChargeActivationSubject;
   readonly fills: readonly BattleFill[];
+  readonly battleObserverSenses?: BattleObserverSenses;
 };
 
 export function resolveHeldItemChargeActivation(
@@ -270,48 +426,55 @@ export function resolveHeldItemChargeActivation(
       "staleSubject",
       "The held item is unavailable.",
     );
-  const activation = affordableActivations(available).find(
-    ({ activationId }) => activationId === subject.activationId,
+  const affordable = affordableActivations(available).find(
+    ({ activation: { activationId } }) => activationId === subject.activationId,
   );
-  if (activation === undefined)
+  const question =
+    affordable &&
+    activationQuestion(
+      state,
+      available,
+      affordable,
+      input.battleObserverSenses,
+    );
+  if (affordable === undefined || question === undefined)
     return invalidResult(
       state,
       "staleSubject",
       "The held item activation is unavailable.",
     );
 
-  return resolveHeldItemChargeRolls(input, available, activation);
+  return resolveHeldItemChargeAnswers(
+    input,
+    available,
+    affordable.activation,
+    question,
+  );
 }
 
-function resolveHeldItemChargeRolls(
-  input: HeldChargeResolutionInput,
+function resolveHeldItemChargeAnswers(
+  { state, subject, fills }: HeldChargeResolutionInput,
   available: HeldChargeActivationAvailability,
   activation: SharedChargeActivation,
+  { hole, effectOf }: ActivationQuestion,
 ): BattleResolutionResult {
-  const { state, subject, fills } = input;
-  const hole = healingRollHole(state, available, activation);
   const [fill, destructionFill, ...extraFills] = fills;
   if (fill === undefined) return needsHolesResult(state, subject, [hole]);
-  if (extraFills.length !== 0 || !answersHeldChargeRoll(fill, hole))
-    return invalidResult(
-      state,
-      "invalidFill",
-      "The roll does not answer this held item activation.",
-    );
-
-  const expr = activation.phase.effects[0].amount.expr;
-  const rollIssue = heldItemRollIssue(fill, expr);
-  if (rollIssue !== null) return invalidResult(state, "invalidFill", rollIssue);
-
-  const healing =
-    healingDiceTotal(available.actor, fill, expr) + (expr.flat ?? 0);
+  const effect =
+    extraFills.length === 0
+      ? effectOf(fill)
+      : Result.fail(
+          "A held item activation asks for nothing after its destruction roll.",
+        );
+  if (Result.isFailure(effect))
+    return invalidResult(state, "invalidFill", effect.failure);
   return resolveHeldChargeSpend({
     state,
     subject,
     available,
     activation,
     destructionFill,
-    healing,
+    effect: effect.success,
   });
 }
 
@@ -321,9 +484,9 @@ function resolveHeldChargeSpend(input: {
   readonly available: HeldChargeActivationAvailability;
   readonly activation: SharedChargeActivation;
   readonly destructionFill: BattleFill | undefined;
-  readonly healing: number;
+  readonly effect: HeldItemActivationEffect;
 }): BattleResolutionResult {
-  const { state, subject, available, activation, destructionFill, healing } =
+  const { state, subject, available, activation, destructionFill, effect } =
     input;
   const nextRemaining = resourceCount(
     available.remaining - activation.chargeCost,
@@ -337,7 +500,7 @@ function resolveHeldChargeSpend(input: {
       activation,
       policy,
       destructionFill,
-      healing,
+      effect,
     });
   }
   if (destructionFill !== undefined)
@@ -354,7 +517,7 @@ function resolveHeldChargeSpend(input: {
       ...available.pool,
       disposition: { kind: "live", remaining: nextRemaining },
     },
-    healing,
+    effect,
   );
 }
 
@@ -365,7 +528,7 @@ function resolveLastChargeRoll(input: {
   readonly activation: SharedChargeActivation;
   readonly policy: HeldItemLastChargeDestruction;
   readonly destructionFill: BattleFill | undefined;
-  readonly healing: number;
+  readonly effect: HeldItemActivationEffect;
 }): BattleResolutionResult {
   const {
     state,
@@ -374,7 +537,7 @@ function resolveLastChargeRoll(input: {
     activation,
     policy,
     destructionFill,
-    healing,
+    effect,
   } = input;
   const key = currentHeldChargeRollKey(
     state,
@@ -390,44 +553,35 @@ function resolveLastChargeRoll(input: {
   };
   if (destructionFill === undefined)
     return needsHolesResult(state, subject, [hole]);
-  if (!answersHeldChargeRoll(destructionFill, hole))
-    return invalidResult(
-      state,
-      "invalidFill",
-      "The roll does not answer this last-charge destruction check.",
-    );
-  const issue = heldItemRollIssue(destructionFill, {
-    dice: 1,
-    dieSize: policy.die,
-  });
-  if (issue !== null) return invalidResult(state, "invalidFill", issue);
+  const destroys = lastChargeRollDestroysItem(destructionFill, hole, policy);
+  if (Result.isFailure(destroys))
+    return invalidResult(state, "invalidFill", destroys.failure);
 
   const poolFacts = { ...available.pool, lastChargeDestruction: policy };
-  const pool: HeldItemChargePool =
-    rolledDiceTotal(destructionFill.value) === policy.destroyOn
-      ? {
-          ...poolFacts,
-          disposition: {
-            kind: "destroyed",
-            activationId: activation.activationId,
-            round: state.initiative.round,
-            preSpendRemaining: available.remaining,
-            result: policy.destroyOn,
-            holeId: hole.holeId,
-          },
-        }
-      : {
-          ...poolFacts,
-          disposition: { kind: "live", remaining: resourceCount(0) },
-        };
-  return settleHeldItemActivation(state, available.actor, pool, healing);
+  const pool: HeldItemActivationPool = destroys.success
+    ? {
+        ...poolFacts,
+        disposition: {
+          kind: "destroyed",
+          activationId: activation.activationId,
+          round: state.initiative.round,
+          preSpendRemaining: available.remaining,
+          result: policy.destroyOn,
+          holeId: hole.holeId,
+        },
+      }
+    : {
+        ...poolFacts,
+        disposition: { kind: "live", remaining: resourceCount(0) },
+      };
+  return settleHeldItemActivation(state, available.actor, pool, effect);
 }
 
 function settleHeldItemActivation(
   state: BattleState,
   actor: CharacterBattleCreatureState,
-  pool: HeldItemChargePool,
-  healing: number,
+  pool: HeldItemActivationPool,
+  effect: HeldItemActivationEffect,
 ): BattleResolutionResult {
   const action = spendActivationResource(state.currentTurnResources, {
     kind: "action",
@@ -440,53 +594,16 @@ function settleHeldItemActivation(
       "The held item Magic action is unavailable.",
     );
 
-  const next = stateAfterHeldItemHealing({
-    state,
-    actor,
-    pool,
-    actionResources: action.success,
-    healing,
-  });
-  return { tag: "resolved", state: next, snapshot: snapshotBattle(next) };
-}
-
-function stateAfterHeldItemHealing(input: {
-  readonly state: BattleState;
-  readonly actor: CharacterBattleCreatureState;
-  readonly pool: HeldItemChargePool;
-  readonly actionResources: BattleTurnResources;
-  readonly healing: number;
-}): BattleState {
-  const { state, actor, pool, actionResources, healing } = input;
   const debited: CharacterBattleCreatureState = {
     ...actor,
-    origin: {
-      ...actor.origin,
-      heldItemChargePool: pool,
+    origin: { ...actor.origin, heldItemChargePool: pool },
+  };
+  const next = effect(
+    {
+      ...stateWithCreature(state, actor.combatantId, debited),
+      currentTurnResources: action.success,
     },
-  };
-  return {
-    ...state,
-    combatants: new Map(state.combatants).set(
-      actor.combatantId,
-      applyHpHealing(debited, healing),
-    ),
-    currentTurnResources: actionResources,
-  };
-}
-
-function answersHeldChargeRoll(
-  fill: BattleFill,
-  hole: BattleUnitFeatureRollHole,
-): fill is BattleRolledDiceFill {
-  return fill.kind === "rolledDice" && fill.holeId === hole.holeId;
-}
-
-function heldItemRollIssue(
-  fill: BattleRolledDiceFill,
-  expr: DiceExpr,
-): string | null {
-  if (fill.weaponDamageDiceRollChoice !== undefined)
-    return "Attack damage selections do not belong to this held item roll.";
-  return validateRolledDiceFillForDiceExpr(fill, expr);
+    debited,
+  );
+  return { tag: "resolved", state: next, snapshot: snapshotBattle(next) };
 }

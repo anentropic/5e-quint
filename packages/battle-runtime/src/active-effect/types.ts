@@ -40,6 +40,7 @@ import type {
   DamageDieSize,
   DifficultyClass,
   MovementFeet,
+  NonNegativeInteger,
   ReadonlyNonEmptyArray,
   Round as RoundType,
 } from "@dnd/shared/types";
@@ -104,7 +105,7 @@ export type {
   BattleActiveEffectExpiration,
   TurnAnchoredBattleActiveEffectExpiration,
 } from "./expiration.ts";
-import type { BattleActiveEffectSource } from "./source.ts";
+import type { BattleActiveEffectSource, OutlivesSource } from "./source.ts";
 
 export type AreaSpellEffectHeightenedRepeatSaveRider = null | {
   readonly kind: "heightenedSpellTargetDisadvantage";
@@ -309,6 +310,12 @@ export type MarkedDamageRiderRetargetTiming = "sameTurn" | "laterTurn";
 export type BattleTurnAnchor = {
   readonly actorId: CombatantId;
   readonly round: RoundType;
+};
+/** What makes an area damage a creature without a save. */
+export type DamageWithoutSaveTrigger = "firstEntryOnTurn" | "turnEndInArea";
+/** The creatures each trigger damaged this turn; one doesn't use up the other. */
+export type DamagedWithoutSaveThisTurn = {
+  readonly [Trigger in DamageWithoutSaveTrigger]: readonly CombatantId[];
 };
 export type MarkedDamageRiderTransferState =
   | {
@@ -661,10 +668,12 @@ export type SpellDemiplaneTransport = {
 };
 
 type ConditionActiveEffectFields = BattleActiveEffectSource &
+  Partial<OutlivesSource> &
   BattleReplayAddressableEffect & {
     readonly kind: "condition";
     /**
-     * Present when a spell gives the conditions: they are a magical effect's.
+     * Present when a spell or a magic item gives the conditions: they are a
+     * magical effect's.
      * A feature's or a monster's nonmagical condition leaves it out.
      */
     readonly magical?: true;
@@ -778,6 +787,7 @@ export type WoundFacts = {
  * the creature, or when a creature stanches it.
  */
 export type WoundActiveEffect = BattleActiveEffectSource &
+  OutlivesSource &
   BattleReplayAddressableEffect &
   WoundFacts & {
     readonly kind: "wound";
@@ -793,6 +803,7 @@ export type WoundActiveEffect = BattleActiveEffectSource &
  * extinguishes the fire on itself, or the table rules that it goes out.
  */
 export type BurningActiveEffect = BattleActiveEffectSource &
+  OutlivesSource &
   BattleReplayAddressableEffect & {
     readonly kind: "burning";
     readonly expiresAt: BattleFireActiveEffectExpiration;
@@ -839,7 +850,7 @@ export type AttachedMonsterActiveEffect = BattleActiveEffectSource &
 export type MonsterCovering = {
   readonly condition: AttachmentCondition;
   /** The levels suffocating has given it, which it loses once uncovered. */
-  readonly exhaustionLevelsGained: number;
+  readonly exhaustionLevelsGained: NonNegativeInteger;
 };
 
 /**
@@ -1042,8 +1053,7 @@ export type BattleActiveEffect = (
   | (BattleSpellEffectBase & {
       readonly kind: "persistentAreaSaveConditionEscape";
       readonly areaId: BattleAreaId;
-      readonly entrySavedThisTurn: readonly CombatantId[];
-      readonly startTurnSavedThisTurn: readonly CombatantId[];
+      readonly savedThisTurn: readonly CombatantId[];
       readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
     })
   | (BattleSpellEffectBase & {
@@ -1062,6 +1072,11 @@ export type BattleActiveEffect = (
         readonly appearanceOccurrence: BattleTurnAnchor;
         readonly areaId: BattleAreaId;
         readonly savedThisTurn: readonly CombatantId[];
+        /**
+         * The creatures the area damaged this turn without a save, apart from
+         * its saves. Always empty for an area that only damages on a save.
+         */
+        readonly damagedWithoutSaveThisTurn: DamagedWithoutSaveThisTurn;
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       })
   | (BattleSpellEffectBase &
@@ -1088,6 +1103,40 @@ export type BattleActiveEffect = (
         readonly unaffectedCreatureIds: readonly CombatantId[];
         readonly targetVisibility?: "caster_can_see";
         readonly damageType: DamageType;
+        readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
+      })
+  | (BattleSpellEffectBase &
+      BattleReplayAddressableEffect & {
+        readonly kind: "persistentAreaSaveDamage";
+        // Something the spell put in a space, and the area around it (Guardian
+        // of Faith).
+        readonly lifecycle: "spatialManifestation";
+        /** The turn the spell was cast on: with its procedure, its casting. */
+        readonly castOn: BattleTurnAnchor;
+        readonly areaId: BattleAreaId;
+        readonly savedThisTurn: readonly CombatantId[];
+        /**
+         * The damage the spell has dealt, before the creatures' defenses. It
+         * ends once this reaches its total.
+         */
+        readonly damageDealt: NonNegativeInteger;
+        readonly expiresAt: Extract<
+          BattleActiveEffectExpiration,
+          { readonly kind: "duration" }
+        >;
+      })
+  | (BattleSpellEffectBase &
+      BattleReplayAddressableEffect & {
+        readonly kind: "persistentAreaSaveDamage";
+        // Something the spell put in a space, and the area around it, which
+        // its caster moves when they move on their turn (Conjure Animals).
+        readonly lifecycle: "casterMoveReposition";
+        /** The turn the spell was cast on: with its procedure, its casting. */
+        readonly castOn: BattleTurnAnchor;
+        readonly areaId: BattleAreaId;
+        readonly savedThisTurn: readonly CombatantId[];
+        /** How far its caster has moved it this turn. */
+        readonly movedFeetThisTurn: MovementFeet;
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       })
   | (BattleSpellEffectBase & {
@@ -1333,6 +1382,8 @@ export type BattleActiveEffect = (
   | (BattleSpellEffectBase &
       BattleReplayAddressableEffect & {
         readonly kind: "spellGrantedActionResource";
+        /** The spell that made it: castings of one spell give one action. */
+        readonly spellCombiningKey: SpellCombiningKey;
         readonly restriction: AttackOnceOrDashDisengageHideUtilizeActionRestriction;
         readonly expiresAt: BattleActiveEffectExpiration;
       })
@@ -1730,5 +1781,23 @@ export type OriginAttachedPersistentAreaSaveDamageActiveEffect = Extract<
   {
     readonly kind: "persistentAreaSaveDamage";
     readonly lifecycle: "originAttached";
+  }
+>;
+
+/** A Guardian of Faith-shaped manifestation's active effect: a persistent save-damage area around something the spell put in a space. */
+export type SpatialManifestationPersistentAreaSaveDamageActiveEffect = Extract<
+  BattleActiveEffect,
+  {
+    readonly kind: "persistentAreaSaveDamage";
+    readonly lifecycle: "spatialManifestation";
+  }
+>;
+
+/** A Conjure Animals-shaped pack's active effect: a persistent save-damage area around something its caster moves along with their own movement. */
+export type CasterMoveRepositionPersistentAreaSaveDamageActiveEffect = Extract<
+  BattleActiveEffect,
+  {
+    readonly kind: "persistentAreaSaveDamage";
+    readonly lifecycle: "casterMoveReposition";
   }
 >;

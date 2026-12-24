@@ -262,11 +262,12 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
       hp: Hp(10),
     });
     const stable = fighter(afterHit(state, BITE));
-    const healed = applyHpHealing(stable, 5);
+    const healed = applyHpHealing(state, stable, 5);
     const { damaged } = resolveHpDamage({
       state,
       target: healed,
       damageAmount: 5,
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
 
@@ -287,10 +288,14 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
       state: stable,
       target: fighter(stable),
       damageAmount: 3,
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
     const recovered = applyStartTurnDeathSavingThrow(
-      new Map(stable.combatants).set(fighterId, dying),
+      {
+        ...stable,
+        combatants: new Map(stable.combatants).set(fighterId, dying),
+      },
       fighterId,
       unmodifiedDeathSavingThrowRoll(d20Roll(20)),
     ).get(fighterId);
@@ -325,7 +330,7 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
 
   test("healing wakes it, and leaves it Poisoned and Paralyzed", () => {
     const hit = afterHit(battleAgainst("phase_spider", 5), BITE);
-    const healed = withFighter(hit, applyHpHealing(fighter(hit), 9));
+    const healed = withFighter(hit, applyHpHealing(hit, fighter(hit), 9));
 
     expect(Number(fighter(healed).hp)).toBe(9);
     expect(conditionsOf(healed)).toEqual(

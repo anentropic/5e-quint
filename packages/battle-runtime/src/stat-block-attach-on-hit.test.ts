@@ -10,7 +10,7 @@ import { describe, expect, test } from "vitest";
 import { battleStateWithAllocatedEffectForTest } from "./battle-effect-occurrence-allocation.test-support.ts";
 import { removeCombatantsFromBattle } from "./battle-reducer/combatant-removal.ts";
 import { battleAfterCreatureDies } from "./battle-reducer/damage-apply.ts";
-import { damageAmountAfterTargetAdjustments } from "./battle-reducer/damage-helpers.ts";
+import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
 import { effectiveWalkSpeed } from "./battle-reducer/movement-speed.ts";
 import {
   attackDamageDispositionFill,
@@ -65,6 +65,16 @@ import {
   abilityCheckFill,
   requireCombatant,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import {
+  orcRelentlessEnduranceUnitId,
+  unitLibrary,
+} from "./unit-profile-admission-catalog.test-support.ts";
+import { ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE } from "./unit-profile-admission.test-support.ts";
+import {
+  castDeathWard,
+  damageProtections,
+  deathWardClericSeed,
+} from "./death-ward.test-support.ts";
 
 const PROBOSCIS = "Proboscis";
 const ATTACH = "Attach";
@@ -83,7 +93,10 @@ const DETACH_DC = { cloaker: 14, darkmantle: 13 } as const;
 const battle = (
   attacker: Attacker,
   target:
-    | { readonly seed: Partial<Parameters<typeof characterSeed>[0]> }
+    | {
+        readonly seed: Partial<Parameters<typeof characterSeed>[0]>;
+        readonly character?: typeof characterSeed;
+      }
     | { readonly monster: string } = { seed: {} },
 ): BattleState =>
   startBattleRight({
@@ -92,7 +105,7 @@ const battle = (
       monster(attacker, goblinId, 20),
       "monster" in target
         ? monster(target.monster, fighterId, 10)
-        : characterSeed({
+        : (target.character ?? characterSeed)({
             initiative: 10,
             currentHp: 200,
             maxHp: 200,
@@ -475,6 +488,21 @@ describe("battle runtime: a cloaker on its target", () => {
     expect(isAttached(after)).toBe(true);
   });
 
+  test("it halves damage of two types once, not each type", () => {
+    const turn = afterTurnOf(attached("cloaker"), goblinId);
+
+    expect(
+      damageTakenByTarget(
+        turn,
+        requireCombatant(turn, goblinId),
+        new Map([
+          ["slashing", 7],
+          ["radiant", 5],
+        ]),
+      ),
+    ).toEqual({ damageAmount: 6, damageTypes: ["slashing", "radiant"] });
+  });
+
   test("the target's own Resistance doesn't lower what it takes", () => {
     const turn = afterTurnOf(attached("cloaker"), goblinId);
     const resistant = battleStateWithAllocatedEffectForTest({
@@ -534,17 +562,54 @@ describe("battle runtime: a cloaker on its target", () => {
     }
   });
 
+  test("a blow that would drop its target offers Relentless Endurance", () => {
+    const orc = { unit: unitLibrary.requireUnit(orcRelentlessEnduranceUnitId) };
+    const hit = attached(
+      "cloaker",
+      undefined,
+      battle("cloaker", {
+        seed: {
+          currentHp: 15,
+          resources: [orc],
+          characterUnitRefs: [
+            {
+              ...orc,
+              supportProfiles: [ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE],
+            },
+          ],
+        },
+      }),
+    );
+    const turn = afterTurnOf(hit, goblinId);
+    const asked = requireHole(struck(turn), "attackDamageDisposition");
+    if (asked.kind !== "attackDamageDisposition") return failNoEffect();
+    const after = asked.choices.map((choice) => {
+      const { state } = requireResolved(
+        struck(turn, [attackDamageDispositionFill(asked, choice)]),
+      );
+      return [choice.kind, requireCombatant(state, fighterId).hp];
+    });
+
+    expect(asked.targetId).toBe(fighterId);
+    expect(pendingHolesRoundTrip(struck(turn))).toEqual([asked]);
+    expect(after).toEqual([
+      ["ordinaryDamage", 0],
+      ["zeroHitPointReplacement", 1],
+    ]);
+  });
+
   test("a blow lands in full once its target is dead", () => {
     const free = afterTurnOf(battle("cloaker"), goblinId);
     const full = monsterHpLost(free, requireResolved(struck(free)).state);
     const turn = afterTurnOf(attached("cloaker"), goblinId);
     const cloaker = requireCombatant(turn, goblinId);
     const target = requireCombatant(turn, fighterId);
-    const adjusted = (state: BattleState) =>
-      damageAmountAfterTargetAdjustments(state, cloaker, full, "slashing");
+    const taken = (state: BattleState) =>
+      damageTakenByTarget(state, cloaker, new Map([["slashing", full]]))
+        .damageAmount;
 
-    expect(adjusted(turn)).toBe(Math.floor(full / 2));
-    expect(adjusted(battleAfterCreatureDies(turn, target))).toBe(full);
+    expect(taken(turn)).toBe(Math.floor(full / 2));
+    expect(taken(battleAfterCreatureDies(turn, target))).toBe(full);
   });
 
   test("the blow that kills it still hurts the target, then it is off", () => {
@@ -660,12 +725,58 @@ describe("battle runtime: a darkmantle that covers its target", () => {
     expect(exhaustion(after)).toBe(4);
   });
 
+  test("Death Ward negates that death once, and ends", () => {
+    const warded = castDeathWard(
+      battle("darkmantle", {
+        seed: { initiative: 30 },
+        character: deathWardClericSeed,
+      }),
+      fighterId,
+      fighterId,
+    ).state;
+    const hit = covered(afterTurnOf(warded, fighterId));
+    const nearly: BattleState = {
+      ...hit,
+      combatants: new Map(hit.combatants).set(fighterId, {
+        ...requireCombatant(hit, fighterId),
+        exhaustionLevel: 5,
+      }),
+    };
+    const afterItsTurn = (state: BattleState) =>
+      afterTurnOf(
+        afterTurnOf(afterTurnOf(state, goblinId), helperId),
+        fighterId,
+      );
+    const spared = afterItsTurn(nearly);
+
+    expect(damageProtections(nearly, fighterId)).toHaveLength(1);
+    expect(requireCombatant(spared, fighterId)).toMatchObject({
+      hp: requireCombatant(nearly, fighterId).hp,
+      exhaustionLevel: 5,
+    });
+    expect(attachments(spared)[0]?.covering?.exhaustionLevelsGained).toBe(0);
+    expect(damageProtections(spared, fighterId)).toEqual([]);
+    expect(
+      zeroHpLifecycleIsTerminal(
+        requireCombatant(afterItsTurn(spared), fighterId),
+      ),
+    ).toBe(true);
+  });
+
   test("a creature immune to Exhaustion doesn't gain any", () => {
     const hit = covered(battle("darkmantle", { monster: "skeleton" }));
     const after = afterTurnOf(afterTurnOf(hit, goblinId), fighterId);
 
     expect(combatantHasCondition(hit, "blinded")).toBe(true);
     expect(exhaustion(after)).toBe(0);
+  });
+
+  test("Greater Magic Resistance doesn't stop it", () => {
+    const hit = covered(battle("darkmantle", { monster: "rakshasa" }));
+
+    expect(exhaustion(afterTurnOf(afterTurnOf(hit, goblinId), fighterId))).toBe(
+      1,
+    );
   });
 });
 
@@ -775,6 +886,9 @@ describe("battle runtime: detaching a monster", () => {
         skill: "athletics",
         dc,
       });
+      expect(requireHole(pending, "abilityCheck")).not.toHaveProperty(
+        "helperReachRequest",
+      );
       expect(pendingHolesRoundTrip(pending)).toEqual(
         offer(turn, "detachCreature").initialHoles,
       );
@@ -790,12 +904,14 @@ describe("battle runtime: detaching a monster", () => {
       fighterId,
     );
     const dc = DETACH_DC.cloaker;
-    const fill = abilityCheckFill(
-      requireHole(taken(turn, "detachCreature"), "abilityCheck"),
-      dc,
-      [detacherInReach(helperId)],
-    );
+    const pending = requireNeedsHoles(taken(turn, "detachCreature"));
+    const hole = requireHole(pending, "abilityCheck");
+    const fill = abilityCheckFill(hole, dc, [detacherInReach(helperId)]);
 
+    expect(hole).toMatchObject({
+      helperReachRequest: detacherInReach(helperId),
+    });
+    expect(pendingHolesRoundTrip(pending)).toEqual([hole]);
     expect(
       Schema.decodeUnknownSync(BattleFillSchema)(
         Schema.encodeSync(BattleFillSchema)(fill),

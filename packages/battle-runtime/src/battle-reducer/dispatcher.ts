@@ -56,6 +56,7 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 
 import { Match } from "effect";
 import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
+import { resolveLightExposureReport } from "./light-exposure-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
 
@@ -219,14 +220,19 @@ import {
   resolveReleaseReadiedMovementCommand,
   resolveReleaseReadiedSpellCommand,
 } from "./readied-release.ts";
+import { isCompelledBehaviorFollowUpSubject } from "./compelled-behavior-follow-up.ts";
 import {
-  isCompelledBehaviorFollowUpSubject,
   pendingCompelledBehaviorObligationIssue,
   resolveCompelledHaltEndTurn,
   resolveCompelledBehaviorFollowUp,
 } from "./compelled-behavior-procedures.ts";
 import { compelledHaltSuppressionIssue } from "./compelled-behavior-halt.ts";
 import { pendingDirectedMoveObligationIssue } from "./directed-move-discovery.ts";
+import {
+  isHeldItemDestructionRollSubject,
+  owedDestructionRollIssue,
+  resolveHeldItemDestructionRoll,
+} from "./held-item-spell-destruction.ts";
 import {
   type DirectedMoveSubject,
   isDirectedMoveSubject,
@@ -694,7 +700,11 @@ function resolveBattleSubjectThroughD20TestRerolls(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): BattleResolutionResult {
-  if (subjectResumesActiveReplay(input, options)) {
+  if (
+    subjectResumesActiveReplay(input, options) ||
+    // The release of a readied action folds the decisions on the action's rolls.
+    options.readiedActionActorId !== undefined
+  ) {
     return resolveBattleSubjectAfterD20TestRerolls(input, options);
   }
   const d20TestRerolls = resolveD20TestRerollFills({
@@ -743,6 +753,7 @@ const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
 const TABLE_REPORT_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
+  "reportLightExposure",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -772,6 +783,8 @@ function resolveTableReport(
         resolveReportReadyTriggerCommand({ ...input, subject: report }),
       reportEmanationAuraMembers: (report) =>
         resolveEmanationAuraMembersReport({ ...input, subject: report }),
+      reportLightExposure: (report) =>
+        resolveLightExposureReport({ ...input, subject: report }),
     }),
   );
 }
@@ -1142,6 +1155,7 @@ function battleSubjectHasWrongActor(
     options.interruptRouteOptions.replayParentPosition === undefined &&
     !isLegendaryAttackSubject(input.state, input.subject) &&
     !isReleaseGrappleSubject(input.subject) &&
+    !isHeldItemDestructionRollSubject(input.subject) &&
     !isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(input.subject)
   );
 }
@@ -1219,9 +1233,13 @@ function battleSubjectObligationAdmissionResult(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
-  const turnStartIssue = pendingTurnStartIssue(input);
-  if (turnStartIssue !== null) {
-    return invalidResult(input.state, "staleSubject", turnStartIssue);
+  // An item rolls for its last charge whatever its holder or the turn owes.
+  if (isHeldItemDestructionRollSubject(input.subject)) return null;
+  const turnIssue =
+    pendingTurnStartIssue(input) ??
+    owedDestructionRollIssue(input.state, input.subject);
+  if (turnIssue !== null) {
+    return invalidResult(input.state, "staleSubject", turnIssue);
   }
   const awayFromBattlefieldIssue = awayFromBattlefieldAdmissionResult(input);
   if (awayFromBattlefieldIssue !== null) return awayFromBattlefieldIssue;
@@ -1440,6 +1458,12 @@ function routeImmediateBattleSubject(
           subject,
           resolveHeldItemChargeActivation({ ...input, subject }),
         ),
+      } as const;
+    }
+    if (isHeldItemDestructionRollSubject(subject)) {
+      return {
+        kind: "immediate",
+        result: resolveHeldItemDestructionRoll({ ...input, subject }),
       } as const;
     }
     if (subject.command === "resolveFallDamageLanding") {

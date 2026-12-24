@@ -300,7 +300,8 @@ export function attackDamageDispositionHole(input: {
 
 type ZeroHitPointReplacementDispositionInput = {
   readonly state: BattleState;
-  readonly damageSourceId: CombatantId;
+  /** The creature that deals the damage, if any does. */
+  readonly damageSourceId?: CombatantId;
   readonly target: BattleCreatureState;
   readonly holeKey?: {
     readonly holeId: BattleHoleId;
@@ -346,7 +347,7 @@ export function zeroHitPointReplacementDispositionHoleForProjection(
           input.holeKey?.holeInstanceKey ??
           damageDispositionHoleInstanceForTarget(input.target.combatantId),
         label: input.holeKey?.label ?? "Damage disposition",
-        attackerId: input.damageSourceId,
+        ...optionalProperty("attackerId", input.damageSourceId),
         targetId: input.target.combatantId,
         choices,
       }

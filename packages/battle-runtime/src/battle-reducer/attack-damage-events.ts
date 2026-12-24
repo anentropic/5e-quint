@@ -27,11 +27,12 @@ import { attackHitPointMaximumDecrease } from "../statblock-attack-hit-point-max
 import { FRENZY_DAMAGE_TYPE_HOLE_ID } from "./battle-runtime-protocol.ts";
 import { isSpellEmanationTargetDamageTypeHoleId } from "./spell-emanation-target-damage.ts";
 import {
-  adjustedDamageAmounts,
-  damageAmountByTypeAfterTargetAdjustments,
   damageAmountByTypeEntriesToMap,
   entriesAfterProportionalDamageReduction,
   type DamageAmountByTypeEntry,
+  damageTakenByTarget,
+  type DamageTaken,
+  damageTakenWithLinkedAmount,
 } from "./damage-helpers.ts";
 
 /**
@@ -81,18 +82,26 @@ export function attackDamageEventEntries(
     : event.damageByTypeBeforeTargetAdjustments;
 }
 
+/** The attack's damage that the target takes. */
+export function attackDamageEventTakenByTarget(
+  state: BattleState,
+  target: BattleCreatureState,
+  event: BattleAttackDamageEvent,
+): DamageTaken & { readonly damageAmount: DamageAmount } {
+  const taken = damageTakenByTarget(
+    state,
+    target,
+    damageAmountByTypeEntriesToMap(attackDamageEventEntries(event)),
+  );
+  return { ...taken, damageAmount: toDamageAmount(taken.damageAmount) };
+}
+
 export function attackDamageEventAmountForTarget(
   state: BattleState,
   target: BattleCreatureState,
   event: BattleAttackDamageEvent,
 ): DamageAmount {
-  return toDamageAmount(
-    damageAmountByTypeAfterTargetAdjustments(
-      state,
-      target,
-      damageAmountByTypeEntriesToMap(attackDamageEventEntries(event)),
-    ),
-  );
+  return attackDamageEventTakenByTarget(state, target, event).damageAmount;
 }
 
 /**
@@ -108,15 +117,17 @@ export function attackDamageEventHitPointMaximumDecrease(
 ): SettledHitPointMaximumDecrease | undefined {
   const decrease = attackHitPointMaximumDecrease(attack);
   if (decrease === undefined || target === undefined) return undefined;
-  const { total, linked } = adjustedDamageAmounts(
-    state,
-    target,
-    damageAmountByTypeEntriesToMap(attackDamageEventEntries(event)),
-    decrease.damageType,
-  );
   return {
     floor: decrease.floor,
-    damageTaken: decrease.damageType === undefined ? total : linked,
+    damageTaken:
+      decrease.damageType === undefined
+        ? attackDamageEventAmountForTarget(state, target, event)
+        : damageTakenWithLinkedAmount(
+            state,
+            target,
+            damageAmountByTypeEntriesToMap(attackDamageEventEntries(event)),
+            decrease.damageType,
+          ).linked,
   };
 }
 
@@ -178,6 +189,19 @@ export function damageAmountByTypeEntriesAfterScalarReduction(
   return entriesAfterProportionalDamageReduction(entries, reductionAmount);
 }
 
+const ATTACK_HIT_REPLAY_FILL_KINDS: ReadonlySet<BattleFill["kind"]> = new Set([
+  "targetChoice",
+  "targetSpatialFacts",
+  "targetingSaveInterdictionOutcome",
+  "attackRoll",
+  "weaponDropPosition",
+]);
+
+/**
+ * The attack's answers up to its hit, which a Reaction to the hit resumes from.
+ * They include a ward's save that let the attack through, so it isn't asked for
+ * again.
+ */
 export function attackFillsForAttackHitReplay(
   fills: readonly BattleFill[],
   acceptedMasteryReplacement?: Extract<
@@ -187,10 +211,7 @@ export function attackFillsForAttackHitReplay(
 ): readonly BattleFill[] {
   return fills.filter(
     (fill) =>
-      fill.kind === "targetChoice" ||
-      fill.kind === "targetSpatialFacts" ||
-      fill.kind === "attackRoll" ||
-      fill.kind === "weaponDropPosition" ||
+      ATTACK_HIT_REPLAY_FILL_KINDS.has(fill.kind) ||
       fill === acceptedMasteryReplacement ||
       (fill.kind === "damageTypeChoice" &&
         (fill.holeId === FRENZY_DAMAGE_TYPE_HOLE_ID ||

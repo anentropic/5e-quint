@@ -10,6 +10,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_LETHARGY_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.MOVEMENT.FRONTIER_AND_RESOURCE_SPEND
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.UNPROVOKING_MOVEMENT
 
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { attachmentsLetAttackTarget, attachmentsOf } from "./attachments.ts";
@@ -39,6 +40,7 @@ import {
   type BattleCreatureState,
   type BattleGrappleHoldRejection,
   type BattleGrappleLink,
+  type BattleHandGrappleLink,
   type BattleMovementHole,
   type BattleOpportunityAttackThreat,
   type BattleOpportunityAttackSelection,
@@ -52,10 +54,9 @@ import { attackTargetConstraint } from "./statblock-attacks.ts";
 import { attackActionOptionsForActor } from "./attack-damage-apply.ts";
 import { combatantHasGrapplerSupportProfile } from "./grappler-support-profile.ts";
 import {
-  combatantCanTakeReactions,
+  combatantCanTakeOpportunityAttackReaction,
   currentActorId,
   firstFreeHand,
-  grappledBy,
 } from "./creature-state-leaves.ts";
 import type { BattleObserverSenses } from "./observer-sight.ts";
 import {
@@ -64,12 +65,13 @@ import {
 } from "./opportunity-attack-sight.ts";
 import { isPresentSpawnedCompanionCombatant } from "../spawned-companion-state.ts";
 import { GRAPPLE_TARGET_REACH_FEET } from "./domain-constants.ts";
-import { conditionApplicationPreventedByConditionImmunity } from "./spell-condition-effects-helpers.ts";
+import { grappleTargetRejection } from "./stat-block-grapple.ts";
 import {
   activeDruidWildShapeForm,
   combatantD20AbilityModifier,
   combatantD20ProficiencyBonus,
   combatantEffectiveSize,
+  combatantStatBlockUnprovokingMovements,
 } from "./druid-wild-shape.ts";
 
 export {
@@ -90,7 +92,6 @@ export {
 export {
   attackExecutionSelectionMatchesOption,
   attackTargetDistanceFeet,
-  attackTargetIsLegal,
   attackTargetRangeBand,
 } from "./attack-spatial.ts";
 import {
@@ -259,6 +260,33 @@ export type OpportunityAttackThreatsForMovement =
   | { readonly tag: "invalid"; readonly message: string };
 
 /**
+ * Whether a movement of the mover's own can provoke Opportunity Attacks: not
+ * after Disengage, nor where a trait of its own or its Wild Shape form's Stat
+ * Block says so (SRD 5.2.1 animals.md, "Deer", Agile: "when it moves out of an
+ * enemy's reach"; "Giant Owl", Flyby: "when it flies out of an enemy's
+ * reach"). Without a `speedKind`, whether some movement of its can.
+ */
+function movementMayProvokeOpportunityAttacks(
+  state: BattleState,
+  moverId: CombatantId,
+  speedKind: BattleMovementSpeedKind | undefined,
+): boolean {
+  if (
+    moverId === currentActorId(state) &&
+    state.currentTurnResources.disengaged
+  ) {
+    return false;
+  }
+  const mover = state.combatants.get(moverId);
+  return (
+    mover === undefined ||
+    !combatantStatBlockUnprovokingMovements(state, mover).some(
+      (movement) => movement === "any" || movement === speedKind,
+    )
+  );
+}
+
+/**
  * The table's threats that open an Opportunity Attack: the reactor can take
  * the Reaction with that attack, and sees the mover (SRD 5.2.1
  * playing-the-game.md, "Opportunity Attacks": "a creature that you can see").
@@ -269,15 +297,18 @@ export function opportunityAttackThreatsForMovement(
   battleObserverSenses: BattleObserverSenses | undefined,
 ): OpportunityAttackThreatsForMovement {
   if (
-    movement.moverId === currentActorId(state) &&
-    state.currentTurnResources.disengaged
+    !movementMayProvokeOpportunityAttacks(
+      state,
+      movement.moverId,
+      movement.speedKind,
+    )
   ) {
     return { tag: "ok", threats: [] };
   }
   const threats: BattleOpportunityAttackThreat[] = [];
   for (const threat of movement.provokedOpportunityAttacks) {
     if (
-      !combatantCanTakeReactions(
+      !combatantCanTakeOpportunityAttackReaction(
         state,
         state.combatants.get(threat.reactorId),
       ) ||
@@ -432,19 +463,24 @@ export function opportunityAttackLeavesReach(input: {
  * places the mover. A reactor that only a special sense could show the mover is
  * listed; the threat's spatial facts settle that when the mover moves. A
  * character's class and species senses need the session's
- * `battleObserverSenses` (`battleObserverSensesForContext`).
+ * `battleObserverSenses` (`battleObserverSensesForContext`). Give the mover's
+ * `speedKind` when it is known: a creature with Flyby provokes nothing while it
+ * flies, but does when it walks.
  */
 export function opportunityAttackExecutionCandidates(
   state: BattleState,
   reactorId: CombatantId,
   moverId: CombatantId,
   battleObserverSenses?: BattleObserverSenses,
+  speedKind?: BattleMovementSpeedKind,
 ): readonly BattleOpportunityAttackExecutionCandidate[] {
   if (
     reactorId === moverId ||
-    (moverId === currentActorId(state) &&
-      state.currentTurnResources.disengaged) ||
-    !combatantCanTakeReactions(state, state.combatants.get(reactorId)) ||
+    !movementMayProvokeOpportunityAttacks(state, moverId, speedKind) ||
+    !combatantCanTakeOpportunityAttackReaction(
+      state,
+      state.combatants.get(reactorId),
+    ) ||
     !opportunityAttackReactorMaySee(
       state,
       reactorId,
@@ -553,13 +589,17 @@ export function grappleLinkForTarget(
   return { tag: "ok", link: hold.link };
 }
 
+const GRAPPLE_TARGET_REJECTION_MESSAGES = {
+  targetAlreadyGrappled: "Grapple target is already Grappled.",
+  targetImmune: "Grapple target is immune to the Grappled condition.",
+} as const;
+
 /**
- * The grapple `grapplerId` would hold `targetId` in, however it began: another
- * combatant, not already Grappled, able to have the Grappled condition, held
- * with the grappler's first free hand (SRD 5.2.1 Grappling, "However a grapple
- * is initiated, it follows these rules" and "One Grapple per Hand"; Immunity).
- * How the grapple began sets its other limits, such as the Unarmed Strike's
- * size limit, and its reach, which each caller supplies as a table fact.
+ * The grapple `grapplerId` would hold `targetId` in with its first free hand
+ * (SRD 5.2.1 Grappling, "One Grapple per Hand"), however that grapple began:
+ * the target is another combatant that a grapple can take hold of. How the
+ * grapple began sets its other limits, such as the Unarmed Strike's size
+ * limit, and its reach, which each caller supplies as a table fact.
  */
 export function grappleHoldForTarget(
   state: BattleState,
@@ -568,7 +608,7 @@ export function grappleHoldForTarget(
 ):
   | {
       readonly tag: "ok";
-      readonly link: BattleGrappleLink;
+      readonly link: BattleHandGrappleLink;
       readonly grappler: BattleCreatureState;
       readonly target: BattleCreatureState;
     }
@@ -600,11 +640,12 @@ export function grappleHoldForTarget(
       message: "Grapple target must be a creature other than the grappler.",
     };
   }
-  if (grappledBy(state, targetId) !== undefined) {
+  const targetRejection = grappleTargetRejection(state, target);
+  if (targetRejection !== null) {
     return {
       tag: "rejected",
-      rejection: "targetAlreadyGrappled",
-      message: "Grapple target is already Grappled.",
+      rejection: targetRejection,
+      message: GRAPPLE_TARGET_REJECTION_MESSAGES[targetRejection],
     };
   }
   if (activeDruidWildShapeForm(state, grappler) !== null) {
@@ -621,15 +662,6 @@ export function grappleHoldForTarget(
       tag: "rejected",
       rejection: "noFreeHand",
       message: "Grapple requires a free hand.",
-    };
-  }
-  if (
-    conditionApplicationPreventedByConditionImmunity(state, target, "grappled")
-  ) {
-    return {
-      tag: "rejected",
-      rejection: "targetImmune",
-      message: "Grapple target is immune to the Grappled condition.",
     };
   }
   return {

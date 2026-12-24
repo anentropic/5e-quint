@@ -9,6 +9,7 @@
 import { attackRequiresObjectFlammability } from "./burning.ts";
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
+import { projectileDeflectionRequest } from "./projectile-deflection.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
 import {
   combatantIdsOnBattlefield,
@@ -87,6 +88,7 @@ import {
 import {
   type BattleActDiscoveryCandidate,
   type BattleAbilityCheckHole,
+  type BattleAbilityCheckSpatialFact,
   type BattleFill,
   type BattleHoleId,
   type BattleCreatureState,
@@ -220,7 +222,7 @@ export function skillCheck(
     readonly holeId: BattleHoleId;
     readonly label: string;
     readonly dc: DifficultyClass;
-    readonly requiresTableSpatialFact?: true;
+    readonly helperReachRequest?: BattleAbilityCheckSpatialFact;
   },
 ): BattleSkillCheck {
   const { rollMode, stateAfterCheck } = abilityCheckRoll(state, actorId, {
@@ -242,10 +244,7 @@ export function skillCheck(
         state.combatants.get(actorId),
         check.skill,
       ),
-      ...optionalProperty(
-        "requiresTableSpatialFact",
-        hole.requiresTableSpatialFact,
-      ),
+      ...optionalProperty("helperReachRequest", hole.helperReachRequest),
       ...optionalProperty(
         "d20TestDieMinimum",
         abilityCheckD20TestDieMinimumOption(
@@ -257,6 +256,19 @@ export function skillCheck(
     },
     stateAfterCheck,
   };
+}
+
+/** The table's fact that a check needs when it helps another creature. */
+function helperReachRequest(
+  kind: BattleAbilityCheckSpatialFact["kind"],
+  {
+    actorId,
+    targetId,
+  }: { readonly actorId: CombatantId; readonly targetId: CombatantId },
+): Pick<BattleAbilityCheckHole, "helperReachRequest"> {
+  return actorId === targetId
+    ? {}
+    : { helperReachRequest: { kind, actorId, targetId } };
 }
 
 export function hideSkillCheck(
@@ -323,9 +335,10 @@ export function escapeSpellRestraintSkillCheck(
       holeId: holeId(key),
       label: `Escape spell restraint Strength (Athletics) check (DC ${dc ?? 1})`,
       dc: dc ?? difficultyClass(1),
-      ...(input.actorId === input.targetId
-        ? {}
-        : { requiresTableSpatialFact: true }),
+      ...helperReachRequest(
+        "spellRestraintEscapeActorWithinTargetReach",
+        input,
+      ),
     },
   );
 }
@@ -346,9 +359,7 @@ export function stanchWoundSkillCheck(
       holeId: holeId(key),
       label: `Stanch wound Wisdom (Medicine) check (DC ${dc})`,
       dc,
-      ...(input.actorId === input.targetId
-        ? {}
-        : { requiresTableSpatialFact: true }),
+      ...helperReachRequest("woundStancherWithin5Feet", input),
     },
   );
 }
@@ -491,6 +502,7 @@ export function attackTargetHole(
           ? attack.attack.onHit.forcedMovementRider
           : undefined,
       ),
+      ...projectileDeflectionRequest(state, attack),
     },
     choices: attackTargetChoices(state, actorId, attack),
   };

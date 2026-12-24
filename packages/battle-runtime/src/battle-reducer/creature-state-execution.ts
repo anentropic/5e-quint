@@ -71,6 +71,7 @@ import {
 
 export {
   combatantCanTakeActions,
+  combatantCanTakeOpportunityAttackReaction,
   combatantCanTakeReactions,
 } from "./creature-state-leaves.ts";
 

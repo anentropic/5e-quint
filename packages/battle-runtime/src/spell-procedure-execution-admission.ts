@@ -360,6 +360,44 @@ export function spellProcedureExecution(
             }),
           ),
           Match.when(
+            {
+              lifecycle: { kind: "stationary" },
+              hazard: { kind: "damageWithoutSaveAfterAppearance" },
+            },
+            (stationary) => ({
+              ability: stationary.ability,
+              damage: stationary.damage,
+              dc: stationary.dc,
+              durationTicks: stationary.durationTicks,
+              hazard: stationary.hazard,
+              lifecycle: stationary.lifecycle,
+              procedure: stationary.procedure,
+              rangeFeet: stationary.rangeFeet,
+              spellCombiningKey: stationary.spell.spellCombiningKey,
+              targeting: stationary.targeting,
+              ...projectCastingFacts(stationary),
+            }),
+          ),
+          Match.when(
+            {
+              lifecycle: { kind: "stationary" },
+              hazard: { kind: "deflectingWindAfterAppearance" },
+            },
+            (stationary) => ({
+              ability: stationary.ability,
+              damage: stationary.damage,
+              dc: stationary.dc,
+              durationTicks: stationary.durationTicks,
+              hazard: stationary.hazard,
+              lifecycle: stationary.lifecycle,
+              procedure: stationary.procedure,
+              rangeFeet: stationary.rangeFeet,
+              spellCombiningKey: stationary.spell.spellCombiningKey,
+              targeting: stationary.targeting,
+              ...projectCastingFacts(stationary),
+            }),
+          ),
+          Match.when(
             { lifecycle: { kind: "originAttached" } },
             (originAttached) => ({
               ability: originAttached.ability,
@@ -373,6 +411,36 @@ export function spellProcedureExecution(
               spellCombiningKey: originAttached.spell.spellCombiningKey,
               targeting: originAttached.targeting,
               ...projectCastingFacts(originAttached),
+            }),
+          ),
+          Match.when(
+            { lifecycle: { kind: "spatialManifestation" } },
+            (manifestation) => ({
+              ability: manifestation.ability,
+              damage: manifestation.damage,
+              dc: manifestation.dc,
+              durationTicks: manifestation.durationTicks,
+              lifecycle: manifestation.lifecycle,
+              procedure: manifestation.procedure,
+              rangeFeet: manifestation.rangeFeet,
+              spellCombiningKey: manifestation.spell.spellCombiningKey,
+              targeting: manifestation.targeting,
+              ...projectCastingFacts(manifestation),
+            }),
+          ),
+          Match.when(
+            { lifecycle: { kind: "casterMoveReposition" } },
+            (pack) => ({
+              ability: pack.ability,
+              damage: pack.damage,
+              dc: pack.dc,
+              durationTicks: pack.durationTicks,
+              lifecycle: pack.lifecycle,
+              procedure: pack.procedure,
+              rangeFeet: pack.rangeFeet,
+              spellCombiningKey: pack.spell.spellCombiningKey,
+              targeting: pack.targeting,
+              ...projectCastingFacts(pack),
             }),
           ),
           Match.when(
@@ -1096,6 +1164,18 @@ function projectCastingFacts(
     ),
     Match.when(
       { access: { tag: "prepared" }, resource: { tag: "spellAccessFreeCast" } },
+      (selected) => ({
+        ...authoredNativeCastingCost(selected),
+        access: selected.access,
+        resource: selected.resource,
+        spellRuleFacts: {
+          ...selected.spell.spellDefinitionRuleFacts,
+          castingSource: selected.spell.castingSource,
+        },
+      }),
+    ),
+    Match.when(
+      { access: { tag: "prepared" }, resource: { tag: "heldItemCharges" } },
       (selected) => ({
         ...authoredNativeCastingCost(selected),
         access: selected.access,

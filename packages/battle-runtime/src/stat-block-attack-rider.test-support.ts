@@ -1,9 +1,13 @@
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { statBlockId } from "@dnd/shared/game-facts";
+import { STRICT_OBJECT_PARSE_OPTIONS } from "@dnd/shared/json-schema";
 import { movementFeet, resourceCount } from "@dnd/shared/types";
 import type { Condition, DamageType, MovementFeet } from "@dnd/shared/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
-import type { StatBlockRecord } from "@dnd/surface/surface/types";
+import type {
+  CreatureAttackRollMechanics,
+  StatBlockRecord,
+} from "@dnd/surface/surface/types";
 import { Result, Schema } from "effect";
 
 import { attackExecutionSelectionForOption } from "./battle-action-options.ts";
@@ -13,6 +17,14 @@ import {
   BattleCheckpointFrontierEnvelopeSchema,
   BattleSnapshotSchema,
 } from "./battle-reducer/battle-codecs.ts";
+import {
+  battleRuntimeSessionWithState,
+  type BattleRuntimeSession,
+} from "./battle-runtime-context.ts";
+import {
+  restoreBattleRuntimeContinuation,
+  retainBattleRuntimeContinuation,
+} from "./battle-runtime-transaction.ts";
 import {
   attackRollFill,
   attackTargetFill,
@@ -30,7 +42,7 @@ import {
   requireResolved,
   resolveBattleInterrupt,
   resolveBattleSubject,
-  startBattleRight,
+  startBattleSessionRight,
   statBlockCatalog,
   statBlockProcedurePresentationsForStateForTest,
   unitLibrary,
@@ -120,7 +132,7 @@ const withOnlyItsActions = (statBlock: StatBlockRecord): StatBlockRecord => {
  * A monster, as `goblinId`, that attacks a Medium fighter or another monster,
  * as `fighterId`, beside any `others`.
  */
-export const battleWith = (
+export const battleSessionWith = (
   attacker: string,
   options: {
     readonly target?: string;
@@ -131,7 +143,7 @@ export const battleWith = (
     readonly targetChosenDamageType?: DamageType;
   } = {},
 ) =>
-  startBattleRight({
+  startBattleSessionRight({
     battleId: battleId(`battle-attack-rider-${attacker}`),
     combatants: [
       monster(
@@ -154,33 +166,71 @@ export const battleWith = (
     ],
   });
 
+export const battleWith = (
+  ...input: Parameters<typeof battleSessionWith>
+): BattleState => battleSessionWith(...input).state;
+
+/** The battle read back from its save, once `edit` changed what that holds. */
+export const readBack = (
+  session: BattleRuntimeSession,
+  state: BattleState,
+  edit?: (saved: BattleState) => void,
+): Result.Result<BattleState, string> => {
+  const saved = structuredClone(
+    Result.getOrThrow(
+      retainBattleRuntimeContinuation(
+        battleRuntimeSessionWithState(session, state),
+        null,
+      ),
+    ),
+  );
+  for (const retained of saved.sessions) edit?.(retained.state);
+  return Result.map(
+    restoreBattleRuntimeContinuation(saved),
+    (restored) => restored.session.state,
+  );
+};
+
+/** What the hits of the monster's attacks do, as its battle stores them. */
+export const monsterHitEffects = (
+  state: BattleState,
+): readonly CreatureAttackRollMechanics["onHit"][number][] => {
+  const origin = state.combatants.get(goblinId)?.origin;
+  if (origin?.kind !== "statBlock") throw new Error("Expected the monster.");
+  return origin.execution.procedureBindings.flatMap(({ procedure }) =>
+    procedure.kind === "attack" ? [...procedure.attack.onHit] : [],
+  );
+};
+
 /** The monster's attack subject, with the notation of each damage component. */
 export const attackSubject = (
   state: BattleState,
   attackName: string,
   notation: StatBlockDamageComponentNotation = "static",
+  attackerId: CombatantId = goblinId,
 ) =>
   ({
     tag: "action",
-    actorId: goblinId,
+    actorId: attackerId,
     action: "attack",
-    ...attackSelection(state, attackName, notation),
+    ...attackSelection(state, attackName, notation, attackerId),
   }) as const satisfies BattleSubject;
 
 const attackSelection = (
   state: BattleState,
   attackName: string,
   notation: StatBlockDamageComponentNotation,
+  attackerId: CombatantId = goblinId,
 ) => {
   const names = new Map(
-    statBlockProcedurePresentationsForStateForTest(state, goblinId).flatMap(
+    statBlockProcedurePresentationsForStateForTest(state, attackerId).flatMap(
       (presentation) =>
         "name" in presentation
           ? [[presentation.procedureRef, presentation.name] as const]
           : [],
     ),
   );
-  const selection = attackActionOptionsForActor(state, goblinId)
+  const selection = attackActionOptionsForActor(state, attackerId)
     .flatMap((option) =>
       option.kind === "statBlockAttack" &&
       names.get(option.procedureRef) === attackName
@@ -222,6 +272,8 @@ type TestAttackRoll = Parameters<typeof attackRollFill>[1];
 export const rolledAttack = (input: {
   readonly state: BattleState;
   readonly attackName: string;
+  /** `goblinId`'s monster, unless another one attacks. */
+  readonly attackerId?: CombatantId;
   readonly targetId?: CombatantId;
   readonly facts?: readonly TargetFact[];
   readonly notation?: StatBlockDamageComponentNotation;
@@ -229,18 +281,19 @@ export const rolledAttack = (input: {
   /** How far apart the table says the two are, 5 feet when omitted. */
   readonly distanceFeet?: MovementFeet;
 }) => {
-  const { state } = input;
+  const { state, attackerId = goblinId } = input;
   const subject = attackSubject(
     state,
     input.attackName,
     input.notation ?? "rolled",
+    attackerId,
   );
   const target = attackTargetFill(
     requireHole(
       resolveBattleSubject({ state, subject, fills: [] }),
       "targetChoice",
     ),
-    goblinId,
+    attackerId,
     input.targetId ?? fighterId,
     undefined,
     input.facts ?? [],
@@ -341,6 +394,12 @@ export const snapshotRoundTrip = (state: BattleState) =>
     ),
   );
 
+/** Refuses a hole field that the schema doesn't know, as the MCP server does. */
+const encodedEnvelope = Schema.encodeSync(
+  BattleCheckpointFrontierEnvelopeSchema,
+  STRICT_OBJECT_PARSE_OPTIONS,
+);
+
 /**
  * What a battle asks for next, encoded with its checkpoint and read back. This
  * checks that each effect a hole names is one the checkpoint holds, of the kind
@@ -349,7 +408,7 @@ export const snapshotRoundTrip = (state: BattleState) =>
 export const pendingHolesRoundTrip = (pending: BattleResolutionResult) => {
   const { frontier, snapshot } = requireNeedsHoles(pending);
   if (frontier.kind !== "holes") throw new Error("Expected pending holes.");
-  const encoded = Schema.encodeSync(BattleCheckpointFrontierEnvelopeSchema)({
+  const encoded = encodedEnvelope({
     checkpoint: snapshot,
     frontier: { ...frontier, continuation: { kind: "ordinaryReplay" } },
   });
@@ -363,11 +422,7 @@ export const pendingHolesRoundTrip = (pending: BattleResolutionResult) => {
 export const offeredActsRoundTrip = (state: BattleState) => {
   const { frontier } = Schema.decodeUnknownSync(
     BattleCheckpointFrontierEnvelopeSchema,
-  )(
-    Schema.encodeSync(BattleCheckpointFrontierEnvelopeSchema)(
-      battleCheckpointFrontierEnvelope(state),
-    ),
-  );
+  )(encodedEnvelope(battleCheckpointFrontierEnvelope(state)));
   return frontier.kind === "acts" ? frontier.acts : [];
 };
 

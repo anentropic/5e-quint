@@ -11,8 +11,8 @@ import type {
 } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import { targetIsGrappledBy } from "./creature-state-leaves.ts";
+import { combatantIsBloodied } from "./hit-point-maximum.ts";
 import { attackerMovedStraightTowardTarget } from "./stat-block-straight-movement-rider.ts";
-import { combatantIsBloodied } from "./unit-feature-discovery.ts";
 
 type AttackCircumstances = {
   readonly state: BattleState;

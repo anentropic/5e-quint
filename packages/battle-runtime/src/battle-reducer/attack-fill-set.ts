@@ -77,6 +77,7 @@ import {
   isEnemyZeroHitPointTemporaryHitPointChoice,
   DamageRelationshipDecisionsByHole,
 } from "./damage-relationship-decisions.ts";
+import { answersSharedDamageDisposition } from "./shared-damage-disposition.ts";
 import {
   ATTACK_HIT_SPELL_CAST_REACTION_FACTS_FILLED_TWICE_MESSAGE,
   parseSpellCastReactionFactsFill,
@@ -1248,6 +1249,8 @@ function processAttackDamageDispositionFill(
   fill: Extract<BattleFill, { readonly kind: "attackDamageDisposition" }>,
   context: SelectedAttackFillContext,
 ): SelectedAttackFillProcessingResult {
+  // Read with the damage relationship answers, once the damage is dealt.
+  if (answersSharedDamageDisposition(fill)) return null;
   if (fill.holeId === ATTACK_DAMAGE_DISPOSITION_HOLE_ID) {
     return rememberSelectedAttackFill(
       context.damageDispositionFilled ? context.damageDisposition : undefined,
@@ -1441,21 +1444,32 @@ function validateUniqueAttackTargetSpatialFacts(
   return (
     validateUniqueAttackTargetDistanceFacts(spatialFacts) ??
     validateUniqueAttackSightFacts(spatialFacts) ??
-    validateUniqueAttackForcedMovementFacts(spatialFacts)
+    validateUniqueAttackMovementFacts(
+      spatialFacts,
+      "attackForcedMovement",
+      "Attack forced movement",
+    ) ??
+    validateUniqueAttackMovementFacts(
+      spatialFacts,
+      "attackerMovedStraightTowardTarget",
+      "Attacker straight movement",
+    )
   );
 }
 
-function validateUniqueAttackForcedMovementFacts(
+function validateUniqueAttackMovementFacts(
   facts: readonly BattleTargetSpatialFact[],
+  kind: "attackForcedMovement" | "attackerMovedStraightTowardTarget",
+  label: string,
 ): string | null {
-  const movedCreatures = facts.flatMap((fact) =>
-    fact.kind === "attackForcedMovement"
+  const movements = facts.flatMap((fact) =>
+    fact.kind === kind
       ? [JSON.stringify([fact.attackerId, fact.targetId])]
       : [],
   );
-  return new Set(movedCreatures).size === movedCreatures.length
+  return new Set(movements).size === movements.length
     ? null
-    : "Attack forced movement facts must contain at most one movement for each attacker and target.";
+    : `${label} facts must contain at most one movement for each attacker and target.`;
 }
 
 function validateUniqueAttackTargetDistanceFacts(

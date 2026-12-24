@@ -1577,6 +1577,7 @@ let Procedure : Type =
       , onHit : Optional (List Effect)
       , onSuccess : Optional { kind : Text }
       , options : Optional (List Text)
+      , perLivingHead : Optional Bool
       , rangeFeet : Optional Range
       , reachFeet : Optional Natural
       , spellAttackBonus : Optional { kind : Text, value : Integer }
@@ -1602,6 +1603,7 @@ let defaultProcedure : Procedure =
       , onHit = None (List Effect)
       , onSuccess = None { kind : Text }
       , options = None (List Text)
+      , perLivingHead = None Bool
       , rangeFeet = None Range
       , reachFeet = None Natural
       , spellAttackBonus = None { kind : Text, value : Integer }
@@ -1728,6 +1730,10 @@ let multiattack : Multiattack -> Procedure =
             , kind = "multiattack"
             , name = input.name
             }
+
+let multiattackPerLivingHead : Multiattack -> Procedure =
+      λ(input : Multiattack) ->
+        multiattack input // { perLivingHead = Some True }
 
 let MultiattackWithChoices : Type =
       { name : Text, dispatches : NonEmpty DispatchChoice }
@@ -1901,7 +1907,27 @@ let lairBonusUses
         }
 
 let TraitEffect : Type =
-      { kind : Text, uses : Optional TraitUses }
+      { kind : Text
+      , growthPreventedByDamageType : Optional Text
+      , headDiesAtDamageInTurn : Optional Natural
+      , heads : Optional Natural
+      , headsGrownPerDeadHead : Optional Natural
+      , hitPointsRegainedOnGrowth : Optional Natural
+      , radiusFeet : Optional Natural
+      , uses : Optional TraitUses
+      }
+
+let traitEffect : Text -> TraitEffect =
+      λ(kind : Text) ->
+        { kind
+        , growthPreventedByDamageType = None Text
+        , headDiesAtDamageInTurn = None Natural
+        , heads = None Natural
+        , headsGrownPerDeadHead = None Natural
+        , hitPointsRegainedOnGrowth = None Natural
+        , radiusFeet = None Natural
+        , uses = None TraitUses
+        }
 
 let Trait : Type =
       { name : Text
@@ -1919,10 +1945,28 @@ let trait : TraitInput -> Trait =
         , effect =
             merge
               { None = None TraitEffect
-              , Some = λ(effectKind : Text) ->
-                  Some { kind = effectKind, uses = None TraitUses }
+              , Some =
+                  λ(effectKind : Text) ->
+                    Some (traitEffect effectKind)
               }
               input.effectKind
+        }
+
+let EmanationTraitInput : Type =
+      { name : Text
+      , description : Text
+      , effectKind : Text
+      , radiusFeet : Natural
+      }
+
+let emanationTrait : EmanationTraitInput -> Trait =
+      λ(input : EmanationTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect input.effectKind
+             // { radiusFeet = Some input.radiusFeet }
+            )
         }
 
 let SucceedOnFailedSaveInput : Type =
@@ -1933,9 +1977,36 @@ let succeedOnFailedSave : SucceedOnFailedSaveInput -> Trait =
         { name = input.name
         , description = input.description
         , effect = Some
-          { kind = "choose_success_on_failed_saving_throw"
-          , uses = Some input.uses
-          }
+            (   traitEffect "choose_success_on_failed_saving_throw"
+             // { uses = Some input.uses }
+            )
+        }
+
+let MultipleHeadsInput : Type =
+      { name : Text
+      , description : Text
+      , heads : Natural
+      , headDiesAtDamageInTurn : Natural
+      , headsGrownPerDeadHead : Natural
+      , growthPreventedByDamageType : Text
+      , hitPointsRegainedOnGrowth : Natural
+      }
+
+let multipleHeads : MultipleHeadsInput -> Trait =
+      λ(input : MultipleHeadsInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect "multiple_heads"
+             // { growthPreventedByDamageType =
+                    Some input.growthPreventedByDamageType
+                , headDiesAtDamageInTurn = Some input.headDiesAtDamageInTurn
+                , heads = Some input.heads
+                , headsGrownPerDeadHead = Some input.headsGrownPerDeadHead
+                , hitPointsRegainedOnGrowth =
+                    Some input.hitPointsRegainedOnGrowth
+                }
+            )
         }
 
 in  { Effect
@@ -2019,7 +2090,9 @@ in  { Effect
     , largeOrMediumBipedAppearance
     , line
     , multiattack
+    , multiattackPerLivingHead
     , multiattackWithChoices
+    , multipleHeads
     , noComponents
     , noMaterialComponents
     , noConcentrationRequirement
@@ -2044,6 +2117,7 @@ in  { Effect
     , textOnly
     , resourceTextOnly
     , trait
+    , emanationTrait
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

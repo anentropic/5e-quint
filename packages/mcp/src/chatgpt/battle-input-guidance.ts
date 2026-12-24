@@ -14,6 +14,7 @@ import {
   resolveLocalSchemaReference,
 } from "../json-schema-sharing.ts";
 import { frightenedSourceInputInstructions } from "./frightened-source-input-instructions.ts";
+import { tableFactInputInstructions } from "./table-fact-input-instructions.ts";
 import { targetSightInstructions } from "./target-sight-input-instructions.ts";
 import { targetInputSchemas } from "./battle-target-input-schema.ts";
 import {
@@ -25,7 +26,10 @@ import {
   requestedDiceValue,
   diceGroupsValue,
 } from "./battle-dice-input-schema.ts";
-import { requestedSavingThrowValue } from "./battle-saving-throw-input-schema.ts";
+import {
+  requestedGrappleOutcomeValue,
+  requestedSavingThrowValue,
+} from "./battle-saving-throw-input-schema.ts";
 import { battleAreaInputInstructions } from "./battle-area-input-instructions.ts";
 import { d20RollModifierInstructions } from "./d20-roll-modifier-input-instructions.ts";
 import { savingThrowInputInstructions } from "./saving-throw-input-instructions.ts";
@@ -55,7 +59,9 @@ function requestedValue(
   if (Option.isSome(dice)) return dice.value;
   if (isAllocatedSpellDamageRollHole(hole))
     return allocatedDamageDiceValue(schema, hole, definitions);
-  return requestedSavingThrowValue(schema, hole, definitions);
+  return hole.kind === "grappleOutcome"
+    ? requestedGrappleOutcomeValue(schema, hole.mode, definitions)
+    : requestedSavingThrowValue(schema, hole, definitions);
 }
 
 function allocatedDamageDiceValue(
@@ -158,11 +164,6 @@ function contextualInputInstructions(
           "Use notAloft if the creature was on the ground, or canStopFall with the reason if the table confirms it can stop the fall. For cannotStopFall, include reactionSpellTargetFacts, using [] if there are no eligible Reaction targets.",
         ]
       : []),
-    ...(hole.kind === "savingThrowOutcome"
-      ? [
-          "For every rolled Saving Throw, include d20TestRoll with the actual natural d20 result and succeeded after the target's modifiers. withoutRoll: true is only for a rules-supported outcome that required no roll; it is not a replacement for missing roll data.",
-        ]
-      : []),
     ...(isAllocatedSpellDamageRollHole(hole)
       ? [
           "Supply exactly one dice group per allocatedDamageDice.groups entry, in its target allocation order, then one per spellTargetDamageRiders entry if the hole lists any. Each group's results must contain that entry's dice count with natural faces from 1 through dieSize. A batched dice sample may be split into these groups without changing or rerolling its faces.",
@@ -181,6 +182,8 @@ function spatialFactRequest(hole: BattleHole) {
     return { request: hole.meleeAttackerDistanceRequest, count: exactly(1) };
   if ("attachedMonsterReachRequest" in hole)
     return { request: hole.attachedMonsterReachRequest, count: exactly(1) };
+  if (hole.kind === "abilityCheck")
+    return { request: hole.helperReachRequest, count: exactly(1) };
 
   return {
     request:
@@ -305,15 +308,16 @@ function requestedSpatialFill(
     : undefined;
   return {
     ...requested,
-    ...("targetSpatialFactRequest" in hole &&
-    hole.targetSpatialFactRequest !== undefined
-      ? {
+    ...(spatialFacts === undefined
+      ? {}
+      : {
           required: [
-            ...(Array.isArray(requested.required) ? requested.required : []),
-            "spatialFacts",
+            ...new Set([
+              ...(Array.isArray(requested.required) ? requested.required : []),
+              "spatialFacts",
+            ]),
           ],
-        }
-      : {}),
+        }),
     properties: {
       ...properties,
       ...(spatialFacts === undefined ? {} : { spatialFacts }),
@@ -402,6 +406,7 @@ export function battleInputGuidance(hole: BattleHole) {
         ...battleAreaInputInstructions(hole),
         ...spatialFactInstructions(hole),
         ...targetSightInstructions(hole),
+        ...tableFactInputInstructions(hole),
         ...frightenedSourceInputInstructions(hole),
         ...savingThrowInputInstructions(hole),
       ],
