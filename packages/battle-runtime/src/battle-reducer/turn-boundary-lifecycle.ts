@@ -33,6 +33,7 @@ import {
 } from "../active-effect/condition-ledger.ts";
 import { activeEffectOutlivesSource } from "../active-effect/source.ts";
 import { combatantAfterTransportsLastedFullDuration } from "./away-from-battlefield.ts";
+import { singleDiceRollForHole } from "./fill-hole-protocol.ts";
 import { resolveTurnEndEtherealPhase } from "./turn-end-ethereal-phase.ts";
 import {
   combatantConditions,
@@ -4823,34 +4824,6 @@ function woundHitPointLossRollHole(
   };
 }
 
-/** The Hit Points the table rolled for the wound, once it has. */
-function woundHitPointLossRoll(
-  hole: BattleWoundHitPointLossRollHole,
-  fills: readonly BattleFill[],
-):
-  | { readonly tag: "missing" }
-  | { readonly tag: "invalid"; readonly message: string }
-  | { readonly tag: "rolled"; readonly hitPoints: number } {
-  const { expr } = hole.woundHitPointLoss;
-  const [roll, ...extraRolls] = fills.flatMap((fill) =>
-    fill.kind === "rolledDice" && fill.holeId === hole.holeId ? [fill] : [],
-  );
-  if (roll === undefined) return { tag: "missing" };
-  if (extraRolls.length > 0) {
-    return {
-      tag: "invalid",
-      message: "A wound's Hit Point loss is rolled once.",
-    };
-  }
-  const issue = validateRolledDiceFillForDiceExpr(roll, expr);
-  return issue === null
-    ? {
-        tag: "rolled",
-        hitPoints: rolledDiceTotal(roll.value) + (expr.flat ?? 0),
-      }
-    : { tag: "invalid", message: issue };
-}
-
 /**
  * What can answer a drop to 0 Hit Points from the wound, if anything can. The
  * loss is no creature's, so the question names none (ASSUMPTIONS A124).
@@ -4918,10 +4891,15 @@ function resolveOrderedWoundHitPointLossOccurrence(input: {
     result: invalidResult(resultState, "invalidFill", message),
   });
   const rollHole = woundHitPointLossRollHole(sourceTurn, wound);
-  const roll = woundHitPointLossRoll(rollHole, fills);
+  const roll = singleDiceRollForHole(
+    fills,
+    rollHole,
+    wound.turnStartHitPointLoss,
+    "A wound's Hit Point loss is rolled once.",
+  );
   if (roll.tag === "missing") return needsHole(rollHole);
   if (roll.tag === "invalid") return invalid(roll.message);
-  const { hitPoints } = roll;
+  const hitPoints = roll.total;
   const dispositionHoles = woundDropToZeroDispositionHoles({
     state,
     target,

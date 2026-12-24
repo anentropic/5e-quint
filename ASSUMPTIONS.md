@@ -3309,7 +3309,7 @@ it is away it is out of reach the way a creature in Banishment's demiplane is
 auras, its light and the Emanations that move with it are gone from the
 battlefield. An area it left there, such as a Wall of Fire, goes on, and so do
 its Concentration and the spells on it. Nobody on the battlefield sees it except
-a creature that sees the Ethereal Plane, with See Invisibility for example,
+a creature that sees the Ethereal Plane, with See Invisibility or Truesight,
 which still can't reach it.
 
 A banished caster that rolls 4 to 6 goes from the demiplane to the Ethereal

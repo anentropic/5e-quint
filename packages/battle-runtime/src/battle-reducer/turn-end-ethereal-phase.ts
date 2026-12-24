@@ -8,22 +8,20 @@
 // of your turns for the duration. On a roll of 4–6, you vanish from your
 // current plane of existence and appear in the Ethereal Plane ... You return
 // to the other plane at the start of your next turn").
-import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import type { BattleActiveEffect } from "../active-effect/types.ts";
-import {
-  validateRolledDiceFillForDiceExpr,
-  type BattleCreatureState,
-  type BattleFill,
-  type BattleRolledDiceFill,
-  type BattleState,
-  type BattleTurnEndEtherealPhaseRollHole,
+import type {
+  BattleCreatureState,
+  BattleFill,
+  BattleState,
+  BattleTurnEndEtherealPhaseRollHole,
 } from "../battle-state-execution.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import { replaceTargetSpellActiveEffect } from "./active-effect-replacement.ts";
+import { singleDiceRollForHole } from "./fill-hole-protocol.ts";
 import type { ParticipantTurn } from "./turn-order-advance.ts";
 
 type TurnEndEtherealPhaseEffect = Extract<
@@ -89,21 +87,20 @@ export function resolveTurnEndEtherealPhase(
   const effect = dueTurnEndEtherealPhase(state.combatants.get(turn.actorId));
   if (effect === undefined) return { tag: "notDue" };
   const hole = turnEndEtherealPhaseRollHole(turn, effect);
-  const [roll, ...extraRolls] = fills.filter(
-    (fill): fill is BattleRolledDiceFill =>
-      fill.kind === "rolledDice" && fill.holeId === hole.holeId,
+  const { expr, phasesOnAtLeast } = effect.phaseRoll;
+  const roll = singleDiceRollForHole(
+    fills,
+    hole,
+    expr,
+    "The roll at the end of the turn is made once.",
   );
-  if (roll === undefined) return { tag: "needsRoll", hole };
-  const issue =
-    extraRolls.length > 0
-      ? "The roll at the end of the turn is made once."
-      : validateRolledDiceFillForDiceExpr(roll, effect.phaseRoll.expr);
-  if (issue !== null) return { tag: "invalid", message: issue };
+  if (roll.tag === "missing") return { tag: "needsRoll", hole };
+  if (roll.tag === "invalid") return roll;
   return {
     tag: "rolled",
     hole,
     state:
-      rolledDiceTotal(roll.value) >= effect.phaseRoll.phasesOnAtLeast
+      roll.total >= phasesOnAtLeast
         ? stateWithCreatureOnEtherealPlane(state, turn, effect)
         : state,
   };

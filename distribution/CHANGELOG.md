@@ -884,7 +884,7 @@
   a 4 to 6 the caster is on the Ethereal Plane until the start of its next turn:
   the battle snapshot marks it with `awayFromBattlefield: "etherealPlane"`, and
   it is out of reach there as a banished creature is. A creature with See
-  Invisibility still sees it. The table places it when it returns, within 10
+  Invisibility or Truesight still sees it. The table places it when it returns, within 10
   feet of the space it left (ASSUMPTIONS A173).
 
 - A creature's Stat Block condition immunities now keep every condition an
