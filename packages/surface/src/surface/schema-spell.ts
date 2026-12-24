@@ -7826,6 +7826,13 @@ export const CreatureTraitEffectSchema = Schema.Union([
     ),
   }),
   Schema.Struct({
+    kind: Schema.Literal(
+      "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit",
+    ),
+    dcBase: BrandedPositiveIntegerSchema,
+    preventedByDamageType: DamageTypeSchema,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
     radiusFeet: BrandedPositiveIntegerSchema,
   }),

@@ -120,6 +120,37 @@ export function isD20TestOutcome(
   return value.d20TestRoll !== undefined || value.withoutRoll === true;
 }
 
+const ONE_ROLLER_SAVING_THROW_FILL_KINDS = [
+  "attackDamageDisposition",
+  "concentrationSavingThrow",
+  "grappleOutcome",
+  "shoveOutcome",
+  "targetingSaveInterdictionOutcome",
+] as const satisfies readonly BattleFill["kind"][];
+
+export type OneRollerSavingThrowFill = Extract<
+  BattleFill,
+  { readonly kind: (typeof ONE_ROLLER_SAVING_THROW_FILL_KINDS)[number] }
+>;
+
+/** Whether the fill can answer a saving throw which the hole's one creature makes. */
+export function isOneRollerSavingThrowFill(
+  fill: BattleFill,
+): fill is OneRollerSavingThrowFill {
+  return ONE_ROLLER_SAVING_THROW_FILL_KINDS.some((kind) => kind === fill.kind);
+}
+
+/** The saving throw such a fill answers, unless it answers something else. */
+export function oneRollerSavingThrowOutcome(
+  fill: OneRollerSavingThrowFill,
+): BattleD20TestOutcome | undefined {
+  if (fill.kind === "attackDamageDisposition")
+    return fill.value.kind === "zeroHitPointSavingThrow"
+      ? fill.value.outcome
+      : undefined;
+  return isD20TestOutcome(fill.value) ? fill.value : undefined;
+}
+
 /**
  * What follows from a saving throw that carries what its failure does: it
  * succeeds, or it fails with that consequence, or it stands failed and the

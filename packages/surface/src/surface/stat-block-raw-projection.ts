@@ -3645,6 +3645,9 @@ const RAW_SPEED_REDUCTION_AFTER_DAMAGE_TRAIT =
 const RAW_ROLL_DISADVANTAGE_AFTER_DAMAGE_TRAIT =
   /^If the .+ takes (\w+) damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\.$/;
 
+const RAW_ZERO_HIT_POINT_SAVING_THROW_TRAIT =
+  /^If damage reduces the .+ to 0 Hit Points, it makes a Constitution saving throw \(DC (\d+) plus the damage taken\) unless the damage is (\w+) or from a Critical Hit\. On a successful save, the .+ drops to 1 Hit Point instead\.$/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
@@ -3806,6 +3809,20 @@ const parseRawPenaltyAfterDamage = (
       };
 };
 
+const parseRawZeroHitPointSavingThrow = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_ZERO_HIT_POINT_SAVING_THROW_TRAIT.exec(description);
+  const preventedByDamageType = rawDamageType(match?.[2]);
+  return preventedByDamageType === undefined
+    ? undefined
+    : {
+        kind: "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit",
+        dcBase: PositiveInteger(Number(match?.[1])),
+        preventedByDamageType,
+      };
+};
+
 const parseRawRollAdvantageEmanation = (
   description: string,
 ): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
@@ -3829,6 +3846,7 @@ const RAW_TRAIT_EFFECT_PARSERS = [
   parseRawWeaknessDamage,
   parseRawDamageAbsorption,
   parseRawPenaltyAfterDamage,
+  parseRawZeroHitPointSavingThrow,
 ];
 
 const parseRawTraitEffect = (

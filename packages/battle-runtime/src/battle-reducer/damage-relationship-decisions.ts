@@ -39,6 +39,7 @@ import { damageRelationshipQuestionId } from "./damage-relationship-question-id.
 import {
   resolveHpDamage,
   prepareBattleHitPointDamage,
+  targetDamageDisposition,
   finishBattleHitPointDamage,
   type BattleHitPointDamageApplication,
   type PreparedBattleHitPointDamage,
@@ -404,7 +405,7 @@ function currentDamageOccurrenceRelationshipHole(
             targetId: application.target.combatantId,
             damageAmount: toDamageAmount(application.damageAmount),
             absorbedDamage: application.absorbedDamage,
-            damageDisposition: application.damageDisposition,
+            damageDisposition: targetDamageDisposition(application),
           },
         ]
       : [];

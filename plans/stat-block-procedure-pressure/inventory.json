@@ -3976,8 +3976,8 @@
     "procedureReference": 156
   },
   "dispositionCounts": {
-    "executable": 1826,
-    "textOnly": 562,
+    "executable": 1828,
+    "textOnly": 560,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -70995,8 +70995,12 @@
     {
       "rowId": "stat-block-329:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"dcBase\":\"number\",\"kind\":\"constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit\",\"preventedByDamageType\":\"radiant\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+        "runtimeShape": "zeroHitPointSavingThrow"
+      },
       "witness": {
         "recordOrdinal": 329,
         "statBlockId": "stat_block_zombie",
@@ -71061,8 +71065,12 @@
     {
       "rowId": "stat-block-330:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"dcBase\":\"number\",\"kind\":\"constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit\",\"preventedByDamageType\":\"radiant\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+        "runtimeShape": "zeroHitPointSavingThrow"
+      },
       "witness": {
         "recordOrdinal": 330,
         "statBlockId": "stat_block_ogre_zombie",
@@ -87377,6 +87385,48 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait saving throw at 0 Hit Points\",\"runtimeShape\":\"zeroHitPointSavingThrow\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"dcBase\\\":\\\"number\\\",\\\"kind\\\":\\\"constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit\\\",\\\"preventedByDamageType\\\":\\\"radiant\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"dcBase\":\"number\",\"kind\":\"constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit\",\"preventedByDamageType\":\"radiant\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+        "runtimeShape": "zeroHitPointSavingThrow"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-329:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-330:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 329,
+          "statBlockId": "stat_block_zombie",
+          "statBlockName": "Zombie",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 19417,
+            "lastLine": 19489
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        },
+        {
+          "recordOrdinal": 330,
+          "statBlockId": "stat_block_ogre_zombie",
+          "statBlockName": "Ogre Zombie",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 19491,
+            "lastLine": 19563
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait saving-throw mode\",\"runtimeShape\":\"conditionalSavingThrowRollMode\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"saving_throw_advantage_against_spell_or_other_magical_effect\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"saving_throw_advantage_against_spell_or_other_magical_effect\"}}",
@@ -88652,8 +88702,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 199,
-      "statBlockCount": 145,
+      "occurrenceCount": 197,
+      "statBlockCount": 143,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -88851,9 +88901,7 @@
         "stat-block-323:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-326:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-328:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-328:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-329:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-330:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+        "stat-block-328:{\"kind\":\"trait\",\"traitOrdinal\":2}"
       ],
       "exampleWitnesses": [
         {

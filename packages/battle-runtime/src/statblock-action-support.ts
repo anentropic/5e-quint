@@ -75,6 +75,7 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_CATEGORIES = [
   "traitDerivedDamageAbsorption",
   "traitDerivedPenaltyAfterDamage",
   "traitDerivedCannotGainHitPoints",
+  "traitDerivedZeroHitPointSavingThrow",
   "traitDerivedTurnDamage",
   "tableOrProseOnlyTrait",
 ] as const;
@@ -218,6 +219,11 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime Stat Block trait no Hit Points gained",
     reason:
       "Only swarms can't regain Hit Points, and a Druid can't become a swarm.",
+  },
+  traitDerivedZeroHitPointSavingThrow: {
+    owner: "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+    reason:
+      "A saving throw against dropping to 0 Hit Points belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
   },
   traitDerivedTurnDamage: {
     owner: "battle-runtime Stat Block trait turn damage",
@@ -377,6 +383,8 @@ function addStatBlockTraitCategory(
         categories.add("traitDerivedPenaltyAfterDamage"),
       cannotGainHitPoints: () =>
         categories.add("traitDerivedCannotGainHitPoints"),
+      zeroHitPointSavingThrow: () =>
+        categories.add("traitDerivedZeroHitPointSavingThrow"),
       turnDamage: () => categories.add("traitDerivedTurnDamage"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),

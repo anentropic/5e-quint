@@ -446,6 +446,23 @@ describe("traits that respond to damage or healing", () => {
       ],
     });
   });
+
+  test("Undead Fortitude says what the SRD prints", () => {
+    const undeadFortitude: ExpectedTraits[string] = [
+      {
+        name: "Undead Fortitude",
+        effect: {
+          kind: "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit",
+          dcBase: 5,
+          preventedByDamageType: "radiant",
+        },
+      },
+    ];
+    expectPrintedTraits({
+      "Ogre Zombie": undeadFortitude,
+      Zombie: undeadFortitude,
+    });
+  });
 });
 
 describe("the Hydra's heads", () => {

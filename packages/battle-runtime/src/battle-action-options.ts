@@ -990,6 +990,16 @@ export type StatBlockTraitPenaltyAfterDamage =
       readonly damageType: DamageType;
     };
 
+/**
+ * The Constitution saving throw a creature makes when damage reduces it to 0
+ * Hit Points, to drop to 1 instead: Undead Fortitude. A Critical Hit gives none.
+ */
+export type StatBlockTraitZeroHitPointSavingThrow = {
+  /** The DC before the damage taken is added. */
+  readonly dcBase: PositiveInteger;
+  readonly preventedByDamageType: DamageType;
+};
+
 export const STAT_BLOCK_ATTACK_SECTIONS = [
   "actions",
   "legendaryActions",

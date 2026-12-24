@@ -78,6 +78,7 @@ import {
 import {
   type AttackDamageRider,
   type BattleAttackDamageDisposition,
+  type BattleAttackDamageDispositionChoice,
   type BattleActiveEffect,
   type BattleAttackDamageDispositionHole,
   type BattleCreatureState,
@@ -278,11 +279,11 @@ function damageDispositionChoices(
   },
   atZeroHitPoints: (
     target: BattleCreatureState,
-  ) => readonly BattleAttackDamageDisposition[],
-): readonly BattleAttackDamageDisposition[] {
+  ) => readonly BattleAttackDamageDispositionChoice[],
+): readonly BattleAttackDamageDispositionChoice[] {
   const choicesFor = (
     target: BattleCreatureState,
-  ): readonly BattleAttackDamageDisposition[] => [
+  ): readonly BattleAttackDamageDispositionChoice[] => [
     { kind: "ordinaryDamage" },
     ...atZeroHitPoints(target),
   ];
@@ -304,7 +305,7 @@ function damageDispositionChoices(
  */
 function absorbedDamageOrderChooser(
   state: BattleState,
-  choices: readonly BattleAttackDamageDisposition[],
+  choices: readonly BattleAttackDamageDispositionChoice[],
 ): Pick<BattleAttackDamageDispositionHole, "absorbedDamageOrderChooserId"> {
   return choices.some((choice) => choice.absorbedDamageFirst === true)
     ? { absorbedDamageOrderChooserId: currentActorId(state) }
@@ -386,7 +387,7 @@ export function zeroHitPointReplacementDispositionHoleForProjection(
 
 function zeroHitPointReplacementDispositionHoleForChoices(
   input: ZeroHitPointReplacementDispositionInput,
-  choices: readonly BattleAttackDamageDisposition[],
+  choices: readonly BattleAttackDamageDispositionChoice[],
 ): BattleAttackDamageDispositionHole | null {
   return choices.length > 1
     ? {
@@ -464,10 +465,7 @@ export function damageDispositionFillsValidation(input: {
   const invalidFill = input.holes.some((hole) => {
     const fill = damageDispositionFillFor(input.fills, hole);
     return (
-      fill !== undefined &&
-      !hole.choices.some((choice) =>
-        damageDispositionChoicesEqual(choice, fill.value),
-      )
+      fill !== undefined && !damageDispositionAnswersHole(hole, fill.value)
     );
   });
   return invalidFill
@@ -501,16 +499,26 @@ export function damageDispositionFillValidation(input: {
   if (!input.filled) {
     return null;
   }
-  return input.hole.choices.some((choice) =>
-    damageDispositionChoicesEqual(choice, input.value),
-  )
+  return damageDispositionAnswersHole(input.hole, input.value)
     ? null
     : "Damage disposition must match one of the currently offered choices.";
 }
 
-export function damageDispositionChoicesEqual(
-  a: BattleAttackDamageDisposition,
-  b: BattleAttackDamageDisposition,
+/** A saving throw's roll, if the hole asks for one, or one of its choices. */
+function damageDispositionAnswersHole(
+  hole: BattleAttackDamageDispositionHole,
+  value: BattleAttackDamageDisposition,
+): boolean {
+  return value.kind === "zeroHitPointSavingThrow"
+    ? hole.zeroHitPointSavingThrow !== undefined
+    : hole.choices.some((choice) =>
+        damageDispositionChoicesEqual(choice, value),
+      );
+}
+
+function damageDispositionChoicesEqual(
+  a: BattleAttackDamageDispositionChoice,
+  b: BattleAttackDamageDispositionChoice,
 ): boolean {
   if (a.kind !== b.kind || a.absorbedDamageFirst !== b.absorbedDamageFirst)
     return false;
@@ -524,7 +532,7 @@ export function zeroHitPointReplacementChoices(
   state: BattleState,
   target: BattleCreatureState,
   damageAmount: number,
-): readonly BattleAttackDamageDisposition[] {
+): readonly BattleAttackDamageDispositionChoice[] {
   return zeroHitPointReplacementChoicesForProjection(
     state,
     target,
@@ -536,7 +544,7 @@ function zeroHitPointReplacementChoicesForProjection(
   state: BattleState,
   target: BattleCreatureState,
   projection: HpDamageProjection,
-): readonly BattleAttackDamageDisposition[] {
+): readonly BattleAttackDamageDispositionChoice[] {
   if (
     projectPositiveHpDamageOutcome({ state, target, projection }).kind !==
       "ordinaryDropToZero" ||

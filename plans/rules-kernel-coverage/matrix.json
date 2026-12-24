@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 294,
-    "covered": 278,
+    "total": 295,
+    "covered": 279,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 246,
+      "battle": 247,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 278,
+      "covered": 279,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6814,6 +6814,34 @@
         "ASSUMPTIONS.md#A172"
       ],
       "title": "A Swarm can't regain Hit Points or gain Temporary Hit Points"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-zero-hit-point-save.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw.qnt"
+      ],
+      "reason": "The QNT owner covers when a creature makes the saving throw, its DC, both of its results, Temporary Hit Points, and the Radiant damage, Critical Hit, Knock Out and spell protection that leave no saving throw. zero-hit-point-saving-throw decides whether a creature makes it, shared-damage-disposition asks for it wherever damage is dealt or shared, and damage-apply reads its result. The runtime contract covers both creatures, each result, the DC with Resistance, Temporary Hit Points and damage beyond the last Hit Point, everything that leaves no saving throw, the bonuses and added dice of the roll, shared damage, spells and areas that deal damage, attacks on a turn and by Reaction, a Reaction that lowers the damage, and a battle saved while it waits. It does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/zero-hit-point-saving-throw.ts",
+        "packages/battle-runtime/src/battle-reducer/shared-damage-disposition.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Zombie",
+        ".references/srd-5.2.1/monsters-A-Z.md#Ogre Zombie",
+        "ASSUMPTIONS.md#A176"
+      ],
+      "title": "A creature that damage reduces to 0 Hit Points makes a saving throw to drop to 1 Hit Point instead, unless the damage is Radiant or from a Critical Hit"
     },
     {
       "bridgeOwners": [
@@ -16714,6 +16742,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns when a creature makes a saving throw against dropping to 0 Hit Points, its DC, and what the save's result does.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for the save's result and DC, Temporary Hit Points, Radiant damage, Critical Hits, a Knock Out, a protective spell and a creature already at 0 Hit Points.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused Bonus Action lifecycle run-block evidence.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-bonus-action-lifecycle-examples.qnt",
@@ -22874,6 +22914,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-attack.qnt",
       "role": "semantic-core"
     },
@@ -28690,6 +28735,32 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw.qnt"
       ],
       "status": "generation-subset-clean"
     },

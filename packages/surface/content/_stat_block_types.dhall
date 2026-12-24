@@ -1842,6 +1842,7 @@ let TraitEffect : Type =
       , affects : Optional Text
       , damage : Optional TraitDamage
       , damageType : Optional Text
+      , dcBase : Optional Natural
       , growthPreventedByDamageType : Optional Text
       , headDiesAtDamageInTurn : Optional Natural
       , heads : Optional Natural
@@ -1849,6 +1850,7 @@ let TraitEffect : Type =
       , hitPoints : Optional Natural
       , hitPointsRegainedOnGrowth : Optional Natural
       , inactiveWhileOriginHas : Optional Text
+      , preventedByDamageType : Optional Text
       , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
       , reductionFeet : Optional Natural
@@ -1861,6 +1863,7 @@ let traitEffect : Text -> TraitEffect =
         , affects = None Text
         , damage = None TraitDamage
         , damageType = None Text
+        , dcBase = None Natural
         , growthPreventedByDamageType = None Text
         , headDiesAtDamageInTurn = None Natural
         , heads = None Natural
@@ -1868,6 +1871,7 @@ let traitEffect : Text -> TraitEffect =
         , hitPoints = None Natural
         , hitPointsRegainedOnGrowth = None Natural
         , inactiveWhileOriginHas = None Text
+        , preventedByDamageType = None Text
         , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
         , reductionFeet = None Natural
@@ -2109,6 +2113,26 @@ let speedReductionAfterDamageTrait : SpeedReductionAfterDamageTraitInput -> Trai
             )
         }
 
+let ZeroHitPointSavingThrowTraitInput : Type =
+      { name : Text
+      , description : Text
+      , dcBase : Natural
+      , preventedByDamageType : Text
+      }
+
+let zeroHitPointSavingThrowTrait : ZeroHitPointSavingThrowTraitInput -> Trait =
+      λ(input : ZeroHitPointSavingThrowTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit"
+             // { dcBase = Some input.dcBase
+                , preventedByDamageType = Some input.preventedByDamageType
+                }
+            )
+        }
+
 in  { Effect
     , Trait
     , Dispatch
@@ -2224,6 +2248,7 @@ in  { Effect
     , damageAbsorptionTrait
     , rollDisadvantageAfterDamageTrait
     , speedReductionAfterDamageTrait
+    , zeroHitPointSavingThrowTrait
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

@@ -366,6 +366,24 @@ const traits = fc.oneof(
         effect,
       },
     ]),
+  fc
+    .record({
+      kind: fc.constant(
+        "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit" as const,
+      ),
+      dcBase: fc.constantFrom(5, 10),
+      preventedByDamageType: fc.constantFrom(
+        "fire" as const,
+        "radiant" as const,
+      ),
+    })
+    .map((effect) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect,
+      },
+    ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
     {
       name: "Synthetic Trait",
@@ -829,6 +847,14 @@ function expectIndependentProjectionInvariants(
         { kind: "speed_reduction_until_end_of_next_turn_after_damage" },
         ({ reductionFeet }) => {
           expect(reductionFeet).toBeGreaterThan(0);
+        },
+      ),
+      Match.when(
+        {
+          kind: "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit",
+        },
+        ({ dcBase }) => {
+          expect(dcBase).toBeGreaterThan(0);
         },
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {

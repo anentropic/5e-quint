@@ -57,6 +57,7 @@ import {
   statBlockTraitAbsorbedDamageTypes,
   statBlockTraitPenaltyAfterDamage,
   statBlockTraitPreventsGainingHitPoints,
+  statBlockTraitZeroHitPointSavingThrow,
   statBlockTraitGivesReactionOnEveryTurn,
   statBlockTraitSaveDamageReplacements,
   statBlockTraitStateAttackRollModes,
@@ -373,6 +374,10 @@ function runtimeStatBlockProjection(
       statBlockTraitPenaltyAfterDamage(source.traits),
     ),
     cannotGainHitPoints: statBlockTraitPreventsGainingHitPoints(source.traits),
+    ...optionalProperty(
+      "zeroHitPointSavingThrow",
+      statBlockTraitZeroHitPointSavingThrow(source.traits),
+    ),
     ...(source.savingThrowModifiers === undefined
       ? {}
       : { savingThrowModifiers: source.savingThrowModifiers }),

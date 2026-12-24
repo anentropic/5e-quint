@@ -1549,6 +1549,12 @@ export type BattleAttackDamageDisposition = (
       readonly kind: "zeroHitPointReplacement";
       readonly procedureRef: BattleProcedureExecutionRef;
     }
+  | {
+      /** The target's own save against the drop (Undead Fortitude). */
+      readonly kind: "zeroHitPointSavingThrow";
+      readonly outcome: BattleD20TestOutcome;
+      readonly absorbedDamageFirst?: never;
+    }
 ) & {
   /**
    * The target regains the damage its trait absorbs before it takes the rest,
@@ -9993,6 +9999,18 @@ export type BattleTargetingSaveInterdictionOutcomeHole =
         }
       | { readonly replacementTargetKind: "nonAttack" }
     );
+/** What a disposition hole can offer to choose. A saving throw is not chosen. */
+export type BattleAttackDamageDispositionChoice = Exclude<
+  BattleAttackDamageDisposition,
+  { readonly kind: "zeroHitPointSavingThrow" }
+>;
+/** The save a creature makes when damage reduces it to 0 Hit Points. */
+export type BattleZeroHitPointSavingThrow = {
+  readonly ability: Extract<Ability, "con">;
+  readonly dc: DifficultyClass;
+  readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
+  readonly rollMode?: AttackRollMode;
+};
 export type BattleAttackDamageDispositionHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -10008,8 +10026,21 @@ export type BattleAttackDamageDispositionHole = {
    * offers that.
    */
   readonly absorbedDamageOrderChooserId?: CombatantId;
-  readonly choices: readonly BattleAttackDamageDisposition[];
-};
+} & (
+  | {
+      readonly choices: readonly BattleAttackDamageDispositionChoice[];
+      readonly zeroHitPointSavingThrow?: never;
+    }
+  | ({
+      /** The target makes this save, which leaves nothing to choose. */
+      readonly choices: readonly [];
+      readonly zeroHitPointSavingThrow: BattleZeroHitPointSavingThrow;
+    } & BattleSavingThrowAfterRollHoleOptions)
+);
+export type BattleZeroHitPointSavingThrowHole = Extract<
+  BattleAttackDamageDispositionHole,
+  { readonly zeroHitPointSavingThrow: BattleZeroHitPointSavingThrow }
+>;
 export type BattleOngoingSpellTargetChoiceHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;

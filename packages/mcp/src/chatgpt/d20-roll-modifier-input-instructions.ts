@@ -24,6 +24,14 @@ function d20RollModifierTermText(term: D20RollModifierTerm): string {
   );
 }
 
+/** The bonuses of the saving throws that a hole asks for. */
+function savingThrowBonuses(hole: BattleHole) {
+  if ("targetBonuses" in hole) return hole.targetBonuses;
+  return hole.kind === "attackDamageDisposition"
+    ? (hole.zeroHitPointSavingThrow?.targetBonuses ?? [])
+    : [];
+}
+
 /**
  * The table's instructions for the roll modifier terms that reach a hole:
  * Bless, Bane, Guidance and the like, which the table rolls and adds, the
@@ -36,12 +44,9 @@ export function d20RollModifierInstructions(
     "d20RollModifiers" in hole && hole.d20RollModifiers !== undefined
       ? hole.d20RollModifiers
       : [];
-  const saveTerms =
-    "targetBonuses" in hole
-      ? hole.targetBonuses.flatMap((bonus) =>
-          bonus.kind === "rollModifier" ? [bonus] : [],
-        )
-      : [];
+  const saveTerms = savingThrowBonuses(hole).flatMap((bonus) =>
+    bonus.kind === "rollModifier" ? [bonus] : [],
+  );
   const termsText = rollTerms.map(d20RollModifierTermText).join(", ");
   return [
     ...(rollTerms.length === 0

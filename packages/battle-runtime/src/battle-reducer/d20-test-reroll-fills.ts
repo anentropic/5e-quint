@@ -6,16 +6,15 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 // Checks the after-roll decisions on a subject's rolled D20 Test outcomes
 // (ability checks, saving throws, Concentration saves, the saves against a
-// Grapple or a Shove, and the save a ward asks for) before the subject
-// resolves: the rerolls, then the dice added to a test that stands failed, then
-// a creature's choice to succeed on a saving throw it failed. A
-// roller who still has a source to decide on is asked the same hole again
-// with that option. What the admitted rolls' decisions cost (Heroic
-// Inspiration, a use of a failed saving throw reroll, a Bardic Inspiration
-// die, a use of a D20 Test feature die) is spent once, before
-// the subject's owners read the rolls that stand. An ability check that then
-// stands successful opens its Reaction window first
-// (ability-check-success-window.ts).
+// Grapple or a Shove, the save a ward asks for, and the save against dropping
+// to 0 Hit Points) before the subject resolves: the rerolls, then the dice
+// added to a test that stands failed, then a creature's choice to succeed on a
+// saving throw it failed. A roller who still has a source to decide on is asked
+// the same hole again with that option. What the admitted rolls' decisions cost
+// (Heroic Inspiration, a use of a failed saving throw reroll, a Bardic
+// Inspiration die, a use of a D20 Test feature die) is spent once, before the
+// subject's owners read the rolls that stand. An ability check that then stands
+// successful opens its Reaction window first (ability-check-success-window.ts).
 
 import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 
@@ -56,8 +55,9 @@ import { subjectContinuationPhaseFor } from "./subject-continuation-phase.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { abilityCheckValueAfterAcceptedReductions } from "./reaction-lowered-rolls.ts";
 import {
-  isD20TestOutcome,
+  oneRollerSavingThrowOutcome,
   type D20TestAbilityCheckValue,
+  type OneRollerSavingThrowFill,
 } from "./d20-test-rolls-that-stand.ts";
 import {
   savingThrowOutcomeRollModeIssue,
@@ -80,6 +80,7 @@ type D20TestRerollPrefixResolver = (
 
 const D20_TEST_REROLL_DECISION_HOLE_KINDS = [
   "abilityCheck",
+  "attackDamageDisposition",
   "concentrationSavingThrow",
   "grappleOutcome",
   "savingThrowOutcome",
@@ -120,6 +121,10 @@ type AfterRollSavingThrowHole = Exclude<
   D20TestRerollDecisionHole,
   | { readonly kind: "abilityCheck" | "spellcastingAbilityCheck" }
   | { readonly mode: "escapeCheck" }
+  | {
+      readonly kind: "attackDamageDisposition";
+      readonly zeroHitPointSavingThrow?: never;
+    }
 >;
 
 function isAfterRollSavingThrowHole(
@@ -128,7 +133,11 @@ function isAfterRollSavingThrowHole(
   return (
     hole.kind !== "abilityCheck" &&
     hole.kind !== "spellcastingAbilityCheck" &&
-    !(hole.kind === "grappleOutcome" && hole.mode === "escapeCheck")
+    !(hole.kind === "grappleOutcome" && hole.mode === "escapeCheck") &&
+    !(
+      hole.kind === "attackDamageDisposition" &&
+      hole.zeroHitPointSavingThrow === undefined
+    )
   );
 }
 
@@ -288,10 +297,6 @@ type OneRollerSavingThrowHole = Exclude<
   AfterRollSavingThrowHole,
   { readonly kind: "savingThrowOutcome" }
 >;
-type OneRollerSavingThrowFill = Extract<
-  BattleFill,
-  { readonly kind: OneRollerSavingThrowHole["kind"] }
->;
 
 function oneRollerSavingThrowHoleForFill(
   input: D20TestRerollFillCheck<OneRollerSavingThrowFill>,
@@ -300,7 +305,8 @@ function oneRollerSavingThrowHoleForFill(
     (hole): hole is OneRollerSavingThrowHole =>
       hole.kind === input.fill.kind &&
       hole.holeId === input.fill.holeId &&
-      !(hole.kind === "grappleOutcome" && hole.mode === "escapeCheck"),
+      isD20TestRerollDecisionHole(hole) &&
+      isAfterRollSavingThrowHole(hole),
   );
 }
 
@@ -308,6 +314,7 @@ function oneRollerSavingThrowHoleForFill(
 function savingThrowRollerId(hole: OneRollerSavingThrowHole): CombatantId {
   return Match.value(hole).pipe(
     Match.discriminatorsExhaustive("kind")({
+      attackDamageDisposition: ({ targetId }) => targetId,
       concentrationSavingThrow: ({ combatantId }) => combatantId,
       grappleOutcome: ({ targetId }) => targetId,
       shoveOutcome: ({ targetId }) => targetId,
@@ -480,7 +487,9 @@ function isRolledD20TestFill(fill: BattleFill): fill is RolledD20TestFill {
     fill.kind === "concentrationSavingThrow" ||
     fill.kind === "grappleOutcome" ||
     fill.kind === "shoveOutcome" ||
-    fill.kind === "targetingSaveInterdictionOutcome"
+    fill.kind === "targetingSaveInterdictionOutcome" ||
+    (fill.kind === "attackDamageDisposition" &&
+      fill.value.kind === "zeroHitPointSavingThrow")
   );
 }
 
@@ -581,10 +590,10 @@ function oneRollerSavingThrowRollChecks(
 ): readonly D20TestRollCheck[] {
   const { state, subject } = input.resolutionInput;
   const fill = input.fill;
-  const outcome = fill.value;
+  const outcome = oneRollerSavingThrowOutcome(fill);
   // An escape check's outcome, which its owner reads; a saving throw's owner
   // refuses it.
-  if (!isD20TestOutcome(outcome)) return [];
+  if (outcome === undefined) return [];
   const hole = oneRollerSavingThrowHoleForFill(input);
   if (hole === undefined) return savingThrowWithoutHoleChecks(outcome);
   const outcomeIssue = input.recorded
@@ -615,6 +624,11 @@ function oneRollerSavingThrowOutcomeIssue(
 ): string | null {
   if (hole.kind === "targetingSaveInterdictionOutcome")
     return targetingSaveInterdictionRollIssue(hole, outcome);
+  if (hole.kind === "attackDamageDisposition")
+    return savingThrowOutcomeRollModeIssue({
+      outcome,
+      requiredRollMode: hole.zeroHitPointSavingThrow.rollMode,
+    });
   return isStrengthOrDexteritySaveHole(hole)
     ? strengthOrDexteritySaveOutcomeIssue(hole, outcome)
     : null;
@@ -644,7 +658,8 @@ function isDecidedSavingThrow(fill: BattleFill): boolean {
   if (!isRolledD20TestFill(fill) || fill.kind === "abilityCheck") return false;
   if (fill.kind === "savingThrowOutcome")
     return fill.value.outcomes.some(hasAfterRollDecisions);
-  return isD20TestOutcome(fill.value) && hasAfterRollDecisions(fill.value);
+  const outcome = oneRollerSavingThrowOutcome(fill);
+  return outcome !== undefined && hasAfterRollDecisions(outcome);
 }
 
 function acceptedSavingThrowDecisions({

@@ -59,6 +59,7 @@ import type {
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
   StatBlockTraitUnprovokingMovement,
+  StatBlockTraitZeroHitPointSavingThrow,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
 import type { SupportedStatBlockBonusActionStandardAction } from "./battle-reducer/battle-runtime-protocol.ts";
@@ -516,6 +517,8 @@ export type BattleStatBlockRuntimeFacts = {
   readonly penaltyAfterDamage?: StatBlockTraitPenaltyAfterDamage;
   /** Whether a trait keeps it from regaining Hit Points and gaining Temporary ones. */
   readonly cannotGainHitPoints: boolean;
+  /** The save its trait gives it when damage reduces it to 0 Hit Points. */
+  readonly zeroHitPointSavingThrow?: StatBlockTraitZeroHitPointSavingThrow;
 };
 
 export type BattleStatBlockCombatantFacts = Omit<

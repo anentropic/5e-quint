@@ -3506,6 +3506,14 @@ const BattleAbilityCheckSpatialFactSchema = Schema.Struct({
   targetId: CombatantId,
 });
 
+const AttackDamageDispositionHoleCommonFields = {
+  ...BattleHoleBaseFieldsSchema,
+  kind: Schema.Literal("attackDamageDisposition"),
+  damageOccurrence: BattleDamageOccurrenceSourceSchema,
+  attackerId: Schema.optionalKey(CombatantId),
+  targetId: CombatantId,
+  absorbedDamageOrderChooserId: Schema.optionalKey(CombatantId),
+};
 const BattleHolePayloadMembers = [
   BattleInterruptDecisionHolePayloadMember,
   pairedBattleHoleMember({
@@ -5219,14 +5227,23 @@ const BattleHolePayloadMembers = [
   ),
   pairedBattleHoleMemberWithFields(
     {
-      ...BattleHoleBaseFieldsSchema,
-      kind: Schema.Literal("attackDamageDisposition"),
-      damageOccurrence: BattleDamageOccurrenceSourceSchema,
-      attackerId: Schema.optionalKey(CombatantId),
-      targetId: CombatantId,
-      absorbedDamageOrderChooserId: Schema.optionalKey(CombatantId),
+      ...AttackDamageDispositionHoleCommonFields,
+      zeroHitPointSavingThrow: Schema.optionalKey(Schema.Never),
     },
     AttackDamageDispositionChoiceFields,
+  ),
+  pairedBattleHoleMemberWithFields(
+    {
+      ...AttackDamageDispositionHoleCommonFields,
+      choices: Schema.Tuple([]),
+      zeroHitPointSavingThrow: Schema.Struct({
+        ability: Schema.Literal("con"),
+        dc: DifficultyClass,
+        targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
+        rollMode: Schema.optionalKey(Schema.Literals(ATTACK_ROLL_MODES)),
+      }),
+    },
+    SavingThrowAfterRollHoleOptionsFields,
   ),
 ] as const;
 
@@ -6871,6 +6888,13 @@ type BattleFillEncoded =
             readonly procedureRef: string;
             readonly absorbedDamageFirst?: true;
             readonly unitId?: never;
+          }
+        | {
+            readonly kind: "zeroHitPointSavingThrow";
+            readonly outcome:
+              | BattleD20TestRolledOutcomeEncoded
+              | BattleD20TestWithoutRollOutcomeEncoded;
+            readonly absorbedDamageFirst?: never;
           };
     }
   | {
@@ -8240,6 +8264,11 @@ export const BattleFillSchema: Schema.Codec<
           procedureRef: BattleProcedureExecutionRef,
           ...AbsorbedDamageFirstFields,
           unitId: Schema.optionalKey(Schema.Never),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("zeroHitPointSavingThrow"),
+          outcome: BattleD20TestOutcomeSchema,
+          absorbedDamageFirst: Schema.optionalKey(Schema.Never),
         }),
       ]),
     }),
@@ -11447,6 +11476,9 @@ function serializedBattleHoleExecutionReferences(
           choice.kind === "zeroHitPointReplacement"
             ? [owned(choice.procedureRef, value.targetId)]
             : [],
+        ),
+        ...savingThrowBonusReferences(
+          value.zeroHitPointSavingThrow?.targetBonuses ?? [],
         ),
       ],
       companionReappearanceInitiative: noSerializedExecutionReferences,

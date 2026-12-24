@@ -3324,6 +3324,8 @@ function applyGlyphExplosiveRuneDamage(input: {
       state,
       target: spellReduction.target,
       damageAmount,
+      damageTypes: damage.damageTypes,
+      deathFailuresAtZeroHp: 1,
       absorbedDamage: damage.absorbedDamage,
       damageSourceId: input.effect.sourceCombatantId,
       damageEventHoleId: input.lifecycle.damageRollHoleId,

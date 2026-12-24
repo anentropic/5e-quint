@@ -2,6 +2,21 @@
 
 ## 0.2.0 — unreleased
 
+- The Undead Fortitude of the Zombie and the Ogre Zombie runs in battles. When
+  damage would reduce one to 0 Hit Points, it makes a Constitution saving throw
+  against DC 5 plus the damage, and drops to 1 Hit Point instead if it succeeds.
+  Damage that is at all Radiant, and Critical Hits, allow no save (ASSUMPTIONS.md
+  A176).
+- Breaking: Undead Fortitude has the new effect kind
+  `constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit`.
+  Its save is asked as an `attackDamageDisposition` hole with no `choices` and
+  the new `zeroHitPointSavingThrow`, which has the DC, the bonuses and the roll
+  mode. The fill's new value has kind `zeroHitPointSavingThrow` and the roll's
+  `outcome`. After-roll options such as Legendary Resistance and added dice work
+  on it as on other saving throws. The elements of `choices` have the new type
+  `BattleAttackDamageDispositionChoice`.
+- Damage from Moonbeam and Flaming Sphere asks its `attackDamageDisposition`
+  questions as other damage does, so Relentless Endurance works against it.
 - Monster traits that respond to damage run in battles. The Clay Golem regains the
   Acid damage it would take, the Iron Golem the Fire damage, and the Flesh Golem
   and the Shambling Mound the Lightning damage. Cold damage takes 20 feet off the

@@ -1282,6 +1282,12 @@ type CreatureTrait = {
         readonly kind: "cannot_regain_hit_points_or_gain_temporary_hit_points";
       }
     | {
+        readonly kind: "constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit";
+        /** The DC before the damage taken is added. */
+        readonly dcBase: PositiveInteger;
+        readonly preventedByDamageType: DamageType;
+      }
+    | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
         readonly radiusFeet: PositiveInteger;
       }
