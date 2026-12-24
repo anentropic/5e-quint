@@ -4,14 +4,13 @@
 // Which acts would have to pass a spell's barrier (ASSUMPTIONS.md A175). The
 // target choices already leave out the creatures it keeps apart; this decides
 // the acts whose subject names the creature, and checks what the fills reach.
-import { Match } from "effect";
+import { Match, Struct } from "effect";
 import type { BattleFill, BattleState } from "../battle-state-execution.ts";
 import type {
   BattleRuntimeCommand,
   BattleSubject,
 } from "../battle-subjects.ts";
 import type { CombatantId } from "../identity.ts";
-import { spawnedCompanionForOwner } from "../spawned-companion-state.ts";
 import {
   fillCreatureIds,
   subjectOwnTurnActorId,
@@ -98,24 +97,51 @@ const RUNTIME_NEEDS = {
   creatureFalls: null,
 } as const satisfies Record<BattleRuntimeCommand, BarrierNeed>;
 
+type SubjectCreatureKey<Subject = BattleSubject> = Subject extends BattleSubject
+  ? {
+      [Key in keyof Subject]-?: Subject[Key] extends CombatantId ? Key : never;
+    }[keyof Subject]
+  : never;
+
+/**
+ * The part each creature that a subject names takes in the act: it acts, for a
+ * Reaction in place of the turn's creature; the act is on it or goes through
+ * it; or the act is only about it (null).
+ */
+const SUBJECT_CREATURE_ROLES = {
+  actorId: null,
+  reactorId: "doer",
+  readiedActorId: "doer",
+  readiedSpellCasterId: "doer",
+  readiedMovementActorId: "doer",
+  targetId: "other",
+  familiarId: "other",
+  companionId: "other",
+  sourceCombatantId: "other",
+  effectOwnerId: null,
+  originId: null,
+  creatureId: null,
+  retaliatorId: null,
+  fallingCreatureId: null,
+} as const satisfies Record<SubjectCreatureKey, "doer" | "other" | null>;
+
 /** Why a barrier keeps the subject's creature from this act, or null. */
 export function enclosingBarrierSubjectIssue(
   state: BattleState,
   subject: BattleSubject,
 ): string | null {
-  const otherId = subjectOtherCreatureId(state, subject);
+  const otherIds = subjectCreatureIds(subject, "other");
   const isBlocked = Match.value(subjectNeed(subject)).pipe(
     Match.when(null, () => false),
     Match.when("crossing", () =>
-      [subject.actorId, ...(otherId === null ? [] : [otherId])].some((id) =>
+      [subject.actorId, ...otherIds].some((id) =>
         combatantIsEnclosed(state, id),
       ),
     ),
-    Match.when(
-      "contact",
-      () =>
-        otherId !== null &&
-        barrierSeparates(state, subjectDoerId(subject), otherId),
+    Match.when("contact", () =>
+      otherIds.some((id) =>
+        barrierSeparates(state, subjectDoerId(subject), id),
+      ),
     ),
     Match.exhaustive,
   );
@@ -128,26 +154,20 @@ function subjectNeed(subject: BattleSubject): BarrierNeed {
     : "contact";
 }
 
-/** The creature that acts: for a Reaction its taker, not the turn's creature. */
-function subjectDoerId(subject: BattleSubject): CombatantId {
-  if ("reactorId" in subject) return subject.reactorId;
-  return "readiedSpellCasterId" in subject
-    ? subject.readiedSpellCasterId
-    : subject.actorId;
+/** The creatures the subject itself names in this part of the act. */
+function subjectCreatureIds(
+  subject: BattleSubject,
+  role: "doer" | "other",
+): readonly CombatantId[] {
+  const named: Partial<Record<SubjectCreatureKey, CombatantId>> = subject;
+  return Struct.keys(SUBJECT_CREATURE_ROLES).flatMap((key) => {
+    const id = named[key];
+    return SUBJECT_CREATURE_ROLES[key] === role && id !== undefined ? [id] : [];
+  });
 }
 
-/** The creature that the subject itself names or acts through, if any. */
-function subjectOtherCreatureId(
-  state: BattleState,
-  subject: BattleSubject,
-): CombatantId | null {
-  if ("targetId" in subject) return subject.targetId;
-  if ("familiarId" in subject) return subject.familiarId;
-  if ("sourceCombatantId" in subject && subject.sourceCombatantId !== undefined)
-    return subject.sourceCombatantId;
-  if (subject.tag !== "spawnedCompanionTouchSpellProxy") return null;
-  const companion = spawnedCompanionForOwner(state, subject.actorId);
-  return companion?.status === "present" ? companion.combatantId : null;
+function subjectDoerId(subject: BattleSubject): CombatantId {
+  return subjectCreatureIds(subject, "doer")[0] ?? subject.actorId;
 }
 
 /** Why the fills reach a creature through a barrier, or null. */

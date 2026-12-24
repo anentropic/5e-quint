@@ -62,6 +62,7 @@ import {
   currentActorId,
   zeroHpLifecycleIsTerminal,
 } from "./creature-state-leaves.ts";
+import { combatantsReachableBy } from "./enclosing-barrier.ts";
 import type {
   BattleObserverSenses,
   ObserverSightSpatialFacts,
@@ -242,7 +243,7 @@ function selectMarkedSecondaryDamage(input: {
 }): MarkedSecondaryDamageSelection {
   const { offer, occurrence, stateAfterPrimary: state, fills } = input;
   const { battleObserverSenses } = input;
-  const choices = [...state.combatants.values()]
+  const choices = combatantsReachableBy(state, offer.owner.combatantId)
     .filter(
       (candidate) =>
         candidate.combatantId !== offer.originalTargetId &&

@@ -16,7 +16,7 @@ import { creatureDiedWithin } from "./creature-death.ts";
 import { combatantWearingArmor } from "./creature-state-leaves.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
 import { combatantEffectiveSize } from "./druid-wild-shape.ts";
-import { barrierSeparates } from "./enclosing-barrier.ts";
+import { combatantIsEnclosed } from "./enclosing-barrier.ts";
 import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
 import {
   SPELL_MAGICAL_EFFECT_SOURCE,
@@ -79,7 +79,12 @@ export function spellTargetHasNonSpatialPrerequisites(
   return true;
 }
 
-/** The target, unless a barrier is in the way or the spell's own is too small. */
+/**
+ * The target, unless a barrier around it is in the way or the spell's own is
+ * too small. A barrier around the caster doesn't count here, because a glyph
+ * releases its stored spell from where it is: the target choices and
+ * enclosing-barrier-acts.ts stop the spells that the caster casts itself.
+ */
 function targetNoBarrierKeeps(
   state: BattleState,
   actorId: CombatantId,
@@ -88,7 +93,7 @@ function targetNoBarrierKeeps(
 ): BattleCreatureState | undefined {
   const target = combatantOnBattlefield(state, targetId);
   return target === undefined ||
-    barrierSeparates(state, actorId, targetId) ||
+    (targetId !== actorId && combatantIsEnclosed(state, targetId)) ||
     (invocation.procedure === "enclosingBarrier" &&
       !creatureSizeIsAtMost(
         combatantEffectiveSize(state, target),

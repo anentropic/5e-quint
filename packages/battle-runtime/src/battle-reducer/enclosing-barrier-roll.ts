@@ -18,18 +18,26 @@ import { parseBattleMovement } from "./movement-procedures.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult, resolvedResult } from "./result-helpers.ts";
 
+type MovementFill = Extract<BattleFill, { readonly kind: "movement" }>;
+
 /** The one fill that a roll takes, or null if these are others. */
-function rollFill(
-  fills: readonly BattleFill[],
-): Extract<BattleFill, { readonly kind: "movement" }> | null {
+function rollFill(fills: readonly BattleFill[]): MovementFill | null {
   const [fill, ...otherFills] = fills;
   return otherFills.length === 0 &&
     fill?.kind === "movement" &&
     fill.holeId === MOVEMENT_HOLE_ID &&
-    fill.value.speedKind === "walk" &&
-    fill.value.provokedOpportunityAttacks.length === 0
+    isRollAlongTheGround(fill.value)
     ? fill
     : null;
+}
+
+/** A roll can't change the altitude of a suspended creature. */
+function isRollAlongTheGround(movement: MovementFill["value"]): boolean {
+  return (
+    movement.speedKind === "walk" &&
+    movement.provokedOpportunityAttacks.length === 0 &&
+    movement.controlledVerticalSuspensionMovement?.altitudeChange === undefined
+  );
 }
 
 /**
@@ -57,7 +65,7 @@ export function resolveRollEnclosingBarrier(
     return invalidResult(
       state,
       "invalidFill",
-      "Rolling the barrier takes one movement with the creature's Speed, which provokes no Opportunity Attacks.",
+      "Rolling the barrier takes one movement with the creature's Speed, which provokes no Opportunity Attacks and changes no altitude.",
     );
   }
   const movement = parseBattleMovement(state, actorId, fill, {
