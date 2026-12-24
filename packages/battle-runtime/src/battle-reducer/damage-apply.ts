@@ -1496,7 +1496,7 @@ function battleAfterHitRidersWithDamage(
  * The battle once a target that the hit reduced to 0 Hit Points has the
  * conditions that come with being Stable, or has its body absorbed. A target
  * that kept Hit Points, or already had none, gets neither, and one that leftover
- * damage killed isn't Stable (ASSUMPTIONS A165).
+ * damage killed isn't Stable (ASSUMPTIONS A171).
  * This reads the Hit Points, since `targetReducedToZeroHitPoints` is also true
  * of a target that Relentless Endurance keeps at 1.
  */
@@ -1752,7 +1752,7 @@ type ResolveHpDamageInput = {
 
 /**
  * What a stat block attack says a drop to 0 Hit Points does, in place of the
- * rules for a monster or a character that has dropped (ASSUMPTIONS A165).
+ * rules for a monster or a character that has dropped (ASSUMPTIONS A171).
  */
 export type DropToZeroOutcome = "stable" | "dead";
 
@@ -2010,7 +2010,7 @@ export function hpDamageProjection(
 /**
  * The projection once the hit says what a drop to 0 Hit Points does. One that
  * kills its target does so however little damage is left over. One that leaves it
- * Stable doesn't keep leftover damage from killing it (ASSUMPTIONS A165).
+ * Stable doesn't keep leftover damage from killing it (ASSUMPTIONS A171).
  */
 export function hpDamageProjectionWithDropToZeroOutcome(
   projection: HpDamageProjection,
@@ -2339,7 +2339,7 @@ function applyDropToZeroHpLifecycle(
 /**
  * A creature that drops to 0 Hit Points and becomes Stable at once. A monster,
  * which would have died, then has 0 Hit Points as a character does, until it
- * regains any (ASSUMPTIONS A165).
+ * regains any (ASSUMPTIONS A171).
  */
 function applyDropToZeroAndStable(
   combatant: BattleCreatureState,

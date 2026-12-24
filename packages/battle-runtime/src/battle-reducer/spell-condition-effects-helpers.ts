@@ -26,6 +26,7 @@ import type {
   ConditionEffectShakerReach,
 } from "../active-effect/types.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion } from "./spell-save-dc.ts";
 import {
   hasCondition,
   removeCondition,
@@ -490,7 +491,7 @@ export function protectionRelevantEffectSavingThrowOutcomeHole(
       save,
     },
     ability: save.ability,
-    dc: save.dc,
+    dc: saveDcForQuestion(state, effect, save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiers(
       state,

@@ -12,7 +12,7 @@
 //   leaving only equipment behind."
 // - playing-the-game.md, Dropping to 0 Hit Points: a creature "either dies
 //   outright or falls unconscious"; Instant Death; Knocking Out a Creature.
-// - ASSUMPTIONS.md A165: who becomes Stable, a target that already had 0 Hit
+// - ASSUMPTIONS.md A171: who becomes Stable, a target that already had 0 Hit
 //   Points, and what replaces the drop.
 module statBlockZeroHitPointsOnHit {
   type ZeroHitPointRider = BecomesStable | DiesAndIsAbsorbed
