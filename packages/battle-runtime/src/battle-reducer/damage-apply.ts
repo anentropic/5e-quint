@@ -694,7 +694,7 @@ function damagedAndDrainedCreature(
  * (Aura of Life), a dead one is past it, and Hit Points above the new maximum
  * drop to it ("You can't have more Hit Points than your Hit Point maximum").
  * The creature dies if its maximum reaches 0 (playing-the-game.md, "Hit Point
- * Maximum of 0").
+ * Maximum of 0"), a Troll when its turn starts (ASSUMPTIONS.md A161).
  */
 function creatureAfterHitPointMaximumDecrease(
   state: BattleState,

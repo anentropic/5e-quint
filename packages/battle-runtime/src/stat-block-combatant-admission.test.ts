@@ -42,6 +42,7 @@ import {
   fighterId,
   expectCasterDerivedArmorClassSourceRejectedAtStatBlockDecodeBoundary,
   removeBattleCombatantsRight,
+  snapshotBattle,
   startBattleRight,
   monsterResourceStatBlock,
   statBlockRecord,
@@ -57,8 +58,10 @@ describe("Stat Block combatant admission capability", () => {
   function admittedFor(
     admittedBattleId: ReturnType<typeof battleId>,
     combatant = admittedCombatantId,
+    source: Parameters<
+      typeof projectedStatBlockRuntimeSource
+    >[0] = statBlockRecord(),
   ) {
-    const source = statBlockRecord();
     const admission = admitBattleStatBlockCombatant({
       battleId: admittedBattleId,
       combatantId: combatant,
@@ -586,6 +589,31 @@ describe("Stat Block combatant admission capability", () => {
       "initiativeScore",
       "passivePerception",
     ]);
+  });
+
+  test("a Troll added at 0 Hit Points is Unconscious, not dead (A161)", () => {
+    const destinationBattleId = battleId("troll-added-at-zero");
+    const { admission } = admittedFor(
+      destinationBattleId,
+      admittedCombatantId,
+      assertStatBlockForTest(statBlockCatalog, statBlockId("stat_block_troll")),
+    );
+    const added = addBattleStatBlockCombatant({
+      state: destinationState(destinationBattleId),
+      combatant: {
+        ...combatantFor(admission, { currentHp: Hp(0) }),
+        ammunitionStocks: [],
+      },
+    });
+    if (Result.isFailure(added))
+      throw new Error(battleStateInitIssueMessage(added.failure));
+    const troll = snapshotBattle(added.success).combatants.find(
+      (creature) => creature.combatantId === admittedCombatantId,
+    );
+    expect(troll).toMatchObject({
+      zeroHpLifecycle: { policy: "diesAtTurnStartAtZeroHp", dead: false },
+      conditions: expect.arrayContaining(["unconscious"]),
+    });
   });
 
   test("rejects replay into a different battle", () => {

@@ -2366,6 +2366,8 @@ Troll Limb):
   When its turn starts, it regenerates, or dies if it still has 0 Hit Points
   after its Regeneration came, whatever kept it from regenerating: Acid or Fire
   damage, or an effect that keeps it from regaining Hit Points.
+- A Troll whose Hit Point maximum drops to 0 dies when its turn starts too, not
+  at once: it can't regain Hit Points above that maximum.
 - Healing it before then has it stand up like any other creature.
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Troll": "The troll
@@ -2376,8 +2378,8 @@ dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
 at least 1 Hit Point." Read to the letter, a trait that doesn't function has no
 rule about dying either, but the last sentence describes that very turn, so it
 stays in force. `playing-the-game.md`, "Monster Death", has a monster die at 0
-Hit Points, which the trait replaces, and "Falling Unconscious" is what else 0
-Hit Points do. `rules-glossary.md`, "Simultaneous Effects", lets the person whose
+Hit Points, and "Hit Point Maximum of 0" has any creature die there. The trait's
+"only" replaces both. "Falling Unconscious" is what else 0 Hit Points do. `rules-glossary.md`, "Simultaneous Effects", lets the person whose
 turn it is choose the order. The SRD doesn't say what a Troll at 0 Hit Points is.
 
 [Regeneration](packages/battle-runtime/src/battle-reducer/regeneration.ts) ·

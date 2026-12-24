@@ -16,6 +16,7 @@ import { describe, expect, test } from "vitest";
 import { battleStateWithRecordedDeaths } from "./battle-reducer/creature-death.ts";
 import { applyBattleHitPointDamage } from "./battle-reducer/damage-apply.ts";
 import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
+import { effectiveHitPointMaximum } from "./battle-reducer/hit-point-maximum.ts";
 import type { BattleFill, BattleState } from "./battle-state-execution.ts";
 import {
   assertBattleSnapshotCodecRoundTripForTest,
@@ -87,6 +88,10 @@ function takeDamage(
   state: BattleState,
   damageAmount: number,
   damageType: DamageType = "slashing",
+  extra: Pick<
+    Parameters<typeof applyBattleHitPointDamage>[0],
+    "hitPointMaximumDecrease"
+  > = {},
 ): BattleState {
   const target = monster(state);
   return applyBattleHitPointDamage({
@@ -99,6 +104,7 @@ function takeDamage(
     ),
     deathFailuresAtZeroHp: 1,
     saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
+    ...extra,
   });
 }
 
@@ -298,6 +304,38 @@ describe("a troll at 0 Hit Points", () => {
     expect([hitPoints(later), isDead(later)]).toEqual([0, true]);
   });
 
+  test("a drain that takes its maximum to 0 kills it as its turn starts", () => {
+    const whole = battle("troll");
+    const drained = takeDamage(whole, hitPoints(whole), "necrotic", {
+      hitPointMaximumDecrease: { amount: "damageTaken", floor: 0 },
+    });
+    expect([
+      Number(effectiveHitPointMaximum(monster(drained))),
+      isDead(drained),
+      isUnconscious(drained),
+    ]).toEqual([0, false, true]);
+    const died = startMonsterTurn(drained);
+    expect([hitPoints(died), isDead(died)]).toEqual([0, true]);
+  });
+
+  test.each([
+    { damageType: "slashing", after: 5, dead: false },
+    { damageType: "acid", after: 0, dead: true },
+    { damageType: "fire", after: 0, dead: true },
+  ] as const)(
+    "a Troll Limb downed by $damageType damage has $after as its turn starts",
+    ({ damageType, after, dead }) => {
+      const limb = takeDamage(
+        battle("troll_limb", { currentHp: 5 }),
+        5,
+        damageType,
+      );
+      expect([isDead(limb), isUnconscious(limb)]).toEqual([false, true]);
+      const started = startMonsterTurn(limb);
+      expect([hitPoints(started), isDead(started)]).toEqual([after, dead]);
+    },
+  );
+
   test("one that died there is saved as dead", () => {
     const died = snapshotBattle(startMonsterTurn(down(50, "fire")));
     assertBattleSnapshotCodecRoundTripForTest(died);
@@ -316,10 +354,13 @@ describe("a troll at 0 Hit Points", () => {
 });
 
 describe("in the order its controller chooses", () => {
-  /** A troll at 5 Hit Points that takes 10 Fire or Cold damage as its turn starts. */
-  const withStartDamage = (damageType: "fire" | "cold") =>
+  /** A creature at 5 Hit Points that takes 10 Fire or Cold damage as its turn starts. */
+  const withStartDamage = (
+    damageType: "fire" | "cold",
+    name: "troll" | "oni" = "troll",
+  ) =>
     battleStateWithLowLevelSourceOwnedEffectOccurrenceForTest({
-      state: battle("troll", { currentHp: 5 }),
+      state: battle(name, { currentHp: 5 }),
       sourceCombatantId: fighterId,
       ownerId: monsterId,
       effect: {
@@ -339,6 +380,7 @@ describe("in the order its controller chooses", () => {
   function startTurnInOrder(
     state: BattleState,
     first: "regeneration" | "spellTurnStartDamageAndSave",
+    saveSucceeds = false,
   ): BattleState {
     const pending = endTurn({ state, actorId: fighterId });
     const orderHole = requireHole(pending, "startTurnOccurrenceOrder");
@@ -365,7 +407,11 @@ describe("in the order its controller chooses", () => {
     ]);
     const save = savingThrowOutcomeFill(
       requireHole(startWith([order, damage]), "savingThrowOutcome"),
-      [{ targetId: monsterId, succeeded: false, withoutRoll: true }],
+      [
+        saveSucceeds
+          ? { targetId: monsterId, succeeded: true }
+          : { targetId: monsterId, succeeded: false, withoutRoll: true },
+      ],
     );
     return requireResolved(startWith([order, damage, save])).state;
   }
@@ -387,12 +433,20 @@ describe("in the order its controller chooses", () => {
     const state = startTurnInOrder(
       withStartDamage("fire"),
       "spellTurnStartDamageAndSave",
+      true,
     );
     expect(hitPoints(state)).toBe(15);
-    const { origin } = monster(state);
-    expect(
-      origin.kind === "statBlock" ? origin.execution.regeneration : undefined,
-    ).toEqual({ preventedThisTurn: false, preventedNextTurn: true });
+    const nextTurn = startItsNextTurn(state);
+    expect(hitPoints(nextTurn)).toBe(15);
+    expect(hitPoints(startItsNextTurn(nextTurn))).toBe(30);
+  });
+
+  test("an oni the damage kills first regains nothing", () => {
+    const state = startTurnInOrder(
+      withStartDamage("cold", "oni"),
+      "spellTurnStartDamageAndSave",
+    );
+    expect([hitPoints(state), isDead(state)]).toEqual([0, true]);
   });
 });
 
