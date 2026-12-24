@@ -191,7 +191,7 @@ function spellTargetFactRequest(
   }
   return invocation.procedure === "fallingCreatureMitigationReaction"
     ? {}
-    : ordinarySpellTargetSpatialFactRequest(actorId, invocation);
+    : singleSpellTargetSpatialFactRequest(actorId, invocation);
 }
 
 export function spellTargetHole(
@@ -748,6 +748,25 @@ export function spellTargetListHole(
       : {}),
     choices,
   };
+}
+
+/** A target list asks for its targets' willingness beside this request instead. */
+function singleSpellTargetSpatialFactRequest(
+  actorId: CombatantId,
+  invocation: BattleExecutableSpellInvocation,
+): Pick<BattleTargetChoiceHole, "spellTargetSpatialFactRequest"> {
+  const { spellTargetSpatialFactRequest: request } =
+    ordinarySpellTargetSpatialFactRequest(actorId, invocation);
+  return request === undefined
+    ? {}
+    : {
+        spellTargetSpatialFactRequest: {
+          ...request,
+          ...(spellInvocationRequiresKnownWillingTarget(invocation)
+            ? { requiresKnownWillingTarget: true as const }
+            : {}),
+        },
+      };
 }
 
 function ordinarySpellTargetSpatialFactRequest(

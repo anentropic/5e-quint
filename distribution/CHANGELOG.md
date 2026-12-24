@@ -2,6 +2,12 @@
 
 ## 0.2.0 — unreleased
 
+- Fixed: a spell for one willing creature, such as Mage Armor, Fly or Gaseous
+  Form, asks whether its target is willing. The target question now has
+  `spellTargetSpatialFactRequest.requiresKnownWillingTarget`, unless any creature
+  can be the target, and the answer is a `spellTargetKnownWilling` fact. Before,
+  the cast at another creature was refused without that fact, which no question
+  mentioned.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,

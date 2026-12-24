@@ -406,7 +406,7 @@ function resolve(input: SpellProcedureProfileResolveInput<Invocation>) {
       singleTargetListMessage:
         "Single-target mist cloud form spells require one target choice.",
       invalidSingleTargetMessage:
-        "A mist cloud form spell's target must be a creature within reach of a touch.",
+        "A mist cloud form spell's target must be a willing creature within reach of a touch.",
       multiTargetChoiceMessage:
         "Multi-target mist cloud form spells require a target list.",
     }),

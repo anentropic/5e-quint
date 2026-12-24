@@ -82,6 +82,7 @@ const SpellTargetHoleSchema = Schema.Struct({
     casterId: Schema.String,
     sourceProcedureRef: Schema.String,
     requiresEnemyProximityQualification: Schema.optionalKey(Schema.Boolean),
+    requiresKnownWillingTarget: Schema.optionalKey(Schema.Boolean),
   }),
 });
 
@@ -118,6 +119,16 @@ export const castsAt =
                 attackerId: casterId,
                 procedureRef: sourceProcedureRef,
                 enemies: [],
+              },
+            ]
+          : []),
+        ...(asked.requiresKnownWillingTarget === true
+          ? [
+              {
+                kind: "spellTargetKnownWilling",
+                casterId,
+                targetId,
+                sourceProcedureRef,
               },
             ]
           : []),
