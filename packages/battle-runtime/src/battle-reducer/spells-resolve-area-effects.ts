@@ -988,7 +988,8 @@ export function resolveStationaryPersistentAreaAreaHazardSpellAct(input: {
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (
     areaOngoingSpellFillSetHasUnrelatedFills(input.fillSet) ||
-    input.fillSet.areaChoice?.kind === "sunlightArea"
+    (input.fillSet.areaChoice !== undefined &&
+      !("areaId" in input.fillSet.areaChoice))
   ) {
     return invalidResult(
       input.input.state,
