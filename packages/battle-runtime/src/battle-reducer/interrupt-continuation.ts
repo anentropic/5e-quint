@@ -2,8 +2,8 @@ import {
   continueWithObjectOutcomes,
   stateWithCurrentInterruptFrame,
 } from "./retained-object-outcomes.ts";
-import { attackHitPointMaximumDecrease } from "../statblock-attack-hit-point-maximum-support.ts";
-import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
+import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import { attackGrantForHostSubject } from "./statblock-attacks.ts";
 import {
   stateAfterVexDamage,
@@ -68,10 +68,12 @@ import { applyBattleMovement } from "./battle-movement.ts";
 import {
   attackDamageEventAmountForTarget,
   attackDamageEventTakenByTarget,
+  attackDamageEventHitPointMaximumDecrease,
   battleAttackHostParticipantId,
 } from "./attack-damage-events.ts";
 import {
   applyAttackDamageAmount,
+  type AttackDamageApplication,
   attackHitPointDamageApplication,
   finishAttackDamageApplication,
   concentrationSavingThrowHole,
@@ -93,6 +95,7 @@ import {
 } from "./interrupt-execution.ts";
 import { resolveMoveAfterMovement } from "./movement-procedures.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
+import { distanceAfterPushField } from "./distance-after-push.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 import { invalidResult } from "./result-helpers.ts";
 import {
@@ -409,8 +412,7 @@ function resumeAttackDamageInterruptedProcedure(input: {
     targetId: continuation.target.combatantId,
     ...damageTaken,
     deathFailuresAtZeroHp: attackDamageDeathFailuresAtZeroHp(continuation),
-    hitPointMaximumDecrease:
-      attackDamageContinuationHitPointMaximumDecrease(continuation),
+    ...attackDamageContinuationHitRiders(state, continuation),
     damageDisposition: continuation.continuation.damageDisposition,
     attackDamageRiders: continuation.continuation.attackDamageRiders,
     saveGatedConditionDamageRepeatSave: damageRepeatSave.context,
@@ -523,6 +525,7 @@ function settleResumedAttackDamage(
       damagedId: continuation.target.combatantId,
       damageSourceId: attackDamageInterruptionParticipantId(continuation),
     }),
+    ...distanceAfterResumedPushField(continuation),
   } satisfies BattleAfterDamageEvent;
   return resolveAttackDamageContinuationCunningStrike({
     state: stateAfterResumedVexDamage(
@@ -543,6 +546,23 @@ function settleResumedAttackDamage(
     subject: continuation.participant,
     fills: attackDamageContinuationCunningStrikePrefixFills(continuation),
     attackExecution,
+  });
+}
+
+/** The pushes of the hit whose damage waited for a Reaction. */
+function distanceAfterResumedPushField(
+  frame: Parameters<typeof attackDamageContinuationTargetSpatialFacts>[0],
+): ReturnType<typeof distanceAfterPushField> {
+  const { continuation } = frame;
+  return distanceAfterPushField({
+    attackerId: attackDamageInterruptionParticipantId(frame),
+    targetId: frame.target.combatantId,
+    facts: attackDamageContinuationTargetSpatialFacts(frame),
+    pushes: continuation.shovePushesBeforeDamage ?? [],
+    relocatedCreatureIds:
+      continuation.kind === "primaryAttackDamage"
+        ? continuation.hitAfterDamage.relocatedCreatureIds
+        : [],
   });
 }
 
@@ -1285,20 +1305,31 @@ function attackDamageInterruptionParticipantId(
 }
 
 /**
- * The drain the resumed hit deals with its damage. Only a primary attack can
- * be a stat block attack; a follow-up is a weapon's.
+ * What the resumed hit does with and after its damage. Only a primary attack
+ * can be a stat block attack; a follow-up is a weapon's.
  */
-function attackDamageContinuationHitPointMaximumDecrease(
+function attackDamageContinuationHitRiders(
+  state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
     { readonly kind: "attackDamage" }
   >,
-): HitPointMaximumDecrease | undefined {
+): Pick<
+  AttackDamageApplication,
+  "hitPointMaximumDecrease" | "timedConditions" | "limit"
+> {
   return Match.value(continuation.continuation).pipe(
-    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) =>
-      attackHitPointMaximumDecrease(attack),
-    ),
-    Match.when({ kind: "damageOnly" }, () => undefined),
+    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) => ({
+      hitPointMaximumDecrease: attackDamageEventHitPointMaximumDecrease(
+        state,
+        state.combatants.get(continuation.target.combatantId),
+        attack,
+        continuation.damageInput,
+      ),
+      timedConditions: attackTimedConditions(attack),
+      limit: attackLimit(attack),
+    })),
+    Match.when({ kind: "damageOnly" }, () => ({})),
     Match.exhaustive,
   );
 }

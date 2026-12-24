@@ -612,6 +612,23 @@ export const SpellDamageRollAbilityModifierProcedureExecutionSchema =
     }),
   });
 
+/**
+ * A feature that lets the caster choose creatures a spell of the school makes
+ * save; each chosen creature succeeds without rolling and takes no damage
+ * where a success would halve it (SRD 5.2.1 classes.md: Sculpt Spells).
+ */
+export const SpellSaveProtectedCreaturesProcedureExecutionSchema =
+  Schema.Struct({
+    kind: Schema.Literal("spellSaveProtectedCreatures"),
+    spellSaveProtectedCreatures: Schema.Struct({
+      spellFilter: Schema.Struct({
+        kind: Schema.Literal("spellSchool"),
+        school: SpellSchoolSchema,
+      }),
+      maxCreatures: Schema.Literal("onePlusSpellLevel"),
+    }),
+  });
+
 export const PassiveDamageResistanceProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("passiveDamageResistance"),
   resistance: Schema.Struct({
@@ -974,6 +991,13 @@ const OngoingFeatureDamageModifierProcedureExecutionSchema = Schema.Struct({
   weaponUsageFilter: Schema.optionalKey(WeaponUsageSchema),
 });
 
+const OngoingFeatureAbilityRollModesProcedureExecutionSchema = Schema.Array(
+  Schema.Struct({
+    mode: Schema.Literals(ATTACK_ROLL_MODES),
+    ability: AbilitySchema,
+  }),
+);
+
 export const OngoingFeatureProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("ongoingFeature"),
   activationTrigger: Schema.Literals(["bonusAction", "firstAttackRoll"]),
@@ -998,12 +1022,8 @@ export const OngoingFeatureProcedureExecutionSchema = Schema.Struct({
     }),
   ),
   sizeSetting: Schema.optionalKey(Schema.Struct({ size: SizeSchema })),
-  abilityCheckRollModes: Schema.Array(
-    Schema.Struct({
-      mode: Schema.Literals(ATTACK_ROLL_MODES),
-      ability: AbilitySchema,
-    }),
-  ),
+  abilityCheckRollModes: OngoingFeatureAbilityRollModesProcedureExecutionSchema,
+  savingThrowRollModes: OngoingFeatureAbilityRollModesProcedureExecutionSchema,
   speedBonuses: Schema.Array(Schema.Struct({ deltaFeet: MovementDeltaFeet })),
   wildShapeRetention: Schema.Literals(ONGOING_FEATURE_WILD_SHAPE_RETENTIONS),
 });
@@ -1685,6 +1705,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   PassiveAbilityCheckRollModeProcedureExecutionSchema,
   PassiveDamageResistanceProcedureExecutionSchema,
   SpellDamageRollAbilityModifierProcedureExecutionSchema,
+  SpellSaveProtectedCreaturesProcedureExecutionSchema,
   PassiveSpeedBonusProcedureExecutionSchema,
   PassiveSpeedKindGrantsProcedureExecutionSchema,
   AcrobaticMovementProcedureExecutionSchema,

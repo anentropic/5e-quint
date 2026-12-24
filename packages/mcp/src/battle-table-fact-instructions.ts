@@ -1,0 +1,31 @@
+// What a host is told about the facts of an attack's or a spell's target and of a
+// walk that only the table knows. The regular surface gives them all in the description
+// of `fill`; the ChatGPT surface gives each one with the hole that asks for it.
+
+/** SRD 5.2.1 Elk, "Ram" (ASSUMPTIONS A110). */
+export const STRAIGHT_MOVEMENT_INSTRUCTION =
+  "When hole.attack.straightMovementRiderMinimumFeet is present and the attacker moved at least that many feet straight toward the target immediately before the attack, include one attackerMovedStraightTowardTarget fact {attackerId, targetId, movedFeet}; without it the attack counts as made with no such move.";
+
+/** SRD 5.2.1 Satyr, "Hooves", and Merrow, "Harpoon" (ASSUMPTIONS A115). */
+export const FORCED_MOVEMENT_INSTRUCTION =
+  "When hole.attack.forcedMovementRider is present, a hit pushes or pulls the target: include one attackForcedMovement fact {attackerId, targetId, disposition}, where disposition is {kind: pushed (awayFromAttacker) or pulled (towardAttacker), distanceFeet, destinationId, provokesOpportunityAttacks: false}, or {kind: blocked, distanceFeet, reason, provokesOpportunityAttacks: false} when nothing lets the target move; without it a hit leaves the target where it is, and a miss ignores it.";
+
+/** SRD 5.2.1 "Wind Wall" (ASSUMPTIONS A155). */
+export const PROJECTILE_DEFLECTION_INSTRUCTION =
+  "When the target is behind a wall listed in hole.attack.projectileDeflectingEffectRefs and the projectile is ordinary (an arrow, not a boulder), set projectileDeflectedBy to that wall on the target's attackTargetDistance or attackObjectTarget fact: the attack misses.";
+
+/** SRD 5.2.1 "Prone" and "Opportunity Attacks" (ASSUMPTIONS A160). */
+export const STOPPED_WALK_INSTRUCTION =
+  "When a Reaction's hit knocks a walking mover Prone or makes its Speed 0, it stops where it was hit, and the walk spends no movement.";
+
+/** SRD 5.2.1 "Retaliation" and "Hellish Rebuke". */
+export const DAMAGE_TAKEN_REACTION_INSTRUCTION =
+  "When hole.damageTakenReactionRequests is present, each entry names a creature that could take a Reaction to this damage, such as Retaliation or Hellish Rebuke. For each reactorId that this answer targets, or that is in its area, if damageSourceId is within rangeFeet of it, include one damageSourceWithinReactionRange fact {reactorId, damageSourceId, sourceProcedureRef, rangeFeet, reactorCanSeeSource}; reactorCanSeeSource says whether the reactor sees it when the damage lands, which an attacker unseen for its attack roll can be, and an entry with requiresVisibleSource needs it to be true. Without the fact that Reaction isn't offered.";
+
+/** A Reaction attack that waits while its target is pushed (SRD 5.2.1 "Retaliation"). */
+export const IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION =
+  "When hole.attack.endsReactionIfImpossible is true, this is a Reaction attack and its target may have moved since, for example by a push that came with the damage: report the true distance and cover as they are now. A distance out of the attack's reach or range, or cover total, is a valid answer: it ends the Reaction with no attack, the Reaction stays unspent, and the battle goes on.";
+
+/** A readied spell whose target the table places at its release (SRD 5.2.1 "Ready [Action]"). */
+export const IMPOSSIBLE_READIED_SPELL_INSTRUCTION =
+  "When endsReactionIfImpossible is true in hole.spellTargetSpatialFactRequest or hole.spellObjectTargetSpatialFactRequest, a readied spell is being released: report the chosen target's distanceFeet and cover as they are now. A distance beyond rangeFeet, or cover total, is a valid answer: it ends the release with no effect, the Reaction stays unspent, the spell stays readied with its Concentration, and the battle goes on. If the caster chooses another target instead, name that one.";

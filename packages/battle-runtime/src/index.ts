@@ -215,6 +215,7 @@ export {
   battlePresentedCheckpointFrontierEnvelope,
   presentBattleCheckpointFrontierEnvelope,
   presentBattleInterruptChoices,
+  withAreaReportsGrouped,
 } from "./battle-snapshot-presentation.ts";
 export type {
   BattlePresentedCheckpointFrontierEnvelope,
@@ -556,6 +557,7 @@ export {
   type BattleMovementPathActivity,
   type BattleMovementPathDifficultTerrain,
   type BattleObjectDamageComponent,
+  type BattleObjectFlammability,
   type BattleObjectIgnitionDisposition,
   type BattleObjectIgnitionOutcome,
   type BattleObjectOutline,

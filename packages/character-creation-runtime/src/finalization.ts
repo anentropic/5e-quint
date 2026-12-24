@@ -137,7 +137,10 @@ import {
   type CharacterCreationSpeciesTraitFacts,
 } from "./character-feature-projection.ts";
 import { characterBuildAbilityScoresInEffect } from "./character-build-worn-items.ts";
-import { characterBuildClassFeatureOwnerLevel } from "./class-feature-facts.ts";
+import {
+  characterBuildClassFeatureOwner,
+  characterBuildClassFeatureOwnerLevel,
+} from "./class-feature-facts.ts";
 import {
   decodeAbilityScoreIncreaseOptionId,
   decodeProficiencyGrantSubjectOptionId,
@@ -188,7 +191,13 @@ import {
   SORCERER_METAMAGIC_OPTIONS_CHOICE_KEY,
   HUNTERS_PREY_CHOICE_KEY,
 } from "./phase1-manifest.ts";
-import { selectedEldritchInvocationFeatures } from "./eldritch-invocations.ts";
+import {
+  chosenWarlockCantripIds,
+  eldritchInvocationSelectionIssue,
+  knownWarlockCantripIds,
+  selectedEldritchInvocationFeatures,
+} from "./eldritch-invocations.ts";
+import { classLevelChoiceCountAtLevel } from "./class-level-scaling.ts";
 import {
   availableSpellSlotLevels,
   classSpellcastingCreationAtLevel,
@@ -589,16 +598,115 @@ function finalizeCompleteSelections(input: {
     choices: retainedChoices.success,
   };
   return Result.map(
-    buildCharacterBuild({
-      supportedSelections: supported.success,
-      unitLibrary,
-      supportProfile,
-    }),
+    Result.flatMap(
+      buildCharacterBuild({
+        supportedSelections: supported.success,
+        unitLibrary,
+        supportProfile,
+      }),
+      (projection) => withLegalEldritchInvocations(projection, unitLibrary),
+    ),
     (projection) => ({
       ...projection,
       development: { creation: decisions, levelGains: [] },
     }),
   );
+}
+
+function withLegalEldritchInvocations(
+  projection: CharacterBuildProjection,
+  unitLibrary: UnitCatalog,
+): Result.Result<CharacterBuildProjection, FinalizationIssues> {
+  const issues = nonEmptyReadonlyArray(
+    characterBuildFeatureUnitIds(projection, unitLibrary).flatMap(
+      (featureUnitId) =>
+        eldritchInvocationFeatureIssues({
+          build: projection,
+          unitLibrary,
+          featureUnitId,
+        }),
+    ),
+  );
+  return issues === undefined
+    ? Result.succeed(projection)
+    : Result.fail(issues);
+}
+
+function eldritchInvocationFeatureIssues(input: {
+  readonly build: CharacterBuildProjection;
+  readonly unitLibrary: UnitCatalog;
+  readonly featureUnitId: UnitRecord["id"];
+}): readonly CreationFinalizationIssue[] {
+  const feature = eldritchInvocationFeatureFacts(
+    input.unitLibrary,
+    input.featureUnitId,
+  );
+  if (feature === undefined) return [];
+  const owner = characterBuildClassFeatureOwner({ ...input, feature });
+  /* v8 ignore start -- @preserve -- An earned class feature's class is in the progression. */
+  if (Result.isFailure(owner)) return [];
+  /* v8 ignore stop -- @preserve */
+  const selections = input.build.features.flatMap((selected) =>
+    selected.kind === "selectedEldritchInvocation" &&
+    selected.selectedFromUnitId === input.featureUnitId
+      ? [selected.selection]
+      : [],
+  );
+  const warlockLevel = owner.success.classLevel;
+  const expectedCount = classLevelChoiceCountAtLevel(
+    feature.mechanics.choiceCount,
+    warlockLevel,
+  );
+  if (selections.length !== expectedCount)
+    return [
+      characterBuildProjectionIssue({
+        tag: "invalidEldritchInvocationSelectionCount",
+        featureUnitId: input.featureUnitId,
+        warlockLevel: PositiveInteger(warlockLevel),
+        expectedCount: NonNegativeInteger(expectedCount),
+        actualCount: NonNegativeInteger(selections.length),
+      }),
+    ];
+  const issue = eldritchInvocationSelectionIssue({
+    selections,
+    unitLibrary: input.unitLibrary,
+    warlockLevel,
+    knownWarlockCantripIds: knownWarlockCantripIds({
+      ...input,
+      classUnitId: owner.success.classUnitId,
+    }),
+  });
+  if (issue === undefined) return [];
+  /* v8 ignore start -- @preserve -- Supported choices match the question, which ties a Repeatable invocation only to a chosen cantrip. */
+  if (issue.code !== "unmetEldritchInvocationPrerequisite")
+    return [unsupportedFinalizationIssue({ tag: "unsupportedChoices" })];
+  /* v8 ignore stop -- @preserve */
+  return [
+    characterBuildProjectionIssue({
+      tag: issue.code,
+      invocationId: issue.invocationId,
+      prerequisite: issue.prerequisite,
+    }),
+  ];
+}
+
+function eldritchInvocationFeatureFacts(
+  unitLibrary: UnitCatalog,
+  featureUnitId: UnitRecord["id"],
+) {
+  const unit = unitLibrary.getUnit(featureUnitId);
+  if (Option.isNone(unit)) return undefined;
+  const projection = projectCharacterCreationFeature(unit.value);
+  if (
+    projection.tag !== "readable" ||
+    projection.value.kind !== "class_feature"
+  )
+    return undefined;
+  const { className, mechanics } = projection.value.facts;
+  return mechanics.family === "feature_choice" &&
+    mechanics.choiceKey === ELDRITCH_INVOCATIONS_CHOICE_KEY
+    ? { className, mechanics }
+    : undefined;
 }
 
 function finalizedSelectionsAfterHoleClosure(
@@ -2050,7 +2158,9 @@ type RemainingCharacterBuildProjectionCause = Extract<
       | "invalidChoiceOption"
       | "rolledHitDieResultAboveHitDie"
       | "constitutionModifierAtGainAboveCurrent"
-      | "constitutionModifierAtGainBelowEarlier";
+      | "constitutionModifierAtGainBelowEarlier"
+      | "invalidEldritchInvocationSelectionCount"
+      | "unmetEldritchInvocationPrerequisite";
   }
 >;
 
@@ -2076,6 +2186,16 @@ function characterBuildProjectionCauseMessageRemaining(
       { tag: "constitutionModifierAtGainBelowEarlier" },
       ({ tag: _tag, ...issue }) =>
         constitutionModifierAtGainBelowEarlierMessage(issue),
+    ),
+    Match.when(
+      { tag: "invalidEldritchInvocationSelectionCount" },
+      ({ warlockLevel, expectedCount, actualCount }) =>
+        `A level ${warlockLevel} Warlock knows ${expectedCount} Eldritch Invocations; this build has ${actualCount}.`,
+    ),
+    Match.when(
+      { tag: "unmetEldritchInvocationPrerequisite" },
+      ({ invocationId }) =>
+        `${invocationId} does not meet its Eldritch Invocation prerequisite.`,
     ),
     Match.exhaustive,
   );
@@ -3718,11 +3838,14 @@ function classFeatureLanguageChoiceOptions(
 }
 
 export function characterBuildResources(
-  build: Pick<CharacterBuild, "progression" | "features">,
+  build: Pick<CharacterBuild, "progression" | "features" | "species">,
   unitLibrary: UnitCatalog,
   supportProfile: CharacterCreationSupportProfile = CHARACTER_CREATION_SUPPORT_PROFILE,
 ): readonly CharacterBuildResource[] {
-  return characterBuildFeatureUnitIds(build, unitLibrary).flatMap((unitId) => {
+  return uniqueValues([
+    ...characterBuildFeatureUnitIds(build, unitLibrary),
+    ...speciesTraitUnitIds(build, unitLibrary),
+  ]).flatMap((unitId) => {
     const unit = unitLibrary.getUnit(unitId);
     return Option.isSome(unit)
       ? characterBuildResourcesForUnit(unit.value, supportProfile)
@@ -4091,6 +4214,10 @@ function supportedFinalizationChoiceHoles(
             selection.source.unitId === grant.unitId &&
             selection.source.choiceKey === CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
         ),
+        chosenWarlockCantripIds: chosenWarlockCantripIds({
+          choices: input.selections.choices,
+          unitLibrary: input.unitLibrary,
+        }),
       }),
     )
     .flatMap((hole) => {
@@ -6723,11 +6850,11 @@ function supportedCharacterBuildResourceForUnit(
   supportProfile: CharacterCreationSupportProfile,
 ): CharacterBuildResource | undefined {
   const projection = projectCharacterCreationFeature(unit);
-  if (
-    projection.tag !== "readable" ||
-    projection.value.kind !== "class_feature"
-  )
-    return undefined;
+  if (projection.tag !== "readable") return undefined;
+  if (projection.value.kind === "species_trait") {
+    return speciesTraitBuildResource(unit.id, projection.value.facts);
+  }
+  if (projection.value.kind !== "class_feature") return undefined;
   const mechanics = projection.value.facts.mechanics;
   const projectedResource = classFeatureExecutionResource(mechanics);
   if (projectedResource !== undefined) {
@@ -6746,10 +6873,22 @@ function supportedCharacterBuildResourceForUnit(
   return resource === undefined ? undefined : { unitId: unit.id, resource };
 }
 
+function speciesTraitBuildResource(
+  unitId: UnitRecord["id"],
+  { mechanics }: CharacterCreationSpeciesTraitFacts,
+): CharacterBuildResource | undefined {
+  return mechanics.family === "activation" && mechanics.resource !== undefined
+    ? { unitId, resource: mechanics.resource }
+    : undefined;
+}
+
 function classFeatureExecutionResource(
   mechanics: CharacterCreationClassFeatureFacts["mechanics"],
 ): CharacterBuildResource["resource"] | undefined {
-  if (mechanics.family === "martial_arts_self_healing") {
+  if (
+    mechanics.family === "martial_arts_self_healing" ||
+    mechanics.family === "failed_saving_throw_reroll"
+  ) {
     return mechanics.resource;
   }
   if (mechanics.family === "circle_spell_recovery") {

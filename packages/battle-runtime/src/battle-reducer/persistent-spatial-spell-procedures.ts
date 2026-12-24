@@ -10,6 +10,7 @@ import {
   savingThrowTargetModifiers,
   type SavingThrowContext,
 } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion } from "./spell-save-dc.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import { Result, Match } from "effect";
 import {
@@ -62,7 +63,7 @@ import type {
 } from "../battle-state-execution.ts";
 import {
   breakBattleConcentration,
-  concentrationSavingThrowHole,
+  damageLifecycleConcentrationSavingThrowHoles,
   resolveSaveGatedConditionDamageRepeatSave,
   type SaveGatedConditionDamageRepeatSaveContext,
 } from "./damage-apply.ts";
@@ -70,6 +71,7 @@ import {
   rolledDiceFillForHole,
   savingThrowOutcomeFillForHole,
   everyFillUsesHoleId,
+  fillsBelongToDeclaredHoles,
 } from "./fill-hole-protocol.ts";
 import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
@@ -83,11 +85,12 @@ import {
   repositionMovementFillIssue,
 } from "./reposition-movement-fill.ts";
 import {
-  resolveCasterMoveRepositionPersistentAreaSaveDamage,
-  resolveOriginAttachedPersistentAreaAreaSaveDamage,
-  resolveSpatialManifestationPersistentAreaAreaSaveDamage,
-  resolveTranslatingPersistentAreaAreaSaveDamage,
-  resolveStationaryPersistentAreaAreaSaveDamage,
+  casterMovedPersistentAreaReport,
+  originAttachedPersistentAreaReport,
+  resolvePersistentAreaReport,
+  spatialManifestationReport,
+  stationaryPersistentAreaReport,
+  translatingPersistentAreaReport,
 } from "./persistent-area-save-damage.ts";
 import { validateDirectionalPersistentAreaAreaPushFacts } from "./directional-area-push-facts.ts";
 import { revertShapeShiftedCombatantToTrueForm } from "./shape-shifting.ts";
@@ -96,7 +99,10 @@ import {
   resolveDelegatedEndTurnCommand,
   resolveStagedDelegatedEndTurnCommand,
 } from "./turn-boundary-lifecycle.ts";
-import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
+import {
+  damageLifecycleConcentrationAnswers,
+  type DamageConcentrationAnswers,
+} from "./damage-lifecycle-answers.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHoleTarget } from "./staged-condition-repeat-save.ts";
 import { damageAfterHalfDamageSave } from "./save-damage-result.ts";
 import { applyPreparedSlotSpellDamage } from "./spells-damage-fills.ts";
@@ -307,7 +313,13 @@ export function isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(
       Match.exhaustive,
     );
   }
-  return false;
+  if (subject.command === "persistentAreaSaveCompositeSave") {
+    return subject.areaMembershipTrigger.kind === "firstEntryOnTurn";
+  }
+  return (
+    subject.command === "persistentAreaSaveConditionEscapeSave" &&
+    subject.trigger === "entersArea"
+  );
 }
 
 export function resolvePersistentSpatialSpellProcedureCommand(
@@ -822,7 +834,7 @@ export function persistentAreaSaveCompositeSavingThrowOutcomeHole(
   effect: ResolvedPersistentAreaSaveCompositeEffect,
   trigger: BattlePersistentAreaSaveCompositeTrigger,
 ): BattlePersistentAreaSaveCompositeSavingThrowOutcomeHole {
-  const key = `battle:persistent-area-save-composite-area-hazard-save:${targetId}:${effect.effectRef}:${trigger}`;
+  const key = `battle:persistent-area-save-composite-area-hazard-save:${effect.effectRef}:${trigger}`;
   return {
     kind: "savingThrowOutcome",
     holeId: holeId(key),
@@ -838,7 +850,7 @@ export function persistentAreaSaveCompositeSavingThrowOutcomeHole(
       save: effect.save,
     },
     ability: effect.save.ability,
-    dc: effect.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiers(
       state,
@@ -964,6 +976,34 @@ function persistentAreaSaveCompositeSaveNotDueReason(
   }
   return persistentAreaSaveCompositeSaveAlreadyResolved(effect, actorId)
     ? "persistent-area save-composite save was already resolved for this target this turn."
+    : null;
+}
+
+/** The save the report asks for, or null when it isn't open. */
+export function persistentAreaSaveCompositeReportHole(
+  state: BattleState,
+  subject: Extract<
+    BattleSubject,
+    { readonly command: "persistentAreaSaveCompositeSave" }
+  >,
+): BattlePersistentAreaSaveCompositeSavingThrowOutcomeHole | null {
+  const effect = persistentAreaSaveCompositeEffectFor(state, subject);
+  if (effect === undefined) return null;
+  const { actorId, areaMembershipTrigger } = subject;
+  const trigger = persistentAreaSaveCompositeTriggerFromMembershipFact(
+    areaMembershipTrigger,
+  );
+  return persistentAreaSaveCompositeSaveNotDueReason(
+    effect,
+    actorId,
+    trigger,
+  ) === null
+    ? persistentAreaSaveCompositeSavingThrowOutcomeHole(
+        state,
+        actorId,
+        effect,
+        trigger,
+      )
     : null;
 }
 
@@ -1100,10 +1140,12 @@ function resolvePersistentAreaSaveDamageCommand(
   ): BattleResolutionResult => {
     const { casterSightFacts, ...subject } = input.subject;
     return casterSightFacts === undefined
-      ? resolveStationaryPersistentAreaAreaSaveDamage({
-          ...input,
-          subject: { ...subject, areaMembershipTrigger },
-        })
+      ? resolvePersistentAreaReport(
+          stationaryPersistentAreaReport({
+            ...input,
+            subject: { ...subject, areaMembershipTrigger },
+          }),
+        )
       : staleSubject(
           "Caster sight facts apply only to an Emanation whose save targets the caster must see.",
         );
@@ -1115,10 +1157,12 @@ function resolvePersistentAreaSaveDamageCommand(
   const translating = (
     areaMembershipTrigger: BattleTranslatingPersistentAreaSaveDamageMembershipTrigger,
   ): BattleResolutionResult =>
-    resolveTranslatingPersistentAreaAreaSaveDamage({
-      ...input,
-      subject: { ...input.subject, areaMembershipTrigger },
-    });
+    resolvePersistentAreaReport(
+      translatingPersistentAreaReport({
+        ...input,
+        subject: { ...input.subject, areaMembershipTrigger },
+      }),
+    );
   type MovingAreaTrigger = Exclude<
     BattleTranslatingPersistentAreaSaveDamageMembershipTrigger,
     { readonly kind: "appearsInArea" }
@@ -1126,26 +1170,32 @@ function resolvePersistentAreaSaveDamageCommand(
   const originAttached = (
     areaMembershipTrigger: MovingAreaTrigger,
   ): BattleResolutionResult =>
-    resolveOriginAttachedPersistentAreaAreaSaveDamage({
-      ...input,
-      subject: { ...input.subject, areaMembershipTrigger },
-    });
+    resolvePersistentAreaReport(
+      originAttachedPersistentAreaReport({
+        ...input,
+        subject: { ...input.subject, areaMembershipTrigger },
+      }),
+    );
   const casterMoveReposition = (
     areaMembershipTrigger: MovingAreaTrigger,
   ): BattleResolutionResult =>
-    resolveCasterMoveRepositionPersistentAreaSaveDamage({
-      ...input,
-      subject: { ...input.subject, areaMembershipTrigger },
-    });
+    resolvePersistentAreaReport(
+      casterMovedPersistentAreaReport({
+        ...input,
+        subject: { ...input.subject, areaMembershipTrigger },
+      }),
+    );
 
   const spatialManifestation = (
     areaMembershipTrigger: BattleEnemyPersistentAreaSaveDamageMembershipTrigger,
   ): BattleResolutionResult => {
     const { casterSightFacts: _unused, ...subject } = input.subject;
-    return resolveSpatialManifestationPersistentAreaAreaSaveDamage({
-      ...input,
-      subject: { ...subject, areaMembershipTrigger },
-    });
+    return resolvePersistentAreaReport(
+      spatialManifestationReport({
+        ...input,
+        subject: { ...subject, areaMembershipTrigger },
+      }),
+    );
   };
 
   return Match.value(lifecycle).pipe(
@@ -1720,9 +1770,7 @@ function applyRamMovablePersistentAreaDamage(input: {
   readonly effect: RamMovablePersistentAreaEffect;
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveSucceeded: boolean;
-  readonly concentrationSavingThrow?:
-    | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-    | undefined;
+  readonly concentration: DamageConcentrationAnswers;
   readonly damageRepeatSave: Extract<
     SaveGatedConditionDamageRepeatSaveContext,
     { readonly kind: "repeatSave" }
@@ -1741,7 +1789,7 @@ function applyRamMovablePersistentAreaDamage(input: {
     {
       saveGatedConditionDamageRepeatSave: input.damageRepeatSave,
       damageSourceId: input.effect.sourceCombatantId,
-      concentrationSavingThrow: input.concentrationSavingThrow,
+      ...input.concentration,
       spatialFacts: [],
     },
   );
@@ -1775,57 +1823,49 @@ function hasDuplicateRamMovablePersistentAreaSaveFills(
   return saveFills.length > 1 || damageFills.length > 1;
 }
 
-type PersistentAreaConcentrationFillResolution =
-  | {
-      readonly tag: "ok";
-      readonly fill:
-        | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-        | undefined;
-    }
+type PersistentAreaConcentrationResolution =
+  | { readonly tag: "ok"; readonly answers: DamageConcentrationAnswers }
   | { readonly tag: "resolution"; readonly result: BattleResolutionResult };
 
-function resolvePersistentAreaConcentrationFill(input: {
+function resolvePersistentAreaConcentration(input: {
   readonly resolution: BattleResolutionInput;
   readonly target: BattleCreatureState;
   readonly adjustedDamage: number;
   readonly duplicateMessage: string;
-}): PersistentAreaConcentrationFillResolution {
-  const hole = concentrationSavingThrowHole(
-    input.resolution.state,
-    input.target,
-    input.adjustedDamage,
+}): PersistentAreaConcentrationResolution {
+  const { state, subject, fills } = input.resolution;
+  const concentration = damageLifecycleConcentrationAnswers({
+    state,
+    target: input.target,
+    damageAmount: input.adjustedDamage,
+    fills,
+  });
+  if (concentration.tag === "ok") return concentration;
+  return {
+    tag: "resolution",
+    result:
+      concentration.tag === "duplicateFill"
+        ? invalidResult(state, "invalidFill", input.duplicateMessage)
+        : needsSpatialProcedureHole({
+            state,
+            subject,
+            hole: concentration.holes[0],
+          }),
+  };
+}
+
+/** The holes that damage to this creature could ask Concentration saves with. */
+function persistentAreaConcentrationHoleIds(
+  state: BattleState,
+  target: BattleCreatureState,
+): ReadonlySet<BattleHole["holeId"]> {
+  return new Set(
+    damageLifecycleConcentrationSavingThrowHoles({
+      state,
+      target,
+      damageAmount: 1,
+    }).map(({ holeId }) => holeId),
   );
-  if (hole === null) return { tag: "ok", fill: undefined };
-  const fills = input.resolution.fills.filter(
-    (
-      fill,
-    ): fill is Extract<
-      BattleFill,
-      { readonly kind: "concentrationSavingThrow" }
-    > =>
-      fill.kind === "concentrationSavingThrow" && fill.holeId === hole.holeId,
-  );
-  if (fills.length > 1) {
-    return {
-      tag: "resolution",
-      result: invalidResult(
-        input.resolution.state,
-        "invalidFill",
-        input.duplicateMessage,
-      ),
-    };
-  }
-  const fill = concentrationSavingThrowFillFor(fills, hole);
-  return fill === undefined
-    ? {
-        tag: "resolution",
-        result: needsSpatialProcedureHole({
-          state: input.resolution.state,
-          subject: input.resolution.subject,
-          hole,
-        }),
-      }
-    : { tag: "ok", fill };
 }
 
 function resolveRamMovablePersistentAreaSaveDamage(input: {
@@ -1868,7 +1908,7 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
       damageFill,
       saveSucceeded: input.saveOutcome.succeeded,
     });
-  const concentration = resolvePersistentAreaConcentrationFill({
+  const concentration = resolvePersistentAreaConcentration({
     resolution: input.resolution,
     target: input.target,
     adjustedDamage,
@@ -1914,7 +1954,7 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
     effect: input.effect,
     damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
-    concentrationSavingThrow: concentration.fill,
+    concentration: concentration.answers,
     damageRepeatSave: damageRepeatSave.context,
   });
   return resolveStagedDelegatedEndTurnCommand(input.resolution, {
@@ -2017,16 +2057,15 @@ function resolveRamMovablePersistentAreaSaveCommand(
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationHoleId = concentrationSavingThrowHole(
+  const concentrationHoleIds = persistentAreaConcentrationHoleIds(
     input.state,
     target,
-    1,
-  )?.holeId;
+  );
   const candidateEndTurnFills = input.fills.filter(
     (fill) =>
       fill.holeId !== saveHole.holeId &&
       fill.holeId !== damageHole.holeId &&
-      fill.holeId !== concentrationHoleId,
+      !concentrationHoleIds.has(fill.holeId),
   );
   const saveFill = savingThrowOutcomeFillForHole(saveFills, saveHole);
   if (saveFill === undefined) {
@@ -2221,12 +2260,11 @@ type RamMovablePersistentAreaDamagePreparation =
       readonly damageFill:
         | Extract<BattleFill, { readonly kind: "rolledDice" }>
         | undefined;
-      readonly concentrationHole: ReturnType<
-        typeof concentrationSavingThrowHole
+      /** Absent until the damage is rolled. */
+      readonly concentration?: Exclude<
+        ReturnType<typeof damageLifecycleConcentrationAnswers>,
+        { readonly tag: "duplicateFill" }
       >;
-      readonly concentrationFill:
-        | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-        | undefined;
     };
 
 function ramMovablePersistentAreaDamageAbsentFillSetIsValid(input: {
@@ -2267,8 +2305,6 @@ function prepareRamMovablePersistentAreaDamage(input: {
       : {
           tag: "prepared",
           damageFill: undefined,
-          concentrationHole: null,
-          concentrationFill: undefined,
         };
   }
   const validation = laterSpellDamageRollIssue(
@@ -2277,53 +2313,33 @@ function prepareRamMovablePersistentAreaDamage(input: {
     damageFill,
   );
   if (validation !== null) return { tag: "invalid", message: validation };
-  const concentrationHole = concentrationSavingThrowHole(
-    input.state,
-    input.target,
-    ramMovablePersistentAreaAdjustedDamage({
+  const concentration = damageLifecycleConcentrationAnswers({
+    state: input.state,
+    target: input.target,
+    damageAmount: ramMovablePersistentAreaAdjustedDamage({
       state: input.state,
       target: input.target,
       effect: input.effect,
       damageFill,
       saveSucceeded: input.saveOutcome.succeeded,
     }).damageAmount,
-  );
-  if (concentrationHole === null) {
-    return input.concentrationFills.length > 0
-      ? {
-          tag: "invalid",
-          message: "Movable zone ram received a fill for an unrelated hole.",
-        }
-      : {
-          tag: "prepared",
-          damageFill,
-          concentrationHole,
-          concentrationFill: undefined,
-        };
-  }
-  if (
-    !everyFillUsesHoleId(input.concentrationFills, concentrationHole.holeId)
-  ) {
-    return {
-      tag: "invalid",
-      message: "Movable zone ram received a fill for an unrelated hole.",
-    };
-  }
-  if (input.concentrationFills.length > 1) {
+    fills: input.concentrationFills,
+  });
+  if (concentration.tag === "duplicateFill") {
     return {
       tag: "invalid",
       message: "Movable zone ram received duplicate sphere fills.",
     };
   }
-  return {
-    tag: "prepared",
-    damageFill,
-    concentrationHole,
-    concentrationFill: concentrationSavingThrowFillFor(
-      input.concentrationFills,
-      concentrationHole,
-    ),
-  };
+  return fillsBelongToDeclaredHoles(
+    input.concentrationFills,
+    concentration.holeIds,
+  )
+    ? { tag: "prepared", damageFill, concentration }
+    : {
+        tag: "invalid",
+        message: "Movable zone ram received a fill for an unrelated hole.",
+      };
 }
 
 function resolvePreparedRamMovablePersistentAreaDamage(input: {
@@ -2333,9 +2349,7 @@ function resolvePreparedRamMovablePersistentAreaDamage(input: {
   readonly saveHoleId: BattleHole["holeId"];
   readonly damageHole: BattleCollisionRepositionPersistentAreaSaveDamageRollHole;
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
-  readonly concentrationFill:
-    | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-    | undefined;
+  readonly concentration: DamageConcentrationAnswers;
   readonly saveOutcome: BattleSavingThrowOutcome;
 }): BattleResolutionResult {
   const { damageAmount: adjustedDamage } =
@@ -2398,7 +2412,7 @@ function resolvePreparedRamMovablePersistentAreaDamage(input: {
     effect: input.effect,
     damageFill: input.damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
-    concentrationSavingThrow: input.concentrationFill,
+    concentration: input.concentration,
     damageRepeatSave: damageRepeatSave.context,
   });
   const spent = spendActivationResource(damaged.currentTurnResources, {
@@ -2446,18 +2460,18 @@ function resolveRamMovablePersistentAreaRamAfterSavingThrow(input: {
       replayParentPosition: input.resolution.replayParentPosition,
     });
   if (saveFailedReactionWindow !== null) return saveFailedReactionWindow;
-  if (input.damagePreparation.damageFill === undefined) {
+  const { damageFill, concentration } = input.damagePreparation;
+  if (damageFill === undefined || concentration === undefined) {
     return needsHolesResult(input.resolution.state, input.resolution.subject, [
       input.damageHole,
     ]);
   }
-  if (
-    input.damagePreparation.concentrationHole !== null &&
-    input.damagePreparation.concentrationFill === undefined
-  ) {
-    return needsHolesResult(input.resolution.state, input.resolution.subject, [
-      input.damagePreparation.concentrationHole,
-    ]);
+  if (concentration.tag === "needsHoles") {
+    return needsHolesResult(
+      input.resolution.state,
+      input.resolution.subject,
+      concentration.holes,
+    );
   }
   return resolvePreparedRamMovablePersistentAreaDamage({
     resolution: input.resolution,
@@ -2465,8 +2479,8 @@ function resolveRamMovablePersistentAreaRamAfterSavingThrow(input: {
     effect: input.effect,
     saveHoleId: input.saveHoleId,
     damageHole: input.damageHole,
-    damageFill: input.damagePreparation.damageFill,
-    concentrationFill: input.damagePreparation.concentrationFill,
+    damageFill,
+    concentration: concentration.answers,
     saveOutcome: input.saveOutcome,
   });
 }
@@ -2765,9 +2779,7 @@ function applyMovablePersistentAreaDamage(input: {
   readonly effect: MovablePersistentAreaEffect;
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveSucceeded: boolean;
-  readonly concentrationSavingThrow?:
-    | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-    | undefined;
+  readonly concentration: DamageConcentrationAnswers;
   readonly damageRepeatSave: Extract<
     SaveGatedConditionDamageRepeatSaveContext,
     { readonly kind: "repeatSave" }
@@ -2786,7 +2798,7 @@ function applyMovablePersistentAreaDamage(input: {
     {
       saveGatedConditionDamageRepeatSave: input.damageRepeatSave,
       damageSourceId: input.effect.sourceCombatantId,
-      concentrationSavingThrow: input.concentrationSavingThrow,
+      ...input.concentration,
       spatialFacts: [],
     },
   );
@@ -2883,14 +2895,14 @@ function movablePersistentAreaCandidateEndTurnFills(input: {
   readonly isEndTurn: boolean;
   readonly saveHoleId: BattleHole["holeId"];
   readonly damageHoleId: BattleHole["holeId"];
-  readonly concentrationHoleId: BattleHole["holeId"] | undefined;
+  readonly concentrationHoleIds: ReadonlySet<BattleHole["holeId"]>;
 }): readonly BattleFill[] {
   if (!input.isEndTurn) return [];
   return input.fills.filter(
     (fill) =>
       fill.holeId !== input.saveHoleId &&
       fill.holeId !== input.damageHoleId &&
-      fill.holeId !== input.concentrationHoleId,
+      !input.concentrationHoleIds.has(fill.holeId),
   );
 }
 
@@ -2915,9 +2927,7 @@ function finishMovablePersistentAreaSave(input: {
   readonly target: BattleCreatureState;
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveOutcome: BattleSavingThrowOutcome;
-  readonly concentrationFill:
-    | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
-    | undefined;
+  readonly concentration: DamageConcentrationAnswers;
   readonly damageRepeatSave: Extract<
     ReturnType<typeof resolveSaveGatedConditionDamageRepeatSave>,
     { readonly tag: "ok" }
@@ -2931,7 +2941,7 @@ function finishMovablePersistentAreaSave(input: {
     effect: input.effect,
     damageFill: input.damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
-    concentrationSavingThrow: input.concentrationFill,
+    concentration: input.concentration,
     damageRepeatSave: input.damageRepeatSave.context,
   });
   const afterShapeShiftRider = applyMovablePersistentAreaShapeShiftRider({
@@ -3004,7 +3014,7 @@ function resolveMovablePersistentAreaSaveDamage(input: {
     damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
   });
-  const concentration = resolvePersistentAreaConcentrationFill({
+  const concentration = resolvePersistentAreaConcentration({
     resolution: input.resolution,
     target: input.target,
     adjustedDamage,
@@ -3061,7 +3071,7 @@ function resolveMovablePersistentAreaSaveDamage(input: {
   return finishMovablePersistentAreaSave({
     ...input,
     damageFill,
-    concentrationFill: concentration.fill,
+    concentration: concentration.answers,
     damageRepeatSave,
     endTurnFills: input.candidateEndTurnFills.filter(
       (fill) => !repeatSaveHoleIds.has(fill.holeId),
@@ -3158,17 +3168,15 @@ function resolveMovablePersistentAreaSaveCommand(
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationHoleId = concentrationSavingThrowHole(
-    input.state,
-    target,
-    1,
-  )?.holeId;
   const candidateEndTurnFills = movablePersistentAreaCandidateEndTurnFills({
     fills: input.fills,
     isEndTurn,
     saveHoleId: saveHole.holeId,
     damageHoleId: damageHole.holeId,
-    concentrationHoleId,
+    concentrationHoleIds: persistentAreaConcentrationHoleIds(
+      input.state,
+      target,
+    ),
   });
   const saveFill = savingThrowOutcomeFillForHole(saveFills, saveHole);
   if (saveFill === undefined) {

@@ -1,3 +1,5 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-save-protected-creatures
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.unarmed-strike-damage-type-choice
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.emanation-aura-member-grant
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.feature-failed-save-damage-roll
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
@@ -81,6 +83,7 @@ import type {
   PassiveMechanics,
   SpeciesLineageChoiceMechanics,
   SpellDamageRollAbilityModifierMechanics,
+  SpellSaveProtectedCreaturesMechanics,
   StandardActionKind,
   AuthoredUnitSource,
   DcSource,
@@ -168,6 +171,8 @@ export const PASSIVE_DAMAGE_RESISTANCE_SUPPORT_PROFILE =
   "passiveDamageResistance";
 export const SPELL_DAMAGE_ROLL_ABILITY_MODIFIER_SUPPORT_PROFILE =
   "spellDamageRollAbilityModifier";
+export const SPELL_SAVE_PROTECTED_CREATURES_SUPPORT_PROFILE =
+  "spellSaveProtectedCreatures";
 export const ACROBATIC_MOVEMENT_SUPPORT_PROFILE = "acrobaticMovement";
 export const D20_TEST_DIE_MINIMUM_SUPPORT_PROFILE = "d20TestDieMinimum";
 export const CREATURE_SPACE_MOVEMENT_PERMISSION_SUPPORT_PROFILE =
@@ -233,7 +238,7 @@ import {
   type OngoingFeatureLifecycleProfile,
   type OngoingFeatureRollModifier,
   ONGOING_FEATURE_SPEED_GRANT_KINDS,
-  type OngoingFeatureAbilityCheckRollMode,
+  type OngoingFeatureAbilityRollMode,
   type OngoingFeatureSizeSetting,
   type OngoingFeatureSpeedBonus,
   type OngoingFeatureSpeedGrant,
@@ -396,6 +401,7 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   POTENT_CANTRIP_SUPPORT_PROFILE,
   CLASS_CANTRIP_DAMAGE_MODIFIER_SUPPORT_PROFILE,
   SPELL_DAMAGE_ROLL_ABILITY_MODIFIER_SUPPORT_PROFILE,
+  SPELL_SAVE_PROTECTED_CREATURES_SUPPORT_PROFILE,
   GRAPPLER_SUPPORT_PROFILE,
   BRUTAL_STRIKE_SUPPORT_PROFILE,
   RETALIATION_REACTION_ATTACK_SUPPORT_PROFILE,
@@ -1273,6 +1279,21 @@ export type BattleSpellDamageRollAbilityModifierSupportProfile = {
   readonly kind: typeof SPELL_DAMAGE_ROLL_ABILITY_MODIFIER_SUPPORT_PROFILE;
   readonly spellDamageRollAbilityModifier: SpellDamageRollAbilityModifierProfile;
 };
+/**
+ * The spells whose saves the caster can protect chosen creatures from, and how
+ * many creatures a cast protects (SRD 5.2.1 classes.md: Sculpt Spells).
+ */
+export type SpellSaveProtectedCreaturesProfile = {
+  readonly spellFilter: {
+    readonly kind: "spellSchool";
+    readonly school: SpellSaveProtectedCreaturesMechanics["spellFilter"]["school"];
+  };
+  readonly maxCreatures: "onePlusSpellLevel";
+};
+export type BattleSpellSaveProtectedCreaturesSupportProfile = {
+  readonly kind: typeof SPELL_SAVE_PROTECTED_CREATURES_SUPPORT_PROFILE;
+  readonly spellSaveProtectedCreatures: SpellSaveProtectedCreaturesProfile;
+};
 export type GrapplerProfile = {
   readonly punchAndGrab: {
     readonly trigger: "attackActionUnarmedStrikeHitOnTurn";
@@ -1370,6 +1391,7 @@ export type BattleUnitSupportProfile =
   | BattlePotentCantripSupportProfile
   | BattleClassCantripDamageModifierSupportProfile
   | BattleSpellDamageRollAbilityModifierSupportProfile
+  | BattleSpellSaveProtectedCreaturesSupportProfile
   | BattleGrapplerSupportProfile
   | BattleBrutalStrikeSupportProfile
   | BattleRetaliationReactionAttackSupportProfile
@@ -1426,6 +1448,7 @@ export type BattleUnitSupportProfile =
       | "potentCantrip"
       | "classCantripDamageModifier"
       | "spellDamageRollAbilityModifier"
+      | "spellSaveProtectedCreatures"
       | "brutalStrike"
       | "retaliationReactionAttack"
       | "grappler"
@@ -2131,6 +2154,7 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
   }
   supportProfiles.push(
     ...battleSpellDamageRollAbilityModifierSupportsForUnit(input.unit),
+    ...battleSpellSaveProtectedCreaturesSupportsForUnit(input.unit),
   );
 
   const passiveSpeedBonusSupport = battlePassiveSpeedBonusSupportForUnit(
@@ -2200,17 +2224,22 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     supportProfiles.push(lightExtraAttackDamageAbilityModifierSupport);
   }
 
-  const martialArtsAttackProjectionSupport =
-    battleMartialArtsAttackProjectionSupportForUnit(input.unit);
-  /* v8 ignore start -- @preserve -- Each focused hook reader owns malformed-shape conformance; this branch only translates its unsupported sentinel into the aggregate typed issue. */
-  if (martialArtsAttackProjectionSupport === "unsupported") {
-    return battleUnitSupportProfileIssue(
-      `Unsupported battle Martial Arts attack projection Unit hook: ${input.unit.id}.`,
-    );
+  const martialArtsAttackProjectionSupport = focusedUnitHookSupportProfiles(
+    battleMartialArtsAttackProjectionSupportForUnit(input.unit),
+    `Unsupported battle Martial Arts attack projection Unit hook: ${input.unit.id}.`,
+  );
+  if (Result.isFailure(martialArtsAttackProjectionSupport)) {
+    return Result.fail(martialArtsAttackProjectionSupport.failure);
   }
-  /* v8 ignore stop -- @preserve */
-  if (martialArtsAttackProjectionSupport === "martialArtsAttackProjection") {
-    supportProfiles.push(MARTIAL_ARTS_ATTACK_PROJECTION_SUPPORT_PROFILE);
+  supportProfiles.push(...martialArtsAttackProjectionSupport.success);
+
+  if (
+    battleUnarmedStrikeDamageTypeChoiceSupportForUnit(input.unit) ===
+    "unsupported"
+  ) {
+    return battleUnitSupportProfileIssue(
+      `Unsupported battle Unarmed Strike damage type choice Unit hook: ${input.unit.id}.`,
+    );
   }
 
   const attackActionAttackCountScalingSupport =
@@ -3117,7 +3146,8 @@ export type SupportedUnitFeatureFacts =
       readonly resistances: readonly DamageType[];
       readonly speedGrants: readonly OngoingFeatureSpeedGrant[];
       readonly sizeSetting?: OngoingFeatureSizeSetting;
-      readonly abilityCheckRollModes: readonly OngoingFeatureAbilityCheckRollMode[];
+      readonly abilityCheckRollModes: readonly OngoingFeatureAbilityRollMode[];
+      readonly savingThrowRollModes: readonly OngoingFeatureAbilityRollMode[];
       readonly speedBonuses: readonly OngoingFeatureSpeedBonus[];
       readonly wildShapeRetention: OngoingFeatureWildShapeRetention;
     }
@@ -6025,6 +6055,36 @@ export function battleSpellDamageRollAbilityModifierSupportsForUnit(
   );
 }
 
+/**
+ * The battle support profile of a class feature that protects chosen
+ * creatures from a spell's save (SRD 5.2.1 classes.md: Sculpt Spells).
+ */
+export function battleSpellSaveProtectedCreaturesSupportsForUnit(
+  unit: AuthoredUnitSource,
+): readonly BattleSpellSaveProtectedCreaturesSupportProfile[] {
+  if (unit.kind !== "class_feature") return [];
+  const parts =
+    unit.mechanics.family === "composite"
+      ? unit.mechanics.parts
+      : [unit.mechanics];
+  return parts.flatMap((part) =>
+    part.family === "spell_save_protected_creatures"
+      ? [
+          {
+            kind: SPELL_SAVE_PROTECTED_CREATURES_SUPPORT_PROFILE,
+            spellSaveProtectedCreatures: {
+              spellFilter: {
+                kind: "spellSchool" as const,
+                school: part.spellFilter.school,
+              },
+              maxCreatures: "onePlusSpellLevel" as const,
+            },
+          },
+        ]
+      : [],
+  );
+}
+
 function spellDamageRollAbilityModifierSpellFilter(
   filter: SpellDamageRollAbilityModifierMechanics["spellFilter"],
 ): SpellDamageRollAbilityModifierSpellFilter {
@@ -6534,6 +6594,33 @@ export function martialArtsAttackProjectionProfileForUnit(
       },
     },
   };
+}
+
+/**
+ * SRD 5.2.1 Monk "Empowered Strikes": a passive grant names the damage type an
+ * Unarmed Strike can deal in place of its normal damage type.
+ */
+export function unarmedStrikeAlternateDamageTypeForUnit(
+  unit: AuthoredUnitSource,
+): "force" | null {
+  const support = battleUnarmedStrikeDamageTypeChoiceSupportForUnit(unit);
+  return support === "unsupported" ? null : support;
+}
+
+function battleUnarmedStrikeDamageTypeChoiceSupportForUnit(
+  unit: AuthoredUnitSource,
+): "force" | "unsupported" | null {
+  if (unit.kind !== "class_feature" || unit.mechanics.family !== "passive") {
+    return null;
+  }
+  const { condition, grants } = unit.mechanics;
+  const choice = grants.find(
+    (grant) => grant.kind === "grant_unarmed_strike_damage_type_choice",
+  );
+  if (choice === undefined) return null;
+  return condition === undefined && grants.length === 1
+    ? choice.damageTypeChoice[0]
+    : "unsupported";
 }
 
 function martialArtsAttackProjectionMechanicsForUnit(
@@ -8799,6 +8886,7 @@ function parseOngoingFeatureUnitFeatureProfile(
     speedGrants: parsedEffects.effects.speedGrants,
     ...optionalProperty("sizeSetting", parsedEffects.effects.sizeSetting),
     abilityCheckRollModes: parsedEffects.effects.abilityCheckRollModes,
+    savingThrowRollModes: parsedEffects.effects.savingThrowRollModes,
     speedBonuses: parsedEffects.effects.speedBonuses,
     wildShapeRetention: ongoingFeatureWildShapeRetention(source.owner),
   };
@@ -8834,6 +8922,7 @@ type OngoingFeatureEffects = Pick<
   | "speedGrants"
   | "sizeSetting"
   | "abilityCheckRollModes"
+  | "savingThrowRollModes"
   | "speedBonuses"
 >;
 
@@ -8933,6 +9022,7 @@ function parseSpeciesTraitOngoingFeatureEffects(
           spellModifiers: [],
           damageModifiers: [],
           resistances: [],
+          savingThrowRollModes: [],
           ...bearerEffects,
         },
         lifecycle: source.mechanics.ongoingFeature.lifecycle,
@@ -8961,7 +9051,7 @@ function parseClassFeatureOngoingFeatureEffects(
     ?.filter((candidate) => classLevel >= candidate.atClassLevel)
     .at(-1);
   return {
-    effects: { ...effects, ...NO_SPECIES_TRAIT_BEARER_EFFECTS },
+    effects: { ...NO_SPECIES_TRAIT_BEARER_EFFECTS, ...effects },
     lifecycle: override?.lifecycle ?? support.lifecycle,
   };
 }
@@ -8979,7 +9069,7 @@ type SpeciesTraitBearerEffect =
     }
   | {
       readonly kind: "abilityCheckRollModes";
-      readonly rollModes: readonly OngoingFeatureAbilityCheckRollMode[];
+      readonly rollModes: readonly OngoingFeatureAbilityRollMode[];
     }
   | { readonly kind: "speedBonus"; readonly bonus: OngoingFeatureSpeedBonus };
 
@@ -9077,32 +9167,48 @@ function speciesTraitSizeSetting(
     : null;
 }
 
-const SPECIES_TRAIT_ABILITY_CHECK_ROLL_MODE_KEYS: ReadonlySet<string> = new Set(
-  ["kind", "mode", "on", "abilityFilter"],
-);
-
-// Advantage or Disadvantage on the bearer's checks of named abilities, with no
-// other filter (Large Form: "Advantage on Strength checks").
 function speciesTraitAbilityCheckRollModes(
   effect: EffectAtom,
 ): SpeciesTraitBearerEffect | null {
+  const rollModes = bearerAbilityRollModes(effect, "ability_check");
+  return rollModes === null
+    ? null
+    : { kind: "abilityCheckRollModes", rollModes };
+}
+
+// The filter that names the abilities of a bearer's checks or saves.
+const BEARER_ABILITY_ROLL_FILTERS = {
+  ability_check: "abilityFilter",
+  saving_throw: "saveAbilityFilter",
+} as const;
+
+// Advantage or Disadvantage on the bearer's checks or saving throws with named
+// abilities, with no other filter (Large Form: "Advantage on Strength checks";
+// Rage: "Advantage on Strength checks and Strength saving throws").
+function bearerAbilityRollModes(
+  effect: EffectAtom,
+  roll: keyof typeof BEARER_ABILITY_ROLL_FILTERS,
+): readonly OngoingFeatureAbilityRollMode[] | null {
   if (
     effect.kind !== "modify_roll_advantage" ||
     effect.on.length !== 1 ||
-    effect.on[0] !== "ability_check" ||
-    !Array.isArray(effect.abilityFilter) ||
+    effect.on[0] !== roll
+  ) {
+    return null;
+  }
+  const filter = BEARER_ABILITY_ROLL_FILTERS[roll];
+  const abilityFilter = effect[filter];
+  if (
+    !Array.isArray(abilityFilter) ||
     !Object.keys(effect).every((key) =>
-      SPECIES_TRAIT_ABILITY_CHECK_ROLL_MODE_KEYS.has(key),
+      ["kind", "mode", "on", filter].includes(key),
     )
   ) {
     return null;
   }
   const { mode } = effect;
-  const abilities: readonly Ability[] = effect.abilityFilter;
-  return {
-    kind: "abilityCheckRollModes",
-    rollModes: abilities.map((ability) => ({ mode, ability })),
-  };
+  const abilities: readonly Ability[] = abilityFilter;
+  return abilities.map((ability) => ({ mode, ability }));
 }
 
 // A Speed increase in feet (Large Form: "your Speed increases by 10 feet").
@@ -9638,18 +9744,23 @@ function durationToRounds(duration: {
   return Number(ticks.success);
 }
 
+// What a class feature's ongoing feature does to its bearer while it lasts.
+type ClassFeatureOngoingEffects = Omit<
+  OngoingFeatureEffects,
+  "speedGrants" | "sizeSetting" | "speedBonuses"
+>;
+
 function parseOngoingFeatureEffects(
   effects: readonly EffectAtom[],
   classLevel: ClassLevel,
-): Pick<
-  Extract<SupportedUnitFeatureProfile, { readonly kind: "ongoingFeature" }>,
-  "rollModifiers" | "spellModifiers" | "damageModifiers" | "resistances"
-> | null {
+): ClassFeatureOngoingEffects | null {
   const rollModifiers: OngoingFeatureRollModifier[] = [];
   const spellModifiers: OngoingFeatureSpellModifier[] = [];
   const damageModifiers: OngoingFeatureDamageModifier[] = [];
   const resistances: DamageType[] = [];
-  for (const effect of effects) {
+  const { abilityCheckRollModes, savingThrowRollModes, otherEffects } =
+    splitBearerAbilityRollModes(effects);
+  for (const effect of otherEffects) {
     if (
       effect.kind === "grant_resistance" &&
       typeof effect.damageType === "string"
@@ -9739,15 +9850,39 @@ function parseOngoingFeatureEffects(
     damageModifiers.length === 0 &&
     resistances.length === 0
     ? parseSpellBenefitActivationProjectionEffects(effects)
-    : { rollModifiers, spellModifiers, damageModifiers, resistances };
+    : {
+        rollModifiers,
+        spellModifiers,
+        damageModifiers,
+        resistances,
+        abilityCheckRollModes,
+        savingThrowRollModes,
+      };
+}
+
+/** A feature's roll modes on its bearer's checks and saves, and its other effects. */
+function splitBearerAbilityRollModes(
+  effects: readonly EffectAtom[],
+): Pick<
+  ClassFeatureOngoingEffects,
+  "abilityCheckRollModes" | "savingThrowRollModes"
+> & { readonly otherEffects: readonly EffectAtom[] } {
+  const rollModes = (roll: keyof typeof BEARER_ABILITY_ROLL_FILTERS) =>
+    effects.flatMap((effect) => bearerAbilityRollModes(effect, roll) ?? []);
+  return {
+    abilityCheckRollModes: rollModes("ability_check"),
+    savingThrowRollModes: rollModes("saving_throw"),
+    otherEffects: effects.filter(
+      (effect) =>
+        bearerAbilityRollModes(effect, "ability_check") === null &&
+        bearerAbilityRollModes(effect, "saving_throw") === null,
+    ),
+  };
 }
 
 function parseSpellBenefitActivationProjectionEffects(
   effects: readonly EffectAtom[],
-): Pick<
-  Extract<SupportedUnitFeatureProfile, { readonly kind: "ongoingFeature" }>,
-  "rollModifiers" | "spellModifiers" | "damageModifiers" | "resistances"
-> | null {
+): ClassFeatureOngoingEffects | null {
   /* v8 ignore start -- @preserve -- Unsupported structured input: the spell-benefit activation profile is defined by exactly one save-DC atom and one spell-attack atom; other cardinalities are rejected before projection. */
   if (effects.length !== 2) {
     return null;
@@ -9780,6 +9915,8 @@ function parseSpellBenefitActivationProjectionEffects(
     ],
     damageModifiers: [],
     resistances: [],
+    abilityCheckRollModes: [],
+    savingThrowRollModes: [],
   };
 }
 

@@ -19,6 +19,7 @@ import type {
   BattleAttackHitContinuation,
   BattleFill,
   BattleHandledInterruptOccurrence,
+  BattleActiveInterruptProcedure,
   BattleInterruptCheckpoint,
   BattleInterruptDecision,
   BattleInterruptFrame,
@@ -172,7 +173,7 @@ type InterruptLifecycleDecisionOutcome =
 
 type ResolvedObjectOutcomeSource = Pick<
   Extract<BattleResolutionResult, { readonly tag: "resolved" }>,
-  "objectDamages" | "objectIgnitions" | "droppedObjects"
+  "objectDamages" | "objectIgnitions" | "droppedObjects" | "shovePushes"
 >;
 
 function spendCommandedInterruptReaction(
@@ -368,6 +369,7 @@ export function resolveInterruptLifecycleDecision(input: {
     ...frame,
     activeInterrupt: {
       responderId: input.fill.value.responderId,
+      ...optionalProperty("reactionCommand", command),
       subject: choice.subject,
       fills: admittedChoice.selection.fills,
       ...optionalProperty(
@@ -616,10 +618,63 @@ export function resolveActiveInterruptProcedure(input: {
     },
     [admittedActiveInterruptProcedure]: true,
   });
-  return completeResolvedActiveInterruptIfPending(
-    interruptResult,
-    input.execution,
-  );
+  return reactionCannotReachTarget(interruptResult)
+    ? endReactionThatCannotReachTarget({
+        state: input.resolution.state,
+        frame,
+        activeInterrupt,
+        execution: input.execution,
+      })
+    : completeResolvedActiveInterruptIfPending(
+        interruptResult,
+        input.execution,
+      );
+}
+
+function reactionCannotReachTarget(result: BattleResolutionResult): boolean {
+  return result.tag === "invalid" && result.reactionCannotReachTarget === true;
+}
+
+/**
+ * A chosen Reaction whose target turns out to be where its attack or readied
+ * spell can't reach it: a push that came with the damage moved it, say. No
+ * attack was made and no spell released, so the battle goes on as if the
+ * Reaction had been declined.
+ */
+function endReactionThatCannotReachTarget(input: {
+  readonly state: BattleState;
+  readonly frame: BattleInterruptCheckpoint;
+  readonly activeInterrupt: BattleActiveInterruptProcedure;
+  readonly execution: InterruptLifecycleExecution;
+}): BattleResolutionResult {
+  const { responderId, reactionCommand } = input.activeInterrupt;
+  const unspentIds = [
+    responderId,
+    ...(reactionCommand === undefined ? [] : [reactionCommand.controllerId]),
+  ];
+  return advanceInterruptCheckpointAfterResponder({
+    state: unspentIds.reduce(stateWithUnspentReaction, input.state),
+    frame: input.frame,
+    responderId,
+    execution: input.execution,
+  });
+}
+
+/** Undoes {@link spendReaction} for a Reaction that was not taken after all. */
+function stateWithUnspentReaction(
+  state: BattleState,
+  reactorId: CombatantId,
+): BattleState {
+  const reactor = state.combatants.get(reactorId);
+  return reactor === undefined
+    ? state
+    : {
+        ...state,
+        combatants: new Map(state.combatants).set(reactorId, {
+          ...reactor,
+          reactionAvailable: true,
+        }),
+      };
 }
 
 /**
@@ -1011,6 +1066,15 @@ function appendObjectOutcomesToCheckpoint<
       frame.continuation,
       source,
     ),
+    // Any interrupted work may resume after a push or pull, so the checkpoint
+    // keeps them, whatever its continuation.
+    ...optionalProperty(
+      "objectOutcomes",
+      appendObjectOutcomeAccumulation(
+        frame.objectOutcomes,
+        optionalProperty("shovePushes", source?.shovePushes),
+      ),
+    ),
   };
 }
 
@@ -1024,9 +1088,10 @@ function appendObjectOutcomesToContinuation<
     return continuation;
   }
   if (continuation.kind === "replay" || continuation.kind === "resolved") {
+    const { shovePushes: _keptByCheckpoint, ...objectSource } = source;
     const objectOutcomes = appendObjectOutcomeAccumulation(
       continuation.objectOutcomes,
-      source,
+      objectSource,
     );
     return objectOutcomes === undefined
       ? continuation

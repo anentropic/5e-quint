@@ -26,6 +26,7 @@ import {
   nonEmptyArrayProperty,
   optionalProperty,
 } from "../optional-property.ts";
+import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { Match, Option } from "effect";
 import { creatureSpellProcedure } from "../creature-spell-procedure.ts";
 import { longCastingCompletionResource } from "./long-casting-readiness.ts";
@@ -47,6 +48,7 @@ import {
   combatantCanTakeReactions,
 } from "./creature-state-execution.ts";
 import { creatureAfterOpportunityAttackReaction } from "./multiple-heads.ts";
+import { combatantConditions } from "./combatant-conditions.ts";
 import { breakBattleConcentration } from "./damage-apply.ts";
 import {
   meleeWeaponOrUnarmedStrikeSelectionsForReactor,
@@ -73,8 +75,8 @@ import { weaponChangeInitialHoles } from "./attack-weapon-change.ts";
 import { interruptDecisionHole, snapshotBattle } from "./battle-snapshot.ts";
 import { interruptChoiceResponderId } from "../battle-state-execution.ts";
 import type { CharacterProcedureBinding } from "../character-execution-vocabulary.ts";
+import { retaliationReactionAttackTrigger } from "./damage-taken-reaction-requests.ts";
 import { damageTakenReactionTriggerMatches } from "./damage-taken-reaction-trigger-match.ts";
-import type { DamageTakenReactionTrigger } from "../damage-taken-reaction-trigger.ts";
 export {
   battleSnapshotProjection,
   battleTurnSnapshot,
@@ -89,6 +91,7 @@ export {
 import type {
   BattleAfterDamageEvent,
   BattleAttackHostSubject,
+  BattleCreatureState,
   BattleFill,
   BattleAttackDamageContinuationConcentrationFrame,
   BattleAttackDamageContinuationRepeatSaveFrame,
@@ -481,6 +484,7 @@ function openAfterDamageSequenceInterruptWindowInternal(
       damagedId: event.damagedId,
       damageAmount: event.damageAmount,
       reactionSpellTargetFacts: event.reactionSpellTargetFacts,
+      ...optionalProperty("distanceAfterPushFeet", event.distanceAfterPushFeet),
       continuation: retainedAfterDamageSequence(input, remainingEvents),
     },
     input.handledInterruptTrigger,
@@ -1262,6 +1266,12 @@ export function opportunityAttackReactionChoices(
   moverId: CombatantId,
   threats: readonly BattleOpportunityAttackThreat[],
 ): readonly BattleInterruptProcedureChoice[] {
+  const mover = state.combatants.get(moverId);
+  if (mover === undefined || combatantIsDeadOrUnconscious(state, mover)) {
+    // Dropped by an earlier Opportunity Attack against the same movement, it
+    // no longer leaves anyone's reach (ASSUMPTIONS.md A157).
+    return [];
+  }
   return threats.flatMap((threat) => {
     const reactorId = threat.reactorId;
     const reactor = state.combatants.get(reactorId);
@@ -1316,6 +1326,7 @@ export function retaliationReactionAttackChoices(
     state,
     reactorId,
     frame.damageSourceId,
+    frame.distanceAfterPushFeet,
   ).map((selection) => ({
     kind: "nestedProcedure" as const,
     initialHoles: [],
@@ -1330,20 +1341,14 @@ export function retaliationReactionAttackChoices(
   }));
 }
 
-/**
- * The damage-taken trigger of a binding that grants a Retaliation-style
- * Reaction attack, or null for any other binding.
- */
-export function retaliationReactionAttackTrigger(
-  binding: CharacterProcedureBinding,
-): DamageTakenReactionTrigger | null {
-  const procedure = binding.procedure;
-  return (procedure.kind === "unitFeature" ||
-    procedure.kind === "unitSupportProfile") &&
-    typeof procedure.execution === "object" &&
-    procedure.execution.kind === "retaliationReactionAttack"
-    ? procedure.execution.retaliation.trigger
-    : null;
+function combatantIsDeadOrUnconscious(
+  state: BattleState,
+  combatant: BattleCreatureState,
+): boolean {
+  return (
+    Number(combatant.hp) === 0 ||
+    hasCondition(combatantConditions(state, combatant), "unconscious")
+  );
 }
 
 function retaliationBindingTriggered(

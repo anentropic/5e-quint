@@ -20,7 +20,7 @@ import { optionalProperty } from "./optional-property.ts";
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
 import { ATTACK_DAMAGE_USE_LABEL } from "./battle-reducer/attack-damage-use-label.ts";
 import { ATTACK_HIT_EFFECT_SPELL_USE_LABEL } from "./battle-reducer/attack-hit-effect-spells.ts";
-import { retaliationReactionAttackTrigger } from "./battle-reducer/interrupt-execution.ts";
+import { retaliationReactionAttackTrigger } from "./battle-reducer/damage-taken-reaction-requests.ts";
 import type { WeaponMasteryPropertySupportProfile } from "./unit-feature-execution-constants.ts";
 import type { SpeedModifierFeature } from "./active-effect/speed-modifier.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
@@ -4192,7 +4192,10 @@ export function grappleOutcomeFill(
   return {
     kind: "grappleOutcome",
     holeId: hole.holeId,
-    value: { succeeded },
+    value:
+      hole.mode === "grappleSave"
+        ? { succeeded, withoutRoll: true }
+        : { succeeded },
     ...(selectedRelationshipFacts === undefined
       ? {}
       : { relationshipFacts: selectedRelationshipFacts }),
@@ -4242,6 +4245,7 @@ export function savingThrowOutcomeFill(
     readonly rollMode?: AttackRollMode;
     readonly rolledD20s?: TestD20RolledD20s;
     readonly withoutRoll?: true;
+    readonly failedByFiveOrMore?: boolean;
     readonly d20TestRerolls?: Extract<
       BattleFill,
       { readonly kind: "savingThrowOutcome" }
@@ -4301,6 +4305,7 @@ function d20TestSavingThrowOutcomeValue(outcome: {
   readonly rollMode?: AttackRollMode;
   readonly rolledD20s?: TestD20RolledD20s;
   readonly withoutRoll?: true;
+  readonly failedByFiveOrMore?: boolean;
   readonly d20TestRerolls?: Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
@@ -4333,6 +4338,9 @@ function d20TestSavingThrowOutcomeValue(outcome: {
     targetId: outcome.targetId,
     succeeded: outcome.succeeded,
     d20TestRoll,
+    ...(outcome.failedByFiveOrMore === undefined
+      ? {}
+      : { failedByFiveOrMore: outcome.failedByFiveOrMore }),
     ...(outcome.d20TestRerolls === undefined
       ? {}
       : { d20TestRerolls: outcome.d20TestRerolls }),
@@ -5329,6 +5337,24 @@ export function statBlockRecord(): NonSwarmStatBlockRecord {
       statBlockId("stat_block_goblin_warrior"),
     ),
   );
+}
+
+/** A Goblin with the Balor's Legendary Resistance, small enough to grapple. */
+export function legendaryGoblinStatBlock(): StatBlockRecord {
+  const goblin = statBlockRecord();
+  const legendaryResistance = assertStatBlockForTest(
+    statBlockCatalog,
+    statBlockId("stat_block_balor"),
+  ).statBlock.traits?.find(
+    ({ name }) => name === "Legendary Resistance (3/Day)",
+  );
+  if (legendaryResistance === undefined) {
+    throw new Error("Expected the Balor's Legendary Resistance.");
+  }
+  return {
+    ...goblin,
+    statBlock: { ...goblin.statBlock, traits: [legendaryResistance] },
+  };
 }
 
 export function expectCasterDerivedArmorClassSourceRejectedAtStatBlockDecodeBoundary(
@@ -6988,6 +7014,18 @@ export function barbarianRageUnit(): Extract<
                 sign: "+",
               },
               abilityFilter: ["str"],
+            },
+            {
+              kind: "modify_roll_advantage",
+              mode: "advantage",
+              on: ["ability_check"],
+              abilityFilter: ["str"],
+            },
+            {
+              kind: "modify_roll_advantage",
+              mode: "advantage",
+              on: ["saving_throw"],
+              saveAbilityFilter: ["str"],
             },
           ],
         },

@@ -72,7 +72,8 @@ import { maybeOpenInterruptWindow } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import {
-  saveMetamagicSelectionState,
+  isStoredGlyphSpellRelease,
+  spellSaveSelectionState,
   resolveSavingThrowOutcomes,
 } from "./spells-resolve-save-gates.ts";
 import { validateDirectionalPersistentAreaAreaPushFacts } from "./directional-area-push-facts.ts";
@@ -97,6 +98,7 @@ type StoredGlyphCenteredSpellAreaChoice = Extract<
       | "anchoredPointOriginSphereArea"
       | "anchoredPointOriginCylinderArea"
       | "anchoredPointOriginGroundSquareArea"
+      | "anchoredPointOriginWallArea"
       | "pointOriginCubeArea";
   }
 >;
@@ -884,6 +886,18 @@ function stationaryPersistentAreaChoiceIssue(input: {
   if (input.invocation.targeting.kind === "pointOriginGroundSquare") {
     return visibleGroundSquareChoiceIssue(input);
   }
+  if (
+    input.invocation.targeting.kind === "pointOriginWall" ||
+    input.invocation.targeting.kind === "pointOriginDeflectingWall"
+  ) {
+    return areaChoice.kind === "anchoredPointOriginWallArea"
+      ? invalidStoredGlyphAreaCenterResult({
+          state,
+          areaChoice,
+          releaseResource: input.releaseResource,
+        })
+      : invalidResult(state, "invalidFill", "The area must be a wall.");
+  }
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   return areaChoice.kind !== "anchoredPointOriginSphereArea" ||
     areaChoice.areaId.length === 0
@@ -1074,7 +1088,7 @@ function parsedCasterDesignatedSelfEmanation(
     return {
       tag: "invalid",
       message:
-        "A moving Emanation uses one caster-designated self-Emanation area fill.",
+        "The spell's area is a casterDesignatedSelfEmanationArea: its areaId, and the unaffectedCreatureIds the caster designates.",
     };
   const ids = area.unaffectedCreatureIds;
   return new Set(ids).size === ids.length &&
@@ -1188,17 +1202,16 @@ export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
     input.invocation,
     input.fillSet.damageTypeChoice,
   );
+  // Each answer is judged as it is given, before the other question is asked:
+  // once accepted it can't be given again.
+  if (damageType.tag === "invalid")
+    return invalidResult(state, "invalidFill", damageType.message);
   if (areaChoice === undefined) {
     return needsHolesResult(state, input.input.subject, [
       spellAreaChoiceHole(input.invocation),
       ...(damageType.tag === "needsChoice" ? [damageType.hole] : []),
     ]);
   }
-  if (damageType.tag === "needsChoice") {
-    return needsHolesResult(state, input.input.subject, [damageType.hole]);
-  }
-  if (damageType.tag === "invalid")
-    return invalidResult(state, "invalidFill", damageType.message);
   const area = parsedOriginAttachedSelfEmanation(
     state,
     input.actorId,
@@ -1207,6 +1220,9 @@ export function resolveOriginAttachedPersistentAreaAreaHazardSpellAct(input: {
   );
   if (area.tag === "invalid")
     return invalidResult(state, "invalidFill", area.message);
+  if (damageType.tag === "needsChoice") {
+    return needsHolesResult(state, input.input.subject, [damageType.hole]);
+  }
   return resolveAreaOngoingSpellEffect({
     state,
     actorId: input.actorId,
@@ -1394,13 +1410,14 @@ export function resolveDirectionalPersistentAreaSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
 
-  const metamagicSelections = saveMetamagicSelectionState({
+  const metamagicSelections = spellSaveSelectionState({
     state: input.input.state,
     actorId: input.actorId,
     invocation: input.invocation,
     fills: input.input.fills,
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
+    storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {

@@ -106,10 +106,12 @@ import {
   battleWeaponMasteryPushSupportForUnit,
   battleWeaponMasterySlowSupportForUnit,
   battleD20TestNaturalOneRerollSupportForUnit,
+  battleUnitSupportProfilesForUnit,
   magicActionSaveGatedConditionProfileForUnit,
   passiveSpeedKindGrantsProfileForUnit,
   hideActionObscurementPermissionProfileForUnit,
   passiveSavingThrowRollModeProfileForUnit,
+  unarmedStrikeAlternateDamageTypeForUnit,
   TACTICAL_MASTER_REPLACEMENT_MASTERY_PROPERTIES,
   TACTICAL_MASTER_REPLACEMENT_SUPPORT_PROFILE,
   WEAPON_MASTERY_PUSH_SUPPORT_PROFILE,
@@ -1725,6 +1727,45 @@ describe("QMBT68 Monk Deflect Attacks deterministic Unit profile admission", () 
     );
   });
 
+  test("admits an Unarmed Strike damage type choice only in its exact record shape", () => {
+    const unit = unitLibrary.requireUnit("monk_empowered_strikes");
+    if (unit.kind !== "class_feature" || unit.mechanics.family !== "passive")
+      throw new Error("Expected the passive Empowered Strikes record.");
+    const { mechanics } = unit;
+    expect(unarmedStrikeAlternateDamageTypeForUnit(unit)).toBe("force");
+    expect(battleUnitSupportProfilesForUnit({ unit })).toEqual(
+      Result.succeed([]),
+    );
+    for (const [name, changed] of [
+      [
+        "without_a_shield",
+        { ...mechanics, condition: { kind: "not_wielding_shield" } },
+      ],
+      [
+        "with_another_grant",
+        {
+          ...mechanics,
+          grants: [
+            ...mechanics.grants,
+            { kind: "grant_bonus_action_attack", attack: "unarmed_strike" },
+          ],
+        },
+      ],
+    ] as const) {
+      const synthetic = unitMechanicsVariant(unit, {
+        id: `monk_empowered_strikes_${name}`,
+        mechanics: changed,
+      });
+      expect(unarmedStrikeAlternateDamageTypeForUnit(synthetic)).toBeNull();
+      expect(battleUnitSupportProfilesForUnit({ unit: synthetic })).toEqual(
+        Result.fail({
+          tag: "battleUnitSupportProfileIssue",
+          message: `Unsupported battle Unarmed Strike damage type choice Unit hook: ${synthetic.id}.`,
+        }),
+      );
+    }
+  });
+
   test.each(["monk", "fighter"] as const)(
     "validates the Martial Arts execution for a %s class",
     (className) => {
@@ -2593,6 +2634,8 @@ describe("QMBT8 deterministic Unit feature admission expansion", () => {
           },
         ],
         resistances: ["bludgeoning", "piercing", "slashing"],
+        abilityCheckRollModes: [{ mode: "advantage", ability: "str" }],
+        savingThrowRollModes: [{ mode: "advantage", ability: "str" }],
       }),
     );
   });

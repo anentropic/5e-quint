@@ -44,7 +44,6 @@ import { Result } from "effect";
 import type { CharacterBattleClassLevels } from "./character-class-level.ts";
 import {
   NonNegativeInteger,
-  type OwnedItemInstanceId,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
 import type { AuthoredUnitSource } from "@dnd/surface/surface/types";
@@ -77,6 +76,7 @@ import type {
 } from "./battle-state-execution.ts";
 import type {
   CharacterExecutionState,
+  CharacterHeldItemProcedure,
   CharacterProcedureBinding,
   CharacterUnitProcedureExecution,
   CharacterUnitProcedureSource,
@@ -968,16 +968,16 @@ export function characterExecutionFromUnits(input: {
   });
 }
 
-/** The execution with a procedure for the item in hand that can be used up. */
-export function characterExecutionWithHeldConsumable(
+/** The execution with a procedure for the item in hand. */
+export function characterExecutionWithHeldItem(
   execution: CharacterExecutionState,
-  instanceId: OwnedItemInstanceId,
+  procedure: CharacterHeldItemProcedure,
 ): CharacterExecutionState {
   const allocated = allocateCharacterProcedureOccurrences(
     execution.scopeRef,
     execution.nextProcedureOrdinal,
-    [instanceId],
-    () => ({ procedure: { kind: "heldConsumable", instanceId } }),
+    [procedure],
+    () => ({ procedure }),
   );
   return CharacterExecutionState({
     scopeRef: execution.scopeRef,
@@ -1575,6 +1575,7 @@ export function unitFeatureProcedureExecution(
         speedGrants: value.speedGrants,
         ...optionalProperty("sizeSetting", value.sizeSetting),
         abilityCheckRollModes: value.abilityCheckRollModes,
+        savingThrowRollModes: value.savingThrowRollModes,
         speedBonuses: value.speedBonuses,
         wildShapeRetention: value.wildShapeRetention,
       }),
@@ -2091,6 +2092,10 @@ export function unitSupportProcedureExecution(
       spellDamageRollAbilityModifier: (value) => ({
         kind: value.kind,
         spellDamageRollAbilityModifier: value.spellDamageRollAbilityModifier,
+      }),
+      spellSaveProtectedCreatures: (value) => ({
+        kind: value.kind,
+        spellSaveProtectedCreatures: value.spellSaveProtectedCreatures,
       }),
       passiveSpeedBonus: (value) => ({
         kind: value.kind,
