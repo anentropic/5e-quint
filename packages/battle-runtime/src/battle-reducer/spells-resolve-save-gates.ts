@@ -63,16 +63,18 @@ import { combatantCanTakeReactions } from "./creature-state-execution.ts";
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   type SpellDamageReductionConsumption,
   unexpectedSourceDamageRollPenaltyRoll,
   damageByTypeWithCurseDamage,
+  damageTakenByTarget,
+  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
   breakBattleConcentration,
+  concentrationSavingThrowFillForDamagedTarget,
   damageLifecycleConcentrationSavingThrowHoles,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -166,6 +168,7 @@ import {
   type BattleOrdinaryHole,
   type BattleHoleId,
   type BattleObjectDamageOutcome,
+  type BattleCompelledBehaviorOption,
   type BattleObjectIgnitionOutcome,
   type BattleResolutionResult,
   type BattleSpellAreaSavingThrowOutcomeValue,
@@ -1867,11 +1870,12 @@ export function resolveSaveGateDamageSpellAct(input: {
       deduplicateBattleHolesById(missingSourcePenaltyHoles),
     );
   }
-  const resolvedTargetDamages: Array<{
-    readonly target: BattleCreatureState;
-    readonly damageAmount: number;
-    readonly spellDamageReductionConsumption: SpellDamageReductionConsumption;
-  }> = [];
+  const resolvedTargetDamages: Array<
+    DamageTaken & {
+      readonly target: BattleCreatureState;
+      readonly spellDamageReductionConsumption: SpellDamageReductionConsumption;
+    }
+  > = [];
   const missingSpellReductionHoles: BattleOrdinaryHole[] = [];
   for (const sourceAdjusted of sourceAdjustedTargets) {
     const damageAfterSave = damageByTypeWithCurseDamage(
@@ -1908,7 +1912,7 @@ export function resolveSaveGateDamageSpellAct(input: {
     } else {
       const _resolvedTargetDamagesLength: number = resolvedTargetDamages.push({
         target: sourceAdjusted.target,
-        damageAmount: damageAmountByTypeAfterTargetAdjustments(
+        ...damageTakenByTarget(
           input.input.state,
           check.target,
           check.damageByType,
@@ -1966,15 +1970,6 @@ export function resolveSaveGateDamageSpellAct(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationSaveByTargetId = new Map(
-    concentrationSaves.map((concentrationSave) => [
-      concentrationSave.combatantId,
-      concentrationSavingThrowFillFor(
-        input.fillSet.concentrationSavingThrows,
-        concentrationSave,
-      ),
-    ]),
-  );
   const damageDispositionHoles = resolvedTargetDamages.flatMap(
     ({ target, damageAmount }) => {
       const hole = zeroHitPointReplacementDispositionHole({
@@ -2151,12 +2146,18 @@ export function resolveSaveGateDamageSpellAct(input: {
         {
           targetId,
           damageAmount: resolvedDamage.damageAmount,
+          damageTypes: resolvedDamage.damageTypes,
           spellDamageReductionConsumption:
             resolvedDamage.spellDamageReductionConsumption,
         },
         false,
         {
-          concentrationSavingThrow: concentrationSaveByTargetId.get(targetId),
+          concentrationSavingThrow:
+            concentrationSavingThrowFillForDamagedTarget(
+              concentrationLifecycleFills,
+              concentrationLifecycleHoles,
+              targetId,
+            ),
           linkedDefenseResistanceDamageShareConcentrationSavingThrows:
             concentrationLifecycleFills,
           saveGatedConditionDamageRepeatSave: {
@@ -3124,6 +3125,37 @@ function validateSaveGatedConditionImmunityTargets(
     : "emotion-suppression area condition-immunity branch affects only Humanoids.";
 }
 
+type ChosenOption =
+  | {
+      readonly tag: "chosen";
+      readonly option: BattleCompelledBehaviorOption;
+    }
+  | { readonly tag: "result"; readonly result: BattleResolutionResult };
+
+/** Asks the caster for the option, or reads the one they picked. */
+function chosenCompelledBehaviorOption(
+  input: Pick<
+    Parameters<typeof resolveCompelledNextTurnBehaviorSpellAct>[0],
+    "input" | "invocation" | "fillSet"
+  >,
+): ChosenOption {
+  const { state, subject } = input.input;
+  const option = input.fillSet.compelledBehaviorOptionChoice;
+  const hole = compelledBehaviorOptionChoiceHole(input.invocation);
+  if (option === undefined)
+    return { tag: "result", result: needsHolesResult(state, subject, [hole]) };
+  return hole.choices.includes(option)
+    ? { tag: "chosen", option }
+    : {
+        tag: "result",
+        result: invalidResult(
+          state,
+          "invalidFill",
+          "Compelled-behavior option choice must be one of the options the spell offers.",
+        ),
+      };
+}
+
 export function resolveCompelledNextTurnBehaviorSpellAct(input: {
   readonly input:
     | ActionSpellBattleResolutionInput
@@ -3173,11 +3205,8 @@ export function resolveCompelledNextTurnBehaviorSpellAct(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  if (input.fillSet.compelledBehaviorOptionChoice === undefined) {
-    return needsHolesResult(input.input.state, input.input.subject, [
-      compelledBehaviorOptionChoiceHole(input.invocation),
-    ]);
-  }
+  const chosen = chosenCompelledBehaviorOption(input);
+  if (chosen.tag === "result") return chosen.result;
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (
     input.fillSet.attackRoll !== undefined ||
@@ -3283,7 +3312,7 @@ export function resolveCompelledNextTurnBehaviorSpellAct(input: {
     input.actorId,
     failedTargets,
     input.invocation,
-    input.fillSet.compelledBehaviorOptionChoice,
+    chosen.option,
   );
   const nextState = extendSavingThrowOngoingFeatures(
     effected,
@@ -4316,7 +4345,7 @@ function validateStagedSaveConditionSavingThrowOutcomes(input: {
   }
   if (outcomeTargetIds.size !== nonAutomaticTargetIds.length) {
     return Result.fail(
-      "hit-point-budget condition Saving Throw outcomes must cover every selected target that is not an automatic success.",
+      "hit-point-budget condition Saving Throw outcomes must cover every selected target except those that do not sleep or have Exhaustion Immunity.",
     );
   }
   return Result.succeed({ ...input.value, area });

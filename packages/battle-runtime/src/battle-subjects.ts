@@ -1,4 +1,5 @@
 import { OwnedItemInstanceIdSchema } from "@dnd/shared/types";
+import { optionalProperty } from "./optional-property.ts";
 import { ItemChargeActivationIdSchema } from "@dnd/surface/surface/schema";
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-ATTACK-PROCEDURE-001 RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.attack-procedure
@@ -72,6 +73,7 @@ import {
 } from "./battle-reducer/metamagic-transmuted-facts.ts";
 import {
   attackExecutionSelectionKey,
+  BATTLE_TRAIT_LIGHTS,
   STAT_BLOCK_CHOSEN_ATTACK_TYPES,
   WEAPON_ATTACK_DELIVERIES,
 } from "./battle-action-options.ts";
@@ -102,6 +104,9 @@ export const BATTLE_SUBJECT_ACTIONS = [
   "escapeSpellRestraint",
   "shakeAwakeFromStagedCondition",
   "shakeAwakeFromAreaControl",
+  "stanchWound",
+  "detachCreature",
+  "extinguishFire",
 ] as const;
 export type BattleSubjectAction = (typeof BATTLE_SUBJECT_ACTIONS)[number];
 
@@ -207,6 +212,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "continueSpellCasting",
   "move",
   "standFromProne",
+  "detachFromCreature",
   "dropProne",
   "escapeGrappleWithMovement",
   "interactWithObject",
@@ -215,12 +221,14 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "changeWeaponAfterAttack",
   "consumeHeldPotion",
   "activateHeldItemCharge",
+  "rollHeldItemDestruction",
   "changeWeaponGrip",
   "exchangeSpellSlotForFeatureUse",
   "releaseReadiedSpell",
   "releaseReadiedMovement",
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
+  "reportLightExposure",
   "releaseReadiedAction",
   "releaseReadiedAttack",
   "castTriggeredReactionSpell",
@@ -245,6 +253,8 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "creatureTypeProtectionConditionAttempt",
   "creatureTypeProtectionPossessionAttempt",
   "endPersistentAreaTraitForEnvironment",
+  "endBurningForEnvironment",
+  "endAttachment",
   "linkedDefenseResistanceDamageShareSeparation",
   "fixedCostMovementReplacement",
   "grantedAreaSaveDamageAction",
@@ -363,7 +373,8 @@ export const ObserverSightSpatialFactsSchema = Schema.Struct({
  * Whether the saver is also in the area of each other casting of the same
  * spell when this trigger happens, one entry per casting the battle has
  * (RAW: spells.md, "Combining Spell Effects"). The runtime owns no positions,
- * so the table says which areas hold the creature at that moment.
+ * so the table says which areas hold the creature at that moment. When a turn
+ * ends, a wall's area holds a creature within reach of its burning side too.
  */
 const AreaMembershipFields = {
   effectRef: BattleEffectExecutionRef,
@@ -416,6 +427,28 @@ export const BattleTranslatingPersistentAreaSaveDamageTriggerSchema =
   ]);
 export type BattleTranslatingPersistentAreaSaveDamageTrigger =
   typeof BattleTranslatingPersistentAreaSaveDamageTriggerSchema.Type;
+
+/**
+ * A trigger that only an enemy of the area's caster gives (Guardian of Faith).
+ * The runtime holds no allegiance facts, so naming the trigger is the table's
+ * word that the saver is an enemy.
+ */
+export const BattleEnemyPersistentAreaSaveDamageTriggerSchema = Schema.Union([
+  Schema.Struct({
+    ...RejectRedundantSpellSourceFields,
+    kind: Schema.Literal("enemyFirstEntryOnTurn"),
+    areaId: BattleAreaId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+  Schema.Struct({
+    ...RejectRedundantSpellSourceFields,
+    kind: Schema.Literal("enemyTurnStartInArea"),
+    areaId: BattleAreaId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+]);
+export type BattleEnemyPersistentAreaSaveDamageTrigger =
+  typeof BattleEnemyPersistentAreaSaveDamageTriggerSchema.Type;
 
 export const CANTRIP_SPELL_PROCEDURES = [
   "heldLight",
@@ -563,6 +596,15 @@ export const SpellInvocationRefSchema = Schema.Union([
     procedure: Schema.Literals(SPELL_SLOT_PROCEDURES),
   }),
   Schema.Struct({
+    tag: Schema.Literal("heldItemCharges"),
+    spellId: SpellId,
+    source: SpellInvocationSourceRefSchema,
+    castLevel: SpellSlotLevel,
+    procedure: Schema.Literals(SPELL_SLOT_PROCEDURES),
+    /** The Cone the item casts the spell in, when it isn't the spell's own. */
+    coneLengthFeet: Schema.optionalKey(MovementFeet),
+  }),
+  Schema.Struct({
     tag: Schema.Literal("armorOfShadows"),
     spellId: SpellId,
     procedure: Schema.Literal("persistentArmorEffect"),
@@ -697,6 +739,23 @@ export function spellAccessFreeCastSpellInvocationRef(
     procedure,
     { tag: "classSpellcasting" },
   );
+}
+
+export function heldItemChargesSpellInvocationRef(
+  rawSpellId: string,
+  castLevel: SpellSlotLevel,
+  procedure: SpellSlotProcedure,
+  source: SpellInvocationSourceRef,
+  coneLengthFeet: MovementFeet | undefined,
+): SpellInvocationRef {
+  return {
+    tag: "heldItemCharges",
+    spellId: makeSpellId(rawSpellId),
+    source,
+    castLevel,
+    procedure,
+    ...optionalProperty("coneLengthFeet", coneLengthFeet),
+  };
 }
 
 export function armorOfShadowsSpellInvocationRef(
@@ -969,6 +1028,14 @@ const BattleHeldItemChargeActivationSubjectSchema = Schema.Struct({
   activationId: ItemChargeActivationIdSchema,
 });
 
+/** The roll an item makes when a spell takes its last charge. */
+const BattleHeldItemDestructionRollSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("rollHeldItemDestruction"),
+  instanceId: OwnedItemInstanceIdSchema,
+});
+
 const BattleChangeWeaponAfterAttackSubjectSchema = Schema.Struct({
   tag: Schema.Literal("runtimeCommand"),
   actorId: CombatantId,
@@ -1072,6 +1139,25 @@ export const BattleReadyActionSubjectSchema = Schema.Union([
     tag: Schema.Literal("action"),
     actorId: CombatantId,
     action: Schema.Literal("shakeAwakeFromAreaControl"),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("action"),
+    actorId: CombatantId,
+    action: Schema.Literal("stanchWound"),
+    targetId: CombatantId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("action"),
+    actorId: CombatantId,
+    action: Schema.Literal("detachCreature"),
+    targetId: CombatantId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("action"),
+    actorId: CombatantId,
+    action: Schema.Literal("extinguishFire"),
   }),
   BattleInteractWithObjectSubjectSchema,
   BattlePickUpHeldWeaponSubjectSchema,
@@ -1413,6 +1499,7 @@ export const BattleSubjectSchema = Schema.Union([
   BattleChangeWeaponAfterAttackSubjectSchema,
   BattleHeldPotionSubjectSchema,
   BattleHeldItemChargeActivationSubjectSchema,
+  BattleHeldItemDestructionRollSubjectSchema,
   BattleChangeWeaponGripSubjectSchema,
   BattleSpellSlotForFeatureUseExchangeSubjectSchema,
   BattleInterruptReleaseReadiedSpellSubjectSchema,
@@ -1431,6 +1518,15 @@ export const BattleSubjectSchema = Schema.Union([
     originId: CombatantId,
     auraRef: BattleProcedureExecutionRef,
     memberIds: Schema.Array(CombatantId),
+  }),
+  // The table reports whether a creature is in a light its traits name.
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("reportLightExposure"),
+    creatureId: CombatantId,
+    light: Schema.Literals(BATTLE_TRAIT_LIGHTS),
+    inLight: Schema.Boolean,
   }),
   BattleInterruptReleaseReadiedActionSubjectSchema,
   BattleInterruptReleaseReadiedAttackSubjectSchema,
@@ -1487,6 +1583,14 @@ export const BattleSubjectSchema = Schema.Union([
      * save targets the caster must see.
      */
     casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
+    sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("persistentAreaSaveDamageSave"),
+    areaMembershipTrigger: BattleEnemyPersistentAreaSaveDamageTriggerSchema,
+    casterSightFacts: Schema.optionalKey(Schema.Never),
     sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
   }),
   Schema.Struct({
@@ -1617,6 +1721,29 @@ export const BattleSubjectSchema = Schema.Union([
     command: Schema.Literal("endPersistentAreaTraitForEnvironment"),
     ...RejectRedundantSpellSourceFields,
     areaId: BattleAreaId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("endBurningForEnvironment"),
+    ...RejectRedundantSpellSourceFields,
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("detachFromCreature"),
+    ...RejectRedundantSpellSourceFields,
+    effectRef: BattleEffectExecutionRef,
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("endAttachment"),
+    ...RejectRedundantSpellSourceFields,
+    effectRef: BattleEffectExecutionRef,
+    targetId: CombatantId,
   }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
@@ -1801,6 +1928,9 @@ function battleActionSubjectProcedureRefs(
       escapeSpellRestraint: noProcedureExecutionReferences,
       shakeAwakeFromStagedCondition: noProcedureExecutionReferences,
       shakeAwakeFromAreaControl: noProcedureExecutionReferences,
+      stanchWound: noProcedureExecutionReferences,
+      detachCreature: noProcedureExecutionReferences,
+      extinguishFire: noProcedureExecutionReferences,
     }),
   );
 }
@@ -1829,12 +1959,14 @@ function battleRuntimeCommandProcedureRefs(
       changeWeaponAfterAttack: noProcedureExecutionReferences,
       consumeHeldPotion: noProcedureExecutionReferences,
       activateHeldItemCharge: noProcedureExecutionReferences,
+      rollHeldItemDestruction: noProcedureExecutionReferences,
       changeWeaponGrip: noProcedureExecutionReferences,
       exchangeSpellSlotForFeatureUse: noProcedureExecutionReferences,
       releaseReadiedSpell: (value) => [value.procedureRef],
       releaseReadiedMovement: noProcedureExecutionReferences,
       reportReadyTrigger: noProcedureExecutionReferences,
       reportEmanationAuraMembers: (value) => [value.auraRef],
+      reportLightExposure: noProcedureExecutionReferences,
       releaseReadiedAction: noProcedureExecutionReferences,
       releaseReadiedAttack: (value) => [value.procedureRef],
       castTriggeredReactionSpell: (value) => [value.procedureRef],
@@ -1861,6 +1993,9 @@ function battleRuntimeCommandProcedureRefs(
       creatureTypeProtectionConditionAttempt: noProcedureExecutionReferences,
       creatureTypeProtectionPossessionAttempt: noProcedureExecutionReferences,
       endPersistentAreaTraitForEnvironment: noProcedureExecutionReferences,
+      endBurningForEnvironment: noProcedureExecutionReferences,
+      detachFromCreature: noProcedureExecutionReferences,
+      endAttachment: noProcedureExecutionReferences,
       linkedDefenseResistanceDamageShareSeparation:
         noProcedureExecutionReferences,
       fixedCostMovementReplacement: noProcedureExecutionReferences,
@@ -1935,12 +2070,14 @@ export function battleSubjectProcedureRefsBelongToOwners(
         changeWeaponAfterAttack: (v) => v.actorId,
         consumeHeldPotion: (v) => v.actorId,
         activateHeldItemCharge: (v) => v.actorId,
+        rollHeldItemDestruction: (v) => v.actorId,
         changeWeaponGrip: (v) => v.actorId,
         exchangeSpellSlotForFeatureUse: (v) => v.actorId,
         releaseReadiedSpell: (v) => v.readiedSpellCasterId,
         releaseReadiedMovement: (v) => v.actorId,
         reportReadyTrigger: (v) => v.actorId,
         reportEmanationAuraMembers: (v) => v.originId,
+        reportLightExposure: (v) => v.creatureId,
         releaseReadiedAction: (v) => v.actorId,
         releaseReadiedAttack: (v) => v.reactorId,
         castTriggeredReactionSpell: (v) => v.reactorId,
@@ -1965,6 +2102,9 @@ export function battleSubjectProcedureRefsBelongToOwners(
         creatureTypeProtectionConditionAttempt: (v) => v.actorId,
         creatureTypeProtectionPossessionAttempt: (v) => v.actorId,
         endPersistentAreaTraitForEnvironment: (v) => v.actorId,
+        endBurningForEnvironment: (v) => v.actorId,
+        detachFromCreature: (v) => v.actorId,
+        endAttachment: (v) => v.actorId,
         linkedDefenseResistanceDamageShareSeparation: (v) => v.actorId,
         fixedCostMovementReplacement: (v) => v.actorId,
         grantedAreaSaveDamageAction: (v) => v.actorId,
@@ -2027,6 +2167,16 @@ export type BattleSubjectBoundExecutionReference =
 const noBoundExecutionReferences =
   (): readonly BattleSubjectBoundExecutionReference[] => [];
 
+const targetActiveEffectReference = ({
+  targetId,
+  effectRef,
+}: {
+  readonly targetId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+}): readonly BattleSubjectBoundExecutionReference[] => [
+  { kind: "activeEffect", ownerId: targetId, effectRef },
+];
+
 function battleActionSubjectBoundExecutionReferences(
   subject: Extract<BattleSubject, { readonly tag: "action" }>,
 ): readonly BattleSubjectBoundExecutionReference[] {
@@ -2045,15 +2195,12 @@ function battleActionSubjectBoundExecutionReferences(
       grapple: noBoundExecutionReferences,
       shove: noBoundExecutionReferences,
       escapeGrapple: noBoundExecutionReferences,
-      escapeSpellRestraint: (value) => [
-        {
-          kind: "activeEffect" as const,
-          ownerId: value.targetId,
-          effectRef: value.effectRef,
-        },
-      ],
+      escapeSpellRestraint: targetActiveEffectReference,
       shakeAwakeFromStagedCondition: noBoundExecutionReferences,
       shakeAwakeFromAreaControl: noBoundExecutionReferences,
+      stanchWound: targetActiveEffectReference,
+      detachCreature: targetActiveEffectReference,
+      extinguishFire: noBoundExecutionReferences,
     }),
   );
 }
@@ -2148,12 +2295,14 @@ function battleRuntimeCommandBoundExecutionReferences(
       changeWeaponAfterAttack: noBoundExecutionReferences,
       consumeHeldPotion: noBoundExecutionReferences,
       activateHeldItemCharge: noBoundExecutionReferences,
+      rollHeldItemDestruction: noBoundExecutionReferences,
       changeWeaponGrip: noBoundExecutionReferences,
       exchangeSpellSlotForFeatureUse: noBoundExecutionReferences,
       releaseReadiedSpell: noBoundExecutionReferences,
       releaseReadiedMovement: noBoundExecutionReferences,
       reportReadyTrigger: noBoundExecutionReferences,
       reportEmanationAuraMembers: noBoundExecutionReferences,
+      reportLightExposure: noBoundExecutionReferences,
       releaseReadiedAction: noBoundExecutionReferences,
       releaseReadiedAttack: noBoundExecutionReferences,
       castTriggeredReactionSpell: noBoundExecutionReferences,
@@ -2181,6 +2330,9 @@ function battleRuntimeCommandBoundExecutionReferences(
       creatureTypeProtectionConditionAttempt: noBoundExecutionReferences,
       creatureTypeProtectionPossessionAttempt: noBoundExecutionReferences,
       endPersistentAreaTraitForEnvironment: noBoundExecutionReferences,
+      endBurningForEnvironment: noBoundExecutionReferences,
+      detachFromCreature: targetEffect,
+      endAttachment: targetEffect,
       linkedDefenseResistanceDamageShareSeparation: targetEffect,
       fixedCostMovementReplacement: actorEffect,
       grantedAreaSaveDamageAction: actorEffect,
@@ -2574,8 +2726,11 @@ function battleSubjectKey(subject: BattleSubject): string {
           Match.when({ tag: "action", action: "ready" }, (action) =>
             JSON.stringify([action.tag, action.actorId, action.action]),
           ),
-          Match.when({ tag: "action", action: "search" }, (action) =>
-            JSON.stringify([action.tag, action.actorId, action.action]),
+          Match.whenOr(
+            { tag: "action", action: "search" },
+            { tag: "action", action: "extinguishFire" },
+            (action) =>
+              JSON.stringify([action.tag, action.actorId, action.action]),
           ),
           Match.when({ tag: "action", action: "grapple" }, (action) =>
             JSON.stringify([
@@ -2593,8 +2748,10 @@ function battleSubjectKey(subject: BattleSubject): string {
               action.skill,
             ]),
           ),
-          Match.when(
+          Match.whenOr(
             { tag: "action", action: "escapeSpellRestraint" },
+            { tag: "action", action: "stanchWound" },
+            { tag: "action", action: "detachCreature" },
             (action) =>
               JSON.stringify([
                 action.tag,
@@ -2678,7 +2835,10 @@ function battleSubjectKey(subject: BattleSubject): string {
               ]),
           ),
           Match.when(
-            { tag: "runtimeCommand", command: "consumeHeldPotion" },
+            {
+              tag: "runtimeCommand",
+              command: Match.is("consumeHeldPotion", "rollHeldItemDestruction"),
+            },
             (command) =>
               JSON.stringify([
                 command.tag,

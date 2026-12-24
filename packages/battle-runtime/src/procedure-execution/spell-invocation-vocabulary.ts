@@ -1,5 +1,7 @@
 import type {
   MovementFeet,
+  ResourceCount,
+  Size,
   SpellSlotLevel,
   SpellSlotPool,
 } from "@dnd/shared/types";
@@ -90,10 +92,20 @@ export type SpellAccessFreeCastInvocationResource = {
   readonly castLevel: SpellSlotLevel;
   readonly resourcePoolRef: BattleResourcePoolExecutionRef;
 };
+/** Charges the item in the caster's hand expends to cast its spell. */
+export type HeldItemChargesInvocationResource = {
+  readonly tag: "heldItemCharges";
+  readonly castLevel: SpellSlotLevel;
+  readonly chargeCost: ResourceCount;
+};
+/** A spend that comes with the caster's access to one spell. */
+export type SpellAccessInvocationResource =
+  | SpellAccessFreeCastInvocationResource
+  | HeldItemChargesInvocationResource;
 export type LeveledSpellInvocationResource =
   | StatBlockSpellInvocationResource<SpellSlotLevel>
   | SpellSlotInvocationResource
-  | SpellAccessFreeCastInvocationResource;
+  | SpellAccessInvocationResource;
 
 export type SpellInvocationResource =
   | CantripSpellInvocationResource
@@ -102,6 +114,39 @@ export type SpellInvocationResource =
 export type RollModifierSpellSaveGate = {
   readonly ability: Ability;
   readonly dc: DcSource;
+};
+
+/**
+ * A wall at a point: straight, up to its length, or a ring, up to its
+ * diameter. The area is the wall itself, not the space a ring encloses.
+ * Nobody sees through it, and the side its caster chooses reaches creatures
+ * that far from it; the other side reaches none.
+ */
+export type PointOriginWallTargeting = {
+  readonly kind: "pointOriginWall";
+  readonly maxLengthFeet: MovementFeet;
+  readonly maxRingDiameterFeet: MovementFeet;
+  readonly maxHeightFeet: MovementFeet;
+  readonly thicknessFeet: MovementFeet;
+  readonly opaque: true;
+  readonly damagingSideReachFeet: MovementFeet;
+};
+
+/**
+ * A wall of wind at a point, in any shape that follows one continuous path
+ * along the ground, up to its length. The table keeps its shape and what it
+ * stops there: gases, creatures in gaseous form, and flying creatures and
+ * objects up to a size. It also rules which shots at a target behind the wall
+ * are ordinary projectiles, which the wall deflects.
+ */
+export type PointOriginDeflectingWallTargeting = {
+  readonly kind: "pointOriginDeflectingWall";
+  readonly maxLengthFeet: MovementFeet;
+  readonly maxHeightFeet: MovementFeet;
+  readonly thicknessFeet: MovementFeet;
+  readonly deflectsOrdinaryProjectiles: true;
+  readonly stopsGasesAndGaseousCreatures: true;
+  readonly stopsFlyersUpToSize: Extract<Size, "small">;
 };
 
 /** Authored-identity-free target shape retained for spell execution. */
@@ -132,6 +177,8 @@ export type SpellTargeting =
       readonly kind: "pointOriginGroundSquare";
       readonly sideFeet: MovementFeet;
     }
+  | PointOriginWallTargeting
+  | PointOriginDeflectingWallTargeting
   | { readonly kind: "selfOriginCube"; readonly sideFeet: MovementFeet }
   | { readonly kind: "selfOriginCone"; readonly lengthFeet: MovementFeet }
   | {
@@ -145,6 +192,13 @@ export type SpellTargeting =
     }
   | {
       readonly kind: "primaryTargetOriginEmanation";
+      readonly radiusFeet: MovementFeet;
+    }
+  | {
+      // Around something the spell puts in an unoccupied space its caster can
+      // see, which fills that space (Guardian of Faith's Large guardian).
+      readonly kind: "unoccupiedSpaceOriginEmanation";
+      readonly occupantSize: "large";
       readonly radiusFeet: MovementFeet;
     };
 

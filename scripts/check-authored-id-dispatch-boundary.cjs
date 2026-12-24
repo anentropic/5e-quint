@@ -555,6 +555,46 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     ["protocol-array-member"],
     "light names the illumination mechanic",
   ),
+  // The sunlight or Bright Light a Stat Block trait names, which the table
+  // reports a creature in.
+  ...exactCollision(
+    "light",
+    "reportLightExposure",
+    DISCRIMINANT_ROLES,
+    "light names the illumination a creature is in",
+  ),
+  ...[
+    "BattleTraitLight",
+    "ReportLightExposureSubject",
+    "StatBlockTraitInLightRollMode",
+    "combatantIsInLight",
+    "combatantWithLightExposure",
+    "disadvantageWhileInLight",
+    "inLight",
+    "reportLightExposureActs",
+    "resolveLightExposureReport",
+  ].flatMap((identifier) =>
+    exactCollision(
+      "light",
+      identifier,
+      ["declaration-identifier"],
+      "light names the illumination a creature is in",
+    ),
+  ),
+  ...exactCollision(
+    "light",
+    "attack_roll_disadvantage_in_bright_light",
+    ["registry-key"],
+    "Bright Light is the illumination a Stat Block trait names",
+  ),
+  ...["light-exposure", "light-exposure-report"].flatMap((identifier) =>
+    exactCollision(
+      "light",
+      identifier,
+      ["execution-filename"],
+      "light names the illumination a creature is in",
+    ),
+  ),
   ...["magicalDarknessArea", "spellMagicalDarknessZone"].flatMap((identifier) =>
     exactCollision(
       "darkness",
@@ -1101,7 +1141,6 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "CHOSEN_ENERGY_RESISTANCE_DAMAGE_TYPES",
     "ChosenDamageResistanceResolveInput",
     "LinkedDefenseResistanceDamageShareInvocationSchema",
-    "afterLinkedDefenseResistanceDamageShareDamageShare",
     "afterResistance",
     "admitChosenDamageResistance",
     "admitLinkedDefenseResistanceDamageShare",
@@ -2923,9 +2962,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "83d521dac8b218d4c3cdd66aa1746cf0ffe4c5cc9f8026a791fd34d034216fde",
-  siteCount: 1841,
-  violationCount: 1993,
+  sha256: "0f648a275c052c4aa8c139fbdfd639ef9ace41162092326ba12d8203825bccf2",
+  siteCount: 1905,
+  violationCount: 2067,
 };
 
 function escapeForRegExp(text) {

@@ -43,8 +43,9 @@ export const CLASS_NAMES = [
   "warlock",
   "wizard",
 ] as const;
-type Name = (typeof CLASS_NAMES)[number];
-export const classId = (name: Name) => classUnitId(unitId(`class_${name}`));
+export type ClassName = (typeof CLASS_NAMES)[number];
+export const classId = (name: ClassName) =>
+  classUnitId(unitId(`class_${name}`));
 
 /** Four abilities at 13 or more, for two classes that each ask for two. */
 const FOUR_PRIMARY_ABILITIES = {
@@ -55,13 +56,13 @@ const FOUR_PRIMARY_ABILITIES = {
   wis: 13,
   cha: 15,
 };
-const asksForTwo = (name: Name) =>
+const asksForTwo = (name: ClassName) =>
   name === "monk" || name === "paladin" || name === "ranger";
 
 /** A character created with these class levels, with scores for `qualifiesFor` too. */
 export function created(
-  path: readonly [Name, ...Name[]],
-  qualifiesFor: readonly Name[] = path,
+  path: readonly [ClassName, ...ClassName[]],
+  qualifiesFor: readonly ClassName[] = path,
   preferredOptionIdsBySource: PreferredSupportedFillOptionIdsBySource = {},
 ): CharacterBuild {
   const [startingClass, ...higher] = path;

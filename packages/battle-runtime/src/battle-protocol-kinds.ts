@@ -349,6 +349,9 @@ function actionSubjectKind(
       "shakeAwakeFromAreaControl",
       () => "actionConditionIntervention" as const,
     ),
+    byAction("stanchWound", () => "actionConditionIntervention" as const),
+    byAction("detachCreature", () => "actionConditionIntervention" as const),
+    byAction("extinguishFire", () => "actionConditionIntervention" as const),
     Match.exhaustive,
   );
 }
@@ -515,6 +518,10 @@ function runtimeCommandSubjectKind(
         () => "runtimeEffectCleanup" as const,
       ),
       byCommand(
+        "endBurningForEnvironment",
+        () => "runtimeEffectCleanup" as const,
+      ),
+      byCommand(
         "endPersistentAreaSaveDamageForEnvironment",
         () => "runtimeEffectCleanup" as const,
       ),
@@ -553,15 +560,16 @@ function runtimeCommandSubjectKind(
         () => "runtimeCompelledAction" as const,
       ),
       byCommand("executeDirectedMove", () => "runtimeCompelledAction" as const),
-      byCommand("endConcentration", () => "runtimeEffectCleanup" as const),
     )
     .pipe(
+      byCommand("endConcentration", () => "runtimeEffectCleanup" as const),
       byCommand("endOngoingFeature", () => "runtimeEffectCleanup" as const),
       byCommand("reportReadyTrigger", () => "runtimeTableDecision" as const),
       byCommand(
         "reportEmanationAuraMembers",
         () => "runtimeTableDecision" as const,
       ),
+      byCommand("reportLightExposure", () => "runtimeTableDecision" as const),
       byCommand("releaseReadiedAction", () => "runtimeReaction" as const),
       byCommand("releaseReadiedAttack", () => "runtimeReaction" as const),
       byCommand(
@@ -581,8 +589,10 @@ function runtimeCommandSubjectKind(
         () => "runtimeTableDecision" as const,
       ),
     )
+    .pipe(byCommand("creatureFalls", () => "runtimeMovement" as const))
     .pipe(
-      byCommand("creatureFalls", () => "runtimeMovement" as const),
+      byCommand("detachFromCreature", () => "runtimeMovement" as const),
+      byCommand("endAttachment", () => "runtimeEffectCleanup" as const),
       byCommand("dropProne", () => "runtimeMovement" as const),
       byCommand("escapeGrappleWithMovement", () => "runtimeMovement" as const),
       byCommand(
@@ -610,6 +620,10 @@ function runtimeCommandSubjectKind(
       byCommand(
         "activateHeldItemCharge",
         () => "runtimeHeldItemChargeActivation" as const,
+      ),
+      byCommand(
+        "rollHeldItemDestruction",
+        () => "runtimeHeldItemDestructionRoll" as const,
       ),
       Match.exhaustive,
     );
