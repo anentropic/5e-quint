@@ -16,10 +16,10 @@ import {
   monsterBattleInput,
   srdStatBlock,
 } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
+import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import {
   type Answer,
   type Battle,
-  JsonSchema,
   OGRE,
   objectDamagesOf,
 } from "./damage-reaction-table.test-support.ts";
@@ -74,7 +74,8 @@ export function doorBattle(
   });
   return {
     session: battleSessionFromSheets({
-      battleIdText: "battle:door",
+      // The Ogre's attack that walksAwayFrom names is of the battle of this id.
+      battleIdText: "battle:retaliation",
       characters: [character],
       monsters:
         others === "nobody"
