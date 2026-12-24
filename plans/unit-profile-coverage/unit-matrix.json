@@ -10493,6 +10493,7 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/procedure-admission/weapon-magic-template.ts",
         "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
+        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
         "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
         "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
         "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
@@ -70511,6 +70512,7 @@
           "runtimeOwners": [
             "packages/battle-runtime/src/procedure-admission/weapon-magic-template.ts",
             "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
+            "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
             "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
             "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
             "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
