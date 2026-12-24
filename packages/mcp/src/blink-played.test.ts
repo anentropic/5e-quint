@@ -97,9 +97,9 @@ describe.each(SURFACES)("Blink played on the %s surface", (surface) => {
 
         // The minute is over: the turn asks no roll, and the battle can end.
         await table.goesOn();
-        const { json } = await table.call("list_characters", {});
+        const listed = await table.accepted("list_characters", {});
         const [slots] = Schema.decodeUnknownSync(CharactersSchema)(
-          json,
+          listed,
         ).operation.result.characters.map(({ spellSlots }) => spellSlots);
         expect(slots).toContainEqual({ spellLevel: 3, count: 2, expended: 1 });
       }),

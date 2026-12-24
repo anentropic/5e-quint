@@ -33,6 +33,12 @@ const CreationSchema = Schema.Struct({
       creationInputs: Schema.Array(InputSchema),
       draft: Schema.optionalKey(RevisionSchema),
       storedDraft: Schema.optionalKey(RevisionSchema),
+      result: Schema.optionalKey(
+        Schema.Struct({
+          tag: Schema.String,
+          issues: Schema.optionalKey(Schema.Array(JsonSchema)),
+        }),
+      ),
     }),
   }),
 });
@@ -88,7 +94,7 @@ export async function createCharacter(
 ): Promise<string> {
   const { draftId } = character;
   const ask = async (name: string, args: Json) =>
-    Schema.decodeUnknownSync(CreationSchema)(await accepted(table, name, args))
+    Schema.decodeUnknownSync(CreationSchema)(await table.accepted(name, args))
       .operation.result;
   let asked = await ask("create_character_draft", { draftId });
   while (asked.creationInputs.length > 0) {
@@ -97,17 +103,14 @@ export async function createCharacter(
       expectedRevision: (asked.draft ?? asked.storedDraft)?.revision,
       fills: asked.creationInputs.map((input) => answerTo(input, character)),
     });
+    if (asked.result?.tag !== "accepted") {
+      throw new Error(`Refused choices: ${JSON.stringify(asked.result)}`);
+    }
   }
   const { session } = Schema.decodeUnknownSync(FinalizedSchema)(
-    await accepted(table, "finalize_character", { draftId }),
+    await table.accepted("finalize_character", { draftId }),
   ).operation.result;
   const [characterId] = session.characterIds.slice(-1);
   if (characterId === undefined) throw new Error("Nobody was created.");
   return characterId;
-}
-
-async function accepted(table: Table, name: string, args: Json) {
-  const { refused, text, json } = await table.call(name, args);
-  if (refused) throw new Error(`${name}: ${text}`);
-  return json;
 }
