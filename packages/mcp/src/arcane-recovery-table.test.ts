@@ -10,11 +10,10 @@ import {
   createAndFinalizeElfWizardTwo,
   expectToolError,
   playSessionId,
-  resultHole,
-  rolledDiceFill,
   testCharacterId,
   type JsonObject,
 } from "../test-support/mcp-acceptance-scenarios.ts";
+import { openAct } from "./battle-surface-client.test-support.ts";
 import { MCP_TOOL_SURFACES, type McpToolSurface } from "./mcp-tool-surface.ts";
 import { createDndMcpProtocolServer } from "./protocol-server.ts";
 
@@ -37,46 +36,9 @@ const CharactersSchema = Schema.Struct({
     }),
   ]),
 });
-const TargetsHoleSchema = Schema.Struct({
-  kind: Schema.Literal("spellTargetAllocation"),
-  holeId: Schema.String,
-  spellTargetSpatialFactRequest: Schema.Struct({
-    casterId: Schema.String,
-    sourceProcedureRef: Schema.String,
-  }),
-});
-const OfferSchema = Schema.Struct({
-  label: Schema.String,
-  subject: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
-  initialHoles: Schema.optionalKey(Schema.Array(Schema.Unknown)),
-  readyCalls: Schema.optionalKey(
-    Schema.Tuple([
-      Schema.Struct({
-        tool: Schema.String,
-        arguments: Schema.Record(Schema.String, Schema.Unknown),
-      }),
-    ]),
-  ),
-});
-const DiscoveredSchema = Schema.Struct({
-  structuredContent: Schema.Struct({
-    operation: Schema.Struct({
-      result: Schema.Struct({
-        envelope: Schema.Struct({
-          frontier: Schema.Struct({ acts: Schema.Array(OfferSchema) }),
-        }),
-      }),
-    }),
-    // Only the ChatGPT surface adds what its host acts on.
-    chatGptBattleOperations: Schema.optionalKey(
-      Schema.Struct({ acts: Schema.Array(OfferSchema) }),
-    ),
-  }),
-});
-const SelectedSchema = Schema.Struct({
-  envelope: Schema.Struct({
-    frontier: Schema.Struct({ holes: Schema.Array(Schema.Unknown) }),
-  }),
+const SpatialFactRequestSchema = Schema.Struct({
+  casterId: Schema.String,
+  sourceProcedureRef: Schema.String,
 });
 
 async function sheet(client: Client) {
@@ -120,48 +82,23 @@ async function castMagicMissileInBattle(
       },
     ],
   });
-  const { operation, chatGptBattleOperations } = Schema.decodeUnknownSync(
-    DiscoveredSchema,
-  )(
-    await client.callTool({
-      name: "discover_battle_acts",
-      arguments: { playSessionId: await playSessionId(client) },
-    }),
-  ).structuredContent;
-  const offer = (
-    chatGptBattleOperations?.acts ?? operation.result.envelope.frontier.acts
-  ).find(({ label }) => label === "Magic Missile");
-  if (offer === undefined) throw new Error("Expected Magic Missile's offer.");
-  const [ready] = offer.readyCalls ?? [];
-  const [asked] =
-    ready === undefined
-      ? (offer.initialHoles ?? [])
-      : Schema.decodeUnknownSync(SelectedSchema)(
-          await callTool(client, ready.tool, ready.arguments),
-        ).envelope.frontier.holes;
-  const { kind, holeId, spellTargetSpatialFactRequest } =
-    Schema.decodeUnknownSync(TargetsHoleSchema)(asked);
-  const answer = (fill: JsonObject) =>
-    surface === "chatgpt"
-      ? callTool(client, "provide_battle_input", { fill })
-      : callTool(client, "fill_battle_hole", { subject: offer.subject, fill });
-  const aimed = await answer({
-    kind,
-    holeId,
-    value: { allocations: [{ targetId: "skeleton", count: 3 }] },
-    spatialFacts: [
-      {
-        kind: "spellTarget",
-        casterId: spellTargetSpatialFactRequest.casterId,
-        sourceProcedureRef: spellTargetSpatialFactRequest.sourceProcedureRef,
-        targetId: "skeleton",
-      },
-    ],
-  });
-  const cast = await answer(
-    rolledDiceFill(resultHole(aimed, "rolledDice").holeId, [[1, 1, 1]]),
+  const cast = await openAct(
+    surface,
+    client,
+    await playSessionId(client),
+    "Magic Missile",
   );
-  expect(cast).toMatchObject({ result: { tag: "resolved" } });
+  const { casterId, sourceProcedureRef } = Schema.decodeUnknownSync(
+    SpatialFactRequestSchema,
+  )(cast.question("spellTargetAllocation").spellTargetSpatialFactRequest);
+  const targetId = "skeleton";
+  await cast.answer(
+    "spellTargetAllocation",
+    { allocations: [{ targetId, count: 3 }] },
+    [{ kind: "spellTarget", casterId, sourceProcedureRef, targetId }],
+  );
+  const { tag } = await cast.answer("rolledDice", [{ results: [1, 1, 1] }]);
+  expect(tag).toBe("resolved");
   await callTool(client, "end_battle", {});
 }
 
