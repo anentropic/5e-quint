@@ -118,4 +118,40 @@ module statBlockShortLivedEffectOnHitTests {
     assert(effectAfterAttackRoll(NothingHeld, AttackerAgainstTarget) == NothingHeld),
     assert(effectAfterBoundary(NothingHeld, TurnStart(Attacker)) == NothingHeld),
   }
+
+  run aLimitedTargetMovesOrActsAndNeverBoth = {
+    val limited = hitWith(LimitedToMoveOrAction(10))
+    val fresh = { moved: false, acted: false }
+    val moved = { moved: true, acted: false }
+    val acted = { moved: false, acted: true }
+    all {
+      assert(targetCanMove(limited, fresh) and targetCanTakeAction(limited, fresh)),
+      assert(targetCanMove(limited, moved) and not(targetCanTakeAction(limited, moved))),
+      assert(not(targetCanMove(limited, acted)) and not(targetCanTakeAction(limited, acted))),
+      assert(not(targetCanTakeBonusAction(limited))),
+      assert(not(targetCanTakeReaction(limited, HitDamageDealt))),
+      assert(speedDecreaseFeet(limited) == 10),
+    }
+  }
+
+  run otherEffectsLeaveTheTurnAlone = {
+    val both = { moved: true, acted: true }
+    val others = [NothingHeld, hitWith(ReactionsPrevented), hitWith(SpeedDecreasedBy(10))]
+    assert(others.foldl(true, (free, held) =>
+      free and targetCanMove(held, both) and targetCanTakeAction(held, both)
+        and targetCanTakeBonusAction(held)))
+  }
+
+  run theMoveOrActionLimitEndsWithTheTargetsNextTurn = {
+    val limited = hitWith(LimitedToMoveOrAction(10))
+    val onItsNextTurn = afterBoundaries(limited, [TurnEnd(Attacker), TurnStart(HitTarget)])
+    // The spear hits during the target's own turn.
+    val afterAHitOnItsTurn = afterBoundaries(limited, [TurnEnd(HitTarget), TurnStart(Attacker)])
+    all {
+      assert(targetIsLimitedToMoveOrAction(onItsNextTurn)),
+      assert(effectAfterBoundary(onItsNextTurn, TurnEnd(HitTarget)) == NothingHeld),
+      assert(targetIsLimitedToMoveOrAction(afterAHitOnItsTurn)),
+      assert(effectAfterAttack(LimitedToMoveOrAction(10), AttackHit, ObjectTarget) == NothingHeld),
+    }
+  }
 }

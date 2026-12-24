@@ -349,6 +349,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   vexNextAttackRoll: nonSpatialActiveEffectOccurrence,
   opportunityAttackDenied: nonSpatialActiveEffectOccurrence,
   reactionsDenied: nonSpatialActiveEffectOccurrence,
+  limitedToMoveOrAction: nonSpatialActiveEffectOccurrence,
   paladinSacredWeapon: nonSpatialActiveEffectOccurrence,
   possession: nonSpatialActiveEffectOccurrence,
   targetingSaveInterdiction: nonSpatialActiveEffectOccurrence,

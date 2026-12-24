@@ -6205,6 +6205,19 @@ const statBlockDecreaseSpeedFields = <Feet extends Schema.Top>(feet: Feet) => ({
 });
 
 /**
+ * "Until the end of its next turn, the target can't take a Bonus Action or
+ * Reaction, its Speed decreases by 10 feet, and it can move or take one action
+ * on its turn, not both."
+ */
+const statBlockLimitToMoveOrActionFields = <Feet extends Schema.Top>(
+  speedDecreaseFeet: Feet,
+) => ({
+  kind: Schema.Literal("limit_to_move_or_action"),
+  speedDecreaseFeet,
+  expiresAt: Schema.Struct({ kind: Schema.Literal("target_next_turn_end") }),
+});
+
+/**
  * "If the target is a creature or a flammable object, it starts burning", or "a
  * flammable object that isn't being worn or carried". Without "a creature or",
  * a creature the attack hits doesn't burn.
@@ -6582,6 +6595,7 @@ const creatureAttackEffectAtomUnionSchema = Schema.Union([
   StatBlockPreventReactionsEffectSchema,
   StatBlockStartBurningEffectSchema,
   Schema.Struct(statBlockDecreaseSpeedFields(Schema.Finite)),
+  Schema.Struct(statBlockLimitToMoveOrActionFields(Schema.Finite)),
   Schema.Struct(statBlockReducedToZeroHitPointsFields(Schema.Finite)),
   Schema.Struct(
     statBlockAttachToTargetFields(
@@ -6976,6 +6990,9 @@ const authoredProcedureEffectAtomUnionSchema = Schema.Union([
   StatBlockStartBurningEffectSchema,
   Schema.Struct(
     statBlockDecreaseSpeedFields(StatBlockProcedurePositiveIntegerSchema),
+  ),
+  Schema.Struct(
+    statBlockLimitToMoveOrActionFields(StatBlockProcedurePositiveIntegerSchema),
   ),
   Schema.Struct(
     statBlockReducedToZeroHitPointsFields(

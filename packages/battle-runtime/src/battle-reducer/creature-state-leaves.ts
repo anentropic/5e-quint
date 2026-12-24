@@ -539,6 +539,7 @@ function combatantMayReact(
       (effect) =>
         effect.kind === "saveGatedTurnConstraintBundle" ||
         effect.kind === "reactionsDenied" ||
+        effect.kind === "limitedToMoveOrAction" ||
         effect.kind === "rolledTurnBehavior",
     )
   );

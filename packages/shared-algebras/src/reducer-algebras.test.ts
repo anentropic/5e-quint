@@ -482,7 +482,10 @@ describe("action-economy-algebra", () => {
     if (Result.isFailure(bonusActionSpent)) return;
     expect(canSpendUnlistedAction(bonusActionSpent.success)).toBe(false);
 
-    const moved = enableMovementActionBonusActionExclusion(turn, true);
+    const moved = enableMovementActionBonusActionExclusion(turn, {
+      movementSpent: true,
+      bonusActionCounts: true,
+    });
     expect(canSpendUnlistedAction(moved)).toBe(false);
     expect(Result.isFailure(spendUnlistedAction(moved))).toBe(true);
   });
@@ -684,7 +687,7 @@ describe("action-economy-algebra", () => {
 
     const movementRestricted = enableMovementActionBonusActionExclusion(
       spent.success,
-      false,
+      { movementSpent: false, bonusActionCounts: true },
     );
     expect(movementRestricted.movementActionBonusActionExclusion).toEqual({
       kind: "restricted",
@@ -704,8 +707,10 @@ describe("action-economy-algebra", () => {
     expect(canSpendAction(restricted, "attack")).toBe(true);
     expect(canSpendBonusAction(restricted)).toBe(true);
     expect(
-      enableMovementActionBonusActionExclusion(granted, false)
-        .movementActionBonusActionExclusion,
+      enableMovementActionBonusActionExclusion(granted, {
+        movementSpent: false,
+        bonusActionCounts: true,
+      }).movementActionBonusActionExclusion,
     ).toEqual({ kind: "restricted", choice: "notChosen" });
 
     const onlyExtraResource = {
@@ -724,8 +729,10 @@ describe("action-economy-algebra", () => {
     expect(canSpendAction(onlyExtraRestricted, "attack")).toBe(true);
     expect(canSpendBonusAction(onlyExtraRestricted)).toBe(true);
     expect(
-      enableMovementActionBonusActionExclusion(onlyExtraResource, false)
-        .movementActionBonusActionExclusion,
+      enableMovementActionBonusActionExclusion(onlyExtraResource, {
+        movementSpent: false,
+        bonusActionCounts: true,
+      }).movementActionBonusActionExclusion,
     ).toEqual({ kind: "restricted", choice: "notChosen" });
   });
 
@@ -757,7 +764,7 @@ describe("action-economy-algebra", () => {
   it("restricts a turn to one of Movement, an Action, or a Bonus Action", () => {
     const restricted = enableMovementActionBonusActionExclusion(
       resetTurnActionEconomy(emptyActionEconomyState()),
-      false,
+      { movementSpent: false, bonusActionCounts: true },
     );
 
     expect(canSpendMovement(restricted)).toBe(true);
@@ -781,7 +788,8 @@ describe("action-economy-algebra", () => {
       kind: "restricted",
       choice: "movement",
     });
-    expect(canSpendMovement(spentMovement)).toBe(false);
+    // Its one move can be made in parts.
+    expect(canSpendMovement(spentMovement)).toBe(true);
     expect(canSpendAction(spentMovement, "attack")).toBe(false);
     expect(Result.isFailure(spendAction(spentMovement, "attack"))).toBe(true);
     expect(canSpendBonusAction(spentMovement)).toBe(false);
@@ -793,11 +801,68 @@ describe("action-economy-algebra", () => {
     expect(canSpendBonusAction(lifted)).toBe(true);
   });
 
+  it("counts what the creature did before the limit", () => {
+    const turn = resetTurnActionEconomy(emptyActionEconomyState());
+    const choiceOf = (
+      state: ActionEconomyState,
+      scope: Parameters<typeof enableMovementActionBonusActionExclusion>[1],
+    ) =>
+      enableMovementActionBonusActionExclusion(state, scope)
+        .movementActionBonusActionExclusion;
+    const acted = { ...turn, actionTakenThisTurn: true };
+    const tookBonusAction = { ...turn, currentHasBonusAction: false };
+
+    // One that moved, and acted or took a Bonus Action, can't move on.
+    expect(
+      choiceOf(acted, { movementSpent: true, bonusActionCounts: true }),
+    ).toEqual({ kind: "restricted", choice: "action" });
+    expect(
+      choiceOf(tookBonusAction, {
+        movementSpent: true,
+        bonusActionCounts: true,
+      }),
+    ).toEqual({ kind: "restricted", choice: "bonusAction" });
+    expect(
+      choiceOf(tookBonusAction, {
+        movementSpent: true,
+        bonusActionCounts: false,
+      }),
+    ).toEqual({ kind: "restricted", choice: "movement" });
+    expect(
+      choiceOf(tookBonusAction, {
+        movementSpent: false,
+        bonusActionCounts: false,
+      }),
+    ).toEqual({ kind: "restricted", choice: "notChosen" });
+
+    // Once only the limit without a Bonus Action is left, one taken before it
+    // no longer counts, but a move or an action does.
+    const oneOfThree = enableMovementActionBonusActionExclusion(
+      tookBonusAction,
+      { movementSpent: false, bonusActionCounts: true },
+    );
+    expect(
+      choiceOf(oneOfThree, { movementSpent: false, bonusActionCounts: false }),
+    ).toEqual({ kind: "restricted", choice: "notChosen" });
+    const moved = markMovementSpentForMovementActionBonusActionExclusion(
+      enableMovementActionBonusActionExclusion(turn, {
+        movementSpent: false,
+        bonusActionCounts: true,
+      }),
+    );
+    expect(
+      enableMovementActionBonusActionExclusion(moved, {
+        movementSpent: true,
+        bonusActionCounts: false,
+      }),
+    ).toBe(moved);
+  });
+
   it("lets a Multiattack taken as the turn's one activity make all its attacks", () => {
     const taken = spendAction(
       enableMovementActionBonusActionExclusion(
         resetTurnActionEconomy(emptyActionEconomyState()),
-        false,
+        { movementSpent: false, bonusActionCounts: true },
       ),
       "attack",
     );
@@ -816,6 +881,8 @@ describe("action-economy-algebra", () => {
       ],
     });
     if (Result.isFailure(first)) throw new Error(first.failure);
+    expect(canSpendAction(first.success, "attack")).toBe(true);
+    expect(canSpendAction(first.success, "dodge")).toBe(false);
     expect(Result.isSuccess(spendAttack(first.success))).toBe(true);
     expect(canSpendMovement(first.success)).toBe(false);
   });
@@ -974,21 +1041,24 @@ describe("action-economy-algebra", () => {
 
     const movementRestricted = enableMovementActionBonusActionExclusion(
       resetTurnActionEconomy(emptyActionEconomyState()),
-      false,
+      { movementSpent: false, bonusActionCounts: true },
     );
     expect(
-      enableMovementActionBonusActionExclusion(movementRestricted, true),
+      enableMovementActionBonusActionExclusion(movementRestricted, {
+        movementSpent: true,
+        bonusActionCounts: true,
+      }),
     ).toBe(movementRestricted);
     expect(
       enableMovementActionBonusActionExclusion(
         resetTurnActionEconomy(emptyActionEconomyState()),
-        true,
+        { movementSpent: true, bonusActionCounts: true },
       ).movementActionBonusActionExclusion,
     ).toEqual({ kind: "restricted", choice: "movement" });
 
     const afterAction = enableMovementActionBonusActionExclusion(
       { ...emptyActionEconomyState(), actionTakenThisTurn: true },
-      false,
+      { movementSpent: false, bonusActionCounts: true },
     );
     expect(afterAction.movementActionBonusActionExclusion).toEqual({
       kind: "restricted",
@@ -999,7 +1069,7 @@ describe("action-economy-algebra", () => {
         ...resetTurnActionEconomy(emptyActionEconomyState()),
         currentHasBonusAction: false,
       },
-      false,
+      { movementSpent: false, bonusActionCounts: true },
     );
     expect(withoutBonus.movementActionBonusActionExclusion).toEqual({
       kind: "restricted",

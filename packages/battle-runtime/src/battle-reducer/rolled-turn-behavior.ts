@@ -5,14 +5,12 @@
 // actor's roll makes it do. RAW: .references/srd-5.2.1/spells.md, "Confusion":
 // "that target can't take Bonus Actions or Reactions and must roll 1d10 at the
 // start of each of its turns to determine its behavior for that turn".
-import { withBonusActionsBarred } from "@dnd/shared-algebras/action-economy-algebra";
 import { Match } from "effect";
 
 import type { SupportedAttackActionOption } from "../battle-action-options.ts";
 import type {
   BattleCreatureState,
   BattleState,
-  BattleTurnResources,
 } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import type {
@@ -90,7 +88,7 @@ export function currentRolledTurnBehavior(
     : null;
 }
 
-function hasRolledTurnBehaviorEffect(
+export function hasRolledTurnBehaviorEffect(
   combatant: BattleCreatureState | undefined,
 ): boolean {
   return (
@@ -142,14 +140,6 @@ export function rolledTurnBehaviorAllowsAttackOption(
     !rolledTurnBehaviorAllowsOnlyOneMeleeAttack(state, attackerId) ||
     attackTargetConstraint(attack).kind === "meleeReach"
   );
-}
-
-/** A creature that rolls for its behavior can't take Bonus Actions. */
-export function rolledTurnBehaviorTurnResources(
-  resources: BattleTurnResources,
-  actor: BattleCreatureState | undefined,
-): BattleTurnResources {
-  return withBonusActionsBarred(resources, hasRolledTurnBehaviorEffect(actor));
 }
 
 export function battleStateWithRolledTurnBehavior(

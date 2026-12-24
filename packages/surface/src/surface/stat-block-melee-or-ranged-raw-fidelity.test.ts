@@ -95,6 +95,15 @@ describe("Melee or Ranged Attack Roll RAW fidelity", () => {
     ["Goblin Minion", "Dagger", "dex", 5, 20, 60, GEAR(1)],
     ["Guard", "Spear", "str", 5, 20, 60, GEAR(3)],
     ["Guard Captain", "Javelin", "str", 5, 30, 120, GEAR(2)],
+    [
+      "Ice Devil",
+      "Ice Spear",
+      "str",
+      5,
+      30,
+      120,
+      { kind: "returns", to: "hand" },
+    ],
     ["Kobold Warrior", "Dagger", "dex", 5, 20, 60, GEAR(1)],
     ["Lich", "Eldritch Burst", "int", 5, 120, 120, undefined],
     ["Mage", "Arcane Burst", "int", 5, 120, 120, undefined],
@@ -160,14 +169,6 @@ describe("Melee or Ranged Attack Roll RAW fidelity", () => {
         rangeFeet: { normal, long },
       });
       expect(procedure?.thrownWeapon).toEqual(thrownWeapon);
-    },
-  );
-
-  test.each([["Ice Devil", "Ice Spear"]])(
-    "%s's %s stays text-only for its extra effect",
-    (name, attack) => {
-      expect(authoredAttacks(name)).toEqual([]);
-      expect(rawProcedure(name, attack)).toMatchObject({ kind: "textOnly" });
     },
   );
 
