@@ -6410,6 +6410,10 @@
         },
         {
           "kind": "runtime-test",
+          "ownerPath": "packages/character-creation-runtime/src/mixed-class-feats.test.ts"
+        },
+        {
+          "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/repeated-feat-sdk-handoff.test.ts"
         },
         {
@@ -6428,6 +6432,7 @@
       "runtime": "character-creation",
       "runtimeOwners": [
         "packages/character-creation-runtime/src/character-build-advancement.ts",
+        "packages/character-creation-runtime/src/discovery.ts",
         "packages/character-creation-runtime/src/finalization.ts"
       ],
       "status": "covered",

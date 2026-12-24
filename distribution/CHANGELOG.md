@@ -515,6 +515,20 @@
   the character was finalized without a subclass. One saved that way no longer
   restores: it fails with `missingCreationChoices`, which names the subclass
   choice.
+- MCP's `start_battle` and `battle_lifecycle` take a character's
+  `armorClassBaseChoices`, as the SDK does, so a Barbarian / Monk or another mix
+  with several unarmored Armor Class formulas can enter battle. Without it, the
+  refusal now names the features to choose from, and says whether the choice is
+  for a Shield or for none.
+- Creation no longer offers a feat that can be taken once when another of the
+  character's features took it, such as a Fighter's Fighting Style feat to a
+  Paladin or to Additional Fighting Style. A draft with one twice asks for both
+  choices again, where finalizing it failed with
+  `selectedFeatPrerequisitesNotMet`.
+- From character level 19, the "another feat of your choice" of a class's Ability
+  Score Improvement includes Epic Boon feats, at creation and at a level gain: a
+  Ranger 13 / Fighter 6 can take Boon of Combat Prowess at Fighter level 6. An
+  Epic Boon feat taken below character level 19 is refused.
 - A character with Spellcasting from two classes gets the shared spell slots of
   the SRD's Multiclass Spellcaster table, at creation and at each later level:
   a Cleric 1 / Wizard 2 has four level 1 and two level 2 slots, and still

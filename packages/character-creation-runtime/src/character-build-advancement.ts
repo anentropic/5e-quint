@@ -3,7 +3,6 @@ import {
   applyNewClassChoices,
   gainedSelectionForHole,
   gainedSelections,
-  isFeatHole,
   knownLanguages,
   newClassChoiceHoles,
   ownedProficiencies,
@@ -81,6 +80,7 @@ import type {
 import {
   classFeatureGrantChoiceHoles,
   subclassChoiceHolesAtLevel,
+  isFeatHole,
   selectedClassFeatureAcquisitionGrantChoiceHoles,
   selectedFeatAbilityScoreIncreaseOptions,
   choiceOptionIdsFitHole,
@@ -4824,12 +4824,23 @@ function applyClassLevelFeatChoiceGains(input: {
   const nextLevel = characterClassLevel(
     classLevelForUnit(input.build.progression, input.levelGain.classUnitId) + 1,
   );
+  const acquisitionProgression = {
+    ...input.build.progression,
+    advancements: [
+      ...input.build.progression.advancements,
+      {
+        classUnitId: input.levelGain.classUnitId,
+        hitPointRule: input.levelGain.hitPointRule,
+      },
+    ],
+  };
   const featureUnitIds = classLevelFeatureUnitIds(input, input.build.features);
   const holes = [
     ...featureUnitIds.flatMap((featureUnitId) =>
       classFeatureGrantChoiceHoles(featureUnitId, input.unitLibrary, {
         classLevel: nextLevel,
         grantLevel: nextLevel,
+        progression: acquisitionProgression,
       }),
     ),
     ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
@@ -4863,16 +4874,7 @@ function applyClassLevelFeatChoiceGains(input: {
       return Result.fail(featSelection.failure);
     scoreSelections.push({
       facts: featSelection.success.facts,
-      acquisitionProgression: {
-        ...input.build.progression,
-        advancements: [
-          ...input.build.progression.advancements,
-          {
-            classUnitId: input.levelGain.classUnitId,
-            hitPointRule: input.levelGain.hitPointRule,
-          },
-        ],
-      },
+      acquisitionProgression,
       scoreIncreases: featSelection.success.scoreIncreases,
     });
     addedFeatures.push(advancedFeatFeature(gain, hole));
