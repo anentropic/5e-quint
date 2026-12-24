@@ -13,7 +13,7 @@ import {
 } from "./damage-reaction-table.test-support.ts";
 
 const POTION = "magic_item_potion_of_gaseous_form";
-const END_FORM = "End Misty Form";
+const END_FORM = "End Misty Form (Bonus Action)";
 
 const givesPotion =
   (recipient: Json): Answer =>

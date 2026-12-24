@@ -13,9 +13,7 @@ import type {
 
 type EffectOwner = { readonly activeEffects: readonly BattleActiveEffect[] };
 
-function mistCloudFormEffects(
-  creature: EffectOwner,
-): readonly MistCloudFormEffect[] {
+function mistCloudForms(creature: EffectOwner): readonly MistCloudFormEffect[] {
   return creature.activeEffects.filter(
     (effect) => effect.kind === "mistCloudForm",
   );
@@ -25,7 +23,7 @@ function mistCloudFormEffects(
 export function mistCloudFormEffect(
   creature: EffectOwner,
 ): MistCloudFormEffect | undefined {
-  return mistCloudFormEffects(creature).at(-1);
+  return mistCloudForms(creature).at(-1);
 }
 
 /** The latest misty form that the creature can end in this way, if any. */
@@ -35,7 +33,7 @@ export function mistCloudFormEndedBy(
 ): MistCloudFormEffect | undefined {
   return creature === undefined
     ? undefined
-    : mistCloudFormEffects(creature)
+    : mistCloudForms(creature)
         .filter((form) => form.dismissal === dismissal)
         .at(-1);
 }
