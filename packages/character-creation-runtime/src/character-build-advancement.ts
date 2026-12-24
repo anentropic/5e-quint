@@ -41,6 +41,7 @@ import {
   abilityModifier,
   characterBuildFeatureUnitIds,
   finalizedClassChoiceFeaturesForSupportedChoices,
+  selectedClassFeatureAcquisitionCantripUnitRefs,
 } from "./finalization.ts";
 // KERNEL-COVERAGE: runtime-owner CREATION.ADVANCEMENT.CLASS_FEATURE_REPLACEMENT CREATION.SPELL_ACCESS.PACT_MAGIC_PROGRESSION CREATION.ELDRITCH_INVOCATION.CHOICE_LIFECYCLE CREATION.WEAPON_MASTERY.CLASS_LEVEL_ADVANCEMENT
 // UNIT-PROFILE-COVERAGE: runtime-owner character-creation.class-feature-advancement-replacement
@@ -86,7 +87,6 @@ import {
 } from "./discovery.ts";
 import { classLevelChoiceCountAtLevel } from "./class-level-scaling.ts";
 import {
-  CLASS_CANTRIP_CHOICE_KEY,
   CLASS_FEATURE_FEAT_CHOICE_KEY,
   ELDRITCH_INVOCATIONS_CHOICE_KEY,
   SORCERER_METAMAGIC_OPTIONS_CHOICE_KEY,
@@ -5028,7 +5028,7 @@ function applyHeldClassLevelChoices(
       level: `level ${nextLevel} in ${classUnit.id}`,
     });
     return yield* withGainedChoices({
-      build: withGainedCantrips(build, classUnit.id, choices),
+      build: withGainedCantrips(input, choices),
       choices,
       featureUnitIds,
       unitLibrary,
@@ -5079,20 +5079,19 @@ function classLevelAcquisitionGrantHoles(
 
 /** The class's spellcasting with the cantrips that a feature's option teaches. */
 function withGainedCantrips(
-  build: CharacterBuildProjection,
-  classUnitId: ClassRecord["id"],
-  choices: readonly Extract<
+  { build, unitLibrary, classUnit }: ClassLevelChoicesInput,
+  unitChoices: readonly Extract<
     CharacterChoiceSelection,
     { readonly kind: "unitChoice" }
   >[],
 ): CharacterBuildProjection {
-  const cantrips = choices.flatMap(({ source, options }) =>
-    source.choiceKey === CLASS_CANTRIP_CHOICE_KEY
-      ? options.flatMap(({ unitRef }) =>
-          unitRef === undefined ? [] : [unitRef.unitId],
-        )
-      : [],
-  );
+  const cantrips = selectedClassFeatureAcquisitionCantripUnitRefs({
+    classUnitId: classUnit.id,
+    classFacts: projectClassDefinitionFacts(classUnit),
+    classLevel: classLevelForUnit(build.progression, classUnit.id) + 1,
+    unitChoices,
+    unitLibrary,
+  });
   return build.spellcasting === undefined || cantrips.length === 0
     ? build
     : {
@@ -5102,7 +5101,7 @@ function withGainedCantrips(
           sources: mapCharacterBuildSpellcastingSources(
             build.spellcasting.sources,
             (source) =>
-              source.sourceUnitId === classUnitId
+              source.sourceUnitId === classUnit.id
                 ? { ...source, cantrips: [...source.cantrips, ...cantrips] }
                 : source,
           ),

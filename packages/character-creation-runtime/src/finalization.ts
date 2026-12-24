@@ -5789,7 +5789,8 @@ export function finalizedBuildSpellcastingSource(
   };
 }
 
-function selectedClassFeatureAcquisitionCantripUnitRefs(
+/** The cantrips chosen for the options picked, such as those of Blessed Warrior. */
+export function selectedClassFeatureAcquisitionCantripUnitRefs(
   input: ClassSpellcastingSourceInput,
 ): readonly UnitRecord["id"][] {
   return selectedClassFeatureAcquisitionGrantChoiceHoles({
