@@ -1935,6 +1935,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    notTaken: account(
+      "continuation",
+      "notTaken",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     weaponDropPosition: account(
       "continuation",
       "weaponDropPosition",
@@ -5705,6 +5714,15 @@ export const OPERATION_ACCOUNTING = {
     spendSpellAccessFreeCast: account(
       "operation",
       "spendSpellAccessFreeCast",
+      at(
+        "packages/mcp/src/character-session-resource-operation.ts",
+        "applyCharacterSessionResourceOperation",
+      ),
+      REASONS.characterMutation,
+    ),
+    spendLimitedUse: account(
+      "operation",
+      "spendLimitedUse",
       at(
         "packages/mcp/src/character-session-resource-operation.ts",
         "applyCharacterSessionResourceOperation",
