@@ -27,6 +27,7 @@ import {
   type SpellCurseDamage,
   spellCurseDamageFromGroups,
   spellCurseDamageGroupsIssue,
+  spellCurseDamageRiders,
   spellCurseDamageRidersForTargets,
   splitSpellDamageRoll,
   withSpellCurseDamageRiders,
@@ -94,6 +95,68 @@ export function laterSpellDamageRollHole<
     ),
     laterSpellCurseDamageRiders(state, damageRoll),
   );
+}
+
+/**
+ * Damage a lasting spell deals later in an amount it fixes (Guardian of
+ * Faith's 20). No damage roll means no modifier to a roll, so the caster's
+ * curses on the creature are the only dice.
+ */
+export type LaterFixedSpellDamage = {
+  readonly sourceCombatantId: CombatantId;
+  readonly targetId: CombatantId;
+  readonly damage: { readonly amount: number; readonly damageType: DamageType };
+};
+
+/** Why a fill doesn't match the curse dice a lasting spell's fixed damage takes. */
+export function laterFixedSpellDamageIssue(
+  state: BattleState,
+  { sourceCombatantId, targetId }: LaterFixedSpellDamage,
+  fill: BattleRolledDiceFill,
+): string | null {
+  return spellCurseDamageGroupsIssue(
+    fill.value,
+    spellCurseDamageRiders(state, sourceCombatantId, targetId),
+  );
+}
+
+/**
+ * What a lasting spell's fixed damage comes to after the creature's save: what
+ * the spell deals, and what the creature takes of that and of the curses'
+ * damage. Its defences change only what it takes (ASSUMPTIONS.md A146).
+ */
+export function laterFixedSpellDamageAmounts(input: {
+  readonly state: BattleState;
+  readonly target: BattleCreatureState;
+  readonly fixedDamage: LaterFixedSpellDamage;
+  readonly curseFill: BattleRolledDiceFill | null;
+  readonly afterSave: (damage: number) => number;
+}): { readonly dealt: number; readonly taken: DamageTaken } {
+  const { state, target, fixedDamage, curseFill } = input;
+  const dealt = input.afterSave(fixedDamage.damage.amount);
+  const curseDamage =
+    curseFill === null
+      ? []
+      : spellCurseDamageFromGroups(
+          curseFill.value,
+          spellCurseDamageRiders(
+            state,
+            fixedDamage.sourceCombatantId,
+            fixedDamage.targetId,
+          ),
+        );
+  return {
+    dealt,
+    taken: damageTakenByTarget(
+      state,
+      target,
+      damageByTypeWithCurseDamage(
+        state,
+        addDamageAmountForType(new Map(), fixedDamage.damage.damageType, dealt),
+        curseDamage,
+      ),
+    ),
+  };
 }
 
 /** Why a later damage roll's fill doesn't match its hole. */

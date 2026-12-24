@@ -616,6 +616,10 @@ function runtimeCommandSubjectKind(
         "activateHeldItemCharge",
         () => "runtimeHeldItemChargeActivation" as const,
       ),
+      byCommand(
+        "rollHeldItemDestruction",
+        () => "runtimeHeldItemDestructionRoll" as const,
+      ),
       Match.exhaustive,
     );
 }

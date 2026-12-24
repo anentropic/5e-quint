@@ -678,6 +678,8 @@ export type StatBlockMultipleHeadsState = {
   readonly growthPrevented: boolean;
   /** Heads' extra Reactions used since the start of its last turn. */
   readonly opportunityAttackReactionsSpent: NonNegativeIntegerType;
+  /** Its living heads when it last took its Multiattack, 0 before the first. */
+  readonly headsAtMultiattack: NonNegativeIntegerType;
 };
 
 /** What stops a creature's Regeneration, for one that damage can stop. */
@@ -1176,7 +1178,16 @@ export function spendStatBlockMultiattackActivationResources(
   execution: StatBlockExecutionState,
   binding: StatBlockProcedureBindingFor<StatBlockMultiattackProcedure>,
 ): StatBlockExecutionState {
-  return spendStatBlockResourcePoolUses(execution, binding.resourcePoolRefs);
+  const spent = spendStatBlockResourcePoolUses(
+    execution,
+    binding.resourcePoolRefs,
+  );
+  return spent.multipleHeads === undefined
+    ? spent
+    : statBlockExecutionWithMultipleHeads(spent, {
+        ...spent.multipleHeads,
+        headsAtMultiattack: spent.multipleHeads.livingHeads,
+      });
 }
 
 export function spendStatBlockProcedureResources(

@@ -28,8 +28,6 @@ import {
 } from "./battle-snapshot.ts";
 import {
   damageAfterSourcePenalty,
-  fillsAreExpected,
-  fillsOfKind,
   resolveCreatureDamage,
   type SourcePenalizedDamage,
   withoutCurrentFrame,
@@ -38,6 +36,10 @@ import {
   damageAmountByTypeEntriesToMap,
   damageByTypeWithCurseDamage,
 } from "./damage-helpers.ts";
+import {
+  fillsAnswerDistinctHoles,
+  fillsOfKind,
+} from "./damage-lifecycle-answers.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
 import type { MeleeHitOnCreature } from "./melee-hit-on-creature.ts";
@@ -352,7 +354,7 @@ function resolvedWithoutDamage(
   input: RetaliatoryDamageInput,
   expected: readonly BattleHoleId[],
 ): BattleResolutionResult {
-  if (!fillsAreExpected(input.fills, expected))
+  if (!fillsAnswerDistinctHoles(input.fills, expected))
     return unexpectedFill(input.state);
   const state = withoutCurrentFrame(input.state);
   return { tag: "resolved", state, snapshot: snapshotBattle(state) };
@@ -399,7 +401,7 @@ function resolveRolledRetaliatoryDamage(
   if (applied.tag === "invalid")
     return invalidResult(state, "invalidFill", applied.message);
   if (
-    !fillsAreExpected(fills, [
+    !fillsAnswerDistinctHoles(fills, [
       ...distanceHoleIds,
       damageRoll.holeId,
       ...dealt.holeIds,

@@ -221,6 +221,11 @@ import {
 import { compelledHaltSuppressionIssue } from "./compelled-behavior-halt.ts";
 import { pendingDirectedMoveObligationIssue } from "./directed-move-discovery.ts";
 import {
+  isHeldItemDestructionRollSubject,
+  owedDestructionRollIssue,
+  resolveHeldItemDestructionRoll,
+} from "./held-item-spell-destruction.ts";
+import {
   type DirectedMoveSubject,
   isDirectedMoveSubject,
   resolveDirectedMoveSubject,
@@ -1033,6 +1038,7 @@ function battleSubjectHasWrongActor(
     options.interruptRouteOptions.replayParentPosition === undefined &&
     !isLegendaryAttackSubject(input.state, input.subject) &&
     !isReleaseGrappleSubject(input.subject) &&
+    !isHeldItemDestructionRollSubject(input.subject) &&
     !isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(input.subject)
   );
 }
@@ -1120,21 +1126,19 @@ function battleSubjectObligationAdmissionResult(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
-  const turnStartIssue = pendingTurnStartIssue(input);
-  if (turnStartIssue !== null) {
-    return invalidResult(input.state, "staleSubject", turnStartIssue);
+  // An item rolls for its last charge whatever its holder or the turn owes.
+  if (isHeldItemDestructionRollSubject(input.subject)) return null;
+  const turnIssue =
+    pendingTurnStartIssue(input) ??
+    owedDestructionRollIssue(input.state, input.subject);
+  if (turnIssue !== null) {
+    return invalidResult(input.state, "staleSubject", turnIssue);
   }
   if (
     turnHasOnlyItsEndLeft(input.state) &&
     !resolvesInterruptResponse(options)
   ) {
-    return subjectAllowedAfterTurnEndTraitDamage(input.subject)
-      ? null
-      : invalidResult(
-          input.state,
-          "staleSubject",
-          "The turn must end once its end has dealt a trait's damage.",
-        );
+    return turnEndTraitDamageAdmissionResult(input);
   }
   const awayFromBattlefieldIssue = awayFromBattlefieldAdmissionResult(input);
   if (awayFromBattlefieldIssue !== null) return awayFromBattlefieldIssue;
@@ -1148,6 +1152,23 @@ function battleSubjectObligationAdmissionResult(
     return null;
   }
   return battlefieldObligationAdmissionResult(input, options);
+}
+
+/** Whether this subject can still come once the turn's end has dealt its damage. */
+function turnEndTraitDamageAdmissionResult({
+  state,
+  subject,
+}: AdmittedBattleResolutionInput): Extract<
+  BattleResolutionResult,
+  { readonly tag: "invalid" }
+> | null {
+  return subjectAllowedAfterTurnEndTraitDamage(subject)
+    ? null
+    : invalidResult(
+        state,
+        "staleSubject",
+        "The turn must end once its end has dealt a trait's damage.",
+      );
 }
 
 /** What a creature on the battlefield must do before this subject. */
@@ -1329,6 +1350,23 @@ function isOrdinarySpellAttackSubject(
   return subject.tag === "actionSpell" || subject.tag === "bonusActionSpell";
 }
 
+/** The commands that resolve a frame, and what is said when it isn't open. */
+const MISSING_FRAME_ISSUES = {
+  resolveGrantedFlightEnd: "There is no current granted flight end to resolve.",
+  resolveMeleeHitRetaliatoryDamage:
+    "There is no damage dealt back for a melee hit to resolve.",
+  resolveTraitTurnDamage: "There is no damage from a trait to resolve.",
+} as const;
+
+function resolvesOnlyAnOpenFrame(
+  subject: Extract<BattleSubject, { readonly tag: "runtimeCommand" }>,
+): subject is Extract<
+  BattleSubject,
+  { readonly command: keyof typeof MISSING_FRAME_ISSUES }
+> {
+  return Object.hasOwn(MISSING_FRAME_ISSUES, subject.command);
+}
+
 function routeImmediateBattleSubject(
   input: Extract<
     AdmittedBattleResolutionInput,
@@ -1355,6 +1393,12 @@ function routeImmediateBattleSubject(
         ),
       } as const;
     }
+    if (isHeldItemDestructionRollSubject(subject)) {
+      return {
+        kind: "immediate",
+        result: resolveHeldItemDestructionRoll({ ...input, subject }),
+      } as const;
+    }
     if (subject.command === "resolveFallDamageLanding") {
       return {
         kind: "immediate",
@@ -1364,33 +1408,13 @@ function routeImmediateBattleSubject(
         ),
       } as const;
     }
-    if (subject.command === "resolveGrantedFlightEnd") {
+    if (resolvesOnlyAnOpenFrame(subject)) {
       return {
         kind: "immediate",
         result: invalidResult(
           input.state,
           "staleSubject",
-          "There is no current granted flight end to resolve.",
-        ),
-      } as const;
-    }
-    if (subject.command === "resolveMeleeHitRetaliatoryDamage") {
-      return {
-        kind: "immediate",
-        result: invalidResult(
-          input.state,
-          "staleSubject",
-          "There is no damage dealt back for a melee hit to resolve.",
-        ),
-      } as const;
-    }
-    if (subject.command === "resolveTraitTurnDamage") {
-      return {
-        kind: "immediate",
-        result: invalidResult(
-          input.state,
-          "staleSubject",
-          "There is no damage from a trait to resolve.",
+          MISSING_FRAME_ISSUES[subject.command],
         ),
       } as const;
     }

@@ -2437,7 +2437,7 @@ function resolveSpellActInternal(
     paidAttackBurst !== undefined;
   if (
     !spellAttackCommitAlreadyApplied &&
-    !spellHasAvailableSpend(actor, invocation)
+    !spellHasAvailableSpend(input.state, actor, invocation)
   ) {
     return invalidResult(
       input.state,
@@ -4671,7 +4671,10 @@ export function resolveBonusActionSpellAct(
     });
   const commitAlreadyApplied =
     paidSiphoningCast !== undefined || spatialProxyCommitAlreadyApplied;
-  if (!commitAlreadyApplied && !spellHasAvailableSpend(actor, invocation)) {
+  if (
+    !commitAlreadyApplied &&
+    !spellHasAvailableSpend(input.state, actor, invocation)
+  ) {
     return invalidResult(
       input.state,
       "staleSubject",

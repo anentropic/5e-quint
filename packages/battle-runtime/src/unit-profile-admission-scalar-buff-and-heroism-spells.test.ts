@@ -2929,7 +2929,10 @@ describe("conditionImmunityAndTurnStartTemporaryHitPoints static admission", () 
         kind: "character",
         battle: undefined,
         spellCastOptions: [
-          { spellLevel: spellSlotLevel(3), payment: { tag: "slot" } },
+          {
+            spellLevel: spellSlotLevel(3),
+            payment: { tag: "slot", slotPool: "spellcasting" },
+          },
         ],
       },
     );

@@ -220,7 +220,10 @@ export function battleAdmittedSpellPresentations(
         > = {
           kind: "spell",
           procedureRef: correlated.procedureRef,
-          invocation: supportedSpellInvocationRef(correlated.invocation),
+          invocation: supportedSpellInvocationRef(
+            correlated.invocation,
+            session.state.combatants.get(actorId),
+          ),
         };
         return [presentation];
       }),
@@ -285,7 +288,10 @@ function intrinsicActPresentation(
       presentation: {
         kind: "spell",
         procedureRef: subject.procedureRef,
-        invocation: supportedSpellInvocationRef(source.invocation),
+        invocation: supportedSpellInvocationRef(
+          source.invocation,
+          state.combatants.get(spellOwnerId),
+        ),
       },
     };
   }
@@ -841,6 +847,7 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   changeWeaponAfterAttack: "Equip or Unequip Weapon",
   consumeHeldPotion: "Use Held Potion",
   activateHeldItemCharge: "Activate Held Magic Item",
+  rollHeldItemDestruction: "Roll for the Item's Last Charge",
   changeWeaponGrip: "Change Grip",
   exchangeSpellSlotForFeatureUse: "Expend a Spell Slot to Regain a Use",
   releaseReadiedSpell: "Release Readied Spell",
@@ -970,7 +977,10 @@ function presentedSpellProcedureJoin(
     presentation: {
       kind: "spell",
       procedureRef,
-      invocation: supportedSpellInvocationRef(invocation),
+      invocation: supportedSpellInvocationRef(
+        invocation,
+        state.combatants.get(actorId),
+      ),
     },
   };
 }
@@ -1057,7 +1067,7 @@ function procedurePresentationJoin(
       presentation: {
         kind: "spell",
         procedureRef,
-        invocation: supportedSpellInvocationRef(invocation),
+        invocation: supportedSpellInvocationRef(invocation, actor),
       },
     };
   }

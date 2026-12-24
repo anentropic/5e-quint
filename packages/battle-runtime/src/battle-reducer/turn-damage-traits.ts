@@ -43,14 +43,16 @@ import type { CombatantId } from "../identity.ts";
 import { combatantOnBattlefield } from "./away-from-battlefield.ts";
 import {
   damageAfterSourcePenalty,
-  fillsAreExpected,
-  fillsOfKind,
   resolveCreatureDamage,
   withoutCurrentFrame,
 } from "./creature-damage-application.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
 import { currentActorId, procedureIsOpen } from "./creature-state-leaves.ts";
 import { damageAmountByTypeEntriesToMap } from "./damage-helpers.ts";
+import {
+  fillsAnswerDistinctHoles,
+  fillsOfKind,
+} from "./damage-lifecycle-answers.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
 import { combatantWithLightExposure } from "./light-exposure-report.ts";
 import { combatantIsInLight } from "./light-exposure.ts";
@@ -280,7 +282,7 @@ export function resolveTraitTurnDamage(
       targetIds: reached.targetIds,
     });
   }
-  return fillsAreExpected(fills, reached.holeIds)
+  return fillsAnswerDistinctHoles(fills, reached.holeIds)
     ? resolvedResult(withoutCurrentFrame(state))
     : unexpectedFill(state);
 }
@@ -515,7 +517,7 @@ function resolveDamageToCreatures(
   if (dealt.tag === "invalid")
     return invalidResult(state, "invalidFill", dealt.message);
   if (
-    !fillsAreExpected(fills, [
+    !fillsAnswerDistinctHoles(fills, [
       ...reached.holeIds,
       ...damage.holeIds,
       ...dealt.holeIds,

@@ -1,4 +1,5 @@
 import { OwnedItemInstanceIdSchema } from "@dnd/shared/types";
+import { optionalProperty } from "./optional-property.ts";
 import { ItemChargeActivationIdSchema } from "@dnd/surface/surface/schema";
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-ATTACK-PROCEDURE-001 RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.attack-procedure
@@ -31,6 +32,7 @@ import {
   RULED_COVER_TYPES,
   MovementFeet,
   SpellSlotLevel,
+  SpellSlotPool,
   spellSlotLevel,
 } from "@dnd/shared/types";
 import { AbilitySchema, DamageTypeSchema } from "@dnd/surface/surface/schema";
@@ -61,7 +63,10 @@ import {
   SELF_TRANSFORMATION_NON_NATURAL_WEAPON_MODE_KINDS,
 } from "./battle-reducer/domain-constants.ts";
 import { type CharacterBattleMetamagicEffectKind } from "./character-battle-resource-execution.ts";
-import { SORCERER_METAMAGIC_EFFECT_KINDS as CHARACTER_BATTLE_METAMAGIC_EFFECT_KINDS } from "@dnd/surface/surface/schema";
+import {
+  ClassNameSchema,
+  SORCERER_METAMAGIC_EFFECT_KINDS as CHARACTER_BATTLE_METAMAGIC_EFFECT_KINDS,
+} from "@dnd/surface/surface/schema";
 import {
   TRANSMUTED_METAMAGIC_EFFECT_KIND,
   TRANSMUTED_SPELL_DAMAGE_TYPES,
@@ -212,6 +217,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "changeWeaponAfterAttack",
   "consumeHeldPotion",
   "activateHeldItemCharge",
+  "rollHeldItemDestruction",
   "changeWeaponGrip",
   "exchangeSpellSlotForFeatureUse",
   "releaseReadiedSpell",
@@ -416,6 +422,28 @@ export const BattleTranslatingPersistentAreaSaveDamageTriggerSchema =
 export type BattleTranslatingPersistentAreaSaveDamageTrigger =
   typeof BattleTranslatingPersistentAreaSaveDamageTriggerSchema.Type;
 
+/**
+ * A trigger that only an enemy of the area's caster gives (Guardian of Faith).
+ * The runtime holds no allegiance facts, so naming the trigger is the table's
+ * word that the saver is an enemy.
+ */
+export const BattleEnemyPersistentAreaSaveDamageTriggerSchema = Schema.Union([
+  Schema.Struct({
+    ...RejectRedundantSpellSourceFields,
+    kind: Schema.Literal("enemyFirstEntryOnTurn"),
+    areaId: BattleAreaId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+  Schema.Struct({
+    ...RejectRedundantSpellSourceFields,
+    kind: Schema.Literal("enemyTurnStartInArea"),
+    areaId: BattleAreaId,
+    effectRef: BattleEffectExecutionRef,
+  }),
+]);
+export type BattleEnemyPersistentAreaSaveDamageTrigger =
+  typeof BattleEnemyPersistentAreaSaveDamageTriggerSchema.Type;
+
 export const CANTRIP_SPELL_PROCEDURES = [
   "heldLight",
   "objectLight",
@@ -514,7 +542,12 @@ export const SPELL_SLOT_PROCEDURES = [
 ] as const;
 export type SpellSlotProcedure = (typeof SPELL_SLOT_PROCEDURES)[number];
 export const SpellInvocationSourceRefSchema = Schema.Union([
-  Schema.Struct({ tag: Schema.Literal("classSpellcasting") }),
+  Schema.Struct({
+    tag: Schema.Literal("classSpellcasting"),
+    // Names the class of a caster who has spells from several, since the same
+    // spell can be prepared through more than one of them.
+    className: Schema.optionalKey(ClassNameSchema),
+  }),
   Schema.Struct({
     tag: Schema.Literal("spellAccess"),
     spellAccessRef: BattleSpellAccessExecutionRef,
@@ -543,6 +576,9 @@ export const SpellInvocationRefSchema = Schema.Union([
     tag: Schema.Literal("spellSlot"),
     spellId: SpellId,
     source: SpellInvocationSourceRefSchema,
+    // Names the pool of a caster who has both Spellcasting and Pact Magic
+    // slots, since each can give a slot of the same level.
+    slotPool: Schema.optionalKey(SpellSlotPool),
     slotLevel: SpellSlotLevel,
     procedure: Schema.Literals(SPELL_SLOT_PROCEDURES),
   }),
@@ -552,6 +588,15 @@ export const SpellInvocationRefSchema = Schema.Union([
     source: SpellInvocationSourceRefSchema,
     resourcePoolRef: BattleResourcePoolExecutionRef,
     procedure: Schema.Literals(SPELL_SLOT_PROCEDURES),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("heldItemCharges"),
+    spellId: SpellId,
+    source: SpellInvocationSourceRefSchema,
+    castLevel: SpellSlotLevel,
+    procedure: Schema.Literals(SPELL_SLOT_PROCEDURES),
+    /** The Cone the item casts the spell in, when it isn't the spell's own. */
+    coneLengthFeet: Schema.optionalKey(MovementFeet),
   }),
   Schema.Struct({
     tag: Schema.Literal("armorOfShadows"),
@@ -615,11 +660,13 @@ export function scopedSpellSlotInvocationRef(
   rawSlotLevel: number,
   procedure: SpellSlotProcedure,
   source: SpellInvocationSourceRef,
+  slotPool?: SpellSlotPool,
 ): SpellInvocationRef {
   return {
     tag: "spellSlot",
     spellId: makeSpellId(rawSpellId),
     source,
+    ...(slotPool === undefined ? {} : { slotPool }),
     slotLevel: spellSlotLevel(rawSlotLevel),
     procedure,
   };
@@ -686,6 +733,23 @@ export function spellAccessFreeCastSpellInvocationRef(
     procedure,
     { tag: "classSpellcasting" },
   );
+}
+
+export function heldItemChargesSpellInvocationRef(
+  rawSpellId: string,
+  castLevel: SpellSlotLevel,
+  procedure: SpellSlotProcedure,
+  source: SpellInvocationSourceRef,
+  coneLengthFeet: MovementFeet | undefined,
+): SpellInvocationRef {
+  return {
+    tag: "heldItemCharges",
+    spellId: makeSpellId(rawSpellId),
+    source,
+    castLevel,
+    procedure,
+    ...optionalProperty("coneLengthFeet", coneLengthFeet),
+  };
 }
 
 export function armorOfShadowsSpellInvocationRef(
@@ -958,6 +1022,14 @@ const BattleHeldItemChargeActivationSubjectSchema = Schema.Struct({
   activationId: ItemChargeActivationIdSchema,
 });
 
+/** The roll an item makes when a spell takes its last charge. */
+const BattleHeldItemDestructionRollSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("rollHeldItemDestruction"),
+  instanceId: OwnedItemInstanceIdSchema,
+});
+
 const BattleChangeWeaponAfterAttackSubjectSchema = Schema.Struct({
   tag: Schema.Literal("runtimeCommand"),
   actorId: CombatantId,
@@ -984,7 +1056,8 @@ const BattleSpellSlotForFeatureUseExchangeSubjectSchema = Schema.Struct({
   command: Schema.Literal("exchangeSpellSlotForFeatureUse"),
   /** The use-count resource the exchange restores a use of. */
   resourcePoolRef: BattleResourcePoolExecutionRef,
-  /** The level of the Spell Slot the exchange expends. */
+  /** The Spell Slot the exchange expends. */
+  spellSlotPool: SpellSlotPool,
   spellSlotLevel: SpellSlotLevel,
 });
 
@@ -1401,6 +1474,7 @@ export const BattleSubjectSchema = Schema.Union([
   BattleChangeWeaponAfterAttackSubjectSchema,
   BattleHeldPotionSubjectSchema,
   BattleHeldItemChargeActivationSubjectSchema,
+  BattleHeldItemDestructionRollSubjectSchema,
   BattleChangeWeaponGripSubjectSchema,
   BattleSpellSlotForFeatureUseExchangeSubjectSchema,
   BattleInterruptReleaseReadiedSpellSubjectSchema,
@@ -1484,6 +1558,14 @@ export const BattleSubjectSchema = Schema.Union([
      * save targets the caster must see.
      */
     casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
+    sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("persistentAreaSaveDamageSave"),
+    areaMembershipTrigger: BattleEnemyPersistentAreaSaveDamageTriggerSchema,
+    casterSightFacts: Schema.optionalKey(Schema.Never),
     sameSpellAreaMembership: Schema.optionalKey(SameSpellAreaMembershipSchema),
   }),
   Schema.Struct({
@@ -1832,6 +1914,7 @@ function battleRuntimeCommandProcedureRefs(
       changeWeaponAfterAttack: noProcedureExecutionReferences,
       consumeHeldPotion: noProcedureExecutionReferences,
       activateHeldItemCharge: noProcedureExecutionReferences,
+      rollHeldItemDestruction: noProcedureExecutionReferences,
       changeWeaponGrip: noProcedureExecutionReferences,
       exchangeSpellSlotForFeatureUse: noProcedureExecutionReferences,
       releaseReadiedSpell: (value) => [value.procedureRef],
@@ -1940,6 +2023,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
         changeWeaponAfterAttack: (v) => v.actorId,
         consumeHeldPotion: (v) => v.actorId,
         activateHeldItemCharge: (v) => v.actorId,
+        rollHeldItemDestruction: (v) => v.actorId,
         changeWeaponGrip: (v) => v.actorId,
         exchangeSpellSlotForFeatureUse: (v) => v.actorId,
         releaseReadiedSpell: (v) => v.readiedSpellCasterId,
@@ -2155,6 +2239,7 @@ function battleRuntimeCommandBoundExecutionReferences(
       changeWeaponAfterAttack: noBoundExecutionReferences,
       consumeHeldPotion: noBoundExecutionReferences,
       activateHeldItemCharge: noBoundExecutionReferences,
+      rollHeldItemDestruction: noBoundExecutionReferences,
       changeWeaponGrip: noBoundExecutionReferences,
       exchangeSpellSlotForFeatureUse: noBoundExecutionReferences,
       releaseReadiedSpell: noBoundExecutionReferences,
@@ -2682,11 +2767,15 @@ function battleSubjectKey(subject: BattleSubject): string {
                 command.actorId,
                 command.command,
                 command.resourcePoolRef,
+                command.spellSlotPool,
                 command.spellSlotLevel,
               ]),
           ),
           Match.when(
-            { tag: "runtimeCommand", command: "consumeHeldPotion" },
+            {
+              tag: "runtimeCommand",
+              command: Match.is("consumeHeldPotion", "rollHeldItemDestruction"),
+            },
             (command) =>
               JSON.stringify([
                 command.tag,
