@@ -152,7 +152,7 @@ const AdvanceClassLevelOperationArgsSchema = Schema.Struct({
   levelGain: CharacterBuildClassLevelGainSchema,
 }).annotate({
   description:
-    "A Bard, Cleric, Druid or Sorcerer level that raises cantripCount must name the new cantrips in levelGain.preparedSpellcasting.gainedCantrips. inspect_catalog_unit on the class Unit returns cantripCount and preparedSpellCount for each level (spellcasting.spellcastingProgression) and the cantrip list (spellcasting.cantripAccess.spellIds).",
+    "A gain refused for its gainedChoices lists the open ones in details.openChoices: finish each gainedChoice with as many of its options as its cardinality asks and submit it in levelGain.gainedChoices, until none is left. A Bard, Cleric, Druid or Sorcerer level that raises cantripCount must name the new cantrips in levelGain.preparedSpellcasting.gainedCantrips. inspect_catalog_unit on the class Unit returns cantripCount and preparedSpellCount for each level (spellcasting.spellcastingProgression) and the cantrip list (spellcasting.cantripAccess.spellIds).",
 });
 const ReplaceDruidWildShapeKnownFormOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("replaceDruidWildShapeKnownForm"),

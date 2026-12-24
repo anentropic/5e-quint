@@ -1,7 +1,11 @@
 import {
+  CLASS_FEATURE_ABILITY_SCORE_INCREASE_CHOICE_KEY,
+  CLASS_FEATURE_FEAT_CHOICE_KEY,
   resolveCharacterClassLevelGain,
+  type CharacterBuildAdvancementIssue,
   type CharacterBuildClassLevelGain,
   type CharacterBuildClassLevelGainSchemaInput,
+  type ClassLevelOpenChoices,
 } from "@dnd/character-creation-runtime";
 import { Match, Result } from "effect";
 import type { McpPlaySessionRoot } from "./composition-root.ts";
@@ -37,4 +41,62 @@ export function runtimeIssueMessage(issue: {
   readonly message: string;
 }): string {
   return issue.message;
+}
+
+/**
+ * The choices that a refused level gain still asks for. Each gives the start of
+ * the gainedChoices entry that answers it, and the options to finish it with.
+ */
+export function openClassLevelChoices(issue: CharacterBuildAdvancementIssue) {
+  if (!("openChoices" in issue) || issue.openChoices === undefined)
+    return undefined;
+  const { classLevel, holes } = issue.openChoices;
+  return holes.flatMap(({ source, cardinality, options }) =>
+    source.tag === "unitChoice"
+      ? [openClassLevelChoice({ classLevel, source, cardinality, options })]
+      : [],
+  );
+}
+
+type OpenChoiceHole = ClassLevelOpenChoices["holes"][number];
+
+function openClassLevelChoice(input: {
+  readonly classLevel: ClassLevelOpenChoices["classLevel"];
+  readonly source: Extract<
+    OpenChoiceHole["source"],
+    { readonly tag: "unitChoice" }
+  >;
+  readonly cardinality: OpenChoiceHole["cardinality"];
+  readonly options: OpenChoiceHole["options"];
+}) {
+  const { source, cardinality, options } = input;
+  const { unitId: featureUnitId, choiceKey } = source;
+  const feat = {
+    kind: "feat" as const,
+    featureUnitId,
+    grantLevel: input.classLevel,
+  };
+  const optionIds = {
+    cardinality,
+    options: options.map(({ optionId }) => optionId),
+  };
+  return Match.value(choiceKey).pipe(
+    Match.when(CLASS_FEATURE_FEAT_CHOICE_KEY, () => ({
+      gainedChoice: feat,
+      selectedFeatUnitId: {
+        cardinality,
+        options: options.flatMap(({ unitRef }) =>
+          unitRef === undefined ? [] : [unitRef.unitId],
+        ),
+      },
+    })),
+    Match.when(CLASS_FEATURE_ABILITY_SCORE_INCREASE_CHOICE_KEY, () => ({
+      gainedChoice: feat,
+      abilityScoreIncreaseOptionId: optionIds,
+    })),
+    Match.orElse(() => ({
+      gainedChoice: { kind: "unitChoice" as const, featureUnitId, choiceKey },
+      optionIds,
+    })),
+  );
 }

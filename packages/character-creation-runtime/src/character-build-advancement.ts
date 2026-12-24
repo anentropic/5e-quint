@@ -3,6 +3,7 @@ import {
   applyNewClassChoices,
   gainedSelectionForHole,
   gainedSelections,
+  selectedClassFeats,
   knownLanguages,
   newClassChoiceHoles,
   ownedProficiencies,
@@ -55,6 +56,7 @@ import {
   type ClassName,
 } from "@dnd/shared/game-facts";
 import { decodeAbilityScoreIncreaseOptionId } from "./choice-option-codecs.ts";
+import { openFeatChoices } from "./open-feat-choices.ts";
 import { projectClassDefinitionFacts } from "./character-definition-projection.ts";
 import { preparedSpellListExpansions } from "./prepared-spell-list-expansion.ts";
 import {
@@ -83,7 +85,8 @@ import {
   subclassChoiceHolesAtLevel,
   isFeatHole,
   selectedClassFeatureAcquisitionGrantChoiceHoles,
-  selectedFeatAbilityScoreIncreaseOptions,
+  featAbilityScoreIncreaseHole,
+  withoutOwnedFeats,
   choiceOptionIdsFitHole,
 } from "./discovery.ts";
 import { classLevelChoiceCountAtLevel } from "./class-level-scaling.ts";
@@ -379,6 +382,12 @@ void (true satisfies [MissingClassLevelGainTags] extends [never]
   ? true
   : false);
 
+export type ClassLevelOpenChoices = {
+  /** The level gained in the class. */
+  readonly classLevel: CharacterClassLevel;
+  readonly holes: readonly ChoiceCreationHole[];
+};
+
 export type CharacterBuildAdvancementIssue =
   | {
       readonly code: "listPreparedSpellReplacementRequiresLongRest";
@@ -389,7 +398,12 @@ export type CharacterBuildAdvancementIssue =
       readonly cause: CharacterDevelopmentIssue;
       readonly message: string;
     }
-  | { readonly code: "invalidFeatChoiceGains"; readonly message: string }
+  | {
+      readonly code: "invalidFeatChoiceGains";
+      readonly message: string;
+      /** The feats, or the ability scores a feat raises, that the level still asks for. */
+      readonly openChoices?: ClassLevelOpenChoices;
+    }
   | ({
       readonly code: "rolledHitDieResultAboveHitDie";
       readonly message: string;
@@ -411,7 +425,12 @@ export type CharacterBuildAdvancementIssue =
       readonly code: "invalidPreparedSpellAccessGain";
       readonly message: string;
     }
-  | { readonly code: "invalidClassLevelChoices"; readonly message: string }
+  | {
+      readonly code: "invalidClassLevelChoices";
+      readonly message: string;
+      /** The choices that the level still asks for, when it is these that are missing or not legal. */
+      readonly openChoices?: ClassLevelOpenChoices;
+    }
   | {
       readonly code: "unknownUnitId";
       readonly unitId: UnitRecord["id"];
@@ -2810,6 +2829,7 @@ function applyListPreparedSpellcastingLevelGain(input: {
   /* v8 ignore stop -- @preserve */
 
   const preparedSpellChanges = applyListPreparedSpellChanges({
+    classLabel: classUnit.success.name,
     alwaysPrepared: spellsAlwaysPreparedFromFirstClassLevel(
       facts,
       input.unitLibrary,
@@ -2898,6 +2918,7 @@ function applyListPreparedCantripGain(input: {
 }
 
 function applyListPreparedSpellChanges(input: {
+  readonly classLabel: string;
   readonly alwaysPrepared: ReadonlySet<UnitRecord["id"]>;
   readonly eligibleSpellLists: readonly ClassSpellListName[];
   readonly unitLibrary: UnitCatalog;
@@ -2931,8 +2952,7 @@ function applyListPreparedSpellChanges(input: {
       classLevel: input.nextClassLevel,
       expectedGains,
       actualGains: input.levelGain.gainedPreparedSpells.length,
-      message:
-        "List-prepared spell gains must match the class spellcasting progression table.",
+      message: `Prepared spells gained at ${input.classLabel} level ${input.nextClassLevel}: ${expectedGains}. preparedSpellcasting.gainedPreparedSpells names ${input.levelGain.gainedPreparedSpells.length}.`,
     });
   }
 
@@ -4658,12 +4678,26 @@ function applyClassLevelFeatChoiceGains(input: {
     ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
   ].filter(isFeatHole);
   const gains = classLevelFeatGains(input.levelGain);
-  const invalid = (
+  const refused = (
     message: string,
   ): Result.Result<never, CharacterBuildAdvancementIssue> =>
-    Result.fail({ code: "invalidFeatChoiceGains", message });
+    Result.fail({
+      code: "invalidFeatChoiceGains",
+      message,
+      openChoices: {
+        classLevel: nextLevel,
+        holes: openFeatChoices({
+          holes,
+          gains,
+          build: input.build,
+          unitLibrary: input.unitLibrary,
+          classLevel: nextLevel,
+          acquisitionProgression,
+        }),
+      },
+    });
   if (gains.length !== holes.length)
-    return invalid(
+    return refused(
       "Class level gain must provide exactly the newly earned feat choices.",
     );
   const origins = new Set<string>();
@@ -4676,14 +4710,14 @@ function applyClassLevelFeatChoiceGains(input: {
       origins,
       holes,
     );
-    if (Result.isFailure(granted)) return Result.fail(granted.failure);
+    if (Result.isFailure(granted)) return refused(granted.failure.message);
     const hole = granted.success;
     const featSelection = resolveAdvancedFeatScoreSelection(
       input.unitLibrary,
       gain,
     );
     if (Result.isFailure(featSelection))
-      return Result.fail(featSelection.failure);
+      return refused(featSelection.failure.message);
     scoreSelections.push({
       facts: featSelection.success.facts,
       acquisitionProgression,
@@ -4697,13 +4731,13 @@ function applyClassLevelFeatChoiceGains(input: {
     input.unitLibrary,
   );
   if (Result.isFailure(repeatability))
-    return Result.fail(repeatability.failure);
+    return refused(repeatability.failure.message);
   const scores = resolveFeatSelectionScoreSequence(
     input.build.abilityScores,
     scoreSelections,
   );
   if (Result.isFailure(scores))
-    return invalid(
+    return refused(
       Match.value(scores.failure.kind).pipe(
         Match.when(
           "prerequisiteNotMet",
@@ -4787,7 +4821,7 @@ function applyHeldClassLevelChoices(
   return Result.gen(function* () {
     const gainedChoices = classLevelChoiceGains(input.levelGain, classUnit);
     const classLevel = classLevelForUnit(build.progression, classUnit.id);
-    const nextLevel = classLevel + 1;
+    const nextLevel = characterClassLevel(classLevel + 1);
     const facts = projectClassDefinitionFacts(classUnit);
     const subclassHoles = subclassChoiceHolesAtLevel({
       classUnitId: classUnit.id,
@@ -4836,10 +4870,13 @@ function applyHeldClassLevelChoices(
             }),
           )
           .filter((hole) => !isGainedElsewhere(hole)),
-        ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
+        ...classLevelAcquisitionGrantHoles(input, featureUnitIds).map((hole) =>
+          withoutOwnedFeats(hole, selectedClassFeats(build), unitLibrary),
+        ),
       ],
       gainedChoices,
-      level: `level ${nextLevel} in ${classUnit.id}`,
+      classUnitId: classUnit.id,
+      classLevel: nextLevel,
     });
     return yield* withGainedChoices({
       build: withGainedCantrips(input, choices),
@@ -5002,8 +5039,8 @@ function resolveAdvancedFeatScoreIncreases(
   CharacterBuildAdvancementIssue
 > {
   const scoreIncreases: AbilityScoreIncreaseDeltaWithCap[] = [];
-  const scoreOptions = selectedFeatAbilityScoreIncreaseOptions(feat);
-  if (scoreOptions.length === 0) {
+  const scoreHole = featAbilityScoreIncreaseHole(feat, gain.featureUnitId);
+  if (scoreHole === undefined) {
     if (gain.abilityScoreIncreaseOptionId !== undefined)
       return invalidFeatGain(
         "This feat does not grant an ability score increase choice.",
@@ -5011,7 +5048,7 @@ function resolveAdvancedFeatScoreIncreases(
   } else {
     if (
       gain.abilityScoreIncreaseOptionId === undefined ||
-      !scoreOptions.some(
+      !scoreHole.options.some(
         (option) => option.optionId === gain.abilityScoreIncreaseOptionId,
       )
     )

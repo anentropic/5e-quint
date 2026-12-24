@@ -1129,6 +1129,31 @@ function selectedClassFeatureCantripGrantHole(
   return hole === undefined ? [] : [hole];
 }
 
+/** The ability scores to raise with a feat that this feature gives, if the feat raises any. */
+export function featAbilityScoreIncreaseHole(
+  feat: UnitRecord,
+  featureUnitId: UnitRecord["id"],
+  grantLevel?: Extract<
+    ChoiceCreationHole["source"],
+    { readonly tag: "unitChoice" }
+  >["grantLevel"],
+): ChoiceCreationHole | undefined {
+  const options = selectedFeatAbilityScoreIncreaseOptions(feat);
+  return options.length === 0
+    ? undefined
+    : requireChoiceCreationHole(
+        choiceHole({
+          source: unitSource(
+            featureUnitId,
+            CLASS_FEATURE_ABILITY_SCORE_INCREASE_CHOICE_KEY,
+            grantLevel,
+          ),
+          cardinality: EXACTLY_ONE_CHOICE,
+          options,
+        }),
+      );
+}
+
 function discoverSelectedFeatAbilityScoreIncreaseHoles(input: {
   readonly draft: CreationSelectionsInput;
   readonly unitLibrary: UnitCatalog;
@@ -1149,22 +1174,14 @@ function discoverSelectedFeatAbilityScoreIncreaseHoles(input: {
       /* v8 ignore start -- @preserve -- Supported feat selections retain an installed feat Unit reference from this catalog. */
       if (Option.isNone(unit)) return [];
       /* v8 ignore stop -- @preserve */
-      const options = selectedFeatAbilityScoreIncreaseOptions(unit.value);
-      if (options.length === 0) return [];
-
-      return unselectedUnitChoiceHole(
-        input.draft,
-        choiceHole({
-          source: unitSource(
-            selection.source.unitId,
-            CLASS_FEATURE_ABILITY_SCORE_INCREASE_CHOICE_KEY,
-            selection.source.grantLevel,
-          ),
-          cardinality: EXACTLY_ONE_CHOICE,
-          options,
-        }),
-        input.supportProfile,
+      const hole = featAbilityScoreIncreaseHole(
+        unit.value,
+        selection.source.unitId,
+        selection.source.grantLevel,
       );
+      return hole === undefined
+        ? []
+        : unselectedUnitChoiceHole(input.draft, hole, input.supportProfile);
     });
   });
 }
