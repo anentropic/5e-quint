@@ -4,7 +4,7 @@ import {
   statBlockGearEntry,
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
 } from "./stat-block-types.ts";
-import { Effect, Schema, Tuple } from "effect";
+import { Effect, Schema, Struct, Tuple } from "effect";
 import {
   AbilityScore,
   CharacterLevel,
@@ -764,6 +764,10 @@ export const CommandTargetNextTurnOptionsSchema = Schema.Struct({
     duration: Schema.Literal("target_turn"),
   }),
 });
+
+export const COMMAND_TARGET_NEXT_TURN_OPTIONS = Struct.keys(
+  CommandTargetNextTurnOptionsSchema.fields,
+);
 
 export const ForcedReactionMovementSchema = Schema.Struct({
   kind: Schema.Literal("forced_reaction_movement"),
@@ -2574,6 +2578,11 @@ export const DurationEndTriggerSchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("area_dispersed_by_strong_wind") }),
   Schema.Struct({ kind: Schema.Literal("caster_lets_go_of_attached_weapon") }),
+  // "The guardian vanishes when it has dealt a total of 60 damage."
+  Schema.Struct({
+    kind: Schema.Literal("spell_has_dealt_total_damage"),
+    amount: PositiveIntegerSchema,
+  }),
 ]);
 
 export const TimedPermanentAfterSchema = Schema.Struct({
@@ -3103,9 +3112,8 @@ export const AreaAttachmentSchema = Schema.Union([
   makeHoleSchema(AreaAttachmentBaseSchema),
 ]);
 
-export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
-  kind: Schema.Literal("spell_spatial_manifestation"),
-  manifestation: Schema.Struct({
+const SpellSpatialManifestationSchema = Schema.Union([
+  Schema.Struct({
     creatureSize: SizeSchema,
     appearance: Schema.Literal("spectral_animals_pack"),
     tangibility: Schema.Literal("intangible"),
@@ -3114,6 +3122,20 @@ export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
       domain: Schema.Literal("animal_form"),
     }),
   }),
+  // A guardian that hovers in its space, occupies it and can't be harmed.
+  Schema.Struct({
+    creatureSize: SizeSchema,
+    appearance: Schema.Literal("spectral_guardian"),
+    form: Schema.Literal("appropriate_for_caster_deity_or_pantheon"),
+    occupancy: Schema.Literal("occupies_its_space"),
+    durability: Schema.Literal("invulnerable"),
+    motion: Schema.Literal("hovers"),
+  }),
+]);
+
+export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
+  kind: Schema.Literal("spell_spatial_manifestation"),
+  manifestation: SpellSpatialManifestationSchema,
   placement: Schema.Struct({
     kind: Schema.Literal("visible_unoccupied_space_within_range"),
     chooser: Schema.Literal("caster"),
@@ -3383,6 +3405,18 @@ export const OngoingTriggerSchema = Schema.Union([
     ),
     distanceFeet: Schema.Finite,
     requiresVisibleCreature: optionalExact(Schema.Literal(true)),
+    creatureDispositionFilter: optionalExact(
+      Schema.Literal("hostile_to_source"),
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "on_creature_starts_turn_within_distance_of_spatial_manifestation",
+    ),
+    distanceFeet: Schema.Finite,
+    creatureDispositionFilter: optionalExact(
+      Schema.Literal("hostile_to_source"),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal(

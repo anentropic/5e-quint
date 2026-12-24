@@ -592,13 +592,19 @@ function wornItemContributions(
   }));
 }
 
-// The Advantage an active aura the target benefits from gives every saving
-// throw it makes (Holy Aura, Aura of Authority).
+// The Advantage an active aura the target benefits from gives this saving
+// throw: every one it makes (Holy Aura, Aura of Authority), or those with one
+// ability (Conjure Animals).
 function emanationAuraRollModeContributions(
   state: BattleState,
   target: BattleCreatureState,
+  ability: Ability,
 ): readonly RollModeContribution[] {
-  return emanationAuraGrantsSavingThrowAdvantage(state, target.combatantId) ||
+  return emanationAuraGrantsSavingThrowAdvantage(
+    state,
+    target.combatantId,
+    ability,
+  ) ||
     emanationAuraGrantsD20RollAdvantage(
       state,
       target.combatantId,
@@ -649,7 +655,7 @@ export function savingThrowContributions(
     ...turnConstraintBonusContributions(state, target, context.ability),
     ...emanationAuraContributions(state, target),
     ...wornItemContributions(state, target),
-    ...emanationAuraRollModeContributions(state, target),
+    ...emanationAuraRollModeContributions(state, target, context.ability),
   ];
 }
 

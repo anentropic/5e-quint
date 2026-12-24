@@ -124,6 +124,8 @@ function runtimeCommandSubjectKind(discriminatorValue) {
       return "runtimeSpellSlotForFeatureUseExchange";
     case "activateHeldItemCharge":
       return "runtimeHeldItemChargeActivation";
+    case "rollHeldItemDestruction":
+      return "runtimeHeldItemDestructionRoll";
     case "protectionRelevantEffectSave":
       return "runtimeProtectionSave";
     case "creatureTypeProtectionConditionAttempt":

@@ -737,7 +737,11 @@ function resolveMagicActionAreaSaveDamageHealingUnitFeature(
       "Magic Action damage and healing has no resource uses remaining.",
     );
   }
-  const spellSaveDc = spellSaveDcForCaster(input.state, actor.combatantId);
+  const spellSaveDc = spellSaveDcForCaster(
+    input.state,
+    actor.combatantId,
+    input.subject.procedureRef,
+  );
   if (spellSaveDc === null) {
     return invalidResult(
       input.state,
@@ -1120,7 +1124,11 @@ function resolveMagicActionSaveGatedConditionUnitFeature(
       "Magic Action condition has no resource uses remaining.",
     );
   }
-  const spellSaveDc = spellSaveDcForCaster(input.state, actor.combatantId);
+  const spellSaveDc = spellSaveDcForCaster(
+    input.state,
+    actor.combatantId,
+    input.subject.procedureRef,
+  );
   if (spellSaveDc === null) {
     return invalidResult(
       input.state,

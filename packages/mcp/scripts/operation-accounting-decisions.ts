@@ -1180,6 +1180,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.rollHeldItemDestruction": account(
+      "operation",
+      "runtimeCommand.rollHeldItemDestruction",
+      at(
+        "packages/battle-runtime/src/battle-reducer/held-item-spell-destruction.ts",
+        "resolveHeldItemDestructionRoll",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.changeWeaponGrip": account(
       "operation",
       "runtimeCommand.changeWeaponGrip",

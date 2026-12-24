@@ -1333,6 +1333,11 @@ const FixedD6AmountProcedureExecutionSchema = Schema.Struct({
   }),
 });
 
+const ClassSpellcastingSpellSaveDcSchema = Schema.Struct({
+  kind: Schema.Literal("classSpellcastingSpellSaveDc"),
+  className: ClassNameSchema,
+});
+
 export const MagicActionAreaSaveDamageHealingProcedureExecutionSchema =
   Schema.Struct({
     kind: Schema.Literal("magicActionAreaSaveDamageHealing"),
@@ -1354,7 +1359,7 @@ export const MagicActionAreaSaveDamageHealingProcedureExecutionSchema =
       }),
       save: Schema.Struct({
         ability: Schema.Literal("con"),
-        dc: Schema.Literal("classSpellcastingSpellSaveDc"),
+        dc: ClassSpellcastingSpellSaveDcSchema,
       }),
       damage: Schema.Struct({
         targetSelection: Schema.Literal("creaturesOfYourChoiceInArea"),
@@ -1396,7 +1401,7 @@ export const MagicActionSaveGatedConditionProcedureExecutionSchema =
       ]),
       save: Schema.Struct({
         ability: Schema.Literal("wis"),
-        dc: Schema.Literal("classSpellcastingSpellSaveDc"),
+        dc: ClassSpellcastingSpellSaveDcSchema,
       }),
       onFail: Schema.Union([
         Schema.Struct({
