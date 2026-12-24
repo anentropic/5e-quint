@@ -2,6 +2,10 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-turn-end-ethereal-phase
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.TURN_END_ETHEREAL_PHASE
 import { DieRollResult, difficultyClass, Hp } from "@dnd/shared/types";
+import {
+  resetDeathSaveRuntimeState,
+  type DeathSaveRuntimeState,
+} from "@dnd/shared-algebras/death-saves-algebra";
 import { decodeUnitRecordSync } from "@dnd/surface/surface/schema";
 import type { SpellRecord } from "@dnd/surface/surface/types";
 import { Schema } from "effect";
@@ -22,7 +26,10 @@ import {
   currentActorId,
 } from "./battle-reducer/creature-state-leaves.ts";
 import { resolveTurnEndEtherealPhase } from "./battle-reducer/turn-end-ethereal-phase.ts";
-import { statBlockWithCreatureType } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import {
+  damageRollFillWithGroups,
+  statBlockWithCreatureType,
+} from "./unit-profile-admission-creature-fixture.test-support.ts";
 import type {
   BattleFill,
   BattleResolutionResult,
@@ -57,6 +64,11 @@ const blinkUnitId = "blink";
 const allyId = combatantId("blink-ally");
 const AWAY_TARGET =
   "A creature that isn't on the battlefield can't be targeted or affected.";
+const EMANATION_AWAY = {
+  tag: "invalid",
+  reason: "staleSubject",
+  message: "origin-attached persistent area save is no longer available.",
+};
 /** Blink lasts 1 minute: the caster ends 10 turns under it. */
 const DURATION_ROUNDS = 10;
 const STAYS = 3;
@@ -143,13 +155,6 @@ function effectKinds(state: BattleState): readonly string[] {
   );
 }
 
-function withCaster(
-  session: BattleRuntimeSession,
-  state: BattleState,
-): BattleRuntimeSession {
-  return battleRuntimeSessionWithState(session, state);
-}
-
 function attackTargets(state: BattleState, actorId: CombatantId) {
   const subject = characterAttackSubjectForTest(
     state,
@@ -202,7 +207,7 @@ describe("Blink casting", () => {
     const nextTurn = untilCastersTurn(
       endCastersTurn(castBlink(session), STAYS),
     );
-    const state = castBlink(withCaster(session, nextTurn));
+    const state = castBlink(battleRuntimeSessionWithState(session, nextTurn));
 
     expect(requireCombatant(state, spellCasterId).activeEffects).toMatchObject([
       {
@@ -283,7 +288,11 @@ describe("The roll at the end of the caster's turn", () => {
     });
     const targetsTurn = endCastersTurn(castBlink(session), STAYS);
     const held = untilCastersTurn(
-      castAtCaster(withCaster(session, targetsTurn), "hold_person", 2),
+      castAtCaster(
+        battleRuntimeSessionWithState(session, targetsTurn),
+        "hold_person",
+        2,
+      ),
     );
 
     const saveHole = requireResultHole(
@@ -307,28 +316,64 @@ describe("The roll at the end of the caster's turn", () => {
     ).toContain("paralyzed");
   });
 
+  test("comes after the damage that ends with the turn", () => {
+    const burning = burningCastersTurn(40);
+    const damage = laterAcidDamage(burning);
+    const roll = rollFill(requestRoll(burning, [damage]), VANISHES);
+    const state = resolved(
+      endTurn({
+        state: burning,
+        actorId: spellCasterId,
+        fills: [damage, roll],
+      }),
+    ).state;
+
+    // 10 when the acid hit, 5 as the turn ends.
+    expect(Number(requireCombatant(state, spellCasterId).hp)).toBe(25);
+    expect(awayPlace(state)).toBe("etherealPlane");
+  });
+
+  test.each([
+    { others: "a living foe", foeIsDead: false, next: spellTargetId },
+    { others: "nobody else alive", foeIsDead: true, next: spellCasterId },
+  ])(
+    "isn't made by a caster that damage kills, with $others",
+    ({ foeIsDead, next }) => {
+      const burning = burningCastersTurn(12);
+      const state = foeIsDead
+        ? atZeroHitPoints(burning, spellTargetId, { tag: "dead" })
+        : burning;
+      const damage = laterAcidDamage(state, 4);
+      const ended = resolved(
+        endTurn({ state, actorId: spellCasterId, fills: [damage] }),
+      ).state;
+
+      expect(requireCombatant(ended, spellCasterId)).toMatchObject({
+        hp: 0,
+        zeroHpLifecycle: { deathSaves: { tag: "dead" } },
+      });
+      expect(awayPlace(ended)).toBeUndefined();
+      expect(currentActorId(ended)).toBe(next);
+    },
+  );
+
   test("is made by a dying caster, and not by a dead one", () => {
     const state = castBlink();
-    const caster = requireCombatant(state, spellCasterId);
-    const atZero = (deathSaves: unknown): BattleState => ({
-      ...state,
-      combatants: new Map(state.combatants).set(spellCasterId, {
-        ...caster,
-        hp: Hp(0),
-        zeroHpLifecycle: { policy: "usesDeathSavingThrows", deathSaves },
-      } as typeof caster),
-    });
     const turn = { actorId: spellCasterId, round: state.initiative.round };
 
     expect(
       resolveTurnEndEtherealPhase(
-        atZero({ tag: "dying", deathSaves: { successes: 0, failures: 1 } }),
+        atZeroHitPoints(state, spellCasterId, resetDeathSaveRuntimeState()),
         turn,
         [],
       ).tag,
     ).toBe("needsRoll");
     expect(
-      resolveTurnEndEtherealPhase(atZero({ tag: "dead" }), turn, []).tag,
+      resolveTurnEndEtherealPhase(
+        atZeroHitPoints(state, spellCasterId, { tag: "dead" }),
+        turn,
+        [],
+      ).tag,
     ).toBe("notDue");
   });
 
@@ -360,7 +405,10 @@ describe("The roll at the end of the caster's turn", () => {
       ],
     });
     expect(currentActorId(ahead.state)).toBe(firstInOrder);
-    const session = withCaster(ahead, untilCastersTurn(ahead.state));
+    const session = battleRuntimeSessionWithState(
+      ahead,
+      untilCastersTurn(ahead.state),
+    );
     let state = castBlink(session);
     for (let turn = 1; turn < DURATION_ROUNDS; turn += 1) {
       state = untilCastersTurn(endCastersTurn(state, STAYS));
@@ -374,6 +422,66 @@ describe("The roll at the end of the caster's turn", () => {
     expect(awayPlace(state)).toBeUndefined();
   });
 });
+
+function atZeroHitPoints(
+  state: BattleState,
+  id: CombatantId,
+  deathSaves: DeathSaveRuntimeState,
+): BattleState {
+  const combatant = requireCombatant(state, id);
+  return {
+    ...state,
+    combatants: new Map(state.combatants).set(id, {
+      ...combatant,
+      hp: Hp(0),
+      zeroHpLifecycle: { policy: "usesDeathSavingThrows", deathSaves },
+    } as typeof combatant),
+  };
+}
+
+/**
+ * The turn of a blinking caster that Vitriolic Sphere has burned for 10, and
+ * will burn again as this turn ends.
+ */
+function burningCastersTurn(casterHp: number): BattleState {
+  const session = battle({
+    casterHp,
+    casterMaxHp: casterHp,
+    targetSpellcasting: wizardSpellcasting({
+      cantrips: [],
+      preparedSpells: [spellRecord("vitriolic_sphere")],
+      spellSlots: [{ spellLevel: 4, count: 1 }],
+    }),
+  });
+  const state = endCastersTurn(castBlink(session), STAYS);
+  const { subject, initialHoles } = spellAct({
+    session: battleRuntimeSessionWithState(session, state),
+    spellId: "vitriolic_sphere",
+    slotLevel: 4,
+  });
+  const save = savingThrowOutcomeFill(
+    requireHole(initialHoles, "savingThrowOutcome"),
+    [{ targetId: spellCasterId, succeeded: false, withoutRoll: true }],
+  );
+  const damage = damageRollFillWithGroups(
+    requireResultHole(
+      resolveBattleSubject({ state, subject, fills: [save] }),
+      "rolledDice",
+    ),
+    [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
+  );
+  return untilCastersTurn(
+    resolved(resolveBattleSubject({ state, subject, fills: [save, damage] }))
+      .state,
+  );
+}
+
+/** The 5d4 as the caster's turn ends, each die showing `face`. */
+function laterAcidDamage(state: BattleState, face = 1): BattleFill {
+  const hole = requestRoll(state);
+  expect(hole).toHaveProperty("spellTurnEndDamage");
+  return damageRollFillWithGroups(hole, [Array(5).fill(face)]);
+}
 
 /** The creature whose turn it is casts a one-save spell at the caster. */
 function castAtCaster(
@@ -481,7 +589,7 @@ describe("A caster on the Ethereal Plane", () => {
       resolveBattleSubject({
         state: targetsTurn,
         subject: spellAct({
-          session: withCaster(session, targetsTurn),
+          session: battleRuntimeSessionWithState(session, targetsTurn),
           spellId: "see_invisibility",
           slotLevel: 2,
         }).subject,
@@ -509,19 +617,57 @@ describe("A caster on the Ethereal Plane", () => {
     });
     const guarded = castSpiritGuardians(session);
     const castersTurn = untilCastersTurn(endOtherTurn(guarded));
-    const blinking = castBlink(withCaster(session, castersTurn));
+    const blinking = castBlink(
+      battleRuntimeSessionWithState(session, castersTurn),
+    );
 
-    expect(turnEndSaveInEmanation(endCastersTurn(blinking, STAYS)).tag).toBe(
+    expect(turnEndInArea(endCastersTurn(blinking, STAYS)).tag).toBe(
       "needsHoles",
     );
     const away = endCastersTurn(blinking, VANISHES);
-    expect(turnEndSaveInEmanation(away)).toMatchObject({ tag: "invalid" });
+    expect(turnEndInArea(away)).toMatchObject(EMANATION_AWAY);
     // The caster still concentrates on it, and it is there again on its return.
     expect(
       requireCombatant(untilCastersTurn(away), spellCasterId).concentration,
     ).not.toBeNull();
     const stays = endCastersTurn(untilCastersTurn(away), STAYS);
-    expect(turnEndSaveInEmanation(stays).tag).toBe("needsHoles");
+    expect(turnEndInArea(stays).tag).toBe("needsHoles");
+  });
+
+  test("leaves a Wall of Fire burning", () => {
+    const session = battle({
+      preparedSpells: [spellRecord(blinkUnitId), spellRecord("wall_of_fire")],
+      spellSlots: [
+        { spellLevel: 3, count: 1 },
+        { spellLevel: 4, count: 1 },
+      ],
+    });
+    const act = spellAct({ session, spellId: "wall_of_fire", slotLevel: 4 });
+    const walled = resolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: act.subject,
+        fills: [
+          {
+            kind: "spellAreaChoice",
+            holeId: requireHole(act.initialHoles, "spellAreaChoice").holeId,
+            value: {
+              kind: "anchoredPointOriginWallArea",
+              areaId: battleAreaId("blink-wall-of-fire"),
+              originAnchor: { kind: "tableSelectedPoint" },
+            },
+          },
+        ],
+      }),
+    ).state;
+    const castersTurn = untilCastersTurn(endOtherTurn(walled));
+    const blinking = castBlink(
+      battleRuntimeSessionWithState(session, castersTurn),
+    );
+    const away = endCastersTurn(blinking, VANISHES);
+
+    expect(awayPlace(away)).toBe("etherealPlane");
+    expect(turnEndInArea(away).tag).toBe("needsHoles");
   });
 
   test("that is banished too goes back to the demiplane, not the fight", () => {
@@ -534,7 +680,7 @@ describe("A caster on the Ethereal Plane", () => {
     });
     const targetsTurn = endCastersTurn(castBlink(session), STAYS);
     const banished = castAtCaster(
-      withCaster(session, targetsTurn),
+      battleRuntimeSessionWithState(session, targetsTurn),
       "banishment",
       4,
     );
@@ -578,12 +724,12 @@ function castSpiritGuardians(session: BattleRuntimeSession): BattleState {
   ).state;
 }
 
-/** The table reports that the target ends its turn in the Emanation. */
-function turnEndSaveInEmanation(state: BattleState): BattleResolutionResult {
+/** The table reports that the target ends its turn in the caster's area. */
+function turnEndInArea(state: BattleState): BattleResolutionResult {
   const effect = requireCombatant(state, spellCasterId).activeEffects.find(
     (candidate) => candidate.kind === "persistentAreaSaveDamage",
   );
-  if (effect === undefined) throw new Error("Expected Spirit Guardians.");
+  if (effect === undefined) throw new Error("Expected the caster's area.");
   return resolveBattleSubject({
     state,
     subject: {

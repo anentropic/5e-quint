@@ -81,7 +81,7 @@ export function combatantCanSee(
   const seen = state.combatants.get(seenId);
   if (combatantIsAwayFromBattlefield(viewer)) return false;
   const seenPlace = seen === undefined ? null : awayFromBattlefieldPlace(seen);
-  // See Invisibility looks into the Ethereal Plane, and nowhere else.
+  // See Invisibility and Truesight reach the Ethereal Plane, and nowhere else.
   if (seenPlace !== null && seenPlace !== "etherealPlane") return false;
   const facts = gatherObserverSightFacts({
     state,
