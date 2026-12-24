@@ -58,7 +58,17 @@ const PlayedSchema = Schema.Struct({
   ),
 });
 
-/** Plays one act of a battle through an MCP client, one answer at a time. */
+async function callForJson(client: Client, name: string, args: Json) {
+  const { content } = Schema.decodeUnknownSync(
+    Schema.Struct({
+      content: Schema.Tuple([Schema.Struct({ text: Schema.String })]),
+    }),
+  )(await client.callTool({ name, arguments: args }));
+  const json: unknown = JSON.parse(content[0].text);
+  return json;
+}
+
+/** Plays one act of a battle given to the server, one answer at a time. */
 export async function castOver(
   surface: Surface,
   session: BattleRuntimeSession,
@@ -75,23 +85,34 @@ export async function castOver(
   await host.server.connect(serverTransport);
   await client.connect(clientTransport);
 
-  const call = async (name: string, args: Json): Promise<unknown> => {
-    const { content } = Schema.decodeUnknownSync(
-      Schema.Struct({
-        content: Schema.Tuple([Schema.Struct({ text: Schema.String })]),
-      }),
-    )(await client.callTool({ name, arguments: args }));
-    return JSON.parse(content[0].text);
-  };
   const { playSessionId } = Schema.decodeUnknownSync(
     Schema.Struct({ playSessionId: PlaySessionIdSchema }),
-  )(await call("create_play_session", {}));
+  )(await callForJson(client, "create_play_session", {}));
   const dealt = await host.playSessions.run(playSessionId, LOCAL_HOST, (root) =>
     root.sessionStore.storeActiveBattle(session),
   );
   expect(Result.isSuccess(dealt)).toBe(true);
+  return {
+    ...(await openAct(surface, client, playSessionId, act)),
+    async close() {
+      await client.close();
+      await host.server.close();
+    },
+  };
+}
+
+/** Takes one offered act of the Play Session's battle, the surface's way. */
+export async function openAct(
+  surface: Surface,
+  client: Client,
+  playSessionId: string,
+  act: string,
+) {
   const play = async (name: string, args: Json) => {
-    const json = await call(name, { playSessionId, ...args });
+    const json = await callForJson(client, name, {
+      playSessionId,
+      ...args,
+    });
     try {
       return Schema.decodeUnknownSync(PlayedSchema)(json);
     } catch {
@@ -161,10 +182,6 @@ export async function castOver(
             ({ combatantId }) => combatantId === id,
           )?.hp,
       };
-    },
-    async close() {
-      await client.close();
-      await host.server.close();
     },
   };
 }
