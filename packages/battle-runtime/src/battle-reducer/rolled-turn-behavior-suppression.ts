@@ -107,6 +107,8 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   castTriggeredReactionSpell: "neither",
   releaseGrapple: "neither",
   endAttachment: "neither",
+  destroyGrapplingPart: "neither",
+  destroyFreeGrapplingPart: "neither",
   opportunityAttack: "neither",
   retaliationAttack: "neither",
   persistentAreaSaveConditionSave: "neither",

@@ -378,6 +378,19 @@ type StatBlockProcedureEffect =
         };
         readonly halvesDamageAndTargetTakesTheSame: true;
       };
+      /**
+       * "The tentacle can be damaged, freeing a creature it has Grappled when
+       * destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage).
+       * Damaging the tentacle deals no damage to the roper, and a destroyed
+       * tentacle regrows at the start of the roper's next turn."
+       */
+      readonly destructiblePart?: {
+        readonly armorClass: PositiveInteger;
+        readonly hitPoints: PositiveInteger;
+        readonly damageImmunities: ReadonlyNonEmptyArray<DamageType>;
+        readonly damageToSource: "none";
+        readonly regrowsAt: "source_next_turn_start";
+      };
     }
   /**
    * "If the target is a Medium or smaller creature, the satyr pushes the

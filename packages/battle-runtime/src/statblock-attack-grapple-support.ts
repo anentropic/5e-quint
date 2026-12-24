@@ -5,6 +5,7 @@
 // targeted by the crocodile's Tail."
 import {
   PositiveInteger,
+  armorClass,
   difficultyClass,
   movementFeet,
 } from "@dnd/shared/types";
@@ -12,6 +13,7 @@ import { StatBlockProcedureOrdinalSchema } from "@dnd/surface/surface/schema";
 import type { CreatureAttackRollMechanics } from "@dnd/surface/surface/types";
 import {
   STAT_BLOCK_ATTACK_GRAPPLE_CONDITIONS,
+  type StatBlockAttackDestructiblePart,
   type StatBlockAttackGrappleEffect,
   type StatBlockAttackGrappleRider,
   type StatBlockAttackSmothering,
@@ -94,11 +96,31 @@ function statBlockAttackGrappleRider(
     ...optionalProperty("escapeCheckRollMode", effect.escapeCheckRollMode),
     ...optionalProperty("preventsTeleportation", effect.preventsTeleportation),
     ...optionalProperty(
+      "destructiblePart",
+      effect.destructiblePart === undefined
+        ? undefined
+        : statBlockAttackDestructiblePart(effect.destructiblePart),
+    ),
+    ...optionalProperty(
       "smothering",
       effect.smothering === undefined
         ? undefined
         : statBlockAttackSmothering(effect.smothering),
     ),
+  };
+}
+
+function statBlockAttackDestructiblePart({
+  armorClass: printedArmorClass,
+  hitPoints,
+  damageImmunities,
+}: NonNullable<
+  StatBlockAttackGrappleEffect["destructiblePart"]
+>): StatBlockAttackDestructiblePart {
+  return {
+    armorClass: armorClass(printedArmorClass),
+    hitPoints: PositiveInteger(hitPoints),
+    damageImmunities,
   };
 }
 

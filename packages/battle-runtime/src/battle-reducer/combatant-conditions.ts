@@ -77,11 +77,27 @@ export function combatantConditions(
 }
 
 /**
+ * The conditions on the combatant, those a grapple gives included, before its
+ * auras and worn magic items make it immune to any: what a feature that ends a
+ * condition can end. A condition an aura suppresses is still on the creature.
+ */
+export function combatantConditionsThatCanEnd(
+  battle: Pick<BattleState, "grapples">,
+  creature: BattleCreatureState,
+): ConditionState {
+  return combatantConditionsUnderImmunities(
+    creature,
+    [],
+    conditionsWhileGrappled(battle, creature.combatantId),
+  );
+}
+
+/**
  * The conditions the grapple on the creature gives it, besides Grappled
  * itself: "it has the Restrained condition until the grapple ends".
  */
 function conditionsWhileGrappled(
-  battle: CombatantConditionsBattle,
+  battle: Pick<BattleState, "grapples">,
   combatantId: CombatantId,
 ): readonly Condition[] {
   return battle.grapples.flatMap((grapple) =>

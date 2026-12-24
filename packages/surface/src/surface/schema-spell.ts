@@ -6074,6 +6074,15 @@ const statBlockGrappleTargetFields = <
       halvesDamageAndTargetTakesTheSame: Schema.Literal(true),
     }),
   ),
+  destructiblePart: optionalExact(
+    Schema.Struct({
+      armorClass: integer,
+      hitPoints: integer,
+      damageImmunities: nonEmpty(DamageTypeSchema),
+      damageToSource: Schema.Literal("none"),
+      regrowsAt: Schema.Literal("source_next_turn_start"),
+    }),
+  ),
 });
 
 /**

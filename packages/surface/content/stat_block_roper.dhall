@@ -1,4 +1,6 @@
-{ challengeRating = 5
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 5
 , id = "stat_block_roper"
 , kind = "statBlock"
 , name = "Roper"
@@ -8,115 +10,10 @@
   { abilityScores = { cha = 6, con = 17, dex = 8, int = 7, str = 18, wis = 16 }
   , ac.value = { kind = "literal", value = 20 }
   , actions =
-    [ { description = Some
-          "The roper makes two Tentacle attacks, uses Reel, and makes two Bite attacks."
-      , kind = "textOnly"
-      , name = Some "Multiattack"
-      , procedure =
-          None
-            { attackAbility : Text
-            , attackBonus : { kind : Text, value : Natural }
-            , attackType : Text
-            , kind : Text
-            , name : Text
-            , onHit :
-                List
-                  { amount :
-                      { expr :
-                          { dice : Natural, dieSize : Natural, flat : Natural }
-                      , kind : Text
-                      , static : Natural
-                      }
-                  , damageType : Text
-                  , kind : Text
-                  }
-            , reachFeet : Natural
-            }
-      , procedureOrdinal = 1
-      , reason = Some "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
-    , { description = None Text
-      , kind = "executable"
-      , name = None Text
-      , procedure = Some
-        { attackAbility = "str"
-        , attackBonus = { kind = "literal", value = 7 }
-        , attackType = "melee"
-        , kind = "attack_roll"
-        , name = "Bite"
-        , onHit =
-          [ { amount =
-              { expr = { dice = 3, dieSize = 8, flat = 4 }
-              , kind = "fixed"
-              , static = 17
-              }
-            , damageType = "piercing"
-            , kind = "damage"
-            }
-          ]
-        , reachFeet = 5
-        }
-      , procedureOrdinal = 2
-      , reason = None Text
-      , resourceRefs.kind = "none"
-      }
-    , { description = Some
-          "Melee Attack Roll: +7, reach 60 ft. Hit: The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn."
-      , kind = "textOnly"
-      , name = Some "Tentacle"
-      , procedure =
-          None
-            { attackAbility : Text
-            , attackBonus : { kind : Text, value : Natural }
-            , attackType : Text
-            , kind : Text
-            , name : Text
-            , onHit :
-                List
-                  { amount :
-                      { expr :
-                          { dice : Natural, dieSize : Natural, flat : Natural }
-                      , kind : Text
-                      , static : Natural
-                      }
-                  , damageType : Text
-                  , kind : Text
-                  }
-            , reachFeet : Natural
-            }
-      , procedureOrdinal = 3
-      , reason = Some "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
-    , { description = Some
-          "The roper pulls each creature Grappled by it up to 30 feet straight toward it."
-      , kind = "textOnly"
-      , name = Some "Reel"
-      , procedure =
-          None
-            { attackAbility : Text
-            , attackBonus : { kind : Text, value : Natural }
-            , attackType : Text
-            , kind : Text
-            , name : Text
-            , onHit :
-                List
-                  { amount :
-                      { expr :
-                          { dice : Natural, dieSize : Natural, flat : Natural }
-                      , kind : Text
-                      , static : Natural
-                      }
-                  , damageType : Text
-                  , kind : Text
-                  }
-            , reachFeet : Natural
-            }
-      , procedureOrdinal = 4
-      , reason = Some "unsupported_action_shape"
-      , resourceRefs.kind = "none"
-      }
+    [ T.textOnly { procedureOrdinal = 1, name = "Multiattack", description = "The roper makes two Tentacle attacks, uses Reel, and makes two Bite attacks.", reason = "unsupported_action_shape" }
+    , T.executable { procedureOrdinal = 2, procedure = T.meleeAttack { name = "Bite", attackAbility = "str", attackBonus = +7, reachFeet = 5, onHit = { first = T.damage { damageType = "piercing", dice = 3, dieSize = 8, flat = Some +4, static = 17 }, rest = [] : List T.Effect } } }
+    , T.executable { procedureOrdinal = 3, procedure = T.meleeAttack { name = "Tentacle", attackAbility = "str", attackBonus = +7, reachFeet = 60, onHit = { first = T.grappleTarget (T.defaultGrappleTarget // { escapeDc = 14, maxCreatureSize = None Text, creatureLimit = 6, conditionWhileGrappled = Some "poisoned", destructiblePart = T.destructiblePart { armorClass = 20, hitPoints = 10, damageImmunities = { first = "poison", rest = [ "psychic" ] } } }), rest = [] : List T.Effect } } }
+    , T.textOnly { procedureOrdinal = 4, name = "Reel", description = "The roper pulls each creature Grappled by it up to 30 feet straight toward it.", reason = "unsupported_action_shape" }
     ]
   , alignment = { morality = "evil", order = "neutral" }
   , communication.kind = "none"

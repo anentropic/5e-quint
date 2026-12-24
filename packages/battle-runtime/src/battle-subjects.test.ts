@@ -329,6 +329,8 @@ describe("BattleSubject identity", () => {
       creatureFalls: { fallingCreatureId: targetId },
       detachFromCreature: { effectRef, targetId },
       endAttachment: { effectRef, targetId },
+      destroyGrapplingPart: { targetId },
+      destroyFreeGrapplingPart: { grapplerId: targetId },
     } as const satisfies Record<
       BattleRuntimeCommand,
       Readonly<Record<string, unknown>>

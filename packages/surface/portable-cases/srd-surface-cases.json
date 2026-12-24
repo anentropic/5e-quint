@@ -95470,11 +95470,37 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 3,
-                  "name": "Tentacle",
-                  "description": "Melee Attack Roll: +7, reach 60 ft. Hit: The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 7
+                    },
+                    "reachFeet": 60,
+                    "onHit": [
+                      {
+                        "kind": "grapple_target",
+                        "escapeDc": 14,
+                        "creatureLimit": 6,
+                        "conditionWhileGrappled": "poisoned",
+                        "destructiblePart": {
+                          "armorClass": 20,
+                          "hitPoints": 10,
+                          "damageImmunities": [
+                            "poison",
+                            "psychic"
+                          ],
+                          "damageToSource": "none",
+                          "regrowsAt": "source_next_turn_start"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Tentacle"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -185981,11 +186007,37 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 3,
-                  "name": "Tentacle",
-                  "description": "Melee Attack Roll: +7, reach 60 ft. Hit: The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 7
+                    },
+                    "reachFeet": 60,
+                    "onHit": [
+                      {
+                        "kind": "grapple_target",
+                        "escapeDc": 14,
+                        "creatureLimit": 6,
+                        "conditionWhileGrappled": "poisoned",
+                        "destructiblePart": {
+                          "armorClass": 20,
+                          "hitPoints": 10,
+                          "damageImmunities": [
+                            "poison",
+                            "psychic"
+                          ],
+                          "damageToSource": "none",
+                          "regrowsAt": "source_next_turn_start"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Tentacle"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -255031,11 +255083,37 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 3,
-                  "name": "Tentacle",
-                  "description": "Melee Attack Roll: +7, reach 60 ft. Hit: The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 7
+                    },
+                    "reachFeet": 60,
+                    "onHit": [
+                      {
+                        "kind": "grapple_target",
+                        "escapeDc": 14,
+                        "creatureLimit": 6,
+                        "conditionWhileGrappled": "poisoned",
+                        "destructiblePart": {
+                          "armorClass": 20,
+                          "hitPoints": 10,
+                          "damageImmunities": [
+                            "poison",
+                            "psychic"
+                          ],
+                          "damageToSource": "none",
+                          "regrowsAt": "source_next_turn_start"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Tentacle"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }
@@ -325336,11 +325414,37 @@
                   }
                 },
                 {
-                  "kind": "textOnly",
+                  "kind": "executable",
                   "procedureOrdinal": 3,
-                  "name": "Tentacle",
-                  "description": "Melee Attack Roll: +7, reach 60 ft. Hit: The target has the Grappled condition (escape DC 14) from one of six tentacles, and the target has the Poisoned condition until the grapple ends. The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no damage to the roper, and a destroyed tentacle regrows at the start of the roper's next turn.",
-                  "reason": "unsupported_action_shape",
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 7
+                    },
+                    "reachFeet": 60,
+                    "onHit": [
+                      {
+                        "kind": "grapple_target",
+                        "escapeDc": 14,
+                        "creatureLimit": 6,
+                        "conditionWhileGrappled": "poisoned",
+                        "destructiblePart": {
+                          "armorClass": 20,
+                          "hitPoints": 10,
+                          "damageImmunities": [
+                            "poison",
+                            "psychic"
+                          ],
+                          "damageToSource": "none",
+                          "regrowsAt": "source_next_turn_start"
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Tentacle"
+                  },
                   "resourceRefs": {
                     "kind": "none"
                   }

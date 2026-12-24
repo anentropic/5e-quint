@@ -50,6 +50,9 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   report_creature_fall: defineChatGptBattleTool("report_creature_fall"),
   report_fire_out: defineChatGptBattleTool("report_fire_out"),
   report_monster_detached: defineChatGptBattleTool("report_monster_detached"),
+  report_grappling_part_destroyed: defineChatGptBattleTool(
+    "report_grappling_part_destroyed",
+  ),
   report_linked_defense_separation: defineChatGptBattleTool(
     "report_linked_defense_separation",
   ),

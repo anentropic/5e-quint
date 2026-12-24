@@ -595,6 +595,20 @@ function smotheringFacts({
   ];
 }
 
+function destructiblePartFacts({
+  armorClass,
+  hitPoints,
+  damageImmunities,
+  damageToSource,
+  regrowsAt,
+}: NonNullable<GrappleTargetEffect["destructiblePart"]>): readonly string[] {
+  return [
+    `ends when its part is destroyed: AC ${armorClass}, HP ${hitPoints}, immune to ${damageImmunities.join(" and ")}`,
+    `damage to the part deals ${damageToSource} to the grappler`,
+    `part regrows: ${regrowsAt}`,
+  ];
+}
+
 function traceGrappleTarget(
   effect: GrappleTargetEffect,
   nodes: TraceNode[],
@@ -617,6 +631,9 @@ function traceGrappleTarget(
     ...(effect.smothering === undefined
       ? []
       : smotheringFacts(effect.smothering)),
+    ...(effect.destructiblePart === undefined
+      ? []
+      : destructiblePartFacts(effect.destructiblePart)),
   ];
   nodes.push({
     id: effectId,

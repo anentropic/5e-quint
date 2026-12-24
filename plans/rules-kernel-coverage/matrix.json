@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 272,
-    "covered": 256,
+    "total": 273,
+    "covered": 257,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 224,
+      "battle": 225,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 256,
+      "covered": 257,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6405,6 +6405,33 @@
         "ASSUMPTIONS.md#A158"
       ],
       "title": "A Stat Block attack that hits can smother its target in a grapple instead of dealing damage: until the grapple ends the target is Blinded, suffocates, takes damage at the start of its turns and shares the monster's damage; and a grapple can keep its target from teleporting"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.DESTRUCTIBLE_GRAPPLING_PART",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/stat-block-destructible-grapple.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt"
+      ],
+      "reason": "The QNT owner covers how many creatures the parts can hold while some are destroyed, when they regrow, that a free part can be destroyed as well as one that holds a creature, a hit whose grapple can't take hold, and that ending the condition, or Immunity to it, leaves the grapple. stat-block-grapple.ts limits the attack's targets and counts the destroyed parts, destroy-grappling-part.ts takes the table's report, and spell-condition-effects-helpers.ts ends the condition without the grapple. The runtime contract covers the Roper's Tentacle as an action, an Opportunity Attack and a readied attack, a hit that deals no damage, Concentration, Immunities, release, six held creatures, free tentacles destroyed and the tentacles that regrow; it does not claim model-based sequencing parity. Damage to a tentacle is an attack on an object, whose Hit Points the table tracks.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/stat-block-grapple.ts",
+        "packages/battle-runtime/src/battle-reducer/destroy-grappling-part.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Roper",
+        "ASSUMPTIONS.md#A162"
+      ],
+      "title": "A Stat Block attack whose hit only grapples gives its target a condition while the grapple holds, and destroying such a body part frees any creature it holds and leaves the monster one part fewer until its next turn starts"
     },
     {
       "id": "BATTLE.STAT_BLOCK.DAMAGE_TYPE_CHOICE",
@@ -15728,6 +15755,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns how many creatures a monster's grappling parts can hold while some are destroyed, when destroyed parts regrow, and what a hit, the end of the condition and a destroyed part leave of the grapple on one creature.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.DESTRUCTIBLE_GRAPPLING_PART"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for the limit, destroyed and regrown parts, a part that lets go, a hit that can't take hold, and the condition ending or being prevented while the grapple holds.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Owns whether a Stat Block's choice of Resistance is settled, and the Resistance and attack damage type that the chosen type gives.",
       "obligationIds": ["BATTLE.STAT_BLOCK.DAMAGE_TYPE_CHOICE"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-type-choice.qnt",
@@ -21511,6 +21550,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-failed-saving-throw-success-core-examples.qnt",
       "role": "proof-only"
     },
@@ -27108,6 +27152,30 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-smothering-grapple.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "bool",
+        "int",
+        "arithmetic",
+        "comparison",
+        "if-expression",
+        "boolean-connective",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.DESTRUCTIBLE_GRAPPLING_PART",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt"
       ],
       "status": "generation-subset-clean"
     },

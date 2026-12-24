@@ -2685,7 +2685,7 @@ the Darkmantle's target "is suffocating" while it is covered.
 target, once the hit is settled and before any damage is rolled.
 
 - It asks only when the grapple would take hold: the target is Medium or smaller,
-  isn't Immune to the Grappled condition and isn't already Grappled (A111). Any
+  isn't Immune to the Grappled condition and isn't already Grappled (A128). Any
   other hit deals its damage.
 - A hit that smothers deals no damage at all, from any source.
 - While the rug holds a creature this way it can't make the attack at all, not
@@ -2710,3 +2710,37 @@ still spend a spell slot on a teleport that fails.
 [The grapple](packages/battle-runtime/src/battle-reducer/stat-block-grapple.ts) ·
 [What it does and when it ends](packages/battle-runtime/src/battle-reducer/monster-holds.ts) ·
 [Rule](packages/shared-algebras/proofs/rule-core/stat-block-smothering-grapple.qnt).
+
+## A162: What a Roper's tentacle does to its target, and how it is destroyed
+
+**Assumption:** The Roper's Tentacle grapples its target and leaves it Poisoned
+for as long as the grapple holds.
+
+- The hit deals no damage at all, from any source.
+- A hit whose grapple can't take hold, because the target is Immune to the
+  Grappled condition or already Grappled (A128), does nothing: the target isn't
+  Poisoned either.
+- An effect that ends the Poisoned condition, such as Lesser Restoration, leaves
+  the creature Grappled and no longer Poisoned.
+- An attack on a tentacle is an attack on an object. The table tracks the
+  tentacle's Hit Points and its Immunities, and reports when it is destroyed.
+- Any tentacle can be attacked and reported destroyed, whether or not it holds a
+  creature. A creature it holds is freed at once.
+- Until the start of the Roper's next turn a destroyed tentacle can't grapple:
+  the Roper can hold one creature fewer than six for each of them. While all the
+  others hold a creature, the attack can target only those creatures.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Roper,"
+Tentacle: "The target has the Grappled condition (escape DC 14) from one of six
+tentacles, and the target has the Poisoned condition until the grapple ends. The
+tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC
+20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no
+damage to the roper, and a destroyed tentacle regrows at the start of the roper's
+next turn." It doesn't say whether the target of a hit that can't grapple is
+Poisoned, or whether another effect can end the condition sooner. "A creature it
+has Grappled" doesn't limit the attacks to a tentacle that holds a creature.
+
+[The grapple and its limit](packages/battle-runtime/src/battle-reducer/stat-block-grapple.ts) ·
+[A tentacle destroyed](packages/battle-runtime/src/battle-reducer/destroy-grappling-part.ts) ·
+[The condition ended](packages/battle-runtime/src/battle-reducer/spell-condition-effects-helpers.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt).

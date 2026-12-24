@@ -96,6 +96,9 @@ const traceStatBlock = (
 const SMOTHERING_GRAPPLE_LABEL =
   "grapple_target\nescape DC 13\nholds up to 1\ncan't teleport\nreplaces the hit's damage: attacker_may_choose\nblinded and suffocating while grappled\ntakes 2d6+3 bludgeoning at each of its turn starts\ngrappler's damage halved, target takes the same\ngrappler: cannot_repeat_this_attack";
 
+const DESTRUCTIBLE_GRAPPLE_LABEL =
+  "grapple_target\nescape DC 14\nholds up to 6\npoisoned while grappled\nends when its part is destroyed: AC 20, HP 10, immune to poison and psychic\ndamage to the part deals none to the grappler\npart regrows: source_next_turn_start";
+
 describe("Surface trace interpreter", () => {
   test("traces each authored creature-type protection capability", () => {
     const trace = traceUnit(
@@ -899,6 +902,19 @@ describe("Surface trace interpreter", () => {
                       },
                     },
                     {
+                      kind: "grapple_target",
+                      escapeDc: 14,
+                      creatureLimit: 6,
+                      conditionWhileGrappled: "poisoned",
+                      destructiblePart: {
+                        armorClass: 20,
+                        hitPoints: 10,
+                        damageImmunities: ["poison", "psychic"],
+                        damageToSource: "none",
+                        regrowsAt: "source_next_turn_start",
+                      },
+                    },
+                    {
                       kind: "forced_movement",
                       direction: "straight_away_from_source",
                       distance: { kind: "up_to", feet: 15 },
@@ -1309,6 +1325,7 @@ describe("Surface trace interpreter", () => {
       "grapple_target\nescape DC 15\ntarget size <= large\nholds up to 1\nrestrained while grappled\nnot targetable by procedure 3",
       "grapple_target\nescape DC 13 with disadvantage\nholds up to 2",
       SMOTHERING_GRAPPLE_LABEL,
+      DESTRUCTIBLE_GRAPPLE_LABEL,
     ].map(requireNode);
     const movementsAndSaves = [
       "forced_movement\nup_to 15 feet straight_away_from_source",
@@ -1528,6 +1545,11 @@ describe("Surface trace interpreter", () => {
         category: "effect",
         atomKind: "grapple_target",
         label: SMOTHERING_GRAPPLE_LABEL,
+      },
+      {
+        category: "effect",
+        atomKind: "grapple_target",
+        label: DESTRUCTIBLE_GRAPPLE_LABEL,
       },
       {
         category: "effect",

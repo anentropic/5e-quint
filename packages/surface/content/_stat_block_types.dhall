@@ -327,6 +327,14 @@ let Smothering : Type =
       , halvesDamageAndTargetTakesTheSame : Bool
       }
 
+let DestructiblePart : Type =
+      { armorClass : Natural
+      , hitPoints : Natural
+      , damageImmunities : List Text
+      , damageToSource : Text
+      , regrowsAt : Text
+      }
+
 let DetachCheck : Type = { ability : Text, skill : Text, dc : Natural }
 
 let Detach : Type =
@@ -353,6 +361,7 @@ let Effect : Type =
       , escapeCheckRollMode : Optional Text
       , preventsTeleportation : Optional Bool
       , smothering : Optional Smothering
+      , destructiblePart : Optional DestructiblePart
       , grantedAttackProcedureOrdinal : Optional Natural
       , direction : Optional Text
       , distance : Optional ForcedMovementDistance
@@ -391,6 +400,7 @@ let defaultEffect : Effect =
       , escapeCheckRollMode = None Text
       , preventsTeleportation = None Bool
       , smothering = None Smothering
+      , destructiblePart = None DestructiblePart
       , grantedAttackProcedureOrdinal = None Natural
       , direction = None Text
       , distance = None ForcedMovementDistance
@@ -693,6 +703,7 @@ let GrappleTargetInput : Type =
       , escapeCheckRollMode : Optional Text
       , preventsTeleportation : Optional Bool
       , smothering : Optional Smothering
+      , destructiblePart : Optional DestructiblePart
       }
 
 let defaultGrappleTarget =
@@ -702,6 +713,7 @@ let defaultGrappleTarget =
       , escapeCheckRollMode = None Text
       , preventsTeleportation = None Bool
       , smothering = None Smothering
+      , destructiblePart = None DestructiblePart
       }
 
 let smothering : { condition : Text, turnStartDamage : DamageInput } -> Optional Smothering =
@@ -718,6 +730,26 @@ let smothering : { condition : Text, turnStartDamage : DamageInput } -> Optional
           , halvesDamageAndTargetTakesTheSame = True
           }
 
+let destructiblePart
+    : { armorClass : Natural
+      , hitPoints : Natural
+      , damageImmunities : NonEmpty Text
+      } ->
+        Optional DestructiblePart =
+      λ ( input
+        : { armorClass : Natural
+          , hitPoints : Natural
+          , damageImmunities : NonEmpty Text
+          }
+        ) ->
+        Some
+          { armorClass = input.armorClass
+          , hitPoints = input.hitPoints
+          , damageImmunities = nonEmptyToList Text input.damageImmunities
+          , damageToSource = "none"
+          , regrowsAt = "source_next_turn_start"
+          }
+
 let grappleTarget : GrappleTargetInput -> Effect =
       λ(input : GrappleTargetInput) ->
         defaultEffect
@@ -730,6 +762,7 @@ let grappleTarget : GrappleTargetInput -> Effect =
             , escapeCheckRollMode = input.escapeCheckRollMode
             , preventsTeleportation = input.preventsTeleportation
             , smothering = input.smothering
+            , destructiblePart = input.destructiblePart
             }
 
 let upToFeet : Natural -> ForcedMovementDistance =
@@ -1898,6 +1931,7 @@ in  { Effect
     , grappleTarget
     , defaultGrappleTarget
     , smothering
+    , destructiblePart
     , upToFeet
     , exactlyFeet
     , pushTarget

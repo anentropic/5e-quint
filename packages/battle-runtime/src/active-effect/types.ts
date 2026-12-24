@@ -96,6 +96,7 @@ import type {
   BattleActiveEffectExpiration,
   BattleAttachmentActiveEffectExpiration,
   BattleGrappleActiveEffectExpiration,
+  BattleSourceTurnActiveEffectExpiration,
   BattleFireActiveEffectExpiration,
 } from "./expiration.ts";
 
@@ -853,6 +854,17 @@ export type SmotheringGrappleActiveEffect = BattleActiveEffectSource &
     readonly expiresAt: BattleGrappleActiveEffectExpiration;
   };
 
+/**
+ * A body part the creature grapples with, destroyed: "a destroyed tentacle
+ * regrows at the start of the roper's next turn". It is on the grappler itself,
+ * one for each part, and `sourceProcedureRef` is the attack made with the part.
+ */
+export type GrapplingPartDestroyedActiveEffect = BattleActiveEffectSource &
+  BattleReplayAddressableEffect & {
+    readonly kind: "grapplingPartDestroyed";
+    readonly expiresAt: BattleSourceTurnActiveEffectExpiration;
+  };
+
 export type BattleActiveEffect = (
   | (BattleUnitFeatureEffectBase & {
       readonly kind: "bardicInspirationDie";
@@ -962,6 +974,7 @@ export type BattleActiveEffect = (
   | BurningActiveEffect
   | AttachedMonsterActiveEffect
   | SmotheringGrappleActiveEffect
+  | GrapplingPartDestroyedActiveEffect
   | (BattleSpellEffectBase & {
       readonly kind: "abilityD20TestRollModeEndTurnSave";
       readonly ability: Ability;
@@ -1626,6 +1639,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "burning",
   "attachedMonster",
   "smotheringGrapple",
+  "grapplingPartDestroyed",
 ] as const satisfies readonly BattleActiveEffect["kind"][];
 
 type MissingBattleActiveEffectKind = Exclude<

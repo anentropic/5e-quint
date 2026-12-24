@@ -31,7 +31,10 @@ import { spellSelectionResolution } from "../needs-holes-result.ts";
 import { invalidResult } from "../result-helpers.ts";
 import { fillsBelongToSpellCastHoles } from "../fill-hole-protocol.ts";
 import { ATTACK_TARGET_HOLE_ID } from "../battle-runtime-protocol.ts";
-import { battleCreatureAfterConditionRemoval } from "../spell-condition-effects-helpers.ts";
+import {
+  battleCreatureAfterConditionRemoval,
+  grapplesAfterConditionRemoval,
+} from "../spell-condition-effects-helpers.ts";
 import { sameStringSet } from "../spells-execution-facts.ts";
 import { creatureTargetSelection } from "../spells-profiles-support.ts";
 import { spellTargetHole } from "../spells-holes-fills.ts";
@@ -913,6 +916,7 @@ function applyConditionRemovalProtectionEffect(
     ];
     return {
       ...nextState,
+      grapples: grapplesAfterConditionRemoval(nextState, targetId, [condition]),
       combatants: new Map(nextState.combatants).set(targetId, {
         ...allocation.owner,
         activeEffects,

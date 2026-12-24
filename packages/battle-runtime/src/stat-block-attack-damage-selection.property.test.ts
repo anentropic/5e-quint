@@ -23,6 +23,7 @@ import {
   statBlockAlternativeDamageComponentRef,
   statBlockAttackDamageSelection,
   statBlockAttackDamageSelectionKey,
+  statBlockAttackDamageSelectionUsesOnlyComponentNotation,
   statBlockAttackDamageSelectionsEqual,
   statBlockBaseDamageComponentOrdinal,
   statBlockBaseDamageComponentRef,
@@ -192,6 +193,26 @@ describe("Stat Block per-component damage selection properties", () => {
       ),
       { numRuns: 100 },
     );
+  });
+
+  it("reads the selection of an attack that deals no damage in either notation", () => {
+    const [selected, ...others] = selectedStatBlockAttackDamageOptions({
+      baseComponents: [],
+    });
+    expect(selected).toEqual({ baseComponents: [] });
+    expect(others).toEqual([]);
+
+    const selection = Result.getOrThrow(
+      parseStatBlockAttackDamageSelection([]),
+    );
+    for (const notation of ["rolled", "static"] as const) {
+      expect(
+        statBlockAttackDamageSelectionUsesOnlyComponentNotation(
+          selection,
+          notation,
+        ),
+      ).toBe(true);
+    }
   });
 
   it.each(INVALID_COMPONENT_ROLE_SELECTIONS)("$name", ({ selection }) => {

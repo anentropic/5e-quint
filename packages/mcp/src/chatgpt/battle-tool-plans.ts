@@ -230,6 +230,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Use when the table rules that something, such as teleportation or a push, moved an attached monster and its target apart. It costs neither of them anything.",
   },
+  report_grappling_part_destroyed: {
+    family: "events",
+    description:
+      "Use when damage has destroyed a body part a monster grapples with, such as a Roper's tentacle, whether or not it holds a creature. The table tracks that part's Hit Points, with the Armor Class, Hit Points and Immunities the attack prints, and damage to it doesn't hurt the monster. A creature it held is freed, and the monster has one part fewer until its next turn starts.",
+  },
   report_linked_defense_separation: {
     family: "events",
     description:

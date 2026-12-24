@@ -131,6 +131,7 @@ export function supportedStatBlockAttackDamage(
 ): StatBlockAttackDamage | null {
   const effects = supportedStatBlockAttackDamageEffects(attack);
   if (effects === null) return null;
+  if (hitOnlyGrapples(attack.onHit)) return { baseComponents: [] };
   const baseComponents = referencedStatBlockBaseDamageComponents(effects);
   if (baseComponents === null) return null;
   const alternative = supportedStatBlockAttackAlternativeDamage(attack.onHit);
@@ -167,6 +168,21 @@ export function supportedStatBlockAttackDamage(
     })),
     Match.when({ kind: "unsupported" }, () => null),
     Match.exhaustive,
+  );
+}
+
+/**
+ * Whether the hit grapples its target and deals no damage, like the Roper's
+ * Tentacle. A grapple that replaces the hit's damage needs that damage.
+ */
+function hitOnlyGrapples([
+  effect,
+  ...otherEffects
+]: CreatureAttackRollMechanics["onHit"]): boolean {
+  return (
+    otherEffects.length === 0 &&
+    statBlockAttackHitEffectIsGrapple(effect) &&
+    effect.smothering === undefined
   );
 }
 
@@ -445,25 +461,16 @@ export function selectedStatBlockAttackRollOptions(
 export function selectedStatBlockAttackDamageOptions(
   damage: StatBlockAttackDamage,
 ): readonly SelectedStatBlockAttackDamage[] {
-  const [firstBaseComponent, ...remainingBaseComponents] =
-    damage.baseComponents;
-  const firstComponentOptions =
-    selectedStatBlockDamageComponentOptions(firstBaseComponent);
-  const baseOptions = remainingBaseComponents.reduce<
-    readonly ReadonlyNonEmptyArray<SelectedStatBlockAttackDamageComponent>[]
+  const baseOptions = damage.baseComponents.reduce<
+    readonly (readonly SelectedStatBlockAttackDamageComponent[])[]
   >(
     (options, component) =>
       options.flatMap((baseOption) =>
         selectedStatBlockDamageComponentOptions(component).map(
-          (
-            selectedComponent,
-          ): ReadonlyNonEmptyArray<SelectedStatBlockAttackDamageComponent> => [
-            ...baseOption,
-            selectedComponent,
-          ],
+          (selectedComponent) => [...baseOption, selectedComponent],
         ),
       ),
-    firstComponentOptions.map((component) => [component]),
+    [[]],
   );
   const options: readonly SelectedStatBlockAttackDamageComponents[] =
     baseOptions.flatMap((baseComponents) =>
@@ -575,8 +582,6 @@ export function selectedStatBlockAttackDamageHasCanonicalComponentRefs(
 ): boolean {
   const { advantageBonus, straightMovementBonus } = damage;
   const alternative = damage.alternative?.component;
-  const [firstBaseComponent, ...remainingBaseComponents] =
-    damage.baseComponents;
   return (
     componentFillsItsOwnRole(
       advantageBonus,
@@ -591,8 +596,7 @@ export function selectedStatBlockAttackDamageHasCanonicalComponentRefs(
       statBlockAlternativeDamageComponentRef,
     ) &&
     statBlockAttackDamageComponentRefsMatchSelectionRoles([
-      firstBaseComponent.componentRef,
-      ...remainingBaseComponents.map(({ componentRef }) => componentRef),
+      ...damage.baseComponents.map(({ componentRef }) => componentRef),
       ...(advantageBonus === undefined ? [] : [advantageBonus.componentRef]),
       ...(straightMovementBonus === undefined
         ? []
