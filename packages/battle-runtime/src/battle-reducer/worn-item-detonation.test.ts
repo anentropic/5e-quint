@@ -6,7 +6,7 @@
 // (save DC 15). You can hurl multiple beads, or even the whole necklace, at one
 // time. When you do so, increase the damage of the Fireball by 1d6 for each bead
 // after the first (maximum 12d6)."
-import { unitId } from "@dnd/shared/game-facts";
+import { statBlockId, unitId } from "@dnd/shared/game-facts";
 import {
   DieRollResult,
   DifficultyClass,
@@ -19,6 +19,7 @@ import {
   wornItemThrownDetonation,
   type WornItem,
 } from "@dnd/shared-algebras/worn-item-algebra";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 import {
@@ -36,11 +37,17 @@ import {
   combatantId,
   damageRollFillWithGroups,
   findHole,
+  goblinId,
+  requireCharacterUnitProcedureRefForTest,
   resolveBattleSubject,
   savingThrowOutcomeFill,
   spellRecord,
   startBattleSessionRight,
+  statBlockCatalog,
+  statBlockCreatureInit,
   supportedBattleUnitRef,
+  targetFill,
+  unitFeatureDecisionFill,
   unitLibrary,
   wizardSpellcasting,
 } from "../battle-runtime.test-support.ts";
@@ -61,6 +68,8 @@ import {
   type BattleRuntimeSession,
   type CombatantId,
 } from "../index.ts";
+import { battleStateWithMagicResistanceForTest } from "../magic-resistance.test-support.ts";
+import { syntheticMarkedDamageFeature } from "../marked-secondary-damage.test-support.ts";
 import { requireCombatant } from "../unit-profile-admission-creature-fixture.test-support.ts";
 import { battleStateWithGroundObjects } from "./battle-object-lifecycle.ts";
 import { heldItemBattleObjectId } from "./character-effective-loadout.ts";
@@ -103,10 +112,12 @@ function necklaceSession({
   beads = 3,
   thrower = {},
   near = {},
+  statBlocks = [],
 }: {
   readonly beads?: number;
   readonly thrower?: Seed;
   readonly near?: Seed;
+  readonly statBlocks?: readonly Parameters<typeof statBlockCreatureInit>[0][];
 } = {}): BattleRuntimeSession {
   const other = { initiative: 10, currentHp: 60, maxHp: 60 };
   return startBattleSessionRight({
@@ -121,6 +132,7 @@ function necklaceSession({
       }),
       characterSeed({ ...other, ...near, combatantId: nearId }),
       characterSeed({ ...other, initiative: 5, combatantId: farId }),
+      ...statBlocks.map(statBlockCreatureInit),
     ],
   });
 }
@@ -419,7 +431,7 @@ describe("a Necklace of Fireballs", () => {
       }),
     ]) {
       expect(throws(unavailable)).toEqual([]);
-      expect(stale(unavailable)).not.toBe("needsHoles");
+      expect(stale(unavailable)).toBe("staleSubject");
     }
     expect(throws(necklaceSession({ beads: 0 }))).toEqual([]);
     const notTheirTurn = necklaceSession({ thrower: { initiative: 1 } });
@@ -455,6 +467,17 @@ describe("a Necklace of Fireballs", () => {
     expect(refusal(session, [areaFill(hole, [[nearId, false]])])).toBe(
       "Name each creature in the area once, from the creatures the hole lists.",
     );
+  });
+});
+
+test("Magic Resistance gives Advantage on the detonation's save", () => {
+  const session = necklaceSession({ statBlocks: [{ initiative: 1 }] });
+  const resistant = battleRuntimeSessionWithState(
+    session,
+    battleStateWithMagicResistanceForTest(session.state, goblinId),
+  );
+  expect(throwOf(resistant).hole).toMatchObject({
+    targetRollModes: [{ targetId: goblinId, rollMode: "advantage" }],
   });
 });
 
@@ -533,7 +556,7 @@ describe("what a detonation refuses", () => {
     );
     expect(
       refusal(session, [save, damageRollFillWithGroups(damage, ones(7))]),
-    ).toBeDefined();
+    ).toBe("filled dice count does not match current phase");
     expect(refusal(session, [save, roll, roll])).toBe(
       "The answer does not settle the offered damage lifecycle.",
     );
@@ -662,6 +685,105 @@ describe("what the detonation's damage asks", () => {
       answered({ kind: "ordinaryDamage" } as typeof replacement),
     );
     expect(requireCombatant(fallen, nearId).hp).toBe(0);
+  });
+
+  test("a familiar that a mark's extra damage already took out takes nothing more", () => {
+    const familiarId = combatantId("bead-familiar");
+    const opening = necklaceSession({
+      thrower: {
+        classLevels: [{ className: "ranger", level: 11 }],
+        characterUnitRefs: [syntheticMarkedDamageFeature()],
+        spellcasting: {
+          ...wizardSpellcasting({
+            cantrips: [],
+            preparedSpells: [spellRecord("hunters_mark")],
+          }),
+          spellcastingSource: {
+            tag: "classSpellcasting",
+            className: "ranger",
+            abilityModifier: 3,
+          },
+        },
+      },
+      statBlocks: [
+        {
+          combatantId: familiarId,
+          initiative: 1,
+          currentHp: 1,
+          statBlock: assertStatBlockForTest(
+            statBlockCatalog,
+            statBlockId("stat_block_bat"),
+          ),
+        },
+      ],
+    });
+    const cast = discoverBattleActs(opening).find(
+      ({ subject }) => subject.tag === "bonusActionSpell",
+    );
+    if (cast === undefined) throw new Error("Expected the Ranger's mark.");
+    const marked = resolveBattleSubject({
+      state: opening.state,
+      subject: cast.subject,
+      fills: [targetFill(findHole(cast.initialHoles, "targetChoice"), nearId)],
+    });
+    if (marked.tag !== "resolved") throw new Error("Expected the mark.");
+    const session = battleRuntimeSessionWithState(opening, {
+      ...marked.state,
+      companions: new Map([
+        [
+          farId,
+          {
+            status: "present",
+            formAccess: "spawnedCompanion",
+            ownerId: farId,
+            identity: { tag: "battleOnly" },
+            protocol: { tag: "ordinaryFamiliarLikeOneAtATime" },
+            creatureTypeOverride: "fey",
+            combatantId: familiarId,
+            placement: { kind: "unoccupiedSpaceWithinSpellRange" },
+          },
+        ],
+      ]),
+    });
+    const { table, subject, damage } = thrown(session, [
+      [nearId, false],
+      [familiarId, false],
+      [farId, false],
+    ]);
+    const decision = table.hole(
+      table.answer(subject, damageRollFillWithGroups(damage, ones(8))),
+      "unitFeatureDecision",
+    );
+    const choice = table.hole(
+      table.answer(subject, unitFeatureDecisionFill(decision, "use")),
+      "targetChoice",
+    );
+    const extra = table.hole(
+      table.answer(
+        subject,
+        targetFill(choice, familiarId, [
+          {
+            kind: "visibleSecondaryDamageTarget",
+            observerId: throwerId,
+            originalTargetId: nearId,
+            targetId: familiarId,
+            sourceProcedureRef: requireCharacterUnitProcedureRefForTest(
+              session,
+              throwerId,
+              "synthetic_mark_echo",
+            ),
+            distanceFromOriginalTargetFeet: movementFeet(5),
+          },
+        ]),
+      ),
+      "rolledDice",
+    );
+    const state = settledState(
+      table.tryAnswer(subject, damageRollFillWithGroups(extra, [[6]])),
+    );
+    expect(state.combatants.has(familiarId)).toBe(false);
+    expect(damageTo(session, state, nearId)).toBe(8);
+    expect(damageTo(session, state, farId)).toBe(8);
   });
 
   test("a creature it damages can answer with Hellish Rebuke", () => {
