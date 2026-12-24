@@ -8,7 +8,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 import { attackRequiresObjectFlammability } from "./burning.ts";
 import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
-import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
+import { attackMayTarget } from "./attack-target-permission.ts";
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
 import { projectileDeflectionRequest } from "./projectile-deflection.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
@@ -863,7 +863,7 @@ export function attackTargetChoices(
   return combatantIdsOnBattlefield(state).filter(
     (id) =>
       id !== actorId &&
-      attackerHoldsLetAttackTarget({
+      attackMayTarget({
         state,
         attackerId: actorId,
         targetId: id,

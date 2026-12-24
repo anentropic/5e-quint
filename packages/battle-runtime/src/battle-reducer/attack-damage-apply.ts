@@ -145,6 +145,7 @@ import {
   activeDruidWildShape,
   activeDruidWildShapeEffect,
 } from "./druid-wild-shape.ts";
+import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
 import {
   unarmedStrikeWithRaisedStrength,
   weaponAttackWithAbilityScoresInEffect,
@@ -1217,6 +1218,8 @@ function weaponAttackWithActiveSpellEffects(
     state,
     actor.combatantId,
     weaponAttackWithMagicHitDamageType(
+      state,
+      actor.combatantId,
       weaponAttackWithActiveSacredWeapon(
         actor,
         weaponAttackWithActiveSpellOverride(
@@ -1231,18 +1234,32 @@ function weaponAttackWithActiveSpellEffects(
   );
 }
 
-/** The magic weapon's own damage type joins the types its hit can deal. */
+/**
+ * The magic weapon's own damage type joins the types its hit can deal, unless
+ * its wielder is inside an Antimagic Field. For the target, see
+ * `attackMayTarget`.
+ */
 function weaponAttackWithMagicHitDamageType(
+  state: BattleState,
+  attackerId: CombatantId,
   attack: BoundCharacterWeaponAttackActionOption,
 ): BoundCharacterWeaponAttackActionOption;
 function weaponAttackWithMagicHitDamageType(
+  state: BattleState,
+  attackerId: CombatantId,
   attack: CharacterWeaponAttackActionOption,
 ): CharacterWeaponAttackActionOption;
 function weaponAttackWithMagicHitDamageType(
+  state: BattleState,
+  attackerId: CombatantId,
   attack: CharacterWeaponAttackActionOption,
 ): CharacterWeaponAttackActionOption {
   const { damage } = attack.weapon;
-  if (damage.kind !== "dice") return attack;
+  if (
+    damage.kind !== "dice" ||
+    combatantInsideActiveMagicSuppressionEmanation(state, attackerId)
+  )
+    return attack;
   const choices = attack.damageTypeChoices ?? [damage.damageType];
   const offered = damageTypesWithMagicHitDamageType(attack.weapon, choices);
   const [first, second, ...others] = offered;

@@ -55,14 +55,21 @@ const JAVELIN = equipmentItemIdForTest(
   "magic_item_javelin_of_lightning",
 );
 const BOLT = `Throw ${JAVELIN} as a bolt.`;
-const STAB = "Take the Attack action with Javelin (magic).";
-const LIGHTNING_STAB =
-  "Take the Attack action with Javelin (magic, lightning).";
+const SPENT_STAB = "Take the Attack action with Javelin (magic, bolt spent).";
+const SPENT_LIGHTNING_STAB =
+  "Take the Attack action with Javelin (magic, bolt spent, lightning).";
+const THROW = "Take the Attack action by throwing Javelin (magic).";
+const LIGHTNING_THROW =
+  "Take the Attack action by throwing Javelin (magic, lightning).";
+const SPENT_THROW =
+  "Take the Attack action by throwing Javelin (magic, bolt spent).";
+const SPENT_LIGHTNING_THROW =
+  "Take the Attack action by throwing Javelin (magic, bolt spent, lightning).";
 const OGRE_HIT_POINTS = 68;
 const STRENGTH_MODIFIER = 4;
 
-/** A Fighter 5 with one Javelin of Lightning in hand, who acts first. */
-function thrower() {
+/** A Fighter 5 with a Javelin of Lightning in hand, who acts first. */
+function thrower(javelins = 1) {
   const build = levelFiveLegalFighterBuild();
   return characterSheet({
     characterIdText: CHARACTER,
@@ -72,17 +79,20 @@ function thrower() {
       ...build,
       equipment: {
         ...build.equipment,
-        owned: [ownedWeapon(JAVELIN)],
+        owned: [ownedWeapon(JAVELIN, javelins)],
         loadout: { weapon: { itemId: JAVELIN, grip: "one_handed" } },
       },
     },
   });
 }
 
-const javelinAnd = (monsterId: typeof OGRE | typeof RAKSHASA) =>
+const javelinAnd = (
+  monsterId: typeof OGRE | typeof RAKSHASA,
+  javelins?: number,
+) =>
   battleOf({
     battleIdText: "battle:javelin",
-    characters: [thrower()],
+    characters: [thrower(javelins)],
     monsters: [
       monsterBattleInput(
         combatantId(monsterId),
@@ -165,12 +175,12 @@ test.each(SURFACES)(
       // The javelin is back in hand for a level 5 Fighter's other attack.
       const afterwards = await offered();
       expect(afterwards).toEqual(
-        expect.arrayContaining([STAB, LIGHTNING_STAB]),
+        expect.arrayContaining([SPENT_STAB, SPENT_LIGHTNING_STAB]),
       );
       expect(afterwards).not.toContain(BOLT);
       const stabQuestions: Json[] = [];
       const afterStab = await taken(
-        LIGHTNING_STAB,
+        SPENT_LIGHTNING_STAB,
         noting(stabQuestions),
         attacksFrom(OGRE, 5),
         hits,
@@ -216,9 +226,36 @@ test.each(SURFACES)(
         ],
       });
       const beforeDawn = await offered();
-      expect(beforeDawn).toContain(LIGHTNING_STAB);
+      expect(beforeDawn).toContain(SPENT_LIGHTNING_STAB);
       expect(beforeDawn).not.toContain(BOLT);
       await table.goesOn();
+    });
+  },
+  SHARED_HOST_TEST_TIMEOUT_MILLISECONDS,
+);
+
+test.each(SURFACES)(
+  "%s: a javelin whose bolt is spent is told apart from one that has it",
+  async (surface) => {
+    await Table.play(surface, javelinAnd(OGRE, 2), async (table) => {
+      const thrown = async () =>
+        new Set(
+          (await table.acts())
+            .map(({ summary }) => summary)
+            .filter((summary) => /throw/i.test(summary)),
+        );
+      const SECOND_BOLT = `Throw ${JAVELIN}#2 as a bolt.`;
+      const plain = [THROW, LIGHTNING_THROW];
+      expect(await thrown()).toEqual(new Set([...plain, BOLT, SECOND_BOLT]));
+      await table.act(bolts, [
+        failsSave(OGRE, lineTo(OGRE)),
+        rollsSpellDamage(1, 2, 3, 4),
+      ]);
+      expect(await thrown()).toEqual(
+        new Set([...plain, SPENT_THROW, SPENT_LIGHTNING_THROW, SECOND_BOLT]),
+      );
+      await table.goesOn();
+      expect(await usesSpent(table)).toMatchObject([{ spentCopies: 1 }]);
     });
   },
   SHARED_HOST_TEST_TIMEOUT_MILLISECONDS,
@@ -318,9 +355,9 @@ const WRONG_SAVES: readonly (readonly [wrong: Answer, reason: string])[] = [
 const WRONG_DICE = [rollsSpellDamage(1, 2, 3), rollsSpellDamage(1, 2, 3, 7)];
 
 test.each(SURFACES)(
-  "%s: no wrong answer to the bolt's questions is taken, or holds up the battle",
+  "%s: no wrong answer to the bolt's questions is taken, or holds up the battle, also after the game was saved",
   async (surface) => {
-    await Table.play(surface, javelinAnd(OGRE), async (table) => {
+    await Table.playSaved(surface, javelinAnd(OGRE), async (table) => {
       const untouched = await stateOf(table);
       for (const [wrong, reason] of WRONG_SAVES) {
         await expect(table.act(bolts, [wrong])).rejects.toThrow(reason);
@@ -331,6 +368,7 @@ test.each(SURFACES)(
       await expect(table.act(bolts, [rightSave])).rejects.toThrow(
         "Nobody answers",
       );
+      await table.reopen();
       const open = await table.played("read_battle_state", {});
       for (const wrong of WRONG_DICE)
         await expect(table.settle(open, [wrong])).rejects.toThrow("filled di");

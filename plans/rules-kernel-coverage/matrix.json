@@ -10406,13 +10406,14 @@
         "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core.qnt",
         "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
       ],
-      "reason": "A character with the weapon in hand, or carried with a hand free to draw it, gives up one attack of the Attack action and the weapon's one use to throw it as a bolt. The table picks a target creature within the range the weapon prints and names it and every other creature in the Line except the thrower. Each saves against the printed DC, and one roll of the printed dice is dealt to all of them, half on a success. The weapon is in the thrower's hand afterwards and has no bolt for the rest of the battle. A weapon on the ground, a spent use, a Wild Shape form, an Antimagic Field and an Attack action without an attack left offer no throw. An ordinary hit with the weapon can deal the magic damage type instead of the one it replaces.",
+      "reason": "A character with the weapon in hand, or carried with a hand free to draw it, gives up one attack of the Attack action and the weapon's one use to throw it as a bolt. The table picks a target creature within the range the weapon prints and names it and every other creature in the Line except the thrower. Each saves against the printed DC, and one roll of the printed dice is dealt to all of them, half on a success. The weapon is in the thrower's hand afterwards and has no bolt for the rest of the battle. A weapon on the ground, a spent use, a Wild Shape form that doesn't wield the weapon, an Antimagic Field and an Attack action without an attack left offer no throw. An ordinary hit with the weapon can deal the magic damage type instead of the one it replaces, unless its wielder or its target is inside an Antimagic Field.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/procedure-admission/weapon-magic-template.ts",
         "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
         "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
-        "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts"
+        "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-target-permission.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [

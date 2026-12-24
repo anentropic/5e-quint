@@ -3512,10 +3512,20 @@ Disadvantage.
 A javelin that is stowed can be drawn for the throw, as for any Thrown weapon,
 if a hand is free for it. The weapon ends in that hand, never on the ground. The
 attack it replaces then allows one weapon to be equipped or stowed after it. A
-Wild Shape form throws no bolt.
+Wild Shape form throws a bolt only with a weapon that it wields.
 
 A bolt isn't offered for an attack outside the Attack action: a Reaction, a
 Bonus Action attack, or the extra attack of the Light property.
+
+Lightning or Piercing is chosen with the attack, before its roll, as for every
+weapon with a choice of damage types. Inside an Antimagic Field, or against a
+target inside one, the hit deals only Piercing.
+
+**Not supported yet:** a readied attack can't become a bolt. No weapon can be
+equipped or stowed before the bolt as part of the same attack. A javelin isn't
+drawn for the bolt into an off hand whose owner has no main weapon in hand, such
+as a caster with a wand in the other hand, though it can be thrown as an
+ordinary attack.
 
 Copies of the weapon are alike, so a character who has some with the bolt left
 has those in hand first when a battle starts. An identified dawn gives every

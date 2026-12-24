@@ -1256,7 +1256,7 @@ export const OPERATION_ACCOUNTING = {
       "operation",
       "runtimeCommand.throwWeaponAsBolt",
       at(
-        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt.ts",
+        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
         "resolveWeaponBoltThrow",
       ),
       REASONS.admittedSubject,

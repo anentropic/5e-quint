@@ -35,7 +35,8 @@ module thrownWeaponBoltCore {
   type BoltThrower = {
     // Attacks the Attack action still gives this turn.
     attacksLeft: int,
-    inOwnForm: bool,
+    // Its own form, or a Wild Shape form that wields the weapon.
+    formWieldsWeapon: bool,
     insideAntimagic: bool,
   }
 
@@ -74,7 +75,7 @@ module thrownWeaponBoltCore {
     weapon.boltReady,
     reachesHand(weapon),
     thrower.attacksLeft >= 1,
-    thrower.inOwnForm,
+    thrower.formWieldsWeapon,
     not(thrower.insideAntimagic),
   }
 
@@ -115,9 +116,15 @@ module thrownWeaponBoltCore {
     }
   }
 
-  // The magic type stands in for one type of the hit, and is one more choice.
-  pure def hitDamageTypes(types: Set[str], replaced: str, magicType: str): Set[str] =
-    if (types.contains(replaced)) types.union(Set(magicType)) else types
+  // The magic type stands in for one type of the hit, and is one more choice
+  // while neither the wielder nor the target is inside an Antimagic Field.
+  pure def hitDamageTypes(
+    types: Set[str],
+    replaced: str,
+    magicType: str,
+    magicWorks: bool,
+  ): Set[str] =
+    if (types.contains(replaced) and magicWorks) types.union(Set(magicType)) else types
 
   // Copies are alike, so the first ones the battle binds have their use left.
   pure def copyIsReady(owned: OwnedBolts, copy: int): bool =

@@ -11,11 +11,7 @@
 // a successful one. Immediately after dealing this damage, the weapon reappears
 // in your hand. This property can't be used again until the next dawn."
 import { statBlockId, unitId } from "@dnd/shared/game-facts";
-import {
-  DieRollResult,
-  DifficultyClass,
-  movementFeet,
-} from "@dnd/shared/types";
+import { DieRollResult } from "@dnd/shared/types";
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { Result } from "effect";
@@ -49,7 +45,6 @@ import {
   statBlockCreatureInit,
   testBattleCreatureStateWithConditions,
   startBattleSessionRight,
-  testCharacterWeaponAttackForUnit,
   testDaggerAttack,
   testShortswordAttack,
   unitLibrary,
@@ -60,7 +55,6 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import { battleTable } from "../battle-table.test-support.ts";
-import type { WeaponThrownBoltTemplateMagic } from "../character-weapon-execution-schema.ts";
 import {
   discoverBattleActs,
   type BattleRuntimeSession,
@@ -68,7 +62,10 @@ import {
 } from "../index.ts";
 import { requireCombatant } from "../unit-profile-admission-creature-fixture.test-support.ts";
 import { ATTACK_ACTION_ATTACK_COUNT_SCALING_SUPPORT_PROFILE } from "../unit-feature-support.ts";
-import { damageTypesWithMagicHitDamageType } from "./attack-damage-apply.ts";
+import {
+  attackActionOptionsForActor,
+  damageTypesWithMagicHitDamageType,
+} from "./attack-damage-apply.ts";
 import { battleStateWithGroundObjects } from "./battle-object-lifecycle.ts";
 import {
   characterBoundWeaponAttacks,
@@ -78,39 +75,21 @@ import {
   ownedWeaponIsHeld,
   stateWithOwnedWeaponChange,
 } from "./owned-weapon-custody.ts";
+import {
+  type BoltState,
+  javelinOfLightning as javelin,
+  javelinUnitId,
+} from "./thrown-weapon-bolt.test-support.ts";
 
 const throwerId = combatantId("bolt-thrower");
 const targetId = combatantId("bolt-target");
 const behindId = combatantId("bolt-behind");
-const javelinUnitId = unitId("weapon_javelin");
 const javelinId = battleObjectId("main:weapon_javelin");
 const secondJavelinId = battleObjectId("main:weapon_javelin#2");
 const offHandJavelinId = battleObjectId("off:weapon_javelin");
 const daggerId = battleObjectId("main:weapon_dagger");
 
 type Seed = Omit<Partial<Parameters<typeof characterSeed>[0]>, "combatantId">;
-type BoltState = WeaponThrownBoltTemplateMagic["boltState"];
-
-function javelin(boltState: BoltState = "ready") {
-  const attack = testCharacterWeaponAttackForUnit(javelinUnitId);
-  const magic: WeaponThrownBoltTemplateMagic = {
-    kind: "thrownBoltTemplate",
-    templateUnitId: unitId("magic_item_javelin_of_lightning"),
-    variantId: "magic_item_javelin_of_lightning",
-    hitDamageType: { from: "piercing", to: "lightning" },
-    bolt: {
-      targetRangeFeet: movementFeet(120),
-      lineWidthFeet: movementFeet(5),
-      save: { ability: "dex", dc: DifficultyClass.make(13) },
-      damage: { damageType: "lightning", dice: 4, dieSize: 6 },
-    },
-    boltState,
-  };
-  return {
-    ...attack,
-    weapon: { ...attack.weapon, magic },
-  };
-}
 
 const held = (boltState?: BoltState): Seed => ({
   attack: javelin(boltState),
@@ -282,6 +261,26 @@ function withAntimagicField(session: BattleRuntimeSession, id: CombatantId) {
           nonOriginCombatantIds: [],
         }),
       }),
+    }),
+  );
+}
+
+function withLightningResistance(
+  session: BattleRuntimeSession,
+  id: CombatantId,
+) {
+  return battleRuntimeSessionWithState(
+    session,
+    battleStateWithAllocatedEffectForTest({
+      state: session.state,
+      ownerId: id,
+      effect: {
+        kind: "damageResistance",
+        sourceProcedureRef: battleProcedureExecutionRefForTest("resistance"),
+        sourceCombatantId: id,
+        damageType: "lightning",
+        expiresAt: { kind: "untilDispelled" },
+      },
     }),
   );
 }
@@ -542,6 +541,16 @@ describe("a Javelin of Lightning thrown as a bolt", () => {
     });
   });
 
+  test("deals Lightning damage, which a creature can resist", () => {
+    const session = withLightningResistance(boltSession(), targetId);
+    const after = thrown(session, [
+      [targetId, false],
+      [behindId, false],
+    ]).session;
+    expect(damageTo(session, after, behindId)).toBe(11);
+    expect(damageTo(session, after, targetId)).toBe(5);
+  });
+
   test("leaves one weapon change to the attack it replaced", () => {
     const { session } = thrown(boltSession(held()));
     const changes = discoverBattleActs(session).flatMap(({ subject }) =>
@@ -643,24 +652,54 @@ describe("the Lightning damage of a Javelin of Lightning's hit", () => {
   });
 
   test("is what the hit deals", () => {
-    const plain = boltSession();
-    const session = withState(
-      plain,
-      battleStateWithAllocatedEffectForTest({
-        state: plain.state,
-        ownerId: targetId,
-        effect: {
-          kind: "damageResistance",
-          sourceProcedureRef: battleProcedureExecutionRefForTest("resistance"),
-          sourceCombatantId: targetId,
-          damageType: "lightning",
-          expiresAt: { kind: "untilDispelled" },
-        },
-      }),
-    );
+    const session = withLightningResistance(boltSession(), targetId);
     // The target's Resistance halves Lightning damage, and not Piercing.
     expect(meleeHitDamage(session, "piercing")).toBe(6 + 3);
     expect(meleeHitDamage(session, "lightning")).toBe(4);
+  });
+
+  test("isn't a choice for a wielder inside an Antimagic Field", () => {
+    const session = withAntimagicField(boltSession(), throwerId);
+    expect(
+      attackSubjects(session).filter(
+        ({ attackDamageType }) => attackDamageType === "lightning",
+      ),
+    ).toEqual([]);
+    expect(
+      attackActionOptionsForActor(session.state, throwerId).flatMap((attack) =>
+        attack.kind === "weapon" && attack.weapon.damage.kind === "dice"
+          ? [attack.weapon.damage.damageType]
+          : [],
+      ),
+    ).toEqual(["piercing", "piercing"]);
+  });
+
+  test("doesn't reach a target inside an Antimagic Field", () => {
+    const outside = boltSession();
+    const inside = withAntimagicField(outside, targetId);
+    const lightning = (session: BattleRuntimeSession) => {
+      const attack = attackSubjects(session).find(
+        ({ attackDamageType }) => attackDamageType === "lightning",
+      );
+      if (attack === undefined) throw new Error("Expected the attack.");
+      return attack.subject;
+    };
+    const subject = lightning(inside);
+    const table = battleTable(inside);
+    const target = table.hole(table.answer(subject), "targetChoice");
+    expect(target).toMatchObject({ choices: [behindId] });
+    // The same answer is taken when the target is outside the aura.
+    const before = battleTable(outside);
+    const fill = attackTargetFill(
+      before.hole(before.answer(subject), "targetChoice"),
+      throwerId,
+      targetId,
+    );
+    expect(before.answer(subject, fill)).toBeDefined();
+    expect(
+      resolveBattleSubject({ state: inside.state, subject, fills: [fill] }).tag,
+    ).toBe("invalid");
+    expect(meleeHitDamage(inside, "piercing")).toBe(6 + 3);
   });
 
   /** What a melee hit that rolls a 6 and adds 3 deals to the target. */
