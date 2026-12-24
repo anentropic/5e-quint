@@ -4482,6 +4482,7 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    ...BattleDamageTakenReactionRequestsFields,
     kind: Schema.Literal("accompaniedTeleportation"),
     sourceProcedureRef: BattleProcedureExecutionRef,
     actorId: CombatantId,

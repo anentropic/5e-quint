@@ -70,6 +70,8 @@ const ANSWER_KINDS = {
   toolPossessionFacts: "tableFact",
   weaponDropPosition: "tableFact",
   abilityCheck: "outcome",
+  // A blocked arrival has failed: cancelling would spare the travellers its damage.
+  accompaniedTeleportation: "outcome",
   attackRoll: "outcome",
   companionReappearanceInitiative: "outcome",
   concentrationSavingThrow: "outcome",

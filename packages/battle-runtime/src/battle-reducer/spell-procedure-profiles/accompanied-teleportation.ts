@@ -45,7 +45,9 @@ import {
   MovementFeet,
 } from "../codec-building-blocks.ts";
 import { fillsOfKind } from "../damage-lifecycle-answers.ts";
+import { damageTakenReactionRequestsField } from "../damage-taken-reaction-requests.ts";
 import { fillsBelongToSpellCastHoles } from "../fill-hole-protocol.ts";
+import { combatantInsideActiveMagicSuppressionEmanation } from "../magic-suppression-action-interdiction.ts";
 import { magicSuppressionTransitInvalidReason } from "../magic-suppression-transit-blocking.ts";
 import { needsHolesResult } from "../needs-holes-result.ts";
 import { invalidResult } from "../result-helpers.ts";
@@ -258,6 +260,15 @@ function accompaniedTeleportationHole(
     actorId,
     invocation.sourceProcedureRef,
   ])}`;
+  const choices = combatantIdsOnBattlefield(state).filter(
+    (combatantId) =>
+      combatantId !== actorId &&
+      !participantIsDead(state, combatantId) &&
+      !grapplePreventsTeleportation(state, combatantId) &&
+      // "those things can't target or otherwise affect anything inside it"
+      // (SRD 5.2.1, spells.md, "Antimagic Field").
+      !combatantInsideActiveMagicSuppressionEmanation(state, combatantId),
+  );
   return {
     kind: PROCEDURE,
     holeId: holeId(key),
@@ -268,13 +279,14 @@ function accompaniedTeleportationHole(
     maxDistanceFeet,
     companion: {
       ...companion,
-      choices: combatantIdsOnBattlefield(state).filter(
-        (combatantId) =>
-          combatantId !== actorId &&
-          !participantIsDead(state, combatantId) &&
-          !grapplePreventsTeleportation(state, combatantId),
-      ),
+      choices,
     },
+    // A blocked arrival's damage reaches the companion from the caster.
+    ...damageTakenReactionRequestsField(state, {
+      damageSourceId: actorId,
+      damagedIds: choices,
+      distanceIsAsked: false,
+    }),
     requiresTableSpatialFact: true,
   };
 }

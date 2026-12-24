@@ -450,7 +450,7 @@ describe("Dimension Door", () => {
     })();
     const transit = (
       destinationInsideAura: boolean,
-    ): readonly BattleMagicSuppressionTransitWitness[] => [
+    ): readonly [BattleMagicSuppressionTransitWitness] => [
       {
         kind: "magicSuppressionTransit",
         sourceCombatantId: spellTargetId,
@@ -459,6 +459,23 @@ describe("Dimension Door", () => {
         destinationInsideAura,
       },
     ];
+
+    test("can't bring a creature inside it, wherever the caster lands", () => {
+      const beside = casting(session, {
+        magicSuppressionTransit: transit(false),
+        companion: companion({
+          combatantId: spellTargetId,
+          magicSuppressionTransit: [
+            { ...transit(true)[0], originInsideAura: true },
+          ],
+        }),
+      });
+      expect(beside.hole.companion.choices).toEqual([allyId]);
+      expectInvalid(
+        beside.resolve(),
+        "The creature brought along must be one of the hole's choices.",
+      );
+    });
 
     test.each([
       ["caster", true, false],
@@ -523,6 +540,16 @@ describe("Dimension Door's blocked arrival", () => {
     expect(hpOf(resolved.state, spellTargetId)).toBe(HP);
     expect(resolved.teleports).toBeUndefined();
     expect(slotSpent(resolved.state)).toBe(1);
+  });
+
+  test("spends the action, and takes a slot of a higher level", () => {
+    const session = teleportBattle({
+      spellSlots: [{ spellLevel: 5, count: 1 }],
+    });
+    expect(session.state.currentTurnResources.actionResources).toHaveLength(1);
+    const { state } = requireResolved(blockedCasting(session).resolve());
+    expect(state.currentTurnResources.actionResources).toEqual([]);
+    expect(slotSpent(state)).toBe(1);
   });
 
   test("damages the caster alone when nobody travels with it", () => {

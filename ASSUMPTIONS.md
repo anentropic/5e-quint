@@ -3333,17 +3333,22 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 arrive in a blocked space, the 4d6 Force damage is rolled once, and both take
 that roll. Neither moves, and the action and the Spell Slot are spent. Each
 answers for itself what the damage asks, such as a Concentration save. The
-caster is damaged first, which matters only when a Warding Bond between them
-makes one of them take both.
+caster is the source of its companion's damage, so the companion can react to it
+(Retaliation, Hellish Rebuke). The caster is damaged first. The order can matter
+when the first damage ends an effect that protects the other, such as a Warding
+Bond or a Bless of the caster. The battle doesn't ask the caster for the order.
 
 The table answers what the battle can't know: the destination, whether the
 companion is willing, how far each of them is from the caster and from the
 destination, and whether the arrival is clear or blocked. The battle refuses a
 destination past 500 feet, a companion farther than 5 feet at either end, a dead
-one, and one that a grapple keeps from teleporting (A158). It refuses a clear
-arrival of both travellers in the same space, since one would block the other.
-It also refuses the whole teleport when either traveller would cross the edge of
-an Antimagic Field.
+one, one inside an Antimagic Field, and one that a grapple keeps from
+teleporting (A158). It refuses a destination 0 feet away, which is no
+teleportation, and a clear arrival of both travellers in the same space, since
+one would block the other. It also refuses the whole teleport when either
+traveller would cross the edge of an Antimagic Field. Any other grapple that the
+teleport takes out of its range is the table's to end, with Release Grapple,
+because the battle doesn't know the new distance.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Dimension Door": "If
 you, the other creature, or both would arrive in a space occupied by a creature
@@ -3353,6 +3358,13 @@ say whether "each take" is one roll or two.
 `.references/srd-5.2.1/playing-the-game.md`, "Damage against Multiple Targets",
 rolls once for an effect that makes several targets save at the same time. This
 damage has no save, but it lands on both at once in the same way.
+`.references/srd-5.2.1/rules-glossary.md`, "Simultaneous Effects", gives the order
+to the person whose turn it is: the caster, who damages itself first here.
+`.references/srd-5.2.1/spells.md`, "Antimagic Field": spells "can't target or
+otherwise affect anything inside it", and "no one can teleport into or out of it".
+`.references/srd-5.2.1/rules-glossary.md`, "Grappling": the condition ends "if the
+distance between the Grappled target and the grappler exceeds the grapple's
+range."
 
 [Teleport](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/accompanied-teleportation.ts) ·
 [Blocked arrival](packages/battle-runtime/src/battle-reducer/blocked-teleportation-arrival.ts) ·

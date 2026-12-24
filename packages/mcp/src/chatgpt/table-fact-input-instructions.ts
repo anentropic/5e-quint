@@ -4,6 +4,7 @@ import {
 } from "@dnd/battle-runtime";
 import { Match } from "effect";
 import {
+  ACCOMPANIED_TELEPORTATION_INSTRUCTION,
   COMPELLED_ROUTE_INSTRUCTION,
   DAMAGE_TAKEN_REACTION_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
@@ -39,6 +40,10 @@ const FACT_INSTRUCTIONS: readonly {
   readonly applies: (hole: BattleHole) => boolean;
   readonly instruction: string;
 }[] = [
+  {
+    applies: ({ kind }) => kind === "accompaniedTeleportation",
+    instruction: ACCOMPANIED_TELEPORTATION_INSTRUCTION,
+  },
   {
     applies: (hole) =>
       "damageTakenReactionRequests" in hole &&

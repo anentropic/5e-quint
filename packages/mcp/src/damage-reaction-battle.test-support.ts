@@ -5,13 +5,13 @@ import { statBlockId, unitId } from "@dnd/shared/game-facts";
 import { classLevel } from "@dnd/shared/types";
 import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spell-battle.test-support.ts";
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
-import { bardLevelPathScenario } from "../../character-creation-runtime/src/bard-level-path-scenario.test-support.ts";
 import { wizardLevelPathScenario } from "../../character-creation-runtime/src/wizard-level-path-scenario.test-support.ts";
 import { fighterLevelPathScenario } from "../../character-creation-runtime/src/fighter-level-path-scenario.test-support.ts";
 import { barbarianLevelPathScenario } from "../../character-creation-runtime/src/barbarian-level-path-scenario.test-support.ts";
 import {
   CLASS_CANTRIP_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
+  WIZARD_PREPARED_SPELL_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
   classUnitId,
@@ -284,9 +284,7 @@ export const twoOgresAnd = (build: Builder) =>
   });
 
 /** A Berserker 10 beside a spellcaster 9, whose turn it is. */
-export function berserkerAndCaster(
-  scenario: typeof bardLevelPathScenario | typeof wizardLevelPathScenario,
-) {
+export function berserkerAndCaster(scenario: ClassLevelPathScenario) {
   return battleOf({
     battleIdText: "battle:retaliation-spells",
     characters: [
@@ -302,6 +300,30 @@ export function berserkerAndCaster(
     monsters: [],
   });
 }
+
+/** The Wizard, who prepares Dimension Door instead of Wall of Fire. */
+const teleporterScenario = {
+  ...wizardLevelPathScenario,
+  levels: {
+    ...wizardLevelPathScenario.levels,
+    8: {
+      choices: wizardLevelPathScenario.levels[8].choices.map((choice) =>
+        choice.choiceKey === WIZARD_PREPARED_SPELL_CHOICE_KEY
+          ? {
+              ...choice,
+              optionIds: choice.optionIds.map((id) =>
+                id === "wall_of_fire" ? "dimension_door" : id,
+              ),
+            }
+          : choice,
+      ),
+    },
+  },
+} satisfies ClassLevelPathScenario;
+
+/** A Berserker 10 beside a Wizard 9 who can cast Dimension Door. */
+export const berserkerAndTeleporter = () =>
+  berserkerAndCaster(teleporterScenario);
 
 /** How the ogre attacks with its Greatclub, on its own turn or as a Reaction. */
 const greatclubSelection = () =>
