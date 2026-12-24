@@ -9,9 +9,13 @@ import {
   testProgression,
 } from "@dnd/character-creation-runtime/test-support";
 import { unitId } from "@dnd/shared/game-facts";
-import { Schema } from "effect";
+import type { SpellRecord } from "@dnd/surface/surface/types";
+import { Option, Schema } from "effect";
 import { expect, test } from "vitest";
-import { createMcpPlaySessionRoot } from "./composition-root.ts";
+import {
+  createMcpApplicationServices,
+  createMcpPlaySessionRoot,
+} from "./composition-root.ts";
 import { handleToolCall } from "./server.ts";
 import { jsonContentPayload } from "./tool-content.ts";
 import {
@@ -22,7 +26,30 @@ import { characterIdFromDraftId } from "./session-store.ts";
 import { characterBattleSpellSupportOutput } from "./character-battle-spell-support-output.ts";
 
 test("creation and stored sheet explain the selected class spell Battle gap before initiative", () => {
-  const root = createMcpPlaySessionRoot();
+  const services = createMcpApplicationServices();
+  const catalog = services.unitLibrary;
+  const cureWounds = catalog.requireUnit("cure_wounds");
+  assert(cureWounds.kind === "spell");
+  // Battle takes it for a healing spell and refuses its school.
+  const refusedSpell = {
+    ...cureWounds,
+    mechanics: { ...cureWounds.mechanics, school: "evocation" },
+  } satisfies SpellRecord;
+  const root = createMcpPlaySessionRoot({
+    ...services,
+    unitLibrary: {
+      getUnit: (id) =>
+        id === refusedSpell.id
+          ? Option.some(refusedSpell)
+          : catalog.getUnit(id),
+      listUnits: () =>
+        catalog
+          .listUnits()
+          .map((unit) => (unit.id === refusedSpell.id ? refusedSpell : unit)),
+      requireUnit: (id) =>
+        id === refusedSpell.id ? refusedSpell : catalog.requireUnit(id),
+    },
+  });
   const complete = completeSupportedProgressionDraft({
     draftId: "draft:cleric-spell-support",
     unitLibrary: root.unitLibrary,
@@ -43,12 +70,7 @@ test("creation and stored sheet explain the selected class spell Battle gap befo
                       optionId: creationChoiceOptionId("speak_with_dead"),
                       unitRef: { unitId: unitId("speak_with_dead") },
                     }
-                  : option.optionId === "bless"
-                    ? {
-                        optionId: creationChoiceOptionId("silence"),
-                        unitRef: { unitId: unitId("silence") },
-                      }
-                    : option,
+                  : option,
               ),
             }
           : choice,
@@ -79,12 +101,10 @@ test("creation and stored sheet explain the selected class spell Battle gap befo
   expect(
     support.some((spell) => spell.spellId === "create_or_destroy_water"),
   ).toBe(true);
-  const silence = root.unitLibrary.requireUnit("silence");
-  assert(silence.kind === "spell");
-  const rejected = spellBattleSupport(silence.mechanics);
+  const rejected = spellBattleSupport(refusedSpell.mechanics);
   assert(rejected.tag === "rejected");
   expect(support).toContainEqual({
-    spellId: "silence",
+    spellId: refusedSpell.id,
     ...rejected,
     nextStep: "resolveBattleEntryBlocker",
   });

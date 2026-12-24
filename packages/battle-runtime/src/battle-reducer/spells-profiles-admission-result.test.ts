@@ -150,6 +150,24 @@ describe("character spell procedure admission result", () => {
       },
       invocationCount: 0,
     },
+    {
+      spellId: "silence",
+      className: "cleric",
+      support: {
+        tag: "notBattleOwned",
+        reason: { kind: "noMatchingBattleProcedure" },
+      },
+      invocationCount: 0,
+    },
+    {
+      spellId: "remove_curse",
+      className: "cleric",
+      support: {
+        tag: "notBattleOwned",
+        reason: { kind: "noMatchingBattleProcedure" },
+      },
+      invocationCount: 0,
+    },
   ] as const)(
     "preflight predicts Battle spell availability: $spellId",
     ({ spellId, className, support, invocationCount }) => {

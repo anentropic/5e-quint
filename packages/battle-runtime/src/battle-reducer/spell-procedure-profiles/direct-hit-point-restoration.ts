@@ -167,12 +167,18 @@ function directHitPointRestorationHasCharacteristicRange(
   return range.kind === "touch" || isFixedDistancePointRange(range);
 }
 
+/** Healing targets creatures. Remove Curse, which can target an object, is not a healing spell. */
 function directHitPointRestorationHasCharacteristicAttachment(
   attachment: DirectHitPointRestorationActivationPhase["attachment"],
 ): boolean {
   if (attachment.kind !== "hole") return false;
   const value = attachment.value;
-  if (value.kind === "target") return value.selection !== undefined;
+  if (value.kind === "target") {
+    const targetKinds: readonly string[] = value.selection.targetKinds ?? [
+      "creature",
+    ];
+    return !targetKinds.includes("object");
+  }
   if (value.kind === "area") return value.selection !== undefined;
   return false;
 }

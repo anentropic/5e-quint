@@ -785,10 +785,25 @@ function translatingPersistentAreaAdmissionIssue(
   };
 }
 
+/**
+ * Silence is an area of Cloudkill's size and range that calls for no save, so
+ * it isn't a damaging area and has no Battle owner.
+ */
+function callsForNoSave({
+  initialPhase,
+  operations,
+}: TranslatingPersistentAreaMechanics): boolean {
+  return (
+    initialPhase?.kind !== "save_gate" &&
+    operations.every(({ effect }) => effect.kind !== "save_gate")
+  );
+}
+
 function isTranslatingPersistentAreaRepresentation(
   mechanics: SpellMechanics,
 ): mechanics is TranslatingPersistentAreaMechanics {
   if (mechanics.family !== "ongoing_effect") return false;
+  if (callsForNoSave(mechanics)) return false;
   const attachment = mechanics.attachment;
   const shape =
     attachment.kind === "hole" && attachment.value.kind === "area"
