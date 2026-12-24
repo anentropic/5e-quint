@@ -456,6 +456,15 @@ type SupportedStatBlockAttackEffectList =
         | StatBlockAttackNextAttackRollDisadvantageEffect
         | SupportedStatBlockAttackHitTargetSizeConditionEffect
       ),
+    ]
+  | readonly [
+      ...SupportedStatBlockBaseDamageEffectList,
+      StatBlockAttackReducedToZeroHitPointsEffect,
+    ]
+  | readonly [
+      ...SupportedStatBlockBaseDamageEffectList,
+      SupportedStatBlockAttackHitTargetSizeConditionEffect,
+      StatBlockAttackReducedToZeroHitPointsEffect,
     ];
 
 export type SupportedCreatureAttackRollMechanics = Omit<
