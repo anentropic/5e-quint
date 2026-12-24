@@ -156,6 +156,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.opportunity-attack-reaction-per-head",
   ],
   [
+    "battle-runtime Stat Block trait Regeneration",
+    "stat-block.trait.regeneration",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -315,6 +319,14 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.OPPORTUNITY_ATTACK_REACTION_PER_HEAD",
+  },
+  {
+    id: "stat-block.trait.regeneration",
+    title:
+      "Stat Block trait that gives Hit Points back as the creature's turn starts",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.REGENERATION",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

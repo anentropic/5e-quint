@@ -7076,6 +7076,17 @@ export const CreatureTraitEffectSchema = Schema.Union([
     kind: Schema.Literal("opportunity_attack_reaction_per_head_beyond_first"),
   }),
   Schema.Struct({
+    kind: Schema.Literal("regain_hit_points_at_turn_start_above_zero"),
+    hitPoints: BrandedPositiveIntegerSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "regain_hit_points_at_turn_start_and_die_only_without_it",
+    ),
+    hitPoints: BrandedPositiveIntegerSchema,
+    preventedByDamageTypes: nonEmpty(DamageTypeSchema),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
     radiusFeet: BrandedPositiveIntegerSchema,
   }),

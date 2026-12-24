@@ -315,7 +315,7 @@ function deathSavesLayout(
 
 function zeroHpLifecycleDead(combatant: BattlePresentedCreatureSnapshot): boolean {
   return Match.value(combatant.zeroHpLifecycle).pipe(
-    Match.when({ policy: "diesAtZeroHp" }, (lifecycle) => lifecycle.dead),
+    Match.whenOr({ policy: "diesAtZeroHp" }, { policy: "diesAtTurnStartAtZeroHp" }, (lifecycle) => lifecycle.dead),
     Match.when({ policy: "usesDeathSavingThrows" }, (lifecycle) => deathSaveStateIsDead(lifecycle.deathSaves)),
     Match.exhaustive
   )

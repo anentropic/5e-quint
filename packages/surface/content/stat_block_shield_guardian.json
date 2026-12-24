@@ -187,6 +187,10 @@
       },
       {
         "description": "The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+        "effect": {
+          "hitPoints": 10,
+          "kind": "regain_hit_points_at_turn_start_above_zero"
+        },
         "name": "Regeneration"
       },
       {

@@ -219,8 +219,13 @@ import {
   startTurnDeathSavingThrowRequired,
   statBlockRechargeRollHole,
   creatureAfterHeadsGrow,
+  creatureAfterTurnStartRegeneration,
 } from "./damage-apply.ts";
 import { creatureHeadsAtTurnStart } from "./multiple-heads.ts";
+import {
+  creatureRegenerationAtOwnTurnStart,
+  turnStartRegenerationHitPoints,
+} from "./regeneration.ts";
 import {
   activeDruidWildShape,
   refreshActiveDruidWildShapeStartTurnExecution,
@@ -446,6 +451,7 @@ type StartTurnOccurrenceHandle =
     }
   | { readonly kind: "turnStartHeroicInspiration" }
   | { readonly kind: "spellAuraTurnStartHealing" }
+  | { readonly kind: "regeneration" }
   | {
       readonly kind: "conditionTurnStartDamage";
       readonly effect: Extract<
@@ -548,6 +554,9 @@ function startTurnOccurrenceOptionForHandle(
         "Regain Hit Points from an aura",
       ),
     ),
+    Match.when({ kind: "regeneration" }, () =>
+      startTurnOccurrenceOption("regeneration", {}, "Regenerate"),
+    ),
     Match.when({ kind: "conditionTurnStartDamage" }, ({ effect }) =>
       spellTurnStartDamageOccurrenceOption(effect),
     ),
@@ -599,6 +608,14 @@ function startTurnTemporaryHitPointOccurrenceHandles(
   );
 }
 
+function startTurnRegenerationOccurrenceHandles(
+  actor: BattleCreatureState | undefined,
+): readonly StartTurnOccurrenceHandle[] {
+  return actor === undefined || turnStartRegenerationHitPoints(actor) === null
+    ? []
+    : [{ kind: "regeneration" }];
+}
+
 function startTurnOccurrenceHandlesForState(
   state: BattleState,
   actorId: CombatantId,
@@ -622,6 +639,7 @@ function startTurnOccurrenceHandlesForState(
     ...(spellAuraTurnStartHealingHitPoints(state, actor) > 0
       ? [{ kind: "spellAuraTurnStartHealing" as const }]
       : []),
+    ...startTurnRegenerationOccurrenceHandles(actor),
     ...spellTurnStartDamageEffects(state, actor).map(
       (effect): StartTurnOccurrenceHandle =>
         effect.kind === "condition"
@@ -1299,7 +1317,9 @@ function resetStartingTurnCombatants(
         isActor
           ? resetStartOfTurnCombatant(
               state,
-              resetPerTurnCharacterResources(combatant),
+              resetPerTurnCharacterResources(
+                creatureRegenerationAtOwnTurnStart(combatant),
+              ),
             )
           : combatantWithReactionOnEveryTurn(combatant),
       ];
@@ -4142,6 +4162,9 @@ function resolveOrderedStartTurnOccurrenceHandle(input: {
     Match.when({ kind: "spellAuraTurnStartHealing" }, () =>
       resolveOrderedSpellAuraTurnStartHealingOccurrence(input),
     ),
+    Match.when({ kind: "regeneration" }, () =>
+      resolveOrderedRegenerationOccurrence(input),
+    ),
     Match.when({ kind: "conditionTurnStartDamage" }, (handle) =>
       resolveOrderedSpellTurnStartDamageOccurrence({
         ...input,
@@ -4506,6 +4529,25 @@ function resolveOrderedSpellAuraTurnStartHealingOccurrence(input: {
           applyHpHealing(actor, hitPoints),
         ),
       });
+}
+
+// The creature is read as earlier ordered occurrences left it.
+function resolveOrderedRegenerationOccurrence(input: {
+  readonly input: OrderedStartTurnOccurrenceInput;
+  readonly state: BattleState;
+}): OrderedStartTurnOccurrenceSequenceResult {
+  const actor = input.state.combatants.get(input.input.sourceTurn.actorId);
+  return ordinaryStartTurnOccurrenceAdvance(
+    actor === undefined
+      ? input.state
+      : {
+          ...input.state,
+          combatants: new Map(input.state.combatants).set(
+            actor.combatantId,
+            creatureAfterTurnStartRegeneration(actor),
+          ),
+        },
+  );
 }
 
 // SRD 5.2.1 classes.md, Champion, Heroic Warrior: "During combat, you can give

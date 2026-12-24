@@ -401,6 +401,23 @@ export type StatBlockTraitMultipleHeads = {
   readonly hitPointsRegainedOnGrowth: PositiveInteger;
 };
 
+/** What a creature regains at the start of each of its turns: Regeneration. */
+export type StatBlockTraitRegeneration =
+  | {
+      /** It needs at least 1 Hit Point to regain any. */
+      readonly kind: "aboveZeroHitPoints";
+      readonly hitPoints: PositiveInteger;
+    }
+  | {
+      /**
+       * It regains them at 0 Hit Points too, and dies only when it starts its
+       * turn there and doesn't. Damage of these types stops it on its next turn.
+       */
+      readonly kind: "diesOnlyWithoutIt";
+      readonly hitPoints: PositiveInteger;
+      readonly preventedByDamageTypes: ReadonlyNonEmptyArray<DamageType>;
+    };
+
 export const STAT_BLOCK_ATTACK_SECTIONS = [
   "actions",
   "legendaryActions",

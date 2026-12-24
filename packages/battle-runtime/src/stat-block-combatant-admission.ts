@@ -232,6 +232,7 @@ function statBlockCombatantMechanics(
     ...optionalProperty("multipleHeads", statBlock.multipleHeads),
     opportunityAttackReactionPerExtraHead:
       statBlock.opportunityAttackReactionPerExtraHead,
+    ...optionalProperty("regeneration", statBlock.regeneration),
     skillModifiers: statBlock.skillModifiers ?? [],
     vulnerabilities: statBlock.vulnerabilities?.damageTypes ?? [],
     resistances,

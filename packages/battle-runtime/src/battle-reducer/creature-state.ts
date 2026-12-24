@@ -175,6 +175,7 @@ export {
 } from "./creature-state-execution.ts";
 import { deathTimeOnEntry } from "./creature-death.ts";
 import { applyInitialZeroHpLifecycle } from "./damage-apply.ts";
+import { statBlockZeroHpLifecycle } from "./regeneration.ts";
 import { statBlockExecutionAdmissionCohort } from "../stat-block-execution.ts";
 import type { StatBlockExecutionAdmission } from "../stat-block-execution-state.ts";
 import { startingExhaustionLevel } from "./exhaustion.ts";
@@ -1493,8 +1494,8 @@ function initialZeroHpLifecycleForCreatureOrigin(
   combatantId: CombatantId,
 ): Result.Result<ZeroHpLifecycle, BattleStateInitLeafIssue> {
   return Match.value(creatureInit).pipe(
-    Match.when({ kind: "statBlock" }, () =>
-      Result.succeed({ policy: "diesAtZeroHp" as const }),
+    Match.when({ kind: "statBlock" }, ({ source }) =>
+      Result.succeed(statBlockZeroHpLifecycle(source.statBlock.regeneration)),
     ),
     Match.when({ kind: "character" }, (characterInit) => {
       const zeroHpLifecycle = characterInit.zeroHpLifecycle ?? {

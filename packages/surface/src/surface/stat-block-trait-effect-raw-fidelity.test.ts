@@ -26,6 +26,7 @@ const TRAIT_NAMES = [
   "Evasion",
   "Invisibility",
   "Greater Magic Resistance",
+  "Regeneration",
 ] as const;
 
 const EXPECTED_TRAITS = {
@@ -98,6 +99,13 @@ const EXPECTED_TRAITS = {
     name: "Reactive",
     effect: { kind: "one_reaction_on_every_turn" },
   },
+  Oni: {
+    name: "Regeneration",
+    effect: {
+      kind: "regain_hit_points_at_turn_start_above_zero",
+      hitPoints: 10,
+    },
+  },
   Owl: {
     name: "Flyby",
     effect: { kind: "flying_does_not_provoke_opportunity_attacks" },
@@ -126,6 +134,13 @@ const EXPECTED_TRAITS = {
     name: "Sunlight Weakness",
     effect: { kind: "d20_test_disadvantage_in_sunlight" },
   },
+  "Shield Guardian": {
+    name: "Regeneration",
+    effect: {
+      kind: "regain_hit_points_at_turn_start_above_zero",
+      hitPoints: 10,
+    },
+  },
   Specter: {
     name: "Sunlight Sensitivity",
     effect: { kind: "attack_roll_and_ability_check_disadvantage_in_sunlight" },
@@ -134,6 +149,22 @@ const EXPECTED_TRAITS = {
     name: "Blurred Form",
     effect: {
       kind: "attack_roll_against_self_disadvantage_unless_incapacitated",
+    },
+  },
+  Troll: {
+    name: "Regeneration",
+    effect: {
+      kind: "regain_hit_points_at_turn_start_and_die_only_without_it",
+      hitPoints: 15,
+      preventedByDamageTypes: ["acid", "fire"],
+    },
+  },
+  "Troll Limb": {
+    name: "Regeneration",
+    effect: {
+      kind: "regain_hit_points_at_turn_start_and_die_only_without_it",
+      hitPoints: 5,
+      preventedByDamageTypes: ["acid", "fire"],
     },
   },
   Wight: {

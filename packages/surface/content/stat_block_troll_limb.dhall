@@ -1,4 +1,6 @@
-{ challengeRating = 0.5
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 0.5
 , id = "stat_block_troll_limb"
 , kind = "statBlock"
 , name = "Troll Limb"
@@ -49,14 +51,19 @@
   , size = "small"
   , speeds = [ { feet = { kind = "literal", value = 20 }, kind = "walk" } ]
   , traits =
-    [ { description =
-          "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
-      , name = "Regeneration"
-      }
-    , { description =
-          "The limb uncannily has the same senses as a whole troll. If the limb isn't destroyed within 24 hours, roll 1d12. On a 12, the limb turns into a Troll. Otherwise, the limb withers away."
-      , name = "Troll Spawn"
-      }
+    [ T.regenerationDiesOnlyWithoutIt
+        { name = "Regeneration"
+        , description =
+            "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+        , hitPoints = 5
+        , preventedByDamageTypes = { first = "acid", rest = [ "fire" ] }
+        }
+    , T.trait
+        { name = "Troll Spawn"
+        , description =
+            "The limb uncannily has the same senses as a whole troll. If the limb isn't destroyed within 24 hours, roll 1d12. On a 12, the limb turns into a Troll. Otherwise, the limb withers away."
+        , effectKind = None Text
+        }
     ]
   }
 }

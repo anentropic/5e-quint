@@ -3353,6 +3353,12 @@ const RAW_TRAIT_EFFECTS: ReadonlyArray<{
 const RAW_MULTIPLE_HEADS_TRAIT =
   /^The .+ has (\w+) heads\. Whenever the .+ takes (\d+) damage or more on a single turn, one of its heads dies\. The .+ dies if all its heads are dead\. At the end of each of its turns when it has at least one living head, the .+ grows (\w+) heads for each of its heads that died since its last turn, unless it has taken (\w+) damage since its last turn\. The .+ regains (\d+) Hit Points when it grows new heads\.$/;
 
+const RAW_REGENERATION_ABOVE_ZERO_TRAIT =
+  /^The .+ regains (\d+) Hit Points at the start of each of its turns if it has at least 1 Hit Point\.$/;
+
+const RAW_REGENERATION_DIES_ONLY_WITHOUT_IT_TRAIT =
+  /^The .+ regains (\d+) Hit Points at the start of each of its turns\. If the .+ takes (\w+) or (\w+) damage, this trait doesn't function on the .+'s next turn\. The .+ dies only if it starts its turn with 0 Hit Points and doesn't regenerate\.$/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
@@ -3361,7 +3367,8 @@ const parseRawTraitEffect = (
 ): StatBlockScopedFidelityProjection["traits"][number]["effect"] =>
   RAW_TRAIT_EFFECTS.find(({ pattern }) => pattern.test(description))?.effect ??
   parseRawRollAdvantageEmanation(description) ??
-  parseRawMultipleHeads(description);
+  parseRawMultipleHeads(description) ??
+  parseRawRegeneration(description);
 
 const parseRawMultipleHeads = (
   description: string,
@@ -3384,6 +3391,30 @@ const parseRawMultipleHeads = (
         headsGrownPerDeadHead: PositiveInteger(headsGrownPerDeadHead),
         growthPreventedByDamageType,
         hitPointsRegainedOnGrowth: PositiveInteger(Number(match[5])),
+      };
+};
+
+const parseRawRegeneration = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const aboveZero = RAW_REGENERATION_ABOVE_ZERO_TRAIT.exec(description);
+  if (aboveZero !== null) {
+    return {
+      kind: "regain_hit_points_at_turn_start_above_zero",
+      hitPoints: PositiveInteger(Number(aboveZero[1])),
+    };
+  }
+  const match = RAW_REGENERATION_DIES_ONLY_WITHOUT_IT_TRAIT.exec(description);
+  if (match === null) return undefined;
+  const [first, second] = [match[2], match[3]].map((printed) =>
+    DAMAGE_TYPES.find((damageType) => damageType === printed?.toLowerCase()),
+  );
+  return first === undefined || second === undefined
+    ? undefined
+    : {
+        kind: "regain_hit_points_at_turn_start_and_die_only_without_it",
+        hitPoints: PositiveInteger(Number(match[1])),
+        preventedByDamageTypes: [first, second],
       };
 };
 

@@ -5429,6 +5429,10 @@ export type ActiveOngoingFeatureOccurrenceSnapshotEncoded =
 
 type KnockOutEligibleZeroHpLifecycle =
   | Extract<ZeroHpLifecycle, { readonly policy: "diesAtZeroHp" }>
+  | (Extract<
+      ZeroHpLifecycle,
+      { readonly policy: "diesAtTurnStartAtZeroHp" }
+    > & { readonly dead: false })
   | (Extract<ZeroHpLifecycle, { readonly policy: "usesDeathSavingThrows" }> & {
       readonly deathSaves: Exclude<
         DeathSaveRuntimeState,
@@ -9195,6 +9199,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "turnStartTemporaryHitPoints",
   "turnStartHeroicInspiration",
   "spellAuraTurnStartHealing",
+  "regeneration",
   "conditionTurnStartDamage",
   "spellTurnStartDamageAndSave",
   "spellCurseTurnStartSave",
@@ -11129,7 +11134,7 @@ export type StatBlockBattleCreatureState = BattleCreatureState & {
 
 export type BattleCreatureZeroHpLifecycleSnapshot =
   | {
-      readonly policy: "diesAtZeroHp";
+      readonly policy: "diesAtZeroHp" | "diesAtTurnStartAtZeroHp";
       readonly dead: boolean;
     }
   | {

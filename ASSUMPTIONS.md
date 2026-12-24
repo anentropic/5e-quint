@@ -2348,3 +2348,40 @@ Attacks against one creature that provokes them.
 [Heads](packages/battle-runtime/src/battle-reducer/multiple-heads.ts) ·
 [Damage](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [Multiattack](packages/battle-runtime/src/stat-block-execution-state.ts).
+
+## A161: When Regeneration works, and what 0 Hit Points do to a Troll
+
+**Assumption:** For a creature with Regeneration (Oni, Shield Guardian, Troll and
+Troll Limb):
+
+- It regains the Hit Points among the other things that happen as its turn
+  starts, in the order the players choose. The creature's Hit Points when its
+  Regeneration comes count: an Oni that other damage killed first regains none.
+- Acid or Fire damage stops a Troll's Regeneration on its next turn only. Damage
+  it takes on its own turn, as that turn starts too, counts for the turn after.
+- Damage that Temporary Hit Points take in its place counts as damage it takes.
+  Damage that Immunity or Resistance leaves at 0 doesn't.
+- A Troll at 0 Hit Points is alive and Unconscious, as a player character would
+  be, but makes no Death Saving Throws. No damage kills it there, however much.
+  When its turn starts, it regenerates, or dies if it still has 0 Hit Points
+  after its Regeneration came, whatever kept it from regenerating: Acid or Fire
+  damage, or an effect that keeps it from regaining Hit Points.
+- A Troll whose Hit Point maximum drops to 0 dies when its turn starts too, not
+  at once: it can't regain Hit Points above that maximum.
+- Healing it before then has it stand up like any other creature.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Troll": "The troll
+regains 15 Hit Points at the start of each of its turns. If the troll takes Acid
+or Fire damage, this trait doesn't function on the troll's next turn. The troll
+dies only if it starts its turn with 0 Hit Points and doesn't regenerate."
+"Oni": "The oni regains 10 Hit Points at the start of each of its turns if it has
+at least 1 Hit Point." Read to the letter, a trait that doesn't function has no
+rule about dying either, but the last sentence describes that very turn, so it
+stays in force. `playing-the-game.md`, "Monster Death", has a monster die at 0
+Hit Points, and "Hit Point Maximum of 0" has any creature die there. The trait's
+"only" replaces both. "Falling Unconscious" is what else 0 Hit Points do. `rules-glossary.md`, "Simultaneous Effects", lets the person whose
+turn it is choose the order. The SRD doesn't say what a Troll at 0 Hit Points is.
+
+[Regeneration](packages/battle-runtime/src/battle-reducer/regeneration.ts) ·
+[0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
+[Turn start](packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts).

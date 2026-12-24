@@ -119,6 +119,14 @@
     "traits": [
       {
         "description": "The limb regains 5 Hit Points at the start of each of its turns. If the limb takes Acid or Fire damage, this trait doesn't function on the limb's next turn. The limb dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+        "effect": {
+          "hitPoints": 5,
+          "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+          "preventedByDamageTypes": [
+            "acid",
+            "fire"
+          ]
+        },
         "name": "Regeneration"
       },
       {

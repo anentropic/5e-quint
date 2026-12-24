@@ -35,7 +35,9 @@ import { carriedAmmunitionStockIssues } from "../ammunition-stock.ts";
 import { missingRequiredAmmunitionKinds } from "../battle-ammunition.ts";
 import type { BattleAmmunitionStock } from "../battle-state-execution.ts";
 import { deathTimeOnEntry } from "./creature-death.ts";
+import { applyInitialZeroHpLifecycle } from "./damage-apply.ts";
 import { NO_EXHAUSTION_LEVEL } from "./exhaustion.ts";
+import { statBlockZeroHpLifecycle } from "./regeneration.ts";
 
 export function addBattleStatBlockCombatant(input: {
   readonly state: BattleState;
@@ -80,8 +82,10 @@ export function addBattleStatBlockCombatant(input: {
     ammunitionStocks,
   );
   if (ammunitionIssue !== null) return battleStateInitIssue(ammunitionIssue);
-  const zeroHpLifecycle = { policy: "diesAtZeroHp" } as const;
-  const creature: StatBlockBattleCreatureState = {
+  const zeroHpLifecycle = statBlockZeroHpLifecycle(
+    origin.mechanics.regeneration,
+  );
+  const creature: StatBlockBattleCreatureState = applyInitialZeroHpLifecycle({
     combatantId: combatant.combatantId,
     initiative: combatant.initiative,
     hp: combatant.currentHp,
@@ -106,7 +110,7 @@ export function addBattleStatBlockCombatant(input: {
     armorClass: statBlockArmorClassState(initialization.armorClass),
     size: initialization.size,
     origin: { kind: "statBlock", ...origin },
-  };
+  });
   const entries = initiativeEntries(input.state.initiative);
   const firstLower = entries.findIndex(
     (entry) => entry.initiative < combatant.initiative,

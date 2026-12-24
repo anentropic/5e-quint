@@ -16,6 +16,7 @@ import {
   projectPlayerSubject,
   reprojectSdkTranscriptTurns,
   type PlayerActProjection,
+  type PlayerCombatantProjection,
   type PlayerHoleEvidenceSource,
   type PlayerHoleProjection,
   type PlayerCurrentTurnProjection,
@@ -217,6 +218,20 @@ function retainedInitialPrismHitPoints(session: JsonValue): number | undefined {
     : undefined;
 }
 
+function projectedCombatantIsDead({
+  hitPoints,
+  zeroHitPointLifecycle,
+}: PlayerCombatantProjection): boolean {
+  switch (zeroHitPointLifecycle.policy) {
+    case "diesAtZeroHp":
+      return hitPoints.current === 0;
+    case "diesAtTurnStartAtZeroHp":
+      return zeroHitPointLifecycle.dead;
+    case "usesDeathSavingThrows":
+      return zeroHitPointLifecycle.deathSaves.tag === "dead";
+  }
+}
+
 export function fixedBaselineEntityResourceFactAudit(input: {
   readonly initialSession: JsonValue;
   readonly projections: readonly PlayerCurrentTurnProjection[];
@@ -230,13 +245,9 @@ export function fixedBaselineEntityResourceFactAudit(input: {
   ] as const;
   for (const [combatantId, hitPoints, terminal] of expectedHitPoints) {
     const combatant = finalCombatantProjection(input.projections, combatantId);
-    const projectedTerminal =
-      combatant?.zeroHitPointLifecycle.policy === "diesAtZeroHp"
-        ? combatant.hitPoints.current === 0
-        : combatant?.zeroHitPointLifecycle.deathSaves.tag === "dead";
     if (
       combatant?.hitPoints.current !== hitPoints ||
-      projectedTerminal !== terminal
+      projectedCombatantIsDead(combatant) !== terminal
     ) {
       fail(
         `Fixed baseline projection omits the final ${combatantId} life-state fact.`,

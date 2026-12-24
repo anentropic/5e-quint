@@ -6,7 +6,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SPELLCASTING_LIMITED_GROUP
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-MULTIATTACK-001 RAW-STAT-BLOCK-LIMITED-USAGE-001 RAW-STAT-BLOCK-SPELLCASTING-PROCEDURE-001
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-slow-active-penalties stat-block.multiattack stat-block.resource-lifecycle stat-block.spellcasting.procedure
-// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MELEE_OR_RANGED_ATTACK BATTLE.STAT_BLOCK.MULTIATTACK BATTLE.STAT_BLOCK.RESOURCE_LIFECYCLE BATTLE.STAT_BLOCK.SPELLCASTING_PROCEDURE BATTLE.STAT_BLOCK.MULTIPLE_HEADS
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MELEE_OR_RANGED_ATTACK BATTLE.STAT_BLOCK.MULTIATTACK BATTLE.STAT_BLOCK.RESOURCE_LIFECYCLE BATTLE.STAT_BLOCK.SPELLCASTING_PROCEDURE BATTLE.STAT_BLOCK.MULTIPLE_HEADS BATTLE.STAT_BLOCK.REGENERATION
 import { optionalProperty } from "./optional-property.ts";
 import {
   PositiveInteger,
@@ -49,6 +49,7 @@ import type {
   StatBlockTraitAttackRollMode,
   StatBlockTraitInLightRollMode,
   StatBlockTraitMultipleHeads,
+  StatBlockTraitRegeneration,
   StatBlockTraitSavingThrowRollMode,
   StatBlockTraitStateAttackRollMode,
   SaveDamageReplacement,
@@ -501,6 +502,8 @@ export type BattleStatBlockRuntimeFacts = {
    * Opportunity Attacks.
    */
   readonly opportunityAttackReactionPerExtraHead: boolean;
+  /** What its trait has it regain at the start of each of its turns. */
+  readonly regeneration?: StatBlockTraitRegeneration;
 };
 
 export type BattleStatBlockCombatantFacts = Omit<
@@ -672,6 +675,13 @@ export type StatBlockMultipleHeadsState = {
   readonly growthPrevented: boolean;
   /** Heads' extra Reactions used since the start of its last turn. */
   readonly opportunityAttackReactionsSpent: NonNegativeIntegerType;
+};
+
+/** What stops a creature's Regeneration, for one that damage can stop. */
+export type StatBlockRegenerationState = {
+  readonly preventedThisTurn: boolean;
+  /** It took damage since the start of its last turn that stops it on the next. */
+  readonly preventedNextTurn: boolean;
 };
 
 /**
@@ -951,6 +961,7 @@ export type StatBlockExecutionSnapshot = {
   readonly procedureBindings: readonly StatBlockProcedureBindingSnapshot[];
   readonly resourcePools: readonly StatBlockResourcePoolState[];
   readonly multipleHeads?: StatBlockMultipleHeadsState;
+  readonly regeneration?: StatBlockRegenerationState;
 };
 
 type StatBlockExecutionStateData = {
@@ -958,6 +969,7 @@ type StatBlockExecutionStateData = {
   readonly procedureBindings: readonly StatBlockProcedureBinding[];
   readonly resourcePools: readonly StatBlockResourcePoolState[];
   readonly multipleHeads?: StatBlockMultipleHeadsState;
+  readonly regeneration?: StatBlockRegenerationState;
 };
 export type StatBlockExecutionState = StatBlockExecutionStateData &
   Brand.Brand<"AdmittedStatBlockExecutionState">;
@@ -976,6 +988,13 @@ export function statBlockExecutionWithMultipleHeads(
   multipleHeads: StatBlockMultipleHeadsState,
 ): StatBlockExecutionState {
   return admittedStatBlockExecutionState({ ...execution, multipleHeads });
+}
+
+export function statBlockExecutionWithRegeneration(
+  execution: StatBlockExecutionState,
+  regeneration: StatBlockRegenerationState,
+): StatBlockExecutionState {
+  return admittedStatBlockExecutionState({ ...execution, regeneration });
 }
 
 export type StatBlockExecutionAdmission<
@@ -1032,6 +1051,7 @@ export function statBlockExecutionSnapshot(
     procedureBindings: execution.procedureBindings,
     resourcePools: execution.resourcePools,
     ...optionalProperty("multipleHeads", execution.multipleHeads),
+    ...optionalProperty("regeneration", execution.regeneration),
   };
 }
 

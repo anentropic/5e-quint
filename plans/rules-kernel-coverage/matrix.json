@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 264,
-    "covered": 248,
+    "total": 265,
+    "covered": 249,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 216,
+      "battle": 217,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 248,
+      "covered": 249,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6197,6 +6197,33 @@
         "ASSUMPTIONS.md#A157"
       ],
       "title": "A creature with Reactive Heads has a Reaction for Opportunity Attacks for each living head beyond the first, spent before its ordinary Reaction and back at the start of its turn"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.REGENERATION",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-regeneration.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-regeneration.qnt"
+      ],
+      "reason": "The QNT owner covers the Hit Points regained, the maximum, the Acid or Fire damage that stops the trait for the next turn, what 0 Hit Points do to each kind of creature, and death when it doesn't regenerate. regeneration owns the runtime decisions; damage-apply asks it for every damage a creature takes and applies what it regains, and turn-boundary-lifecycle orders it among what happens as the creature's turn starts. The runtime contract covers both kinds of trait, damage on its own and other turns, Temporary Hit Points, Immunity, an effect that keeps it from regaining Hit Points, massive damage, both orders with other damage as the turn starts, the turn that passes when it dies, revival and a restored battle; it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/regeneration.ts",
+        "packages/battle-runtime/src/stat-block-execution-state.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Oni",
+        ".references/srd-5.2.1/monsters-A-Z.md#Troll",
+        "ASSUMPTIONS.md#A161"
+      ],
+      "title": "A creature with Regeneration regains its Hit Points as each of its turns starts, and one whose trait has it die only without it lies Unconscious at 0 Hit Points until a turn starts in which it doesn't regenerate"
     },
     {
       "bridgeOwners": [
@@ -15320,6 +15347,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns when a creature's Regeneration gives Hit Points back, what damage stops it, and when a creature that dies only without it dies.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.REGENERATION"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-regeneration.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for Hit Points regained up to the maximum, damage that stops the next turn's Regeneration only, and life and death at 0 Hit Points.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-regeneration-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused Bonus Action lifecycle run-block evidence.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-bonus-action-lifecycle-examples.qnt",
@@ -21098,6 +21137,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-regeneration.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-resource-lifecycle-examples.qnt",
       "role": "proof-only"
     },
@@ -26470,6 +26514,30 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-multiple-heads.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.REGENERATION",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-regeneration-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-regeneration.qnt"
       ],
       "status": "generation-subset-clean"
     },

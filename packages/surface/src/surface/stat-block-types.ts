@@ -865,6 +865,15 @@ type CreatureTrait = {
         readonly kind: "opportunity_attack_reaction_per_head_beyond_first";
       }
     | {
+        readonly kind: "regain_hit_points_at_turn_start_above_zero";
+        readonly hitPoints: PositiveInteger;
+      }
+    | {
+        readonly kind: "regain_hit_points_at_turn_start_and_die_only_without_it";
+        readonly hitPoints: PositiveInteger;
+        readonly preventedByDamageTypes: ReadonlyNonEmptyArray<DamageType>;
+      }
+    | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
         readonly radiusFeet: PositiveInteger;
       }

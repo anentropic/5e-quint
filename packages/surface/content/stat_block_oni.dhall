@@ -141,11 +141,11 @@ in  { challengeRating = 7
             }
         ]
       , traits =
-        [ T.trait
+        [ T.regenerationAboveZero
             { name = "Regeneration"
             , description =
                 "The oni regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point."
-            , effectKind = None Text
+            , hitPoints = 10
             }
         ]
       , alignment = { order = "lawful", morality = "evil" }
