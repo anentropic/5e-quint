@@ -229,6 +229,7 @@ export {
 export {
   ownedItemChargePoolDefinition,
   ownedItemChargePoolInHand,
+  characterBuildHeldItemResistances,
   ownedConsumableDefinition,
   ownedConsumableIsIntact,
   applyOwnedItemDawnRecharge,

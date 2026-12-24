@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "schemaSha256": "21a3eba8b7e3bceda0139ee112e77d7c7b0d775af4e27146ce872c56c38aeee1",
+  "schemaSha256": "97049bcede30e024686e593cf34a0ed145662545ccc9f5a40c116e5c19c94a79",
   "dependencyContractSha256": "b2f26bf60bfae2d3c677d7be7b9cabe7db3ea3ff756f87e2425282729516ddd0",
   "cases": [
     {
       "name": "valid published aggregate",
-      "inputSha256": "a639efa1beeea396d20e92b02539036fbc4ce0429e8fe921413c141eddbac046",
+      "inputSha256": "e1ada93d6092541b6eba04b4dfad7bbe8026c41c4a7cf3d4440a5114c7d393ea",
       "expected": {
         "tag": "accepted"
       }
@@ -409,7 +409,7 @@
     },
     {
       "name": "all canonical dependency fields are checked",
-      "inputSha256": "5bf17884b627feed75cf66ad00b701715092e8e832af0fd363f4ab7cf59acc61",
+      "inputSha256": "09cb9f2c035e46afa499c146e6944208ad93f7f9bd9e1388448015e12608819d",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -2344,6 +2344,27 @@
             "targetKind": "unit",
             "targetId": "weapon_javelin",
             "relation": "item-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[84].mechanics.castings[0].spellId",
+            "targetKind": "unit",
+            "targetId": "burning_hands",
+            "relation": "spell-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[84].mechanics.castings[1].spellId",
+            "targetKind": "unit",
+            "targetId": "fireball",
+            "relation": "spell-reference"
+          },
+          {
+            "code": "dangling-authored-dependency",
+            "path": "$.units[84].mechanics.castings[2].spellId",
+            "targetKind": "unit",
+            "targetId": "wall_of_fire",
+            "relation": "spell-reference"
           }
         ]
       }
