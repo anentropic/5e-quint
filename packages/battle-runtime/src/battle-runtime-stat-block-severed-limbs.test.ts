@@ -23,27 +23,32 @@ import {
 import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
 import type { BattleExhaustionConditionLevel } from "./battle-reducer/exhaustion.ts";
 import { effectiveWalkSpeed } from "./battle-reducer/movement-speed.ts";
+import { addBattleCombatant } from "./battle-reducer/api-lifecycle.ts";
 import { battleAfterTurnSeversLimbs } from "./battle-reducer/severed-limb-combatants.ts";
 import { creatureExhaustionLevel } from "./battle-reducer/severed-limbs.ts";
 import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
 import {
+  addBattleCombatantRight,
   battleId,
   characterSeed,
   discoverBattleActCandidates,
   endTurn,
   fighterId,
+  removeBattleCombatantsRight,
   requireResolved,
   startBattleRight,
   startBattleSessionRight,
   statBlockCatalog,
   statBlockCreatureInit,
 } from "./battle-runtime.test-support.ts";
+import type { BattleCreatureInit } from "./battle-init.ts";
 import { startBattle } from "./battle-start.ts";
 import type { BattleState } from "./battle-state-execution.ts";
 import {
   castDeathWard,
   deathWardClericSeed,
 } from "./death-ward.test-support.ts";
+import { spawnedCompanionIdentityIssueFacts } from "./companion-lifecycle-execution.ts";
 import { combatantId } from "./identity.ts";
 import {
   battleInitializationIssueLeaves,
@@ -282,6 +287,61 @@ describe("several limbs", () => {
   });
 });
 
+describe("the ids of a troll's limbs, during a battle", () => {
+  const refusedId = (state: BattleState, combatant: BattleCreatureInit) => {
+    const added = addBattleCombatant({ state, combatant });
+    if (Result.isSuccess(added)) throw new Error("Expected a refusal.");
+    return battleInitializationIssueLeaves(added.failure);
+  };
+  const duplicate = (id: typeof trollId) => [
+    { kind: "duplicateCombatantId", combatantId: id },
+  ];
+  const namesake = statBlockCreatureInit({
+    combatantId: limbId(2),
+    initiative: 1,
+  });
+  const withoutTroll = startBattleRight({
+    battleId: battleId("battle:troll-joins"),
+    combatants: [characterSeed({ initiative: 20 }), namesake],
+  });
+
+  test("are kept from a creature that joins, and from a familiar", () => {
+    const state = battle();
+    expect(refusedId(state, namesake)).toMatchObject(duplicate(limbId(2)));
+    expect(
+      spawnedCompanionIdentityIssueFacts(state, fighterId, limbId(2)),
+    ).toEqual({ tag: "ordinaryCombatantCollision", familiarId: limbId(2) });
+  });
+
+  test("keep out a troll that joins when a combatant has one", () => {
+    expect(refusedId(withoutTroll, trollInit())).toMatchObject(
+      duplicate(limbId(2)),
+    );
+  });
+
+  test("keep out a troll that joins when a combatant that left had one", () => {
+    const left = removeBattleCombatantsRight({
+      state: endCurrentTurn(damaged(battle(), { slashing: 15 })),
+      combatantIds: [trollId, limbId(1)],
+    });
+    expect(refusedId(left, trollInit())).toMatchObject(duplicate(limbId(1)));
+  });
+
+  test("let a troll back in that left with all its limbs", () => {
+    const left = removeBattleCombatantsRight({
+      state: battle(),
+      combatantIds: [trollId],
+    });
+    const back = addBattleCombatantRight({
+      state: left,
+      combatant: trollInit(),
+    });
+    expect(limbs(endCurrentTurn(damaged(back, { slashing: 15 })))).toEqual([
+      limbId(1),
+    ]);
+  });
+});
+
 describe("missing limbs", () => {
   test("bring 1 Exhaustion level each, on top of what the troll has", () => {
     const hit = { slashing: 15, fire: 1 };
@@ -486,6 +546,22 @@ describe("the Stat Block the limbs become", () => {
       ]);
     },
   );
+
+  test("is the one that is reported when it can't be read", () => {
+    const started = startBattle({
+      battleId: battleId("battle:unreadable-severed-limb"),
+      combatants: [
+        { ...trollInit(), severedLimbStatBlock: statBlock("knight") },
+      ],
+    });
+    expect(started).toMatchObject({
+      failure: {
+        tag: "statBlockProjectionFailure",
+        failure: { reason: "nonLiteralSize" },
+        ownerPath: ["initialCombatants", 0, "severedLimbStatBlock"],
+      },
+    });
+  });
 
   test("is of no use to a creature that keeps its limbs", () => {
     expect(constraints("oni", statBlock("troll_limb"))).toEqual([]);

@@ -261,7 +261,8 @@ test.each(SURFACES)(
         attackRoll: rollsToHit(19),
         rolledDice: [{ results: [1, 1] }],
       });
-      expect(combatant(rent, "knight").hp).toBeLessThan(knightHp);
+      // 2d4 + 4 Slashing damage.
+      expect(combatant(rent, "knight").hp).toBe(knightHp - 6);
 
       const nextRound = await endTurn();
       expect(

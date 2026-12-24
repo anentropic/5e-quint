@@ -714,6 +714,8 @@ export type AuthoredStatBlockBattleInitIssue =
   | {
       readonly tag: "statBlockProjectionFailure";
       readonly failure: BattleStatBlockProjectionFailure;
+      /** Given when it isn't the creature's own Stat Block that failed. */
+      readonly ownerField?: "severedLimbStatBlock";
     };
 
 export type StatBlockBattleInitIssue = Extract<
@@ -865,6 +867,7 @@ function projectSeveredLimb(
     return Result.fail({
       tag: "statBlockProjectionFailure",
       failure: projected.failure,
+      ownerField: "severedLimbStatBlock",
     });
   }
   const { runtime, presentation } = projected.success;
