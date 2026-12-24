@@ -4908,6 +4908,7 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMemberWithFields(
     {
       ...BattleHoleBaseFieldsSchema,
+      ...BattleDamageTakenReactionRequestsFields,
       kind: Schema.Literal("savingThrowOutcome"),
       ability: AbilitySchema,
       dc: DcSourceSchema,
@@ -4919,6 +4920,9 @@ const BattleHolePayloadMembers = [
       targetAutomaticFailures: Schema.Array(
         BattleSavingThrowAutomaticFailureProjectionSchema,
       ),
+      targetAutomaticSuccesses: Schema.optionalKey(
+        Schema.NonEmptyArray(CombatantId),
+      ),
       relationshipFactRequest: Schema.optionalKey(
         BattleSavingThrowRelationshipFactRequestSchema,
       ),
@@ -4928,6 +4932,7 @@ const BattleHolePayloadMembers = [
   pairedBattleHoleMemberWithFields(
     {
       ...BattleHoleBaseFieldsSchema,
+      ...BattleDamageTakenReactionRequestsFields,
       kind: Schema.Literal("savingThrowOutcome"),
       ability: AbilitySchema,
       dc: DcSourceSchema,
@@ -4938,6 +4943,9 @@ const BattleHolePayloadMembers = [
       targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
       targetAutomaticFailures: Schema.Array(
         BattleSavingThrowAutomaticFailureProjectionSchema,
+      ),
+      targetAutomaticSuccesses: Schema.optionalKey(
+        Schema.NonEmptyArray(CombatantId),
       ),
       relationshipFactRequest: Schema.optionalKey(
         BattleSavingThrowRelationshipFactRequestSchema,

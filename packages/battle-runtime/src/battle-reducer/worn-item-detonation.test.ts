@@ -20,7 +20,7 @@ import {
   type WornItem,
 } from "@dnd/shared-algebras/worn-item-algebra";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
-import { Result } from "effect";
+import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import {
   magicSuppressionEmanationEffectTemplateForTest,
@@ -71,6 +71,7 @@ import {
 import { battleStateWithMagicResistanceForTest } from "../magic-resistance.test-support.ts";
 import { syntheticMarkedDamageFeature } from "../marked-secondary-damage.test-support.ts";
 import { requireCombatant } from "../unit-profile-admission-creature-fixture.test-support.ts";
+import { BattleHoleSchema } from "./battle-codecs.ts";
 import { battleStateWithGroundObjects } from "./battle-object-lifecycle.ts";
 import { heldItemBattleObjectId } from "./character-effective-loadout.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
@@ -803,17 +804,22 @@ describe("what the detonation's damage asks", () => {
         )
       : undefined;
     if (rebuke === undefined) throw new Error("Expected the Reaction spell.");
-    const { table, result } = thrown(session, [[nearId, false]], {
-      spatialFacts: [
-        {
-          kind: "damageSourceWithinReactionRange",
-          reactorId: nearId,
-          damageSourceId: throwerId,
-          sourceProcedureRef: rebuke.procedureRef,
-          rangeFeet: movementFeet(60),
-          reactorCanSeeSource: true,
-        },
+    const request = {
+      kind: "damageSourceWithinReactionRange",
+      reactorId: nearId,
+      damageSourceId: throwerId,
+      sourceProcedureRef: rebuke.procedureRef,
+      rangeFeet: movementFeet(60),
+    } as const;
+    const { hole } = throwOf(session, 1);
+    expect(hole).toMatchObject({
+      damageTakenReactionRequests: [
+        { ...request, requiresVisibleSource: true },
       ],
+    });
+    expect(Schema.decodeUnknownSync(BattleHoleSchema)(hole)).toEqual(hole);
+    const { table, result } = thrown(session, [[nearId, false]], {
+      spatialFacts: [{ ...request, reactorCanSeeSource: true }],
     });
     if (
       result.tag !== "needsHoles" ||

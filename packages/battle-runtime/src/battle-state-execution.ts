@@ -9212,7 +9212,7 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
       };
       readonly targetSpatialFactRequest?: never;
     }
-  | {
+  | ({
       /**
        * A Line from the actor to a target within range. The target and every
        * other creature in the Line are its members.
@@ -9226,8 +9226,8 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
         };
       };
       readonly targetSpatialFactRequest?: never;
-    }
-  | {
+    } & BattleDamageTakenReactionRequests)
+  | ({
       /** A Sphere around a point within range that the actor chooses. */
       readonly areaInput: {
         readonly kind: "pointOriginSphereSaveDamageArea";
@@ -9235,7 +9235,7 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
         readonly radiusFeet: MovementFeet;
       };
       readonly targetSpatialFactRequest?: never;
-    }
+    } & BattleDamageTakenReactionRequests)
   | {
       readonly areaInput?: never;
       readonly targetSpatialFactRequest: BattleUnitFeatureTargetSpatialFactRequest;
