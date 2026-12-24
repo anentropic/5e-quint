@@ -81,7 +81,7 @@ export function sunlightDispelledDarknessMaxSpellLevel(
     : cast.dispelledSpellCreatedDarknessMaxSpellLevel;
 }
 
-type CastDarkness = Extract<
+type ObscuringCast = Extract<
   BattleExecutableSpellInvocation,
   { readonly procedure: "magicalDarknessPointOrigin" }
 >;
@@ -90,12 +90,12 @@ type CastDarkness = Extract<
 export function sunlightDispelsCastDarkness(
   state: BattleState,
   light: BattleTrackedOngoingSpellLightEmitter,
-  darkness: CastDarkness,
+  cast: ObscuringCast,
 ): boolean {
   const maxSpellLevel = sunlightDispelledDarknessMaxSpellLevel(state, light);
   return (
     maxSpellLevel !== undefined &&
-    spellInvocationEffectiveSpellLevel(darkness) <= maxSpellLevel
+    spellInvocationEffectiveSpellLevel(cast) <= maxSpellLevel
   );
 }
 
@@ -103,12 +103,11 @@ export function sunlightDispelsCastDarkness(
 export function castDarknessAndLightAffectEachOther(
   state: BattleState,
   light: BattleTrackedOngoingSpellLightEmitter,
-  darkness: CastDarkness,
+  cast: ObscuringCast,
 ): boolean {
   return (
-    light.sourceSpellLevel <=
-      darkness.dispelledSpellCreatedLightMaxSpellLevel ||
-    sunlightDispelsCastDarkness(state, light, darkness)
+    light.sourceSpellLevel <= cast.dispelledSpellCreatedLightMaxSpellLevel ||
+    sunlightDispelsCastDarkness(state, light, cast)
   );
 }
 
