@@ -976,6 +976,7 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   endTurn: "End Turn",
   endConcentration: "End Concentration",
   endOngoingFeature: "End Feature",
+  endMistCloudFormWithBonusAction: "End Misty Form",
   startSpellCasting: "Start Casting",
   continueSpellCasting: "Continue Casting",
   move: "Move",

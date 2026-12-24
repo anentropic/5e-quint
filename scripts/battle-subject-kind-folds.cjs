@@ -107,6 +107,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "linkedDefenseResistanceDamageShareSeparation":
     case "endConcentration":
     case "endOngoingFeature":
+    case "endMistCloudFormWithBonusAction":
       return "runtimeEffectCleanup";
     case "directionalPersistentAreaDirectionChange":
     case "designateDirectedMove":

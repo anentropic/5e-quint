@@ -1,4 +1,5 @@
 import type { MistCloudFormEffect } from "./active-effect/types.ts";
+import { addMovablePersistentAreaShapeShiftSuppression } from "./battle-reducer/spells-active-effects.ts";
 import type { BattleRuntimeSession } from "./battle-runtime-context.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
@@ -16,14 +17,19 @@ import {
   type CombatantId,
 } from "./index.ts";
 import {
+  moonbeamUnitId,
   spellCasterId,
   spellTargetId,
 } from "./unit-profile-admission-catalog.test-support.ts";
-import { requireHole } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import {
+  requireCombatant,
+  requireHole,
+} from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   knownWillingSpellTargetFill,
   knownWillingSpellTargetListFill,
+  moonbeamAreaFill,
   spellAct,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
@@ -147,6 +153,7 @@ export function withMistCloudForm(
   const form: Omit<MistCloudFormEffect, "effectRef"> = {
     ...source,
     kind: "mistCloudForm",
+    dismissal: "magicAction",
   };
   const flySpeed: Omit<FlySpeedEffect, "effectRef"> = {
     ...source,
@@ -164,4 +171,35 @@ export function withMistCloudForm(
     ownerId: creatureId,
     effect: flySpeed,
   });
+}
+
+/** The battle once this creature's Moonbeam keeps another from shape-shifting. */
+export function moonbeamOn(
+  session: BattleRuntimeSession,
+  casterId: CombatantId,
+  targetId: CombatantId,
+): BattleState {
+  const { subject, initialHoles } = spellAct({
+    session,
+    spellId: moonbeamUnitId,
+    slotLevel: 2,
+  });
+  const { state } = requireResolved(
+    resolveBattleSubject({
+      state: session.state,
+      subject,
+      fills: [moonbeamAreaFill(requireHole(initialHoles, "spellAreaChoice"))],
+    }),
+  );
+  const beam = requireCombatant(state, casterId).activeEffects.find(
+    (effect) =>
+      effect.kind === "persistentAreaSaveDamage" &&
+      effect.lifecycle === "directedReposition",
+  );
+  if (
+    beam?.kind !== "persistentAreaSaveDamage" ||
+    beam.lifecycle !== "directedReposition"
+  )
+    throw new Error("Expected Moonbeam's area.");
+  return addMovablePersistentAreaShapeShiftSuppression(state, targetId, beam);
 }
