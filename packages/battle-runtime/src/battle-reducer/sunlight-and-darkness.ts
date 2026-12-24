@@ -69,14 +69,14 @@ export function sunlightDispelledDarknessMaxSpellLevel(
   emitter: BattleStoredLightEmitter,
 ): BattleSpellEffectLevel | undefined {
   if (!isTrackedOngoingSpellLightEmitter(emitter)) return undefined;
+  const cast = retainedCast(state, emitter);
+  if (cast?.procedure !== "sunlightEmission") return undefined;
   const suppressed = magicSuppressionOngoingSpellEffectKeys(state).has(
     ongoingSpellEffectRefKey(ongoingSpellEffectRefForEmitter(emitter)),
   );
-  if (suppressed) return undefined;
-  const cast = retainedCast(state, emitter);
-  return cast?.procedure === "sunlightEmission"
-    ? cast.dispelledSpellCreatedDarknessMaxSpellLevel
-    : undefined;
+  return suppressed
+    ? undefined
+    : cast.dispelledSpellCreatedDarknessMaxSpellLevel;
 }
 
 /** Magical Darkness that ends once the sunlight of a spell reaches it. */
@@ -99,15 +99,21 @@ export function sunlightEndsSpellCreatedDarkness(
   );
 }
 
+/** The areas that hold no creature in a condition that would end with them. */
+type ConditionFreePersistentAreaEffect =
+  | Extract<
+      BattleActiveEffect,
+      { readonly kind: "persistentAreaTrait" | "persistentAreaSaveComposite" }
+    >
+  | SpellCreatedDarknessEffect;
+
 /**
  * The state once a persistent area's spell has ended. An area a glyph released
  * lasts without its caster's Concentration, which may be on another spell.
  */
 export function stateAfterPersistentAreaSpellEnds(
   state: BattleState,
-  effect: BattleActiveEffect & {
-    readonly expiresAt: { readonly kind: "concentration" | "duration" };
-  },
+  effect: ConditionFreePersistentAreaEffect,
 ): BattleState {
   if (effect.expiresAt.kind === "concentration") {
     return breakBattleConcentration(state, effect.sourceCombatantId);

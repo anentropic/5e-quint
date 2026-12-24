@@ -4,6 +4,14 @@
 import { canSpendAction } from "@dnd/shared-algebras/action-economy-algebra";
 import { PositiveInteger } from "@dnd/shared/types";
 import { StatBlockProcedureOrdinalSchema } from "@dnd/surface/surface/schema";
+import {
+  spellDurationValuePath,
+  spellMechanicsHeaderPath,
+  spellOngoingAttachmentPath,
+  spellOngoingOperationEffectPath,
+  spellOngoingOperationPath,
+  type SpellMechanicsBranchPath,
+} from "@dnd/surface/surface/spell-mechanics-path";
 import type { SpellRecord } from "@dnd/surface/surface/types";
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
@@ -619,13 +627,23 @@ describe("Daylight cast over magical Darkness", () => {
     if (fogEffect === undefined) throw new Error("Expected the fog.");
     const dark = nextCasterTurn(withDarkness(battle()));
     const ref = darknessRef(dark.state);
-    expect([
-      daylightCast(foggy, { darkness: [fogEffect.effectRef] }).tag,
-      daylightCast(dark, {
-        darkness: [battleEffectExecutionRefForTest("no-such-darkness")],
-      }).tag,
-      daylightCast(dark, { darkness: [ref, ref] }).tag,
-    ]).toEqual(["invalid", "invalid", "invalid"]);
+    const notDispelled =
+      "A sunlight overlap must name spell-created Darkness of a level the sunlight dispels.";
+    expect(
+      [
+        daylightCast(foggy, { darkness: [fogEffect.effectRef] }),
+        daylightCast(dark, {
+          darkness: [battleEffectExecutionRefForTest("no-such-darkness")],
+        }),
+        daylightCast(dark, { darkness: [ref, ref] }),
+      ].map((result) =>
+        result.tag === "invalid" ? result.message : result.tag,
+      ),
+    ).toEqual([
+      notDispelled,
+      notDispelled,
+      "A sunlight overlap must name each area of Darkness once.",
+    ]);
   });
 
   test("ends a glyph's Darkness and nothing its caster concentrates on", () => {
@@ -843,7 +861,7 @@ function admissionOf(change: MechanicsChange) {
       id: "synthetic_sunlight",
       mechanics: { ...base.mechanics, ...change(base.mechanics) },
     }),
-  ).tag;
+  );
 }
 
 function withEffect(
@@ -862,18 +880,31 @@ function withEffect(
 
 describe("sunlight emission admission", () => {
   test("admits the shape whatever its record is called", () => {
-    expect(admissionOf(() => ({}))).toBe("admitted");
+    expect(admissionOf(() => ({})).tag).toBe("admitted");
   });
 
-  test.each<[string, MechanicsChange]>([
-    ["another level", () => ({ level: 4 })],
-    ["another casting time", () => ({ castingTime: { kind: "bonus_action" } })],
-    ["another range", () => ({ range: { kind: "point", feet: 90 } })],
+  test.each<[string, MechanicsChange, [string, SpellMechanicsBranchPath][]]>([
+    [
+      "another level",
+      () => ({ level: 4 }),
+      [["level", spellMechanicsHeaderPath("level")]],
+    ],
+    [
+      "another casting time",
+      () => ({ castingTime: { kind: "bonus_action" } }),
+      [["castingTime", spellMechanicsHeaderPath("castingTime")]],
+    ],
+    [
+      "another range",
+      () => ({ range: { kind: "point", feet: 90 } }),
+      [["range", spellMechanicsHeaderPath("range")]],
+    ],
     [
       "Concentration",
       () => ({
         duration: { kind: "concentration", upTo: { unit: "hour", amount: 1 } },
       }),
+      [["durationValue", spellDurationValuePath()]],
     ],
     [
       "a point alone as its origin",
@@ -889,6 +920,7 @@ describe("sunlight emission admission", () => {
               }
             : attachment,
       }),
+      [["attachment", spellOngoingAttachmentPath()]],
     ],
     [
       "light that isn't sunlight",
@@ -906,6 +938,13 @@ describe("sunlight emission admission", () => {
             : operation,
         ),
       }),
+      [
+        [
+          "sunlightOperation",
+          spellOngoingOperationEffectPath(PositiveInteger(1)),
+        ],
+        ["operationCount", spellOngoingOperationPath(PositiveInteger(1))],
+      ],
     ],
     [
       "a wider Dim Light",
@@ -913,6 +952,12 @@ describe("sunlight emission admission", () => {
         withEffect(mechanics, "emit_bright_and_dim_illumination", {
           dimAdditionalFeet: 90,
         }),
+      [
+        [
+          "sunlightOperation",
+          spellOngoingOperationEffectPath(PositiveInteger(1)),
+        ],
+      ],
     ],
     [
       "stronger Darkness ended",
@@ -920,16 +965,43 @@ describe("sunlight emission admission", () => {
         withEffect(mechanics, "end_overlapping_spell_created_darkness", {
           maxSpellLevel: 4,
         }),
+      [
+        [
+          "endDarknessOperation",
+          spellOngoingOperationEffectPath(PositiveInteger(2)),
+        ],
+      ],
     ],
     [
       "no end of Darkness",
       ({ operations }) => ({ operations: operations.slice(0, 1) }),
+      [
+        [
+          "endDarknessOperation",
+          spellOngoingOperationEffectPath(PositiveInteger(2)),
+        ],
+      ],
     ],
     [
       "a repeated operation",
       ({ operations }) => ({ operations: [...operations, ...operations] }),
+      [
+        ["operationCount", spellOngoingOperationPath(PositiveInteger(3))],
+        ["operationCount", spellOngoingOperationPath(PositiveInteger(4))],
+      ],
     ],
-  ])("rejects %s", (_name, change) => {
-    expect(admissionOf(change)).toBe("rejected");
+  ])("rejects %s", (_name, change, expected) => {
+    const result = admissionOf(change);
+    if (result.tag !== "rejected") throw new Error("Expected a rejection.");
+    // Another procedure may claim the changed record too.
+    const issues = result.issues.filter(
+      ({ procedure }) => procedure === "sunlightEmission",
+    );
+    expect(
+      issues.map(({ failedFact, mechanicsPath }) => [
+        failedFact,
+        mechanicsPath,
+      ]),
+    ).toEqual(expected);
   });
 });
