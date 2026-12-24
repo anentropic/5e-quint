@@ -11,6 +11,7 @@ import {
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
   NOT_TAKEN_INSTRUCTION,
   NO_TARGET_INSTRUCTION,
+  PHANTASM_REACH_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
   SPELL_LEAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
@@ -44,6 +45,10 @@ const FACT_INSTRUCTIONS: readonly {
       "damageTakenReactionRequests" in hole &&
       hole.damageTakenReactionRequests !== undefined,
     instruction: DAMAGE_TAKEN_REACTION_INSTRUCTION,
+  },
+  {
+    applies: (hole) => "phantasmReachRequest" in hole,
+    instruction: PHANTASM_REACH_INSTRUCTION,
   },
   {
     applies: (hole) =>

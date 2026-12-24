@@ -153,13 +153,22 @@ function spatialFactRequest(hole: BattleHole) {
   if (hole.kind === "abilityCheck")
     return { request: hole.helperReachRequest, count: exactly(1) };
 
-  return {
-    request:
-      "targetSpatialFactRequest" in hole
-        ? hole.targetSpatialFactRequest
-        : undefined,
-    count: { minItems: 1 },
-  };
+  return { request: factRequestBesideOthers(hole), count: { minItems: 1 } };
+}
+
+/** The spatial fact a hole asks for that others can come with in one answer. */
+function factRequestBesideOthers(hole: BattleHole) {
+  if ("phantasmReachRequest" in hole) return hole.phantasmReachRequest;
+  return "targetSpatialFactRequest" in hole
+    ? hole.targetSpatialFactRequest
+    : undefined;
+}
+
+/** The kinds of the facts about damage Reactions that a hole asks for. */
+function damageReactionFactKinds(hole: BattleHole): readonly string[] {
+  return "damageTakenReactionRequests" in hole
+    ? (hole.damageTakenReactionRequests ?? []).map(({ kind }) => kind)
+    : [];
 }
 
 function requestedSpatialFacts(
@@ -170,8 +179,14 @@ function requestedSpatialFacts(
   const { request, count } = spatialFactRequest(hole);
   if (request === undefined) return undefined;
   const array = resolveLocalSchemaReference(schema, definitions);
-  const facts = alternatives(record(array.items), definitions).filter((fact) =>
+  const canonicalFacts = alternatives(record(array.items), definitions);
+  const facts = canonicalFacts.filter((fact) =>
     hasKind(fact, request.kind, definitions),
+  );
+  const damageReactionFacts = canonicalFacts.filter((fact) =>
+    damageReactionFactKinds(hole).some((kind) =>
+      hasKind(fact, kind, definitions),
+    ),
   );
   if (facts.length === 0)
     throw new Error(
@@ -181,18 +196,21 @@ function requestedSpatialFacts(
     ...array,
     ...count,
     items: {
-      anyOf: facts.map((fact) => ({
-        ...fact,
-        properties: {
-          ...record(fact.properties),
-          ...Object.fromEntries(
-            Object.entries(request).map(([key, value]) => [
-              key,
-              { const: value },
-            ]),
-          ),
-        },
-      })),
+      anyOf: [
+        ...facts.map((fact) => ({
+          ...fact,
+          properties: {
+            ...record(fact.properties),
+            ...Object.fromEntries(
+              Object.entries(request).map(([key, value]) => [
+                key,
+                { const: value },
+              ]),
+            ),
+          },
+        })),
+        ...damageReactionFacts,
+      ],
     },
   };
 }

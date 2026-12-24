@@ -41,8 +41,8 @@
       "spell-level": 730
     },
     "rowsByBattleReadinessStatus": {
-      "accepted": 736,
-      "accepted-no-battle-effect": 369,
+      "accepted": 739,
+      "accepted-no-battle-effect": 366,
       "battle-runtime-required": 27,
       "owner-evidence-required": 29
     },
@@ -63,9 +63,9 @@
     },
     "rowsByFinalDisposition": {
       "catalog-authored-review-required": 20,
-      "catalog-installed-owner-evidence-present": 740,
+      "catalog-installed-owner-evidence-present": 743,
       "catalog-installed-owner-evidence-required": 4,
-      "catalog-only/dead-for-now": 224,
+      "catalog-only/dead-for-now": 221,
       "class-progression-follow-up-required": 5,
       "missing-authored-record": 27,
       "missing-authored-runtime-closed": 9,
@@ -107,9 +107,9 @@
     },
     "rowsByUnitProfileDisposition": {
       "not-recorded": 63,
-      "profile-subset-supported": 211,
+      "profile-subset-supported": 214,
       "supported-profile": 399,
-      "unsupported-profile": 488
+      "unsupported-profile": 485
     }
   },
   "rows": [
@@ -60018,22 +60018,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future single-target phantasm illusion Spell Effect plus Study/disbelief and recurring Psychic damage owner",
-          "reason": "A future owner must carry target-specific perceived-only illusion state, initial Intelligence save, Study action Intelligence (Investigation) disbelief, caster-turn damage timing, dangerous phantasm/hazard table witness, and Psychic damage application without dispatching on authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; tracked ongoing spell occurrence owner for Dispel Magic",
+          "reason": "The rules give the target no fixed action or movement for believing in the phantasm, so the table plays it.; That owner ends the ongoing spell occurrences it tracks. This spell's phantasm isn't among them yet, so the table ends the caster's Concentration instead.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "phantasmal_force"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -60073,22 +60073,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future single-target phantasm illusion Spell Effect plus Study/disbelief and recurring Psychic damage owner",
-          "reason": "A future owner must carry target-specific perceived-only illusion state, initial Intelligence save, Study action Intelligence (Investigation) disbelief, caster-turn damage timing, dangerous phantasm/hazard table witness, and Psychic damage application without dispatching on authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; tracked ongoing spell occurrence owner for Dispel Magic",
+          "reason": "The rules give the target no fixed action or movement for believing in the phantasm, so the table plays it.; That owner ends the ongoing spell occurrences it tracks. This spell's phantasm isn't among them yet, so the table ends the caster's Concentration instead.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "phantasmal_force"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -60128,22 +60128,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future single-target phantasm illusion Spell Effect plus Study/disbelief and recurring Psychic damage owner",
-          "reason": "A future owner must carry target-specific perceived-only illusion state, initial Intelligence save, Study action Intelligence (Investigation) disbelief, caster-turn damage timing, dangerous phantasm/hazard table witness, and Psychic damage application without dispatching on authored spell identity.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; tracked ongoing spell occurrence owner for Dispel Magic",
+          "reason": "The rules give the target no fixed action or movement for believing in the phantasm, so the table plays it.; That owner ends the ongoing spell occurrences it tracks. This spell's phantasm isn't among them yet, so the table ends the caster's Concentration instead.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "phantasmal_force"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }

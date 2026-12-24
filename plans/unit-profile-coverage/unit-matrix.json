@@ -148,23 +148,23 @@
       "percent": "100%"
     },
     "qntProfileModelingCoverage": {
-      "denominator": 240,
-      "numerator": 235,
+      "denominator": 241,
+      "numerator": 236,
       "percent": "97.9%"
     },
     "qntProofCoverage": {
-      "denominator": 240,
-      "numerator": 229,
+      "denominator": 241,
+      "numerator": 230,
       "percent": "95.4%"
     },
     "rulesKernelCoveredProfileCoverage": {
-      "denominator": 286,
-      "numerator": 261,
+      "denominator": 287,
+      "numerator": 262,
       "percent": "91.3%"
     },
     "rulesKernelProfileJoinCoverage": {
-      "denominator": 286,
-      "numerator": 284,
+      "denominator": 287,
+      "numerator": 285,
       "percent": "99.3%"
     },
     "rulesKernelSupportedUnitCoverage": {
@@ -173,13 +173,13 @@
       "percent": "84.6%"
     },
     "runtimeMappingCoverage": {
-      "denominator": 240,
-      "numerator": 235,
+      "denominator": 241,
+      "numerator": 236,
       "percent": "97.9%"
     },
     "runtimeParityCoverage": {
-      "denominator": 240,
-      "numerator": 235,
+      "denominator": 241,
+      "numerator": 236,
       "percent": "97.9%"
     },
     "selectedIdentityReplayCoverage": {
@@ -10804,18 +10804,45 @@
           "ownerPath": "packages/mcp/src/sculpt-spells-sight-play.test.ts"
         }
       ]
+    },
+    {
+      "id": "spell.invocation-phantasm",
+      "profileKind": "spell-invocation",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-phantasm.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
+        "packages/battle-runtime/src/battle-reducer/phantasm.ts"
+      ],
+      "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A185).",
+      "taskRefs": [
+        "SPELLS-L2-PHANTASMAL-FORCE-QNT",
+        "SPELLS-L2-PHANTASMAL-FORCE"
+      ],
+      "title": "Spell invocation puts an illusion on a creature that fails its save, which only that creature perceives; it can see through it with a Study action, and a dangerous phantasm damages it on the caster's turns",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-phantasm-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-phantasmal-force.test.ts"
+        }
+      ]
     }
   ],
   "rulesKernelProfileJoin": {
     "metrics": {
       "rulesKernelCoveredProfileCoverage": {
-        "denominator": 286,
-        "numerator": 261,
+        "denominator": 287,
+        "numerator": 262,
         "percent": "91.3%"
       },
       "rulesKernelProfileJoinCoverage": {
-        "denominator": 286,
-        "numerator": 284,
+        "denominator": 287,
+        "numerator": 285,
         "percent": "99.3%"
       }
     },
@@ -15783,6 +15810,22 @@
         "profileKind": "battle-procedure",
         "qntOwners": [
           "packages/shared-algebras/proofs/rule-core/unit-feature-spell-save-protected-creatures-core.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.SPELL.PHANTASM",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Battle spell puts an illusion on a creature that fails its save, which only that creature perceives: it can see through it with a Study action, which ends the spell, and once on each of the caster's turns a dangerous phantasm damages it from near by"
+          }
+        ],
+        "profileId": "spell.invocation-phantasm",
+        "profileKind": "spell-invocation",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-phantasm.qnt"
         ]
       }
     ],
@@ -31802,6 +31845,22 @@
         "character-sheet.class-feature-use-count-resource"
       ],
       "taskId": "GH1216-LIMITED-USE-OUTSIDE-BATTLE"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "The phantasm model puts an illusion on a target that fails its save, ends it on a Study check that meets the save DC, lets a dangerous one within 5 feet deal damage once on each of its caster's turns, applies the most recent of one spell's castings, and shows none in suppressed magic.",
+      "profileIds": [
+        "spell.invocation-phantasm"
+      ],
+      "taskId": "SPELLS-L2-PHANTASMAL-FORCE-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Battle tests admit Phantasmal Force from its Surface record, cast it at and beyond 60 feet, with Quickened, Heightened and Careful Spell, and through Reactions to the casting and the failed save. They cover the Study action and its check, the damage with its reach, limit and Reactions, two castings on one creature, Antimagic Field, and the end with Concentration and after a minute.",
+      "profileIds": [
+        "spell.invocation-phantasm"
+      ],
+      "taskId": "SPELLS-L2-PHANTASMAL-FORCE"
     }
   ],
   "unitGroupDenominatorAudit": {
@@ -31852,14 +31911,14 @@
         "installedUnitDenominator": 256,
         "kind": "spell",
         "label": "Spell Units",
-        "profileFactDenominator": 244,
-        "profileSubsetSupportedUnits": 82,
+        "profileFactDenominator": 245,
+        "profileSubsetSupportedUnits": 83,
         "selectedIdentityDeferredNonApplicableUnits": 0,
         "selectedIdentityReplayDenominator": 154,
         "selectedIdentityReplayGapUnits": 1,
         "selectedIdentityReplayWitnessUnits": 153,
         "supportedProfileUnits": 102,
-        "unsupportedOrOtherUnits": 72
+        "unsupportedOrOtherUnits": 71
       },
       {
         "executableUnitDenominator": 153,
@@ -60496,18 +60555,88 @@
       },
       "claim": {
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future single-target phantasm illusion Spell Effect plus Study/disbelief and recurring Psychic damage owner",
-          "reason": "A future owner must carry target-specific perceived-only illusion state, initial Intelligence save, Study action Intelligence (Investigation) disbelief, caster-turn damage timing, dangerous phantasm/hazard table witness, and Psychic damage application without dispatching on authored spell identity."
+          "kind": "table-spatial-derivation",
+          "owner": "battle-runtime phantasm owner plus table spatial owners",
+          "reason": "The runtime owns cast admission, the active phantasm, the Study action and the damage. What the phantasm looks like, where it is, whether it is dangerous and how far the target is from it remain table-reported facts."
         },
-        "reason": "Phantasmal Force is authored and installed as an SRD level-2 Surface Spell Definition with Action Spell Slot casting, 60-foot range, V/S/M bit-of-fleece components, Concentration up to 1 minute, a one-creature target, an initial Intelligence Saving Throw, target-specific visual/sound/temperature phantasm facts, and Study/Investigation disbelief. No promoted profile is claimed because recurring Psychic damage and dangerous phantasm/hazard adjudication remain outside the current promoted runtime owners.",
-        "tag": "unsupported-profile"
+        "deferredMechanics": [
+          {
+            "battleReadinessClosure": {
+              "kind": "table-spatial-derivation",
+              "owner": "table presentation owner",
+              "reason": "The rules give the target no fixed action or movement for believing in the phantasm, so the table plays it."
+            },
+            "mechanic": "How the target rationalizes the phantasm and what it does because of it"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "tracked ongoing spell occurrence owner for Dispel Magic",
+              "reason": "That owner ends the ongoing spell occurrences it tracks. This spell's phantasm isn't among them yet, so the table ends the caster's Concentration instead."
+            },
+            "mechanic": "Dispel Magic ending the spell"
+          }
+        ],
+        "profileIds": [
+          "spell.invocation-phantasm"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001"
+        ],
+        "selectedIdentityEvidenceDisposition": {
+          "owner": "battle-runtime deterministic Phantasmal Force admission owner",
+          "reason": "Focused runtime tests bind the authored SRD Unit identity to the executable typed profile; no separate selected Unit identity replay was run.",
+          "tag": "not-applicable"
+        },
+        "supportedMechanics": [
+          "Magic Action level-2-or-higher Spell Slot casting with Concentration for up to 1 minute from the authored SRD Phantasmal Force Unit on one creature within 60 feet that the caster can see",
+          "the target makes an Intelligence Saving Throw against the caster's spell save DC and perceives a phantasm on a failure",
+          "the target can take the Study action to examine the phantasm with an Intelligence (Investigation) check against the spell save DC, and a success ends the spell",
+          "once on each of the caster's turns the phantasm can deal 2d8 Psychic damage to the target, when the table says it is a dangerous creature or a hazard and the target is in its area or within 5 feet of it (ASSUMPTIONS A185)",
+          "only the most recent casting applies to a creature with two of these phantasms",
+          "a target in an Antimagic Field perceives no phantasm"
+        ],
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [],
+      "evidence": [
+        {
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-phantasmal-force.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "SPELLS-L2-PHANTASMAL-FORCE"
+        }
+      ],
       "executableMechanics": true,
       "kind": "spell",
-      "profiles": [],
+      "profiles": [
+        {
+          "id": "spell.invocation-phantasm",
+          "profileKind": "spell-invocation",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-phantasm.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
+            "packages/battle-runtime/src/battle-reducer/phantasm.ts"
+          ],
+          "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A185).",
+          "taskRefs": [
+            "SPELLS-L2-PHANTASMAL-FORCE-QNT",
+            "SPELLS-L2-PHANTASMAL-FORCE"
+          ],
+          "title": "Spell invocation puts an illusion on a creature that fails its save, which only that creature perceives; it can see through it with a Study action, and a dangerous phantasm damages it on the caster's turns",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-phantasm-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-phantasmal-force.test.ts"
+            }
+          ]
+        }
+      ],
       "sourceRecordPath": "packages/surface/content/phantasmal_force.json",
       "unitId": "phantasmal_force"
     },

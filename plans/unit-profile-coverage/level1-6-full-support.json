@@ -4043,26 +4043,28 @@
     },
     {
       "catalogStatus": "installed",
-      "claimTag": "unsupported-profile",
+      "claimTag": "profile-subset-supported",
       "closureKinds": [
-        "outside-battle-runtime"
+        "outside-battle-runtime",
+        "table-spatial-derivation"
       ],
       "collectionId": "srd-5.2.1",
       "executableMechanics": true,
       "kind": "spell",
-      "reason": "A future owner must carry target-specific perceived-only illusion state, initial Intelligence save, Study action Intelligence (Investigation) disbelief, caster-turn damage timing, dangerous phantasm/hazard table witness, and Psychic damage application without dispatching on authored spell identity.",
+      "reason": "The rules give the target no fixed action or movement for believing in the phantasm, so the table plays it.; That owner ends the ongoing spell occurrences it tracks. This spell's phantasm isn't among them yet, so the table ends the caster's Concentration instead.",
       "selectedIdentity": {
-        "reason": "Selected identity replay evidence is only required for supported profile claims.",
-        "status": "not-required"
+        "owner": "battle-runtime deterministic Phantasmal Force admission owner",
+        "reason": "Focused runtime tests bind the authored SRD Unit identity to the executable typed profile; no separate selected Unit identity replay was run.",
+        "status": "not-applicable"
       },
       "sourceRecordPath": "packages/surface/content/phantasmal_force.json",
       "sourceRows": [
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Bard spell list Phantasmal Force",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:spells:spell-level-2:spell-unit-pressure:bard_spell_list_phantasmal_force",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -4071,14 +4073,14 @@
             "lineStart": 4033,
             "path": ".references/srd-5.2.1/spells.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Sorcerer spell list Phantasmal Force",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:spells:spell-level-2:spell-unit-pressure:sorcerer_spell_list_phantasmal_force",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -4087,14 +4089,14 @@
             "lineStart": 4033,
             "path": ".references/srd-5.2.1/spells.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Wizard spell list Phantasmal Force",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:spells:spell-level-2:spell-unit-pressure:wizard_spell_list_phantasmal_force",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -4103,7 +4105,7 @@
             "lineStart": 4033,
             "path": ".references/srd-5.2.1/spells.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         }
       ],
       "status": "closed-outside-battle-runtime-boundary",
@@ -6449,8 +6451,8 @@
       "numerator": 813,
       "percent": "99.6%",
       "rowsByStatus": {
-        "accepted": 552,
-        "accepted-no-battle-effect": 261,
+        "accepted": 555,
+        "accepted-no-battle-effect": 258,
         "owner-evidence-required": 3
       }
     },
@@ -16047,17 +16049,17 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 232,
-      "numerator": 232,
+      "denominator": 233,
+      "numerator": 233,
       "percent": "100%"
     },
     "readyRowsByStatus": {
-      "not-applicable": 34,
+      "not-applicable": 35,
       "witness-present": 198
     },
     "rowsByStatus": {
-      "not-applicable": 34,
-      "not-required": 57,
+      "not-applicable": 35,
+      "not-required": 56,
       "witness-present": 198
     }
   },
@@ -17720,9 +17722,9 @@
   "summary": {
     "candidateUnitIdsBeforeExclusions": 307,
     "groupsByClaimTag": {
-      "profile-subset-supported": 36,
+      "profile-subset-supported": 37,
       "supported-profile": 196,
-      "unsupported-profile": 57
+      "unsupported-profile": 56
     },
     "groupsByStatus": {
       "blocked-follow-up-split": 8,
