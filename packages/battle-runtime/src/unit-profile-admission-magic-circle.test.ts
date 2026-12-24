@@ -29,6 +29,7 @@ import {
   fiendId,
   onlyWard,
   readyToComplete,
+  WARD_POINT,
   wardAreaId,
   wardBattle,
   wardFill,
@@ -36,7 +37,6 @@ import {
   withState,
   withWard,
 } from "./creature-type-warded-area.test-support.ts";
-import { POINT_IN_PLAIN_VIEW } from "./call-lightning.test-support.ts";
 import { battleAreaId, combatantId } from "./identity.ts";
 import {
   BattleFillSchema,
@@ -333,6 +333,7 @@ describe("casting the warded area", () => {
         kind: "creatureTypeWardedCylinder",
         radiusFeet: movementFeet(10),
         heightFeet: movementFeet(20),
+        rangeFeet: movementFeet(10),
         creatureTypeChoices: AFFECTED_TYPES,
       },
     );
@@ -414,8 +415,23 @@ describe("casting the warded area", () => {
   test.each([
     [
       "an unseen point",
-      { casterSightFacts: { ...POINT_IN_PLAIN_VIEW, hasSightLine: false } },
+      { casterSightFacts: { ...WARD_POINT, hasSightLine: false } },
       "The caster must see the point the warded area is centered on.",
+    ],
+    [
+      "a point out of range",
+      {
+        casterSightFacts: {
+          ...WARD_POINT,
+          distanceFeet: movementFeet(15),
+        },
+      },
+      "The point the warded area is centered on must be within 10 feet of the caster.",
+    ],
+    [
+      "a point behind Total Cover",
+      { casterSightFacts: { ...WARD_POINT, cover: "total" } },
+      "The point the warded area is centered on can't be behind Total Cover.",
     ],
     [
       "no name",

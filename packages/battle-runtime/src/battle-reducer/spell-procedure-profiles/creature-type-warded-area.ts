@@ -340,11 +340,9 @@ function resolveCreatureTypeWardedArea(
       "The caster must see the point the warded area is centered on.",
     );
   }
-  const invalidReason = wardedAreaChoiceInvalidReason(
-    state,
-    areaChoice,
-    input.invocation,
-  );
+  const invalidReason =
+    wardPointInvalidReason(areaChoice, input.invocation) ??
+    wardedAreaChoiceInvalidReason(state, areaChoice, input.invocation);
   if (invalidReason !== undefined) {
     return invalidResult(state, "invalidFill", invalidReason);
   }
@@ -361,6 +359,20 @@ function resolveCreatureTypeWardedArea(
       ),
     ...optionalProperty("metamagicApplications", input.metamagicApplications),
   });
+}
+
+// RAW: .references/srd-5.2.1/spells.md, "Magic Circle" ("Range: 10 feet") and
+// "A Clear Path to the Target".
+function wardPointInvalidReason(
+  { casterSightFacts }: BattleCreatureTypeWardedAreaChoice,
+  { rangeFeet }: Pick<CreatureTypeWardedAreaInvocation, "rangeFeet">,
+): string | undefined {
+  if (casterSightFacts.distanceFeet > rangeFeet) {
+    return `The point the warded area is centered on must be within ${rangeFeet} feet of the caster.`;
+  }
+  return casterSightFacts.cover === "total"
+    ? "The point the warded area is centered on can't be behind Total Cover."
+    : undefined;
 }
 
 function wardedAreaChoiceInvalidReason(

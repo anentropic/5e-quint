@@ -325,11 +325,15 @@ function longCastingPresentation(
   );
   if (spell === undefined) return undefined;
   const { name, presentation } = spell;
+  const { invocation } = presentation;
+  // The spell can be begun at the level of each slot, which nothing else tells.
+  const level =
+    invocation.tag === "spellSlot" ? ` at level ${invocation.slotLevel}` : "";
   const progress =
     subject.command === "startSpellCasting" ? "Start" : "Continue";
   return {
     label: `${progress} Casting ${name}`,
-    summary: `${progress} casting ${name} with this turn's Magic action.`,
+    summary: `${progress} casting ${name}${level} with this turn's Magic action.`,
     presentation,
   };
 }
@@ -902,9 +906,11 @@ function wardedAreaPresentationText(
     };
   }
   const { insideIds } = subject;
+  // The table moves the creatures, so it has to know whom the ward stops.
+  const barred = `Creatures of type ${ward.creatureTypes.join(", ")} can't willingly walk ${ward.direction === "keepsOut" ? "in" : "out"}, but can be pushed.`;
   return {
     label: `Report Creatures in ${spell}`,
-    summary: `Report every creature inside ${casting}, whatever its type. Last report: ${insideIds.length === 0 ? "none" : insideIds.join(", ")}.`,
+    summary: `Report every creature inside ${casting}, whatever its type. ${barred} Last report: ${insideIds.length === 0 ? "none" : insideIds.join(", ")}.`,
   };
 }
 

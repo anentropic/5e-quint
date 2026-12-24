@@ -42,7 +42,6 @@ export const DRAGONBORN = "dragonborn";
 
 export const CASTER = "caster";
 export const WARLOCK = "warlock";
-export const PALADIN = "paladin";
 
 /** What the table answers to a question, or nothing if it isn't asked that. */
 export type Answer = (hole: Json) => Json | undefined;

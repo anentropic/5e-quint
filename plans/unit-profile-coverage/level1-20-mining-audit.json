@@ -54144,8 +54144,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner",
-          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.",
+          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner; character inventory/equipment spell-component legality owner; future owner of lasting spells without Concentration",
+          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.; Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot.; No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -55617,8 +55617,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner",
-          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.",
+          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner; character inventory/equipment spell-component legality owner; future owner of lasting spells without Concentration",
+          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.; Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot.; No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -57907,8 +57907,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner",
-          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.",
+          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner; character inventory/equipment spell-component legality owner; future owner of lasting spells without Concentration",
+          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.; Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot.; No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -58944,8 +58944,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner",
-          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.",
+          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner; character inventory/equipment spell-component legality owner; future owner of lasting spells without Concentration",
+          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.; Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot.; No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -81263,8 +81263,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner",
-          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.",
+          "owner": "future glyph release owner for areas without Concentration; shared table/spatial area geometry owner; character inventory/equipment spell-component legality owner; future owner of lasting spells without Concentration",
+          "reason": "A glyph's release of an area spell turns the stored spell's Concentration into its full duration, and Magic Circle has none once cast. The glyph isn't offered Magic Circle to store.; The runtime owns no positions. It consumes the table's reports of the creatures inside, and the table starts the crossing save when a creature teleports across.; Inventory stock and the spend of a costly consumed Material component aren't battle state; the battle spends the Magic actions and the Spell Slot.; No spell without Concentration can be dismissed in battle yet, and each such effect is kept on a combatant. Dispel Magic ends the ward earlier; removing its caster from the battle removes it.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },

@@ -6867,23 +6867,31 @@ export type BattleSpellAreaChoiceHole = {
   readonly holeId: BattleHoleId;
   readonly kind: "spellAreaChoice";
   readonly label: string;
-  readonly area: Extract<
-    SpellTargeting,
-    {
-      readonly kind:
-        | "pointOriginSphere"
-        | "pointOriginSphereDiameter"
-        | "pointOriginCylinder"
-        | "creatureTypeWardedCylinder"
-        | "pointOriginCube"
-        | "pointOriginGroundSquare"
-        | "pointOriginWall"
-        | "pointOriginDeflectingWall"
-        | "selfOriginEmanation"
-        | "unoccupiedSpaceOriginEmanation";
-    }
-  >;
+  readonly area: BattleSpellAreaChoiceArea;
 };
+type BattleSpellAreaChoiceArea =
+  | (Extract<
+      SpellTargeting,
+      { readonly kind: "creatureTypeWardedCylinder" }
+    > & {
+      /** How far from the caster the area's point can be. */
+      readonly rangeFeet: MovementFeet;
+    })
+  | Extract<
+      SpellTargeting,
+      {
+        readonly kind:
+          | "pointOriginSphere"
+          | "pointOriginSphereDiameter"
+          | "pointOriginCylinder"
+          | "pointOriginCube"
+          | "pointOriginGroundSquare"
+          | "pointOriginWall"
+          | "pointOriginDeflectingWall"
+          | "selfOriginEmanation"
+          | "unoccupiedSpaceOriginEmanation";
+      }
+    >;
 export type BattleTeleportDestinationHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly holeInstanceKey: HoleInstanceKey;
