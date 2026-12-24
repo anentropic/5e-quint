@@ -414,7 +414,7 @@ export const OPERATION_ACCOUNTING = {
       "operation",
       "action.endMistCloudForm",
       at(
-        "packages/battle-runtime/src/battle-reducer/mist-cloud-form-end.ts",
+        "packages/battle-runtime/src/battle-reducer/mist-cloud-form-action.ts",
         "resolveEndMistCloudForm",
       ),
       REASONS.admittedSubject,
