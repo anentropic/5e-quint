@@ -3,7 +3,6 @@ import {
   applyNewClassChoices,
   gainedSelectionForHole,
   gainedSelections,
-  hasLegalFeatGain,
   selectedClassFeats,
   knownLanguages,
   newClassChoiceHoles,
@@ -57,6 +56,7 @@ import {
   type ClassName,
 } from "@dnd/shared/game-facts";
 import { decodeAbilityScoreIncreaseOptionId } from "./choice-option-codecs.ts";
+import { openFeatChoices } from "./open-feat-choices.ts";
 import { projectClassDefinitionFacts } from "./character-definition-projection.ts";
 import { preparedSpellListExpansions } from "./prepared-spell-list-expansion.ts";
 import {
@@ -4686,15 +4686,14 @@ function applyClassLevelFeatChoiceGains(input: {
       message,
       openChoices: {
         classLevel: nextLevel,
-        holes: holes
-          .map((hole) =>
-            withoutOwnedFeats(
-              hole,
-              selectedClassFeats(input.build),
-              input.unitLibrary,
-            ),
-          )
-          .filter((hole) => !hasLegalFeatGain(hole, gains, nextLevel)),
+        holes: openFeatChoices({
+          holes,
+          gains,
+          build: input.build,
+          unitLibrary: input.unitLibrary,
+          classLevel: nextLevel,
+          acquisitionProgression,
+        }),
       },
     });
   if (gains.length !== holes.length)
@@ -4718,7 +4717,7 @@ function applyClassLevelFeatChoiceGains(input: {
       gain,
     );
     if (Result.isFailure(featSelection))
-      return Result.fail(featSelection.failure);
+      return refused(featSelection.failure.message);
     scoreSelections.push({
       facts: featSelection.success.facts,
       acquisitionProgression,
@@ -4738,7 +4737,7 @@ function applyClassLevelFeatChoiceGains(input: {
     scoreSelections,
   );
   if (Result.isFailure(scores))
-    return invalidFeatGain(
+    return refused(
       Match.value(scores.failure.kind).pipe(
         Match.when(
           "prerequisiteNotMet",
@@ -5053,12 +5052,9 @@ function resolveAdvancedFeatScoreIncreases(
         (option) => option.optionId === gain.abilityScoreIncreaseOptionId,
       )
     )
-      return Result.fail({
-        code: "invalidFeatChoiceGains",
-        message:
-          "Selected feat requires its legal ability score increase choice.",
-        openChoices: { classLevel: gain.grantLevel, holes: [scoreHole] },
-      });
+      return invalidFeatGain(
+        "Selected feat requires its legal ability score increase choice.",
+      );
     const decoded = decodeAbilityScoreIncreaseOptionId(
       gain.abilityScoreIncreaseOptionId,
     );
