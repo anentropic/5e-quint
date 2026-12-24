@@ -2724,8 +2724,8 @@ for as long as the grapple holds.
   the creature Grappled and no longer Poisoned.
 - An attack on a tentacle is an attack on an object. The table tracks the
   tentacle's Hit Points and its Immunities, and reports when it is destroyed.
-- Only a tentacle that holds a creature can be reported destroyed. That frees the
-  creature at once.
+- Any tentacle can be attacked and reported destroyed, whether or not it holds a
+  creature. A creature it holds is freed at once.
 - Until the start of the Roper's next turn a destroyed tentacle can't grapple:
   the Roper can hold one creature fewer than six for each of them. While all the
   others hold a creature, the attack can target only those creatures.
@@ -2737,8 +2737,8 @@ tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC
 20, HP 10, Immunity to Poison and Psychic damage). Damaging the tentacle deals no
 damage to the roper, and a destroyed tentacle regrows at the start of the roper's
 next turn." It doesn't say whether the target of a hit that can't grapple is
-Poisoned, whether another effect can end the condition sooner, or whether a
-tentacle that holds nobody can be attacked.
+Poisoned, or whether another effect can end the condition sooner. "A creature it
+has Grappled" doesn't limit the attacks to a tentacle that holds a creature.
 
 [The grapple and its limit](packages/battle-runtime/src/battle-reducer/stat-block-grapple.ts) ·
 [A tentacle destroyed](packages/battle-runtime/src/battle-reducer/destroy-grappling-part.ts) ·

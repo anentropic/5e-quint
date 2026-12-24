@@ -593,6 +593,10 @@ function runtimeCommandSubjectKind(
       byCommand("detachFromCreature", () => "runtimeMovement" as const),
       byCommand("endAttachment", () => "runtimeEffectCleanup" as const),
       byCommand("destroyGrapplingPart", () => "runtimeEffectCleanup" as const),
+      byCommand(
+        "destroyFreeGrapplingPart",
+        () => "runtimeEffectCleanup" as const,
+      ),
       byCommand("dropProne", () => "runtimeMovement" as const),
       byCommand("escapeGrappleWithMovement", () => "runtimeMovement" as const),
       byCommand(

@@ -6419,7 +6419,7 @@
       "qntOwners": [
         "packages/shared-algebras/proofs/rule-core/stat-block-destructible-grappling-part.qnt"
       ],
-      "reason": "The QNT owner covers how many creatures the parts can hold while some are destroyed, when they regrow, that only a part that holds a creature is destroyed, a hit whose grapple can't take hold, and that ending the condition, or Immunity to it, leaves the grapple. stat-block-grapple.ts limits the attack's targets and counts the destroyed parts, destroy-grappling-part.ts takes the table's report, and spell-condition-effects-helpers.ts ends the condition without the grapple. The runtime contract covers the Roper's Tentacle as an action, an Opportunity Attack and a readied attack, a hit that deals no damage, Concentration, Immunities, release, six held creatures and the tentacles that regrow; it does not claim model-based sequencing parity. Damage to a tentacle is an attack on an object, whose Hit Points the table tracks.",
+      "reason": "The QNT owner covers how many creatures the parts can hold while some are destroyed, when they regrow, that a free part can be destroyed as well as one that holds a creature, a hit whose grapple can't take hold, and that ending the condition, or Immunity to it, leaves the grapple. stat-block-grapple.ts limits the attack's targets and counts the destroyed parts, destroy-grappling-part.ts takes the table's report, and spell-condition-effects-helpers.ts ends the condition without the grapple. The runtime contract covers the Roper's Tentacle as an action, an Opportunity Attack and a readied attack, a hit that deals no damage, Concentration, Immunities, release, six held creatures, free tentacles destroyed and the tentacles that regrow; it does not claim model-based sequencing parity. Damage to a tentacle is an attack on an object, whose Hit Points the table tracks.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/stat-block-grapple.ts",
@@ -6431,7 +6431,7 @@
         ".references/srd-5.2.1/monsters-A-Z.md#Roper",
         "ASSUMPTIONS.md#A162"
       ],
-      "title": "A Stat Block attack whose hit only grapples gives its target a condition while the grapple holds, and destroying the body part that holds the creature frees it and leaves the monster one part fewer until its next turn starts"
+      "title": "A Stat Block attack whose hit only grapples gives its target a condition while the grapple holds, and destroying such a body part frees any creature it holds and leaves the monster one part fewer until its next turn starts"
     },
     {
       "id": "BATTLE.STAT_BLOCK.DAMAGE_TYPE_CHOICE",

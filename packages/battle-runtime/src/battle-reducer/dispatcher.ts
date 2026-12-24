@@ -1,4 +1,7 @@
-import { resolveDestroyGrapplingPart } from "./destroy-grappling-part.ts";
+import {
+  resolveDestroyFreeGrapplingPart,
+  resolveDestroyGrapplingPart,
+} from "./destroy-grappling-part.ts";
 import { paidAttackBurstCast } from "./attack-burst-progress.ts";
 import { resolveWithFrightenedRollQualification } from "./frightened-roll-qualification.ts";
 import {
@@ -389,13 +392,14 @@ const ACTIVE_EFFECT_ENDING_ACTIONS = [
 /**
  * What the table can rule that wind, water or the like has ended, a push or
  * teleportation for a monster attached to a creature, or damage for a body part
- * that grapples one.
+ * it grapples with.
  */
 const COMMANDS_FOR_WHAT_ENVIRONMENT_ENDS = [
   "endPersistentAreaTraitForEnvironment",
   "endBurningForEnvironment",
   "endAttachment",
   "destroyGrapplingPart",
+  "destroyFreeGrapplingPart",
   "endPersistentAreaSaveDamageForEnvironment",
 ] as const;
 
@@ -436,6 +440,9 @@ function resolveEndedByEnvironment(
     ),
     Match.when({ command: "destroyGrapplingPart" }, (part) =>
       resolveDestroyGrapplingPart({ ...input, subject: part }),
+    ),
+    Match.when({ command: "destroyFreeGrapplingPart" }, (part) =>
+      resolveDestroyFreeGrapplingPart({ ...input, subject: part }),
     ),
     Match.when(
       { command: "endPersistentAreaSaveDamageForEnvironment" },

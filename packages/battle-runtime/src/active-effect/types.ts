@@ -855,7 +855,7 @@ export type SmotheringGrappleActiveEffect = BattleActiveEffectSource &
   };
 
 /**
- * A body part a grapple held a creature with, destroyed: "a destroyed tentacle
+ * A body part the creature grapples with, destroyed: "a destroyed tentacle
  * regrows at the start of the roper's next turn". It is on the grappler itself,
  * one for each part, and `sourceProcedureRef` is the attack made with the part.
  */

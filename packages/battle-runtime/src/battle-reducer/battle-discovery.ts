@@ -223,7 +223,10 @@ import {
   detachMonsterRequest,
   selfDetachableAttachments,
 } from "./detach-monster-policy.ts";
-import { grapplesWithDestructiblePart } from "./stat-block-grapple.ts";
+import {
+  freeDestructibleGrapplingParts,
+  grapplesWithDestructiblePart,
+} from "./stat-block-grapple.ts";
 import { standFromProneCostFeet } from "./stand-from-prone-policy.ts";
 import { movementHole, ordinaryMoveHole } from "./movement-holes.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
@@ -2600,6 +2603,7 @@ const STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS = [
   "standFromProne",
   "detachFromCreature",
   "destroyGrapplingPart",
+  "destroyFreeGrapplingPart",
   "dropProne",
   "escapeGrappleWithMovement",
   ...OBJECT_INTERACTION_COMMANDS,
@@ -2718,18 +2722,32 @@ function endAttachmentActs(
   }));
 }
 
-/** The table's rulings that a part holding a creature has been destroyed. */
+/**
+ * The table's rulings that a body part a monster grapples with has been
+ * destroyed, whether or not it holds a creature.
+ */
 function destroyGrapplingPartActs(
   state: BattleState,
   actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] {
-  return grapplesWithDestructiblePart(state).map(({ targetId }) => ({
-    subject: {
+  const holding = grapplesWithDestructiblePart(state).map(
+    ({ targetId }): BattleActDiscoveryCandidate["subject"] => ({
       tag: "runtimeCommand",
       actorId,
       command: "destroyGrapplingPart",
       targetId,
-    },
+    }),
+  );
+  const free = freeDestructibleGrapplingParts(state).map(
+    ({ grapplerId }): BattleActDiscoveryCandidate["subject"] => ({
+      tag: "runtimeCommand",
+      actorId,
+      command: "destroyFreeGrapplingPart",
+      grapplerId,
+    }),
+  );
+  return [...holding, ...free].map((subject) => ({
+    subject,
     initialHoles: [],
   }));
 }

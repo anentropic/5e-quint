@@ -120,6 +120,35 @@ const offersOfDestruction = (state: BattleState) =>
       : [],
   );
 
+const freeTentacleDestroyed = (
+  state: BattleState,
+  grapplerId: CombatantId = goblinId,
+) =>
+  resolveBattleSubject({
+    state,
+    subject: {
+      tag: "runtimeCommand",
+      actorId: goblinId,
+      command: "destroyFreeGrapplingPart",
+      grapplerId,
+    },
+    fills: [],
+  });
+
+const afterFreeTentaclesDestroyed = (state: BattleState, count: number) =>
+  Array.from({ length: count }).reduce<BattleState>(
+    (battle) => requireResolved(freeTentacleDestroyed(battle)).state,
+    state,
+  );
+
+const offersOfFreeDestruction = (state: BattleState) =>
+  discoverBattleActCandidates(state).flatMap(({ subject }) =>
+    subject.tag === "runtimeCommand" &&
+    subject.command === "destroyFreeGrapplingPart"
+      ? [subject.grapplerId]
+      : [],
+  );
+
 const offeredTargets = (state: BattleState) =>
   attackTargetHole(state, TENTACLE).choices;
 
@@ -487,6 +516,81 @@ describe("battle runtime: the roper's six tentacles", () => {
       expect.arrayContaining([fighterId, seventh, ...goblins.slice(0, 5)]),
     );
     expect(requireCombatant(regrown, goblinId).activeEffects).toEqual([]);
+  });
+
+  test("a free one can be destroyed too, which frees nobody", () => {
+    const held = holding([fighterId]);
+    const after = afterFreeTentaclesDestroyed(held, 1);
+
+    expect(offersOfFreeDestruction(held)).toEqual([goblinId]);
+    expectHeldAndPoisoned(after);
+    expect(requireCombatant(after, goblinId).hp).toBe(
+      requireCombatant(held, goblinId).hp,
+    );
+    expect(after.currentTurnResources).toEqual(held.currentTurnResources);
+    expect(snapshotRoundTrip(after)).toEqual(snapshotBattle(after));
+    expect(offeredActsRoundTrip(held).map(({ subject }) => subject)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          command: "destroyFreeGrapplingPart",
+          grapplerId: goblinId,
+        }),
+      ]),
+    );
+  });
+
+  test("with every free one destroyed it attacks only the creature it holds, until they regrow", () => {
+    const [other] = goblins;
+    if (other === undefined) throw new Error("Expected another target.");
+    const after = afterFreeTentaclesDestroyed(
+      holding([fighterId], roper([other])),
+      5,
+    );
+
+    expect(offeredTargets(after)).toEqual([fighterId]);
+    expect(offersOfFreeDestruction(after)).toEqual([]);
+    expect(offersOfDestruction(after)).toEqual([fighterId]);
+
+    const regrown = [goblinId, fighterId, other].reduce(afterTurnOf, after);
+    expect(offeredTargets(regrown)).toEqual(
+      expect.arrayContaining([fighterId, other]),
+    );
+    expect(offersOfFreeDestruction(regrown)).toEqual([goblinId]);
+  });
+
+  test("no free one is offered or destroyed when all are holding or gone", () => {
+    for (const state of [
+      full(),
+      afterFreeTentaclesDestroyed(roper(), 6),
+      battleWith("crocodile"),
+    ]) {
+      expect(offersOfFreeDestruction(state)).toEqual([]);
+      expect(freeTentacleDestroyed(state)).toMatchObject({
+        tag: "invalid",
+        reason: "staleSubject",
+      });
+    }
+    expect(freeTentacleDestroyed(roper(), fighterId)).toMatchObject({
+      tag: "invalid",
+      reason: "staleSubject",
+    });
+  });
+
+  test("the report about a free one takes no fills", () => {
+    const { holeId } = attackTargetHole(roper(), TENTACLE);
+
+    expect(
+      resolveBattleSubject({
+        state: roper(),
+        subject: {
+          tag: "runtimeCommand",
+          actorId: goblinId,
+          command: "destroyFreeGrapplingPart",
+          grapplerId: goblinId,
+        },
+        fills: [{ kind: "targetChoice", holeId, value: fighterId }],
+      }),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
   });
 
   test("with tentacles to spare the roper can take hold again", () => {
