@@ -1093,6 +1093,7 @@ describe("battle runtime: Monk's Focus battle options", () => {
           targetFill(target, goblinId),
           shoveOutcomeFill(outcome, {
             succeeded: false,
+            withoutRoll: true,
             failedEffect: { kind: "prone" },
           }),
         ],

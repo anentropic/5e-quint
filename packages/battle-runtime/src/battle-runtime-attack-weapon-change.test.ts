@@ -802,6 +802,7 @@ function shoveResult(
         targetFill(target, goblinId, reach),
         shoveOutcomeFill(outcome, {
           succeeded: false,
+          withoutRoll: true,
           failedEffect: { kind: "prone" },
         }),
       ],
@@ -925,6 +926,7 @@ function shovedGoblin(state: BattleState): BattleState {
         targetFill(target, goblinId, reach),
         shoveOutcomeFill(outcome, {
           succeeded: false,
+          withoutRoll: true,
           failedEffect: { kind: "prone" },
         }),
       ],
