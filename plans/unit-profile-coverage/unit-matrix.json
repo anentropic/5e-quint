@@ -138,9 +138,9 @@
       "value": 595
     },
     "deterministicAdmissionProjectionCoverage": {
-      "denominator": 322,
+      "denominator": 320,
       "numerator": 263,
-      "percent": "81.7%"
+      "percent": "82.2%"
     },
     "profileClassificationCoverage": {
       "denominator": 595,
@@ -168,9 +168,9 @@
       "percent": "99.3%"
     },
     "rulesKernelSupportedUnitCoverage": {
-      "denominator": 309,
-      "numerator": 262,
-      "percent": "84.8%"
+      "denominator": 307,
+      "numerator": 260,
+      "percent": "84.7%"
     },
     "runtimeMappingCoverage": {
       "denominator": 243,
@@ -183,14 +183,14 @@
       "percent": "97.9%"
     },
     "selectedIdentityReplayCoverage": {
-      "denominator": 279,
+      "denominator": 277,
       "numerator": 214,
-      "percent": "76.7%"
+      "percent": "77.3%"
     },
     "supportedProfileCoverage": {
       "denominator": 508,
-      "numerator": 322,
-      "percent": "63.4%"
+      "numerator": 320,
+      "percent": "63%"
     }
   },
   "profiles": [
@@ -15960,9 +15960,9 @@
     "supportedUnitJoin": {
       "metrics": {
         "rulesKernelSupportedUnitCoverage": {
-          "denominator": 309,
-          "numerator": 262,
-          "percent": "84.8%"
+          "denominator": 307,
+          "numerator": 260,
+          "percent": "84.7%"
         }
       },
       "units": [
@@ -20744,103 +20744,6 @@
               "joinStatus": "covered",
               "obligations": [
                 {
-                  "obligationId": "BATTLE.ITEM.HELD_CHARGE_SPELLCASTING",
-                  "runtime": "battle",
-                  "status": "covered",
-                  "title": "Held item casts its own spell for charges"
-                }
-              ],
-              "profileId": "magic-item.held-charge-spellcasting",
-              "profileKind": "resource",
-              "qntOwners": [
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt",
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
-              ]
-            },
-            {
-              "joinStatus": "covered",
-              "obligations": [
-                {
-                  "obligationId": "BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION",
-                  "runtime": "battle",
-                  "status": "covered",
-                  "title": "Last held charge asks for a destruction roll, before an activation settles or after a spell"
-                }
-              ],
-              "profileId": "magic-item.held-last-charge-destruction",
-              "profileKind": "resource",
-              "qntOwners": [
-                "packages/battle-runtime/battle-runtime-held-item-charge-activation.qnt",
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
-              ]
-            },
-            {
-              "joinStatus": "covered",
-              "obligations": [
-                {
-                  "obligationId": "BATTLE.ITEM.HELD_ITEM_RESISTANCE",
-                  "runtime": "battle",
-                  "status": "covered",
-                  "title": "Held charged item gives its holder Resistance to damage"
-                }
-              ],
-              "profileId": "magic-item.held-damage-resistance",
-              "profileKind": "persistent-effect",
-              "qntOwners": [
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt",
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
-              ]
-            }
-          ],
-          "unitId": "magic_item_staff_of_fire"
-        },
-        {
-          "joinStatus": "covered",
-          "profiles": [
-            {
-              "joinStatus": "covered",
-              "obligations": [
-                {
-                  "obligationId": "BATTLE.ITEM.HELD_CHARGE_SPELLCASTING",
-                  "runtime": "battle",
-                  "status": "covered",
-                  "title": "Held item casts its own spell for charges"
-                }
-              ],
-              "profileId": "magic-item.held-charge-spellcasting",
-              "profileKind": "resource",
-              "qntOwners": [
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt",
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
-              ]
-            },
-            {
-              "joinStatus": "covered",
-              "obligations": [
-                {
-                  "obligationId": "BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION",
-                  "runtime": "battle",
-                  "status": "covered",
-                  "title": "Last held charge asks for a destruction roll, before an activation settles or after a spell"
-                }
-              ],
-              "profileId": "magic-item.held-last-charge-destruction",
-              "profileKind": "resource",
-              "qntOwners": [
-                "packages/battle-runtime/battle-runtime-held-item-charge-activation.qnt",
-                "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
-              ]
-            }
-          ],
-          "unitId": "magic_item_staff_of_healing"
-        },
-        {
-          "joinStatus": "covered",
-          "profiles": [
-            {
-              "joinStatus": "covered",
-              "obligations": [
-                {
                   "obligationId": "BATTLE.ITEM.WORN_ITEM_BENEFITS",
                   "runtime": "battle",
                   "status": "covered",
@@ -25607,7 +25510,7 @@
             "magic-item.held-last-charge-destruction",
             "magic-item.held-damage-resistance"
           ],
-          "tag": "supported-profile"
+          "tag": "profile-subset-supported"
         },
         "unitId": "magic_item_staff_of_fire"
       },
@@ -25625,7 +25528,7 @@
             "magic-item.held-charge-spellcasting",
             "magic-item.held-last-charge-destruction"
           ],
-          "tag": "supported-profile"
+          "tag": "profile-subset-supported"
         },
         "unitId": "magic_item_staff_of_healing"
       },
@@ -71921,6 +71824,12 @@
         "status": "installed"
       },
       "claim": {
+        "deferredMechanics": [
+          {
+            "followUpTaskId": "GH-648",
+            "mechanic": "wielding the staff as a nonmagical Quarterstaff or using it as an Arcane Focus"
+          }
+        ],
         "profileIds": [
           "magic-item.held-charge-spellcasting",
           "magic-item.held-last-charge-destruction"
@@ -71931,7 +71840,7 @@
           "Spending the last charge asks for a d20 before the turn ends, and a 1 destroys the staff.",
           "The Character Sheet regains 1d6 + 4 charges at dawn, up to 10."
         ],
-        "tag": "supported-profile"
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
       "evidence": [],
@@ -72271,6 +72180,12 @@
         "status": "installed"
       },
       "claim": {
+        "deferredMechanics": [
+          {
+            "followUpTaskId": "GH-648",
+            "mechanic": "wielding the staff as a nonmagical Quarterstaff or using it as an Arcane Focus"
+          }
+        ],
         "profileIds": [
           "magic-item.held-charge-spellcasting",
           "magic-item.held-last-charge-destruction",
@@ -72282,7 +72197,7 @@
           "Spending the last charge asks for a d20 before the turn ends, and a 1 destroys the staff.",
           "The Character Sheet regains 1d6 + 4 charges at dawn, up to 10."
         ],
-        "tag": "supported-profile"
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
       "evidence": [],
