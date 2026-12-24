@@ -494,6 +494,7 @@ describe("battle runtime: Uncanny Dodge and damage reductions", () => {
         critical: false,
         continuation: {
           kind: "damageOnly",
+          contactWeaponObjectId: null,
           concentrationSavingThrows: [],
           saveGatedConditionWithRepeatDamageRepeatSaves: [],
           damageDisposition: { kind: "ordinaryDamage" },
@@ -612,6 +613,7 @@ describe("battle runtime: Uncanny Dodge and damage reductions", () => {
         critical: false,
         continuation: {
           kind: "damageOnly",
+          contactWeaponObjectId: null,
           concentrationSavingThrows: [],
           saveGatedConditionWithRepeatDamageRepeatSaves: [],
           damageDisposition: { kind: "ordinaryDamage" },

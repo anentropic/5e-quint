@@ -1,6 +1,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-melee-hit-retaliatory-damage
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.MELEE_HIT_RETALIATORY_DAMAGE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.WEAPON_CORROSION
 import {
   holeId,
   holeInstanceKey,
@@ -55,10 +56,11 @@ import { invalidResult } from "./result-helpers.ts";
 import { stateWithLaterSpellDamageRollAbilityModifierUses } from "./spell-damage-roll-ability-modifier-uses.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
 import { participantIsDead } from "./turn-order-advance.ts";
+import { weaponCorrosionTrait } from "./weapon-corrosion.ts";
 
 /**
  * The state after a melee attack roll's hit, with the damage the target's
- * spell deals back noted. It is dealt once the attack is over (see
+ * spells and traits deal back noted. It is dealt once the attack is over (see
  * {@link stateWithDueMeleeHitRetaliatoryDamage}). An attack that a Reaction
  * window interrupted settles its hit again from the state it left, so one
  * attack roll's hit is noted once.
@@ -79,7 +81,17 @@ export function stateWithMeleeHitRetaliatoryDamageNoted(input: {
       pending.attackRollHoleId === attackRollHoleId,
   );
   if (target === undefined || noted) return state;
-  const frames = target.activeEffects.flatMap(
+  const hit = {
+    kind: "meleeHitRetaliatoryDamage",
+    attackerId,
+    attackRollHoleId,
+    reactionSpellTargetFacts: reactionSpellTargetFactsForAfterDamage({
+      facts: meleeHit.targetSpatialFacts,
+      damagedId: attackerId,
+      damageSourceId: meleeHit.targetId,
+    }),
+  } as const;
+  const spellFrames = target.activeEffects.flatMap(
     (effect): readonly BattleMeleeHitRetaliatoryDamageFrame[] => {
       if (effect.kind !== "meleeHitRetaliatoryDamage") return [];
       const within = attackerWithin(meleeHit, effect.attackerWithinFeet);
@@ -87,24 +99,35 @@ export function stateWithMeleeHitRetaliatoryDamageNoted(input: {
         ? []
         : [
             {
-              kind: "meleeHitRetaliatoryDamage",
-              attackerId,
-              attackRollHoleId,
+              ...hit,
               sourceCombatantId: effect.sourceCombatantId,
-              sourceProcedureRef: effect.sourceProcedureRef,
-              castOn: effect.castOn,
+              spell: {
+                sourceProcedureRef: effect.sourceProcedureRef,
+                castOn: effect.castOn,
+              },
               damage: effect.damage,
               unreportedAttackerWithinFeet:
                 within === null ? effect.attackerWithinFeet : null,
-              reactionSpellTargetFacts: reactionSpellTargetFactsForAfterDamage({
-                facts: meleeHit.targetSpatialFacts,
-                damagedId: attackerId,
-                damageSourceId: meleeHit.targetId,
-              }),
             },
           ];
     },
   );
+  // "A creature that hits the pudding with a melee attack roll takes 4 (1d8)
+  // Acid damage", at any distance.
+  const traitDamage = weaponCorrosionTrait(target)?.meleeHitDamage;
+  const frames: readonly BattleMeleeHitRetaliatoryDamageFrame[] =
+    traitDamage === undefined
+      ? spellFrames
+      : [
+          ...spellFrames,
+          {
+            ...hit,
+            sourceCombatantId: meleeHit.targetId,
+            spell: null,
+            damage: traitDamage,
+            unreportedAttackerWithinFeet: null,
+          },
+        ];
   return frames.length === 0
     ? state
     : {
@@ -202,7 +225,7 @@ function frameHoleKey(
 ): string {
   return `melee-hit-retaliatory-damage:${part}:${JSON.stringify([
     frame.sourceCombatantId,
-    frame.sourceProcedureRef,
+    frame.spell?.sourceProcedureRef ?? null,
     frame.attackerId,
   ])}`;
 }
@@ -225,10 +248,22 @@ function meleeAttackerDistanceHole(
   };
 }
 
+/** The casting whose damage this is, or null for a Stat Block trait's. */
+function retaliatingSpell({
+  sourceCombatantId,
+  spell,
+}: BattleMeleeHitRetaliatoryDamageFrame): LaterSpellDamageRoll["source"] {
+  return spell === null ? null : { sourceCombatantId, ...spell };
+}
+
 function retaliatoryDamageRoll(
   frame: BattleMeleeHitRetaliatoryDamageFrame,
 ): LaterSpellDamageRoll {
-  return { source: frame, damage: frame.damage, targetIds: [frame.attackerId] };
+  return {
+    source: retaliatingSpell(frame),
+    damage: frame.damage,
+    targetIds: [frame.attackerId],
+  };
 }
 
 function meleeHitRetaliatoryDamageRollHole(
@@ -248,7 +283,9 @@ function meleeHitRetaliatoryDamageRollHole(
       meleeHitRetaliatoryDamage: {
         targetId: frame.attackerId,
         sourceCombatantId: frame.sourceCombatantId,
-        sourceProcedureRef: frame.sourceProcedureRef,
+        ...(frame.spell === null
+          ? {}
+          : { sourceProcedureRef: frame.spell.sourceProcedureRef }),
         damage: frame.damage,
       },
     },
@@ -265,8 +302,9 @@ type RetaliatoryDamageInput = {
 type RolledDiceFill = Extract<BattleFill, { readonly kind: "rolledDice" }>;
 
 /**
- * Deals the damage a spell deals back for a melee hit: a damage roll of the
- * spell, from its caster, to the creature that hit.
+ * Deals the damage a spell or a Stat Block trait deals back for a melee hit: a
+ * damage roll from the spell's caster, or the creature with the trait, to the
+ * creature that hit.
  */
 export function resolveMeleeHitRetaliatoryDamage(
   input: RetaliatoryDamageInput,
@@ -384,7 +422,7 @@ function resolveRolledRetaliatoryDamage(
   const applied = resolveCreatureDamage({
     state: stateWithLaterSpellDamageRollAbilityModifierUses(
       withoutCurrentFrame(state),
-      frame,
+      retaliatingSpell(frame),
       damageRoll,
     ),
     target: attacker,
@@ -428,7 +466,7 @@ function resolveRolledRetaliatoryDamage(
   });
 }
 
-/** The spell's damage as its caster deals it: the roll, its penalty, and curses. */
+/** The damage as its source deals it: the roll, its penalty, and curses. */
 function damageDealtBack(
   { state, frame }: RetaliatoryDamageInput,
   rolls: readonly RolledDiceFill[],

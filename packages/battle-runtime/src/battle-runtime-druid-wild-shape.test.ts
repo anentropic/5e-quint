@@ -8,8 +8,10 @@ import {
   restoreBattleRuntimeContinuation,
 } from "./battle-runtime-transaction.ts";
 import { pickUpLoadoutWeapon } from "./loadout-weapon-pickup.test-support.ts";
+import { playedAttack } from "./saved-battle-attack.test-support.ts";
 import {
   battleGroundObjectState,
+  battleObjectIsDestroyed,
   battleObjectIsOnGround,
 } from "./battle-reducer/object-custody-queries.ts";
 import {
@@ -108,6 +110,7 @@ import { applyStatBlockAttackHitConditionRiders } from "./battle-reducer/statblo
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
 import { sacredWeaponHeldMeleeWeapons } from "./battle-reducer/unit-feature-discovery.ts";
 import { combatantHandUses } from "./battle-reducer/creature-state-leaves.ts";
+import { characterWithWeaponAttackPenalty } from "./battle-reducer/weapon-attack-penalty.ts";
 import { weaponGripChangeAdmission } from "./battle-reducer/weapon-grip.ts";
 import {
   attackInitialTargetHole,
@@ -2202,18 +2205,24 @@ test("uses a practical worn Wild Shape weapon when form limbs can handle objects
   expect(damage.label).toBe("weapon_longsword damage (1d8+3-slashing)");
 });
 
-test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the ground", () => {
-  const daggerId = battleObjectId("main:weapon_dagger");
-  const initial = druidWildShapeBattle({
+const wornDaggerId = battleObjectId("main:weapon_dagger");
+
+/** A Druid in a form that wears its Dagger and can use it. */
+function wildShapeWearingDagger(
+  input?: Pick<DruidWildShapeBattleInput, "targetStatBlock">,
+): BattleRuntimeSession {
+  const session = druidWildShapeSession({
     attack: weakTrueFormDaggerAttack(),
     selectedLoadout: {
       weapon: {
-        itemId: daggerId,
+        itemId: wornDaggerId,
         unitId: parseSharedUnitId("weapon_dagger"),
         grip: "one_handed",
       },
     },
+    ...input,
   });
+  const initial = session.state;
   const subject = wildShapeSubject(initial, {
     action: "assumeForm",
     formStatBlockId: ridingHorseId,
@@ -2231,7 +2240,7 @@ test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the 
   if (mainWeapon === undefined) {
     throw new Error("Expected main weapon disposition candidate.");
   }
-  const shaped = requireResolved(
+  const { state } = requireResolved(
     resolveDruidWildShape(initial, subject, [
       wildShapeDispositionFill(dispositionHole, [
         {
@@ -2241,12 +2250,18 @@ test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the 
         },
       ]),
     ]),
-  ).state;
-  const daggerDeliveries = (state: BattleState) =>
-    attackActionOptionsForActor(state, druidId).flatMap((attack) =>
-      attack.kind === "weapon" ? [attack.weaponDelivery?.kind] : [],
-    );
-  expect(daggerDeliveries(shaped)).toEqual([undefined, "thrown"]);
+  );
+  return battleRuntimeSessionForTest({ ...session, state });
+}
+
+const wornDaggerDeliveries = (state: BattleState) =>
+  attackActionOptionsForActor(state, druidId).flatMap((attack) =>
+    attack.kind === "weapon" ? [attack.weaponDelivery?.kind] : [],
+  );
+
+test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the ground", () => {
+  const { state: shaped } = wildShapeWearingDagger();
+  expect(wornDaggerDeliveries(shaped)).toEqual([undefined, "thrown"]);
 
   const thrown = attackActionOptionsForActor(shaped, druidId).find(
     (attack) =>
@@ -2258,7 +2273,7 @@ test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the 
   const landed = battleStateWithGroundObjects(shaped, [
     {
       actorId: druidId,
-      objectId: daggerId,
+      objectId: wornDaggerId,
       positionId: battleTablePositionId("thrown-dagger-landing"),
       source: { kind: "thrownWeaponAttack", procedureRef: thrown.procedureRef },
     },
@@ -2266,7 +2281,54 @@ test("drops a worn Wild Shape Dagger's attacks once the Dagger is thrown to the 
   if (landed.tag !== "applied") {
     throw new Error("Expected the Dagger to land.");
   }
-  expect(daggerDeliveries(landed.state)).toEqual([]);
+  expect(wornDaggerDeliveries(landed.state)).toEqual([]);
+});
+
+test("drops a worn Wild Shape Dagger's attacks once Corrosive Form destroys the Dagger", () => {
+  const session = wildShapeWearingDagger({
+    targetStatBlock: assertStatBlockForTest(
+      statBlockCatalog,
+      statBlockId("stat_block_gray_ooze"),
+    ),
+  });
+  const shaped = {
+    ...session.state,
+    combatants: new Map(session.state.combatants).set(
+      druidId,
+      characterWithWeaponAttackPenalty(
+        requireCharacter(session.state, druidId),
+        wornDaggerId,
+        4,
+      ),
+    ),
+  };
+  expect(wornDaggerDeliveries(shaped)).toEqual([undefined, "thrown"]);
+  const strike = attackActionOptionsForActor(shaped, druidId).find(
+    (attack) => attack.kind === "weapon" && attack.weaponDelivery === undefined,
+  );
+  if (strike?.kind !== "weapon") throw new Error("Expected the worn Dagger.");
+
+  const { after } = playedAttack(
+    battleRuntimeSessionForTest({ ...session, state: shaped }),
+    {
+      tag: "action",
+      actorId: druidId,
+      action: "attack",
+      procedureRef: strike.procedureRef,
+      attackAbility: strike.ability,
+      attackDamageType: strike.weapon.damage.damageType,
+    },
+    (hole) => {
+      if (hole.kind === "targetChoice")
+        return attackTargetFill(hole, druidId, goblinId);
+      if (hole.kind === "attackRoll")
+        return attackRollFill(hole, { total: 25, naturalD20: 15 });
+      if (hole.kind === "rolledDice") return damageRollFill(hole, 1);
+      throw new Error(`Unexpected question: ${hole.kind}.`);
+    },
+  );
+  expect(battleObjectIsDestroyed(after, druidId, wornDaggerId)).toBe(true);
+  expect(wornDaggerDeliveries(after)).toEqual([]);
 });
 
 test("keeps worn Wild Shape off-hand weapons in the Light-property Bonus Action lane with form statistics", () => {

@@ -14,6 +14,7 @@ import {
   loadoutWeaponIsStowed,
 } from "./character-effective-loadout.ts";
 import {
+  battleObjectIsDestroyed,
   battleObjectIsOnGround,
   ownedWeaponObjectIds,
 } from "./object-custody-queries.ts";
@@ -116,6 +117,7 @@ export function wildShapeEquipmentObjectRefs(
     })),
     ...ownedWeaponObjectIds(actor).flatMap((objectId) =>
       battleObjectIsOnGround(state, actor.combatantId, objectId) ||
+      battleObjectIsDestroyed(state, actor.combatantId, objectId) ||
       (selected.some((item) => item.objectId === objectId) &&
         !loadoutWeaponIsStowed(state, actor.combatantId, objectId))
         ? []

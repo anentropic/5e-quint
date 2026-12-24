@@ -49,6 +49,14 @@ import type {
   BattleObjectCustodyQuery,
 } from "./object-custody-queries.ts";
 import {
+  weaponAttackWithAttackBonusChange,
+  weaponAttackWithCurrentPenalty,
+} from "./weapon-attack-penalty.ts";
+import {
+  battleWeaponItemWeaponAttackDamageEnhancementBonus,
+  weaponMagicBonusInEffect,
+} from "./weapon-magic-in-effect.ts";
+import {
   CHARACTER_UNIT_FEATURE_PROCEDURE_QUERY,
   characterUnitProcedure,
   type UnitFeatureProcedureExecution,
@@ -67,7 +75,6 @@ import type {
   CharacterWeaponAttackAbilityChoice,
   CharacterUnarmedStrikeActionOption,
   CharacterWeaponAttackActionOption,
-  CharacterWeaponAttackExecutionWeapon,
   SupportedAttackActionOption,
 } from "../battle-action-options.ts";
 import { attackDamageAbilityModifierChoiceProcedureRefs } from "./attack-damage-ability-modifier-choice.ts";
@@ -88,7 +95,6 @@ import {
   type BattleHoleId,
   type BattleState,
   type CharacterBattleCreatureState,
-  type WeaponAttackDamageEnhancementBonus,
   type SpellTargetDamageRider,
   type SpellAttackDamageComponent,
 } from "../battle-state-execution.ts";
@@ -101,7 +107,6 @@ import {
   hasStatBlockMultiattackContinuationResource,
   statBlockMultiattackActionResourceMatchesProcedure,
 } from "./action-resource-kinds.ts";
-import { weaponAttackDamageEnhancementBonus } from "./spell-modifier-binding.ts";
 import { attackDamageDieFloorChoiceProcedureRefs } from "./attack-damage-die-floor-choice.ts";
 import {
   absorbedDamageOrderMatters,
@@ -155,7 +160,10 @@ import {
   type WildShapeLoadoutObjectRef,
   type WildShapeWornLoadoutObjectRef,
 } from "./wild-shape-equipment.ts";
-import { battleObjectIsOnGround } from "./object-custody-queries.ts";
+import {
+  battleObjectIsDestroyed,
+  battleObjectIsOnGround,
+} from "./object-custody-queries.ts";
 import {
   combatantHandUses,
   currentActorId,
@@ -799,7 +807,7 @@ function loadoutWeaponDeliveries(
     Match.when("stowed", () =>
       creatureHasFreeHand(equipment, actor) ? weaponAttackIsThrown : null,
     ),
-    Match.when("onGround", () => null),
+    Match.whenOr("onGround", "destroyed", () => null),
     Match.exhaustive,
   );
 }
@@ -983,9 +991,15 @@ function wildShapeWornWeaponAttackOption(input: {
     input.objectKind,
     input.attack,
   );
-  // A worn weapon thrown in this form rests on the ground until picked up.
+  // A worn weapon thrown in this form rests on the ground until picked up, and
+  // one that corrodes away is gone.
   return item === undefined ||
-    battleObjectIsOnGround(input.state, input.actor.combatantId, item.objectId)
+    battleObjectIsOnGround(
+      input.state,
+      input.actor.combatantId,
+      item.objectId,
+    ) ||
+    battleObjectIsDestroyed(input.state, input.actor.combatantId, item.objectId)
     ? []
     : [
         ...weaponAttackOptionsForActor(
@@ -1318,20 +1332,7 @@ function weaponAttackWithActiveSacredWeapon(
     scoreModifier(characterAbilityScores(actor.origin).cha),
   );
   return {
-    ...attack,
-    attackBonus: attackBonus(
-      Number(
-        attack.attackBonus ?? attackBonus(Number(attack.abilityModifier)),
-      ) + sacredWeaponAttackBonus,
-    ),
-    ...(attack.alternateAbilityChoices === undefined
-      ? {}
-      : {
-          alternateAbilityChoices: sacredWeaponAbilityChoices(
-            attack.alternateAbilityChoices,
-            sacredWeaponAttackBonus,
-          ),
-        }),
+    ...weaponAttackWithAttackBonusChange(attack, sacredWeaponAttackBonus),
     ...(profile.sacredWeapon.hitDamageTypeChoice.includes("radiant") &&
     attack.weapon.damage.damageType !== "radiant"
       ? {
@@ -1341,31 +1342,6 @@ function weaponAttackWithActiveSacredWeapon(
           ] as const,
         }
       : {}),
-  };
-}
-
-function sacredWeaponAbilityChoices(
-  choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
-  sacredWeaponAttackBonus: number,
-): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
-  const [first, ...rest] = choices;
-  return [
-    sacredWeaponAbilityChoice(first, sacredWeaponAttackBonus),
-    ...rest.map((choice) =>
-      sacredWeaponAbilityChoice(choice, sacredWeaponAttackBonus),
-    ),
-  ];
-}
-
-function sacredWeaponAbilityChoice(
-  choice: CharacterWeaponAttackAbilityChoice,
-  sacredWeaponAttackBonus: number,
-): CharacterWeaponAttackAbilityChoice {
-  return {
-    ...choice,
-    attackBonus: attackBonus(
-      Number(choice.attackBonus) + sacredWeaponAttackBonus,
-    ),
   };
 }
 
@@ -1493,8 +1469,9 @@ function activeSpellWeaponAttackOverrideEffectForWeapon(
 /**
  * Adds the bonus the weapon has now, from its own magic or from Magic Weapon,
  * and the bonus of the magic ammunition it fires, to its attack and damage
- * rolls. Every attack made with a weapon goes through here, an attack a spell
- * hosts (True Strike) included.
+ * rolls, and takes a corroded weapon's penalty off its attack rolls. Every
+ * attack made with a weapon goes through here, an attack a spell hosts (True
+ * Strike) included.
  */
 export function weaponAttackWithWeaponAttackDamageEnhancement(
   state: BattleState,
@@ -1521,26 +1498,16 @@ export function weaponAttackWithWeaponAttackDamageEnhancement(
       attack,
       attachedWeaponItemId,
     ) + (ammunitionMagicBonusInEffect(attack) ?? 0);
-  if (bonus === 0) {
-    return attack;
-  }
-  return {
-    ...attack,
-    attackBonus: attackBonus(
-      Number(
-        attack.attackBonus ?? attackBonus(Number(attack.abilityModifier)),
-      ) + bonus,
-    ),
-    damageBonus: (attack.damageBonus ?? 0) + bonus,
-    ...(attack.alternateAbilityChoices === undefined
-      ? {}
-      : {
-          alternateAbilityChoices: enhancedWeaponAlternateAbilityChoices(
-            attack.alternateAbilityChoices,
-            bonus,
-          ),
-        }),
-  };
+  const penalized = weaponAttackWithCurrentPenalty(
+    state.combatants.get(holderCombatantId),
+    attack,
+  );
+  return bonus === 0
+    ? penalized
+    : {
+        ...weaponAttackWithAttackBonusChange(penalized, bonus),
+        damageBonus: (attack.damageBonus ?? 0) + bonus,
+      };
 }
 
 function weaponBonusInEffect(
@@ -1562,40 +1529,6 @@ function weaponBonusInEffect(
   return bonus ?? 0;
 }
 
-/**
- * The bonus a magic weapon's template adds to its attack and damage rolls
- * now. SRD 5.2.1 magic-items.md "Weapon, +1, +2, or +3": "You have a bonus to
- * attack rolls and damage rolls made with this magic weapon." A weapon whose
- * wielder lacks the Attunement it requires adds nothing. Nothing suppresses
- * the bonus yet; Antimagic Field's suppression of magic items would.
- */
-export function weaponMagicBonusInEffect(
-  weapon: CharacterWeaponAttackExecutionWeapon,
-): WeaponAttackDamageEnhancementBonus | null {
-  return weapon.magic?.kind === "bonusTemplate" ? weapon.magic.bonus : null;
-}
-
-function enhancedWeaponAlternateAbilityChoices(
-  choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
-  bonus: number,
-): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
-  const [first, ...rest] = choices;
-  return [
-    enhancedWeaponAbilityChoice(first, bonus),
-    ...rest.map((choice) => enhancedWeaponAbilityChoice(choice, bonus)),
-  ];
-}
-
-function enhancedWeaponAbilityChoice(
-  choice: CharacterWeaponAttackAbilityChoice,
-  bonus: number,
-): CharacterWeaponAttackAbilityChoice {
-  return {
-    ...choice,
-    attackBonus: attackBonus(Number(choice.attackBonus) + bonus),
-  };
-}
-
 function isSpellWeaponAttackOverrideEffect(
   effect: BattleActiveEffect,
 ): effect is Extract<
@@ -1603,76 +1536,6 @@ function isSpellWeaponAttackOverrideEffect(
   { readonly kind: "spellWeaponAttackOverride" }
 > {
   return effect.kind === "spellWeaponAttackOverride";
-}
-
-type WeaponAttackDamageEnhancementEffect = Extract<
-  BattleActiveEffect,
-  { readonly kind: "weaponAttackDamageEnhancement" }
->;
-
-type WeaponAttackDamageEnhancementExclusion = {
-  readonly exceptSourceCombatantId?: CombatantId;
-  readonly exceptSourceProcedureRef?: BattleProcedureExecutionRef;
-};
-
-export function battleWeaponItemHasWeaponAttackDamageEnhancement(
-  state: BattleState,
-  holderCombatantId: CombatantId,
-  weaponItemId: BattleObjectId,
-  exclusion: WeaponAttackDamageEnhancementExclusion = {},
-): boolean {
-  return (
-    battleWeaponItemWeaponAttackDamageEnhancementBonus(
-      state,
-      holderCombatantId,
-      weaponItemId,
-      exclusion,
-    ) !== null
-  );
-}
-
-export function battleWeaponItemWeaponAttackDamageEnhancementBonus(
-  state: BattleState,
-  holderCombatantId: CombatantId,
-  weaponItemId: BattleObjectId,
-  exclusion: WeaponAttackDamageEnhancementExclusion = {},
-): WeaponAttackDamageEnhancementBonus | null {
-  const bonuses = [...state.combatants.values()].flatMap((combatant) =>
-    combatant.activeEffects.flatMap((effect) => {
-      if (
-        !isWeaponAttackDamageEnhancementEffect(effect) ||
-        effect.holderCombatantId !== holderCombatantId ||
-        effect.weaponItemId !== weaponItemId ||
-        weaponAttackDamageEnhancementEffectExcluded(effect, exclusion)
-      ) {
-        return [];
-      }
-      const bonus = weaponAttackDamageEnhancementBonus(state, effect);
-      return bonus === undefined ? [] : [bonus];
-    }),
-  );
-  return bonuses.reduce<WeaponAttackDamageEnhancementBonus | null>(
-    (highest, bonus) => (highest === null || bonus > highest ? bonus : highest),
-    null,
-  );
-}
-
-function isWeaponAttackDamageEnhancementEffect(
-  effect: BattleActiveEffect,
-): effect is WeaponAttackDamageEnhancementEffect {
-  return effect.kind === "weaponAttackDamageEnhancement";
-}
-
-function weaponAttackDamageEnhancementEffectExcluded(
-  effect: WeaponAttackDamageEnhancementEffect,
-  exclusion: WeaponAttackDamageEnhancementExclusion,
-): boolean {
-  return (
-    exclusion.exceptSourceCombatantId !== undefined &&
-    effect.sourceCombatantId === exclusion.exceptSourceCombatantId &&
-    (exclusion.exceptSourceProcedureRef === undefined ||
-      effect.sourceProcedureRef === exclusion.exceptSourceProcedureRef)
-  );
 }
 
 function mainHandWeaponItemIdForAttack(

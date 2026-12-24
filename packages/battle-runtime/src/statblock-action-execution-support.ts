@@ -25,6 +25,7 @@ import type {
   StatBlockTraitRegeneration,
   StatBlockTraitTurnDamage,
   StatBlockTraitUnprovokingMovement,
+  StatBlockTraitWeaponCorrosion,
   StatBlockTraitZeroHitPointSavingThrow,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
@@ -137,6 +138,10 @@ export type StatBlockTraitSupport =
   | {
       readonly kind: "zeroHitPointSavingThrow";
       readonly savingThrow: StatBlockTraitZeroHitPointSavingThrow;
+    }
+  | {
+      readonly kind: "weaponCorrosion";
+      readonly corrosion: StatBlockTraitWeaponCorrosion;
     }
   | {
       readonly kind: "failedSavingThrowSuccess";
@@ -366,6 +371,21 @@ export function statBlockTraitSupport(
           kind: "zeroHitPointSavingThrow" as const,
           savingThrow: { dcBase, preventedByDamageType },
         }),
+      nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage:
+        ({ weaponDestroyedAtPenalty, meleeHitDamage }) => ({
+          kind: "weaponCorrosion" as const,
+          corrosion: {
+            weaponDestroyedAtPenalty,
+            ...(meleeHitDamage === undefined
+              ? {}
+              : {
+                  meleeHitDamage: {
+                    expr: meleeHitDamage.expr,
+                    damageType: meleeHitDamage.damageType,
+                  },
+                }),
+          },
+        }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -560,6 +580,16 @@ export function statBlockTraitZeroHitPointSavingThrow(
   for (const trait of traits ?? []) {
     const support = statBlockTraitSupport(trait);
     if (support.kind === "zeroHitPointSavingThrow") return support.savingThrow;
+  }
+  return undefined;
+}
+
+export function statBlockTraitWeaponCorrosion(
+  traits: StandaloneStatBlock["traits"],
+): StatBlockTraitWeaponCorrosion | undefined {
+  for (const trait of traits ?? []) {
+    const support = statBlockTraitSupport(trait);
+    if (support.kind === "weaponCorrosion") return support.corrosion;
   }
   return undefined;
 }

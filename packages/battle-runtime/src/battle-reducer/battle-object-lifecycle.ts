@@ -54,7 +54,7 @@ function placeBattleGroundObjects(
         tag: "conflict",
         actorId,
         objectId,
-        message: "Battle object is already on the ground or stowed.",
+        message: "Battle object is already on the ground, stowed or destroyed.",
       };
     }
     placed = battleStateWithObjectCustody(placed, actorId, objectId, {

@@ -32,6 +32,15 @@ export function battleObjectIsOnGround(
   return state.objectCustody.get(actorId)?.get(objectId)?.kind === "onGround";
 }
 
+/** Whether one of an actor's objects is gone for good (Corrosive Form). */
+export function battleObjectIsDestroyed(
+  state: BattleObjectCustodyQuery,
+  actorId: CombatantId,
+  objectId: BattleObjectId,
+): boolean {
+  return state.objectCustody.get(actorId)?.get(objectId)?.kind === "destroyed";
+}
+
 /** Where one of an actor's objects lies, if it is on the ground. */
 export function battleGroundObjectState(
   state: BattleState,
@@ -44,7 +53,7 @@ export function battleGroundObjectState(
     : undefined;
 }
 
-/** The battle objects of every weapon the character owns: its loadout's, then the rest. */
+/** The battle objects of every weapon the character owns, destroyed ones too: its loadout's, then the rest. */
 export function ownedWeaponObjectIds(
   actor: CharacterBattleCreatureState,
 ): readonly BattleObjectId[] {

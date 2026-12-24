@@ -4184,7 +4184,9 @@ const BattleHolePayloadMembers = [
       ...BattleHoleBaseFieldsSchema,
       kind: Schema.Literal("rolledDice"),
       meleeHitRetaliatoryDamage: Schema.Struct({
-        ...BattleProcedureSourceSchema,
+        targetId: CombatantId,
+        sourceProcedureRef: Schema.optionalKey(BattleProcedureExecutionRef),
+        sourceCombatantId: CombatantId,
         damage: SpellTurnDamageSchema,
       }),
     },
@@ -11069,7 +11071,14 @@ function serializedBattleHoleExecutionReferences(
         ...spellTargetDamageRiderReferences(hole.spellTargetDamageRiders),
       ]),
       Match.when({ meleeHitRetaliatoryDamage: Match.any }, (hole) => [
-        ...procedureSource(hole.meleeHitRetaliatoryDamage),
+        ...(hole.meleeHitRetaliatoryDamage.sourceProcedureRef === undefined
+          ? []
+          : [
+              source(
+                hole.meleeHitRetaliatoryDamage.sourceProcedureRef,
+                hole.meleeHitRetaliatoryDamage.sourceCombatantId,
+              ),
+            ]),
         ...spellTargetDamageRiderReferences(hole.spellTargetDamageRiders),
       ]),
       Match.when({ traitTurnDamage: Match.any }, () => []),

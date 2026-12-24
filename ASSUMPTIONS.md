@@ -3444,3 +3444,45 @@ counts what Temporary Hit Points take in the same way). `rules-glossary.md`,
 [Saving throw](packages/battle-runtime/src/battle-reducer/zero-hit-point-saving-throw.ts) ·
 [When it is asked](packages/battle-runtime/src/battle-reducer/shared-damage-disposition.ts) ·
 [Damage applied](packages/battle-runtime/src/battle-reducer/damage-apply.ts).
+
+## A180: Which weapons Corrosive Form corrodes, and until when
+
+**Assumption:** For the Corrosive Form of the Black Pudding and the Gray Ooze:
+
+- A weapon corrodes when its attack deals the creature at least 1 damage, counting
+  all the attack's damage after Immunity and the like. A miss that deals damage
+  (Graze) counts.
+- A weapon that strikes or is thrown touches the creature, whatever its Reach. One
+  that fires ammunition doesn't, so only its ammunition is destroyed. Ammunition
+  that was fired is already spent, and the battle recovers none.
+- A weapon is magic if it is a magic item, also one its wielder isn't attuned to,
+  or while Magic Weapon is on it. It takes no penalty then, and keeps the one it
+  had. Shillelagh and Sacred Weapon don't say that they make a weapon magic, so
+  it corrodes under them.
+- The penalty belongs to the weapon and lowers every attack roll made with it. An
+  attack that destroys the weapon can't be followed by another one with it
+  (Cleave). The table removes the penalty for Mending, which takes 1 minute to
+  cast and which battles don't run, and carries the penalty or the loss over to
+  the character's equipment.
+- A monster's attacks aren't bound to weapons it carries, so they don't corrode.
+  The table rules on armor, shields and what the creature eats through.
+- The Black Pudding's Acid damage follows every hit with a melee attack roll,
+  Unarmed Strikes and spells included, at any distance, also when the hit deals no
+  damage or kills the pudding. It is dealt after the attack, as Fire Shield's is
+  (A112).
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Black Pudding": "A
+creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage.
+Nonmagical ammunition is destroyed immediately after hitting the pudding and
+dealing any damage. Any nonmagical weapon takes a cumulative −1 penalty to attack
+rolls immediately after dealing damage to the pudding and coming into contact with
+it. The weapon is destroyed if the penalty reaches −5. The penalty can be removed
+by casting the _Mending_ spell on the weapon." "Gray Ooze" has the same words
+without the Acid damage. Neither says when a weapon comes into contact, nor whether
+a spell on a weapon makes it magic; `spells.md`, "Magic Weapon", does: "that weapon
+becomes a magic weapon".
+
+[Corrosion](packages/battle-runtime/src/battle-reducer/weapon-corrosion.ts) ·
+[Penalties](packages/battle-runtime/src/battle-reducer/weapon-attack-penalty.ts) ·
+[Acid damage](packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts) ·
+[Destroyed weapons](packages/battle-runtime/src/battle-reducer/owned-weapon-custody.ts).

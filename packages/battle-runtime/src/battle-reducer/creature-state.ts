@@ -231,6 +231,7 @@ const DERIVED_WEAPON_ATTACK_FACTS = [
   "meleeGripDamage",
   "weaponDelivery",
   "ammunitionMagic",
+  "attackPenalty",
 ] as const;
 
 /**
@@ -249,7 +250,7 @@ function characterInitWeaponAttackWithExecutionRefs(input: {
   const { attack } = input;
   if (DERIVED_WEAPON_ATTACK_FACTS.some((fact) => fact in attack))
     return battleStateInitIssue(
-      "Character battle init weapon attacks must not supply derived grip, delivery or ammunition evidence.",
+      "Character battle init weapon attacks must not supply derived grip, delivery, ammunition or penalty evidence.",
     );
   const masteryIsSelected = weaponMasteryIsSelectedForWeapon(
     attack.weapon.weaponUnitId,

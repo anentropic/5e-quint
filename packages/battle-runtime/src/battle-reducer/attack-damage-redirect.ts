@@ -711,6 +711,8 @@ function applyAcceptedAttackDamageReductionRedirect(input: {
     deathFailuresAtZeroHp: 1,
     damageDisposition: { kind: "ordinaryDamage" },
     attackDamageRiders: [],
+    // The redirected damage comes from the attack that was caught, not a weapon.
+    contactWeaponObjectId: null,
     saveGatedConditionDamageRepeatSave: damageRepeatSave.context,
     spatialFacts: input.spatialFacts,
   };

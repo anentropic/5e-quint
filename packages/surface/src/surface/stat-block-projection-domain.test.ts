@@ -384,6 +384,34 @@ const traits = fc.oneof(
         effect,
       },
     ]),
+  fc
+    .record({
+      weaponDestroyedAtPenalty: fc.constantFrom(3, 5),
+      meleeHitDamage: fc.constantFrom(
+        undefined,
+        {
+          damageType: "acid" as const,
+          expr: { dice: 1, dieSize: 8 as const },
+          static: 4,
+        },
+        {
+          damageType: "fire" as const,
+          expr: { dice: 2, dieSize: 6 as const },
+          static: 7,
+        },
+      ),
+    })
+    .map(({ weaponDestroyedAtPenalty, meleeHitDamage }) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect: {
+          kind: "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage" as const,
+          weaponDestroyedAtPenalty,
+          ...(meleeHitDamage === undefined ? {} : { meleeHitDamage }),
+        },
+      },
+    ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
     {
       name: "Synthetic Trait",
@@ -855,6 +883,16 @@ function expectIndependentProjectionInvariants(
         },
         ({ dcBase }) => {
           expect(dcBase).toBeGreaterThan(0);
+        },
+      ),
+      Match.when(
+        {
+          kind: "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage",
+        },
+        ({ weaponDestroyedAtPenalty, meleeHitDamage }) => {
+          expect(weaponDestroyedAtPenalty).toBeGreaterThan(0);
+          if (meleeHitDamage !== undefined)
+            expect(meleeHitDamage.static).toBeGreaterThan(0);
         },
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {

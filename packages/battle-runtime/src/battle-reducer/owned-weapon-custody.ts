@@ -10,11 +10,11 @@
 // rulings (ASSUMPTIONS.md A60 and A63).
 //
 // The selected loadout names the weapon in each hand slot. A slot's weapon is
-// held unless its custody says it is stowed or on the ground; every other
-// owned weapon is carried unless it is on the ground. Equipping a weapon into
-// a slot whose weapon isn't in hand moves that weapon out of the loadout, and
-// moves the attack bindings with them, so each owned weapon keeps exactly one
-// binding (ASSUMPTIONS.md A63).
+// held unless its custody says it is stowed, on the ground or destroyed; every
+// other owned weapon is carried unless it is on the ground or destroyed.
+// Equipping a weapon into a slot whose weapon isn't in hand moves that weapon
+// out of the loadout, and moves the attack bindings with them, so each owned
+// weapon keeps exactly one binding (ASSUMPTIONS.md A63).
 import { Match, Result } from "effect";
 import type { HandUse, WeaponGrip } from "@dnd/shared/types";
 import type { UnitId } from "@dnd/shared/game-facts";
@@ -43,6 +43,7 @@ import {
   weaponSlotHands,
 } from "./battle-object-lifecycle.ts";
 import {
+  battleObjectIsDestroyed,
   battleObjectIsOnGround,
   ownedWeaponObjectIds,
   type BattleActorObjectCustodyQuery,
@@ -53,6 +54,7 @@ import {
   characterBoundWeaponAttacks,
   isCharacterBattleCreatureState,
 } from "./creature-state-queries.ts";
+import { weaponAttackPenalty } from "./weapon-attack-penalty.ts";
 import { combatantActiveDruidWildShape } from "./creature-state-leaves.ts";
 import {
   loadoutWeaponIsHeld,
@@ -83,6 +85,7 @@ export const OWNED_WEAPON_CHANGE_ISSUE_REASONS = [
   "actorNotCharacter",
   "activeFormWeaponChangeUnsupported",
   "notOwnedWeapon",
+  "weaponDestroyed",
   "weaponAlreadyHeld",
   "weaponNotHeld",
   "slotWeaponHeld",
@@ -169,6 +172,11 @@ function weaponChangeActor(
         "notOwnedWeapon",
         "A weapon change equips or unequips a weapon the character owns.",
       ),
+    );
+  }
+  if (battleObjectIsDestroyed(state, actorId, change.objectId)) {
+    return Result.fail(
+      issue("weaponDestroyed", "A destroyed weapon can't be used again."),
     );
   }
   return Result.succeed(actor);
@@ -412,10 +420,11 @@ export function ownedWeaponChanges(
 }
 
 /**
- * The character's other owned weapons that Battle offers to use: every one on
- * the ground, which lies where it fell, and of the carried ones only the first
- * of each set of copies whose bindings differ in nothing but their battle
- * object and procedure. Such copies make the same attacks and changes, so
+ * The character's other owned weapons that Battle offers to use, which a
+ * destroyed one isn't: every one on the ground, which lies where it fell, and
+ * of the carried ones only the first of each set of copies whose penalties are
+ * equal and whose bindings differ in nothing but their battle object and
+ * procedure. Such copies make the same attacks and changes, so
  * offering each would only repeat them.
  */
 export function offeredOtherOwnedWeaponAttacks(
@@ -425,7 +434,16 @@ export function offeredOtherOwnedWeaponAttacks(
 ): readonly BoundCharacterWeaponAttackActionOption[] {
   const carriedKeys = new Set<string>();
   return actor.origin.otherOwnedWeaponAttacks.filter((binding) => {
-    if (canOfferWeapon?.(binding) === false) return false;
+    if (
+      canOfferWeapon?.(binding) === false ||
+      battleObjectIsDestroyed(
+        equipment,
+        actor.combatantId,
+        binding.weaponObjectId,
+      )
+    ) {
+      return false;
+    }
     if (
       battleObjectIsOnGround(
         equipment,
@@ -435,7 +453,10 @@ export function offeredOtherOwnedWeaponAttacks(
     ) {
       return true;
     }
-    const key = interchangeableCopyKey(binding);
+    const key = interchangeableCopyKey(
+      binding,
+      weaponAttackPenalty(actor, binding.weaponObjectId),
+    );
     if (carriedKeys.has(key)) return false;
     carriedKeys.add(key);
     return true;
@@ -445,13 +466,14 @@ export function offeredOtherOwnedWeaponAttacks(
 /** A binding apart from the copy it binds: its battle object and procedure. */
 function interchangeableCopyKey(
   binding: BoundCharacterWeaponAttackActionOption,
+  attackPenalty: number,
 ): string {
   const {
     weaponObjectId: _weaponObjectId,
     procedureRef: _procedureRef,
     ...attack
   } = binding;
-  return JSON.stringify(attack);
+  return JSON.stringify({ ...attack, attackPenalty });
 }
 
 /** Every weapon change that names this weapon, possible now or not. */

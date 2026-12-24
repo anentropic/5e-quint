@@ -38,7 +38,7 @@ import {
   type SupportedSpellInvocation,
 } from "../../battle-state-execution.ts";
 import type { CombatantId } from "../../identity.ts";
-import { battleWeaponItemHasWeaponAttackDamageEnhancement } from "../attack-damage-apply.ts";
+import { battleWeaponItemHasWeaponAttackDamageEnhancement } from "../weapon-magic-in-effect.ts";
 import { isCharacterBattleCreatureState } from "../creature-state-execution.ts";
 import { characterBoundWeaponAttacks } from "../creature-state-queries.ts";
 import { activeDruidWildShapeEffect } from "../druid-wild-shape.ts";

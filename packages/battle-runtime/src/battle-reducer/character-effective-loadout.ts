@@ -133,8 +133,8 @@ export function loadoutWeaponIsStowed(
 }
 
 /**
- * Whether a loadout weapon is still in its owner's hand: neither stowed nor
- * on the ground.
+ * Whether a loadout weapon is still in its owner's hand: not stowed, on the
+ * ground or destroyed.
  */
 export function loadoutWeaponIsHeld(
   state: BattleObjectCustodyQuery,

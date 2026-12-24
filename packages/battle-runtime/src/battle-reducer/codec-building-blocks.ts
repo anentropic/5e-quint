@@ -333,6 +333,7 @@ const WeaponAttackAdmissionFields = {
   weaponDelivery: Schema.optionalKey(AdmittedThrownWeaponDeliverySchema),
   meleeGripDamage: Schema.optionalKey(AdmittedVersatileMeleeDamageSchema),
   ammunitionMagic: Schema.optionalKey(WeaponBonusTemplateMagicSchema),
+  attackPenalty: Schema.optionalKey(PositiveIntegerSchema),
 };
 const WeaponAttackAdmissionFilter = Schema.makeFilter(
   (

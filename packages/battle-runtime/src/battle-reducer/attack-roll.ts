@@ -30,6 +30,7 @@ import {
 } from "./attack-forced-movement-fact.ts";
 import { attackFiresLoadingWeapon } from "./loading-weapon.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
+import { battleObjectIsDestroyed } from "./object-custody-queries.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import {
   attackTargetDistanceFact,
@@ -1400,9 +1401,15 @@ function followUpAttackIsAllowed(
   state: BattleState,
   attackerId: CombatantId,
   targetId: CombatantId,
+  attack: SupportedAttackActionOption,
 ): boolean {
   return (
     state.combatants.has(targetId) &&
+    // The damage of the attack it follows can destroy the weapon.
+    !(
+      attack.kind === "weapon" &&
+      battleObjectIsDestroyed(state, attackerId, attack.weaponObjectId)
+    ) &&
     !rolledTurnBehaviorAllowsOnlyOneMeleeAttack(state, attackerId)
   );
 }
@@ -1427,7 +1434,7 @@ export function huntersPreyHordeBreakerSelection(
     // Action, and the attack Horde Breaker follows has fired it (SRD
     // "Loading").
     attackFiresLoadingWeapon(attack) ||
-    !followUpAttackIsAllowed(state, attackerId, targetId)
+    !followUpAttackIsAllowed(state, attackerId, targetId, attack)
   ) {
     return null;
   }
@@ -1567,7 +1574,7 @@ export function weaponMasteryCleaveSelection(
   grantedBy: AttackGrant,
 ): FollowUpAttackSelection | null {
   if (
-    !followUpAttackIsAllowed(state, attackerId, targetId) ||
+    !followUpAttackIsAllowed(state, attackerId, targetId, attack) ||
     state.currentTurnResources.weaponMasteryCleaveAttackersUsedThisTurn.includes(
       attackerId,
     )

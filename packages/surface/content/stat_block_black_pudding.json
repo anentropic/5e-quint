@@ -133,6 +133,18 @@
       },
       {
         "description": "A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage. Nonmagical ammunition is destroyed immediately after hitting the pudding and dealing any damage. Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after dealing damage to the pudding and coming into contact with it. The weapon is destroyed if the penalty reaches −5. The penalty can be removed by casting the Mending spell on the weapon. In 1 minute, the pudding can eat through 2 feet of nonmagical wood or metal.",
+        "effect": {
+          "kind": "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage",
+          "meleeHitDamage": {
+            "damageType": "acid",
+            "expr": {
+              "dice": 1,
+              "dieSize": 8
+            },
+            "static": 4
+          },
+          "weaponDestroyedAtPenalty": 5
+        },
         "name": "Corrosive Form"
       },
       {

@@ -59,6 +59,7 @@ import type {
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
   StatBlockTraitUnprovokingMovement,
+  StatBlockTraitWeaponCorrosion,
   StatBlockTraitZeroHitPointSavingThrow,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
@@ -519,6 +520,8 @@ export type BattleStatBlockRuntimeFacts = {
   readonly cannotGainHitPoints: boolean;
   /** The save its trait gives it when damage reduces it to 0 Hit Points. */
   readonly zeroHitPointSavingThrow?: StatBlockTraitZeroHitPointSavingThrow;
+  /** What its trait does to a nonmagical weapon that damages it. */
+  readonly weaponCorrosion?: StatBlockTraitWeaponCorrosion;
 };
 
 export type BattleStatBlockCombatantFacts = Omit<

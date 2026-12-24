@@ -144,6 +144,8 @@ import {
 } from "./triggered-use-stage.ts";
 import { attackHitSpellCastReactionFactsFromFills } from "./spell-cast-reaction-facts-fill.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
+import { attackContactWeapon } from "./weapon-corrosion.ts";
+import { weaponAttackWithCurrentPenalty } from "./weapon-attack-penalty.ts";
 
 import {
   activeOngoingFeatureOccurrencesForCombatant,
@@ -3187,6 +3189,7 @@ function resolveSelectedAttackBeforeDamage<
         limit: attackLimit(attack),
         damageDisposition: fillSet.damageDisposition,
         attackDamageRiders: [],
+        contactWeaponObjectId: attackContactWeapon(attack),
         concentrationSavingThrow: primaryConcentrationSavingThrow,
         saveGatedConditionDamageRepeatSave: {
           kind: "repeatSave",
@@ -3771,6 +3774,7 @@ function resolveSelectedAttackBeforeDamage<
         limit: attackLimit(attack),
         damageDisposition: fillSet.damageDisposition,
         attackDamageRiders: hitDamageRiders,
+        contactWeaponObjectId: attackContactWeapon(attack),
         weaponDamageDiceRollChoice: selectedDamageDiceChoice ?? undefined,
         concentrationSavingThrow: primaryConcentrationSavingThrow,
         saveGatedConditionDamageRepeatSave: {
@@ -5878,9 +5882,10 @@ function resolveAdditionalWeaponAttackDecisionForFamily(
 }
 
 /**
- * The weapon option of another attack with the same weapon. After a Light
- * property extra attack it is the off-hand weapon's ordinary option, since
- * the Light property's rule on the ability modifier is its own attack's.
+ * The weapon option of another attack with the same weapon, with the penalty
+ * the first attack's damage may have given it. After a Light property extra
+ * attack it is the off-hand weapon's ordinary option, since the Light
+ * property's rule on the ability modifier is its own attack's.
  */
 function additionalAttackWithSameWeapon(
   state: BattleState,
@@ -5894,7 +5899,10 @@ function additionalAttackWithSameWeapon(
   | undefined {
   return isOffHandExtraAttackSubject(subject)
     ? offHandWeaponOrdinaryAttackOption(state, subject.actorId, attack)
-    : attack;
+    : weaponAttackWithCurrentPenalty(
+        state.combatants.get(subject.actorId),
+        attack,
+      );
 }
 
 function additionalWeaponAttackActiveFills<
@@ -6255,6 +6263,7 @@ function resolveAdditionalWeaponAttackDamage(
           grantedBy: "additionalWeaponAttack",
         }),
       ),
+      contactWeaponObjectId: attackContactWeapon(input.attack),
       concentrationSavingThrows: input.concentrationSavingThrows,
       saveGatedConditionWithRepeatDamageRepeatSaves:
         input.saveGatedConditionWithRepeatDamageRepeatSaves,

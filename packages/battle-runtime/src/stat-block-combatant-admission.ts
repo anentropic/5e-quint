@@ -241,6 +241,7 @@ function statBlockCombatantMechanics(
       "zeroHitPointSavingThrow",
       statBlock.zeroHitPointSavingThrow,
     ),
+    ...optionalProperty("weaponCorrosion", statBlock.weaponCorrosion),
     skillModifiers: statBlock.skillModifiers ?? [],
     vulnerabilities: statBlock.vulnerabilities?.damageTypes ?? [],
     resistances,

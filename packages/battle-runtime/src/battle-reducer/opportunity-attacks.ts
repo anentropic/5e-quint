@@ -179,6 +179,7 @@ import {
   resolveAttackHitUses,
 } from "./attack-hit-uses.ts";
 import { resolveWeaponMasteryGraze } from "./weapon-mastery-graze.ts";
+import { attackContactWeapon } from "./weapon-corrosion.ts";
 import {
   resolveWeaponMasteryDamageDealtUses,
   stateAfterVexWeaponDamage,
@@ -1995,6 +1996,7 @@ function resolveReactionAttackDamageTransaction(input: {
     timedConditions: attackTimedConditions(attack),
     limit: attackLimit(attack),
     damageDisposition: fillSet.damageDisposition,
+    contactWeaponObjectId: attackContactWeapon(attack),
     ...pathDamageApplication,
     concentrationSavingThrow: primaryConcentrationSavingThrow,
     saveGatedConditionDamageRepeatSave: {

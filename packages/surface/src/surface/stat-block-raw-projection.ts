@@ -3648,6 +3648,10 @@ const RAW_ROLL_DISADVANTAGE_AFTER_DAMAGE_TRAIT =
 const RAW_ZERO_HIT_POINT_SAVING_THROW_TRAIT =
   /^If damage reduces the .+ to 0 Hit Points, it makes a Constitution saving throw \(DC (\d+) plus the damage taken\) unless the damage is (\w+) or from a Critical Hit\. On a successful save, the .+ drops to 1 Hit Point instead\.$/;
 
+// What the creature eats through outside a fight, the text's end, is the table's.
+const RAW_WEAPON_CORROSION_TRAIT =
+  /^(?:A creature that hits the .+ with a melee attack roll takes (\d+) \((\d+)d(\d+)\) (\w+) damage\. )?Nonmagical ammunition is destroyed immediately after hitting the .+ and dealing any damage\. Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after dealing damage to the .+ and coming into contact with it\. The weapon is destroyed if the penalty reaches −(\d+)\. The penalty can be removed by casting the Mending spell on the weapon\.\s/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
@@ -3823,6 +3827,25 @@ const parseRawZeroHitPointSavingThrow = (
       };
 };
 
+const parseRawWeaponCorrosion = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_WEAPON_CORROSION_TRAIT.exec(description);
+  if (match === null) return undefined;
+  const meleeHitDamage = rawTraitRolledDamage(
+    match[1],
+    match[2],
+    match[3],
+    match[4],
+  );
+  if (match[1] !== undefined && meleeHitDamage === undefined) return undefined;
+  return {
+    kind: "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage",
+    weaponDestroyedAtPenalty: PositiveInteger(Number(match[5])),
+    ...(meleeHitDamage === undefined ? {} : { meleeHitDamage }),
+  };
+};
+
 const parseRawRollAdvantageEmanation = (
   description: string,
 ): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
@@ -3847,6 +3870,7 @@ const RAW_TRAIT_EFFECT_PARSERS = [
   parseRawDamageAbsorption,
   parseRawPenaltyAfterDamage,
   parseRawZeroHitPointSavingThrow,
+  parseRawWeaponCorrosion,
 ];
 
 const parseRawTraitEffect = (

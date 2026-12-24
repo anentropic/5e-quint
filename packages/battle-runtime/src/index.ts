@@ -232,7 +232,7 @@ export {
 export {
   battleWeaponItemHasWeaponAttackDamageEnhancement,
   battleWeaponItemWeaponAttackDamageEnhancementBonus,
-} from "./battle-reducer/attack-damage-apply.ts";
+} from "./battle-reducer/weapon-magic-in-effect.ts";
 
 export {
   battleHoleAcceptsFill,
@@ -489,6 +489,7 @@ export {
   type BattleAttackDamageDispositionChoice,
   type BattleZeroHitPointSavingThrow,
   type BattleZeroHitPointSavingThrowHole,
+  type BattleWeaponAttackPenalty,
   type AttackDamageRider,
   type AttackDamageRiderUsage,
   type AttackRollFeatureActivation,

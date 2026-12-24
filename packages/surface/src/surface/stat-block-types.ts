@@ -1288,6 +1288,13 @@ type CreatureTrait = {
         readonly preventedByDamageType: DamageType;
       }
     | {
+        readonly kind: "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage";
+        /** The penalty to attack rolls, 1 more each time, that destroys the weapon. */
+        readonly weaponDestroyedAtPenalty: PositiveInteger;
+        /** What a creature takes that hits it with a melee attack roll. */
+        readonly meleeHitDamage?: TraitRolledDamage;
+      }
+    | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
         readonly radiusFeet: PositiveInteger;
       }

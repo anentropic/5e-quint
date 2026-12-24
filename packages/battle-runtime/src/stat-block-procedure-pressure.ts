@@ -103,6 +103,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_EXECUTION_OWNERS = [
   "battle-runtime Stat Block trait penalty after damage",
   "battle-runtime Stat Block trait no Hit Points gained",
   "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+  "battle-runtime Stat Block trait weapon corrosion",
   "battle-runtime Stat Block trait turn damage",
   "battle-runtime Stat Block trait saving-throw mode",
   "battle-runtime Stat Block trait state roll mode",
@@ -145,6 +146,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_RUNTIME_SHAPES = [
   "penaltyAfterDamage",
   "cannotGainHitPoints",
   "zeroHitPointSavingThrow",
+  "weaponCorrosion",
   "turnDamage",
   "recharge",
   "recharge_after_rest",
@@ -1340,6 +1342,11 @@ function traitDisposition(
         owner:
           "battle-runtime Stat Block trait saving throw at 0 Hit Points" as const,
         runtimeShape: "zeroHitPointSavingThrow" as const,
+      }),
+      weaponCorrosion: () => ({
+        kind: "executable" as const,
+        owner: "battle-runtime Stat Block trait weapon corrosion" as const,
+        runtimeShape: "weaponCorrosion" as const,
       }),
       turnDamage: () => ({
         kind: "executable" as const,

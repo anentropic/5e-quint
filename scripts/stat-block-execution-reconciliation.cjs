@@ -180,6 +180,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.zero-hit-point-saving-throw",
   ],
   [
+    "battle-runtime Stat Block trait weapon corrosion",
+    "stat-block.trait.weapon-corrosion",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -385,6 +389,13 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW",
+  },
+  {
+    id: "stat-block.trait.weapon-corrosion",
+    title: "Stat Block trait that corrodes the weapons that damage it",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.WEAPON_CORROSION",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

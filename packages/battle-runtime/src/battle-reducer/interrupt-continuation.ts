@@ -9,6 +9,7 @@ import {
   stateAfterVexDamage,
   stateAfterVexWeaponDamage,
 } from "./weapon-mastery-uses.ts";
+import { attackContactWeapon } from "./weapon-corrosion.ts";
 import {
   CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
   CUNNING_STRIKE_MOVEMENT_HOLE_ID,
@@ -1298,7 +1299,10 @@ function attackDamageContinuationHitRiders(
   >,
 ): Pick<
   AttackDamageApplication,
-  "hitPointMaximumDecrease" | "timedConditions" | "limit"
+  | "hitPointMaximumDecrease"
+  | "timedConditions"
+  | "limit"
+  | "contactWeaponObjectId"
 > {
   return Match.value(continuation.continuation).pipe(
     Match.when({ kind: "primaryAttackDamage" }, ({ attack }) => ({
@@ -1310,8 +1314,11 @@ function attackDamageContinuationHitRiders(
       ),
       timedConditions: attackTimedConditions(attack),
       limit: attackLimit(attack),
+      contactWeaponObjectId: attackContactWeapon(attack),
     })),
-    Match.when({ kind: "damageOnly" }, () => ({})),
+    Match.when({ kind: "damageOnly" }, ({ contactWeaponObjectId }) => ({
+      contactWeaponObjectId,
+    })),
     Match.exhaustive,
   );
 }
