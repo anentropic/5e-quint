@@ -31,7 +31,6 @@ import {
   revertShapeShiftedCombatantToTrueForm,
 } from "./battle-reducer/shape-shifting.ts";
 import { spellCastInterruptionReactionCapableReactors } from "./battle-reducer/spell-cast-interruption-reaction-discovery.ts";
-import { addMovablePersistentAreaShapeShiftSuppression } from "./battle-reducer/spells-active-effects.ts";
 import { ATTACK_TARGET_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
 import { withGrapple } from "./freedom-of-movement.test-support.ts";
 import { SpellCombiningKeySchema } from "./procedure-execution/spell-combining-key.ts";
@@ -58,6 +57,7 @@ import {
   gaseousBattle,
   gaseousFormCast,
   gaseousFormUnitId,
+  moonbeamOn,
   sessionWithState,
   withFreshTurn,
   withMistCloudForm,
@@ -88,7 +88,6 @@ import {
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import {
   knownWillingSpellTargetFill,
-  moonbeamAreaFill,
   spellAct,
   spellTargetFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
@@ -731,33 +730,13 @@ function moonbeamOnAlly(): BattleRuntimeSession {
   const beamTurn = requireResolved(
     endTurn({ state: start.state, actorId: spellCasterId }),
   ).state;
-  const act = spellAct({
-    session: sessionWithState(start, beamTurn),
-    spellId: moonbeamUnitId,
-    slotLevel: 2,
-  });
-  const { state: lit } = requireResolved(
-    resolveBattleSubject({
-      state: beamTurn,
-      subject: act.subject,
-      fills: [
-        moonbeamAreaFill(requireHole(act.initialHoles, "spellAreaChoice")),
-      ],
-    }),
-  );
-  const beam = requireCombatant(lit, spellTargetId).activeEffects.find(
-    (effect) =>
-      effect.kind === "persistentAreaSaveDamage" &&
-      effect.lifecycle === "directedReposition",
-  );
-  if (
-    beam?.kind !== "persistentAreaSaveDamage" ||
-    beam.lifecycle !== "directedReposition"
-  )
-    throw new Error("Expected Moonbeam's area.");
   const allyTurn = requireResolved(
     endTurn({
-      state: addMovablePersistentAreaShapeShiftSuppression(lit, allyId, beam),
+      state: moonbeamOn(
+        sessionWithState(start, beamTurn),
+        spellTargetId,
+        allyId,
+      ),
       actorId: spellTargetId,
     }),
   ).state;

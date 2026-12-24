@@ -91,6 +91,7 @@ export const BATTLE_SUBJECT_EXPOSURE = {
   "runtimeCommand.endBurningForEnvironment": tool("report_fire_out"),
   "runtimeCommand.endConcentration": tool("end_concentration"),
   "runtimeCommand.endOngoingFeature": tool("end_ongoing_feature"),
+  "runtimeCommand.endMistCloudFormWithBonusAction": tool("end_misty_form"),
   "runtimeCommand.endPersistentAreaSaveConditionEscapeForAreaRemoval": tool(
     "report_area_removal",
   ),

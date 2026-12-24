@@ -2038,6 +2038,8 @@ Potion of Growth or Diminution counts as one more casting of Enlarge/Reduce, so
 it replaces a casting the creature is already under (A49), and ends the
 Concentration that kept that one going. A later casting, or a later potion,
 applies in place of the potion while both last; the potion goes on after it.
+A Potion of Gaseous Form counts as one more casting of Gaseous Form: a creature
+under both stays misty until both have ended (A174).
 
 The engine doesn't mix potions. A creature that drinks a second potion while
 the first still works gets both effects as written; the table rolls on the
@@ -3318,6 +3320,10 @@ one. The limit is on what a creature does on its turn, so the model counts it.
   (Moonbeam) ends both, and a creature that can't shape-shift can't be a target.
 - When two castings hold a creature in the form, its Magic action ends the later
   one, and it stays misty until the other ends too.
+- A Potion of Gaseous Form gives the same form without Concentration. Its Bonus
+  Action takes the place of the spell's Magic action, so each ends only a form of
+  its own kind. The form from the potion also ends at 0 Hit Points and by
+  Moonbeam, and a creature that can't shape-shift can't take the potion.
 
 The table says whether the creature fits through an opening, that it can't pass
 through a liquid's surface, and that it can't talk. It also decides where the
@@ -3329,7 +3335,11 @@ carrying, into a misty cloud for the duration. The spell ends on the target if i
 drops to 0 Hit Points or if it takes a Magic action to end the spell on itself."
 "The target can't talk or manipulate objects, and any objects it was carrying or
 holding can't be dropped, used, or otherwise interacted with. Finally, the target
-can't attack or cast spells." The text doesn't say whether worn items count as
+can't attack or cast spells." `.references/srd-5.2.1/magic-items.md`, "Potion of
+Gaseous Form": "you gain the effect of the _Gaseous Form_ spell for 1 hour (no
+Concentration required) or until you end the effect as a Bonus Action." It
+doesn't say whether the Magic action still works too, or what the potion does to
+a creature that can't shape-shift. The spell's text doesn't say whether worn items count as
 used, whether an earlier spell's later effects count as casting, or what becomes
 of a grapple. The model stops only what the text names.
 `.references/srd-5.2.1/rules-glossary.md`, "Changes to Your Speeds": "If an effect

@@ -375,11 +375,19 @@ export type UnhinderedMovementEffectTemplates = {
   >;
 };
 
-type WhileMistCloudForm = Pick<MistCloudFormEffect, "expiresAt">;
+type WhileMistCloudForm = {
+  readonly expiresAt: Extract<
+    MistCloudFormEffect["expiresAt"],
+    { readonly kind: "concentration" }
+  >;
+};
 
 /** What each target of a spell that turns it into a misty cloud gets. */
 export type MistCloudFormEffectTemplates = {
-  readonly form: BattleSpellActiveEffectTemplate<MistCloudFormEffect>;
+  readonly form: BattleSpellActiveEffectTemplate<
+    MistCloudFormEffect &
+      WhileMistCloudForm & { readonly dismissal: "magicAction" }
+  >;
   readonly flySpeed: BattleSpellActiveEffectTemplate<
     Extract<
       BattleActiveEffect,

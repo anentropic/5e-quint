@@ -2,6 +2,13 @@
 
 ## 0.2.0 — unreleased
 
+- Added: Potion of Gaseous Form. A character that owns it can drink it or
+  administer it with a Bonus Action. The creature has the effect of the Gaseous
+  Form spell for an hour without Concentration, and ends it with a Bonus Action:
+  the new `runtimeCommand` command `endMistCloudFormWithBonusAction`, offered next
+  to the `endMistCloudForm` Magic action, which ends only a casting's form.
+  `end_misty_form` runs both. A creature kept from shape-shifting isn't among the
+  potion's recipients.
 - Fixed: a Reaction attack on the Barbarian's own turn, such as Retaliation after
   an Opportunity Attack hit it on the move, can use Reckless Attack if it is the
   first attack roll of the turn, and Brutal Strike. The attack asks for both as

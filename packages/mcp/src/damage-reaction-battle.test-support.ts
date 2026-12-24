@@ -2,7 +2,11 @@
 import { battleId, combatantId } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { statBlockId, unitId } from "@dnd/shared/game-facts";
-import { classLevel } from "@dnd/shared/types";
+import {
+  OwnedItemInstanceIdSchema,
+  classLevel,
+  resourceCount,
+} from "@dnd/shared/types";
 import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spell-battle.test-support.ts";
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { bardLevelPathScenario } from "../../character-creation-runtime/src/bard-level-path-scenario.test-support.ts";
@@ -71,18 +75,57 @@ const battleOf = (
   ),
 });
 
-const barbarian = (initiative: number, level: 9 | 10 = 10) =>
-  characterSheet({
-    characterIdText: "character:barbarian",
-    combatantId: combatantId(BARBARIAN),
-    build: createClassLevelPathBuild(
-      barbarianLevelPathScenario,
-      unitLibrary,
-      level,
-    ),
-    initiative,
+const barbarianInput = (initiative: number, level: 9 | 10 = 10) => ({
+  characterIdText: "character:barbarian",
+  combatantId: combatantId(BARBARIAN),
+  build: createClassLevelPathBuild(
+    barbarianLevelPathScenario,
     unitLibrary,
+    level,
+  ),
+  initiative,
+  unitLibrary,
+});
+
+const barbarian = (initiative: number, level: 9 | 10 = 10) =>
+  characterSheet(barbarianInput(initiative, level));
+
+/** A Berserker 10 with a potion in hand beside an Ogre, on its own turn. */
+export function potionHolderAndOgre(potion: string) {
+  const { build, ...holder } = barbarianInput(20);
+  const instanceId = OwnedItemInstanceIdSchema.make("potion:held");
+  return battleOf({
+    battleIdText: "battle:potion",
+    characters: [
+      characterSheet({
+        ...holder,
+        build: {
+          ...build,
+          equipment: {
+            ...build.equipment,
+            owned: [
+              ...build.equipment.owned,
+              {
+                kind: "itemInstance",
+                instanceId,
+                definitionId: unitId(potion),
+                remaining: resourceCount(1),
+              },
+            ],
+            loadout: { heldItem: { instanceId, hand: "left" } },
+          },
+        },
+      }),
+    ],
+    monsters: [
+      monsterBattleInput(
+        combatantId(OGRE),
+        10,
+        srdStatBlock(statBlockId("stat_block_ogre")),
+      ),
+    ],
   });
+}
 
 /** A Berserker 10 beside a Satyr, whose turn it is. */
 export const berserkerAndSatyr = () =>
