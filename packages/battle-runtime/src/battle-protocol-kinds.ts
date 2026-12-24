@@ -583,6 +583,10 @@ function runtimeCommandSubjectKind(
       ),
     )
     .pipe(
+      byCommand(
+        "resolveTraitTurnDamage",
+        () => "runtimeTableDecision" as const,
+      ),
       byCommand("creatureFalls", () => "runtimeMovement" as const),
       byCommand("dropProne", () => "runtimeMovement" as const),
       byCommand("escapeGrappleWithMovement", () => "runtimeMovement" as const),

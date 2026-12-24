@@ -1,5 +1,6 @@
 import { battleObserverSensesForContext } from "./creature-perception-communication.ts";
 import { stateWithDueMeleeHitRetaliatoryDamage } from "./battle-reducer/melee-hit-retaliatory-damage.ts";
+import { stateWithDueTurnStartTraitDamage } from "./battle-reducer/turn-damage-traits.ts";
 import type { BattleObserverSenses } from "./battle-reducer/observer-sight.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMPOSITION.SHARED_TURN_START
 import { acceptedSubjectReplayEvidence } from "./battle-reducer/subject-continuation-phase.ts";
@@ -73,7 +74,10 @@ import {
 import { participantTakesNoTurns } from "./battle-reducer/turn-order-advance.ts";
 import { advancePastActorWithoutTurns } from "./battle-reducer/turn-boundary-lifecycle.ts";
 import { resultWithCommittedState } from "./battle-reducer/committed-result-state.ts";
-import { normalizeBattleGrapples } from "./battle-reducer/creature-state-leaves.ts";
+import {
+  normalizeBattleGrapples,
+  procedureIsOpen,
+} from "./battle-reducer/creature-state-leaves.ts";
 import { battleStateWithReconciledActionBar } from "./battle-reducer/turn-action-bar.ts";
 
 const BATTLE_ATTACK_ROUTE_RESOLVERS = {
@@ -523,8 +527,10 @@ export function completeBattleResolution(
   result: BattleResolutionResult,
 ): BattleResolutionResult {
   if (result.tag !== "resolved") return result;
-  const state = stateAfterCompletedProcedure(
-    stateWithDueMeleeHitRetaliatoryDamage(result.state),
+  const state = stateWithDueTurnStartTraitDamage(
+    stateAfterCompletedProcedure(
+      stateWithDueMeleeHitRetaliatoryDamage(result.state),
+    ),
   );
   return { ...result, state, snapshot: snapshotBattleFromState(state) };
 }
@@ -534,8 +540,7 @@ function stateAfterCompletedProcedure(state: BattleState): BattleState {
   const ended = battleStateWithoutTerminalAttunementBenefits(state);
   return battleStateWithReconciledActionBar(
     normalizeBattleGrapples(
-      ended.interruptStack.length > 0 ||
-        ended.subjectResolutionPhase.kind === "subjectContinuation"
+      procedureIsOpen(ended)
         ? ended
         : battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
     ),

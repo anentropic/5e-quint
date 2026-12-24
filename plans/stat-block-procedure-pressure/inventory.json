@@ -3976,8 +3976,8 @@
     "procedureReference": 90
   },
   "dispositionCounts": {
-    "executable": 1592,
-    "textOnly": 724,
+    "executable": 1601,
+    "textOnly": 715,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -12957,8 +12957,12 @@
     {
       "rowId": "stat-block-106:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"affects\":\"creatures_of_its_choice\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"inactiveWhileOriginHas\":\"incapacitated\",\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 106,
         "statBlockId": "stat_block_azer_sentinel",
@@ -13059,8 +13063,12 @@
     {
       "rowId": "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"affects\":\"each_creature\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 107,
         "statBlockId": "stat_block_balor",
@@ -13540,8 +13548,12 @@
     {
       "rowId": "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"piercing\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"damage_to_grappled_and_grappling_creatures_at_turn_start\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 110,
         "statBlockId": "stat_block_barbed_devil",
@@ -54933,8 +54945,12 @@
     {
       "rowId": "stat-block-267:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"affects\":\"each_creature\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 267,
         "statBlockId": "stat_block_remorhaz",
@@ -55774,8 +55790,12 @@
     {
       "rowId": "stat-block-272:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"affects\":\"creatures_of_its_choice\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 272,
         "statBlockId": "stat_block_salamander",
@@ -64637,8 +64657,12 @@
     {
       "rowId": "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"acid\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_end_in_running_water\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 307,
         "statBlockId": "stat_block_vampire_spawn",
@@ -64673,8 +64697,12 @@
     {
       "rowId": "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":6}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"radiant\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 307,
         "statBlockId": "stat_block_vampire_spawn",
@@ -64975,8 +65003,12 @@
     {
       "rowId": "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":6}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"acid\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_end_in_running_water\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 308,
         "statBlockId": "stat_block_vampire",
@@ -65011,8 +65043,12 @@
     {
       "rowId": "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":8}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"radiant\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
       "witness": {
         "recordOrdinal": 308,
         "statBlockId": "stat_block_vampire",
@@ -82141,6 +82177,219 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"affects\\\":\\\"creatures_of_its_choice\\\",\\\"damage\\\":{\\\"damageType\\\":\\\"fire\\\",\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"static\\\":\\\"number\\\"},\\\"inactiveWhileOriginHas\\\":\\\"incapacitated\\\",\\\"kind\\\":\\\"emanation_damage_at_turn_end\\\",\\\"radiusFeet\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"affects\":\"creatures_of_its_choice\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"inactiveWhileOriginHas\":\"incapacitated\",\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-106:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 106,
+          "statBlockId": "stat_block_azer_sentinel",
+          "statBlockName": "Azer Sentinel",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 772,
+            "lastLine": 846
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"affects\\\":\\\"creatures_of_its_choice\\\",\\\"damage\\\":{\\\"damageType\\\":\\\"fire\\\",\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"static\\\":\\\"number\\\"},\\\"kind\\\":\\\"emanation_damage_at_turn_end\\\",\\\"radiusFeet\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"affects\":\"creatures_of_its_choice\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-272:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 272,
+          "statBlockId": "stat_block_salamander",
+          "statBlockName": "Salamander",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 14577,
+            "lastLine": 14654
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"affects\\\":\\\"each_creature\\\",\\\"damage\\\":{\\\"damageType\\\":\\\"fire\\\",\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"static\\\":\\\"number\\\"},\\\"kind\\\":\\\"emanation_damage_at_turn_end\\\",\\\"radiusFeet\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"affects\":\"each_creature\",\"damage\":{\"damageType\":\"fire\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"emanation_damage_at_turn_end\",\"radiusFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-267:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 107,
+          "statBlockId": "stat_block_balor",
+          "statBlockName": "Balor",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 850,
+            "lastLine": 940
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        },
+        {
+          "recordOrdinal": 267,
+          "statBlockId": "stat_block_remorhaz",
+          "statBlockName": "Remorhaz",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 14155,
+            "lastLine": 14234
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damage\\\":{\\\"damageType\\\":\\\"acid\\\",\\\"static\\\":\\\"number\\\"},\\\"kind\\\":\\\"takes_damage_at_turn_end_in_running_water\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"acid\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_end_in_running_water\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":6}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 307,
+          "statBlockId": "stat_block_vampire_spawn",
+          "statBlockName": "Vampire Spawn",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17531,
+            "lastLine": 17624
+          },
+          "location": { "kind": "trait", "traitOrdinal": 4 }
+        },
+        {
+          "recordOrdinal": 308,
+          "statBlockId": "stat_block_vampire",
+          "statBlockName": "Vampire",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17626,
+            "lastLine": 17738
+          },
+          "location": { "kind": "trait", "traitOrdinal": 6 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damage\\\":{\\\"damageType\\\":\\\"piercing\\\",\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"static\\\":\\\"number\\\"},\\\"kind\\\":\\\"damage_to_grappled_and_grappling_creatures_at_turn_start\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"piercing\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"kind\":\"damage_to_grappled_and_grappling_creatures_at_turn_start\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 110,
+          "statBlockId": "stat_block_barbed_devil",
+          "statBlockName": "Barbed Devil",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1095,
+            "lastLine": 1179
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait turn damage\",\"runtimeShape\":\"turnDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damage\\\":{\\\"damageType\\\":\\\"radiant\\\",\\\"static\\\":\\\"number\\\"},\\\"kind\\\":\\\"takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damage\":{\"damageType\":\"radiant\",\"static\":\"number\"},\"kind\":\"takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait turn damage",
+        "runtimeShape": "turnDamage"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":6}",
+        "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":8}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 307,
+          "statBlockId": "stat_block_vampire_spawn",
+          "statBlockName": "Vampire Spawn",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17531,
+            "lastLine": 17624
+          },
+          "location": { "kind": "trait", "traitOrdinal": 6 }
+        },
+        {
+          "recordOrdinal": 308,
+          "statBlockId": "stat_block_vampire",
+          "statBlockName": "Vampire",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17626,
+            "lastLine": 17738
+          },
+          "location": { "kind": "trait", "traitOrdinal": 8 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait unprovoking movement\",\"runtimeShape\":\"unprovokingMovement\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"flying_does_not_provoke_opportunity_attacks\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"flying_does_not_provoke_opportunity_attacks\"}}",
@@ -83001,8 +83250,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 221,
-      "statBlockCount": 153,
+      "occurrenceCount": 212,
+      "statBlockCount": 151,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83054,11 +83303,8 @@
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":5}",
         "stat-block-97:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-101:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-106:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-106:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-107:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-110:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-115:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-116:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83169,12 +83415,10 @@
         "stat-block-256:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-260:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-262:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-267:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-269:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-270:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-271:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-271:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-272:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -83200,16 +83444,12 @@
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":5}",
-        "stat-block-307:{\"kind\":\"trait\",\"traitOrdinal\":6}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":5}",
-        "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":6}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":7}",
-        "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":8}",
         "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":2}",

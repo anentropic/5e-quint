@@ -44,6 +44,7 @@ export type BattleStatBlockCombatantMechanics = {
   readonly regeneration?: NonNullable<
     BattleStatBlockRuntimeFacts["regeneration"]
   >;
+  readonly turnDamage: BattleStatBlockRuntimeFacts["turnDamage"];
   readonly skillModifiers: readonly CreatureSkillModifier[];
   readonly vulnerabilities: readonly DamageType[];
   readonly resistances: readonly DamageType[];

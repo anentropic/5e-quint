@@ -55178,7 +55178,21 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition."
+                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "inactiveWhileOriginHas": "incapacitated",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Illumination",
@@ -55365,7 +55379,20 @@
                 },
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage."
+                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 8
+                      },
+                      "static": 13
+                    }
+                  }
                 },
                 {
                   "name": "Legendary Resistance (3/Day)",
@@ -55986,7 +56013,18 @@
               "traits": [
                 {
                   "name": "Barbed Hide",
-                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it."
+                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+                  "effect": {
+                    "kind": "damage_to_grappled_and_grappling_creatures_at_turn_start",
+                    "damage": {
+                      "damageType": "piercing",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Diabolical Restoration",
@@ -91629,7 +91667,20 @@
               "traits": [
                 {
                   "name": "Heat Aura",
-                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage."
+                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 10
+                      },
+                      "static": 16
+                    }
+                  }
                 }
               ]
             },
@@ -92526,7 +92577,20 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage."
+                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 2,
+                        "dieSize": 6
+                      },
+                      "static": 7
+                    }
+                  }
                 }
               ]
             },
@@ -100290,7 +100354,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -100298,7 +100369,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -100550,7 +100628,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -100558,7 +100643,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -141132,7 +141224,21 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition."
+                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "inactiveWhileOriginHas": "incapacitated",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Illumination",
@@ -141319,7 +141425,20 @@
                 },
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage."
+                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 8
+                      },
+                      "static": 13
+                    }
+                  }
                 },
                 {
                   "name": "Legendary Resistance (3/Day)",
@@ -141940,7 +142059,18 @@
               "traits": [
                 {
                   "name": "Barbed Hide",
-                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it."
+                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+                  "effect": {
+                    "kind": "damage_to_grappled_and_grappling_creatures_at_turn_start",
+                    "damage": {
+                      "damageType": "piercing",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Diabolical Restoration",
@@ -177583,7 +177713,20 @@
               "traits": [
                 {
                   "name": "Heat Aura",
-                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage."
+                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 10
+                      },
+                      "static": 16
+                    }
+                  }
                 }
               ]
             },
@@ -178480,7 +178623,20 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage."
+                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 2,
+                        "dieSize": 6
+                      },
+                      "static": 7
+                    }
+                  }
                 }
               ]
             },
@@ -186244,7 +186400,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -186252,7 +186415,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -186504,7 +186674,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -186512,7 +186689,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -206093,7 +206277,21 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition."
+                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "inactiveWhileOriginHas": "incapacitated",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Illumination",
@@ -206280,7 +206478,20 @@
                 },
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage."
+                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 8
+                      },
+                      "static": 13
+                    }
+                  }
                 },
                 {
                   "name": "Legendary Resistance (3/Day)",
@@ -206901,7 +207112,18 @@
               "traits": [
                 {
                   "name": "Barbed Hide",
-                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it."
+                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+                  "effect": {
+                    "kind": "damage_to_grappled_and_grappling_creatures_at_turn_start",
+                    "damage": {
+                      "damageType": "piercing",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Diabolical Restoration",
@@ -242544,7 +242766,20 @@
               "traits": [
                 {
                   "name": "Heat Aura",
-                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage."
+                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 10
+                      },
+                      "static": 16
+                    }
+                  }
                 }
               ]
             },
@@ -243441,7 +243676,20 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage."
+                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 2,
+                        "dieSize": 6
+                      },
+                      "static": 7
+                    }
+                  }
                 }
               ]
             },
@@ -251205,7 +251453,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -251213,7 +251468,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -251465,7 +251727,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -251473,7 +251742,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -272129,7 +272405,21 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition."
+                  "description": "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "inactiveWhileOriginHas": "incapacitated",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Illumination",
@@ -272316,7 +272606,20 @@
                 },
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage."
+                  "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 8
+                      },
+                      "static": 13
+                    }
+                  }
                 },
                 {
                   "name": "Legendary Resistance (3/Day)",
@@ -272937,7 +273240,18 @@
               "traits": [
                 {
                   "name": "Barbed Hide",
-                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it."
+                  "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+                  "effect": {
+                    "kind": "damage_to_grappled_and_grappling_creatures_at_turn_start",
+                    "damage": {
+                      "damageType": "piercing",
+                      "expr": {
+                        "dice": 1,
+                        "dieSize": 10
+                      },
+                      "static": 5
+                    }
+                  }
                 },
                 {
                   "name": "Diabolical Restoration",
@@ -308580,7 +308894,20 @@
               "traits": [
                 {
                   "name": "Heat Aura",
-                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage."
+                  "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "each_creature",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 3,
+                        "dieSize": 10
+                      },
+                      "static": 16
+                    }
+                  }
                 }
               ]
             },
@@ -309477,7 +309804,20 @@
               "traits": [
                 {
                   "name": "Fire Aura",
-                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage."
+                  "description": "At the end of each of the salamander's turns, each creature of the salamander's choice in a 5-foot Emanation originating from the salamander takes 7 (2d6) Fire damage.",
+                  "effect": {
+                    "kind": "emanation_damage_at_turn_end",
+                    "radiusFeet": 5,
+                    "affects": "creatures_of_its_choice",
+                    "damage": {
+                      "damageType": "fire",
+                      "expr": {
+                        "dice": 2,
+                        "dieSize": 6
+                      },
+                      "static": 7
+                    }
+                  }
                 }
               ]
             },
@@ -317053,7 +317393,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -317061,7 +317408,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },
@@ -317313,7 +317667,14 @@
                 },
                 {
                   "name": "Running Water",
-                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water."
+                  "description": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_end_in_running_water",
+                    "damage": {
+                      "damageType": "acid",
+                      "static": 20
+                    }
+                  }
                 },
                 {
                   "name": "Stake to the Heart",
@@ -317321,7 +317682,14 @@
                 },
                 {
                   "name": "Sunlight",
-                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks."
+                  "description": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+                  "effect": {
+                    "kind": "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+                    "damage": {
+                      "damageType": "radiant",
+                      "static": 20
+                    }
+                  }
                 }
               ]
             },

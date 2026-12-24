@@ -49,6 +49,7 @@ import {
   statBlockTraitGivesOpportunityAttackReactionPerExtraHead,
   statBlockTraitMultipleHeads,
   statBlockTraitRegeneration,
+  statBlockTraitTurnDamage,
   statBlockTraitGivesReactionOnEveryTurn,
   statBlockTraitSaveDamageReplacements,
   statBlockTraitStateAttackRollModes,
@@ -329,6 +330,7 @@ function runtimeStatBlockProjection(
       "regeneration",
       statBlockTraitRegeneration(source.traits),
     ),
+    turnDamage: statBlockTraitTurnDamage(source.traits),
     ...(source.savingThrowModifiers === undefined
       ? {}
       : { savingThrowModifiers: source.savingThrowModifiers }),

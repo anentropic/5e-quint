@@ -160,6 +160,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.regeneration",
   ],
   [
+    "battle-runtime Stat Block trait turn damage",
+    "stat-block.trait.turn-damage",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -327,6 +331,14 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.REGENERATION",
+  },
+  {
+    id: "stat-block.trait.turn-damage",
+    title:
+      "Stat Block trait that deals damage as the creature's turn starts or ends",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.TURN_DAMAGE",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

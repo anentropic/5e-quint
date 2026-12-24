@@ -122,6 +122,19 @@
     "traits": [
       {
         "description": "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.",
+        "effect": {
+          "affects": "each_creature",
+          "damage": {
+            "damageType": "fire",
+            "expr": {
+              "dice": 3,
+              "dieSize": 10
+            },
+            "static": 16
+          },
+          "kind": "emanation_damage_at_turn_end",
+          "radiusFeet": 5
+        },
         "name": "Heat Aura"
       }
     ]

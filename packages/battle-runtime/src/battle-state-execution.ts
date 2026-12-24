@@ -248,6 +248,7 @@ import type {
   BattleTraitLight,
   BoundAttackExecutionSelection,
   CharacterAttackExecutionSelection,
+  StatBlockTraitTurnDamage,
   SupportedAttackActionOption,
 } from "./battle-action-options.ts";
 import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
@@ -1799,6 +1800,16 @@ export type BattleMeleeHitRetaliatoryDamageFrame = {
   /** The hit's reported facts for a Reaction the attacker may take to the damage. */
   readonly reactionSpellTargetFacts: readonly BattleTargetSpatialFact[];
 };
+/**
+ * The damage a Stat Block trait of the creature whose turn it is deals as that
+ * turn starts or ends (ASSUMPTIONS.md A163).
+ */
+export type BattleTraitTurnDamageFrame = {
+  readonly kind: "traitTurnDamage";
+  /** The creature with the trait. */
+  readonly creatureId: CombatantId;
+  readonly trait: StatBlockTraitTurnDamage;
+};
 export type BattleInterruptFrame =
   | {
       readonly kind: "interruptCheckpoint";
@@ -1808,6 +1819,7 @@ export type BattleInterruptFrame =
       | BattleFlySpeedGrantEndFallCleanupFrame
       | BattleFallDamageLandingMitigationFrame
       | BattleMeleeHitRetaliatoryDamageFrame
+      | BattleTraitTurnDamageFrame
       | BattleReplayContinuationFrame
       | BattleAttackDamageContinuationConcentrationFrame
       | BattleAttackDamageContinuationRepeatSaveFrame
@@ -2538,6 +2550,28 @@ export type BattleTargetSpatialFact =
       readonly attackerId: CombatantId;
       readonly targetId: CombatantId;
       readonly distanceFeet: MovementFeet;
+    }
+  | {
+      /**
+       * The table's answer which creatures the damage of a creature's
+       * Emanation reaches, or, when the creature picks them, which of those it
+       * picks. The creature itself is not one of them.
+       */
+      readonly kind: "traitEmanationDamageTargets";
+      readonly sourceCombatantId: CombatantId;
+      readonly radiusFeet: MovementFeet;
+      readonly affects: "eachCreature" | "creaturesOfItsChoice";
+      readonly targetIds: readonly CombatantId[];
+    }
+  | {
+      /**
+       * The table's answer whether a creature that a place harms as its turn
+       * starts or ends is there.
+       */
+      readonly kind: "creatureInHarmfulPlace";
+      readonly creatureId: CombatantId;
+      readonly place: "runningWater" | "sunlight";
+      readonly inPlace: boolean;
     }
   | {
       readonly kind: "linkedEffectCreaturesDistance";
@@ -5263,6 +5297,11 @@ export type BattleTurnResources = ActionEconomyState & {
   };
   readonly dashMovementBonusFeet: MovementFeet;
   readonly disengaged: boolean;
+  /**
+   * The moment of this turn whose Stat Block trait damage was last dealt, so
+   * it is dealt once. After "turnEnd" the turn has only its end left.
+   */
+  readonly traitDamageDealtAt?: "turnStart" | "turnEnd";
 };
 
 export type HeightenedStepOfTheWindCarriedCreature = {
@@ -6492,6 +6531,29 @@ export type BattleMeleeAttackerDistanceFactsHole = {
     "distanceFeet"
   >;
 };
+/** Asks the table who a Stat Block trait's damage reaches as a turn starts or ends. */
+export type BattleTraitTurnDamageFactsHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "targetSpatialFacts";
+  readonly label: string;
+  readonly requiresTableSpatialFact: true;
+  readonly traitTurnDamageRequest:
+    | Omit<
+        Extract<
+          BattleTargetSpatialFact,
+          { readonly kind: "traitEmanationDamageTargets" }
+        >,
+        "targetIds"
+      >
+    | Omit<
+        Extract<
+          BattleTargetSpatialFact,
+          { readonly kind: "creatureInHarmfulPlace" }
+        >,
+        "inPlace"
+      >;
+};
 export type BattleLinkedEffectSeparationFactsHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
@@ -7495,6 +7557,20 @@ export type BattleMeleeHitRetaliatoryDamageRollHole = Extract<
   readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
   /** The extra dice of the caster's curses on the creatures it damages. */
   readonly spellTargetDamageRiders?: readonly SpellCurseDamageRider[];
+};
+/** One damage roll for every creature a trait damages at once. */
+export type BattleTraitTurnDamageRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly traitTurnDamage: {
+    readonly sourceCombatantId: CombatantId;
+    readonly targetIds: ReadonlyNonEmptyArray<CombatantId>;
+    readonly damage: Extract<
+      StatBlockTraitTurnDamage,
+      { readonly kind: "emanationAtTurnEnd" | "grapplesAtTurnStart" }
+    >["damage"];
+  };
 };
 export type BattleSpellTurnStartSavingThrowOutcomeHole = {
   readonly holeInstanceKey: HoleInstanceKey;
@@ -9527,6 +9603,7 @@ export type BattleHole =
   | BattleUnitFeatureSphereFactsHole
   | BattleOngoingFeatureSizeChangeSpaceFactsHole
   | BattleMeleeAttackerDistanceFactsHole
+  | BattleTraitTurnDamageFactsHole
   | BattleAreaWindStrengthHole
   | BattleObjectTargetChoiceHole
   | BattleObjectContactTargetsHole
@@ -9563,6 +9640,7 @@ export type BattleHole =
   | BattleSpellTurnStartDamageRollHole
   | BattleSpellTurnEndDamageRollHole
   | BattleMeleeHitRetaliatoryDamageRollHole
+  | BattleTraitTurnDamageRollHole
   | BattleCollisionRepositionPersistentAreaSaveDamageRollHole
   | BattleAreaMovementDistanceDamageRollHole
   | BattleStationaryPersistentAreaSaveDamageRollHole

@@ -10,6 +10,11 @@ import {
 } from "./emanation-aura-membership.ts";
 import { combatantIsInLight, combatantTraitLights } from "./light-exposure.ts";
 import {
+  traitTurnDamageInitialHoles,
+  traitTurnDamageSubject,
+  turnHasOnlyItsEndLeft,
+} from "./turn-damage-traits.ts";
+import {
   awayFromBattlefieldSubjectIssue,
   combatantIdsOnBattlefield,
   combatantIsAwayFromBattlefield,
@@ -116,7 +121,11 @@ import { readyDeclarationHole, readyResponseChoices } from "./ready.ts";
 import { attackExecutionSelectionForOption } from "../battle-action-options.ts";
 import { helpAbilityCheckActCandidates } from "./help-ability-check.ts";
 import { helpAttackAllyChoices, helpAttackAllyHole } from "./help-attack.ts";
-import { currentActorId, grappledBy } from "./creature-state-leaves.ts";
+import {
+  currentActorId,
+  grappledBy,
+  procedureIsOpen,
+} from "./creature-state-leaves.ts";
 import {
   endTurnAdvance,
   participantTakesNoTurns,
@@ -363,11 +372,27 @@ function discoverStandaloneFrameAct(
       },
     ];
   }
-  if (frame?.kind === "meleeHitRetaliatoryDamage") {
+  return frame === null ? null : creatureDamageFrameAct(state, frame);
+}
+
+/** The act that deals the damage a frame of its own holds. */
+function creatureDamageFrameAct(
+  state: BattleState,
+  frame: NonNullable<ReturnType<typeof currentInterruptFrame>>,
+): readonly BattleActDiscoveryCandidate[] | null {
+  if (frame.kind === "meleeHitRetaliatoryDamage") {
     return [
       {
         subject: meleeHitRetaliatoryDamageSubject(state, frame),
         initialHoles: [meleeHitRetaliatoryDamageInitialHole(state, frame)],
+      },
+    ];
+  }
+  if (frame.kind === "traitTurnDamage") {
+    return [
+      {
+        subject: traitTurnDamageSubject(frame),
+        initialHoles: traitTurnDamageInitialHoles(state, frame),
       },
     ];
   }
@@ -863,10 +888,7 @@ function discoverBattleActsWithoutRouteEvents(
   const hasOpenStatBlockMultiattackDispatch =
     currentActorHasOpenStatBlockMultiattackDispatch(state);
   const interruptTableEventActs = reportReadyTriggerActs(state, actorId);
-  if (state.interruptStack.length > 0) return interruptTableEventActs;
-  if (state.subjectResolutionPhase.kind === "subjectContinuation") {
-    return interruptTableEventActs;
-  }
+  if (procedureIsOpen(state)) return interruptTableEventActs;
   // Aura members and the light a creature is in are reported only between
   // subjects: a report changes the bonuses and roll modes that holes already
   // offered would show.
@@ -875,10 +897,17 @@ function discoverBattleActsWithoutRouteEvents(
     ...reportEmanationAuraMembersActs(state, actorId),
     ...reportLightExposureActs(state, actorId),
   ];
-  const acts: BattleActDiscoveryCandidate[] =
-    hasOpenStatBlockMultiattackDispatch
-      ? [...tableEventActs]
-      : [...releaseGrappleActs(state), ...tableEventActs];
+  if (turnHasOnlyItsEndLeft(state)) {
+    return [
+      ...tableEventActs,
+      endTurnAct(actorId),
+      ...readiedSpellReleaseActs(state, actorId),
+    ];
+  }
+  const acts: BattleActDiscoveryCandidate[] = [
+    ...(hasOpenStatBlockMultiattackDispatch ? [] : releaseGrappleActs(state)),
+    ...tableEventActs,
+  ];
   acts.push(...spellMitigatedFallLandingActs(state, actorId));
   const actor = state.combatants.get(actorId);
   if (actor === undefined) {

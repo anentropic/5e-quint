@@ -52,6 +52,7 @@ import type {
   StatBlockTraitRegeneration,
   StatBlockTraitSavingThrowRollMode,
   StatBlockTraitStateAttackRollMode,
+  StatBlockTraitTurnDamage,
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
   StatBlockTraitUnprovokingMovement,
@@ -504,6 +505,8 @@ export type BattleStatBlockRuntimeFacts = {
   readonly opportunityAttackReactionPerExtraHead: boolean;
   /** What its trait has it regain at the start of each of its turns. */
   readonly regeneration?: StatBlockTraitRegeneration;
+  /** The damage its traits deal as its turns start and end. */
+  readonly turnDamage: readonly StatBlockTraitTurnDamage[];
 };
 
 export type BattleStatBlockCombatantFacts = Omit<

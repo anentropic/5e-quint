@@ -158,6 +158,7 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   resolveFallDamageLanding: false,
   resolveGrantedFlightEnd: false,
   resolveMeleeHitRetaliatoryDamage: false,
+  resolveTraitTurnDamage: false,
   creatureFalls: false,
 } as const satisfies Record<BattleRuntimeCommand, boolean>;
 

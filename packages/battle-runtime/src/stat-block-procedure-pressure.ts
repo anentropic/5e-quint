@@ -95,6 +95,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_EXECUTION_OWNERS = [
   "battle-runtime Stat Block trait multiple heads",
   "battle-runtime Stat Block trait Opportunity Attack Reactions",
   "battle-runtime Stat Block trait Regeneration",
+  "battle-runtime Stat Block trait turn damage",
   "battle-runtime Stat Block trait saving-throw mode",
   "battle-runtime Stat Block trait state roll mode",
   "battle-runtime Stat Block trait failed-saving-throw success",
@@ -132,6 +133,7 @@ export const STAT_BLOCK_PROCEDURE_PRESSURE_RUNTIME_SHAPES = [
   "multipleHeads",
   "opportunityAttackReactionPerExtraHead",
   "regeneration",
+  "turnDamage",
   "recharge",
   "recharge_after_rest",
   "resourceReference",
@@ -1305,6 +1307,11 @@ function traitDisposition(
         kind: "executable" as const,
         owner: "battle-runtime Stat Block trait Regeneration" as const,
         runtimeShape: "regeneration" as const,
+      }),
+      turnDamage: () => ({
+        kind: "executable" as const,
+        owner: "battle-runtime Stat Block trait turn damage" as const,
+        runtimeShape: "turnDamage" as const,
       }),
       failedSavingThrowSuccess: () => ({
         kind: "executable" as const,

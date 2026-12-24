@@ -21,11 +21,13 @@ import type {
   StatBlockTraitConstantCondition,
   StatBlockTraitMultipleHeads,
   StatBlockTraitRegeneration,
+  StatBlockTraitTurnDamage,
   StatBlockTraitUnprovokingMovement,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
 import type { EmanationAura } from "./battle-reducer/procedure-execution-codecs.ts";
 import { movementFeet } from "@dnd/shared/types";
+import { optionalProperty } from "./optional-property.ts";
 import { creatureAttackRollMechanicsAreSupported } from "./statblock-attack-execution-mechanics.ts";
 export { creatureAttackRollMechanicsAreSupported } from "./statblock-attack-execution-mechanics.ts";
 
@@ -113,6 +115,12 @@ export type StatBlockTraitSupport =
   | {
       readonly kind: "regeneration";
       readonly regeneration: StatBlockTraitRegeneration;
+    }
+  | {
+      readonly kind: "turnDamage";
+      readonly turnDamage: StatBlockTraitTurnDamage;
+      readonly attackRollMode?: StatBlockTraitInLightRollMode;
+      readonly abilityCheckRollMode?: StatBlockTraitInLightRollMode;
     }
   | {
       readonly kind: "failedSavingThrowSuccess";
@@ -267,6 +275,50 @@ export function statBlockTraitSupport(
           preventedByDamageTypes,
         },
       }),
+      emanation_damage_at_turn_end: ({
+        radiusFeet,
+        affects,
+        inactiveWhileOriginHas,
+        damage: { damageType, expr },
+      }) => ({
+        kind: "turnDamage" as const,
+        turnDamage: {
+          kind: "emanationAtTurnEnd" as const,
+          radiusFeet: movementFeet(radiusFeet),
+          affects:
+            affects === "each_creature"
+              ? ("eachCreature" as const)
+              : ("creaturesOfItsChoice" as const),
+          ...optionalProperty("inactiveWhileOriginHas", inactiveWhileOriginHas),
+          damage: { expr, damageType },
+        },
+      }),
+      damage_to_grappled_and_grappling_creatures_at_turn_start: ({
+        damage: { damageType, expr },
+      }) => ({
+        kind: "turnDamage" as const,
+        turnDamage: {
+          kind: "grapplesAtTurnStart" as const,
+          damage: { expr, damageType },
+        },
+      }),
+      takes_damage_at_turn_end_in_running_water: ({ damage }) => ({
+        kind: "turnDamage" as const,
+        turnDamage: {
+          kind: "runningWaterAtTurnEnd" as const,
+          damage: { amount: damage.static, damageType: damage.damageType },
+        },
+      }),
+      takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight:
+        ({ damage }) => ({
+          kind: "turnDamage" as const,
+          turnDamage: {
+            kind: "sunlightAtTurnStart" as const,
+            damage: { amount: damage.static, damageType: damage.damageType },
+          },
+          attackRollMode: disadvantageWhileInLight("sunlight"),
+          abilityCheckRollMode: disadvantageWhileInLight("sunlight"),
+        }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -312,7 +364,11 @@ export function statBlockTraitStateAttackRollModes(
 ): readonly StatBlockTraitStateAttackRollMode[] {
   return (traits ?? []).flatMap((trait) => {
     const support = statBlockTraitSupport(trait);
-    return support.kind === "stateRollMode" ? [support.attackRollMode] : [];
+    return (support.kind === "stateRollMode" ||
+      support.kind === "turnDamage") &&
+      support.attackRollMode !== undefined
+      ? [support.attackRollMode]
+      : [];
   });
 }
 
@@ -321,7 +377,8 @@ export function statBlockTraitAbilityCheckRollModes(
 ): readonly StatBlockTraitInLightRollMode[] {
   return (traits ?? []).flatMap((trait) => {
     const support = statBlockTraitSupport(trait);
-    return support.kind === "stateRollMode" &&
+    return (support.kind === "stateRollMode" ||
+      support.kind === "turnDamage") &&
       support.abilityCheckRollMode !== undefined
       ? [support.abilityCheckRollMode]
       : [];
@@ -410,6 +467,16 @@ export function statBlockTraitRegeneration(
     if (support.kind === "regeneration") return support.regeneration;
   }
   return undefined;
+}
+
+/** The damage its traits deal as its turns start and end. */
+export function statBlockTraitTurnDamage(
+  traits: StandaloneStatBlock["traits"],
+): readonly StatBlockTraitTurnDamage[] {
+  return (traits ?? []).flatMap((trait) => {
+    const support = statBlockTraitSupport(trait);
+    return support.kind === "turnDamage" ? [support.turnDamage] : [];
+  });
 }
 
 /** How often its traits let a creature succeed on a saving throw it failed. */

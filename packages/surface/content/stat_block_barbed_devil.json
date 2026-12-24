@@ -198,6 +198,17 @@
     "traits": [
       {
         "description": "At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
+        "effect": {
+          "damage": {
+            "damageType": "piercing",
+            "expr": {
+              "dice": 1,
+              "dieSize": 10
+            },
+            "static": 5
+          },
+          "kind": "damage_to_grappled_and_grappling_creatures_at_turn_start"
+        },
         "name": "Barbed Hide"
       },
       {

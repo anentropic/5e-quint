@@ -62,6 +62,7 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_CATEGORIES = [
   "traitDerivedMultipleHeads",
   "traitDerivedOpportunityAttackReactionPerExtraHead",
   "traitDerivedRegeneration",
+  "traitDerivedTurnDamage",
   "tableOrProseOnlyTrait",
 ] as const;
 
@@ -195,6 +196,11 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime Stat Block trait Regeneration",
     reason:
       "Regeneration belongs to a creature's own Stat Block, and no Beast a Druid can become has it.",
+  },
+  traitDerivedTurnDamage: {
+    owner: "battle-runtime Stat Block trait turn damage",
+    reason:
+      "Damage as its turns start or end belongs to a creature's own Stat Block, and no Beast a Druid can become has such a trait.",
   },
   traitDerivedFailedSavingThrowSuccess: {
     owner: "battle-runtime Stat Block trait failed-saving-throw success",
@@ -344,6 +350,7 @@ function addStatBlockTraitCategory(
       opportunityAttackReactionPerExtraHead: () =>
         categories.add("traitDerivedOpportunityAttackReactionPerExtraHead"),
       regeneration: () => categories.add("traitDerivedRegeneration"),
+      turnDamage: () => categories.add("traitDerivedTurnDamage"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),
       textOnly: () => categories.add("tableOrProseOnlyTrait"),

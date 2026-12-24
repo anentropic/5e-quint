@@ -255,6 +255,134 @@ describe("Stat Block traits with a typed effect of their own, RAW fidelity", () 
   });
 });
 
+describe("traits that deal damage as a turn starts or ends", () => {
+  const fire = (dice: number, dieSize: number, average: number) => ({
+    damageType: "fire",
+    expr: { dice, dieSize },
+    static: average,
+  });
+  const vampireWeaknesses = [
+    {
+      name: "Running Water",
+      effect: {
+        kind: "takes_damage_at_turn_end_in_running_water",
+        damage: { damageType: "acid", static: 20 },
+      },
+    },
+    {
+      name: "Sunlight",
+      effect: {
+        kind: "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+        damage: { damageType: "radiant", static: 20 },
+      },
+    },
+  ];
+  const expected = {
+    "Azer Sentinel": [
+      {
+        name: "Fire Aura",
+        effect: {
+          kind: "emanation_damage_at_turn_end",
+          radiusFeet: 5,
+          affects: "creatures_of_its_choice",
+          inactiveWhileOriginHas: "incapacitated",
+          damage: fire(1, 10, 5),
+        },
+      },
+    ],
+    Balor: [
+      {
+        name: "Fire Aura",
+        effect: {
+          kind: "emanation_damage_at_turn_end",
+          radiusFeet: 5,
+          affects: "each_creature",
+          damage: fire(3, 8, 13),
+        },
+      },
+    ],
+    "Barbed Devil": [
+      {
+        name: "Barbed Hide",
+        effect: {
+          kind: "damage_to_grappled_and_grappling_creatures_at_turn_start",
+          damage: { ...fire(1, 10, 5), damageType: "piercing" },
+        },
+      },
+    ],
+    Remorhaz: [
+      {
+        name: "Heat Aura",
+        effect: {
+          kind: "emanation_damage_at_turn_end",
+          radiusFeet: 5,
+          affects: "each_creature",
+          damage: fire(3, 10, 16),
+        },
+      },
+    ],
+    Salamander: [
+      {
+        name: "Fire Aura",
+        effect: {
+          kind: "emanation_damage_at_turn_end",
+          radiusFeet: 5,
+          affects: "creatures_of_its_choice",
+          damage: fire(2, 6, 7),
+        },
+      },
+    ],
+    Vampire: vampireWeaknesses,
+    "Vampire Spawn": vampireWeaknesses,
+  };
+
+  test("each one says what the SRD prints", () => {
+    const printed = readFileSync(
+      join(repositoryRoot, ".references/srd-5.2.1/monsters-A-Z.md"),
+      "utf8",
+    );
+    const effectKinds: ReadonlySet<string> = new Set(
+      Object.values(expected).flatMap((traits) =>
+        traits.map(({ effect }) => effect.kind),
+      ),
+    );
+    const authored = srdStatBlockCollection.statBlocks.flatMap(
+      ({ name, statBlock }) => {
+        const traits = (statBlock.traits ?? []).filter(
+          ({ effect }) => effect !== undefined && effectKinds.has(effect.kind),
+        );
+        return traits.length === 0 ? [] : [[name, traits] as const];
+      },
+    );
+
+    expect(
+      Object.fromEntries(
+        authored.map(([name, traits]) => [
+          name,
+          traits.map(({ description: _description, ...trait }) => trait),
+        ]),
+      ),
+    ).toEqual(expected);
+    for (const { name, description } of authored.flatMap(
+      ([, traits]) => traits,
+    )) {
+      expect(printed).toContain(`**_${name}._** ${description}`);
+    }
+  });
+
+  test("the Fire Elemental's aura, which also burns, stays text", () => {
+    const fireElemental = srdStatBlockCollection.statBlocks.find(
+      ({ name }) => name === "Fire Elemental",
+    );
+    const aura = fireElemental?.statBlock.traits?.find(
+      ({ name }) => name === "Fire Aura",
+    );
+
+    expect(aura?.description).toContain("start burning");
+    expect(aura?.effect).toBeUndefined();
+  });
+});
+
 describe("the Hydra's heads", () => {
   test("its traits and Multiattack say what the SRD prints", () => {
     const hydra = srdStatBlockCollection.statBlocks.find(

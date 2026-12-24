@@ -330,6 +330,7 @@ describe("BattleSubject identity", () => {
       resolveFallDamageLanding: { targetId },
       resolveGrantedFlightEnd: { targetId },
       resolveMeleeHitRetaliatoryDamage: { targetId, retaliatorId: targetId },
+      resolveTraitTurnDamage: {},
       creatureFalls: { fallingCreatureId: targetId },
     } as const satisfies Record<
       BattleRuntimeCommand,

@@ -25,7 +25,7 @@ type ReportLightExposureSubject = Extract<
   }
 >;
 
-function combatantWithLightExposure(
+export function combatantWithLightExposure(
   combatant: BattleCreatureState,
   light: BattleTraitLight,
   inLight: boolean,

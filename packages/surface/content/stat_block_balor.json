@@ -175,6 +175,19 @@
       },
       {
         "description": "At the end of each of the balor's turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
+        "effect": {
+          "affects": "each_creature",
+          "damage": {
+            "damageType": "fire",
+            "expr": {
+              "dice": 3,
+              "dieSize": 8
+            },
+            "static": 13
+          },
+          "kind": "emanation_damage_at_turn_end",
+          "radiusFeet": 5
+        },
         "name": "Fire Aura"
       },
       {

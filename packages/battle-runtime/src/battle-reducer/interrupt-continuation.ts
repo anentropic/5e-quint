@@ -869,10 +869,7 @@ export function resolveActiveInterruptContinuation(
   input: ActiveInterruptContinuationInput,
 ): ActiveInterruptContinuationResolution {
   if (
-    input.frame.kind === "interruptCheckpoint" ||
-    input.frame.kind === "grantedFlightEndFallCleanup" ||
-    input.frame.kind === "fallDamageLandingMitigation" ||
-    input.frame.kind === "meleeHitRetaliatoryDamage" ||
+    !("objectOutcomes" in input.frame) ||
     input.frame.objectOutcomes === undefined
   ) {
     return resolveActiveInterruptContinuationWork(input);
@@ -1036,6 +1033,9 @@ function resolveActiveInterruptContinuationWork(
     byInterruptFrameKind("meleeHitRetaliatoryDamage", (frame) =>
       notActiveContinuation(frame),
     ),
+    byInterruptFrameKind("traitTurnDamage", (frame) =>
+      notActiveContinuation(frame),
+    ),
     Match.exhaustive,
   );
 }
@@ -1054,7 +1054,8 @@ function notActiveContinuation(
         | "interruptCheckpoint"
         | "grantedFlightEndFallCleanup"
         | "fallDamageLandingMitigation"
-        | "meleeHitRetaliatoryDamage";
+        | "meleeHitRetaliatoryDamage"
+        | "traitTurnDamage";
     }
   >,
 ): ActiveInterruptContinuationResolution {

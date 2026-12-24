@@ -215,6 +215,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Resolve the damage a creature's active spell deals back to an attacker that hit it with a melee attack roll. The engine offers it once that attack is over. Provide the damage roll, and the attacker's distance if asked, through provide_battle_input.",
   },
+  resolve_trait_damage: {
+    family: "events",
+    description:
+      "Resolve the damage a creature's trait deals as its turn starts or ends: a burning aura, spiny hide in a grapple, or sunlight and running water for a vampire. The engine offers it when it is due, and nothing else comes first. Damage as the turn ends comes after end_turn, so call end_turn again once it is resolved. Provide who it reaches and the damage roll, if asked, through provide_battle_input.",
+  },
   report_creature_fall: {
     family: "events",
     description:

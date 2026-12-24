@@ -684,6 +684,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.resolveTraitTurnDamage": account(
+      "operation",
+      "runtimeCommand.resolveTraitTurnDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/turn-damage-traits.ts",
+        "resolveTraitTurnDamage",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.creatureFalls": account(
       "operation",
       "runtimeCommand.creatureFalls",

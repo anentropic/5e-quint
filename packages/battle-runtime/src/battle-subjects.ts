@@ -257,6 +257,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "resolveGrantedFlightEnd",
   "resolveFallDamageLanding",
   "resolveMeleeHitRetaliatoryDamage",
+  "resolveTraitTurnDamage",
   "creatureFalls",
 ] as const;
 export type BattleRuntimeCommand = (typeof BATTLE_RUNTIME_COMMANDS)[number];
@@ -1727,6 +1728,12 @@ export const BattleSubjectSchema = Schema.Union([
     /** The spell's caster, which was hit. */
     retaliatorId: CombatantId,
   }),
+  // The damage a Stat Block trait of the actor deals as its turn starts or ends.
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
+    command: Schema.Literal("resolveTraitTurnDamage"),
+  }),
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
@@ -1874,6 +1881,7 @@ function battleRuntimeCommandProcedureRefs(
       resolveFallDamageLanding: noProcedureExecutionReferences,
       resolveGrantedFlightEnd: noProcedureExecutionReferences,
       resolveMeleeHitRetaliatoryDamage: noProcedureExecutionReferences,
+      resolveTraitTurnDamage: noProcedureExecutionReferences,
       creatureFalls: noProcedureExecutionReferences,
     }),
   );
@@ -1977,6 +1985,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
         resolveFallDamageLanding: (v) => v.targetId,
         resolveGrantedFlightEnd: (v) => v.targetId,
         resolveMeleeHitRetaliatoryDamage: (v) => v.retaliatorId,
+        resolveTraitTurnDamage: (v) => v.actorId,
         creatureFalls: (v) => v.fallingCreatureId,
       }),
     );
@@ -2194,6 +2203,7 @@ function battleRuntimeCommandBoundExecutionReferences(
       resolveFallDamageLanding: noBoundExecutionReferences,
       resolveGrantedFlightEnd: noBoundExecutionReferences,
       resolveMeleeHitRetaliatoryDamage: noBoundExecutionReferences,
+      resolveTraitTurnDamage: noBoundExecutionReferences,
       creatureFalls: noBoundExecutionReferences,
     }),
   );

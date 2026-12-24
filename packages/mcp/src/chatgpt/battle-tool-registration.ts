@@ -47,6 +47,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   resolve_retaliatory_damage: defineChatGptBattleTool(
     "resolve_retaliatory_damage",
   ),
+  resolve_trait_damage: defineChatGptBattleTool("resolve_trait_damage"),
   report_creature_fall: defineChatGptBattleTool("report_creature_fall"),
   report_linked_defense_separation: defineChatGptBattleTool(
     "report_linked_defense_separation",

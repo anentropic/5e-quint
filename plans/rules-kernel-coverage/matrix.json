@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 265,
-    "covered": 249,
+    "total": 266,
+    "covered": 250,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 217,
+      "battle": 218,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 249,
+      "covered": 250,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -21,16 +21,16 @@
     }
   },
   "battleHoleFrontierSummary": {
-    "total": 246,
+    "total": 248,
     "bySubject": {
-      "battle-hole-family": 124,
+      "battle-hole-family": 126,
       "battle-fill-kind": 76,
       "battle-subject-kind": 46
     },
     "byClassification": {
-      "semantic-frontier": 182,
+      "semantic-frontier": 183,
       "deterministic-boundary-projection": 0,
-      "table-owned-fact": 64,
+      "table-owned-fact": 65,
       "unsupported-dead-branch": 0
     }
   },
@@ -6226,6 +6226,34 @@
       "title": "A creature with Regeneration regains its Hit Points as each of its turns starts, and one whose trait has it die only without it lies Unconscious at 0 Hit Points until a turn starts in which it doesn't regenerate"
     },
     {
+      "id": "BATTLE.STAT_BLOCK.TURN_DAMAGE",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-turn-damage.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage.qnt"
+      ],
+      "reason": "The QNT owner covers when each trait is due, the Incapacitated creature whose aura stops, whom the damage reaches, and that only the end of the turn is left once damage was due at it. turn-damage-traits owns the runtime decisions, and creature-damage-application deals each creature its share, as it does for retaliatory damage. The runtime contract covers each creature's trait, the table's answers and the refused ones, one roll for several creatures, Immunity, a spell that lowers the roll, Concentration, death by the damage on either side, a Reaction to it, both directions of a grapple, reported and asked sunlight, a creature removed with the damage due, and a saved battle; it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/turn-damage-traits.ts",
+        "packages/battle-runtime/src/battle-reducer/creature-damage-application.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Azer Sentinel",
+        ".references/srd-5.2.1/monsters-A-Z.md#Barbed Devil",
+        ".references/srd-5.2.1/monsters-A-Z.md#Vampire",
+        "ASSUMPTIONS.md#A163"
+      ],
+      "title": "A creature's trait deals damage as one of its turns starts or ends: to those in its Emanation, to those it grapples or that grapple it, or to the creature itself in sunlight or running water"
+    },
+    {
       "bridgeOwners": [
         "packages/battle-runtime/battle-runtime-stat-block-multiattack-bridge.qnt"
       ],
@@ -9380,7 +9408,8 @@
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/melee-hit-retaliatory-damage.ts",
-        "packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts"
+        "packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts",
+        "packages/battle-runtime/src/battle-reducer/creature-damage-application.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
@@ -12347,6 +12376,31 @@
       "holeKind": "rolledDice",
       "id": "BattleMeleeHitRetaliatoryDamageRollHole",
       "reason": "The damage a spell deals back for a melee hit is rolled once the attack is over. Shared HP damage and damage disposition own its application; the melee-hit retaliatory damage owner covers which hits cause it and when.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.STAT_BLOCK.TURN_DAMAGE"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "targetSpatialFacts",
+      "id": "BattleTraitTurnDamageFactsHole",
+      "reason": "Which creatures are in an aura, whom its creature chooses, and whether a creature is in sunlight or running water are table spatial evidence, asked when the trait's damage is due. The reducer checks that the answer fits the question; measuring it stays outside rules-kernel state.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "semantic-frontier",
+      "coveredByObligationIds": [
+        "SHARED.HIT_POINTS.POSITIVE_DAMAGE",
+        "BATTLE.DAMAGE.DISPOSITION_AND_ZERO_HP",
+        "BATTLE.STAT_BLOCK.TURN_DAMAGE"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "rolledDice",
+      "id": "BattleTraitTurnDamageRollHole",
+      "reason": "The damage a trait deals as a turn starts or ends is rolled once for every creature it reaches. Shared HP damage and damage disposition own its application; the turn damage owner covers when it is due and whom it reaches.",
       "subject": "battle-hole-family"
     },
     {
@@ -15356,6 +15410,18 @@
       "evidence": "Focused run-block evidence for Hit Points regained up to the maximum, damage that stops the next turn's Regeneration only, and life and death at 0 Hit Points.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-regeneration-tests.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Owns when a trait that deals damage as its creature's turn starts or ends is due, whom it reaches, and what is left of the turn after it.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.TURN_DAMAGE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for each trait's moment, the Incapacitated creature whose aura stops, both sides of a grapple, a harmful place, and the turn that has only its end left.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage-tests.qnt",
       "role": "proof-only"
     },
     {
@@ -21197,6 +21263,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-attack.qnt",
       "role": "semantic-core"
     },
@@ -26538,6 +26609,32 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-regeneration.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match",
+        "set",
+        "set-operators",
+        "filter"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.TURN_DAMAGE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage.qnt"
       ],
       "status": "generation-subset-clean"
     },

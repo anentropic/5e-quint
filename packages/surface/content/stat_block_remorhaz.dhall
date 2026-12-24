@@ -1,4 +1,6 @@
-{ challengeRating = 11
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 11
 , id = "stat_block_remorhaz"
 , kind = "statBlock"
 , name = "Remorhaz"
@@ -52,10 +54,7 @@
     , { feet = { kind = "literal", value = 30 }, kind = "burrow" }
     ]
   , traits =
-    [ { description =
-          "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage."
-      , name = "Heat Aura"
-      }
+    [ T.emanationDamageTrait { name = "Heat Aura", description = "At the end of each of the remorhaz's turns, each creature in a 5-foot Emanation originating from the remorhaz takes 16 (3d10) Fire damage.", radiusFeet = 5, affects = < each_creature | creatures_of_its_choice >.each_creature, inactiveWhileIncapacitated = False, damage = { damageType = "fire", dice = 3, dieSize = 10, static = 16 } }
     ]
   }
 }

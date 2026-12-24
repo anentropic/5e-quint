@@ -11,6 +11,7 @@ import type {
   AttackBonus,
   Condition,
   DamageDieSize,
+  MovementFeet,
   PositiveInteger,
   ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
@@ -416,6 +417,46 @@ export type StatBlockTraitRegeneration =
       readonly kind: "diesOnlyWithoutIt";
       readonly hitPoints: PositiveInteger;
       readonly preventedByDamageTypes: ReadonlyNonEmptyArray<DamageType>;
+    };
+
+type TraitTurnDamageRoll = {
+  readonly expr: DiceExpr;
+  readonly damageType: DamageType;
+};
+
+type TraitTurnDamageAmount = {
+  readonly amount: PositiveInteger;
+  readonly damageType: DamageType;
+};
+
+/**
+ * Damage a Stat Block trait deals as one of the creature's own turns starts or
+ * ends. The first two are damage the creature deals; the others are damage it
+ * takes where it is.
+ */
+export type StatBlockTraitTurnDamage =
+  | {
+      /** Fire Aura and Heat Aura. */
+      readonly kind: "emanationAtTurnEnd";
+      readonly radiusFeet: MovementFeet;
+      readonly affects: "eachCreature" | "creaturesOfItsChoice";
+      readonly inactiveWhileOriginHas?: "incapacitated";
+      readonly damage: TraitTurnDamageRoll;
+    }
+  | {
+      /** Barbed Hide: "any creature it is grappling or any creature grappling it". */
+      readonly kind: "grapplesAtTurnStart";
+      readonly damage: TraitTurnDamageRoll;
+    }
+  | {
+      /** The vampire's Running Water. */
+      readonly kind: "runningWaterAtTurnEnd";
+      readonly damage: TraitTurnDamageAmount;
+    }
+  | {
+      /** The vampire's Sunlight. */
+      readonly kind: "sunlightAtTurnStart";
+      readonly damage: TraitTurnDamageAmount;
     };
 
 export const STAT_BLOCK_ATTACK_SECTIONS = [

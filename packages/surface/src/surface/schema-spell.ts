@@ -6999,6 +6999,20 @@ type StatBlockReactionProcedureSection = Schema.Schema.Type<
   typeof StatBlockReactionSectionSchema
 >;
 
+const TraitRolledDamageSchema = Schema.Struct({
+  damageType: DamageTypeSchema,
+  expr: Schema.Struct({
+    dice: BrandedPositiveIntegerSchema,
+    dieSize: DamageDieSizeSchema,
+  }),
+  static: BrandedPositiveIntegerSchema,
+});
+
+const TraitFixedDamageSchema = Schema.Struct({
+  damageType: DamageTypeSchema,
+  static: BrandedPositiveIntegerSchema,
+});
+
 export const CreatureTraitEffectSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal(
@@ -7085,6 +7099,29 @@ export const CreatureTraitEffectSchema = Schema.Union([
     ),
     hitPoints: BrandedPositiveIntegerSchema,
     preventedByDamageTypes: nonEmpty(DamageTypeSchema),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emanation_damage_at_turn_end"),
+    radiusFeet: BrandedPositiveIntegerSchema,
+    affects: Schema.Literals(["each_creature", "creatures_of_its_choice"]),
+    inactiveWhileOriginHas: optionalExact(Schema.Literal("incapacitated")),
+    damage: TraitRolledDamageSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "damage_to_grappled_and_grappling_creatures_at_turn_start",
+    ),
+    damage: TraitRolledDamageSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("takes_damage_at_turn_end_in_running_water"),
+    damage: TraitFixedDamageSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight",
+    ),
+    damage: TraitFixedDamageSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),

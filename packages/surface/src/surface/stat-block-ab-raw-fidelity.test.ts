@@ -42,6 +42,17 @@ describe("A–B independent RAW fidelity", () => {
         name: "Fire Aura",
         description:
           "At the end of each of the azer's turns, each creature of the azer's choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
+        effect: {
+          kind: "emanation_damage_at_turn_end",
+          radiusFeet: 5,
+          affects: "creatures_of_its_choice",
+          inactiveWhileOriginHas: "incapacitated",
+          damage: {
+            damageType: "fire",
+            expr: { dice: 1, dieSize: 10 },
+            static: 5,
+          },
+        },
       },
       {
         name: "Illumination",

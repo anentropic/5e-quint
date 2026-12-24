@@ -3359,6 +3359,18 @@ const RAW_REGENERATION_ABOVE_ZERO_TRAIT =
 const RAW_REGENERATION_DIES_ONLY_WITHOUT_IT_TRAIT =
   /^The .+ regains (\d+) Hit Points at the start of each of its turns\. If the .+ takes (\w+) or (\w+) damage, this trait doesn't function on the .+'s next turn\. The .+ dies only if it starts its turn with 0 Hit Points and doesn't regenerate\.$/;
 
+const RAW_EMANATION_DAMAGE_TRAIT =
+  /^At the end of each of the .+'s turns, each creature( of the .+'s choice)? in a (\d+)-foot Emanation originating from the .+ takes (\d+) \((\d+)d(\d+)\) (\w+) damage( unless the .+ has the Incapacitated condition)?\.$/;
+
+const RAW_GRAPPLE_DAMAGE_TRAIT =
+  /^At the start of each of its turns, the .+ deals (\d+) \((\d+)d(\d+)\) (\w+) damage to any creature it is grappling or any creature grappling it\.$/;
+
+const RAW_RUNNING_WATER_DAMAGE_TRAIT =
+  /^The .+ takes (\d+) (\w+) damage if it ends its turn in running water\.$/;
+
+const RAW_SUNLIGHT_DAMAGE_TRAIT =
+  /^The .+ takes (\d+) (\w+) damage if it starts its turn in sunlight\. While in sunlight, it has Disadvantage on attack rolls and ability checks\.$/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
@@ -3368,7 +3380,89 @@ const parseRawTraitEffect = (
   RAW_TRAIT_EFFECTS.find(({ pattern }) => pattern.test(description))?.effect ??
   parseRawRollAdvantageEmanation(description) ??
   parseRawMultipleHeads(description) ??
-  parseRawRegeneration(description);
+  parseRawRegeneration(description) ??
+  parseRawEmanationDamage(description) ??
+  parseRawGrappleDamage(description) ??
+  parseRawWeaknessDamage(description);
+
+const rawTraitFixedDamage = (
+  average: string | undefined,
+  printedType: string | undefined,
+) => {
+  const damageType = DAMAGE_TYPES.find(
+    (candidate) => candidate === printedType?.toLowerCase(),
+  );
+  return damageType === undefined
+    ? undefined
+    : { damageType, static: PositiveInteger(Number(average)) };
+};
+
+const rawTraitRolledDamage = (
+  average: string | undefined,
+  dice: string | undefined,
+  printedDieSize: string | undefined,
+  printedType: string | undefined,
+) => {
+  const damage = rawTraitFixedDamage(average, printedType);
+  const dieSize = Number(printedDieSize);
+  return damage === undefined || !Schema.is(DamageDieSizeSchema)(dieSize)
+    ? undefined
+    : {
+        ...damage,
+        expr: { dice: PositiveInteger(Number(dice)), dieSize },
+      };
+};
+
+const parseRawEmanationDamage = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_EMANATION_DAMAGE_TRAIT.exec(description);
+  if (match === null) return undefined;
+  const damage = rawTraitRolledDamage(match[3], match[4], match[5], match[6]);
+  return damage === undefined
+    ? undefined
+    : {
+        kind: "emanation_damage_at_turn_end",
+        radiusFeet: PositiveInteger(Number(match[2])),
+        affects:
+          match[1] === undefined ? "each_creature" : "creatures_of_its_choice",
+        ...(match[7] === undefined
+          ? {}
+          : { inactiveWhileOriginHas: "incapacitated" as const }),
+        damage,
+      };
+};
+
+const parseRawGrappleDamage = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_GRAPPLE_DAMAGE_TRAIT.exec(description);
+  if (match === null) return undefined;
+  const damage = rawTraitRolledDamage(match[1], match[2], match[3], match[4]);
+  return damage === undefined
+    ? undefined
+    : {
+        kind: "damage_to_grappled_and_grappling_creatures_at_turn_start",
+        damage,
+      };
+};
+
+const parseRawWeaknessDamage = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const runningWater = RAW_RUNNING_WATER_DAMAGE_TRAIT.exec(description);
+  const match = runningWater ?? RAW_SUNLIGHT_DAMAGE_TRAIT.exec(description);
+  const damage = rawTraitFixedDamage(match?.[1], match?.[2]);
+  return damage === undefined
+    ? undefined
+    : {
+        kind:
+          runningWater === null
+            ? "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight"
+            : "takes_damage_at_turn_end_in_running_water",
+        damage,
+      };
+};
 
 const parseRawMultipleHeads = (
   description: string,

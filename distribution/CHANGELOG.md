@@ -2,6 +2,23 @@
 
 ## 0.2.0 — unreleased
 
+- Monster traits that deal damage as a turn starts or ends run in battles: the
+  Fire Aura of the Azer Sentinel, Balor and Salamander, the Remorhaz's Heat Aura,
+  the Barbed Devil's Barbed Hide, and Running Water and Sunlight for the Vampire
+  and the Vampire Spawn. In sunlight these two also have Disadvantage on attack
+  rolls and ability checks (ASSUMPTIONS.md A163).
+- Breaking: these traits have the new effect kinds `emanation_damage_at_turn_end`,
+  `damage_to_grappled_and_grappling_creatures_at_turn_start`,
+  `takes_damage_at_turn_end_in_running_water` and
+  `takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight`.
+  Their damage waits for the new runtime command `resolveTraitTurnDamage` (the
+  MCP tool `resolve_trait_damage`), and nothing else is offered before it. When
+  damage is due at the end of a turn, `endTurn` leaves the turn open: resolve the
+  damage, then end the turn again. The command can ask for the new table facts
+  `traitEmanationDamageTargets` and `creatureInHarmfulPlace`, and for the damage
+  roll. A Stat Block's mechanics in a battle have the new required `turnDamage`,
+  so Play Session continuations saved before this change with a Stat Block no
+  longer decode.
 - Regeneration runs in battles. The Oni and the Shield Guardian regain 10 Hit
   Points at the start of each of their turns while they have at least 1. The Troll
   regains 15 and the Troll Limb 5, unless Acid or Fire damage stopped it for that

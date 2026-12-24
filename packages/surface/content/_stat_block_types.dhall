@@ -1108,14 +1108,23 @@ let lairBonusUses
         , additionalUsesInLair = Some input.additionalUsesInLair
         }
 
+let TraitDamage : Type =
+      { damageType : Text
+      , expr : Optional { dice : Natural, dieSize : Natural }
+      , static : Natural
+      }
+
 let TraitEffect : Type =
       { kind : Text
+      , affects : Optional Text
+      , damage : Optional TraitDamage
       , growthPreventedByDamageType : Optional Text
       , headDiesAtDamageInTurn : Optional Natural
       , heads : Optional Natural
       , headsGrownPerDeadHead : Optional Natural
       , hitPoints : Optional Natural
       , hitPointsRegainedOnGrowth : Optional Natural
+      , inactiveWhileOriginHas : Optional Text
       , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
       , uses : Optional TraitUses
@@ -1124,12 +1133,15 @@ let TraitEffect : Type =
 let traitEffect : Text -> TraitEffect =
       λ(kind : Text) ->
         { kind
+        , affects = None Text
+        , damage = None TraitDamage
         , growthPreventedByDamageType = None Text
         , headDiesAtDamageInTurn = None Natural
         , heads = None Natural
         , headsGrownPerDeadHead = None Natural
         , hitPoints = None Natural
         , hitPointsRegainedOnGrowth = None Natural
+        , inactiveWhileOriginHas = None Text
         , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
         , uses = None TraitUses
@@ -1249,6 +1261,88 @@ let regenerationDiesOnlyWithoutIt : RegenerationDiesOnlyWithoutItInput -> Trait 
             )
         }
 
+let RolledTraitDamage : Type =
+      { damageType : Text, dice : Natural, dieSize : Natural, static : Natural }
+
+let rolledTraitDamage : RolledTraitDamage -> TraitDamage =
+      λ(input : RolledTraitDamage) ->
+        { damageType = input.damageType
+        , expr = Some { dice = input.dice, dieSize = input.dieSize }
+        , static = input.static
+        }
+
+let EmanationDamageTraitInput : Type =
+      { name : Text
+      , description : Text
+      , radiusFeet : Natural
+      , affects : < each_creature | creatures_of_its_choice >
+      , inactiveWhileIncapacitated : Bool
+      , damage : RolledTraitDamage
+      }
+
+let emanationDamageTrait : EmanationDamageTraitInput -> Trait =
+      λ(input : EmanationDamageTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect "emanation_damage_at_turn_end"
+             // { affects = Some
+                    ( merge
+                        { each_creature = "each_creature"
+                        , creatures_of_its_choice = "creatures_of_its_choice"
+                        }
+                        input.affects
+                    )
+                , damage = Some (rolledTraitDamage input.damage)
+                , inactiveWhileOriginHas =
+                    if    input.inactiveWhileIncapacitated
+                    then  Some "incapacitated"
+                    else  None Text
+                , radiusFeet = Some input.radiusFeet
+                }
+            )
+        }
+
+let GrappleDamageTraitInput : Type =
+      { name : Text, description : Text, damage : RolledTraitDamage }
+
+let grappleDamageTrait : GrappleDamageTraitInput -> Trait =
+      λ(input : GrappleDamageTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "damage_to_grappled_and_grappling_creatures_at_turn_start"
+             // { damage = Some (rolledTraitDamage input.damage) }
+            )
+        }
+
+let WeaknessDamageTraitInput : Type =
+      { name : Text, description : Text, damageType : Text, static : Natural }
+
+let weaknessDamageTrait : Text -> WeaknessDamageTraitInput -> Trait =
+      λ(kind : Text) ->
+      λ(input : WeaknessDamageTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect kind
+             // { damage = Some
+                    { damageType = input.damageType
+                    , expr = None { dice : Natural, dieSize : Natural }
+                    , static = input.static
+                    }
+                }
+            )
+        }
+
+let runningWaterDamageTrait : WeaknessDamageTraitInput -> Trait =
+      weaknessDamageTrait "takes_damage_at_turn_end_in_running_water"
+
+let sunlightDamageTrait : WeaknessDamageTraitInput -> Trait =
+      weaknessDamageTrait
+        "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight"
+
 in  { Effect
     , Trait
     , Dispatch
@@ -1313,6 +1407,10 @@ in  { Effect
     , resourceTextOnly
     , trait
     , emanationTrait
+    , emanationDamageTrait
+    , grappleDamageTrait
+    , runningWaterDamageTrait
+    , sunlightDamageTrait
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

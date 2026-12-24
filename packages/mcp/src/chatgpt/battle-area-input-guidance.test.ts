@@ -239,6 +239,97 @@ describe("Battle area input guidance", () => {
     );
   });
 
+  it.each([
+    {
+      request: {
+        kind: "traitEmanationDamageTargets",
+        sourceCombatantId: actorId,
+        radiusFeet: movementFeet(5),
+        affects: "creaturesOfItsChoice",
+      },
+      answer: { targetIds: ["synthetic-burned-creature"] },
+      other: { radiusFeet: 10 },
+      instruction: "the other creatures it chooses within radiusFeet",
+      reactions: true,
+    },
+    {
+      request: {
+        kind: "traitEmanationDamageTargets",
+        sourceCombatantId: actorId,
+        radiusFeet: movementFeet(5),
+        affects: "eachCreature",
+      },
+      answer: { targetIds: [] },
+      other: { sourceCombatantId: "another-actor" },
+      instruction: "every other creature within radiusFeet",
+      reactions: true,
+    },
+    {
+      request: {
+        kind: "creatureInHarmfulPlace",
+        creatureId: actorId,
+        place: "sunlight",
+      },
+      answer: { inPlace: true },
+      other: { place: "runningWater" },
+      instruction: "is in sunlight now",
+      reactions: false,
+    },
+    {
+      request: {
+        kind: "creatureInHarmfulPlace",
+        creatureId: actorId,
+        place: "runningWater",
+      },
+      answer: { inPlace: false },
+      other: { creatureId: "another-actor" },
+      instruction: "is in running water now",
+      reactions: false,
+    },
+  ] as const)(
+    "pins the answer to who a trait's damage reaches: $instruction",
+    ({ request, answer, other, instruction, reactions }) => {
+      const hole = {
+        kind: "targetSpatialFacts",
+        holeId: holeBase.holeId,
+        holeInstanceKey: holeBase.holeInstanceKey,
+        label: "Synthetic trait damage",
+        requiresTableSpatialFact: true,
+        traitTurnDamageRequest: request,
+      } satisfies BattleHole;
+      expect(
+        Result.isSuccess(Schema.decodeUnknownResult(BattleHoleSchema)(hole)),
+      ).toBe(true);
+      const [guidance] = battleInputGuidance(hole);
+      if (guidance === undefined)
+        throw new Error("Expected trait damage guidance.");
+      const validate = createDraft2020JsonSchemaValidator().getValidator(
+        requireJsonSchema(guidance.fillSchema, "Trait damage fill"),
+      );
+      const accepts = (...spatialFacts: readonly unknown[]) =>
+        validate({
+          kind: "targetSpatialFacts",
+          holeId: hole.holeId,
+          spatialFacts,
+        }).valid;
+      const fact = { ...request, ...answer };
+      expect(accepts(fact)).toBe(true);
+      expect(accepts()).toBe(false);
+      expect(accepts({ ...fact, ...other })).toBe(false);
+      expect(
+        accepts(fact, {
+          kind: "damageSourceWithinReactionRange",
+          reactorId: "synthetic-burned-creature",
+          damageSourceId: actorId,
+          sourceProcedureRef: "synthetic-reaction",
+          rangeFeet: 60,
+          reactorCanSeeSource: true,
+        }),
+      ).toBe(reactions);
+      expect(guidance.instructions.join(" ")).toContain(instruction);
+    },
+  );
+
   it("requires the requested visibility witness and excludes unrelated spatial families", () => {
     const targetSpatialFactRequest = {
       kind: "unitFeatureVisibleTargetWithinRange",
