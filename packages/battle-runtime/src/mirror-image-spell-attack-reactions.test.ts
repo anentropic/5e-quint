@@ -2,6 +2,7 @@
 // Reactions to that hit. A Reaction can turn the hit into a miss, or lower the
 // roll of a hit that stands: the attack goes on either way, and the duplicates
 // aren't rolled again.
+import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import { movementFeet } from "@dnd/shared/types";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
@@ -28,6 +29,7 @@ import {
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
 import {
+  BattleHoleSchema,
   cantripSpellInvocationRef,
   combatantId,
   type BattleFill,
@@ -502,6 +504,11 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
     );
     const roll = leapRoll(cast);
     expect(roll).toMatchObject({ critical: false, decidesOnlyLeap: true });
+    expect(
+      Schema.encodeUnknownSync(BattleHoleSchema, {
+        onExcessProperty: "error",
+      })(roll),
+    ).toEqual(roll);
 
     const leap = requireAsked(
       cast.answer(damageRollFillWithGroups(roll, LEAPING_DAMAGE)),
@@ -622,7 +629,8 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
     });
   });
 
-  test("the last leap onto a creature with duplicates rolls for them, but not for damage", () => {
+  /** The last leap onto the defender, up to the roll for the duplicates. */
+  function lastLeapToDefender() {
     const cast = castAt(
       watcherId,
       CHROMATIC_ORB,
@@ -632,15 +640,17 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
       cast.answer(attackRollFill(cast.attackRoll, HIT)),
       "rolledDice",
     );
-    const secondAttack = leapToDefender(
+    const attackRoll = leapToDefender(
       cast,
       cast.answer(damageRollFillWithGroups(damage, LEAPING_DAMAGE)),
     );
+    return { cast, duplicates: duplicateRoll(cast, attackRoll) };
+  }
+
+  test("the last leap onto a creature with duplicates rolls for them, but not for damage", () => {
+    const { cast, duplicates } = lastLeapToDefender();
     const after = cast.answer(
-      damageRollFillWithGroups(
-        duplicateRoll(cast, secondAttack),
-        DUPLICATE_HIT,
-      ),
+      damageRollFillWithGroups(duplicates, DUPLICATE_HIT),
     );
     const { state } = after.resolution.session;
 
@@ -648,5 +658,62 @@ describe("Chromatic Orb's chain against Mirror Image", () => {
     expect(defender(state)).toEqual({ ...UNHURT, duplicates: [2] });
     // 12 Hit Points, less the first hit's 4 + 4 + 1.
     expect(Number(state.combatants.get(watcherId)?.hp)).toBe(3);
+  });
+
+  test("a duplicate that takes the last hit refuses a damage roll", () => {
+    const missed = lastLeapToDefender();
+    missed.cast.answer(
+      damageRollFillWithGroups(missed.duplicates, DUPLICATES_MISSED),
+    );
+    const damage = requireAsked(
+      missed.cast.decide(decline(defenderId)),
+      "rolledDice",
+    );
+    const { cast, duplicates } = lastLeapToDefender();
+
+    expect(
+      cast.answer(
+        damageRollFillWithGroups(duplicates, DUPLICATE_HIT),
+        damageRollFillWithGroups(damage, LEAPING_DAMAGE),
+      ),
+    ).toMatchObject({
+      tag: "invalid",
+      resolution: {
+        message:
+          "Chained spell damage is not valid when a duplicate takes the hit of the last attack.",
+      },
+    });
+  });
+
+  test("the roll for a leap past a duplicate needs the spell's own dice", () => {
+    const cast = castAtDefender(CHROMATIC_ORB);
+
+    expect(
+      cast.answer(damageRollFillWithGroups(leapRoll(cast), [[4, 4]])).tag,
+    ).toBe("invalid");
+  });
+
+  test("the orb can't leap past a duplicate when no two d8s match", () => {
+    const matched = castAtDefender(CHROMATIC_ORB);
+    const leap = requireAsked(
+      matched.answer(
+        damageRollFillWithGroups(leapRoll(matched), LEAPING_DAMAGE),
+      ),
+      "targetChoice",
+    );
+    const cast = castAtDefender(CHROMATIC_ORB);
+
+    expect(
+      cast.answer(
+        damageRollFillWithGroups(leapRoll(cast), [[1, 2, 3]]),
+        spellTargetFill(leap, "chromatic_orb", attackerId, watcherId),
+      ),
+    ).toMatchObject({
+      tag: "invalid",
+      resolution: {
+        message:
+          "chosen-damage bouncing attack chain can continue only after duplicate d8 damage faces and remaining leap budget.",
+      },
+    });
   });
 });

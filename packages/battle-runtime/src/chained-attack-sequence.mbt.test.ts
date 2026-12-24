@@ -5,12 +5,8 @@ import {
   battleActSpellPresentation,
   battleActSpellSlotPresentation,
 } from "./battle-act-composition.ts";
-import {
-  requireCharacterSpellProcedureRefForTest,
-  resolveBattleSubject,
-  wizardSpellcasting,
-} from "./battle-runtime.test-support.ts";
-import { allocateBattleEffectOccurrenceForCreature } from "./effect-execution-ref.ts";
+import { resolveBattleSubject } from "./battle-runtime.test-support.ts";
+import { withDefense } from "./weapon-attack-routes.test-support.ts";
 // UNIT-PROFILE-COVERAGE: verification-owner:focused-mbt spell.invocation-chained-attack-damage
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.CHAINED_ATTACK_SEQUENCE
 // RAW trace:
@@ -24,7 +20,6 @@ import { allocateBattleEffectOccurrenceForCreature } from "./effect-execution-re
 // - .references/srd-5.2.1/rules-glossary.md#Spell Attack.
 // - UBIQUITOUS_LANGUAGE.md: Spell Attack, Damage Roll, Damage Type, Spell
 //   Slot, and Cast Level.
-import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import {
   DieRollResult,
   movementFeet,
@@ -53,20 +48,17 @@ import {
 import {
   combatantId,
   discoverBattleActs,
-  spellSlotInvocationRef,
   type AvailableBattleAct,
   type BattleFill,
   type BattleHole,
   type BattleResolutionResult,
   type BattleRuntimeContext,
-  type BattleRuntimeSession,
   type BattleState,
   type BattleSubject,
   type CombatantId,
 } from "./index.ts";
 import {
   chromaticOrbUnitId,
-  mirrorImageUnitId,
   spellCasterId,
   spellTargetId,
 } from "./unit-profile-admission-catalog.test-support.ts";
@@ -585,11 +577,9 @@ function initialRuntimeState(): ChainedAttackRuntimeState {
       { spellLevel: 2, count: 1 },
     ],
     extraTargetIds: [secondTargetId, thirdTargetId],
-    targetSpellcasting: mirrorImageSpellcasting(),
-    extraTargetSpellcasting: mirrorImageSpellcasting(),
   });
   const baseBattle = [spellTargetId, secondTargetId].reduce(
-    (state, targetId) => withDuplicates(battle, state, targetId),
+    (state, targetId) => withDefense(state, targetId, "mirrorImage"),
     battle.state,
   );
   return {
@@ -614,45 +604,6 @@ function initialRuntimeState(): ChainedAttackRuntimeState {
     step1DamageTotal: 0,
     step1DamageHasDuplicate: false,
     lastResult: "init",
-  };
-}
-
-function mirrorImageSpellcasting() {
-  return wizardSpellcasting({
-    preparedSpells: [spellRecord(mirrorImageUnitId)],
-    spellSlots: [{ spellLevel: 2, count: 1 }],
-  });
-}
-
-function withDuplicates(
-  session: BattleRuntimeSession,
-  state: BattleState,
-  targetId: CombatantId,
-): BattleState {
-  const { owner, effect } = allocateBattleEffectOccurrenceForCreature({
-    owner: requireCombatant(state, targetId),
-    effect: {
-      kind: "duplicateHitInterception",
-      sourceProcedureRef: requireCharacterSpellProcedureRefForTest(
-        session,
-        targetId,
-        spellSlotInvocationRef(
-          mirrorImageUnitId,
-          2,
-          "duplicateHitInterception",
-        ),
-      ),
-      sourceCombatantId: targetId,
-      remainingDuplicates: 3,
-      expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(10) },
-    },
-  });
-  return {
-    ...state,
-    combatants: new Map(state.combatants).set(targetId, {
-      ...owner,
-      activeEffects: [...owner.activeEffects, effect],
-    }),
   };
 }
 
