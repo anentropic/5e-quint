@@ -567,7 +567,7 @@ function emanationAuraPresentationName(
   return unit === undefined ? "aura" : battleUnitPresentationName(unit);
 }
 
-/** The words of a command that a spell stands behind, if any. */
+/** The words of a command that need more than its label, if any. */
 function runtimeCommandPresentationText(
   state: BattleState,
   context: BattleRuntimeContext,
@@ -580,9 +580,44 @@ function runtimeCommandPresentationText(
   ) {
     return areaReportPresentationText(state, context, subject);
   }
+  if (subject.command === "throwWornItemCharges") {
+    return wornItemThrowPresentationText(subject);
+  }
+  if (subject.command === "throwWeaponAsBolt") {
+    return weaponBoltPresentationText(subject);
+  }
   return subject.command === "fixedCostMovementReplacement"
     ? fixedCostMovementReplacementPresentationText(state, subject)
     : runtimeSpellCommandPresentationText(state, context, subject);
+}
+
+/** One throw is offered for each number of charges, so the summary counts them. */
+function wornItemThrowPresentationText({
+  charges,
+  command,
+  instanceId,
+}: Extract<
+  RuntimeCommandSubject,
+  { readonly command: "throwWornItemCharges" }
+>): { readonly label: string; readonly summary: string } {
+  return {
+    label: INTRINSIC_RUNTIME_COMMAND_LABELS[command],
+    summary: `Throw ${charges} ${Number(charges) === 1 ? "charge" : "charges"} from ${instanceId}.`,
+  };
+}
+
+/** One bolt is offered for each weapon that has it left, so the summary names it. */
+function weaponBoltPresentationText({
+  command,
+  weaponObjectId,
+}: Extract<RuntimeCommandSubject, { readonly command: "throwWeaponAsBolt" }>): {
+  readonly label: string;
+  readonly summary: string;
+} {
+  return {
+    label: INTRINSIC_RUNTIME_COMMAND_LABELS[command],
+    summary: `Throw ${weaponObjectId} as a bolt.`,
+  };
 }
 
 function statBlockProcedurePresentationText(

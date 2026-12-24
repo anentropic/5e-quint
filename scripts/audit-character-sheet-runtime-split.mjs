@@ -305,6 +305,7 @@ const EXPECTED_EXPORTS = [
   "CharacterSheetResourceExchangeInput",
   "CharacterSheetResourceExchangeSpend",
   "exchangeCharacterSheetResource",
+  "spendCharacterSheetLimitedUse",
   "spendCharacterSheetSpellAccessFreeCast",
   "startLongRest",
   "startShortRest",
@@ -822,6 +823,11 @@ const EXPECTED_EXPORT_RECONCILIATION_REASONS = [
     name: "characterSheetSpellAccessesForBuild",
     reason:
       "Character Sheet owns class-feature and Magic Initiate Spell Access projection; exposing it lets battle handoff consume source-scoped access and selected ability without a parallel projector.",
+  },
+  {
+    name: "spendCharacterSheetLimitedUse",
+    reason:
+      "Character Sheet owns use-count expenditure outside a battle; exposing the operation keeps the check of which uses the sheet can spend and the maximum in one place.",
   },
   {
     name: "spendCharacterSheetSpellAccessFreeCast",

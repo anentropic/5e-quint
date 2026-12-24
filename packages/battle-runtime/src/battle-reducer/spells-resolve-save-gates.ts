@@ -16,6 +16,7 @@ import {
 } from "./spell-curse-damage.ts";
 import {
   admitSpellAreaOrigin,
+  primaryTargetBurstAreaIssue,
   spellAreaOriginMatchesCombatant,
 } from "./spell-area-origin.ts";
 import type { SpellProcedureResolutionInput } from "./spell-procedure-profiles/resolution-contract.ts";
@@ -182,6 +183,7 @@ import {
   type BattleSavingThrowOutcome,
   type BattleSpellAreaChoice,
   type BattleSpellSavingThrowOutcomeValue,
+  type BattleSpellTargetListHole,
   type BattleState,
   type BattleImmediateAreaPushDisposition,
   type BonusActionSpellBattleResolutionInput,
@@ -195,6 +197,7 @@ import {
   spellSaveProtectedCreaturesHole,
   spellSaveProtectedCreaturesHoleId,
   creatureSelectionIssue,
+  protectedCreaturesSightIssue,
 } from "./spell-save-protected-creatures.ts";
 import { ATTACK_TARGET_HOLE_ID } from "./battle-runtime-protocol.ts";
 import { isTargetListSpellInvocation } from "./spells-invocation-guards.ts";
@@ -219,7 +222,7 @@ import {
 type SaveMetamagicSelectionHole =
   | ReturnType<typeof carefulSpellProtectedTargetsHole>
   | ReturnType<typeof heightenedSpellTargetChoiceHole>
-  | ReturnType<typeof spellSaveProtectedCreaturesHole>;
+  | BattleSpellTargetListHole;
 
 type SaveSelectionState<Selections> =
   | ({ readonly tag: "ok" } & Selections)
@@ -298,6 +301,8 @@ type SaveSelectionInput = Parameters<typeof saveMetamagicSelectionState>[0] & {
    * A164).
    */
   readonly storedGlyphRelease: boolean;
+  /** The session's senses, which a sight-limited choice reads. */
+  readonly battleObserverSenses: BattleObserverSenses | undefined;
 };
 
 /** Whether the spell takes effect from a glyph that stored it. */
@@ -347,43 +352,55 @@ export function spellSaveSelectionState(
   };
 }
 
-/** The caster feature that protects creatures from this cast's save, if any. */
-function featureSaveProtection(input: SaveSelectionInput) {
-  return input.storedGlyphRelease ||
-    spellSavingThrowTargeting(input.invocation).kind === "singleCombatant"
+/**
+ * The question which creatures a caster feature protects from this cast's save,
+ * or null when it can protect nobody: for a Blinded caster, or for a single
+ * target that is the caster itself or that it can't see.
+ */
+function featureSaveProtectionHole(
+  input: SaveSelectionInput,
+): BattleSpellTargetListHole | null {
+  const protection = input.storedGlyphRelease
     ? null
     : spellSaveProtectedCreaturesForCast(
         input.state.combatants.get(input.actorId),
         input.invocation,
       );
+  return protection === null
+    ? null
+    : spellSaveProtectedCreaturesHole({
+        state: input.state,
+        actorId: input.actorId,
+        invocation: input.invocation,
+        protection,
+        battleObserverSenses: input.battleObserverSenses,
+        affects:
+          spellSavingThrowTargeting(input.invocation).kind === "singleCombatant"
+            ? { kind: "singleTarget", targetId: input.targetId }
+            : { kind: "area" },
+      });
 }
 
 function featureSaveProtectionState(input: SaveSelectionInput):
   | { readonly tag: "ok"; readonly protectedTargetIds: readonly CombatantId[] }
   | {
       readonly tag: "needsHole";
-      readonly hole: ReturnType<typeof spellSaveProtectedCreaturesHole>;
+      readonly hole: BattleSpellTargetListHole;
     }
   | { readonly tag: "invalid"; readonly message: string } {
   const holeId = spellSaveProtectedCreaturesHoleId(input.invocation);
   const filled = input.fills.filter((fill) => fill.holeId === holeId);
-  const protection = featureSaveProtection(input);
+  const hole = featureSaveProtectionHole(input);
   const [fill, ...extraFills] = filled;
-  if (protection === null) {
+  if (hole === null) {
     return fill === undefined
       ? { tag: "ok", protectedTargetIds: [] }
       : {
           tag: "invalid",
           message:
-            "Protected creatures require a caster feature that protects creatures from this spell's save.",
+            "Protected creatures require a caster feature that protects creatures from this spell's save, and another creature the spell can affect that the caster could see.",
         };
   }
-  const hole = spellSaveProtectedCreaturesHole(
-    input.state,
-    input.actorId,
-    input.invocation,
-    protection,
-  );
   if (fill === undefined) {
     return { tag: "needsHole", hole };
   }
@@ -394,7 +411,15 @@ function featureSaveProtectionState(input: SaveSelectionInput):
         "Protected creatures must fill the protected-creatures target-list hole once.",
     };
   }
-  const issue = creatureSelectionIssue(hole, fill.value.targetIds);
+  const issue =
+    creatureSelectionIssue(hole, fill.value.targetIds) ??
+    protectedCreaturesSightIssue({
+      state: input.state,
+      actorId: input.actorId,
+      targetIds: fill.value.targetIds,
+      spatialFacts: fill.spatialFacts,
+      battleObserverSenses: input.battleObserverSenses,
+    });
   return issue === null
     ? { tag: "ok", protectedTargetIds: fill.value.targetIds }
     : { tag: "invalid", message: issue };
@@ -577,6 +602,7 @@ export function resolveAreaSaveMetamagicFills(input: {
     | undefined;
   readonly savingThrowOutcomes: BattleSpellSavingThrowOutcomeValue | undefined;
   readonly storedGlyphRelease: boolean;
+  readonly battleObserverSenses: BattleObserverSenses | undefined;
 }):
   | BattleResolutionResult
   | (SaveMetamagicSelections & {
@@ -591,6 +617,7 @@ export function resolveAreaSaveMetamagicFills(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: input.storedGlyphRelease,
+    battleObserverSenses: input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (selection.tag === "invalid") {
@@ -759,6 +786,7 @@ export function resolvePersistentAreaSaveConditionSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -1038,6 +1066,7 @@ export function resolveSaveGatedConditionWithRepeatSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -1538,6 +1567,7 @@ export function resolveSaveGateDamageSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: input.fillSet.targetId,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -2623,6 +2653,47 @@ function resolveSaveGateDamageSpellCastResources(
   return spendSpellCastResources(resourceInput);
 }
 
+const canMove = (hole: ReturnType<typeof readiedMovementHole>): boolean =>
+  hole.speedKinds.some(
+    ({ movementBudgetFeet }) => Number(movementBudgetFeet) > 0,
+  );
+
+/**
+ * A target that hasn't been given a route is asked for one. One that can't get
+ * away, because it can't move or has nowhere to go, spends its Reaction where
+ * it stands.
+ */
+function resolveForcedReactionMovementWithoutRoute(
+  input: Parameters<typeof resolveFailedSaveForcedReactionMovement>[0],
+  targetId: CombatantId,
+  movementHole: ReturnType<typeof readiedMovementHole>,
+): BattleResolutionResult {
+  if (canMove(movementHole) && input.movementFill === undefined) {
+    return needsHolesResult(input.state, input.subject, [
+      { ...movementHole, acceptsNotTaken: true },
+    ]);
+  }
+  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
+  if (!canMove(movementHole) && input.movementFill !== undefined) {
+    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered save-gate holes or current spell constraints. */
+    return invalidResult(
+      input.state,
+      "invalidFill",
+      "Failed-save forced reaction movement is unavailable when the failed target cannot move.",
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  return openAfterDamageSequenceInterruptWindow({
+    state: spendReaction(input.state, targetId),
+    subject: input.subject,
+    events: input.afterDamageEvents,
+    objectDamages: input.objectDamages,
+    objectIgnitions: input.objectIgnitions,
+    droppedObjects: [],
+    handledInterruptTrigger: input.handledInterruptTrigger,
+  });
+}
+
 function resolveFailedSaveForcedReactionMovement(input: {
   readonly state: BattleState;
   readonly subject:
@@ -2633,12 +2704,10 @@ function resolveFailedSaveForcedReactionMovement(input: {
     BattleExecutableSpellInvocation,
     { readonly procedure: "saveGatedDamage" }
   >;
-  readonly movementFill:
-    | Extract<
-        ActionSpellBattleResolutionInput["fills"][number],
-        { readonly kind: "movement" }
-      >
-    | undefined;
+  readonly movementFill: Extract<
+    SpellFillSet,
+    { readonly tag: "ok" }
+  >["movement"];
   readonly afterDamageEvents: readonly BattleAfterDamageEvent[];
   readonly objectDamages: readonly BattleObjectDamageOutcome[];
   readonly objectIgnitions: readonly BattleObjectIgnitionOutcome[];
@@ -2691,32 +2760,12 @@ function resolveFailedSaveForcedReactionMovement(input: {
   // the caster owes no fact about it.
   const casterId = input.subject.actorId;
   const movementHole = readiedMovementHole(input.state, targetId, casterId);
-  const targetCanMove = movementHole.speedKinds.some(
-    (speedKind) => Number(speedKind.movementBudgetFeet) > 0,
-  );
-  if (!targetCanMove) {
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (input.movementFill !== undefined) {
-      /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered save-gate holes or current spell constraints. */
-      return invalidResult(
-        input.state,
-        "invalidFill",
-        "Failed-save forced reaction movement is unavailable when the failed target cannot move.",
-      );
-    }
-    /* v8 ignore stop -- @preserve */
-    return openAfterDamageSequenceInterruptWindow({
-      state: spendReaction(input.state, targetId),
-      subject: input.subject,
-      events: input.afterDamageEvents,
-      objectDamages: input.objectDamages,
-      objectIgnitions: input.objectIgnitions,
-      droppedObjects: [],
-      handledInterruptTrigger: input.handledInterruptTrigger,
-    });
-  }
-  if (input.movementFill === undefined) {
-    return needsHolesResult(input.state, input.subject, [movementHole]);
+  if (input.movementFill?.kind !== "movement" || !canMove(movementHole)) {
+    return resolveForcedReactionMovementWithoutRoute(
+      input,
+      targetId,
+      movementHole,
+    );
   }
   const parsedMovement = parseBattleMovement(
     input.state,
@@ -2884,6 +2933,7 @@ export function resolveSaveGateConditionSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: input.fillSet.targetId,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -3089,6 +3139,7 @@ export function resolveSaveGateConditionImmunitySpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -3328,6 +3379,7 @@ export function resolveCompelledNextTurnBehaviorSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -3471,6 +3523,7 @@ export function resolveSaveGateAttackRollAdvantageSpellAct(input: {
     metamagicApplications: input.metamagicApplications,
     targetId: undefined,
     storedGlyphRelease: isStoredGlyphSpellRelease(input.input),
+    battleObserverSenses: input.input.battleObserverSenses,
   });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (metamagicSelections.tag === "invalid") {
@@ -3752,6 +3805,44 @@ type SavingThrowOutcomeInput<Invocation = SavingThrowValidationInvocation> = {
     | undefined;
 };
 
+/** Why a save-gate spell's area can't start where the table says it does. */
+function saveGateAreaOriginIssue({
+  area,
+  targeting,
+  state,
+  actorId,
+  targetId,
+  options = {},
+}: Pick<
+  SavingThrowOutcomeInput,
+  "state" | "actorId" | "targetId" | "options"
+> & {
+  readonly area: BattleSpellAreaChoice;
+  readonly targeting: ReturnType<typeof spellSavingThrowTargeting>;
+}): string | null {
+  if (targeting.kind === "primaryTargetOriginEmanation")
+    return primaryTargetBurstAreaIssue(state, area, targetId);
+  const origin = admitSpellAreaOrigin(state, area);
+  if (Result.isFailure(origin)) return origin.failure;
+  const shape = SELF_ORIGIN_AREA_SHAPES.get(targeting.kind);
+  return shape === undefined ||
+    spellAreaOriginMatchesCombatant(
+      origin.success,
+      options.selfOriginAreaAnchorId ?? actorId,
+    )
+    ? null
+    : `Self-origin ${shape} save-gate spell area must originate from the caster.`;
+}
+
+const SELF_ORIGIN_AREA_SHAPES: ReadonlyMap<
+  ReturnType<typeof spellSavingThrowTargeting>["kind"],
+  string
+> = new Map([
+  ["selfOriginCone", "Cone"],
+  ["selfOriginCube", "Cube"],
+  ["selfOriginLine", "Line"],
+]);
+
 export function resolveSavingThrowOutcomes(
   input: SavingThrowOutcomeInput<
     Extract<
@@ -3786,7 +3877,6 @@ export function resolveSavingThrowOutcomes(
     targetId,
     targetListIds,
     metamagicSelections,
-    options = {},
   } = input;
 
   const outcomes = value.outcomes;
@@ -3899,46 +3989,16 @@ export function resolveSavingThrowOutcomes(
       );
     }
   }
-  const origin = admitSpellAreaOrigin(state, value.area);
-  if (Result.isFailure(origin)) return Result.fail(origin.failure);
-  if (
-    (targeting.kind === "selfOriginCone" ||
-      targeting.kind === "selfOriginCube" ||
-      targeting.kind === "selfOriginLine") &&
-    !spellAreaOriginMatchesCombatant(
-      origin.success,
-      options.selfOriginAreaAnchorId ?? actorId,
-    )
-  ) {
-    return Result.fail(
-      targeting.kind === "selfOriginCone"
-        ? "Self-origin Cone save-gate spell area must originate from the caster."
-        : targeting.kind === "selfOriginCube"
-          ? "Self-origin Cube save-gate spell area must originate from the caster."
-          : "Self-origin Line save-gate spell area must originate from the caster.",
-    );
-  }
-  if (
-    targeting.kind === "primaryTargetOriginEmanation" &&
-    !spellAreaOriginMatchesCombatant(origin.success, targetId)
-  ) {
-    return Result.fail(
-      "attack-burst damage burst area must originate from the primary target.",
-    );
-  }
+  const originIssue = saveGateAreaOriginIssue({
+    ...input,
+    area: value.area,
+    targeting,
+  });
+  if (originIssue !== null) return Result.fail(originIssue);
   const affectedTargets = new Set(value.area.affectedTargetIds);
   if (affectedTargets.size !== value.area.affectedTargetIds.length) {
     return Result.fail(
       "Save-gate spell area affected targets must not duplicate targets.",
-    );
-  }
-  if (
-    targeting.kind === "primaryTargetOriginEmanation" &&
-    targetId !== undefined &&
-    !affectedTargets.has(targetId)
-  ) {
-    return Result.fail(
-      "attack-burst damage burst area must include the primary target.",
     );
   }
   if (

@@ -26,11 +26,11 @@ import {
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
 import { battleOf } from "./damage-reaction-battle.test-support.ts";
+import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import {
   FIGHTER,
   hitPointsOf,
   type Json,
-  JsonSchema,
   OGRE,
   SURFACES,
   Table,
@@ -42,7 +42,7 @@ const JAVELIN = equipmentItemIdForTest(
   "weapon_javelin",
   "magic_item_javelin_of_lightning",
 );
-const BOLT = "Use Throw Weapon as a Bolt.";
+const BOLT = `Throw ${JAVELIN} as a bolt.`;
 const STAB = "Take the Attack action with Javelin (magic).";
 const LIGHTNING_STAB =
   "Take the Attack action with Javelin (magic, lightning).";
