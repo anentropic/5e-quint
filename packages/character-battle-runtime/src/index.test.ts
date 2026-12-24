@@ -10810,7 +10810,9 @@ describe("Character Build battle projection", () => {
     ).toMatchObject({
       _tag: "Failure",
       failure: {
-        message: "Selected Armor Class base formula is not available.",
+        message: expect.stringContaining(
+          "Selected Armor Class base formula is not available",
+        ),
       },
     });
     expect(
@@ -10822,7 +10824,9 @@ describe("Character Build battle projection", () => {
     ).toMatchObject({
       _tag: "Failure",
       failure: {
-        message: "Selected Armor Class base formula is not available.",
+        message: expect.stringContaining(
+          "Selected Armor Class base formula is not available",
+        ),
       },
     });
   });
@@ -11522,7 +11526,9 @@ describe("Character Build battle projection", () => {
     ).toMatchObject({
       _tag: "Failure",
       failure: {
-        message: "Selected Armor Class base formula is not available.",
+        message: expect.stringContaining(
+          "Selected Armor Class base formula is not available",
+        ),
       },
     });
   });

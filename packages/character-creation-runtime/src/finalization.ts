@@ -8,6 +8,7 @@ import {
   resolveFeatSelectionScoreSequence,
   type FeatScoreSelection,
 } from "./feat-selection-score-sequence.ts";
+import { featureAcquisitionProgression } from "./feature-acquisition-progression.ts";
 // KERNEL-COVERAGE: runtime-owner CREATION.FEATURE.PROFICIENCY_CHOICE
 // KERNEL-COVERAGE: runtime-owner CREATION.MULTICLASS.PREREQUISITE_ADMISSION
 // UNIT-PROFILE-COVERAGE: runtime-owner character-creation.class-feature-proficiency-choice
@@ -1085,11 +1086,12 @@ function selectedFeatPrerequisitesSupported(
   );
   const ordered = selectedChoices
     .flatMap((selection) => {
-      const acquisitionProgression = selectedFeatAcquisitionProgression(
-        selection,
-        selections.progression,
+      const acquisitionProgression = featureAcquisitionProgression({
+        featureUnitId: selection.source.unitId,
+        grantLevel: selection.source.grantLevel,
+        progression: selections.progression,
         unitLibrary,
-      );
+      });
       return acquisitionProgression === undefined
         ? []
         : [{ selection, acquisitionProgression }];
@@ -1126,42 +1128,6 @@ function selectedFeatPrerequisitesSupported(
         Match.when("abilityScoreCapExceeded", () => true),
         Match.exhaustive,
       );
-}
-
-function selectedFeatAcquisitionProgression(
-  selection: UnitChoiceSelection,
-  progression: FinalizedCharacterSelections["progression"],
-  unitLibrary: UnitCatalog,
-): FinalizedCharacterSelections["progression"] | undefined {
-  const sourceUnit = Option.getOrUndefined(
-    unitLibrary.getUnit(selection.source.unitId),
-  );
-  if (sourceUnit?.kind !== "class_feature") return undefined;
-  const owner = progressionClassUnitIds(progression).find((classId) => {
-    const unit = Option.getOrUndefined(unitLibrary.getUnit(classId));
-    return unit?.kind === "class" && unit.className === sourceUnit.className;
-  });
-  if (owner === undefined) return undefined;
-  const grantLevel = selection.source.grantLevel ?? sourceUnit.acquiredAtLevel;
-  const advancementIndex =
-    grantLevel === 1
-      ? -1
-      : progression.advancements.findIndex(
-          (entry, index) =>
-            entry.classUnitId === owner &&
-            classLevelForUnit(
-              {
-                ...progression,
-                advancements: progression.advancements.slice(0, index + 1),
-              },
-              owner,
-            ) === grantLevel,
-        );
-  if (grantLevel !== 1 && advancementIndex < 0) return undefined;
-  return {
-    ...progression,
-    advancements: progression.advancements.slice(0, advancementIndex + 1),
-  };
 }
 
 function selectedFeatScoreIncreases(
@@ -2441,11 +2407,12 @@ function classFeatureAbilityScoreIncreaseAcquisitions(input: {
       ClassFeatureAbilityScoreIncreaseAcquisition,
       FinalizationIssues
     > => {
-      const acquisition = selectedFeatAcquisitionProgression(
-        selection,
-        input.progression,
-        input.unitLibrary,
-      );
+      const acquisition = featureAcquisitionProgression({
+        featureUnitId: selection.source.unitId,
+        grantLevel: selection.source.grantLevel,
+        progression: input.progression,
+        unitLibrary: input.unitLibrary,
+      });
       /* v8 ignore next -- @preserve -- The feat prerequisite gate resolves the acquisition of each supported score choice. */
       if (acquisition === undefined)
         return Result.fail([
@@ -4031,6 +3998,7 @@ function supportedFinalizationChoiceHoles(
     .flatMap(({ classUnitId, grant }) =>
       classFeatureGrantChoiceHoles(grant.unitId, input.unitLibrary, {
         grantLevel: grant.level,
+        progression: input.selections.progression,
         classLevel: classLevelForUnit(
           input.selections.progression,
           classUnitId,
@@ -4440,6 +4408,7 @@ function selectedSubclassFeatureGrantChoiceHoles(input: {
         .flatMap((grant) =>
           classFeatureGrantChoiceHoles(grant.unitId, input.unitLibrary, {
             grantLevel: grant.level,
+            progression: input.selections.progression,
             classLevel,
             ownedSkillProficiencies: selectedSkillProficiencies(
               input.selections,

@@ -1,7 +1,7 @@
 // KERNEL-COVERAGE: runtime-owner CREATION.FEATURE.PROFICIENCY_CHOICE CREATION.MULTICLASS.SPELL_SLOTS
 // RAW: SRD 5.2.1 character-creation.md Multiclassing > Proficiencies and Class
 // Features; classes.md "As a Multiclass Character" in each class.
-import { Option, Result } from "effect";
+import { Result } from "effect";
 import type { ClassRecord, UnitRecord } from "@dnd/surface/surface/types";
 import type {
   CharacterBuildAdvancementIssue,
@@ -17,8 +17,10 @@ import {
   preparedSpellHoleFromSpellbook,
   classSpellcastingChoiceHoles,
   grantExpertiseSkillSourceForSelection,
+  isFeatHole,
   proficiencyGrantChoiceHoles,
   selectedClassFeatureAcquisitionGrantChoiceHoles,
+  withoutOwnedFeats,
   type ReadableClassCreationFacts,
 } from "./discovery.ts";
 import {
@@ -36,7 +38,6 @@ import {
 import { selectedChoiceOption, unitSource } from "./hole-factories.ts";
 import { spellcastingSlotPoolForProgression } from "./multiclass-spell-slots.ts";
 import {
-  CLASS_FEATURE_FEAT_CHOICE_KEY,
   CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
   WIZARD_PREPARED_SPELL_CHOICE_KEY,
   WIZARD_SPELLBOOK_CHOICE_KEY,
@@ -118,6 +119,11 @@ export function newClassChoiceHoles(input: {
     return Result.fail(proficiencies.failure);
   const { skills, expertise, tools } = proficiencies.success;
   const choices = submittedUnitChoices(input.gainedChoices);
+  const ownedFeats = new Set(
+    build.features.flatMap((feature) =>
+      feature.kind === "selectedClassChoice" ? [feature.unitId] : [],
+    ),
+  );
   const entrySkills = choices
     .filter(({ source }) => isMulticlassProficiencyChoiceKey(source.choiceKey))
     .flatMap(({ options }) =>
@@ -143,7 +149,7 @@ export function newClassChoiceHoles(input: {
         ownedSkillExpertise: expertise,
         ownedToolProficiencies: tools,
         knownLanguages: knownLanguages(build),
-      }).map((hole) => withoutOwnedFeats(hole, build, unitLibrary)),
+      }).map((hole) => withoutOwnedFeats(hole, ownedFeats, unitLibrary)),
     ),
     ...classSpellcastingChoiceHoles(
       classUnit.id,
@@ -414,35 +420,6 @@ function preparedFromSpellbook(
         hole,
         new Set(spellbook.options.map(({ optionId }) => optionId)),
       );
-}
-
-/** A feat that can be taken only once isn't offered again. */
-function withoutOwnedFeats(
-  hole: ChoiceCreationHole,
-  build: CharacterBuildProjection,
-  unitLibrary: UnitCatalog,
-): ChoiceCreationHole {
-  if (!isFeatHole(hole)) return hole;
-  const owned = new Set(
-    build.features.flatMap((feature) =>
-      feature.kind === "selectedClassChoice" ? [feature.unitId] : [],
-    ),
-  );
-  return {
-    ...hole,
-    options: hole.options.filter(({ unitRef }) => {
-      if (unitRef === undefined || !owned.has(unitRef.unitId)) return true;
-      const feat = Option.getOrUndefined(unitLibrary.getUnit(unitRef.unitId));
-      return feat?.kind === "feat" && feat.repeatable === true;
-    }),
-  };
-}
-
-export function isFeatHole({ source }: ChoiceCreationHole): boolean {
-  return (
-    source.tag === "unitChoice" &&
-    source.choiceKey === CLASS_FEATURE_FEAT_CHOICE_KEY
-  );
 }
 
 function hasFeatGain(
