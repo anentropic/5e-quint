@@ -186,15 +186,28 @@ const DiceSchema = Schema.Struct({
   }),
 });
 
-export const rollsTwos: Answer = (hole) =>
-  hole.kind === "rolledDice"
-    ? {
-        value: Schema.decodeUnknownSync(DiceSchema)(hole).damageDice.groups.map(
-          ({ dice }) => ({
-            results: Array<number>(dice).fill(2),
-          }),
-        ),
-      }
+const rollsEach =
+  (face: (dieSize: number) => number): Answer =>
+  (hole) =>
+    hole.kind === "rolledDice"
+      ? {
+          value: Schema.decodeUnknownSync(DiceSchema)(
+            hole,
+          ).damageDice.groups.map(({ dice, dieSize }) => ({
+            results: Array<number>(dice).fill(face(dieSize)),
+          })),
+        }
+      : undefined;
+
+export const rollsTwos: Answer = rollsEach(() => 2);
+
+/** Every die of the damage shows its highest number. */
+export const rollsHighest: Answer = rollsEach((dieSize) => dieSize);
+
+/** Doesn't knock out a creature that the damage takes to 0 Hit Points. */
+export const knocksNobodyOut: Answer = (hole) =>
+  hole.kind === "attackDamageDisposition"
+    ? { value: { kind: "ordinaryDamage" } }
     : undefined;
 
 const RecklessRollHoleSchema = Schema.Struct({

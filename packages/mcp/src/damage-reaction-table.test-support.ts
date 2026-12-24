@@ -11,7 +11,7 @@ import { PlaySessionIdSchema } from "./play-session.ts";
 import { createDndMcpProtocolServer } from "./protocol-server.ts";
 
 export const SURFACES = ["regular", "chatgpt"] as const;
-type Surface = (typeof SURFACES)[number];
+export type Surface = (typeof SURFACES)[number];
 export type Json = Readonly<Record<string, unknown>>;
 
 const LOCAL_HOST = { tag: "localProcess" } as const;
@@ -69,6 +69,10 @@ const PlayedSchema = Schema.Struct({
               combatantId: Schema.String,
               hp: Schema.Number,
               reactionAvailable: Schema.Boolean,
+              conditions: Schema.Array(Schema.String),
+              zeroHpLifecycle: Schema.Struct({
+                dead: Schema.optionalKey(Schema.Boolean),
+              }),
               movement: Schema.Struct({ speedFeet: Schema.Number }),
             }),
           ),
@@ -89,7 +93,7 @@ const PlayedSchema = Schema.Struct({
     }),
   ),
 });
-type Played = typeof PlayedSchema.Type;
+export type Played = typeof PlayedSchema.Type;
 /** What the table answers to a question, or nothing if it isn't asked that. */
 export type Answer = (hole: Json) => Json | undefined;
 
@@ -105,6 +109,14 @@ export type Battle = {
   readonly sheets: readonly CharacterSheet[];
 };
 
+/** A Stat Block's creature, with the choices its Stat Block leaves open. */
+export type Monster = {
+  readonly combatantId: string;
+  readonly statBlockId: string;
+  readonly inLair?: boolean;
+  readonly size?: string;
+};
+
 /** A host that plays one battle through an MCP client. */
 export class Table {
   readonly #surface: Surface;
@@ -118,28 +130,14 @@ export class Table {
     this.#client = client;
   }
 
-  static async play(
+  /** Seats the table at a battle that was prepared for it. */
+  static play(
     surface: Surface,
     { session, sheets }: Battle,
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair();
-    const host = createDndMcpProtocolServer(
-      createMcpApplicationServices(),
-      undefined,
-      { toolSurface: surface, requestIdentity: LOCAL_HOST },
-    );
-    const client = new Client({ name: "retaliation", version: "0.1.0" });
-    await host.server.connect(serverTransport);
-    await client.connect(clientTransport);
-    const table = new Table(surface, client);
-    try {
-      const { json } = await table.call("create_play_session", {});
-      table.#playSessionId = Schema.decodeUnknownSync(
-        Schema.Struct({ playSessionId: PlaySessionIdSchema }),
-      )(json).playSessionId;
-      const dealt = await host.playSessions.run(
+    return Table.#host(surface, async (table, playSessions) => {
+      const dealt = await playSessions.run(
         Schema.decodeUnknownSync(PlaySessionIdSchema)(table.#playSessionId),
         LOCAL_HOST,
         ({ sessionStore }) => {
@@ -152,6 +150,62 @@ export class Table {
       );
       expect(Result.isSuccess(dealt)).toBe(true);
       await game(table);
+    });
+  }
+
+  /** Has the table start a battle of Stat Blocks itself, the first one first. */
+  static start(
+    surface: Surface,
+    monsters: readonly Monster[],
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    return Table.#host(surface, async (table) => {
+      const { refused, text } = await table.call("start_battle", {
+        battleId: "battle:monsters",
+        initiativeMode: "direct",
+        companionAdmissions: [],
+        initialCombatants: monsters.map(
+          ({ combatantId, ...choices }, index) => ({
+            kind: "statBlock",
+            combatantId,
+            initiative: 20 - index,
+            ammunitionStocks: [],
+            admissionSource: { kind: "encounterParticipant" },
+            ...choices,
+          }),
+        ),
+      });
+      if (refused) throw new Error(`start_battle: ${text}`);
+      await game(table);
+    });
+  }
+
+  static async #host(
+    surface: Surface,
+    seat: (
+      table: Table,
+      playSessions: ReturnType<
+        typeof createDndMcpProtocolServer
+      >["playSessions"],
+    ) => Promise<void>,
+  ): Promise<void> {
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const host = createDndMcpProtocolServer(
+      createMcpApplicationServices(),
+      undefined,
+      { toolSurface: surface, requestIdentity: LOCAL_HOST },
+    );
+    const client = new Client({ name: "battle-table", version: "0.1.0" });
+    await host.server.connect(serverTransport);
+    await client.connect(clientTransport);
+    const table = new Table(surface, client);
+    try {
+      const { json } = await table.call("create_play_session", {});
+      table.#playSessionId = Schema.decodeUnknownSync(
+        Schema.Struct({ playSessionId: PlaySessionIdSchema }),
+      )(json).playSessionId;
+      await seat(table, host.playSessions);
     } finally {
       await client.close();
       await host.server.close();
@@ -299,13 +353,22 @@ export class Table {
     );
   }
 
-  async endTurn(): Promise<void> {
-    await this.act(({ label }) => label === "End Turn", []);
+  endTurn(): Promise<Played> {
+    return this.act(({ label }) => label === "End Turn", []);
+  }
+
+  /** Starts the turn after that of a creature that died as its own started. */
+  startTurn(): Promise<Played> {
+    return this.act(({ label }) => label === "Start Turn", []);
   }
 
   /** The table can go on: this turn ends, and then the battle does. */
   async goesOn(): Promise<void> {
     await this.endTurn();
+    await this.endBattle();
+  }
+
+  async endBattle(): Promise<void> {
     const { refused, text } = await this.call("end_battle", {});
     if (refused) throw new Error(`end_battle: ${text}`);
   }
@@ -328,17 +391,19 @@ export const casts =
   ({ label, summary }: typeof ActSchema.Type): boolean =>
     `${label} ${summary}`.includes(spell);
 
-/** Whether the creature still has its Reaction. */
-export const reactionIsAvailable = (played: Played, id: string) =>
+/** The creature as the tools show it to the table. */
+export const creatureOf = (played: Played, id: string) =>
   played.operation.result.envelope.checkpoint.combatants.find(
     ({ combatantId: candidate }) => candidate === id,
-  )?.reactionAvailable;
+  );
+
+/** Whether the creature still has its Reaction. */
+export const reactionIsAvailable = (played: Played, id: string) =>
+  creatureOf(played, id)?.reactionAvailable;
 
 /** The creature's Hit Points. */
 export const hitPointsOf = (played: Played, id: string) =>
-  played.operation.result.envelope.checkpoint.combatants.find(
-    ({ combatantId: candidate }) => candidate === id,
-  )?.hp;
+  creatureOf(played, id)?.hp;
 
 export const offeredCommands = (played: Played): readonly unknown[] =>
   (played.operation.result.envelope.frontier.choices ?? []).map(
