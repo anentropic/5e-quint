@@ -189,6 +189,8 @@ describe("a Necklace of Fireballs its owner wears", () => {
         cap: 9,
       },
     ]);
-    expect(causes.map(characterBuildEquipmentIssueMessage)).toHaveLength(1);
+    expect(causes.map(characterBuildEquipmentIssueMessage)).toEqual([
+      "Owned item instance necklace:one has 10 charges and its cap is 9.",
+    ]);
   });
 });

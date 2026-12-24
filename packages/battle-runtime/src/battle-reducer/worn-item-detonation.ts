@@ -6,10 +6,7 @@
 // reaches the end of its trajectory, the bead detonates as a level 3 Fireball
 // (save DC 15). You can hurl multiple beads, or even the whole necklace, at one
 // time." Nobody casts a spell (ASSUMPTIONS.md A164).
-import {
-  canSpendAction,
-  spendActivationResource,
-} from "@dnd/shared-algebras/action-economy-algebra";
+import { spendActivationResource } from "@dnd/shared-algebras/action-economy-algebra";
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import {
   holeId,
@@ -51,16 +48,12 @@ import {
 } from "./attack-roll.ts";
 import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { characterEffectiveLoadout } from "./character-effective-loadout.ts";
-import {
-  combatantCanTakeActions,
-  currentActorId,
-} from "./creature-state-leaves.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { stateWithCreature } from "./held-potion-outcome.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
-import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
+import { creatureCanTakeMagicItemAction } from "./magic-item-action.ts";
 import {
   MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
   magicalEffectTargetsInterdictionMessage,
@@ -107,7 +100,7 @@ function throwableItems(
     !isCharacterBattleCreatureState(thrower) ||
     thrower.origin.selectedLoadout.wornItems === undefined ||
     combatantActiveDruidWildShape(state, thrower) !== null ||
-    !throwerCanTakeMagicAction(state, thrower)
+    !creatureCanTakeMagicItemAction(state, thrower)
   )
     return [];
   const { wornItems = [] } = characterEffectiveLoadout(state, thrower);
@@ -121,19 +114,6 @@ function throwableItems(
       ? []
       : [{ thrower, item, thrown, procedureRef }];
   });
-}
-
-function throwerCanTakeMagicAction(
-  state: BattleState,
-  thrower: CharacterBattleCreatureState,
-): boolean {
-  return (
-    thrower.combatantId === currentActorId(state) &&
-    state.currentTurnStart === "started" &&
-    combatantCanTakeActions(state, thrower) &&
-    canSpendAction(state.currentTurnResources, "magic") &&
-    !combatantInsideActiveMagicSuppressionEmanation(state, thrower.combatantId)
-  );
 }
 
 /** One act for each number of charges the wearer can throw together. */
@@ -197,24 +177,18 @@ function detonationSave(
       state,
       actorId,
       targetIds: combatantIdsOnBattlefield(state).filter(
-        (targetId) => magicReachIssue(state, [targetId]) === null,
+        (targetId) =>
+          magicalEffectTargetsInterdictionMessage({
+            state,
+            source: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
+            targetIds: [targetId],
+          }) === null,
       ),
       ability: save.ability,
       dc: { kind: "fixed", dc: save.dc },
       against: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
     }),
   };
-}
-
-function magicReachIssue(
-  state: BattleState,
-  targetIds: readonly CombatantId[],
-): string | null {
-  return magicalEffectTargetsInterdictionMessage({
-    state,
-    source: MAGIC_ITEM_MAGICAL_EFFECT_SOURCE,
-    targetIds,
-  });
 }
 
 type WornItemChargeThrowInput =
