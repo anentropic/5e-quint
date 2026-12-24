@@ -1164,7 +1164,7 @@ export function damageTakenByTarget(
 
 /**
  * The damage a trait of the target turns into Hit Points: what it would take
- * without its Immunity to the type (ASSUMPTIONS.md A164).
+ * without its Immunity to the type (ASSUMPTIONS.md A172).
  */
 function damageAbsorbedByTarget(
   state: BattleState,

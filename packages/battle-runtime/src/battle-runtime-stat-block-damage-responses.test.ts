@@ -13,7 +13,7 @@
 //   turn."
 // - .references/srd-5.2.1/animals.md, "Swarm of Rats", Swarm: "The swarm can't
 //   regain Hit Points or gain Temporary Hit Points."
-// ASSUMPTIONS.md A164 says how these are read.
+// ASSUMPTIONS.md A172 says how these are read.
 import { statBlockId } from "@dnd/shared/game-facts";
 import type { DamageType, StatBlockRecord } from "@dnd/surface/surface/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";

@@ -44,7 +44,7 @@ module statBlockDamageResponses {
     }
 
   /// Damage of the absorbed type becomes Hit Points. The creature's Immunity to
-  /// the type isn't counted, and its Resistance is (ASSUMPTIONS.md A164).
+  /// the type isn't counted, and its Resistance is (ASSUMPTIONS.md A172).
   pure def damageAbsorbed(resistant: bool, amount: int): int =
     damageTaken(if (resistant) Resistant else Ordinary, amount)
 
@@ -106,7 +106,7 @@ module statBlockDamageResponses {
     penalty.throughThisTurn or penalty.throughNextTurn
 
   /// `taken` is the damage of the trait's type after Resistance and Immunity.
-  /// What Temporary Hit Points take of it counts (ASSUMPTIONS.md A164).
+  /// What Temporary Hit Points take of it counts (ASSUMPTIONS.md A172).
   pure def penaltyAfterDamage(penalty: Penalty, taken: int): Penalty =
     if (taken <= 0) penalty else { ...penalty, throughNextTurn: true }
 

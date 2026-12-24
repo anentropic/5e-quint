@@ -15,7 +15,7 @@ import {
 /**
  * SRD 5.2.1 monsters-A-Z.md, "Clay Golem", "Flesh Golem", "Iron Golem",
  * "Shambling Mound" and "Water Elemental", and the swarms there and in
- * animals.md (ASSUMPTIONS.md A164 records the readings).
+ * animals.md (ASSUMPTIONS.md A172 records the readings).
  */
 type CreatureWithPenaltyAfterDamage = {
   readonly creature: StatBlockBattleCreatureState;
