@@ -1,4 +1,5 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-damage-roll-ability-modifier
+import { spellAttackRollHits } from "./spell-attack-roll-hits.ts";
 import { spellHitTargetDamageRiders } from "./spell-emanation-target-damage.ts";
 import { spellDamageApplication } from "./spells-damage-fills.ts";
 import { fromNullishOr } from "effect/Array";
@@ -89,10 +90,10 @@ import {
   spellDamageReductionRollHole,
   sourceDamageRollPenaltyRollForDamageRoll,
 } from "./damage-helpers.ts";
-import { concentrationSavingThrowHole } from "./damage-apply.ts";
+import { damageLifecycleConcentrationAnswers } from "./damage-lifecycle-answers.ts";
 import {
   resolveDamageRelationshipApplication,
-  isEnemyZeroHitPointTemporaryHitPointChoice,
+  isDamageRelationshipAnswer,
 } from "./damage-relationship-decisions.ts";
 import {
   saveGatedConditionDamageOccurrenceKeyForHole,
@@ -105,7 +106,6 @@ import {
   attackRollHoleAskedAfterRoll,
   battleStateAfterAttackRollAfterRollUses,
 } from "./attack-roll-after-roll-decisions.ts";
-import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
 import {
   spellCastInterruptFrame,
   spellCastMetamagicApplicationsInput,
@@ -294,11 +294,7 @@ export function resolveSpellAttackSequenceAct(input: {
     if (resolved.sequenceStopped) break;
   }
   const unusedExtraFill = [
-    ...input.input.fills.filter(
-      (fill) =>
-        fill.kind === "damageRelationshipDecisions" ||
-        isEnemyZeroHitPointTemporaryHitPointChoice(fill),
-    ),
+    ...input.input.fills.filter(isDamageRelationshipAnswer),
     ...input.fillSet.sourceDamageRollPenaltyRolls,
     ...input.fillSet.spellDamageReductionRolls,
     ...input.fillSet.concentrationSavingThrows,
@@ -857,7 +853,7 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     ),
     attackRoll: input.partFill.attackRoll,
     requiredRollMode,
-    misses: (roll) => !attackRollHits(roll, targetArmorClass),
+    misses: (roll) => !spellAttackRollHits(target, roll, targetArmorClass),
   });
   if (afterRoll.tag === "decisionsRequired") {
     return needsHolesResult(input.state, input.input.subject, [
@@ -880,7 +876,11 @@ function resolveSpellAttackSequenceCreaturePart(input: {
   }
   /* v8 ignore stop -- @preserve */
   const effectiveAttackRoll = afterRoll.roll;
-  const ordinaryHit = attackRollHits(effectiveAttackRoll, targetArmorClass);
+  const ordinaryHit = spellAttackRollHits(
+    target,
+    effectiveAttackRoll,
+    targetArmorClass,
+  );
   const missToHitReplacement = selectedAttackRollMissToHitReplacement({
     state: input.state,
     subject: input.input.subject,
@@ -1232,31 +1232,34 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     spellReduction.target,
     spellReduction.damageByType,
   );
-  const concentrationSaveBase = concentrationSavingThrowHole(
-    postAttackHitUsesState,
-    spellReduction.target,
-    spellDamageAmount,
-  );
-  const concentrationSave =
-    concentrationSaveBase === null
-      ? null
-      : spellAttackSequencePartConcentrationSavingThrowHole(
-          input.invocation,
-          input.partIndex,
-          concentrationSaveBase,
-        );
-  const concentrationFill =
-    concentrationSave === null
-      ? undefined
-      : concentrationSavingThrowFillFor(
-          input.fillSet.concentrationSavingThrows,
-          concentrationSave,
-        );
-  if (concentrationSave !== null && concentrationFill === undefined) {
+  const concentration = damageLifecycleConcentrationAnswers({
+    state: postAttackHitUsesState,
+    target: spellReduction.target,
+    damageAmount: spellDamageAmount,
+    fills: input.fillSet.concentrationSavingThrows,
+    holeOf: (hole) =>
+      spellAttackSequencePartConcentrationSavingThrowHole(
+        input.invocation,
+        input.partIndex,
+        hole,
+      ),
+  });
+  /* v8 ignore start -- @preserve -- Internal invariant: the spell's fill set holds one Concentration fill for each hole. */
+  if (concentration.tag === "duplicateFill") {
+    return invalidResult(
+      input.input.state,
+      "invalidFill",
+      "Spell attack received duplicate Concentration fills.",
+    );
+  }
+  /* v8 ignore stop -- @preserve */
+  if (concentration.tag === "needsHoles") {
     return retainPendingAfterRoll(
-      needsHolesResult(postAttackHitUsesState, input.input.subject, [
-        concentrationSave,
-      ]),
+      needsHolesResult(
+        postAttackHitUsesState,
+        input.input.subject,
+        concentration.holes,
+      ),
     );
   }
   const damageOccurrenceKey = saveGatedConditionDamageOccurrenceKeyForHole(
@@ -1361,9 +1364,7 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     input.partFill.damageRoll,
     critical,
     {
-      concentrationSavingThrow: concentrationFill,
-      linkedDefenseResistanceDamageShareConcentrationSavingThrows:
-        input.fillSet.concentrationSavingThrows,
+      ...concentration.answers,
       damageDisposition,
       saveDamageResult: damageScale,
       spellTargetDamageRiders: modifiedTargetDamageRiders,
@@ -1411,7 +1412,7 @@ function resolveSpellAttackSequenceCreaturePart(input: {
       ? []
       : [sourceDamageRollPenaltyRoll.holeId]),
     ...(spellReductionRoll === undefined ? [] : [spellReductionRoll.holeId]),
-    ...(concentrationFill === undefined ? [] : [concentrationFill.holeId]),
+    ...concentration.holeIds,
     ...relevantDamageDispositionFills.map((fill) => fill.holeId),
     ...relevantStagedConditionDamageRepeatSaves.map((fill) => fill.holeId),
   ];

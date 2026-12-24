@@ -8,6 +8,7 @@ import {
   battleEmanationAuras,
   reportedEmanationAuraMemberIds,
 } from "./emanation-aura-membership.ts";
+import { combatantIsInLight, combatantTraitLights } from "./light-exposure.ts";
 import {
   awayFromBattlefieldSubjectIssue,
   combatantIdsOnBattlefield,
@@ -71,6 +72,7 @@ import {
   canSpendBonusAction,
   canSpendMovement,
   canSpendUnarmedStrikeActionResource,
+  canSpendUnlistedAction,
   spendActionResourceAtIndex,
 } from "@dnd/shared-algebras/action-economy-algebra";
 import {
@@ -116,6 +118,7 @@ import { readyDeclarationHole, readyResponseChoices } from "./ready.ts";
 import { attackExecutionSelectionForOption } from "../battle-action-options.ts";
 import { helpAbilityCheckActCandidates } from "./help-ability-check.ts";
 import { helpAttackAllyChoices, helpAttackAllyHole } from "./help-attack.ts";
+import { casterMovedPackRepositionActs } from "./caster-move-reposition.ts";
 import { currentActorId, grappledBy } from "./creature-state-leaves.ts";
 import {
   endTurnAdvance,
@@ -201,6 +204,10 @@ import {
   actsWithPendingDirectedMove,
   designateDirectedMoveActs,
 } from "./directed-move-discovery.ts";
+import {
+  actsWithOwedDestructionRolls,
+  destructionRollActs,
+} from "./held-item-spell-destruction.ts";
 import { boundFixedCostMovementReplacementEffect } from "./spell-modifier-binding.ts";
 import {
   canonicalHeldObjectIdsForActor,
@@ -239,6 +246,7 @@ import {
 } from "./action-resource-kinds.ts";
 import { supportedUnitFeatureActs } from "./unit-feature-discovery.ts";
 import type { BattleObserverSenses } from "./observer-sight.ts";
+import { persistentAreaReportActs } from "./persistent-area-reports.ts";
 import { monkFocusActs } from "./monk-focus-discovery.ts";
 import {
   isLinkedDefenseResistanceDamageShareEffect,
@@ -267,6 +275,7 @@ import type {
   BattleActiveEffect,
   BattleCreatureState,
   BattleExecutableSpellInvocation,
+  BattlePersistentAreaSaveConditionEscapeTrigger,
   BattleState,
   StatBlockBattleCreatureState,
 } from "../battle-state-execution.ts";
@@ -331,13 +340,13 @@ function discoverBattleActCandidatesInternal(
       participantTakesNoTurns(state, actorId) &&
       endTurnAdvance(state).tag === "noLivingParticipant"
     ) {
-      return [];
+      return destructionRollActs(state);
     }
     if (state.currentTurnStart !== "started") {
-      return [startTurnAct(actorId)];
+      return [startTurnAct(actorId), ...destructionRollActs(state)];
     }
   }
-  return discoverBattleActsWithoutRouteEvents(
+  const acts = discoverBattleActsWithoutRouteEvents(
     state,
     executionRegistry,
     includeReady,
@@ -345,6 +354,7 @@ function discoverBattleActCandidatesInternal(
   ).filter(
     ({ subject }) => awayFromBattlefieldSubjectIssue(state, subject) === null,
   );
+  return actsWithOwedDestructionRolls(state, acts);
 }
 
 /** The act of a current frame that resolves on its own, resuming no procedure. */
@@ -882,23 +892,29 @@ function discoverBattleActsWithoutRouteEvents(
   if (state.subjectResolutionPhase.kind === "subjectContinuation") {
     return interruptTableEventActs;
   }
-  // Aura members are reported only between subjects: a report changes the
-  // bonuses that holes already offered would show.
+  // Aura members, the light a creature is in and what a standing area does to a
+  // creature are reported only between subjects: a report changes the bonuses,
+  // roll modes and creatures that holes already offered would show.
   const tableEventActs = [
     ...interruptTableEventActs,
     ...reportEmanationAuraMembersActs(state, actorId),
+    ...reportLightExposureActs(state, actorId),
+    ...persistentAreaReportActs(state, battleObserverSenses),
   ];
-  const acts: BattleActDiscoveryCandidate[] =
-    hasOpenStatBlockMultiattackDispatch
-      ? [...tableEventActs]
-      : [...releaseGrappleActs(state), ...tableEventActs];
+  const acts: BattleActDiscoveryCandidate[] = [
+    ...releaseGrappleActs(state),
+    ...tableEventActs,
+  ];
   acts.push(...spellMitigatedFallLandingActs(state, actorId));
   const actor = state.combatants.get(actorId);
   if (actor === undefined) {
     return acts;
   }
-  const startTurnAreaControlActs =
-    persistentAreaSaveConditionEscapeStartTurnSaveActs(state, actorId);
+  const startTurnAreaControlActs = persistentAreaSaveConditionEscapeSaveActs(
+    state,
+    actorId,
+    "startsTurnInArea",
+  );
   const compelledActs = compelledTurnActs({
     state,
     actorId,
@@ -970,7 +986,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...helpAbilityCheckActCandidates(state, actorId));
   if (
     combatantCanTakeActions(state, state.combatants.get(actorId)) &&
-    hasTurnActionResource(state.currentTurnResources) &&
+    canSpendUnlistedAction(state.currentTurnResources) &&
     conditionShakeTargetChoices(state, actorId, "within5Feet").length > 0
   ) {
     acts.push({
@@ -986,7 +1002,7 @@ function discoverBattleActsWithoutRouteEvents(
   }
   if (
     combatantCanTakeActions(state, state.combatants.get(actorId)) &&
-    hasTurnActionResource(state.currentTurnResources) &&
+    canSpendUnlistedAction(state.currentTurnResources) &&
     conditionShakeTargetChoices(state, actorId, "physicalReach").length > 0
   ) {
     acts.push({
@@ -1080,7 +1096,9 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...statBlockBonusActionOptionActs(state, actorId));
   acts.push(...supportedUnitFeatureActs(state, actorId, battleObserverSenses));
   acts.push(...heldPotionActs(state, actorId));
-  acts.push(...heldItemChargeActivationActs(state, actorId));
+  acts.push(
+    ...heldItemChargeActivationActs(state, actorId, battleObserverSenses),
+  );
   const spellActs =
     executionRegistry !== null &&
     combatantCanTakeActions(state, state.combatants.get(actorId))
@@ -1092,11 +1110,14 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...ramMovablePersistentAreaRepositionActs(state, actorId));
   acts.push(...ramMovablePersistentAreaRamActs(state, actorId));
   acts.push(...movablePersistentAreaRepositionActs(state, actorId));
+  acts.push(...casterMovedPackRepositionActs(state, actorId));
   acts.push(...directionalPersistentAreaDirectionChangeActs(state, actorId));
   acts.push(...designateDirectedMoveActs(state, actorId));
   acts.push(...movementActs(state, actorId));
   acts.push(...persistentAreaSaveConditionEntrySaveActs(state, actorId));
-  acts.push(...persistentAreaSaveConditionEscapeEntrySaveActs(state, actorId));
+  acts.push(
+    ...persistentAreaSaveConditionEscapeSaveActs(state, actorId, "entersArea"),
+  );
   acts.push(...persistentAreaSaveConditionEscapeDepartureActs(state, actorId));
   acts.push(...movablePersistentAreaExitActs(state, actorId));
   acts.push(...protectionRelevantEffectSaveActs(state, actorId));
@@ -1620,6 +1641,27 @@ function reportEmanationAuraMembersActs(
   }));
 }
 
+// The table may report whether each creature with a trait that names a light is
+// in it; the act shows what it last reported.
+function reportLightExposureActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return [...state.combatants.values()].flatMap((combatant) =>
+    combatantTraitLights(state, combatant).map((light) => ({
+      subject: {
+        tag: "runtimeCommand" as const,
+        actorId,
+        command: "reportLightExposure" as const,
+        creatureId: combatant.combatantId,
+        light,
+        inLight: combatantIsInLight(combatant, light),
+      },
+      initialHoles: [],
+    })),
+  );
+}
+
 function reportReadyTriggerActs(
   state: BattleState,
   actorId: CombatantId,
@@ -1811,39 +1853,21 @@ function activePersistentAreaSaveConditionEscapeEffects(
   );
 }
 
-function persistentAreaSaveConditionEscapeEntrySaveActs(
+function persistentAreaSaveConditionEscapeSaveActs(
   state: BattleState,
   actorId: CombatantId,
+  trigger: BattlePersistentAreaSaveConditionEscapeTrigger,
 ): readonly BattleActDiscoveryCandidate[] {
   return activePersistentAreaSaveConditionEscapeEffects(state).flatMap(
     (effect) =>
-      effect.entrySavedThisTurn.includes(actorId)
+      effect.savedThisTurn.includes(actorId)
         ? []
         : [
             persistentAreaSaveConditionEscapeSaveAct(
               state,
               actorId,
               effect,
-              "entersArea",
-            ),
-          ],
-  );
-}
-
-function persistentAreaSaveConditionEscapeStartTurnSaveActs(
-  state: BattleState,
-  actorId: CombatantId,
-): readonly BattleActDiscoveryCandidate[] {
-  return activePersistentAreaSaveConditionEscapeEffects(state).flatMap(
-    (effect) =>
-      effect.startTurnSavedThisTurn.includes(actorId)
-        ? []
-        : [
-            persistentAreaSaveConditionEscapeSaveAct(
-              state,
-              actorId,
-              effect,
-              "startsTurnInArea",
+              trigger,
             ),
           ],
   );
@@ -1853,7 +1877,7 @@ function persistentAreaSaveConditionEscapeSaveAct(
   state: BattleState,
   actorId: CombatantId,
   effect: PersistentAreaSaveConditionEscapeEffect,
-  trigger: "entersArea" | "startsTurnInArea",
+  trigger: BattlePersistentAreaSaveConditionEscapeTrigger,
 ): BattleActDiscoveryCandidate {
   return {
     subject: {
@@ -2615,6 +2639,9 @@ export function subjectAllowedDuringStatBlockMultiattackDispatch(
 ): boolean {
   const actorId = currentActorId(state);
   if (subject.tag === "runtimeCommand") {
+    // SRD Grappling, "Ending a Grapple": "the grappler can release the target
+    // at any time (no action required)."
+    if (subject.command === "releaseGrapple") return true;
     return (
       subject.actorId === actorId &&
       STAT_BLOCK_MULTIATTACK_CONTINUATION_COMMANDS.some(
@@ -2643,7 +2670,7 @@ export function subjectAllowedDuringStatBlockMultiattackDispatch(
   );
 }
 
-/** Whether the actor still has its turn's action, for one that ends an effect. */
+/** Whether the actor still has an action for one that ends an effect. */
 function actorCanTakeEffectEndingAction(
   state: BattleState,
   actorId: CombatantId,
@@ -2651,7 +2678,7 @@ function actorCanTakeEffectEndingAction(
   return (
     combatantCanTakeActions(state, state.combatants.get(actorId)) &&
     !actorHasStatBlockMultiattackActionResource(state, actorId) &&
-    hasTurnActionResource(state.currentTurnResources)
+    canSpendUnlistedAction(state.currentTurnResources)
   );
 }
 

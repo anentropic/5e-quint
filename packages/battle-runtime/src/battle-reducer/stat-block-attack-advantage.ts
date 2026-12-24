@@ -11,7 +11,7 @@ import type {
 } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import { targetIsGrappledBy } from "./creature-state-leaves.ts";
-import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
+import { combatantIsMissingHitPoints } from "./hit-point-maximum.ts";
 
 /** Whether the attack roll has the Advantage printed beside its bonus. */
 export function statBlockAttackAdvantageApplies(input: {
@@ -33,9 +33,7 @@ export function statBlockAttackAdvantageApplies(input: {
     // Temporary Hit Points aren't Hit Points, so they don't count.
     Match.when(
       "target_is_missing_hit_points",
-      () =>
-        target !== null &&
-        Number(target.hp) < Number(effectiveHitPointMaximum(target)),
+      () => target !== null && combatantIsMissingHitPoints(target),
     ),
     Match.when(
       "first_round_of_combat",

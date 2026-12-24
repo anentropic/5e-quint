@@ -8,7 +8,7 @@ import {
   STAT_BLOCK_THROWN_WEAPON_RETURNS,
   type StatBlockProcedureOrdinal,
 } from "./stat-block-types.ts";
-import { Effect, Schema, Tuple } from "effect";
+import { Effect, Schema, Struct, Tuple } from "effect";
 import {
   AbilityScore,
   CharacterLevel,
@@ -768,6 +768,10 @@ export const CommandTargetNextTurnOptionsSchema = Schema.Struct({
     duration: Schema.Literal("target_turn"),
   }),
 });
+
+export const COMMAND_TARGET_NEXT_TURN_OPTIONS = Struct.keys(
+  CommandTargetNextTurnOptionsSchema.fields,
+);
 
 export const ForcedReactionMovementSchema = Schema.Struct({
   kind: Schema.Literal("forced_reaction_movement"),
@@ -2578,6 +2582,11 @@ export const DurationEndTriggerSchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("area_dispersed_by_strong_wind") }),
   Schema.Struct({ kind: Schema.Literal("caster_lets_go_of_attached_weapon") }),
+  // "The guardian vanishes when it has dealt a total of 60 damage."
+  Schema.Struct({
+    kind: Schema.Literal("spell_has_dealt_total_damage"),
+    amount: PositiveIntegerSchema,
+  }),
 ]);
 
 export const TimedPermanentAfterSchema = Schema.Struct({
@@ -2980,6 +2989,13 @@ export const AreaShapeDescriptorSchema = Schema.Union([
     maxHeightFeet: AreaDistanceFeet,
     thicknessFeet: MeasuredAreaFeet,
   }),
+  // A wall closed into a ring, not the Cylinder it stands around.
+  Schema.Struct({
+    kind: Schema.Literal("wall_ring"),
+    maxDiameterFeet: AreaDistanceFeet,
+    maxHeightFeet: AreaDistanceFeet,
+    thicknessFeet: MeasuredAreaFeet,
+  }),
 ]);
 
 export const AreaShapeSpecSchema = Schema.Union([
@@ -3107,9 +3123,8 @@ export const AreaAttachmentSchema = Schema.Union([
   makeHoleSchema(AreaAttachmentBaseSchema),
 ]);
 
-export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
-  kind: Schema.Literal("spell_spatial_manifestation"),
-  manifestation: Schema.Struct({
+const SpellSpatialManifestationSchema = Schema.Union([
+  Schema.Struct({
     creatureSize: SizeSchema,
     appearance: Schema.Literal("spectral_animals_pack"),
     tangibility: Schema.Literal("intangible"),
@@ -3118,6 +3133,20 @@ export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
       domain: Schema.Literal("animal_form"),
     }),
   }),
+  // A guardian that hovers in its space, occupies it and can't be harmed.
+  Schema.Struct({
+    creatureSize: SizeSchema,
+    appearance: Schema.Literal("spectral_guardian"),
+    form: Schema.Literal("appropriate_for_caster_deity_or_pantheon"),
+    occupancy: Schema.Literal("occupies_its_space"),
+    durability: Schema.Literal("invulnerable"),
+    motion: Schema.Literal("hovers"),
+  }),
+]);
+
+export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
+  kind: Schema.Literal("spell_spatial_manifestation"),
+  manifestation: SpellSpatialManifestationSchema,
   placement: Schema.Struct({
     kind: Schema.Literal("visible_unoccupied_space_within_range"),
     chooser: Schema.Literal("caster"),
@@ -3355,6 +3384,9 @@ export const OngoingTriggerSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("on_creature_ends_turn_within_distance_of_area"),
     distanceFeet: Schema.Finite,
+    // The distance counts only from the side the caster chose. A creature in
+    // the area itself is within it.
+    side: optionalExact(Schema.Literal("chosen_at_casting")),
   }),
   Schema.Struct({ kind: Schema.Literal("on_creature_moves_through_area") }),
   Schema.Struct({
@@ -3387,6 +3419,18 @@ export const OngoingTriggerSchema = Schema.Union([
     ),
     distanceFeet: Schema.Finite,
     requiresVisibleCreature: optionalExact(Schema.Literal(true)),
+    creatureDispositionFilter: optionalExact(
+      Schema.Literal("hostile_to_source"),
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "on_creature_starts_turn_within_distance_of_spatial_manifestation",
+    ),
+    distanceFeet: Schema.Finite,
+    creatureDispositionFilter: optionalExact(
+      Schema.Literal("hostile_to_source"),
+    ),
   }),
   Schema.Struct({
     kind: Schema.Literal(
@@ -7085,6 +7129,7 @@ const AuthoredMultiattackProcedureSchema = Schema.Struct({
   kind: Schema.Literal("multiattack"),
   name: surfaceIdentity(NonEmptyTrimmedStringSchema, "name"),
   dispatches: nonEmpty(AuthoredMultiattackDispatchSchema),
+  perLivingHead: optionalExact(Schema.Literal(true)),
 });
 
 const STAT_BLOCK_SPELL_INVOCATION_DELTA_KIND = {
@@ -7644,6 +7689,75 @@ export const CreatureTraitEffectSchema = Schema.Union([
     kind: Schema.Literal(
       "saving_throw_advantage_against_spell_or_other_magical_effect",
     ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("attack_roll_advantage_while_bloodied"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("melee_attack_roll_advantage_while_bloodied"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "attack_roll_and_saving_throw_advantage_while_bloodied",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "attack_roll_advantage_against_creature_missing_hit_points",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "attack_roll_against_self_disadvantage_unless_incapacitated",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "attack_roll_and_ability_check_disadvantage_in_sunlight",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("d20_test_disadvantage_in_sunlight"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("attack_roll_disadvantage_in_bright_light"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("movement_does_not_provoke_opportunity_attacks"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("flying_does_not_provoke_opportunity_attacks"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("one_reaction_on_every_turn"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "dexterity_save_for_half_damage_takes_none_or_half_unless_incapacitated",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("has_invisible_condition"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "saving_throw_success_against_magical_effects_and_spell_attack_rolls_miss",
+    ),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("multiple_heads"),
+    heads: BrandedPositiveIntegerSchema,
+    headDiesAtDamageInTurn: BrandedPositiveIntegerSchema,
+    headsGrownPerDeadHead: BrandedPositiveIntegerSchema,
+    growthPreventedByDamageType: DamageTypeSchema,
+    hitPointsRegainedOnGrowth: BrandedPositiveIntegerSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("opportunity_attack_reaction_per_head_beyond_first"),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
+    radiusFeet: BrandedPositiveIntegerSchema,
   }),
   Schema.Struct({
     kind: Schema.Literal("choose_success_on_failed_saving_throw"),
@@ -8693,6 +8807,27 @@ const hasKnownThrownGear = (block: StandaloneStatBlockBase): boolean =>
       ) !== undefined,
   );
 
+/** What a Stat Block counts by its heads needs the trait that says how many. */
+const hasHeadsForWhatCountsThem = (block: StandaloneStatBlockBase): boolean => {
+  const traits = block.traits ?? [];
+  const countsHeads =
+    traits.some(
+      (trait) =>
+        trait.effect?.kind ===
+        "opportunity_attack_reaction_per_head_beyond_first",
+    ) ||
+    allProcedureEntries(block).some(
+      (entry) =>
+        entry.kind === "executable" &&
+        entry.procedure.kind === "multiattack" &&
+        entry.procedure.perLivingHead === true,
+    );
+  return (
+    !countsHeads ||
+    traits.some((trait) => trait.effect?.kind === "multiple_heads")
+  );
+};
+
 /** Damage of a chosen type needs the choice: a Resistance the GM picks. */
 const hasResistanceChoiceForChosenDamage = (
   block: StandaloneStatBlockBase,
@@ -8721,6 +8856,10 @@ export const StandaloneStatBlockSchema: Schema.Codec<
     Schema.makeFilter(hasKnownThrownGear, {
       message:
         "Every weapon a Stat Block attack throws from its Gear must name one of its Gear entries.",
+    }),
+    Schema.makeFilter(hasHeadsForWhatCountsThem, {
+      message:
+        "A Stat Block whose Multiattack or Reactions count its heads must have a trait that gives it heads.",
     }),
     Schema.makeFilter(hasResistanceChoiceForChosenDamage, {
       message:

@@ -16,10 +16,11 @@
 // Poisoned, [...] it repeats the save every 24 hours that elapse".
 import {
   elapsedTimeTicksFromTimeSpanDuration,
+  timeSpanDuration,
   type ElapsedTimeTicks,
   type SurfaceTimeSpanDurationValue,
 } from "@dnd/shared/elapsed-time";
-import { difficultyClass } from "@dnd/shared/types";
+import { difficultyClass, PositiveInteger } from "@dnd/shared/types";
 import type { CreatureAttackRollMechanics } from "@dnd/surface/surface/types";
 import { Match, Result } from "effect";
 import type {
@@ -64,12 +65,14 @@ function failureIsSupported(
     Match.discriminatorsExhaustive("kind")({
       apply_condition: statBlockAttackEffectIsTurnCondition,
       apply_condition_until_repeated_save: ({ condition, onSecondFailure }) =>
-        condition === "restrained" && onSecondFailure.condition === "petrified",
-      apply_condition_until_end_turn_save: ({ condition }) =>
-        condition === "poisoned",
-      apply_condition_until_timed_save: ({ condition }) =>
-        condition === "poisoned",
-      receive_wound: () => true,
+        condition === "restrained" &&
+        onSecondFailure.condition === "petrified" &&
+        durationIsSupported(onSecondFailure.duration),
+      apply_condition_until_end_turn_save: ({ condition, duration }) =>
+        condition === "poisoned" && durationIsSupported(duration),
+      apply_condition_until_timed_save: ({ condition, repeatsSaveEvery }) =>
+        condition === "poisoned" && durationIsSupported(repeatsSaveEvery),
+      receive_wound: ({ duration }) => durationIsSupported(duration),
     }),
   );
 }
@@ -80,8 +83,17 @@ function failureByFiveOrMoreIsSupported(
   return (
     failure === undefined ||
     (failure.condition === "poisoned" &&
-      failure.whileAffected.condition === "unconscious")
+      failure.whileAffected.condition === "unconscious" &&
+      durationIsSupported(failure.duration))
   );
+}
+
+/**
+ * A positive whole amount of a time unit. The Surface schema admits no other,
+ * but a saved battle can hold one.
+ */
+function durationIsSupported(duration: SurfaceTimeSpanDurationValue): boolean {
+  return Result.isSuccess(timeSpanDuration(duration));
 }
 
 /**
@@ -117,7 +129,7 @@ function statBlockAttackSavingThrowRider(
       effect.unaffectedCreatureTypes,
     ),
     ...optionalProperty("elvesAreUnaffected", effect.elvesAreUnaffected),
-    onFailure: savingThrowFailure(effect.onFail),
+    onFailure: savingThrowFailure(effect),
     ...(effect.onFailByFiveOrMore === undefined
       ? {}
       : {
@@ -128,27 +140,45 @@ function statBlockAttackSavingThrowRider(
   };
 }
 
-function savingThrowFailure(
-  failure: StatBlockAttackSavingThrowEffect["onFail"],
-): StatBlockAttackSavingThrowFailure {
-  return Match.value(failure).pipe(
+function savingThrowFailure({
+  ability,
+  dc,
+  onFail,
+}: StatBlockAttackSavingThrowEffect): StatBlockAttackSavingThrowFailure {
+  return Match.value(onFail).pipe(
     Match.discriminatorsExhaustive("kind")({
-      apply_condition: timedConditionFailure,
-      apply_condition_until_timed_save: timedConditionFailure,
+      apply_condition: (effect) => ({
+        kind: "timedCondition" as const,
+        timedCondition: statBlockAttackTimedConditionRider(effect),
+      }),
+      // "It repeats the save every 24 hours that elapse": the hit's own save.
+      apply_condition_until_timed_save: ({
+        condition,
+        repeatsSaveEvery: { amount, unit },
+        onSubsequentFailure,
+      }) => ({
+        kind: "timedCondition" as const,
+        timedCondition: {
+          condition,
+          expiresAt: "after_battle" as const,
+          laterSave: {
+            ability,
+            dc: difficultyClass(dc),
+            comes: {
+              kind: "every" as const,
+              amount: PositiveInteger(amount),
+              unit,
+            },
+            failureHitPointMaximumDecrease:
+              onSubsequentFailure.hitPointMaximumDecrease.expr,
+          },
+        },
+      }),
       apply_condition_until_repeated_save: conditionUntilRepeatedSave,
       apply_condition_until_end_turn_save: conditionUntilEndTurnSave,
       receive_wound: woundLeftByHit,
     }),
   );
-}
-
-function timedConditionFailure(
-  effect: Parameters<typeof statBlockAttackTimedConditionRider>[0],
-): StatBlockAttackSavingThrowFailure {
-  return {
-    kind: "timedCondition",
-    timedCondition: statBlockAttackTimedConditionRider(effect),
-  };
 }
 
 function conditionUntilEndTurnSave({
@@ -210,7 +240,7 @@ function conditionForDuration({
   };
 }
 
-/** The Surface schema admits only positive whole amounts of a time unit. */
+/** The ticks of a duration that `durationIsSupported` admitted. */
 function authoredDurationTicks(
   duration: SurfaceTimeSpanDurationValue,
 ): ElapsedTimeTicks {

@@ -110,7 +110,39 @@ describe("Saving throw cover guidance", () => {
     ).toContain(instruction);
   });
 
-  it("keeps staged automatic-success targets in the area without an outcome", () => {
+  it("tells the table how the save a ward asks for is rolled", () => {
+    const wardHole = {
+      kind: "targetingSaveInterdictionOutcome",
+      holeId: holeId("synthetic-ward-save"),
+      holeInstanceKey: holeInstanceKey("synthetic-ward-save-instance"),
+      label: "Synthetic ward save",
+      sourceProcedureRef: saveHole.sourceProcedureRef,
+      triggeringProcedureRef: saveHole.sourceProcedureRef,
+      sourceCombatantId: actorId,
+      wardedCombatantId: actorId,
+      triggeringCombatantId: combatantId(targetId),
+      triggeringTargetEventId: holeId("synthetic-ward-target"),
+      ability: "wis",
+      dc: { kind: "fixed", dc: 13 },
+      choices: [],
+      replacementTargetKind: "nonAttack",
+    } as const satisfies BattleHole;
+    const advantage =
+      "The creature in triggeringCombatantId makes this saving throw with the advantage roll mode.";
+    const automaticSuccess =
+      "The creature in triggeringCombatantId succeeds on this saving throw without rolling. Give succeeded true and withoutRoll true, with no d20TestRoll.";
+    const ordinary = guidanceFor(wardHole).instructions;
+    expect(ordinary).not.toContain(advantage);
+    expect(ordinary).not.toContain(automaticSuccess);
+    expect(
+      guidanceFor({ ...wardHole, rollMode: "advantage" }).instructions,
+    ).toContain(advantage);
+    expect(
+      guidanceFor({ ...wardHole, automaticSuccess: true }).instructions,
+    ).toContain(automaticSuccess);
+  });
+
+  it("keeps staged automatic-success targets in the area, and those the spell itself exempts without an outcome", () => {
     const { instructions } = guidanceFor({
       ...saveHole,
       outcomeTargeting: "area",
@@ -118,7 +150,7 @@ describe("Saving throw cover guidance", () => {
       targetAutomaticSuccesses: [combatantId(targetId)],
     });
     expect(instructions).toContain(
-      "Each selected creature listed in targetAutomaticSuccesses succeeds without rolling. Keep it in affectedTargetIds and omit it from outcomes.",
+      "Each selected creature listed in targetAutomaticSuccesses succeeds without rolling. Keep it in affectedTargetIds. If it does not sleep or has Immunity to the Exhaustion condition, omit it from outcomes. Otherwise give its outcome succeeded true and withoutRoll true, with no d20TestRoll.",
     );
   });
 

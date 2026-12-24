@@ -569,6 +569,7 @@ function runtimeCommandSubjectKind(
         "reportEmanationAuraMembers",
         () => "runtimeTableDecision" as const,
       ),
+      byCommand("reportLightExposure", () => "runtimeTableDecision" as const),
       byCommand("releaseReadiedAction", () => "runtimeReaction" as const),
       byCommand("releaseReadiedAttack", () => "runtimeReaction" as const),
       byCommand(
@@ -624,6 +625,10 @@ function runtimeCommandSubjectKind(
       byCommand(
         "activateHeldItemCharge",
         () => "runtimeHeldItemChargeActivation" as const,
+      ),
+      byCommand(
+        "rollHeldItemDestruction",
+        () => "runtimeHeldItemDestructionRoll" as const,
       ),
       Match.exhaustive,
     );

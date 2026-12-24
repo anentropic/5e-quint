@@ -10,8 +10,9 @@
 // ending the effect on itself on a success. Second Failure: The target has the
 // Petrified condition, instead of the Restrained condition, for 24 hours."
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
-import type { Condition } from "@dnd/shared/types";
-import { Schema } from "effect";
+import { HEROIC_INSPIRATION_AVAILABLE } from "@dnd/shared/game-facts";
+import { DieRollResult, type Condition } from "@dnd/shared/types";
+import { Result, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 
 import { battleStateWithAllocatedEffectForTest } from "./battle-effect-occurrence-allocation.test-support.ts";
@@ -19,8 +20,14 @@ import {
   battleAfterConditionRemoval,
   battleAfterEndingConditionContributions,
 } from "./battle-reducer/spell-condition-effects-helpers.ts";
+import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
+import {
+  PENDING_FRONTIER_RESUBMISSION_CHANGED_MESSAGE,
+  settleBattleRuntimeTransaction,
+} from "./battle-runtime-transaction.ts";
 import {
   battleId,
+  characterSeed,
   concentrationSavingThrowFill,
   endTurn,
   fighterId,
@@ -29,8 +36,19 @@ import {
   requireResolved,
   resolveBattleSubject,
   savingThrowOutcomeFill,
+  spellRecord,
   startBattleRight,
+  startBattleSessionRight,
+  transactionHoleForTest,
+  transactionNextAnswerForTest,
+  withBardicInspirationDie,
+  wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
+import {
+  BARDIC_INSPIRATION_DIE_EFFECT_KIND,
+  HEROIC_INSPIRATION_REROLL_EFFECT_KIND,
+  type BattleSavingThrowOutcome,
+} from "./battle-state-execution.ts";
 import {
   BattleFillSchema,
   BattleHoleSchema,
@@ -39,7 +57,14 @@ import {
   type CombatantId,
 } from "./index.ts";
 import {
+  castRevivify,
+  revivifyUnitId,
+  withKilledCreature,
+  withState,
+} from "./revivify.test-support.ts";
+import {
   attackSubject,
+  battleSessionWith,
   battleWith,
   combatantHasCondition,
   concentrates,
@@ -48,12 +73,15 @@ import {
   HIT_WITH_ADVANTAGE,
   hpLost,
   monster,
+  monsterHitEffects,
+  readBack,
   rolledAttack,
   rolledOpportunityAttack,
   rolledReadiedAttack,
   snapshotRoundTrip,
   withImmunityTo,
 } from "./stat-block-attack-rider.test-support.ts";
+import { spellCasterId } from "./unit-profile-admission-catalog.test-support.ts";
 
 type Outcome = Parameters<typeof savingThrowOutcomeFill>[1][number];
 type Bite = "Bite" | "Petrifying Bite";
@@ -268,6 +296,8 @@ describe("battle runtime: a hit's saving throw that is worse on a failure by 5 o
     const hit = afterBite(homunculus(), "Bite", FAILED_BY_FIVE);
     const again = afterBite(afterRounds(hit, 1), "Bite", FAILED_BY_LESS);
 
+    // The Bite's own damage wakes the target, whatever the saving throw does.
+    expect(has(again, "poisoned", "unconscious")).toEqual([true, false]);
     expect(has(afterRounds(again, 8), "poisoned")).toEqual([true]);
     expect(has(afterRounds(again, 9), "poisoned")).toEqual([false]);
   });
@@ -397,6 +427,211 @@ describe("battle runtime: a hit's saving throw that is worse on a failure by 5 o
   });
 });
 
+describe("the margin of a roll that a later decision changes", () => {
+  const roll = (naturalD20: number) =>
+    ({ tag: "single", naturalD20: DieRollResult(naturalD20) }) as const;
+  const succeeded = { succeeded: true, d20TestRoll: roll(18) } as const;
+  const failed = { succeeded: false, d20TestRoll: roll(4) } as const;
+  const rerolledTo = (replacement: typeof succeeded | typeof failed) =>
+    ({
+      d20TestRerolls: [
+        {
+          kind: "reroll",
+          effectKind: HEROIC_INSPIRATION_REROLL_EFFECT_KIND,
+          replacement,
+        },
+      ],
+    }) as const;
+  const declinedReroll = {
+    d20TestRerolls: [
+      { kind: "decline", effectKind: HEROIC_INSPIRATION_REROLL_EFFECT_KIND },
+    ],
+  } as const;
+  const addedDie = (dieRoll: number, turnsTheSave: boolean) =>
+    ({
+      d20TestAddedDice: [
+        {
+          kind: "addDie",
+          effectKind: BARDIC_INSPIRATION_DIE_EFFECT_KIND,
+          dieRoll: DieRollResult(dieRoll),
+          succeeded: turnsTheSave,
+        },
+      ],
+    }) as const;
+  type Rolled = Omit<
+    Extract<BattleSavingThrowOutcome, { readonly withoutRoll?: never }>,
+    "targetId"
+  >;
+
+  /** The Homunculus's Bite, its save rolled, then answered again with a decision. */
+  const biteAnsweredAgain = (
+    source: "heroicInspiration" | "bardicInspirationDie",
+    first: Rolled,
+    again: Rolled,
+  ) => {
+    const started = startBattleSessionRight({
+      battleId: battleId("battle-margin-after-roll"),
+      combatants: [
+        monster("homunculus", goblinId, 20),
+        characterSeed({
+          initiative: 10,
+          currentHp: 200,
+          maxHp: 200,
+          ...(source === "heroicInspiration"
+            ? { heroicInspiration: HEROIC_INSPIRATION_AVAILABLE }
+            : {}),
+        }),
+      ],
+    });
+    const session = battleRuntimeSessionForTest({
+      ...started,
+      state:
+        source === "bardicInspirationDie"
+          ? withBardicInspirationDie(started.state, fighterId)
+          : started.state,
+    });
+    const { subject, fills, result } = rolledBite(session.state, "Bite");
+    const { holeId } = saveHole(result);
+    const save = (outcome: Rolled) => ({
+      kind: "ordinarySubject" as const,
+      subject,
+      fills: [
+        {
+          kind: "savingThrowOutcome" as const,
+          holeId,
+          value: { outcomes: [{ ...outcome, targetId: fighterId }] },
+        },
+      ],
+    });
+    const asked = settleBattleRuntimeTransaction({
+      session,
+      transaction: null,
+      operation: { kind: "ordinarySubject", subject, fills },
+    });
+    const askedAgain = settleBattleRuntimeTransaction({
+      ...transactionNextAnswerForTest(asked),
+      operation: save(first),
+    });
+    expect(
+      transactionHoleForTest(askedAgain, "savingThrowOutcome").holeId,
+    ).toBe(holeId);
+    return settleBattleRuntimeTransaction({
+      ...transactionNextAnswerForTest(askedAgain),
+      operation: save(again),
+    });
+  };
+
+  test.each<
+    readonly [
+      string,
+      Parameters<typeof biteAnsweredAgain>,
+      ReturnType<typeof has>,
+    ]
+  >([
+    [
+      "a reroll that succeeds leaves it out",
+      [
+        "heroicInspiration",
+        { ...failed, failedByFiveOrMore: true },
+        { ...failed, ...rerolledTo(succeeded) },
+      ],
+      [false, false],
+    ],
+    [
+      "a reroll that fails by less than 5 changes it",
+      [
+        "heroicInspiration",
+        { ...failed, failedByFiveOrMore: true },
+        { ...failed, ...rerolledTo(failed), failedByFiveOrMore: false },
+      ],
+      [true, false],
+    ],
+    [
+      "a success rerolled into a failure by 5 or more adds it",
+      [
+        "heroicInspiration",
+        succeeded,
+        { ...succeeded, ...rerolledTo(failed), failedByFiveOrMore: true },
+      ],
+      [true, true],
+    ],
+    [
+      "a declined reroll keeps it",
+      [
+        "heroicInspiration",
+        { ...failed, failedByFiveOrMore: true },
+        { ...failed, ...declinedReroll, failedByFiveOrMore: true },
+      ],
+      [true, true],
+    ],
+    [
+      "an added die that turns the save leaves it out",
+      [
+        "bardicInspirationDie",
+        { ...failed, failedByFiveOrMore: false },
+        { ...failed, ...addedDie(6, true) },
+      ],
+      [false, false],
+    ],
+    [
+      "an added die that leaves a smaller failure changes it",
+      [
+        "bardicInspirationDie",
+        { ...failed, failedByFiveOrMore: true },
+        { ...failed, ...addedDie(1, false), failedByFiveOrMore: false },
+      ],
+      [true, false],
+    ],
+  ])("%s", (_case, answers, conditions) => {
+    const settled = biteAnsweredAgain(...answers);
+
+    if (settled.tag !== "settled")
+      throw new Error(
+        settled.tag === "invalid" ? settled.resolution.message : settled.tag,
+      );
+    expect(has(settled.session.state, "poisoned", "unconscious")).toEqual(
+      conditions,
+    );
+  });
+
+  test.each<readonly [string, Rolled]>([
+    [
+      "a declined reroll",
+      { ...failed, ...declinedReroll, failedByFiveOrMore: false },
+    ],
+    ["no decision", { ...failed, failedByFiveOrMore: false }],
+  ])("%s can't change it", (_case, again) => {
+    expect(
+      biteAnsweredAgain(
+        "heroicInspiration",
+        { ...failed, failedByFiveOrMore: true },
+        again,
+      ),
+    ).toMatchObject({
+      tag: "invalid",
+      resolution: { message: PENDING_FRONTIER_RESUBMISSION_CHANGED_MESSAGE },
+    });
+  });
+
+  test("a reroll changes nothing else in the accepted outcome", () => {
+    expect(
+      biteAnsweredAgain(
+        "heroicInspiration",
+        { ...failed, failedByFiveOrMore: true },
+        {
+          succeeded: false,
+          d20TestRoll: roll(9),
+          ...rerolledTo(failed),
+          failedByFiveOrMore: false,
+        },
+      ),
+    ).toMatchObject({
+      tag: "invalid",
+      resolution: { message: PENDING_FRONTIER_RESUBMISSION_CHANGED_MESSAGE },
+    });
+  });
+});
+
 describe("battle runtime: a hit's saving throw that the target repeats", () => {
   const cockatrice = () => battleWith("cockatrice");
   const restrained = () => afterBite(cockatrice(), "Petrifying Bite", FAILED);
@@ -425,6 +660,50 @@ describe("battle runtime: a hit's saving throw that the target repeats", () => {
       dc: { kind: "fixed", dc: 11 },
       stagedConditionRepeatSave: { targetId: fighterId },
     });
+    expect(
+      has(afterRepeatedSave(fightersTurn, true), "restrained", "petrified"),
+    ).toEqual([false, false]);
+    expect(
+      has(afterRepeatedSave(fightersTurn, false), "restrained", "petrified"),
+    ).toEqual([false, true]);
+  });
+
+  test("one that was dead at the end of that turn repeats the save at the end of the first turn it takes", () => {
+    const session = startBattleSessionRight({
+      battleId: battleId("battle-repeated-save-after-revival"),
+      combatants: [
+        monster("cockatrice", goblinId, 20),
+        characterSeed({ initiative: 10, currentHp: 200, maxHp: 200 }),
+        characterSeed({
+          combatantId: spellCasterId,
+          displayName: "Cleric",
+          initiative: 5,
+          attack: null,
+          spellcasting: wizardSpellcasting({
+            cantrips: [],
+            preparedSpells: [spellRecord(revivifyUnitId)],
+            spellSlots: [{ spellLevel: 3, count: 1 }],
+          }),
+        }),
+      ],
+    });
+    const dead = withKilledCreature(
+      withState(session, afterBite(session.state, "Petrifying Bite", FAILED)),
+      fighterId,
+    );
+    const revived = castRevivify(
+      withState(session, afterTurnOf(dead.state, goblinId)),
+      fighterId,
+    ).state;
+    const fightersTurn = afterTurnOf(
+      afterTurnOf(revived, spellCasterId),
+      goblinId,
+    );
+
+    expect(has(fightersTurn, "restrained")).toEqual([true]);
+    expect(
+      saveHole(endTurn({ state: fightersTurn, actorId: fighterId })),
+    ).toMatchObject({ stagedConditionRepeatSave: { targetId: fighterId } });
     expect(
       has(afterRepeatedSave(fightersTurn, true), "restrained", "petrified"),
     ).toEqual([false, false]);
@@ -559,4 +838,35 @@ describe("battle runtime: a target knocked out and then turned to stone", () => 
       has(afterRounds(state, 3), "poisoned", "unconscious", "petrified"),
     ).toEqual([true, true, false]);
   });
+});
+
+describe("battle runtime: a saved battle with a hit's saving throw", () => {
+  /** Reads the battle back after each failure's duration becomes `amount`. */
+  const readBackLasting = (attacker: string, amount: number) => {
+    const session = battleSessionWith(attacker);
+    return readBack(session, session.state, (saved) => {
+      for (const effect of monsterHitEffects(saved)) {
+        if (effect.kind !== "target_saving_throw") continue;
+        if (effect.onFail.kind === "apply_condition_until_repeated_save") {
+          Object.assign(effect.onFail.onSecondFailure.duration, { amount });
+        }
+        if (effect.onFailByFiveOrMore !== undefined) {
+          Object.assign(effect.onFailByFiveOrMore.duration, { amount });
+        }
+      }
+    });
+  };
+
+  test.each([
+    ["the Cockatrice's 24 hours", "cockatrice"],
+    ["the Homunculus's 1 minute", "homunculus"],
+  ])(
+    "a malformed duration is refused, not thrown at: %s",
+    (_text, attacker) => {
+      expect(Result.isSuccess(readBackLasting(attacker, 1))).toBe(true);
+      for (const amount of [0.5, 0, -1]) {
+        expect(Result.isFailure(readBackLasting(attacker, amount))).toBe(true);
+      }
+    },
+  );
 });

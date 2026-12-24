@@ -236,6 +236,7 @@ function isResourceOwningStatBlockProcedureBinding(
       bonusActionOption: () => true,
       spellcasting: () => false,
       effectOccurrenceSource: () => false,
+      emanationAura: () => false,
     }),
   );
 }
@@ -738,6 +739,10 @@ describe("battle boundary admission owners", () => {
               },
               areaId: battleAreaId("boundary-insect"),
               savedThisTurn: [],
+              damagedWithoutSaveThisTurn: {
+                firstEntryOnTurn: [],
+                turnEndInArea: [],
+              },
               expiresAt: {
                 kind: "concentration",
                 combatantId: wizardId,

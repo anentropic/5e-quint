@@ -1098,7 +1098,7 @@ export function damageAmountByTypeAfterTargetAdjustments(
   target: BattleCreatureState,
   damageByType: ReadonlyMap<DamageType, number>,
 ): number {
-  return adjustedDamageAmounts(state, target, damageByType).total;
+  return damageTakenByTarget(state, target, damageByType).damageAmount;
 }
 
 /**
@@ -1120,50 +1120,102 @@ export function damageByTypeWithCurseDamage(
   }, damageByType);
 }
 
-/** The same adjusted components supply both HP damage and a hit's linked effects. */
-export function adjustedDamageAmounts(
+/** The damage a creature takes, after its Immunities and Resistances. */
+export type DamageTaken = {
+  readonly damageAmount: number;
+  /** The types some of the damage is of. */
+  readonly damageTypes: readonly DamageType[];
+};
+
+export const NO_DAMAGE_TAKEN: DamageTaken = {
+  damageAmount: 0,
+  damageTypes: [],
+};
+
+export function damageTakenByTarget(
   state: BattleState,
   target: BattleCreatureState,
   damageByType: ReadonlyMap<DamageType, number>,
-  linkedType?: DamageType,
-): { readonly total: number; readonly linked: number } {
-  let total = 0;
-  let linked = 0;
-  for (const [damageType, amount] of damageByType) {
-    const adjusted = damageAmountAfterDefenses(
+): DamageTaken {
+  return damageSharedWithHeldCreature(
+    state,
+    target,
+    damageTaken(damageByTypeAfterDefenses(state, target, damageByType)),
+  );
+}
+
+/** The same adjusted components supply both HP damage and a hit's linked effects. */
+export function damageTakenWithLinkedAmount(
+  state: BattleState,
+  target: BattleCreatureState,
+  damageByType: ReadonlyMap<DamageType, number>,
+  linkedType: DamageType,
+): { readonly taken: DamageTaken; readonly linked: number } {
+  const adjusted = damageByTypeAfterDefenses(state, target, damageByType);
+  return {
+    taken: damageSharedWithHeldCreature(state, target, damageTaken(adjusted)),
+    linked: damageAmountSharedWithHeldCreature(
       state,
       target,
-      amount,
-      damageType,
-    );
-    total += adjusted;
-    if (damageType === linkedType) linked = adjusted;
-  }
-  return {
-    total: damageAmountSharedWithHeldCreature(state, target, total),
-    linked: damageAmountSharedWithHeldCreature(state, target, linked),
+      adjusted.get(linkedType) ?? 0,
+    ),
   };
 }
 
+function damageByTypeAfterDefenses(
+  state: BattleState,
+  target: BattleCreatureState,
+  damageByType: ReadonlyMap<DamageType, number>,
+): ReadonlyMap<DamageType, number> {
+  return new Map(
+    [...damageByType].map(([damageType, amount]) => [
+      damageType,
+      damageAmountAfterDefenses(state, target, amount, damageType),
+    ]),
+  );
+}
+
+function damageTaken(
+  adjustedByType: ReadonlyMap<DamageType, number>,
+): DamageTaken {
+  const taken = [...adjustedByType].filter(([, amount]) => amount > 0);
+  return {
+    damageAmount: taken.reduce((total, [, amount]) => total + amount, 0),
+    damageTypes: taken.map(([damageType]) => damageType),
+  };
+}
+
+/** The whole damage is halved once, not each of its types. */
+function damageSharedWithHeldCreature(
+  state: BattleState,
+  target: BattleCreatureState,
+  taken: DamageTaken,
+): DamageTaken {
+  const damageAmount = damageAmountSharedWithHeldCreature(
+    state,
+    target,
+    taken.damageAmount,
+  );
+  return damageAmount === 0 ? NO_DAMAGE_TAKEN : { ...taken, damageAmount };
+}
+
+/** What the target takes of damage of one type. */
 export function damageAmountAfterTargetAdjustments(
   state: BattleState,
   target: BattleCreatureState,
   amount: number,
   damageType: DamageType,
 ): number {
-  return damageAmountSharedWithHeldCreature(
-    state,
-    target,
-    damageAmountAfterDefenses(state, target, amount, damageType),
-  );
+  return damageTakenByTarget(state, target, new Map([[damageType, amount]]))
+    .damageAmount;
 }
 
 /**
  * The damage taken by a monster that shares it with the creature it holds, a
  * Cloaker or an Animated Rug: half of it, which that creature takes too.
- * RAW: monsters-A-Z.md, Cloaker, "Attach": "While the cloaker is attached to a
- * target, the cloaker halves the damage it takes (round down), and the target
- * takes the same amount of damage that the cloaker takes."
+ * RAW: monsters-A-Z.md, Cloaker, "Attach": "the cloaker halves the damage it
+ * takes (round down), and the target takes the same amount of damage." The same
+ * amount is read as the halved one (ASSUMPTIONS A154).
  */
 function damageAmountSharedWithHeldCreature(
   state: BattleState,

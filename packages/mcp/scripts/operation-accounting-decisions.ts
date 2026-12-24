@@ -1135,6 +1135,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.reportLightExposure": account(
+      "operation",
+      "runtimeCommand.reportLightExposure",
+      at(
+        "packages/battle-runtime/src/battle-reducer/light-exposure-report.ts",
+        "resolveLightExposureReport",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.reportReadyTrigger": account(
       "operation",
       "runtimeCommand.reportReadyTrigger",
@@ -1240,6 +1249,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/held-item-charge-activation.ts",
         "resolveHeldItemChargeActivation",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.rollHeldItemDestruction": account(
+      "operation",
+      "runtimeCommand.rollHeldItemDestruction",
+      at(
+        "packages/battle-runtime/src/battle-reducer/held-item-spell-destruction.ts",
+        "resolveHeldItemDestructionRoll",
       ),
       REASONS.admittedSubject,
     ),
@@ -4221,6 +4239,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.binding,
     ),
+    heldChargedItem: account(
+      "internal",
+      "heldChargedItem",
+      at(
+        "packages/battle-runtime/src/battle-reducer/held-item-saving-throw.ts",
+        "heldItemSavingThrowEffect",
+      ),
+      REASONS.binding,
+    ),
     heldConsumable: account(
       "internal",
       "heldConsumable",
@@ -4645,8 +4672,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "saveDamageReplacement",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
-        "saveDamageReplacementForInvocation",
+        "packages/battle-runtime/src/battle-reducer/save-damage-result.ts",
+        "halfDamageSaveResult",
       ),
       REASONS.unitFact,
     ),
@@ -5271,8 +5298,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "saveDamageReplacement",
       at(
-        "packages/battle-runtime/src/battle-reducer/spells-damage-fills.ts",
-        "saveDamageReplacementForInvocation",
+        "packages/battle-runtime/src/battle-reducer/save-damage-result.ts",
+        "halfDamageSaveResult",
       ),
       REASONS.unitFact,
     ),
@@ -5446,6 +5473,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/effect-execution-ref.ts",
         "allocateBattleEffectOccurrenceForCreature",
+      ),
+      REASONS.statBlockBinding,
+    ),
+    emanationAura: account(
+      "operation",
+      "emanationAura",
+      at(
+        "packages/battle-runtime/src/battle-reducer/emanation-aura-report.ts",
+        "resolveEmanationAuraMembersReport",
       ),
       REASONS.statBlockBinding,
     ),

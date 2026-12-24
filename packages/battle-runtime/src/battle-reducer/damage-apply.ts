@@ -34,13 +34,13 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_LETHARGY_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.RESOURCE_LIFECYCLE
 
+import type { DamageType } from "@dnd/surface/surface/types";
 import type { ConditionActiveEffect } from "../active-effect/types.ts";
 import type {
   SettledHitPointMaximumDecrease,
   SpellRevival,
 } from "../procedure-execution/spell-execution-vocabulary.ts";
 import {
-  combatantOwnConditions,
   isConditionActiveEffect,
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
@@ -48,6 +48,7 @@ import type {
   StatBlockAttackLimit,
   StatBlockAttackTimedConditions,
 } from "../battle-action-options.ts";
+import { battleWithCreature } from "./battle-with-creature.ts";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
 import { battleWithStatBlockAttackLimit } from "./stat-block-attack-limit.ts";
 import { battleWithStatBlockAttackTimedConditions } from "./stat-block-timed-condition.ts";
@@ -61,6 +62,11 @@ import {
   emanationAuraProtectsHitPointMaximum,
 } from "./emanation-aura-membership.ts";
 import { optionalProperty } from "../optional-property.ts";
+import {
+  creatureHeadsAfterDamage,
+  creatureHeadsAfterOwnTurn,
+  creatureHeadsAfterRevival,
+} from "./multiple-heads.ts";
 import {
   applyCondition,
   hasCondition,
@@ -541,10 +547,18 @@ function battleCreatureStateAfterHitPointIncrease(
   );
 }
 
+/** What a creature sharing the damage chose for its drop to 0 Hit Points. */
+export type SharedDamageDispositions = ReadonlyMap<
+  CombatantId,
+  BattleAttackDamageDisposition
+>;
+
 export type BattleHitPointDamageApplication = {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  /** The types of the damage the target takes (`damageTakenByTarget`). */
+  readonly damageTypes: readonly DamageType[];
   /** The damage also reduces the target's Hit Point maximum (a drain). */
   readonly hitPointMaximumDecrease?: SettledHitPointMaximumDecrease | undefined;
   readonly deathFailuresAtZeroHp: 1 | 2;
@@ -554,6 +568,7 @@ export type BattleHitPointDamageApplication = {
     | Extract<BattleFill, { readonly kind: "concentrationSavingThrow" }>
     | undefined;
   readonly linkedDefenseResistanceDamageShareConcentrationSavingThrows?: readonly ConcentrationSavingThrowFill[];
+  readonly sharedDamageDispositions?: SharedDamageDispositions;
   readonly saveGatedConditionDamageRepeatSave: SaveGatedConditionDamageRepeatSaveContext;
   readonly spatialFacts?: readonly BattleTargetSpatialFact[];
   readonly relationshipDecisions?: BattleDamageRelationshipDecisions;
@@ -698,6 +713,7 @@ function damagedAndDrainedCreature(
     state: input.state,
     target: input.target,
     damageAmount: input.damageAmount,
+    damageTypes: input.damageTypes,
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
     ...optionalProperty("damageDisposition", input.damageDisposition),
   });
@@ -754,15 +770,7 @@ function creatureWithHitPointMaximumReduction(
 ): BattleCreatureState {
   const reduced = { ...creature, hitPointMaximumReduction };
   const maximum = effectiveHitPointMaximum(reduced);
-  if (maximum === 0) {
-    return applyInstantDeath(
-      battleCreatureStateWithoutKnockOut(
-        reduced,
-        Hp(0),
-        reduced.standaloneConditions,
-      ),
-    );
-  }
+  if (maximum === 0) return creatureDeadAtZeroHitPoints(reduced);
   // A knocked-out creature's 1 Hit Point never exceeds a maximum above 0.
   return reduced.hp > maximum
     ? battleCreatureStateWithoutKnockOut(
@@ -771,6 +779,19 @@ function creatureWithHitPointMaximumReduction(
         reduced.standaloneConditions,
       )
     : reduced;
+}
+
+/** The creature killed outright, its Hit Points at 0. */
+function creatureDeadAtZeroHitPoints(
+  creature: BattleCreatureState,
+): BattleCreatureState {
+  return applyInstantDeath(
+    battleCreatureStateWithoutKnockOut(
+      creature,
+      Hp(0),
+      creature.standaloneConditions,
+    ),
+  );
 }
 
 function damageAttributedConditionEscapes(
@@ -822,9 +843,11 @@ export function finishBattleHitPointDamage(
           state,
           target: input.target,
           damageAmount: input.damageAmount,
+          damageTypes: input.damageTypes,
           concentrationSavingThrows:
             input.linkedDefenseResistanceDamageShareConcentrationSavingThrows ??
             [],
+          dispositions: input.sharedDamageDispositions,
           saveGatedConditionDamageRepeatSave:
             input.saveGatedConditionDamageRepeatSave,
         })
@@ -922,6 +945,18 @@ export function fillsMatchingHoleIds<
   return fills.filter((fill) => holeIds.has(fill.holeId));
 }
 
+/** The damaged creature's own answer among those one damage asks for. */
+export function concentrationSavingThrowFillForDamagedTarget(
+  fills: readonly ConcentrationSavingThrowFill[],
+  holes: readonly BattleConcentrationSavingThrowHole[],
+  targetId: CombatantId,
+): ConcentrationSavingThrowFill | undefined {
+  return fills.find((fill) => {
+    const hole = holes.find((candidate) => candidate.holeId === fill.holeId);
+    return hole?.combatantId === targetId;
+  });
+}
+
 export function damageLifecycleConcentrationSavingThrowFillCheck(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
@@ -969,14 +1004,37 @@ export function linkedDefenseResistanceDamageShareConcentrationSavingThrowHoles(
   }
   return creaturesTakingTheSameDamage(input.state, input.target).flatMap(
     (sharer) => {
-      const hole = concentrationSavingThrowHole(
-        input.state,
-        sharer,
-        input.damageAmount,
-      );
+      const hole = sharedDamageConcentrationSavingThrowHole(input, sharer);
       return hole === null ? [] : [hole];
     },
   );
+}
+
+/**
+ * The save of a creature that takes the same damage as the target. The hole
+ * names the target too: an area can also deal the creature damage of its own,
+ * which asks for another save.
+ */
+function sharedDamageConcentrationSavingThrowHole(
+  input: {
+    readonly state: BattleState;
+    readonly target: BattleCreatureState;
+    readonly damageAmount: number;
+  },
+  sharer: BattleCreatureState,
+): BattleConcentrationSavingThrowHole | null {
+  const hole = concentrationSavingThrowHole(
+    input.state,
+    sharer,
+    input.damageAmount,
+  );
+  if (hole === null) return null;
+  const key = `${hole.holeId}:shared-with:${input.target.combatantId}`;
+  return {
+    ...hole,
+    holeId: holeId(key),
+    holeInstanceKey: holeInstanceKey(key),
+  };
 }
 
 export function damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck(input: {
@@ -1080,7 +1138,9 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
   readonly concentrationSavingThrows: readonly ConcentrationSavingThrowFill[];
+  readonly dispositions: SharedDamageDispositions | undefined;
   readonly saveGatedConditionDamageRepeatSave: SaveGatedConditionDamageRepeatSaveContext;
 }): BattleState {
   return creaturesTakingTheSameDamage(input.state, input.target).reduce(
@@ -1089,10 +1149,9 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
       if (sharer === undefined) {
         return state;
       }
-      const concentrationSave = concentrationSavingThrowHole(
-        input.state,
+      const concentrationSave = sharedDamageConcentrationSavingThrowHole(
+        input,
         sharer,
-        input.damageAmount,
       );
       const concentrationSavingThrow =
         concentrationSave === null
@@ -1104,8 +1163,10 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
         state,
         target: sharer,
         damageAmount: input.damageAmount,
+        damageTypes: input.damageTypes,
         deathFailuresAtZeroHp: 1,
         concentrationSavingThrow,
+        damageDisposition: input.dispositions?.get(combatantId),
         saveGatedConditionDamageRepeatSave:
           input.saveGatedConditionDamageRepeatSave,
         suppressLinkedDefenseResistanceDamageShareDamageShare: true,
@@ -1120,7 +1181,7 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
  * Warding Bond, the creature it holds if it is a Cloaker or an Animated Rug,
  * and those who warded that creature. Each takes it once.
  */
-function creaturesTakingTheSameDamage(
+export function creaturesTakingTheSameDamage(
   state: BattleState,
   target: BattleCreatureState,
 ): readonly BattleCreatureState[] {
@@ -1303,6 +1364,7 @@ export type AttackDamageApplication = {
   readonly attackerId: CombatantId;
   readonly targetId: CombatantId;
   readonly damageAmount: DamageAmount;
+  readonly damageTypes: readonly DamageType[];
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition: BattleAttackDamageDisposition;
   readonly attackDamageRiders: readonly AttackDamageRider[];
@@ -1335,6 +1397,7 @@ export function attackHitPointDamageApplication(
     state: input.state,
     target,
     damageAmount: Number(input.damageAmount),
+    damageTypes: input.damageTypes,
     ...optionalProperty(
       "hitPointMaximumDecrease",
       input.hitPointMaximumDecrease,
@@ -1508,6 +1571,7 @@ export function markMarkedDamageRiderTransferAvailable(
 /** Damage from no creature ends only the conditions that any damage ends. */
 export function removeSpellConditionEffectsFromTargetDamagedByCasterOrAlly(
   state: BattleState,
+  /** The creature that dealt the damage, or undefined when none did. */
   damageSourceId: CombatantId | undefined,
   targetId: CombatantId,
   relationshipDecisions: readonly BattleDamageRelationshipDecisionFacts[],
@@ -1574,10 +1638,21 @@ export function projectPositiveHpDamageOutcome(input: {
   )
     return { kind: "ordinaryDamage" };
   if (damageDisposition?.kind === "knockOut") return { kind: "knockOut" };
+  const effectRef = zeroHitPointProtectionRef(state, target);
+  return effectRef === undefined
+    ? { kind: "ordinaryDropToZero" }
+    : { kind: "spellProtection", effectRef };
+}
+
+/** The spell (Death Ward) that now keeps the creature from dying, if any. */
+function zeroHitPointProtectionRef(
+  state: Pick<BattleState, "combatants">,
+  target: BattleCreatureState,
+): BattleEffectExecutionRef | undefined {
   const protections = target.activeEffects.filter(
     (effect) => effect.kind === "spellDamageZeroHitPointProtection",
   );
-  if (protections.length === 0) return { kind: "ordinaryDropToZero" };
+  if (protections.length === 0) return undefined;
 
   const suppressed = magicSuppressionOngoingSpellEffectKeys(state);
   const applicable = protections.filter(
@@ -1589,17 +1664,15 @@ export function projectPositiveHpDamageOutcome(input: {
       ),
   );
   // Same-spell castings have equal potency. One newest applicable occurrence
-  // replaces the drop even if distinct spell definitions provide this protection.
-  const newest = combinedSpellEffects(applicable, () => 1).at(-1);
-  return newest === undefined
-    ? { kind: "ordinaryDropToZero" }
-    : { kind: "spellProtection", effectRef: newest.effectRef };
+  // answers even if distinct spell definitions provide this protection.
+  return combinedSpellEffects(applicable, () => 1).at(-1)?.effectRef;
 }
 
 type ResolveHpDamageInput = {
   readonly state: Pick<BattleState, "combatants">;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition?: BattleAttackDamageDisposition;
 };
@@ -1610,8 +1683,22 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
 } {
   const projection = hpDamageProjection(input.target, input.damageAmount);
   const outcome = projectPositiveHpDamageOutcome({ ...input, projection });
+  const resolved = applyHpDamage(input.target, projection, input, outcome);
+  if (zeroHpLifecycleIsTerminal(input.target)) {
+    return { damaged: resolved, targetReducedToZeroHitPoints: false };
+  }
+  const { creature: damaged, allHeadsDied } = creatureHeadsAfterDamage(
+    resolved,
+    input,
+  );
+  if (allHeadsDied) {
+    return {
+      damaged: creatureDeadAtZeroHitPoints(damaged),
+      targetReducedToZeroHitPoints: true,
+    };
+  }
   return {
-    damaged: applyHpDamage(input.target, projection, input, outcome),
+    damaged,
     // #739 retains the original reduction for optional Relentless Endurance.
     // A mandatory spell replacement or a chosen Knock Out prevents the drop.
     targetReducedToZeroHitPoints: outcome.kind === "ordinaryDropToZero",
@@ -1745,18 +1832,25 @@ export function applyBattleHitPointLoss(input: {
   });
 }
 
-/** The battle once something other than damage kills a creature. */
+/**
+ * The battle once something other than damage would kill a creature. Death Ward
+ * negates "an effect that would kill it instantly without dealing damage", and
+ * ends (spells.md, "Death Ward").
+ */
 export function battleAfterCreatureDies(
   state: BattleState,
   target: BattleCreatureState,
 ): BattleState {
-  const reduced = applyInstantDeath(
-    battleCreatureStateWithoutKnockOut(
-      target,
-      Hp(0),
-      target.standaloneConditions,
-    ),
-  );
+  const protectionRef = zeroHitPointProtectionRef(state, target);
+  if (protectionRef !== undefined) {
+    return battleWithCreature(state, {
+      ...target,
+      activeEffects: target.activeEffects.filter(
+        ({ effectRef }) => effectRef !== protectionRef,
+      ),
+    });
+  }
+  const reduced = creatureDeadAtZeroHitPoints(target);
   return battleAfterZeroHitPointConsequences({
     state: battleWithReducedCreature({
       state,
@@ -1983,6 +2077,7 @@ function applyKnockOut(combatant: BattleCreatureState): BattleCreatureState {
 }
 
 export function applyHpHealing(
+  battle: CombatantConditionsBattle,
   combatant: BattleCreatureState,
   healingAmount: number,
 ): BattleCreatureState {
@@ -1990,7 +2085,7 @@ export function applyHpHealing(
   if (
     effectiveHealing <= 0 ||
     zeroHpLifecycleIsTerminal(combatant) ||
-    hitPointRegainPrevented(combatant)
+    hitPointRegainPrevented(battle, combatant)
   ) {
     return combatant;
   }
@@ -2022,7 +2117,7 @@ export function revivedCreature(
 ): BattleCreatureState {
   return {
     ...battleCreatureStateAfterHitPointIncrease(
-      creature,
+      creatureHeadsAfterRevival(creature),
       Hp(
         Math.min(
           Number(effectiveHitPointMaximum(creature)),
@@ -2038,19 +2133,37 @@ export function revivedCreature(
   };
 }
 
+/**
+ * The creature at the end of its own turn, its heads grown and the Hit Points
+ * they regain (Multiple Heads).
+ */
+export function creatureAfterHeadsGrow(
+  battle: CombatantConditionsBattle,
+  creature: BattleCreatureState,
+): BattleCreatureState {
+  if (zeroHpLifecycleIsTerminal(creature)) return creature;
+  const grown = creatureHeadsAfterOwnTurn(creature);
+  return applyHpHealing(battle, grown.creature, grown.hitPointsRegained);
+}
+
 /** Whether an effect keeps the creature from regaining Hit Points. */
 export function hitPointRegainPrevented(
+  battle: CombatantConditionsBattle,
   combatant: BattleCreatureState,
 ): boolean {
   return combatant.activeEffects.some(
     (effect) =>
       effect.kind === "hitPointRegainPrevented" ||
-      conditionPreventsHitPointRegain(combatant, effect),
+      conditionPreventsHitPointRegain(battle, combatant, effect),
   );
 }
 
-/** A condition effect's clause holds while its condition affects the creature. */
+/**
+ * A condition effect's clause holds while its condition affects the creature,
+ * so an aura or a worn item that makes the creature immune lifts it too.
+ */
 function conditionPreventsHitPointRegain(
+  battle: CombatantConditionsBattle,
   combatant: BattleCreatureState,
   effect: BattleActiveEffect,
 ): boolean {
@@ -2058,7 +2171,7 @@ function conditionPreventsHitPointRegain(
     isConditionActiveEffect(effect) &&
     effect.preventsHitPointRegain === true &&
     effect.conditions.some((condition) =>
-      hasCondition(combatantOwnConditions(combatant), condition),
+      hasCondition(combatantConditions(battle, combatant), condition),
     )
   );
 }
@@ -2169,10 +2282,11 @@ export function startTurnDeathSavingThrowRequired(
 // so `resolveOrderedDeathSavingThrowOccurrence`, the sole caller, enforces once
 // per turn via `startTurnOccurrenceHandlesForState`.
 export function applyStartTurnDeathSavingThrow(
-  combatants: ReadonlyMap<CombatantId, BattleCreatureState>,
+  battle: CombatantConditionsBattle,
   actorId: CombatantId,
   roll: DeathSavingThrowRoll,
 ): ReadonlyMap<CombatantId, BattleCreatureState> {
+  const { combatants } = battle;
   const combatant = combatants.get(actorId);
   if (!startTurnDeathSavingThrowRequired(combatant)) {
     return combatants;
@@ -2181,7 +2295,7 @@ export function applyStartTurnDeathSavingThrow(
   const deathSavingThrow = resolveDeathSavingThrow(
     combatant.zeroHpLifecycle.deathSaves,
     roll,
-    hitPointRegainPrevented(combatant) ? "prevented" : "possible",
+    hitPointRegainPrevented(battle, combatant) ? "prevented" : "possible",
   );
   const recoveredHitPoint = deathSavingThrowRegainedHitPoint(
     deathSavingThrow.outcome,
@@ -2215,7 +2329,11 @@ export function deathSavingThrowHole(
     combatantId: actor.combatantId,
     // A Death Saving Throw is a saving throw: Bless's d4, an aura's bonus
     // and Holy Aura's Advantage reach it. Beacon of Hope names it.
-    ...(emanationAuraGrantsSavingThrowAdvantage(state, actor.combatantId) ||
+    ...(emanationAuraGrantsSavingThrowAdvantage(
+      state,
+      actor.combatantId,
+      null,
+    ) ||
     actor.activeEffects.some(
       (effect) => effect.kind === "deathSavingThrowAdvantage",
     )

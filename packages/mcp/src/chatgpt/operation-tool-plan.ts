@@ -265,6 +265,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
   },
   procedureBindings: {
     effectOccurrenceSource: internal(),
+    heldChargedItem: internal(),
     heldConsumable: internal(),
     spellInvocation: refine("spellOperations"),
     unavailableSpellInvocation: unavailable(),
@@ -277,6 +278,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     attack: tool("attack"),
     bonusActionOption: refine("statBlockBonusActions"),
     effectOccurrenceSource: internal(),
+    emanationAura: tool("report_aura_members"),
     multiattack: tool("multiattack"),
     spellcasting: refine("spellOperations"),
     unarmedStrike: tool("attack"),

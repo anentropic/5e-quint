@@ -5,6 +5,7 @@ import { armorClass } from "@dnd/shared-algebras/armor-class-algebra";
 import { statBlockId } from "@dnd/shared/game-facts";
 import { classLevel, Hp } from "@dnd/shared/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
+import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
@@ -46,6 +47,7 @@ import {
   battleAfterAttack,
   battleAfterOpportunityAttack,
   battleAfterReadiedAttack,
+  battleSessionWith,
   battleWith,
   combatantHasCondition,
   concentrates,
@@ -55,6 +57,7 @@ import {
   MISS,
   monster,
   offeredActsRoundTrip,
+  readBack,
   rolledAttack,
   snapshotRoundTrip,
   withImmunityTo,
@@ -661,5 +664,52 @@ describe("battle runtime: the roper's six tentacles", () => {
 
     expect(offeredTargets(freed)).toContain(fighterId);
     expectHeldAndPoisoned(holding([fighterId], freed));
+  });
+});
+
+describe("battle runtime: a saved battle with the roper's tentacles", () => {
+  const [other] = goblins;
+  if (other === undefined) throw new Error("Expected another target.");
+  const session = battleSessionWith("roper", {
+    others: [monster("goblin_warrior", other, 5)],
+  });
+  const held = holding([fighterId], session.state);
+  const poisonedEnded = battleAfterConditionRemoval(
+    held,
+    fighterId,
+    "poisoned",
+  );
+
+  test.each([
+    ["holding a Poisoned creature", held],
+    ["holding a creature that is no longer Poisoned", poisonedEnded],
+    [
+      "with five destroyed and one holding",
+      afterFreeTentaclesDestroyed(held, 5),
+    ],
+  ])("reads back %s", (_when, state) => {
+    const restored = Result.getOrThrow(readBack(session, state));
+
+    expect(restored.grapples).toEqual(state.grapples);
+    expect(offeredTargets(restored)).toEqual(offeredTargets(state));
+  });
+
+  test("is refused when more tentacles hold or are destroyed than it has", () => {
+    const { grapples } = holding([fighterId, other], session.state);
+    const state = { ...afterFreeTentaclesDestroyed(held, 5), grapples };
+
+    expect(Result.isFailure(readBack(session, state))).toBe(true);
+  });
+
+  test("is refused with a grapple whose tentacle can't be destroyed", () => {
+    const grapples = held.grapples.map((link) => {
+      if (!("attackProcedureRef" in link)) return link;
+      const { destructiblePart: _part, ...indestructible } = link;
+      return indestructible;
+    });
+
+    expect(Result.isFailure(readBack(session, { ...held, grapples }))).toBe(
+      true,
+    );
   });
 });

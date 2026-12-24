@@ -10,7 +10,10 @@ import {
   StatBlockLeveledSpellAccessSchema,
   StatBlockLeveledSpellInvocationResourceSchema,
 } from "../procedure-execution/spell-invocation-codecs.ts";
-import { ElapsedTimeTicksSchema } from "@dnd/shared/elapsed-time";
+import {
+  ElapsedTimeTicksSchema,
+  TIME_SPAN_UNITS,
+} from "@dnd/shared/elapsed-time";
 import { semanticRefinement } from "@dnd/shared/semantic-refinement";
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE
@@ -30,7 +33,9 @@ import {
   DifficultyClass,
   MovementDeltaFeet,
   MovementFeet,
+  ResourceCount,
   SpellSlotLevel,
+  SpellSlotPool,
 } from "@dnd/shared/types";
 import {
   AbilitySchema,
@@ -120,6 +125,26 @@ export const BattleD20RollModifierDeltaSchema = Schema.Union([
 export const SpellDamageSchema = Schema.Struct({
   expr: DiceExprSchema,
   damageType: DamageTypeSchema,
+});
+
+export const PointOriginWallTargetingSchema = Schema.Struct({
+  kind: Schema.Literal("pointOriginWall"),
+  maxLengthFeet: MovementFeet,
+  maxRingDiameterFeet: MovementFeet,
+  maxHeightFeet: MovementFeet,
+  thicknessFeet: MovementFeet,
+  opaque: Schema.Literal(true),
+  damagingSideReachFeet: MovementFeet,
+});
+
+export const PointOriginDeflectingWallTargetingSchema = Schema.Struct({
+  kind: Schema.Literal("pointOriginDeflectingWall"),
+  maxLengthFeet: MovementFeet,
+  maxHeightFeet: MovementFeet,
+  thicknessFeet: MovementFeet,
+  deflectsOrdinaryProjectiles: Schema.Literal(true),
+  stopsGasesAndGaseousCreatures: Schema.Literal(true),
+  stopsFlyersUpToSize: Schema.Literal("small"),
 });
 
 export const BattleConditionSchema = Schema.Literals(ALL_CONDITIONS);
@@ -478,6 +503,19 @@ const StatBlockAttackTimedConditionRiderSchema = Schema.Union([
   Schema.Struct({
     condition: Schema.Literal("poisoned"),
     expiresAt: Schema.Literal("after_battle"),
+    laterSave: Schema.Struct({
+      ability: AbilitySchema,
+      dc: DifficultyClass,
+      comes: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("afterEachLongRest") }),
+        Schema.Struct({
+          kind: Schema.Literal("every"),
+          amount: PositiveIntegerSchema,
+          unit: Schema.Literals(TIME_SPAN_UNITS),
+        }),
+      ]),
+      failureHitPointMaximumDecrease: DiceExprSchema,
+    }),
   }),
 ]);
 
@@ -847,6 +885,7 @@ export const SpellEffectSpellAccessSchema = Schema.Struct({
 
 export const SpellSlotInvocationResourceSchema = Schema.Struct({
   tag: Schema.Literal("spellSlot"),
+  slotPool: SpellSlotPool,
   slotLevel: SpellSlotLevel,
 });
 
@@ -867,10 +906,17 @@ export const SpellAccessFreeCastExecutionResourceSchema = Schema.Struct({
   resourcePoolRef: BattleResourcePoolExecutionRef,
 });
 
+export const HeldItemChargesInvocationResourceSchema = Schema.Struct({
+  tag: Schema.Literal("heldItemCharges"),
+  castLevel: SpellSlotLevel,
+  chargeCost: ResourceCount,
+});
+
 export const LeveledSpellInvocationResourceSchema = Schema.Union([
   StatBlockLeveledSpellInvocationResourceSchema,
   SpellSlotInvocationResourceSchema,
   SpellAccessFreeCastInvocationResourceSchema,
+  HeldItemChargesInvocationResourceSchema,
 ]);
 
 export const SingleCreatureOrObjectSpellTargetingSchema = Schema.Struct({
