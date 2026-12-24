@@ -4,7 +4,7 @@
 // Resistance to Fire damage while you hold this staff."
 import type { BattleRuntimeSession, CombatantId } from "@dnd/battle-runtime";
 import { battleAreaId } from "@dnd/battle-runtime";
-import { DAMAGE_TYPES } from "@dnd/shared/types";
+import { abilityScore, DAMAGE_TYPES } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
 import { combatantHasDamageResistance } from "../../battle-runtime/src/battle-reducer/damage-helpers.ts";
 import { withKilledCreature } from "../../battle-runtime/src/revivify.test-support.ts";
@@ -80,14 +80,21 @@ describe("a Staff of Fire", () => {
     expect(offers(2)).toEqual([burningHands]);
     expect(offers(0)).toEqual([]);
 
-    const { session } = chargedItemBattle(wizard(), staff());
+    const build = wizard();
+    const { session } = chargedItemBattle(
+      {
+        ...build,
+        abilityScores: { ...build.abilityScores, int: abilityScore(16) },
+      },
+      staff(),
+    );
     for (const spellId of ["burning_hands", "fireball"])
       expect(
         requireHoleFromList(
           staffCast(session, spellId).initialHoles,
           "savingThrowOutcome",
         ).dc,
-      ).toEqual({ kind: "caster_spell_save_dc" });
+      ).toEqual({ kind: "fixed", dc: 14 });
   });
 
   test("Burning Hands takes 1 charge", () => {
