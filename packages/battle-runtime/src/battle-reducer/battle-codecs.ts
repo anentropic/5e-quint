@@ -959,6 +959,11 @@ const UnitFeatureAreaInputRequestSchema = Schema.Struct({
     AttackActionAreaSaveDamageReplacementProcedureExecutionSchema.fields.breath
       .fields.area.fields.shapeChoice,
 });
+const UnitFeaturePointOriginSphereAreaInputRequestSchema = Schema.Struct({
+  kind: Schema.Literal("pointOriginSphereSaveDamageArea"),
+  rangeFeet: MovementFeet,
+  radiusFeet: MovementFeet,
+});
 const ThrownWeaponLandingFactSchema = Schema.Struct({
   kind: Schema.Literal("thrownWeaponLanding"),
   attackerId: CombatantId,
@@ -4473,6 +4478,26 @@ const BattleHolePayloadMembers = [
       ability: AbilitySchema,
       dc: DcSourceSchema,
       areaInput: UnitFeatureAreaInputRequestSchema,
+      targetSpatialFactRequest: Schema.optionalKey(Schema.Never),
+      targetIds: Schema.Array(CombatantId),
+      targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
+      targetBonuses: Schema.Array(BattleSavingThrowBonusProjectionSchema),
+      targetAutomaticFailures: Schema.Array(
+        BattleSavingThrowAutomaticFailureProjectionSchema,
+      ),
+      relationshipFactRequest: Schema.optionalKey(
+        BattleSavingThrowRelationshipFactRequestSchema,
+      ),
+    },
+    SavingThrowAfterRollHoleOptionsFields,
+  ),
+  pairedBattleHoleMemberWithFields(
+    {
+      ...BattleHoleBaseFieldsSchema,
+      kind: Schema.Literal("savingThrowOutcome"),
+      ability: AbilitySchema,
+      dc: DcSourceSchema,
+      areaInput: UnitFeaturePointOriginSphereAreaInputRequestSchema,
       targetSpatialFactRequest: Schema.optionalKey(Schema.Never),
       targetIds: Schema.Array(CombatantId),
       targetRollModes: Schema.Array(BattleSavingThrowRollModeProjectionSchema),
@@ -11057,6 +11082,7 @@ function serializedRuntimeCommandReferencePolicy(
       changeWeaponAfterAttack: actorOwned,
       consumeHeldPotion: actorOwned,
       activateHeldItemCharge: actorOwned,
+      throwWornItemCharges: actorOwned,
       rollHeldItemDestruction: actorOwned,
       changeWeaponGrip: actorOwned,
       exchangeSpellSlotForFeatureUse: actorOwned,
@@ -11139,6 +11165,7 @@ function characterProcedureBindingKind(
   | "effectOccurrenceSource"
   | "heldConsumable"
   | "heldChargedItem"
+  | "wornChargedItem"
   | undefined {
   return characterProcedureBinding(combatants, combatantId, procedureRef)
     ?.procedure.kind;

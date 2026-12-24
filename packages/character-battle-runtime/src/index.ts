@@ -76,8 +76,8 @@ import {
   Hp,
   abilityModifier,
   resourceCount,
-  type Condition,
   type ResourceCount,
+  type Condition,
   type SpellSlotLevel,
 } from "@dnd/shared/types";
 import {
@@ -86,7 +86,11 @@ import {
   deathSaveStateIsStable,
   deathSaveStateSuccesses,
 } from "@dnd/shared-algebras/death-saves-algebra";
-import type { WornItem } from "@dnd/shared-algebras/worn-item-algebra";
+import {
+  wornItemChargesLeft,
+  wornItemWithChargesLeft,
+  type WornItem,
+} from "@dnd/shared-algebras/worn-item-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import type { UnitRecord } from "@dnd/surface/surface/types";
@@ -495,8 +499,9 @@ function settleHeldItemFromBattle<History extends BattleSheetHistory>(input: {
 
 /**
  * The items worn in the battle must be the ones its opening Sheet wears, with
- * the benefits their records give. The battle keeps the Attunement it started
- * with; the Sheet's may have changed since.
+ * the benefits their records give, and no more charges to throw than they
+ * opened with. The battle keeps the Attunement it started with; the Sheet's may
+ * have changed since.
  */
 export function validateCharacterBattleWornItems(input: {
   readonly origin: CharacterBattleCreatureState["origin"];
@@ -506,16 +511,25 @@ export function validateCharacterBattleWornItems(input: {
   const { origin, equipment, unitLibrary } = input;
   const bindings = (items: readonly WornItem[]) =>
     canonicalStructuralKey(
-      items.map(({ instanceId, unitId, benefits }) => ({
-        instanceId,
-        unitId,
-        benefits,
-      })),
+      items.map((item) => {
+        const { instanceId, unitId, benefits } = wornItemWithChargesLeft(
+          item,
+          resourceCount(0),
+        );
+        return { instanceId, unitId, benefits };
+      }),
     );
   const opening = characterBuildWornItems({ equipment, unitLibrary });
+  const worn = origin.selectedLoadout.wornItems ?? [];
   return Result.isSuccess(opening) &&
-    bindings(opening.success) ===
-      bindings(origin.selectedLoadout.wornItems ?? [])
+    bindings(opening.success) === bindings(worn) &&
+    !worn.some((item, index) => {
+      const opened = opening.success[index];
+      return (
+        opened !== undefined &&
+        (wornItemChargesLeft(item) ?? 0) > (wornItemChargesLeft(opened) ?? 0)
+      );
+    })
     ? Result.succeed(undefined)
     : characterBattleHandoffValidationIssue(
         "wornItemOwnershipMismatch",
@@ -523,9 +537,25 @@ export function validateCharacterBattleWornItems(input: {
       );
 }
 
+/** The owned copies, without the charges that the battle threw off worn items. */
+function ownedAfterThrownCharges(
+  { owned }: CharacterBuildEquipment,
+  wornInBattle: readonly WornItem[],
+): CharacterBuildEquipment["owned"] {
+  return owned.map((item) => {
+    if (item.kind !== "itemInstance") return item;
+    const worn = wornInBattle.find(
+      ({ instanceId }) => instanceId === item.instanceId,
+    );
+    const remaining = worn && wornItemChargesLeft(worn);
+    return remaining === undefined ? item : { ...item, remaining };
+  });
+}
+
 /**
- * An item that fell to the ground in the battle is still owned, not worn. A
- * character the battle killed is no longer attuned to anything.
+ * An item that fell to the ground in the battle is still owned, not worn, with
+ * the charges it has left. A character the battle killed is no longer attuned
+ * to anything.
  */
 function settleWornItemsFromBattle<History extends BattleSheetHistory>(input: {
   readonly sheet: CharacterSheet<History>;
@@ -549,6 +579,10 @@ function settleWornItemsFromBattle<History extends BattleSheetHistory>(input: {
         unitLibrary,
         equipment: {
           ...equipment,
+          owned: ownedAfterThrownCharges(
+            equipment,
+            origin.selectedLoadout.wornItems ?? [],
+          ),
           loadout:
             first === undefined
               ? loadout

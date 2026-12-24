@@ -2356,3 +2356,33 @@ say which comes first, or what a second failed save does.
 [Save](packages/battle-runtime/src/battle-reducer/held-item-saving-throw.ts) ·
 [Charge](packages/battle-runtime/src/battle-reducer/held-item-charge-activation.ts) ·
 [Rule core](packages/shared-algebras/proofs/rule-core/held-item-saving-throw-core.qnt).
+
+## A164: Beads thrown from a Necklace of Fireballs detonate together, and nobody casts a spell
+
+**Assumption:** The wearer throws one or more beads with one Magic action, all
+to the same point, and they detonate as one Fireball. The detonation is an
+effect of the item. Counterspell doesn't answer it, it needs no components or
+free hand, and it isn't a spell its wearer has cast. It is magical, so Magic
+Resistance applies to the save and it doesn't reach into an Antimagic Field.
+
+The necklace must be worn. A creature in a Wild Shape form throws no beads. A
+bead that was thrown never returns, and a necklace without beads stays with its
+owner and does nothing.
+
+Every creature in the area takes its damage at once. What each one takes is
+worked out before any of them takes it, so a protection that one creature's
+Concentration gives another still counts for this detonation. The creatures
+then answer for their own damage in the order the table names them.
+
+**Rules basis / gap:** `.references/srd-5.2.1/magic-items.md`, "Necklace of
+Fireballs": "You can take a Magic action to detach a bead and throw it up to 60
+feet away. When it reaches the end of its trajectory, the bead detonates as a
+level 3 _Fireball_ (save DC 15)." "You can hurl multiple beads, or even the
+whole necklace, at one time." It doesn't say whether the wearer casts the
+spell, where several beads land, or what becomes of an empty necklace.
+`.references/srd-5.2.1/playing-the-game.md`, "Damage against Multiple Targets":
+"roll the damage once for all the targets".
+
+[Throw](packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts) ·
+[Damage](packages/battle-runtime/src/battle-reducer/saved-area-damage.ts) ·
+[Rule core](packages/shared-algebras/proofs/rule-core/worn-item-detonation-core.qnt).
