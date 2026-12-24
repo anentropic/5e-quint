@@ -98,6 +98,9 @@ const dealsOrdinaryDamage: Answer = (hole) =>
     ? { value: { kind: "ordinaryDamage" } }
     : undefined;
 
+const succeedsDeathSave: Answer = (hole) =>
+  hole.kind === "deathSavingThrow" ? { value: 12 } : undefined;
+
 const endsPoisoned: Answer = (hole) =>
   hole.kind === "conditionChoice" ? { value: "poisoned" } : undefined;
 
@@ -249,6 +252,41 @@ describe.each(SURFACES)("attacks at 0 Hit Points on the %s surface", (on) => {
         });
         await table.endTurn();
         await table.goesOn();
+      });
+    });
+
+    // Within 5 feet of an Unconscious target the second hit is critical.
+    it("starts Death Saving Throws with a Multiattack's second Bite", async () => {
+      await Table.play(on, againstCleric("phase_spider", 5), async (table) => {
+        await table.act(({ label }) => label === "Multiattack", []);
+        await bites(table, CLERIC);
+        expect(await creature(table, CLERIC)).toMatchObject({
+          zeroHpLifecycle: STABLE,
+        });
+        await bites(table, CLERIC);
+        expect(await creature(table, CLERIC)).toMatchObject({
+          hp: 0,
+          zeroHpLifecycle: {
+            deathSaves: {
+              tag: "dying",
+              deathSaves: { successes: 0, failures: 2 },
+            },
+          },
+        });
+
+        await table.act(casts("End Turn"), [succeedsDeathSave]);
+        await table.endTurn();
+        await cures(table, CLERIC);
+        await table.endTurn();
+        expect(await sheetAfter(table, CLERIC)).toMatchObject({
+          hitPoints: {
+            tag: "zero",
+            lifecycle: {
+              tag: "unstable",
+              deathSaves: { successes: 1, failures: 2 },
+            },
+          },
+        });
       });
     });
 

@@ -3532,9 +3532,11 @@ same. "Gibbering Mouther," Bite: "The target dies if it is reduced to 0 Hit
 Points by this attack. Its body is then absorbed into the mouther, leaving only
 equipment behind." `.references/srd-5.2.1/playing-the-game.md`, "Dropping to 0
 Hit Points," has a monster die at once, and a character die when the damage left
-over equals or exceeds its Hit Point maximum. Nothing says whether "becomes
-Stable" replaces those deaths. It is read as replacing the first, since the
-sentence says "the target" of any creature, and not Instant Death.
+over equals or exceeds its Hit Point maximum. "Exceptions Supersede General
+Rules" in the same file lets a monster's ability replace such a rule, and
+"becomes Stable" says "the target" of any creature, so a monster doesn't die at
+once. How far the exception reaches isn't said. It is read as not replacing
+Instant Death, which is about the damage left over.
 
 [The drop to 0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
 [The conditions](packages/battle-runtime/src/battle-reducer/stat-block-timed-condition.ts) ·
