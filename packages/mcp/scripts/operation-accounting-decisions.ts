@@ -2739,6 +2739,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    turnEndEtherealPhase: account(
+      "dispatch",
+      "turnEndEtherealPhase",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     chosenDamageResistance: account(
       "dispatch",
       "chosenDamageResistance",
@@ -3482,6 +3491,15 @@ export const OPERATION_ACCOUNTING = {
     meleeHitRetaliatoryDamage: account(
       "operation",
       "cast:meleeHitRetaliatoryDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    turnEndEtherealPhase: account(
+      "operation",
+      "cast:turnEndEtherealPhase",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

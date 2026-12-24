@@ -723,26 +723,27 @@
     },
     {
       "catalogStatus": "installed",
-      "claimTag": "unsupported-profile",
+      "claimTag": "profile-subset-supported",
       "closureKinds": [
-        "follow-up-split"
+        "outside-battle-runtime"
       ],
       "collectionId": "srd-5.2.1",
       "executableMechanics": true,
       "kind": "spell",
-      "reason": "L3-FOLLOWUP-BLINK-PLANAR-PHASE-LIFECYCLE: Promote Blink's typed planar phase lifecycle as a Spell Effect using Surface phase-transition facts, caster-turn-end random-table branch, already-on-Ethereal spell-ending predicate, origin-space tracking, Ethereal-only interaction limits, start-of-next-turn and spell-end return placement, caller/table-supplied plane occupancy, visible-unoccupied return choices, and nearest-unoccupied fallback witnesses. Owner: future planar phase lifecycle Spell Effect owner plus table/spatial plane-position witness owner. Required output: Supported-profile or profile-subset-supported Blink claim with deterministic admission/projection evidence, focused runtime tests, and promoted Quint/runtime parity for the planar phase lifecycle without storing durable map or plane-position state and without dispatching on Blink id, name, or provenance.",
+      "reason": "Those owners end or suppress the ongoing spell occurrences they track. This spell's effect isn't among them yet, so the table settles both.; Nothing else the runtime models takes a creature to the Ethereal Plane, and this spell has its caster back before its next roll, so neither comes up in a battle on one plane.",
       "selectedIdentity": {
-        "reason": "Selected identity replay evidence is only required for supported profile claims.",
-        "status": "not-required"
+        "owner": "battle-runtime deterministic Blink admission owner",
+        "reason": "Focused runtime tests bind the authored SRD Unit identity to the supported subset; no selected-identity replay profile is claimed.",
+        "status": "not-applicable"
       },
       "sourceRecordPath": "packages/surface/content/blink.json",
       "sourceRows": [
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Sorcerer spell list Blink",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_blink",
           "levelBand": "spell-level-3",
           "rowKind": "spell-unit-pressure",
@@ -751,14 +752,14 @@
             "lineStart": 8160,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Wizard spell list Blink",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_blink",
           "levelBand": "spell-level-3",
           "rowKind": "spell-unit-pressure",
@@ -767,10 +768,10 @@
             "lineStart": 10754,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         }
       ],
-      "status": "blocked-follow-up-split",
+      "status": "closed-outside-battle-runtime-boundary",
       "strictTargetClosed": true,
       "unitId": "blink"
     },
@@ -8338,13 +8339,14 @@
       ]
     },
     {
-      "count": 34,
+      "count": 35,
       "description": "The remaining residuals are explicitly outside promoted battle-runtime ownership.",
       "status": "closed-outside-battle-runtime-boundary",
       "unitIds": [
         "banishment",
         "bestow_curse",
         "blight",
+        "blink",
         "call_lightning",
         "compulsion",
         "confusion",
@@ -8379,11 +8381,10 @@
       ]
     },
     {
-      "count": 8,
+      "count": 7,
       "description": "The Unit claim records concrete smaller follow-up splits for the remaining executable owner work.",
       "status": "blocked-follow-up-split",
       "unitIds": [
-        "blink",
         "dispel_magic",
         "gaseous_form",
         "glyph_of_warding",
@@ -8430,8 +8431,8 @@
       "numerator": 951,
       "percent": "99.7%",
       "rowsByStatus": {
-        "accepted": 631,
-        "accepted-no-battle-effect": 320,
+        "accepted": 633,
+        "accepted-no-battle-effect": 318,
         "owner-evidence-required": 3
       }
     },
@@ -19119,17 +19120,17 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 264,
-      "numerator": 264,
+      "denominator": 265,
+      "numerator": 265,
       "percent": "100%"
     },
     "readyRowsByStatus": {
-      "not-applicable": 55,
+      "not-applicable": 56,
       "witness-present": 209
     },
     "rowsByStatus": {
-      "not-applicable": 55,
-      "not-required": 65,
+      "not-applicable": 56,
+      "not-required": 64,
       "witness-present": 209
     }
   },
@@ -20972,16 +20973,16 @@
   "summary": {
     "candidateUnitIdsBeforeExclusions": 354,
     "groupsByClaimTag": {
-      "profile-subset-supported": 57,
+      "profile-subset-supported": 58,
       "supported-profile": 207,
-      "unsupported-profile": 65
+      "unsupported-profile": 64
     },
     "groupsByStatus": {
-      "blocked-follow-up-split": 8,
+      "blocked-follow-up-split": 7,
       "closed-character-fact-and-runtime-detached-split": 4,
       "closed-companion-control-boundary": 4,
       "closed-later-level-only": 1,
-      "closed-outside-battle-runtime-boundary": 34,
+      "closed-outside-battle-runtime-boundary": 35,
       "closed-runtime-detached-table-adjudication": 71,
       "supported-profile": 207
     },

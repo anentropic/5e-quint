@@ -12,7 +12,10 @@ import {
   combatantConditions,
   type CombatantConditionsBattle,
 } from "./combatant-conditions.ts";
-import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
+import {
+  awayFromBattlefieldPlace,
+  combatantIsAwayFromBattlefield,
+} from "./away-from-battlefield.ts";
 import { hasOpportunityAttackReactionOfAHead } from "./multiple-heads.ts";
 import { isIncapacitated } from "@dnd/shared-algebras/conditions-algebra";
 import type {
@@ -76,7 +79,10 @@ export function combatantCanSee(
 ): boolean {
   const viewer = state.combatants.get(viewerId);
   const seen = state.combatants.get(seenId);
-  if ([viewer, seen].some(combatantIsAwayFromBattlefield)) return false;
+  if (combatantIsAwayFromBattlefield(viewer)) return false;
+  const seenPlace = seen === undefined ? null : awayFromBattlefieldPlace(seen);
+  // See Invisibility and Truesight reach the Ethereal Plane, and nowhere else.
+  if (seenPlace !== null && seenPlace !== "etherealPlane") return false;
   const facts = gatherObserverSightFacts({
     state,
     observer: viewer,

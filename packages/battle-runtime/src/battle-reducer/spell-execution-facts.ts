@@ -129,6 +129,7 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
   },
   chosenDamageResistance: { executionClass: "actionCast" },
   meleeHitRetaliatoryDamage: { executionClass: "actionCast" },
+  turnEndEtherealPhase: { executionClass: "actionCast" },
   spellEmanationAura: { executionClass: "actionCast" },
   persistentAreaSaveDamage: { executionClass: "actionCast" },
   compelledNextTurnBehavior: {
