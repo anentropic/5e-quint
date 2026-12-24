@@ -5,14 +5,13 @@ import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import {
-  validateRolledDiceFillForDiceExpr,
-  type BattleCreatureState,
-  type BattleFill,
-  type BattleHoleId,
-  type BattleState,
-  type BattleUnitFeatureRollHole,
-  type BattleUnitFeatureSavingThrowOutcomeHole,
+import { Result } from "effect";
+import type {
+  BattleCreatureState,
+  BattleFill,
+  BattleHoleId,
+  BattleState,
+  BattleUnitFeatureSavingThrowOutcomeHole,
 } from "../battle-state-execution.ts";
 import type { HeldConsumableOutcome } from "../held-consumable.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
@@ -20,8 +19,9 @@ import { optionalProperty } from "../optional-property.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import {
   applyAvailableSpellDamageReduction,
-  damageAmountByTypeAfterTargetAdjustments,
   damageAmountByTypeEntriesToMap,
+  damageTakenByTarget,
+  type DamageTaken,
   spellDamageReductionRollForTarget,
 } from "./damage-helpers.ts";
 import {
@@ -38,6 +38,8 @@ import {
   creatureWithPotionEffect,
   invalidPotionFill,
   potionOutcomeResult,
+  potionRoll,
+  potionRollHole,
   stateWithCreature,
   type PotionOutcomeInput,
   type PotionOutcomeResolution,
@@ -91,41 +93,29 @@ export function resolvePotionPoison(
     : unexpectedPoisonFill(input);
 }
 
-function poisonDamageRollHole({
-  outcome: {
-    damage: { amount, damageType },
-  },
-  holeKey,
-}: PoisonInput): BattleUnitFeatureRollHole {
-  const key = holeKey("poison-damage");
-  return {
-    kind: "rolledDice",
-    holeId: holeId(key),
-    holeInstanceKey: holeInstanceKey(key),
-    label: `Potion ${damageType} damage (${amount.dice}d${amount.dieSize})`,
-  };
-}
-
 function poisonDamage(input: PoisonInput): Resolved<PoisonDamaged> {
   const { opening, subject, fills, outcome } = input;
+  const { amount, damageType } = outcome.damage;
   const rolls = fillsOfKind(fills, "rolledDice");
-  const rollHole = poisonDamageRollHole(input);
-  const roll = rolledDiceFillForHole(rolls, rollHole);
-  if (roll === undefined)
+  const rollHole = potionRollHole(
+    input,
+    "poison-damage",
+    `Potion ${damageType} damage (${amount.dice}d${amount.dieSize})`,
+  );
+  const rollFill = rolledDiceFillForHole(rolls, rollHole);
+  if (rollFill === undefined)
     return potionOutcomeResult(needsHolesResult(opening, subject, [rollHole]));
-  if (roll.weaponDamageDiceRollChoice !== undefined)
-    return unexpectedPoisonFill(input);
-  const issue = validateRolledDiceFillForDiceExpr(roll, outcome.damage.amount);
-  if (issue !== null) return invalidPotionFill(input, issue);
-  const reduced = reducedPoisonDamage(input, rolls, roll);
+  const roll = potionRoll(rollFill, rollHole, amount);
+  if (Result.isFailure(roll)) return invalidPotionFill(input, roll.failure);
+  const reduced = reducedPoisonDamage(input, rolls, roll.success);
   return reduced.tag === "ok"
-    ? appliedPoisonDamage(input, reduced, roll)
+    ? appliedPoisonDamage(input, reduced, roll.success)
     : reduced;
 }
 
 type ReducedPoisonDamage = {
   readonly target: BattleCreatureState;
-  readonly damageAmount: number;
+  readonly damage: DamageTaken;
   readonly holeIds: readonly BattleHoleId[];
 };
 
@@ -158,11 +148,7 @@ function reducedPoisonDamage(
   return {
     tag: "ok",
     target: reduced.target,
-    damageAmount: damageAmountByTypeAfterTargetAdjustments(
-      used,
-      reduced.target,
-      reduced.damageByType,
-    ),
+    damage: damageTakenByTarget(used, reduced.target, reduced.damageByType),
     holeIds: [
       roll.holeId,
       ...(reductionRoll === undefined ? [] : [reductionRoll.holeId]),
@@ -185,7 +171,7 @@ function poisonGiver({
 
 function appliedPoisonDamage(
   input: PoisonInput,
-  { target, damageAmount, holeIds }: ReducedPoisonDamage,
+  { target, damage, holeIds }: ReducedPoisonDamage,
   roll: RolledDiceFill,
 ): Resolved<PoisonDamaged> {
   const { opening, used, subject, fills } = input;
@@ -194,7 +180,7 @@ function appliedPoisonDamage(
     subject,
     fills,
     target,
-    damageAmount,
+    damageAmount: damage.damageAmount,
     damageRollHoleId: roll.holeId,
     ...optionalProperty("damageSourceId", poisonGiver(input)),
   });
@@ -203,7 +189,7 @@ function appliedPoisonDamage(
     application: {
       state: used,
       target,
-      damageAmount,
+      ...damage,
       deathFailuresAtZeroHp: 1,
       ...optionalProperty("damageSourceId", poisonGiver(input)),
       ...lifecycle.answers,

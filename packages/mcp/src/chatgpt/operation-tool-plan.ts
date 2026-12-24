@@ -103,6 +103,9 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     "action.shakeAwakeFromStagedCondition":
       BATTLE_SUBJECT_EXPOSURE["action.shakeAwakeFromStagedCondition"],
     "action.shove": BATTLE_SUBJECT_EXPOSURE["action.shove"],
+    "action.stanchWound": BATTLE_SUBJECT_EXPOSURE["action.stanchWound"],
+    "action.detachCreature": BATTLE_SUBJECT_EXPOSURE["action.detachCreature"],
+    "action.extinguishFire": BATTLE_SUBJECT_EXPOSURE["action.extinguishFire"],
     "runtimeCommand.interactWithObject":
       BATTLE_SUBJECT_EXPOSURE["runtimeCommand.interactWithObject"],
     "runtimeCommand.pickUpHeldWeapon":
@@ -276,6 +279,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     attack: tool("attack"),
     bonusActionOption: refine("statBlockBonusActions"),
     effectOccurrenceSource: internal(),
+    emanationAura: tool("report_aura_members"),
     multiattack: tool("multiattack"),
     spellcasting: refine("spellOperations"),
     unarmedStrike: tool("attack"),

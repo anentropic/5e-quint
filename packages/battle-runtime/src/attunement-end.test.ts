@@ -24,6 +24,7 @@ import type {
   CharacterBattleAttunementEndInit,
   CharacterBattleCombatantInit,
 } from "./battle-init.ts";
+import { creatureWithoutAttunement } from "./attunement-end.ts";
 import type { BattleRuntimeSession } from "./battle-runtime-context.ts";
 import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
 import {
@@ -92,6 +93,7 @@ type WearerWeapon = ReturnType<typeof testCharacterWeaponAttackForUnit>;
 function wearerSeed(
   boosted: boolean,
   attack: WearerWeapon = testLongswordAttack(),
+  alsoCleric = false,
 ): CharacterBattleCombatantInit {
   const ability = abilityModifier(boosted ? 4 : 2);
   const spellcasting = wizardSpellcasting({
@@ -107,6 +109,7 @@ function wearerSeed(
     classLevels: [
       { className: "fighter", level: 1 },
       { className: "wizard", level: 1 },
+      ...(alsoCleric ? [{ className: "cleric", level: 1 } as const] : []),
     ],
     currentHp: 0,
     maxHp: boosted ? 30 : 20,
@@ -157,6 +160,18 @@ function wearerSeed(
         tag: "classSpellcasting",
         className: "wizard",
         abilityModifier: ability,
+        ...(alsoCleric
+          ? {
+              otherClasses: [
+                {
+                  className: "cleric",
+                  abilityModifier: abilityModifier(3),
+                  cantrips: [],
+                  preparedSpells: [],
+                } as const,
+              ],
+            }
+          : {}),
       },
       spellSlotExpenditures: [
         { spellLevel: 1, expended: 1 },
@@ -167,9 +182,10 @@ function wearerSeed(
 }
 
 function withoutAttunementInit(
-  attack?: WearerWeapon,
+  attack: WearerWeapon | undefined,
+  alsoCleric: boolean,
 ): CharacterBattleAttunementEndInit {
-  const natural = wearerSeed(false, attack).creatureInit;
+  const natural = wearerSeed(false, attack, alsoCleric).creatureInit;
   return {
     armorClass: natural.armorClass,
     maxHp: natural.maxHp,
@@ -186,8 +202,12 @@ function withoutAttunementInit(
   };
 }
 
-function fixture(attack?: WearerWeapon, attackWithoutAttunement = attack) {
-  const seed = wearerSeed(true, attack);
+function fixture(
+  attack?: WearerWeapon,
+  attackWithoutAttunement = attack,
+  alsoCleric = false,
+) {
+  const seed = wearerSeed(true, attack, alsoCleric);
   return startBattleSessionRight({
     battleId: battleId("battle:attunement-core"),
     combatants: [
@@ -196,7 +216,10 @@ function fixture(attack?: WearerWeapon, attackWithoutAttunement = attack) {
         ...seed,
         creatureInit: {
           ...seed.creatureInit,
-          attunementEnd: withoutAttunementInit(attackWithoutAttunement),
+          attunementEnd: withoutAttunementInit(
+            attackWithoutAttunement,
+            alsoCleric,
+          ),
         },
       },
     ],
@@ -286,9 +309,9 @@ test("a fatal Death Saving Throw ends admitted item calculations without refilli
   expect(dead.origin.spellcasting?.spellSlots).toEqual(
     opening.origin.spellcasting?.spellSlots,
   );
-  expect(dead.origin.spellcasting?.spellcastingSource).toMatchObject({
-    abilityModifier: 2,
-  });
+  expect(dead.origin.spellcasting?.classSpellcastings).toMatchObject([
+    { abilityModifier: 2 },
+  ]);
   expect(
     dead.origin.execution.procedureBindings.map(
       (binding) => binding.procedureRef,
@@ -345,6 +368,20 @@ test("ending Attunement leaves a Javelin of Lightning's bolt spent", () => {
   });
 });
 
+test("the end of Attunement changes only the class whose ability the item raised", () => {
+  const actor = wearer(jsonRestored(fixture(undefined, undefined, true)));
+  expect(actor.origin.spellcasting?.classSpellcastings).toEqual([
+    { className: "wizard", abilityModifier: 4 },
+    { className: "cleric", abilityModifier: 3 },
+  ]);
+  expect(
+    creatureWithoutAttunement(actor).origin.spellcasting?.classSpellcastings,
+  ).toEqual([
+    { className: "wizard", abilityModifier: 2 },
+    { className: "cleric", abilityModifier: 3 },
+  ]);
+});
+
 test("retained item-end facts reject a foreign binding and unknown fields before a death can consume them", () => {
   const session = fixture();
   const retained = retainBattleRuntimeContinuation(session, null);
@@ -392,6 +429,44 @@ test("retained item-end facts reject a foreign binding and unknown fields before
   expect(wearer(jsonRestored(session))).toEqual(actor);
 });
 
+test("retained item-end facts reject other spellcasting classes than the wearer's", () => {
+  const session = fixture(undefined, undefined, true);
+  const retained = Result.getOrThrow(
+    retainBattleRuntimeContinuation(session, null),
+  );
+  const actor = wearer(session);
+  const attunement = actor.origin.attunement;
+  if (attunement?.kind !== "available")
+    throw new Error("Expected an available Attunement.");
+  const [wizard, cleric] = attunement.end.classSpellcastings ?? [];
+  if (wizard === undefined || cleric === undefined)
+    throw new Error("Expected both classes' recalculated Spellcasting.");
+  const issueWith = (classSpellcastings: readonly (typeof wizard)[]) => {
+    const saved = structuredClone(retained);
+    const end = { ...attunement.end, classSpellcastings };
+    for (const entry of saved.sessions)
+      Object.assign(entry.state, {
+        combatants: new Map(entry.state.combatants).set(wearerId, {
+          ...actor,
+          origin: { ...actor.origin, attunement: { kind: "available", end } },
+        }),
+      });
+    const restored = restoreBattleRuntimeContinuation(saved);
+    return Result.isFailure(restored) ? restored.failure : null;
+  };
+
+  expect(issueWith([wizard, cleric])).toBeNull();
+  for (const other of [
+    [wizard],
+    [cleric, wizard],
+    [wizard, cleric, cleric],
+    [wizard, { ...cleric, className: "druid" as const }],
+  ])
+    expect(issueWith(other)).toBe(
+      "Saved Attunement spellcasting replacement changes the wearer's classes.",
+    );
+});
+
 test("a paid burst resumes after terminal readied damage ends the caster's item bond at a JSON checkpoint", () => {
   const seed = wearerSeed(true);
   const { zeroHpLifecycle: _openingDying, ...alive } = seed.creatureInit;
@@ -405,7 +480,10 @@ test("a paid burst resumes after terminal readied damage ends the caster's item 
           ...alive,
           currentHp: Hp(1),
           maxHp: Hp(1),
-          attunementEnd: { ...withoutAttunementInit(), maxHp: Hp(1) },
+          attunementEnd: {
+            ...withoutAttunementInit(undefined, false),
+            maxHp: Hp(1),
+          },
         },
       },
       characterSeed({
@@ -510,9 +588,9 @@ test("a paid burst resumes after terminal readied damage ends the caster's item 
       expect(dead.zeroHpLifecycle).toMatchObject({
         deathSaves: { tag: "dead" },
       });
-      expect(dead.origin.spellcasting?.spellcastingSource).toMatchObject({
-        abilityModifier: 2,
-      });
+      expect(dead.origin.spellcasting?.classSpellcastings).toMatchObject([
+        { abilityModifier: 2 },
+      ]);
       sawEndedAtBurst = true;
     }
     result = settleBattleRuntimeTransaction({
@@ -537,8 +615,8 @@ test("a paid burst resumes after terminal readied damage ends the caster's item 
   expect(final.origin.attunement).toEqual({ kind: "ended" });
   expect(final.origin.resources).toEqual(opening.origin.resources);
   expect(final.origin.spellcasting?.spellSlots).toEqual([
-    { spellLevel: 1, count: 2, expended: 2 },
-    { spellLevel: 2, count: 1, expended: 1 },
+    { slotPool: "spellcasting", spellLevel: 1, count: 2, expended: 2 },
+    { slotPool: "spellcasting", spellLevel: 2, count: 1, expended: 1 },
   ]);
   expect(result.session.state.combatants.get(foeId)?.hp).toBe(4);
   expect(result.session.state.interruptStack).toEqual([]);

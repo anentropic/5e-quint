@@ -34,7 +34,6 @@ export type CharacterSheetBattleHandoffValidationCheck =
   | "weaponDawnUseMismatch"
   | "maximumHitPointMismatch"
   | "currentHitPointsExceedMaximum"
-  | "mixedSpellAndPactSlotState"
   | "activeDruidWildShape"
   | "activeBattleLocalState"
   | "spellSlotStateMissing"

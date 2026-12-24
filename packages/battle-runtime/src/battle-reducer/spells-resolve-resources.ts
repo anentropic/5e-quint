@@ -271,7 +271,7 @@ function spendSpellCastPayment(
   const slotted = expendSpellSlot(
     afterPriorConcentration,
     input.actorId,
-    resource.slotLevel,
+    resource,
   );
   const resourced = {
     ...slotted,

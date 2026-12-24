@@ -70,6 +70,7 @@ import {
 
 export {
   combatantCanTakeActions,
+  combatantCanTakeOpportunityAttackReaction,
   combatantCanTakeReactions,
 } from "./creature-state-leaves.ts";
 
@@ -346,6 +347,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   nextAttackRollBySelf: nonSpatialActiveEffectOccurrence,
   vexNextAttackRoll: nonSpatialActiveEffectOccurrence,
   opportunityAttackDenied: nonSpatialActiveEffectOccurrence,
+  reactionsDenied: nonSpatialActiveEffectOccurrence,
   paladinSacredWeapon: nonSpatialActiveEffectOccurrence,
   possession: nonSpatialActiveEffectOccurrence,
   targetingSaveInterdiction: nonSpatialActiveEffectOccurrence,
@@ -376,6 +378,10 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   spellTurnEndDamage: nonSpatialActiveEffectOccurrence,
   meleeHitRetaliatoryDamage: nonSpatialActiveEffectOccurrence,
   spellTurnStartDamageAndSave: nonSpatialActiveEffectOccurrence,
+  wound: nonSpatialActiveEffectOccurrence,
+  burning: nonSpatialActiveEffectOccurrence,
+  attachedMonster: nonSpatialActiveEffectOccurrence,
+  smotheringGrapple: nonSpatialActiveEffectOccurrence,
   spellCurse: nonSpatialActiveEffectOccurrence,
   spellWeaponAttackOverride: nonSpatialActiveEffectOccurrence,
   spellWeaponDamageRider: nonSpatialActiveEffectOccurrence,

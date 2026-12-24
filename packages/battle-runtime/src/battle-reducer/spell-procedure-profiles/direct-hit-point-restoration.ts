@@ -62,6 +62,7 @@ import {
 } from "../../battle-state-execution.ts";
 import { type CombatantId } from "../../identity.ts";
 import { applyHpHealing } from "../damage-apply.ts";
+import { applySpellHpHealing } from "../wounds.ts";
 import {
   needsHolesResult,
   spellSelectionResolution,
@@ -158,7 +159,37 @@ function directHitPointRestorationStablePhase(
   return hasHealingEffect
     ? representationMismatchCount <=
         DIRECT_HIT_POINT_RESTORATION_MAX_TOLERATED_REPRESENTATION_MISMATCHES
-    : mechanics.phases.length === 1 && representationMismatchCount === 0;
+    : !directHitPointRestorationEndsConditionForMaterial(mechanics, phase) &&
+        !directHitPointRestorationCanTargetObject(phase.attachment) &&
+        mechanics.phases.length === 1 &&
+        representationMismatchCount === 0;
+}
+
+/**
+ * Greater Restoration has Cure Wounds's header, but it ends a condition and
+ * consumes its material.
+ */
+function directHitPointRestorationEndsConditionForMaterial(
+  { components }: SpellMechanics,
+  { effects }: DirectHitPointRestorationActivationPhase,
+): boolean {
+  return (
+    "materialConsumed" in components &&
+    components.materialConsumed === true &&
+    effects?.some((effect) => effect.kind === "remove_condition") === true
+  );
+}
+
+/** Remove Curse has Cure Wounds's header too, but it can target an object. */
+function directHitPointRestorationCanTargetObject(
+  attachment: DirectHitPointRestorationActivationPhase["attachment"],
+): boolean {
+  if (attachment.kind !== "hole" || attachment.value.kind !== "target") {
+    return false;
+  }
+  const targetKinds: readonly string[] =
+    attachment.value.selection.targetKinds ?? [];
+  return targetKinds.includes("object");
 }
 
 function directHitPointRestorationHasCharacteristicRange(
@@ -1025,7 +1056,11 @@ function applyDirectSpellHealing(
   for (const targetId of targetIds) {
     const target = combatants.get(targetId);
     if (target === undefined) continue;
-    const healed = applyHpHealing(target, amountFor(target));
+    const healed = applySpellHpHealing(
+      { ...state, combatants },
+      target,
+      amountFor(target),
+    );
     combatants.set(targetId, healed);
     restoredOther ||= targetId !== actorId && healed.hp > target.hp;
   }
@@ -1052,6 +1087,7 @@ function restoreCasterAfterSlottedSpellHealing(
   );
   if (recovery === undefined) return resolution;
   const healed = applyHpHealing(
+    resolution.state,
     actor,
     spellSlotHealingCasterRecoveryAmount(
       recovery.flatHealing,
@@ -1071,28 +1107,20 @@ function spellSlotHealingModifierAmount(
   actorId: CombatantId,
   invocation: DirectHitPointRestorationResolveInput["invocation"],
 ): number {
+  const { resource } = invocation;
   const actor = state.combatants.get(actorId);
-  // A spell cast from an item expends its charges, not a Spell Slot.
-  if (
-    actor?.origin.kind !== "character" ||
-    invocation.resource.tag === "heldItemCharges"
-  ) {
+  // The bonus is for "a spell you cast with a spell slot" (SRD 5.2.1 classes.md,
+  // "Disciple of Life").
+  if (actor?.origin.kind !== "character" || resource.tag !== "spellSlot") {
     return 0;
   }
-  const castLevel = Match.value(invocation.resource).pipe(
-    Match.when({ tag: "spellSlot" }, ({ slotLevel }) => slotLevel),
-    Match.when({ tag: "spellAccessFreeCast" }, ({ castLevel }) => castLevel),
-    Match.when({ tag: "statBlockAtWill" }, ({ castLevel }) => castLevel),
-    Match.when({ tag: "statBlockLimited" }, ({ castLevel }) => castLevel),
-    Match.exhaustive,
-  );
   return characterUnitProcedureBindings(actor.origin.execution).reduce(
     (total, { procedure }) =>
       procedure.kind === "unitFeature" &&
       procedure.execution.kind === "spellSlotHealingModifier"
         ? total +
           procedure.execution.healingModifier.bonus.flat +
-          Number(castLevel)
+          Number(resource.slotLevel)
         : total,
     0,
   );

@@ -7,6 +7,7 @@ import {
   canSpendAction,
   canSpendBonusAction,
 } from "@dnd/shared-algebras/action-economy-algebra";
+import { canExpendSpellSlotCapacity } from "@dnd/shared-algebras/spell-slot-expenditure-algebra";
 import { Match, Result } from "effect";
 
 import type {
@@ -50,10 +51,10 @@ export function spellHasAvailableSpend(
         ),
       heldItemCharges: ({ chargeCost }) =>
         heldItemSpellcastingPool(state, actor, chargeCost) !== undefined,
-      spellSlot: ({ slotLevel }) =>
+      spellSlot: (slot) =>
         origin.kind === "character" &&
-        origin.spellcasting?.spellSlots.some(
-          (slot) => slot.spellLevel === slotLevel && slot.expended < slot.count,
+        origin.spellcasting?.spellSlots.some((capacity) =>
+          canExpendSpellSlotCapacity(capacity, slot),
         ) === true,
     }),
   );

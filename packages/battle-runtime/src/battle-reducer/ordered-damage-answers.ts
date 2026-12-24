@@ -87,7 +87,7 @@ export type DamageOccurrence = {
 
 type OccurrenceDamage = Pick<
   BattleHitPointDamageApplication,
-  "state" | "target" | "damageAmount"
+  "state" | "target" | "damageAmount" | "damageTypes"
 >;
 
 /** What the answers make the damage do besides reducing Hit Points. */

@@ -30,6 +30,7 @@ import {
   initiativeScore,
   rageResource,
   requireCharacterUnitProcedureRefForTest,
+  requireNeedsHoles,
   resolveBattleSubject,
   startBattleSessionRight,
   statBlockCatalog,
@@ -53,10 +54,17 @@ import {
   chargedItemSaveFill,
   heldChargedItemSeed,
 } from "../held-charged-item.test-support.ts";
+import { withUnhinderedMovement } from "../freedom-of-movement.test-support.ts";
+import {
+  pendingHolesRoundTrip,
+  snapshotRoundTrip,
+} from "../stat-block-attack-rider.test-support.ts";
 import { heldItemActivationOutcome } from "../held-item-activation-outcome.ts";
 import type { BattleRuntimeSession, CombatantId } from "../index.ts";
 import { requireCombatant } from "../unit-profile-admission-creature-fixture.test-support.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
+import { removeBattleRuntimeCombatants } from "./api-lifecycle.ts";
+import { snapshotBattle } from "./battle-snapshot.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { resolveHeldItemChargeActivation } from "./held-item-charge-activation.ts";
 import {
@@ -208,6 +216,21 @@ function monster(id: string) {
   });
 }
 
+function targetConcentrates(
+  session: BattleRuntimeSession,
+): BattleRuntimeSession {
+  return battleRuntimeSessionWithState(session, {
+    ...session.state,
+    combatants: new Map(session.state.combatants).set(targetId, {
+      ...requireCombatant(session.state, targetId),
+      concentration: {
+        effectKind: "spellEffect",
+        sourceProcedureRef: battleProcedureExecutionRefForTest("held-spell"),
+      },
+    }),
+  });
+}
+
 describe("a Wand of Paralysis", () => {
   test("asks one visible creature for a DC 15 Constitution save, for a charge and the Magic action", () => {
     const session = wandSession();
@@ -277,18 +300,7 @@ describe("a Wand of Paralysis", () => {
   });
 
   test("ends the Concentration of a creature it paralyzes", () => {
-    const session = wandSession();
-    const target = requireCombatant(session.state, targetId);
-    const concentrating = battleRuntimeSessionWithState(session, {
-      ...session.state,
-      combatants: new Map(session.state.combatants).set(targetId, {
-        ...target,
-        concentration: {
-          effectKind: "spellEffect",
-          sourceProcedureRef: battleProcedureExecutionRefForTest("held-spell"),
-        },
-      }),
-    });
+    const concentrating = targetConcentrates(wandSession());
     const concentration = (succeeded: boolean) =>
       requireCombatant(afterRay(concentrating, succeeded), targetId)
         .concentration;
@@ -317,6 +329,104 @@ describe("a Wand of Paralysis", () => {
       return true;
     });
     expect(isParalyzed(asked, id)).toBe(false);
+  });
+
+  test("paralyzes on after its holder has left the battle, with Magic Resistance on each save", () => {
+    const target = monster("stat_block_satyr");
+    const { combatantId: id } = target;
+    const session = wandSession({ target });
+    const paralyzed = afterRay(session, false, { at: id });
+    const left = removeBattleRuntimeCombatants({
+      session: battleRuntimeSessionWithState(
+        session,
+        endTurn(session, paralyzed, holderId),
+      ),
+      combatantIds: [holderId],
+    });
+    if (Result.isFailure(left)) throw new Error("Expected the holder to go.");
+    const { success: alone } = left;
+    const saved = retainBattleRuntimeContinuation(alone, null);
+    if (Result.isFailure(saved)) throw new Error(saved.failure);
+    const pending = requireNeedsHoles(
+      resolveBattleSubject({
+        state: alone.state,
+        subject: { tag: "runtimeCommand", actorId: id, command: "endTurn" },
+        fills: [],
+      }),
+    );
+
+    expect(isParalyzed(alone.state, id)).toBe(true);
+    expect(snapshotRoundTrip(alone.state)).toEqual(snapshotBattle(alone.state));
+    expect(
+      Result.isSuccess(
+        restoreBattleRuntimeContinuation(structuredClone(saved.success)),
+      ),
+    ).toBe(true);
+    expect(pendingHolesRoundTrip(pending)).toEqual(
+      battleResolutionHolesForTest(pending),
+    );
+    const freed = endTurn(alone, alone.state, id, (hole) => {
+      expect(hole).toMatchObject({
+        targetRollModes: [{ targetId: id, rollMode: "advantage" }],
+      });
+      return true;
+    });
+    expect(isParalyzed(freed, id)).toBe(false);
+  });
+
+  // monsters-A-Z.md, "Rakshasa", Greater Magic Resistance: "The rakshasa
+  // automatically succeeds on saving throws against spells and other magical
+  // effects". ASSUMPTIONS.md A153: it may still choose to fail.
+  test("a Rakshasa succeeds without a roll, unless it chooses to fail", () => {
+    const target = monster("stat_block_rakshasa");
+    const { combatantId: id } = target;
+    const session = wandSession({ target });
+    const { hole } = ray(session);
+    expect(hole).toMatchObject({ targetAutomaticSuccesses: [id] });
+    const rolled = chargedItemSaveFill(hole, id, { succeeded: false });
+    expect(
+      refusal(session, [
+        {
+          ...rolled,
+          value: {
+            outcomes: [
+              {
+                targetId: id,
+                succeeded: false,
+                d20TestRoll: { tag: "single", naturalD20: DieRollResult(3) },
+              },
+            ],
+          },
+        },
+      ]),
+    ).toBe(
+      `${id} automatically succeeds on this saving throw; its outcome is a success without a roll.`,
+    );
+    expect(isParalyzed(afterRay(session, true, { at: id }), id)).toBe(false);
+
+    const paralyzed = afterRay(session, false, { at: id });
+    expect(isParalyzed(paralyzed, id)).toBe(true);
+    const rakshasasTurn = endTurn(session, paralyzed, holderId);
+    const freed = endTurn(session, rakshasasTurn, id, (repeated) => {
+      expect(repeated).toMatchObject({ targetAutomaticSuccesses: [id] });
+      return true;
+    });
+    expect(isParalyzed(freed, id)).toBe(false);
+  });
+
+  // spells.md, "Freedom of Movement": "spells and other magical effects can
+  // neither reduce the target's Speed nor cause the target to have the Paralyzed
+  // or Restrained conditions".
+  test("can't paralyze a creature under Freedom of Movement, which keeps its Concentration", () => {
+    const session = targetConcentrates(wandSession());
+    const free = battleRuntimeSessionWithState(
+      session,
+      withUnhinderedMovement(session.state, targetId),
+    );
+    const failed = afterRay(free, false);
+    expect(isParalyzed(failed)).toBe(false);
+    expect(requireCombatant(failed, targetId).concentration).not.toBeNull();
+    expect(isParalyzed(afterRay(session, false))).toBe(true);
   });
 
   test("can't target a dead creature, or one inside an Antimagic Field", () => {
