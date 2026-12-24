@@ -49,7 +49,7 @@ export const GiveMagicItemOperationArgsSchema = Schema.Struct({
   ]),
 }).annotate({
   description:
-    "Give the character one magic item that the GM decides they get. The result's item names it: pass its instanceId as setEquipmentLoadout's heldItem or in wornItems, or its itemId as weapon, armor or shield, and the whole reference as completeShortRest's attunementFocus.item when the item requires Attunement.",
+    "Give the character one magic item that the GM decides they get. The result's item names it: pass its instanceId as setEquipmentLoadout's heldItem or in wornItems, beside every item the character still wears, or its itemId as weapon, armor or shield, and the whole reference as completeShortRest's attunementFocus.item when the item requires Attunement.",
 });
 
 export const AttunementFocusArgsSchema = Schema.Struct({
@@ -57,7 +57,7 @@ export const AttunementFocusArgsSchema = Schema.Struct({
   item: CharacterItemAttunementSchema,
 }).annotate({
   description:
-    "The one magic item the character focuses on for the whole Short Rest, in physical contact with it, to attune to it or to end their Attunement. Copy item from giveMagicItem's result.",
+    "The one magic item the character focuses on for the whole Short Rest, to attune to it or to end their Attunement. To attune, they are in physical contact with it, and this isn't the Short Rest in which they learned the item's properties: the table checks both. Copy item from giveMagicItem's result.",
 });
 
 export const PassDawnOperationArgsSchema = Schema.Struct({
