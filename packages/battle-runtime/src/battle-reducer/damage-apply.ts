@@ -180,6 +180,7 @@ import {
   grantedFlightEndFallCleanupFramesForExpiredEffects,
   isEndedFlySpeedGrantEffectSource,
 } from "./granted-flight-end-fall-cleanup.ts";
+import { battleWithoutMistCloudForms } from "./mist-cloud-form-end.ts";
 import {
   checkSaveGatedConditionWithRepeatDamageRepeatSaveFills,
   saveGatedConditionWithRepeatEffects,
@@ -677,8 +678,8 @@ function battleWithReducedCreature(input: {
 }
 
 /**
- * What a creature's drop to 0 Hit Points does to others, from damage or a Hit
- * Point loss. `shareDamage` deals the damage that others take with it.
+ * What a creature's drop to 0 Hit Points does besides to its own Hit Points,
+ * from damage or a Hit Point loss. `shareDamage` deals the damage that others take with it.
  */
 function battleAfterZeroHitPointConsequences(input: {
   readonly state: BattleState;
@@ -686,12 +687,16 @@ function battleAfterZeroHitPointConsequences(input: {
   readonly nextHp: Hp;
   readonly shareDamage: (state: BattleState) => BattleState;
 }): BattleState {
+  const { combatantId, hp } = input.target;
   return battleStateAfterLinkedDefenseResistanceDamageShareCasterZeroHitPoints(
     input.shareDamage(
       applySpawnedCompanionZeroHitPointDisappearanceAfterDamage({
-        state: input.state,
-        targetId: input.target.combatantId,
-        priorHp: input.target.hp,
+        state:
+          hp > 0 && input.nextHp === 0
+            ? battleWithoutMistCloudForms(input.state, combatantId)
+            : input.state,
+        targetId: combatantId,
+        priorHp: hp,
         nextHp: input.nextHp,
       }),
     ),

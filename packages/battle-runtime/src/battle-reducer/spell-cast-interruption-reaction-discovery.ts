@@ -4,6 +4,7 @@ import {
 } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import { combatantCanTakeReactions } from "./creature-state-execution.ts";
+import { mistCloudFormForbidsSpellAct } from "./mist-cloud-form.ts";
 import {
   combatantHasSpellSlotUseThisTurn,
   spellHasAvailableSpend,
@@ -38,7 +39,10 @@ export function spellCastInterruptionReactionCapableReactors(
       }
       const invocations = supportedSpellActs(state, combatant).flatMap(
         (candidate): readonly SpellCastInterruptionInvocation[] => {
-          if (candidate.procedure !== "spellCastInterruptionReaction")
+          if (
+            candidate.procedure !== "spellCastInterruptionReaction" ||
+            mistCloudFormForbidsSpellAct(combatant, candidate)
+          )
             return [];
           const execution = candidate;
           return spellHasAvailableSpend(state, combatant, execution) &&

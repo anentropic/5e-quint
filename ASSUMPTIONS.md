@@ -3292,3 +3292,54 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 
 [Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
 [Conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A174: What a creature in Gaseous Form can still do, and how its Speed changes
+
+**Assumption:** While Gaseous Form makes a creature a misty cloud:
+
+- It can't cast a spell, make an attack of any kind (a grapple, a shove, a
+  Breath Weapon in place of an attack), or draw, stow, pick up, drop or use an
+  object. The same holds for Reactions: it makes no Opportunity Attack and casts
+  no Counterspell or Shield. It drops nothing for Command or Fear.
+- Its other actions stay: Dash, Disengage, Dodge, Help, Hide, Ready, Search,
+  Wild Shape and Magic actions that aren't spells. So do the later effects of
+  spells cast before, such as moving a Moonbeam, unless they make an attack or
+  use an object the spell put in its hand. A spell it had readied is already
+  cast, so it can release it, unless the release makes an attack.
+- What it wears keeps working: its AC and the effects of worn magic items don't
+  change. A creature it was grappling stays grappled until it lets go.
+- Its Speed is its Fly Speed of 10 feet, so rules that ask whether its Speed is
+  0, as Dodge does, look at that. What changes its Speed for a time changes the
+  10 feet: Haste makes it 20, Slow 5 and a grapple 0. What changes its Speed all
+  the time doesn't: a Monk's Unarmored Movement adds nothing, and Heavy armor it
+  isn't strong enough for takes nothing off. A Jump spell doesn't let it jump.
+- Taking the form is a shape-shift. It lies over any other form the creature
+  has, such as a Wild Shape. An effect that returns the creature to its true form
+  (Moonbeam) ends both, and a creature that can't shape-shift can't be a target.
+- When two castings hold a creature in the form, its Magic action ends the later
+  one, and it stays misty until the other ends too.
+
+The table says whether the creature fits through an opening, that it can't pass
+through a liquid's surface, and that it can't talk. It also decides where the
+creature ends up when the form ends in another creature's space.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Gaseous Form": "A
+willing creature you touch shape-shifts, along with everything it's wearing and
+carrying, into a misty cloud for the duration. The spell ends on the target if it
+drops to 0 Hit Points or if it takes a Magic action to end the spell on itself."
+"The target can't talk or manipulate objects, and any objects it was carrying or
+holding can't be dropped, used, or otherwise interacted with. Finally, the target
+can't attack or cast spells." The text doesn't say whether worn items count as
+used, whether an earlier spell's later effects count as casting, or what becomes
+of a grapple. The model stops only what the text names.
+`.references/srd-5.2.1/rules-glossary.md`, "Changes to Your Speeds": "If an effect
+increases or decreases your Speed for a time, any special speed you have
+increases or decreases by an equal amount for the same duration."
+`.references/srd-5.2.1/spells.md`, "Moonbeam": "if the creature is shape-shifted
+(as a result of the Polymorph spell, for example), it reverts to its true form
+and can't shape-shift until it leaves the Cylinder."
+
+[Limits](packages/battle-runtime/src/battle-reducer/mist-cloud-form.ts) ·
+[Endings](packages/battle-runtime/src/battle-reducer/mist-cloud-form-end.ts) ·
+[Speed](packages/battle-runtime/src/battle-reducer/movement-speed-facts.ts) ·
+[Cast](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/mist-cloud-form.ts).

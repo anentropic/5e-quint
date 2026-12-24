@@ -3,6 +3,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.MOVEMENT.ORDINARY_CREATURE_SPACE_TABLE_ROUTE
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.PRONE_TARGET_ROLL_MODE
 
+import { creatureIsMistCloud } from "../active-effect/mist-cloud-form.ts";
 import type { DamageTaken } from "./damage-helpers.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
 import {
@@ -1778,7 +1779,11 @@ function validateCreatureSpaceTraversalMovementFact(
     if (occupantIssue !== null) return occupantIssue;
     seenOccupants.add(occupiedSpace.occupantId);
   }
-  return creatureSpaceTraversalDestinationIssue(fact);
+  // "The target can enter and occupy the space of another creature" (Gaseous
+  // Form).
+  return creatureIsMistCloud(mover)
+    ? null
+    : creatureSpaceTraversalDestinationIssue(fact);
 }
 
 function creatureSpaceTraversalOccupantIssue(
@@ -1821,7 +1826,11 @@ function creatureSpaceTraversalPermissionIssue(
   occupant: BattleCreatureState,
   largerCreatureSpacePermission: boolean,
 ): string | null {
-  if (isIncapacitated(combatantConditions(state, occupant))) return null;
+  if (
+    creatureIsMistCloud(mover) ||
+    isIncapacitated(combatantConditions(state, occupant))
+  )
+    return null;
   /* v8 ignore start -- @preserve -- Malformed creature-space traversal fill: ordinary movers may cross only Incapacitated occupants; the exceptional profile separately admits larger creatures. */
   if (!largerCreatureSpacePermission) {
     return CREATURE_SPACE_TRAVERSAL_MISSING_PERMISSION_MESSAGE;

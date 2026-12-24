@@ -1218,6 +1218,17 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      mistCloudForm: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       unhinderedMovement: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -2168,6 +2179,7 @@ const UNREADYABLE_SPELL_PROCEDURES: ReadonlySet<
   "duplicateHitInterception",
   "conditionImmunityAndTurnStartTemporaryHitPoints",
   "unhinderedMovement",
+  "mistCloudForm",
   "afterHitDamage",
   "afterHitSaveGatedCondition",
   "afterHitTimedDamageAndSave",
@@ -4280,6 +4292,7 @@ function spendSpellActResolutionResources(
       conditionRemovalProtection: spendSpellCast,
       spellDamageZeroHitPointProtection: spendSpellCast,
       unhinderedMovement: spendSpellCast,
+      mistCloudForm: spendSpellCast,
       savingThrowAdvantageAndMaximizedHealing: spendSpellCast,
       chosenDamageResistance: spendSpellCast,
       meleeHitRetaliatoryDamage: spendSpellCast,
