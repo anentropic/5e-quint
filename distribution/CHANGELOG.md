@@ -16,7 +16,10 @@
   damage is due at the end of a turn, `endTurn` leaves the turn open: resolve the
   damage, then end the turn again. The command can ask for the new table facts
   `traitEmanationDamageTargets` and `creatureInHarmfulPlace`, and for the damage
-  roll. A Stat Block's mechanics in a battle have the new required `turnDamage`.
+  roll. Its question lists in `damageTakenReactionRequests` who could react to the
+  damage. For a creature's grapples that is all it asks (the request
+  `grappleDamageTargets`), and only when somebody could. A Stat Block's mechanics
+  in a battle have the new required `turnDamage`.
 - Regeneration runs in battles. The Oni and the Shield Guardian regain 10 Hit
   Points at the start of each of their turns while they have at least 1. The Troll
   regains 15 and the Troll Limb 5, unless Acid or Fire damage stopped it for that

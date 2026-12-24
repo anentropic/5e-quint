@@ -3252,8 +3252,9 @@ vampire's Running Water):
   Total Cover from its creature. Where the creature chooses, it names only the
   chosen ones. The creature itself is never one of them.
 - One damage roll counts for all the creatures an aura or a hide damages at once.
-- A creature can react to an aura with a spell such as Hellish Rebuke. Barbed
-  Hide asks the table nothing, so there is no report of who is in range for one.
+- A creature can react to the damage of an aura or of Barbed Hide, for example
+  with Retaliation or Hellish Rebuke. The battle asks the table whether the
+  damage's source is in range, and in sight, of each creature that could.
 - No creature deals the damage of sunlight or running water, so nothing can
   react to its source.
 - The table says whether a vampire ends its turn in running water. It says the

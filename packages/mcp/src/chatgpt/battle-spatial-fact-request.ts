@@ -1,34 +1,38 @@
 import type { BattleFill, BattleHole } from "@dnd/battle-runtime";
 
+type TraitTurnDamageHole = Extract<
+  BattleHole,
+  { readonly traitTurnDamageRequest: unknown }
+>;
 type SpatialFactKind = Extract<
   BattleFill,
   { readonly kind: "targetSpatialFacts" }
 >["spatialFacts"][number]["kind"];
 
-/**
- * The creatures an aura damages can react to it, so the table may add who is in
- * range to. No creature deals the damage of a place.
- */
-function traitTurnDamageFactRequest(
-  request: Extract<
-    BattleHole,
-    { readonly traitTurnDamageRequest: unknown }
-  >["traitTurnDamageRequest"],
-) {
-  return request.kind === "traitEmanationDamageTargets"
-    ? {
+/** Who the damage reaches, and then who can react to it, if anyone could. */
+function traitTurnDamageFactRequest({
+  traitTurnDamageRequest,
+  damageTakenReactionRequests,
+}: TraitTurnDamageHole) {
+  const request =
+    traitTurnDamageRequest.kind === "grappleDamageTargets"
+      ? undefined
+      : traitTurnDamageRequest;
+  const minItems = request === undefined ? 0 : 1;
+  return damageTakenReactionRequests === undefined
+    ? { request, count: { minItems, maxItems: minItems } }
+    : {
         request,
-        count: { minItems: 1 },
+        count: { minItems },
         alsoAccepts: "damageSourceWithinReactionRange" as const,
-      }
-    : { request, count: { minItems: 1, maxItems: 1 } };
+      };
 }
 
 /** The spatial fact a hole asks for, and how many answers it takes. */
 export function spatialFactRequest(hole: BattleHole): {
   readonly request: { readonly kind: string } | undefined;
   readonly count: { readonly minItems: number; readonly maxItems?: number };
-  /** A kind of fact the table may add to its answer. */
+  /** A kind of fact the hole asks for besides. */
   readonly alsoAccepts?: SpatialFactKind;
 } {
   const exactly = (n: number) => ({ minItems: n, maxItems: n });
@@ -42,8 +46,7 @@ export function spatialFactRequest(hole: BattleHole): {
     return { request: hole.attachedMonsterReachRequest, count: exactly(1) };
   if (hole.kind === "abilityCheck")
     return { request: hole.helperReachRequest, count: exactly(1) };
-  if ("traitTurnDamageRequest" in hole)
-    return traitTurnDamageFactRequest(hole.traitTurnDamageRequest);
+  if ("traitTurnDamageRequest" in hole) return traitTurnDamageFactRequest(hole);
 
   return {
     request:
@@ -65,11 +68,15 @@ export function traitTurnDamageInstructions(
         request.place === "sunlight" ? "sunlight" : "running water"
       } now and false when it isn't.`,
     ];
+  if (request.kind === "grappleDamageTargets")
+    return [
+      "The trait damages the targetIds of traitTurnDamageRequest, who are in a grapple with the creature. Supply spatialFacts only for damageTakenReactionRequests, or [] when nobody can react.",
+    ];
   return [
     `Supply one spatialFacts entry matching traitTurnDamageRequest, with targetIds ${
       request.affects === "eachCreature"
         ? "every other creature"
         : "the other creatures it chooses"
-    } within radiusFeet that no Total Cover shields, or [] for none. A damageSourceWithinReactionRange entry may be added for each damaged creature that could react to the damage with a spell.`,
+    } within radiusFeet that no Total Cover shields, or [] for none.`,
   ];
 }

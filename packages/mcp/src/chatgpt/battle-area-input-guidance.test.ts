@@ -87,6 +87,22 @@ const areaBase = {
   affectedTargetIds: ["synthetic-area-target"],
 };
 
+/** What the hole asks for a creature that could react to a trait's damage. */
+const traitDamageReaction = {
+  kind: "damageSourceWithinReactionRange",
+  reactorId: combatantId("synthetic-burned-creature"),
+  damageSourceId: actorId,
+  sourceProcedureRef,
+  rangeFeet: movementFeet(60),
+  requiresVisibleSource: true,
+} as const;
+const { requiresVisibleSource: _asked, ...traitDamageReactionRequest } =
+  traitDamageReaction;
+const traitDamageReactionFact = {
+  ...traitDamageReactionRequest,
+  reactorCanSeeSource: true,
+};
+
 const pointAreaBase = {
   originAnchor: { kind: "tableSelectedPoint" },
   affectedTargetIds: areaBase.affectedTargetIds,
@@ -390,6 +406,18 @@ describe("Battle area input guidance", () => {
       instruction: "is in running water now",
       reactions: false,
     },
+    {
+      request: {
+        kind: "traitEmanationDamageTargets",
+        sourceCombatantId: actorId,
+        radiusFeet: movementFeet(5),
+        affects: "eachCreature",
+      },
+      answer: { targetIds: [] },
+      other: { radiusFeet: 10 },
+      instruction: "or [] for none",
+      reactions: false,
+    },
   ] as const)(
     "pins the answer to who a trait's damage reaches: $instruction",
     ({ request, answer, other, instruction, reactions }) => {
@@ -400,6 +428,9 @@ describe("Battle area input guidance", () => {
         label: "Synthetic trait damage",
         requiresTableSpatialFact: true,
         traitTurnDamageRequest: request,
+        ...(reactions
+          ? { damageTakenReactionRequests: [traitDamageReaction] as const }
+          : {}),
       } satisfies BattleHole;
       expect(
         Result.isSuccess(Schema.decodeUnknownResult(BattleHoleSchema)(hole)),
@@ -420,19 +451,54 @@ describe("Battle area input guidance", () => {
       expect(accepts(fact)).toBe(true);
       expect(accepts()).toBe(false);
       expect(accepts({ ...fact, ...other })).toBe(false);
-      expect(
-        accepts(fact, {
-          kind: "damageSourceWithinReactionRange",
-          reactorId: "synthetic-burned-creature",
-          damageSourceId: actorId,
-          sourceProcedureRef: "synthetic-reaction",
-          rangeFeet: 60,
-          reactorCanSeeSource: true,
-        }),
-      ).toBe(reactions);
+      expect(accepts(fact, traitDamageReactionFact)).toBe(reactions);
       expect(guidance.instructions.join(" ")).toContain(instruction);
     },
   );
+
+  it("asks only who can react to the damage of a grapple", () => {
+    const hole = {
+      kind: "targetSpatialFacts",
+      holeId: holeBase.holeId,
+      holeInstanceKey: holeBase.holeInstanceKey,
+      label: "Synthetic trait damage",
+      requiresTableSpatialFact: true,
+      traitTurnDamageRequest: {
+        kind: "grappleDamageTargets",
+        sourceCombatantId: actorId,
+        targetIds: [traitDamageReaction.reactorId],
+      },
+      damageTakenReactionRequests: [traitDamageReaction],
+    } satisfies BattleHole;
+    expect(
+      Result.isSuccess(Schema.decodeUnknownResult(BattleHoleSchema)(hole)),
+    ).toBe(true);
+    const [guidance] = battleInputGuidance(hole);
+    if (guidance === undefined)
+      throw new Error("Expected trait damage guidance.");
+    const validate = createDraft2020JsonSchemaValidator().getValidator(
+      requireJsonSchema(guidance.fillSchema, "Trait damage fill"),
+    );
+    const accepts = (...spatialFacts: readonly unknown[]) =>
+      validate({
+        kind: "targetSpatialFacts",
+        holeId: hole.holeId,
+        spatialFacts,
+      }).valid;
+    expect(accepts(traitDamageReactionFact)).toBe(true);
+    expect(accepts()).toBe(true);
+    expect(
+      accepts({
+        kind: "creatureInHarmfulPlace",
+        creatureId: actorId,
+        place: "sunlight",
+        inPlace: true,
+      }),
+    ).toBe(false);
+    expect(guidance.instructions.join(" ")).toContain(
+      "who are in a grapple with the creature",
+    );
+  });
 
   it("requires the requested visibility witness and excludes unrelated spatial families", () => {
     const targetSpatialFactRequest = {

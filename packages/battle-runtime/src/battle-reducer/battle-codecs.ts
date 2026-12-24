@@ -3628,10 +3628,16 @@ const BattleHolePayloadMembers = [
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
+    ...BattleDamageTakenReactionRequestsFields,
     kind: Schema.Literal("targetSpatialFacts"),
     traitTurnDamageRequest: Schema.Union([
       Schema.Struct(TraitEmanationDamageTargetsRequestFields),
       Schema.Struct(CreatureInHarmfulPlaceRequestFields),
+      Schema.Struct({
+        kind: Schema.Literal("grappleDamageTargets"),
+        sourceCombatantId: CombatantId,
+        targetIds: Schema.NonEmptyArray(CombatantId),
+      }),
     ]),
     requiresTableSpatialFact: Schema.Literal(true),
   }),

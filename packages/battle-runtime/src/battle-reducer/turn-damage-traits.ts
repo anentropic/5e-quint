@@ -49,6 +49,7 @@ import {
 import { combatantConditions } from "./combatant-conditions.ts";
 import { currentActorId, procedureIsOpen } from "./creature-state-leaves.ts";
 import { damageAmountByTypeEntriesToMap } from "./damage-helpers.ts";
+import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
 import {
   fillsAnswerDistinctHoles,
   fillsOfKind,
@@ -323,16 +324,40 @@ function damagedCreatures(
       emanationAtTurnEnd: ({ radiusFeet, affects }) =>
         tableAnswer(
           state,
-          factsHole("Creatures the trait's damage reaches", {
-            kind: "traitEmanationDamageTargets",
-            sourceCombatantId: creatureId,
-            radiusFeet,
-            affects,
-          }),
+          {
+            ...factsHole("Creatures the trait's damage reaches", {
+              kind: "traitEmanationDamageTargets",
+              sourceCombatantId: creatureId,
+              radiusFeet,
+              affects,
+            }),
+            ...reactionsToTraitDamage(
+              state,
+              creatureId,
+              damageableTargets(state, creatureId),
+            ),
+          },
           fills,
         ),
-      grapplesAtTurnStart: () =>
-        known(creaturesInGrappleWith(state, creatureId)),
+      grapplesAtTurnStart: () => {
+        const targetIds = creaturesInGrappleWith(state, creatureId);
+        const reactions = reactionsToTraitDamage(state, creatureId, targetIds);
+        return reactions.damageTakenReactionRequests === undefined ||
+          !isReadonlyArrayNonEmpty(targetIds)
+          ? known(targetIds)
+          : tableAnswer(
+              state,
+              {
+                ...factsHole("Who can react to the trait's damage", {
+                  kind: "grappleDamageTargets",
+                  sourceCombatantId: creatureId,
+                  targetIds,
+                }),
+                ...reactions,
+              },
+              fills,
+            );
+      },
       runningWaterAtTurnEnd: () =>
         tableAnswer(
           state,
@@ -361,6 +386,28 @@ function damagedCreatures(
     }),
   );
 }
+
+/** Every creature an aura could reach, wherever it stands. */
+function damageableTargets(
+  state: BattleState,
+  sourceCombatantId: CombatantId,
+): readonly CombatantId[] {
+  return [...state.combatants.keys()].filter((id) =>
+    targetsAreDamageable(state, [id], sourceCombatantId),
+  );
+}
+
+/** What the table reports for the creatures that could react to the damage. */
+const reactionsToTraitDamage = (
+  state: BattleState,
+  damageSourceId: CombatantId,
+  damagedIds: readonly CombatantId[],
+) =>
+  damageTakenReactionRequestsField(state, {
+    damageSourceId,
+    damagedIds,
+    distanceIsAsked: false,
+  });
 
 type FactsRequest = BattleTraitTurnDamageFactsHole["traitTurnDamageRequest"];
 
@@ -396,11 +443,7 @@ function tableAnswer(
   const answers = fill.spatialFacts.filter(
     (fact) => fact.kind !== "damageSourceWithinReactionRange",
   );
-  const [answer] = answers;
-  const answered =
-    answers.length !== 1 || answer === undefined
-      ? null
-      : damagedByAnswer(state, hole.traitTurnDamageRequest, answer);
+  const answered = damagedByAnswer(state, hole.traitTurnDamageRequest, answers);
   return answered === null
     ? {
         tag: "invalid",
@@ -419,8 +462,14 @@ function tableAnswer(
 function damagedByAnswer(
   state: BattleState,
   request: FactsRequest,
-  answer: BattleTargetSpatialFact,
+  answers: readonly BattleTargetSpatialFact[],
 ): Pick<DamagedCreatures, "state" | "targetIds"> | null {
+  if (request.kind === "grappleDamageTargets")
+    return answers.length === 0
+      ? { state, targetIds: request.targetIds }
+      : null;
+  const [answer] = answers;
+  if (answer === undefined || answers.length !== 1) return null;
   return request.kind === "traitEmanationDamageTargets"
     ? damagedInEmanation(state, request, answer)
     : damagedInPlace(state, request, answer);

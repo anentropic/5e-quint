@@ -181,14 +181,14 @@ function requestedSpatialFacts(
   definitions: McpOutputSchema,
 ): McpOutputSchema | undefined {
   const { request, count, alsoAccepts } = spatialFactRequest(hole);
-  if (request === undefined) return undefined;
+  if (request === undefined && alsoAccepts === undefined) return undefined;
   const array = resolveLocalSchemaReference(schema, definitions);
   const factsOfKind = (kind: string) =>
     alternatives(record(array.items), definitions).filter((fact) =>
       hasKind(fact, kind, definitions),
     );
-  const facts = factsOfKind(request.kind);
-  if (facts.length === 0)
+  const facts = request === undefined ? [] : factsOfKind(request.kind);
+  if (request !== undefined && facts.length === 0)
     throw new Error(
       "The canonical spatial fill must contain its requested fact.",
     );
@@ -202,7 +202,7 @@ function requestedSpatialFacts(
           properties: {
             ...record(fact.properties),
             ...Object.fromEntries(
-              Object.entries(request).map(([key, value]) => [
+              Object.entries(request ?? {}).map(([key, value]) => [
                 key,
                 { const: value },
               ]),

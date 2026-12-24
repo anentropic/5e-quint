@@ -32,6 +32,7 @@ import type {
   BattleResolutionResult,
   BattleState,
   BattleTargetSpatialFact,
+  BattleTraitTurnDamageFactsHole,
 } from "./battle-state-execution.ts";
 import type { BattleSubject } from "./battle-subjects.ts";
 import {
@@ -153,21 +154,41 @@ type Answers = {
   readonly targetIds?: readonly CombatantId[];
   readonly inPlace?: boolean;
   readonly dice?: readonly number[];
-  readonly facts?: readonly BattleTargetSpatialFact[];
+  /** Whether the table reports the source near and in sight, where asked. */
+  readonly reactorsSeeIt?: boolean;
   readonly other?: (hole: BattleHole) => BattleFill | undefined;
 };
 
+function reachedBy(
+  request: BattleTraitTurnDamageFactsHole["traitTurnDamageRequest"],
+  answers: Answers,
+): readonly BattleTargetSpatialFact[] {
+  if (request.kind === "grappleDamageTargets") return [];
+  return [
+    request.kind === "traitEmanationDamageTargets"
+      ? { ...request, targetIds: answers.targetIds ?? [] }
+      : { ...request, inPlace: answers.inPlace ?? false },
+  ];
+}
+
 function answer(hole: BattleHole, answers: Answers): BattleFill | undefined {
   if (hole.kind === "targetSpatialFacts" && "traitTurnDamageRequest" in hole) {
-    const request = hole.traitTurnDamageRequest;
-    const fact: BattleTargetSpatialFact =
-      request.kind === "traitEmanationDamageTargets"
-        ? { ...request, targetIds: answers.targetIds ?? [] }
-        : { ...request, inPlace: answers.inPlace ?? false };
+    const { traitTurnDamageRequest: request, damageTakenReactionRequests } =
+      hole;
     return {
       kind: "targetSpatialFacts",
       holeId: hole.holeId,
-      spatialFacts: [fact, ...(answers.facts ?? [])],
+      spatialFacts: [
+        ...reachedBy(request, answers),
+        ...(answers.reactorsSeeIt === true
+          ? (damageTakenReactionRequests ?? []).map(
+              ({ requiresVisibleSource: _asked, ...fact }) => ({
+                ...fact,
+                reactorCanSeeSource: true,
+              }),
+            )
+          : []),
+      ],
     };
   }
   return hole.kind === "rolledDice" &&
@@ -540,89 +561,6 @@ describe("an aura that burns as the creature's turn ends", () => {
     expect(hp(after, goblinId)).toBe(hp(due, goblinId) - 4);
   });
 
-  test("a creature it damages can answer with Hellish Rebuke, then the turn ends", () => {
-    const session = spellBattle({
-      preparedSpells: [spellRecord("shield")],
-      targetPreparedSpells: [spellRecord("hellish_rebuke")],
-      statBlockTargets: [
-        {
-          combatantId: monsterId,
-          statBlock: statBlock("salamander"),
-          initiative: 19,
-        },
-      ],
-    });
-    const due = endTurnOf(endTurnOf(session.state, spellCasterId), monsterId);
-    const { origin } = requireCombatant(due, spellTargetId);
-    const rebuke =
-      origin.kind === "character"
-        ? origin.execution.procedureBindings.find(
-            ({ procedure }) =>
-              procedure.kind === "spellInvocation" &&
-              procedure.execution.procedure === "saveGatedDamage",
-          )?.procedureRef
-        : undefined;
-    if (rebuke === undefined) throw new Error("Expected Hellish Rebuke.");
-    const { result } = dealDamage(due, {
-      targetIds: [spellTargetId],
-      dice: [1, 1],
-      facts: [
-        {
-          kind: "damageSourceWithinReactionRange",
-          reactorId: spellTargetId,
-          damageSourceId: monsterId,
-          sourceProcedureRef: rebuke,
-          rangeFeet: movementFeet(60),
-          reactorCanSeeSource: true,
-        },
-      ],
-    });
-    if (result.tag !== "needsHoles") throw new Error("Expected the window.");
-    const window = battleFrontierInterruptDecisionForState(result.state);
-    expect(window).toMatchObject({ trigger: "afterDamage" });
-    const choice = window?.choices.find(
-      (candidate) =>
-        candidate.kind === "nestedProcedure" &&
-        candidate.subject.tag === "runtimeCommand" &&
-        candidate.subject.command === "castTriggeredReactionSpell",
-    );
-    if (window === null || choice === undefined)
-      throw new Error("Expected Hellish Rebuke's choice.");
-    const rebuked = requireResolved(
-      resolveBattleInterrupt({
-        state: result.state,
-        fill: interruptDecisionFill(window.decisionHole, {
-          kind: "resolve",
-          responderId: spellTargetId,
-          choice: {
-            kind: "castTriggeredReactionSpell",
-            procedureRef: rebuke,
-            fills: choice.initialHoles.flatMap((hole): readonly BattleFill[] =>
-              hole.kind === "savingThrowOutcome"
-                ? [
-                    savingThrowOutcomeFill(hole, [
-                      {
-                        targetId: monsterId,
-                        succeeded: false,
-                        withoutRoll: true,
-                      },
-                    ]),
-                  ]
-                : [damageRollFillWithGroups(hole, [[2, 3]])],
-            ),
-          },
-        }),
-      }),
-    ).state;
-    // The Salamander is immune to Fire damage.
-    expect(hp(rebuked, monsterId)).toBe(hp(due, monsterId));
-    expect(requireCombatant(rebuked, spellTargetId).reactionAvailable).toBe(
-      false,
-    );
-    expect(offeredCommands(rebuked)).toEqual(["endTurn"]);
-    expect(currentActorId(endTurnOf(rebuked, monsterId))).not.toBe(monsterId);
-  });
-
   test("a readied response can answer the damage", () => {
     const state = battle("balor");
     const readySubject = {
@@ -760,6 +698,147 @@ describe("a turn that begins because the last creature left the battle", () => {
     const burned = dealt(left, { inPlace: true });
     expect(hp(burned, monsterId)).toBe(hp(state, monsterId) - 20);
     expect(offeredCommands(burned)).not.toContain("resolveTraitTurnDamage");
+  });
+});
+
+describe("Hellish Rebuke answers a trait's damage", () => {
+  const rebukerBeside = (name: "barbed_devil" | "salamander") => {
+    const { state } = spellBattle({
+      preparedSpells: [spellRecord("shield")],
+      targetPreparedSpells: [spellRecord("hellish_rebuke")],
+      statBlockTargets: [
+        {
+          combatantId: monsterId,
+          statBlock: statBlock(name),
+          initiative: 19,
+        },
+      ],
+    });
+    return state;
+  };
+  const burning = () =>
+    endTurnOf(endTurnOf(rebukerBeside("salamander"), spellCasterId), monsterId);
+  const pricking = (...grapples: readonly BattleGrappleLink[]) =>
+    endTurnOf({ ...rebukerBeside("barbed_devil"), grapples }, spellCasterId);
+
+  test.each([
+    {
+      trait: "an aura",
+      due: burning(),
+      dice: [1, 1],
+      request: "traitEmanationDamageTargets",
+      left: ["endTurn"],
+    },
+    {
+      trait: "Barbed Hide",
+      due: pricking(grapple(monsterId, spellTargetId)),
+      dice: [1],
+      request: "grappleDamageTargets",
+      left: expect.arrayContaining(["action", "endTurn"]),
+    },
+  ])(
+    "$trait asks for the facts, and the turn goes on after it",
+    ({ due, dice, request, left }) => {
+      const { result, asked } = dealDamage(due, {
+        targetIds: [spellTargetId],
+        dice,
+        reactorsSeeIt: true,
+      });
+      expect(asked[0]).toMatchObject({
+        traitTurnDamageRequest: { kind: request },
+        damageTakenReactionRequests: [
+          {
+            reactorId: spellTargetId,
+            damageSourceId: monsterId,
+            rangeFeet: 60,
+            requiresVisibleSource: true,
+          },
+        ],
+      });
+      expect(
+        asked.map((hole) => Schema.decodeUnknownSync(BattleHoleSchema)(hole)),
+      ).toEqual(asked);
+      if (result.tag !== "needsHoles") throw new Error("Expected the window.");
+      const window = battleFrontierInterruptDecisionForState(result.state);
+      expect(window).toMatchObject({ trigger: "afterDamage" });
+      const choice = window?.choices.find(
+        (candidate) =>
+          candidate.kind === "nestedProcedure" &&
+          candidate.subject.tag === "runtimeCommand" &&
+          candidate.subject.command === "castTriggeredReactionSpell",
+      );
+      if (
+        window === null ||
+        choice?.kind !== "nestedProcedure" ||
+        choice.subject.tag !== "runtimeCommand" ||
+        choice.subject.command !== "castTriggeredReactionSpell"
+      )
+        throw new Error("Expected Hellish Rebuke's choice.");
+      const rebuked = requireResolved(
+        resolveBattleInterrupt({
+          state: result.state,
+          fill: interruptDecisionFill(window.decisionHole, {
+            kind: "resolve",
+            responderId: spellTargetId,
+            choice: {
+              kind: "castTriggeredReactionSpell",
+              procedureRef: choice.subject.procedureRef,
+              fills: choice.initialHoles.flatMap(
+                (hole): readonly BattleFill[] =>
+                  hole.kind === "savingThrowOutcome"
+                    ? [
+                        savingThrowOutcomeFill(hole, [
+                          {
+                            targetId: monsterId,
+                            succeeded: false,
+                            withoutRoll: true,
+                          },
+                        ]),
+                      ]
+                    : [damageRollFillWithGroups(hole, [[2, 3]])],
+              ),
+            },
+          }),
+        }),
+      ).state;
+      // The Salamander and the Barbed Devil are immune to Fire damage.
+      expect(hp(rebuked, monsterId)).toBe(hp(due, monsterId));
+      expect(requireCombatant(rebuked, spellTargetId).reactionAvailable).toBe(
+        false,
+      );
+      expect(offeredCommands(rebuked)).toEqual(left);
+      expect(currentActorId(endTurnOf(rebuked, monsterId))).not.toBe(monsterId);
+    },
+  );
+
+  test("Barbed Hide takes no other fact, and none when the devil is out of sight", () => {
+    const due = pricking(grapple(monsterId, spellTargetId));
+    const [hole] = dealDamage(due, { dice: [1] }).asked;
+    if (hole === undefined) throw new Error("Expected the facts' question.");
+    const other = resolveBattleSubject({
+      state: due,
+      subject: damageSubject,
+      fills: [
+        {
+          kind: "targetSpatialFacts",
+          holeId: hole.holeId,
+          spatialFacts: [
+            {
+              kind: "creatureInHarmfulPlace",
+              creatureId: monsterId,
+              place: "sunlight",
+              inPlace: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(other).toMatchObject({ tag: "invalid" });
+    const unseen = dealt(due, { dice: [1] });
+    expect(hp(unseen, spellTargetId)).toBe(hp(due, spellTargetId) - 1);
+    expect(requireCombatant(unseen, spellTargetId).reactionAvailable).toBe(
+      true,
+    );
   });
 });
 

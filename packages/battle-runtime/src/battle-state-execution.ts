@@ -6821,8 +6821,17 @@ export type BattleTraitTurnDamageFactsHole = {
           { readonly kind: "creatureInHarmfulPlace" }
         >,
         "inPlace"
-      >;
-};
+      >
+    | {
+        /**
+         * The battle knows who is in a grapple with the creature, so this asks
+         * only for the facts of `damageTakenReactionRequests`.
+         */
+        readonly kind: "grappleDamageTargets";
+        readonly sourceCombatantId: CombatantId;
+        readonly targetIds: ReadonlyNonEmptyArray<CombatantId>;
+      };
+} & BattleDamageTakenReactionRequests;
 export type BattleLinkedEffectSeparationFactsHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
