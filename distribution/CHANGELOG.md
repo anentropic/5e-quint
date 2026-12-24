@@ -9,11 +9,16 @@
   Concentration. Its `emission` has `sunlight: true`; its `attachment` can be the
   new kind `area`, a point, which opaque cover doesn't block. Dispel Magic and
   Antimagic Field work on it. Darkness of level 3 or lower cast into it names the
-  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. When the two
-  come to overlap later, `endPersistentAreaTraitForEnvironment` ends the
-  Darkness (ASSUMPTIONS A168). That command also no longer ends its caster's
-  Concentration on another spell when the area came from a Glyph of Warding.
-
+  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. The area
+  question lists what the answer can name: `spellCreatedDarknessOverlapChoices`
+  for Daylight, each with its `areaId`, and `spellCreatedLightOverlapChoices` for
+  Darkness, each with its light's `attachment`. When the two come to overlap
+  later, `endPersistentAreaTraitForEnvironment` ends the Darkness (ASSUMPTIONS
+  A168). A Glyph of Warding can't store Daylight yet.
+- An act that disperses a spell's area names the area in its summary, so two areas
+  of one spell can be told apart.
+- Fixed: `endPersistentAreaTraitForEnvironment` ended its caster's Concentration
+  on another spell when the area came from a Glyph of Warding.
 - A character can spend a use of Rage, Innate Sorcery, Adrenaline Rush, Draconic
   Flight or Large Form outside a battle: `spendCharacterSheetLimitedUse` in the
   SDK, the operation `spendLimitedUse` with the result `limitedUseSpent` over MCP,

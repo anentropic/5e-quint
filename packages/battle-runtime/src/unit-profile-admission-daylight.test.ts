@@ -31,6 +31,7 @@ import {
 import type { BattleFill, BattleRuntimeSession, BattleState } from "./index.ts";
 import {
   BattleFillSchema,
+  BattleHoleSchema,
   battleFrontierInterruptDecisionForState,
   battleIlluminationFromLightEmitters,
   battleObscurementZones,
@@ -839,6 +840,69 @@ describe("Daylight reaching magical Darkness later", () => {
     const ended = breakBattleConcentration(session.state, spellCasterId);
     expect(darknessEffects(ended)).toEqual([]);
     expect(ended.lightEmitters).toHaveLength(1);
+  });
+});
+
+describe("The area question names what stands on the battlefield", () => {
+  function areaQuestion(
+    session: BattleRuntimeSession,
+    spellId: string,
+    slotLevel: SlotLevel,
+  ) {
+    const act = spellAct({ session, spellId, slotLevel });
+    const hole = requireHole(act.initialHoles, "spellAreaChoice");
+    const asked = resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [],
+    });
+    expect(asked).toMatchObject({
+      tag: "needsHoles",
+      frontier: { holes: [hole] },
+    });
+    expect(
+      Schema.decodeUnknownSync(BattleHoleSchema)(
+        Schema.encodeSync(BattleHoleSchema)(hole),
+      ),
+    ).toEqual(hole);
+    return hole;
+  }
+
+  test("neither list is there with nothing to overlap", () => {
+    const session = battle();
+    for (const spellId of [daylightUnitId, darknessUnitId]) {
+      const hole = areaQuestion(session, spellId, 3);
+      expect(hole).not.toHaveProperty("spellCreatedDarknessOverlapChoices");
+      expect(hole).not.toHaveProperty("spellCreatedLightOverlapChoices");
+    }
+  });
+
+  test("Daylight lists the Darkness it dispels, not level 4 or fog", () => {
+    const dark = nextCasterTurn(withDarkness(battle()));
+    expect(
+      areaQuestion(dark, daylightUnitId, 3).spellCreatedDarknessOverlapChoices,
+    ).toEqual([{ effectRef: darknessRef(dark.state), areaId: darknessAreaId }]);
+    for (const session of [
+      nextCasterTurn(withDarkness(battle(), { slotLevel: 4 })),
+      nextCasterTurn(withFog(battle())),
+    ]) {
+      expect(areaQuestion(session, daylightUnitId, 4)).not.toHaveProperty(
+        "spellCreatedDarknessOverlapChoices",
+      );
+    }
+  });
+
+  test("Darkness lists the sunlight with its place, unless cast at level 4", () => {
+    const session = nextCasterTurn(withDaylight(battle(), { origin: onLamp }));
+    const { effectRef } = sunlight(session.state);
+    expect(
+      areaQuestion(session, darknessUnitId, 3).spellCreatedLightOverlapChoices,
+    ).toEqual([
+      { effectRef, attachment: { kind: "object", objectId: lampId } },
+    ]);
+    expect(areaQuestion(session, darknessUnitId, 4)).not.toHaveProperty(
+      "spellCreatedLightOverlapChoices",
+    );
   });
 });
 

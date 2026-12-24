@@ -70,7 +70,7 @@ import {
   BattleSpellEffectLevel,
   spellInvocationEffectiveSpellLevel,
 } from "../spells-effective-level.ts";
-import { spellAreaChoiceHole } from "../spells-holes-fills.ts";
+import { spellAreaChoiceHoleWithOverlaps } from "../spell-area-overlap-choices.ts";
 import { spellAreaChoiceHoleId } from "../spells-targeting.ts";
 import {
   spellCreatedDarknessEffects,
@@ -460,7 +460,7 @@ function resolveSunlightEmission(
   const { areaChoice } = input.fillSet;
   if (areaChoice === undefined) {
     return needsHolesResult(input.input.state, input.input.subject, [
-      spellAreaChoiceHole(input.invocation),
+      spellAreaChoiceHoleWithOverlaps(input.input.state, input.invocation),
     ]);
   }
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */

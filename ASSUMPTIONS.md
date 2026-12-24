@@ -3479,7 +3479,9 @@ the sunlight is spent and dispelled at once; it still dispels the weaker light
 that it reaches. Darkness cast with a higher slot and Daylight leave each
 other alone, and the table decides how bright the shared area is. The object
 only has to be out of anybody's hands while the spell is cast; it can be picked
-up afterwards.
+up afterwards. Weaker light that comes into standing Darkness, such as a
+Continual Flame torch carried into it, isn't dispelled yet: Darkness is only
+asked about the light it reaches as it is cast.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Daylight": "The
 sunlight's area is Bright Light and sheds Dim Light for an additional 60 feet",

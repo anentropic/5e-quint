@@ -10,7 +10,9 @@ import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import type {
   BattleActiveEffect,
   BattleStoredLightEmitter,
+  BattleExecutableSpellInvocation,
   BattleState,
+  BattleTrackedOngoingSpellLightEmitter,
 } from "../battle-state-execution.ts";
 import { creatureRetainedSpellProcedureExecution } from "../creature-spell-procedure.ts";
 import type { BattleSpellEffectLevel } from "../procedure-execution/spell-effect-level.ts";
@@ -77,6 +79,36 @@ export function sunlightDispelledDarknessMaxSpellLevel(
   return suppressed
     ? undefined
     : cast.dispelledSpellCreatedDarknessMaxSpellLevel;
+}
+
+type ObscuringCast = Extract<
+  BattleExecutableSpellInvocation,
+  { readonly procedure: "magicalDarknessPointOrigin" }
+>;
+
+/** Whether this light is sunlight that dispels a Darkness cast into it. */
+export function sunlightDispelsCastDarkness(
+  state: BattleState,
+  light: BattleTrackedOngoingSpellLightEmitter,
+  cast: ObscuringCast,
+): boolean {
+  const maxSpellLevel = sunlightDispelledDarknessMaxSpellLevel(state, light);
+  return (
+    maxSpellLevel !== undefined &&
+    spellInvocationEffectiveSpellLevel(cast) <= maxSpellLevel
+  );
+}
+
+/** Whether the Darkness being cast and a light it overlaps dispel one or both. */
+export function castDarknessAndLightAffectEachOther(
+  state: BattleState,
+  light: BattleTrackedOngoingSpellLightEmitter,
+  cast: ObscuringCast,
+): boolean {
+  return (
+    light.sourceSpellLevel <= cast.dispelledSpellCreatedLightMaxSpellLevel ||
+    sunlightDispelsCastDarkness(state, light, cast)
+  );
 }
 
 /** Magical Darkness that ends once the sunlight of a spell reaches it. */
