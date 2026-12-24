@@ -3008,7 +3008,8 @@ target.
   brought back, it can breathe.
 - Gaining the sixth level is "an effect that would kill it instantly without
   dealing damage", so Death Ward negates it and ends. The creature stays at five
-  levels, and dies a turn later if it is still covered.
+  levels, and dies a turn later if it is still covered. A Troll only drops to 0
+  Hit Points (A161).
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Stirge,"
 "Cloaker" and "Darkmantle." Only the Darkmantle's text says that it "moves with
@@ -3221,7 +3222,13 @@ Troll Limb):
   damage, or an effect that keeps it from regaining Hit Points.
 - A Troll whose Hit Point maximum drops to 0 dies when its turn starts too, not
   at once: it can't regain Hit Points above that maximum.
+- What would kill another creature at once, such as the sixth level of Exhaustion
+  from suffocating (A154), leaves a Troll at 0 Hit Points too, for the same
+  reason.
 - Healing it before then has it stand up like any other creature.
+- When the creature whose turn it is leaves the battle, the next one's turn has
+  started already, without what happens as a turn starts. Its Regeneration waits
+  for the turn after, as the battle's other effects at a turn's start do.
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Troll": "The troll
 regains 15 Hit Points at the start of each of its turns. If the troll takes Acid
@@ -3232,8 +3239,9 @@ at least 1 Hit Point." Read to the letter, a trait that doesn't function has no
 rule about dying either, but the last sentence describes that very turn, so it
 stays in force. `playing-the-game.md`, "Monster Death", has a monster die at 0
 Hit Points, and "Hit Point Maximum of 0" has any creature die there. The trait's
-"only" replaces both. "Falling Unconscious" is what else 0 Hit Points do. `rules-glossary.md`, "Simultaneous Effects", lets the person whose
-turn it is choose the order. The SRD doesn't say what a Troll at 0 Hit Points is.
+"only" replaces both. "Falling Unconscious" is what else 0 Hit Points do.
+`rules-glossary.md`, "Simultaneous Effects", lets the person whose turn it is
+choose the order. The SRD doesn't say what a Troll at 0 Hit Points is.
 
 [Regeneration](packages/battle-runtime/src/battle-reducer/regeneration.ts) ·
 [0 Hit Points](packages/battle-runtime/src/battle-reducer/damage-apply.ts) ·
