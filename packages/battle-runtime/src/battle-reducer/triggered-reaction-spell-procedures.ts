@@ -57,7 +57,7 @@ import {
 import { invalidResult } from "./result-helpers.ts";
 import { spellCastInterruptFrame } from "./spell-cast-interrupt-frame.ts";
 import { stateAfterSpellCastDeclared } from "./spell-cast-declaration.ts";
-import { activeOngoingFeaturesPreventSpellInvocation } from "./spells-invocation-guards.ts";
+import { preventedCastReason } from "./soundless-area-spellcasting.ts";
 import { expendSpellSlot } from "./spell-effects.ts";
 import { spellFillSet } from "./spells-resolve-fill-set.ts";
 import {
@@ -142,18 +142,13 @@ export function resolveCastTriggeredReactionSpellCommand(
       "Triggered Reaction spell no longer has its required runtime spell resource.",
     );
   }
-  if (
-    activeOngoingFeaturesPreventSpellInvocation(
-      input.state,
-      reactor,
-      invocation,
-    )
-  ) {
-    return invalidResult(
-      input.state,
-      "staleSubject",
-      "Triggered Reaction spell is unavailable while an active ongoing feature prevents spellcasting.",
-    );
+  const preventedReason = preventedCastReason("Triggered Reaction spell", {
+    state: input.state,
+    actor: reactor,
+    invocation,
+  });
+  if (preventedReason !== undefined) {
+    return invalidResult(input.state, "staleSubject", preventedReason);
   }
   if (
     !triggeredReactionSpellTurnResourceAvailable(

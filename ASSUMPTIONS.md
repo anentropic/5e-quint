@@ -3465,3 +3465,41 @@ readies one attack with its own bonus and damage, so the model holds that one.
 
 [Ready](packages/battle-runtime/src/battle-reducer/ready.ts) ·
 [Checkpoint](packages/battle-runtime/src/battle-reducer/battle-codecs.ts).
+
+## A187: The table says who is entirely inside an area of Silence, for its casting rule too
+
+**Assumption:** Silence's Sphere, its place, and the sound it stops stay with the
+table. The caster's area answer names the creatures entirely inside it, the
+caster too if it is one of them, and the table reports the list again whenever a
+creature crosses the edge, on any creature's turn. Until the next report the list
+stands. For the creatures on it:
+
+- Thunder damage does nothing, and they have the Deafened condition.
+- They can't cast a spell with a Verbal component. "There" is read as the same
+  place as "entirely inside it" in the sentence before.
+- Subtle Spell still lets a Sorcerer cast such a spell. The runtime offers it for
+  a Magic action casting, as it does elsewhere, not for a Reaction or a smite.
+- A longer casting that is under way can't go on, since each turn of it is part
+  of casting the spell.
+- Letting go of a readied spell, and using a spell that is already running again
+  (Call Lightning's next bolt), cast nothing and still work. So do a stat block's
+  spells that take no components, casts from a magic item that needs none, and
+  spells that have no Verbal component.
+
+Objects' Immunity to Thunder damage, and whatever else needs sound, are the
+table's to apply. An Antimagic Field over the area suspends all of it. The caster
+needn't see the point.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Silence": "Any creature
+or object entirely inside the Sphere has Immunity to Thunder damage, and creatures
+have the Deafened condition while entirely inside it. Casting a spell that includes
+a Verbal component is impossible there." The text doesn't say whether "there" also
+covers a caster who is only partly inside.
+`.references/srd-5.2.1/classes.md`, "Subtle Spell": "you can spend 1 Sorcery Point
+to cast it without any Verbal, Somatic, or Material components".
+`.references/srd-5.2.1/rules-glossary.md`, "Ready": "you cast it as normal
+(expending any resources used to cast it) but hold its energy, which you release
+with your Reaction when the trigger occurs".
+
+[Soundless area](packages/battle-runtime/src/battle-reducer/soundless-area.ts) ·
+[Casting inside it](packages/battle-runtime/src/battle-reducer/soundless-area-spellcasting.ts).

@@ -102,6 +102,7 @@ import {
   activeCreatureSizeChangeEffect,
   creatureSizeChangeAttackDamageComponent,
 } from "./creature-size-change-effects.ts";
+import { soundlessAreaPreventsDamageType } from "./soundless-area.ts";
 import {
   wornItemsPreventDamageType,
   wornItemsResistDamageType,
@@ -1258,7 +1259,8 @@ function combatantHasDamageImmunity(
   return (
     (target.origin.kind === "statBlock" &&
       target.origin.mechanics.immunities.damageTypes.includes(damageType)) ||
-    wornItemsPreventDamageType(state, target, damageType)
+    wornItemsPreventDamageType(state, target, damageType) ||
+    soundlessAreaPreventsDamageType(state, target.combatantId, damageType)
   );
 }
 

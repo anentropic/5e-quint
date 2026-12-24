@@ -19,6 +19,7 @@ import { chosenDamageResistanceProfile } from "./chosen-damage-resistance.ts";
 import { spellEmanationAuraProfile } from "./spell-emanation-aura.ts";
 import { conditionImmunityAndTurnStartTemporaryHitPointsProfile } from "./condition-immunity-turn-start-temporary-hit-points.ts";
 import { savingThrowAdvantageAndMaximizedHealingProfile } from "./saving-throw-advantage-and-maximized-healing.ts";
+import { soundlessAreaProfile } from "./soundless-area.ts";
 import { spellDamageZeroHitPointProtectionProfile } from "./damage-zero-hit-point-protection.ts";
 import { unhinderedMovementProfile } from "./unhindered-movement.ts";
 import { saveGatedCurseProfile } from "./save-gated-curse.ts";
@@ -873,6 +874,14 @@ const magicalDarknessPointOriginRegistration: MagicalDarknessPointOriginRegistra
     magicalDarknessPointOriginProfile,
   );
 
+type SoundlessAreaRegistration = RegisteredProfileDeclaration<
+  typeof soundlessAreaProfile
+>;
+const soundlessAreaRegistration: SoundlessAreaRegistration =
+  registeredSpellProcedureDeclaration<typeof soundlessAreaProfile>(
+    soundlessAreaProfile,
+  );
+
 type MagicSuppressionEmanationRegistration = RegisteredProfileDeclaration<
   typeof magicSuppressionEmanationProfile
 >;
@@ -1086,6 +1095,7 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
     persistentAreaSaveConditionEscapeRegistration,
   persistentAreaSaveComposite: persistentAreaSaveCompositeRegistration,
   magicalDarknessPointOrigin: magicalDarknessPointOriginRegistration,
+  soundlessArea: soundlessAreaRegistration,
   magicSuppressionEmanation: magicSuppressionEmanationRegistration,
   compelledNextTurnBehavior: compelledNextTurnBehaviorRegistration,
   spellCastInterruptionReaction: spellCastInterruptionReactionRegistration,

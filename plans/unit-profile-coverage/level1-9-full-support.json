@@ -8135,26 +8135,28 @@
     },
     {
       "catalogStatus": "installed",
-      "claimTag": "unsupported-profile",
+      "claimTag": "profile-subset-supported",
       "closureKinds": [
-        "outside-runtime-presentation-exploration"
+        "outside-battle-runtime",
+        "table-spatial-derivation"
       ],
       "collectionId": "srd-5.2.1",
       "executableMechanics": true,
       "kind": "spell",
-      "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
+      "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
       "selectedIdentity": {
-        "reason": "Selected identity replay evidence is only required for supported profile claims.",
-        "status": "not-required"
+        "owner": "battle-runtime deterministic Silence admission owner",
+        "reason": "Focused runtime tests bind the authored SRD Unit identity to the supported subset; no selected-identity replay profile is claimed.",
+        "status": "not-applicable"
       },
       "sourceRecordPath": "packages/surface/content/silence.json",
       "sourceRows": [
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Bard spell list Silence",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -8163,14 +8165,14 @@
             "lineStart": 1237,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Cleric spell list Silence",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -8179,14 +8181,14 @@
             "lineStart": 2485,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         },
         {
-          "battleReadinessStatus": "accepted-no-battle-effect",
+          "battleReadinessStatus": "accepted",
           "catalogAdmissionState": "installed",
           "category": "spell Unit pressure",
           "concept": "Ranger spell list Silence",
-          "finalDisposition": "catalog-only/dead-for-now",
+          "finalDisposition": "catalog-installed-owner-evidence-present",
           "id": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
           "levelBand": "spell-level-2",
           "rowKind": "spell-unit-pressure",
@@ -8195,10 +8197,10 @@
             "lineStart": 6652,
             "path": ".references/srd-5.2.1/classes.md"
           },
-          "unitProfileDisposition": "unsupported-profile"
+          "unitProfileDisposition": "profile-subset-supported"
         }
       ],
-      "status": "closed-runtime-detached-table-adjudication",
+      "status": "closed-outside-battle-runtime-boundary",
       "strictTargetClosed": true,
       "unitId": "silence"
     },
@@ -10383,7 +10385,7 @@
       ]
     },
     {
-      "count": 97,
+      "count": 96,
       "description": "The Unit claim records a runtime-detached presentation, exploration, table/perception, or durable social/knowledge closure.",
       "status": "closed-runtime-detached-table-adjudication",
       "unitIds": [
@@ -10460,7 +10462,6 @@
         "scrying",
         "seeming",
         "sending",
-        "silence",
         "silent_image",
         "speak_with_animals",
         "speak_with_dead",
@@ -10487,7 +10488,7 @@
       ]
     },
     {
-      "count": 40,
+      "count": 41,
       "description": "The remaining residuals are explicitly outside promoted battle-runtime ownership.",
       "status": "closed-outside-battle-runtime-boundary",
       "unitIds": [
@@ -10525,6 +10526,7 @@
         "revivify",
         "rogue_fast_hands",
         "rogue_reliable_talent",
+        "silence",
         "sleet_storm",
         "sorcerer_elemental_affinity",
         "sorcerer_metamagic",
@@ -10588,8 +10590,8 @@
       "numerator": 1067,
       "percent": "99.7%",
       "rowsByStatus": {
-        "accepted": 735,
-        "accepted-no-battle-effect": 332,
+        "accepted": 738,
+        "accepted-no-battle-effect": 329,
         "owner-evidence-required": 3
       }
     },
@@ -21735,17 +21737,17 @@
     "blockingRows": [],
     "blockingRowsByStatus": {},
     "metrics": {
-      "denominator": 310,
-      "numerator": 310,
+      "denominator": 311,
+      "numerator": 311,
       "percent": "100%"
     },
     "readyRowsByStatus": {
-      "not-applicable": 64,
+      "not-applicable": 65,
       "witness-present": 246
     },
     "rowsByStatus": {
-      "not-applicable": 64,
-      "not-required": 65,
+      "not-applicable": 65,
+      "not-required": 64,
       "witness-present": 246
     }
   },
@@ -23660,17 +23662,17 @@
   "summary": {
     "candidateUnitIdsBeforeExclusions": 400,
     "groupsByClaimTag": {
-      "profile-subset-supported": 92,
+      "profile-subset-supported": 93,
       "supported-profile": 218,
-      "unsupported-profile": 65
+      "unsupported-profile": 64
     },
     "groupsByStatus": {
       "blocked-follow-up-split": 8,
       "closed-character-fact-and-runtime-detached-split": 4,
       "closed-companion-control-boundary": 7,
       "closed-later-level-only": 1,
-      "closed-outside-battle-runtime-boundary": 40,
-      "closed-runtime-detached-table-adjudication": 97,
+      "closed-outside-battle-runtime-boundary": 41,
+      "closed-runtime-detached-table-adjudication": 96,
       "supported-profile": 218
     },
     "nonSupportedFrontier": 157,

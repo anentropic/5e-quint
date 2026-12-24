@@ -1827,6 +1827,7 @@ const BattleMagicSuppressionActiveEffectKinds = [
   "spellObjectContactDamage",
   "spatialMeleeSpellAttackProxy",
   "spellDamageZeroHitPointProtection",
+  "soundlessArea",
 ] as const;
 const BattleOngoingSpellActiveEffectRefFields = {
   kind: Schema.Literal("spellActiveEffect"),
@@ -6086,6 +6087,7 @@ type BattleFillEncoded =
                     | "spellObjectContactDamage"
                     | "spatialMeleeSpellAttackProxy"
                     | "spellDamageZeroHitPointProtection"
+                    | "soundlessArea"
                     | "spellEndTargetState";
                   readonly effectRef: string;
                 }
@@ -6122,6 +6124,7 @@ type BattleFillEncoded =
                       | "spellObjectContactDamage"
                       | "spatialMeleeSpellAttackProxy"
                       | "spellDamageZeroHitPointProtection"
+                      | "soundlessArea"
                       | "spellEndTargetState";
                     readonly effectRef: string;
                   }
@@ -6226,6 +6229,11 @@ type BattleFillEncoded =
             }[];
           }
         | {
+            readonly kind: "soundlessArea";
+            readonly areaId: string;
+            readonly insideIds: readonly string[];
+          }
+        | {
             readonly kind: "casterDesignatedSelfEmanationArea";
             readonly areaId: string;
             readonly unaffectedCreatureIds: readonly string[];
@@ -6254,7 +6262,8 @@ type BattleFillEncoded =
                     readonly activeEffectKind:
                       | "spellObjectContactDamage"
                       | "spatialMeleeSpellAttackProxy"
-                      | "spellDamageZeroHitPointProtection";
+                      | "spellDamageZeroHitPointProtection"
+                      | "soundlessArea";
                     readonly effectRef: string;
                   };
               readonly sourceKind: "ordinarySpell" | "artifact" | "deity";
@@ -7687,6 +7696,11 @@ export const BattleFillSchema: Schema.Codec<
               effectRef: BattleEffectExecutionRef,
             }),
           ),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("soundlessArea"),
+          areaId: BattleAreaId,
+          insideIds: Schema.Array(CombatantId),
         }),
         Schema.Struct({
           kind: Schema.Literal("casterDesignatedSelfEmanationArea"),
@@ -11608,6 +11622,8 @@ function serializedRuntimeCommandReferencePolicy(
       reportReadyTrigger: actorOwned,
       reportEmanationAuraMembers: (command) => combatantOwned(command.originId),
       reportLightExposure: (command) => combatantOwned(command.creatureId),
+      reportSoundlessAreaOccupants: (command) =>
+        combatantOwned(command.effectOwnerId),
       retaliationAttack: (
         command,
       ): SerializedRuntimeCommandReferencePolicy => ({
@@ -12887,6 +12903,14 @@ const BattleSnapshotCommonFields = {
       aroundAreaId: Schema.optionalKey(BattleAreaId),
       active: Schema.Boolean,
       memberIds: Schema.Array(CombatantId),
+    }),
+  ),
+  soundlessAreas: Schema.Array(
+    Schema.Struct({
+      sourceCombatantId: CombatantId,
+      effectRef: BattleEffectExecutionRef,
+      areaId: BattleAreaId,
+      insideIds: Schema.Array(CombatantId),
     }),
   ),
 };

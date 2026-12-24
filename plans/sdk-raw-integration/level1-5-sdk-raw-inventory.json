@@ -39162,23 +39162,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Silence",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
-      "ownerBoundaryStatus": "unresolved-review",
-      "proposedOwnerBoundary": "spell-effect-owner-review",
+      "ownerBoundaryStatus": "resolved",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "closure-review-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1237,
         "lineStart": 1237,
@@ -39197,22 +39187,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future ritual casting owner; future glyph release owner; shared table/spatial area geometry owner",
+          "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "silence"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -40024,23 +40014,13 @@
       "category": "spell Unit pressure",
       "className": "Cleric",
       "concept": "Cleric spell list Silence",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
-      "ownerBoundaryStatus": "unresolved-review",
-      "proposedOwnerBoundary": "spell-effect-owner-review",
+      "ownerBoundaryStatus": "resolved",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "closure-review-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 2485,
         "lineStart": 2485,
@@ -40059,22 +40039,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future ritual casting owner; future glyph release owner; shared table/spatial area geometry owner",
+          "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "silence"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -42625,23 +42605,13 @@
       "category": "spell Unit pressure",
       "className": "Ranger",
       "concept": "Ranger spell list Silence",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-2",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
-      "ownerBoundaryStatus": "unresolved-review",
-      "proposedOwnerBoundary": "spell-effect-owner-review",
+      "ownerBoundaryStatus": "resolved",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "closure-review-needed",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 6652,
         "lineStart": 6652,
@@ -42660,22 +42630,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial and audio adjudication owner",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future ritual casting owner; future glyph release owner; shared table/spatial area geometry owner",
+          "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "silence"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -58180,16 +58150,16 @@
           "unitId": "rope_trick"
         },
         {
-          "claimTag": "unsupported-profile",
+          "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
+          "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
           "sourceRows": [
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Bard spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58198,14 +58168,14 @@
                 "lineStart": 1237,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Cleric spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58214,14 +58184,14 @@
                 "lineStart": 2485,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Ranger spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -58230,10 +58200,10 @@
                 "lineStart": 6652,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             }
           ],
-          "status": "closed-runtime-detached-table-adjudication",
+          "status": "closed-outside-battle-runtime-boundary",
           "unitId": "silence"
         },
         {
@@ -58652,8 +58622,8 @@
         "numerator": 607,
         "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 446,
-          "accepted-no-battle-effect": 161,
+          "accepted": 449,
+          "accepted-no-battle-effect": 158,
           "owner-evidence-required": 3
         }
       },
@@ -58671,16 +58641,16 @@
       "summary": {
         "candidateUnitIdsBeforeExclusions": 225,
         "groupsByClaimTag": {
-          "profile-subset-supported": 22,
+          "profile-subset-supported": 23,
           "supported-profile": 148,
-          "unsupported-profile": 37
+          "unsupported-profile": 36
         },
         "groupsByStatus": {
           "closed-character-fact-and-runtime-detached-split": 4,
           "closed-companion-control-boundary": 2,
           "closed-later-level-only": 2,
-          "closed-outside-battle-runtime-boundary": 8,
-          "closed-runtime-detached-table-adjudication": 43,
+          "closed-outside-battle-runtime-boundary": 9,
+          "closed-runtime-detached-table-adjudication": 42,
           "supported-profile": 148
         },
         "nonSupportedFrontier": 59,
@@ -61244,16 +61214,16 @@
           "unitId": "rope_trick"
         },
         {
-          "claimTag": "unsupported-profile",
+          "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Silence's audio boundary, entirely-inside area membership, Thunder-immunity projection, Deafened projection, and Verbal-component casting block require table-supplied area/membership facts; promoted battle runtime must not infer audio geometry automatically.",
+          "reason": "A Ritual takes 10 minutes longer than the spell's normal casting time, and the runtime casts none in battle.; The glyph isn't offered Silence to store.; The runtime owns no positions, sounds or unattended objects. It consumes the table's reports of the creatures inside.",
           "sourceRows": [
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Bard spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61262,14 +61232,14 @@
                 "lineStart": 1237,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Cleric spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61278,14 +61248,14 @@
                 "lineStart": 2485,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             },
             {
-              "battleReadinessStatus": "accepted-no-battle-effect",
+              "battleReadinessStatus": "accepted",
               "catalogAdmissionState": "installed",
               "category": "spell Unit pressure",
               "concept": "Ranger spell list Silence",
-              "finalDisposition": "catalog-only/dead-for-now",
+              "finalDisposition": "catalog-installed-owner-evidence-present",
               "id": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
               "levelBand": "spell-level-2",
               "rowKind": "spell-unit-pressure",
@@ -61294,10 +61264,10 @@
                 "lineStart": 6652,
                 "path": ".references/srd-5.2.1/classes.md"
               },
-              "unitProfileDisposition": "unsupported-profile"
+              "unitProfileDisposition": "profile-subset-supported"
             }
           ],
-          "status": "closed-runtime-detached-table-adjudication",
+          "status": "closed-outside-battle-runtime-boundary",
           "unitId": "silence"
         },
         {
@@ -61717,8 +61687,8 @@
         "numerator": 632,
         "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 459,
-          "accepted-no-battle-effect": 173,
+          "accepted": 462,
+          "accepted-no-battle-effect": 170,
           "owner-evidence-required": 3
         }
       },
@@ -61736,16 +61706,16 @@
       "summary": {
         "candidateUnitIdsBeforeExclusions": 238,
         "groupsByClaimTag": {
-          "profile-subset-supported": 22,
+          "profile-subset-supported": 23,
           "supported-profile": 161,
-          "unsupported-profile": 37
+          "unsupported-profile": 36
         },
         "groupsByStatus": {
           "closed-character-fact-and-runtime-detached-split": 4,
           "closed-companion-control-boundary": 2,
           "closed-later-level-only": 2,
-          "closed-outside-battle-runtime-boundary": 8,
-          "closed-runtime-detached-table-adjudication": 43,
+          "closed-outside-battle-runtime-boundary": 9,
+          "closed-runtime-detached-table-adjudication": 42,
           "supported-profile": 161
         },
         "nonSupportedFrontier": 59,
@@ -61800,8 +61770,8 @@
           "numerator": 607,
           "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 446,
-            "accepted-no-battle-effect": 161,
+            "accepted": 449,
+            "accepted-no-battle-effect": 158,
             "owner-evidence-required": 3
           }
         },
@@ -61819,8 +61789,8 @@
           "numerator": 632,
           "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 459,
-            "accepted-no-battle-effect": 173,
+            "accepted": 462,
+            "accepted-no-battle-effect": 170,
             "owner-evidence-required": 3
           }
         },
@@ -61882,7 +61852,7 @@
     },
     "levelOneFiveRowsByOwnerBoundary": {
       "build-progression": 60,
-      "character-battle-to-battle": 346,
+      "character-battle-to-battle": 349,
       "character-build-to-battle": 17,
       "character-build-to-sheet": 112,
       "character-creation": 28,
@@ -61890,12 +61860,12 @@
       "character-sheet-spell-access": 12,
       "future-runtime-owner-before-sdk": 45,
       "multi-owner-sdk-split": 11,
-      "spell-effect-owner-review": 106,
+      "spell-effect-owner-review": 103,
       "table-only-closure": 26
     },
     "levelOneFiveRowsByOwnerBoundaryStatus": {
-      "resolved": 667,
-      "unresolved-review": 106
+      "resolved": 670,
+      "unresolved-review": 103
     },
     "levelOneFiveRowsByRowKind": {
       "class-container": 12,
@@ -61912,11 +61882,11 @@
       "subclass-spell-access": 5
     },
     "levelOneFiveRowsBySdkInventoryDisposition": {
-      "closure-review-needed": 106,
+      "closure-review-needed": 103,
       "explicit-closure-needed": 48,
       "explicit-closure-recorded": 12,
       "future-owner-before-sdk": 45,
-      "sdk-scenario-needed": 424,
+      "sdk-scenario-needed": 427,
       "seed-scenario-present": 112,
       "table-only-closure-needed": 26
     },
@@ -61924,7 +61894,7 @@
     "scenarioGroups": 435,
     "scenarioGroupsByLane": {
       "battle-feature-sdk": 27,
-      "battle-spell-sdk": 81,
+      "battle-spell-sdk": 82,
       "build-battle-sdk": 12,
       "build-sheet-sdk": 24,
       "character-creation-sdk": 28,
@@ -61934,7 +61904,7 @@
       "multi-owner-feature-sdk": 7,
       "seed-present": 112,
       "sheet-spell-access-sdk": 12,
-      "spell-effect-owner-review": 34,
+      "spell-effect-owner-review": 33,
       "table-only-closure": 8
     },
     "scenarioGroupsByTask": {
@@ -77597,6 +77567,94 @@
       "taskId": "L15-SDK-RAW-05"
     },
     {
+      "candidateUnitIds": ["silence"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Bard", "Cleric", "Ranger"],
+      "groupId": "l15-sdk-raw-05:battle-spell-sdk:silence",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-2"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-05\",\"battle-spell-sdk\",\"silence\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:1237",
+        ".references/srd-5.2.1/classes.md:2485",
+        ".references/srd-5.2.1/classes.md:6652",
+        ".references/srd-5.2.1/spells.md:4969"
+      ],
+      "rowCount": 3,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "silence",
+          "className": "Bard",
+          "concept": "Bard spell list Silence",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 1237,
+            "lineStart": 1237,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4969,
+            "lineStart": 4969,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "silence",
+          "className": "Cleric",
+          "concept": "Cleric spell list Silence",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 2485,
+            "lineStart": 2485,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4969,
+            "lineStart": 4969,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "silence",
+          "className": "Ranger",
+          "concept": "Ranger spell list Silence",
+          "levelBand": "spell-level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 6652,
+            "lineStart": 6652,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4969,
+            "lineStart": 4969,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Bard spell list Silence",
+        "Cleric spell list Silence",
+        "Ranger spell list Silence"
+      ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-05"
+    },
+    {
       "candidateUnitIds": ["spider_climb"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Sorcerer", "Warlock", "Wizard"],
@@ -80039,94 +80097,6 @@
         }
       ],
       "sampleConcepts": ["Wizard spell list Rope Trick"],
-      "sdkInventoryDispositions": ["closure-review-needed"],
-      "taskId": "L15-SDK-RAW-05"
-    },
-    {
-      "candidateUnitIds": ["silence"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Cleric", "Ranger"],
-      "groupId": "l15-sdk-raw-05:spell-effect-owner-review:silence",
-      "lane": "spell-effect-owner-review",
-      "levelBands": ["spell-level-2"],
-      "ownerBoundaryStatuses": ["unresolved-review"],
-      "proposedOwnerBoundaries": ["spell-effect-owner-review"],
-      "rawGroupKey": "[\"L15-SDK-RAW-05\",\"spell-effect-owner-review\",\"silence\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:1237",
-        ".references/srd-5.2.1/classes.md:2485",
-        ".references/srd-5.2.1/classes.md:6652",
-        ".references/srd-5.2.1/spells.md:4969"
-      ],
-      "rowCount": 3,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "silence",
-          "className": "Bard",
-          "concept": "Bard spell list Silence",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "unresolved-review",
-          "proposedOwnerBoundary": "spell-effect-owner-review",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:bard_spell_list_silence",
-          "sdkInventoryDisposition": "closure-review-needed",
-          "source": {
-            "lineEnd": 1237,
-            "lineStart": 1237,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 4969,
-            "lineStart": 4969,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "silence",
-          "className": "Cleric",
-          "concept": "Cleric spell list Silence",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "unresolved-review",
-          "proposedOwnerBoundary": "spell-effect-owner-review",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:cleric_spell_list_silence",
-          "sdkInventoryDisposition": "closure-review-needed",
-          "source": {
-            "lineEnd": 2485,
-            "lineStart": 2485,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 4969,
-            "lineStart": 4969,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "silence",
-          "className": "Ranger",
-          "concept": "Ranger spell list Silence",
-          "levelBand": "spell-level-2",
-          "ownerBoundaryStatus": "unresolved-review",
-          "proposedOwnerBoundary": "spell-effect-owner-review",
-          "rowId": "srd521:classes:spell-level-2:spell-unit-pressure:ranger_spell_list_silence",
-          "sdkInventoryDisposition": "closure-review-needed",
-          "source": {
-            "lineEnd": 6652,
-            "lineStart": 6652,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 4969,
-            "lineStart": 4969,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Bard spell list Silence",
-        "Cleric spell list Silence",
-        "Ranger spell list Silence"
-      ],
       "sdkInventoryDispositions": ["closure-review-needed"],
       "taskId": "L15-SDK-RAW-05"
     },

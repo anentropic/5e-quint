@@ -16,7 +16,7 @@ export const ReportedTableFactsSchema = Schema.Struct({
   memberIds: Schema.optionalKey(
     Schema.Array(CombatantId).annotate({
       description:
-        "Combatant ids of every creature besides its owner that the aura reaches now; [] when it reaches none.",
+        "Combatant ids of every creature besides its owner that the aura reaches now, or of every creature entirely inside the soundless area now, its caster included; [] when there are none.",
     }),
   ),
   inLight: Schema.optionalKey(
@@ -71,16 +71,26 @@ export function subjectWithReportedFacts(
             : `${tool} takes ${needed} beside actKey, and no other table fact.`,
       }),
     );
-  if (offered.tag !== "runtimeCommand") return Result.succeed(offered);
-  const { memberIds, inLight } = facts;
-  if (
-    offered.command === "reportEmanationAuraMembers" &&
-    memberIds !== undefined
-  )
-    return Result.succeed({ ...offered, memberIds });
   return Result.succeed(
-    offered.command === "reportLightExposure" && inLight !== undefined
-      ? { ...offered, inLight }
+    offered.tag === "runtimeCommand"
+      ? commandWithReportedFacts(offered, facts)
       : offered,
   );
+}
+
+function commandWithReportedFacts(
+  offered: Extract<BattleSubject, { readonly tag: "runtimeCommand" }>,
+  { memberIds, inLight }: ReportedTableFacts,
+): BattleSubject {
+  if (memberIds !== undefined) {
+    if (offered.command === "reportEmanationAuraMembers") {
+      return { ...offered, memberIds };
+    }
+    if (offered.command === "reportSoundlessAreaOccupants") {
+      return { ...offered, insideIds: memberIds };
+    }
+  }
+  return offered.command === "reportLightExposure" && inLight !== undefined
+    ? { ...offered, inLight }
+    : offered;
 }
