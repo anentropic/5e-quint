@@ -502,6 +502,13 @@
   with `firstClassLevelTakesGainedChoices`. Breaking: a first level in Barbarian
   needs its Weapon Mastery choice, which was silently left out before, so a
   character saved after such a gain no longer restores.
+- Breaking: gaining Paladin 2 asks for its Fighting Style, and gaining Ranger 2
+  for its Fighting Style and Deft Explorer's two languages, like creation at
+  those levels. The `gainedChoices` of the gain pick the Fighting Style feat or
+  Blessed Warrior or Druidic Warrior, then the feat or the two cantrips. A gain
+  that misses one fails with `invalidClassLevelChoices`, naming it. Before, the
+  character silently went without, so one saved after such a gain no longer
+  restores.
 - A character with Spellcasting from two classes gets the shared spell slots of
   the SRD's Multiclass Spellcaster table, at creation and at each later level:
   a Cleric 1 / Wizard 2 has four level 1 and two level 2 slots, and still
