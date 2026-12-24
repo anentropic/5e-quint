@@ -812,10 +812,22 @@ describe("action-economy-algebra", () => {
     const acted = { ...turn, actionTakenThisTurn: true };
     const tookBonusAction = { ...turn, currentHasBonusAction: false };
 
-    // One that moved and acted can't move on.
+    // One that moved, and acted or took a Bonus Action, can't move on.
     expect(
       choiceOf(acted, { movementSpent: true, bonusActionCounts: true }),
     ).toEqual({ kind: "restricted", choice: "action" });
+    expect(
+      choiceOf(tookBonusAction, {
+        movementSpent: true,
+        bonusActionCounts: true,
+      }),
+    ).toEqual({ kind: "restricted", choice: "bonusAction" });
+    expect(
+      choiceOf(tookBonusAction, {
+        movementSpent: true,
+        bonusActionCounts: false,
+      }),
+    ).toEqual({ kind: "restricted", choice: "movement" });
     expect(
       choiceOf(tookBonusAction, {
         movementSpent: false,

@@ -684,17 +684,17 @@ export function enableMovementActionBonusActionExclusion<
       choice: "notChosen",
     },
   };
-  // Of a creature that moved and acted, only the action can still go on.
+  // One that did more than one of them can't move on either.
   if (restricted.actionTakenThisTurn) {
     return markActionSpentForMovementActionBonusActionExclusion(restricted);
-  }
-  if (movementSpent) {
-    return markMovementSpentForMovementActionBonusActionExclusion(restricted);
   }
   if (bonusActionCounts && !restricted.currentHasBonusAction) {
     return markBonusActionSpentForMovementActionBonusActionExclusion(
       restricted,
     );
+  }
+  if (movementSpent) {
+    return markMovementSpentForMovementActionBonusActionExclusion(restricted);
   }
   return restricted;
 }

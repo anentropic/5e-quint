@@ -3282,8 +3282,9 @@ Action while its Frightened condition has an effect. In Aura of Courage, or with
 any other Immunity to Frightened, the creature has all three, even when it did
 its one before it entered the aura that turn. If it leaves the aura while Abjure
 Foes lasts, the limit is back at once. What it already did that turn then counts:
-a creature that acted in the aura does nothing more that turn, one that moved can
-only go on with its move (A177), and one that did neither still has its one.
+a creature that acted or took a Bonus Action in the aura does nothing more that
+turn, one that only moved can only go on with its move (A177), and one that did
+none of them still has its one.
 
 **Rules basis / gap:** `.references/srd-5.2.1/classes.md:5706`, "Abjure Foes":
 "While Frightened in this way, a target can do only one of the following on its
