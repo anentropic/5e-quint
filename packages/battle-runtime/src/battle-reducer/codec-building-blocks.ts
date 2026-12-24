@@ -60,6 +60,7 @@ import {
 import {
   CREATURE_BODY_LOSSES,
   STAT_BLOCK_ATTACK_ADVANTAGE_CIRCUMSTANCES,
+  STAT_BLOCK_ATTACK_CURSE_LONG_RESTS,
   STAT_BLOCK_ATTACK_FORCED_MOVEMENT_DIRECTIONS,
   STAT_BLOCK_ATTACK_FORCED_MOVEMENT_DISTANCES,
   STAT_BLOCK_ATTACK_GRAPPLE_CONDITIONS,
@@ -568,7 +569,7 @@ const StatBlockAttackZeroHitPointRiderSchema = Schema.Union([
 ]);
 
 export const StatBlockAttackCurseSchema = Schema.Struct({
-  longRest: Schema.Literals(["keepsHitPointMaximumReduced", "givesNoBenefit"]),
+  longRest: Schema.Literals(STAT_BLOCK_ATTACK_CURSE_LONG_RESTS),
   hitPointMaximumDecrease: Schema.Struct({
     expr: DiceExprSchema,
     every: Schema.Struct({
