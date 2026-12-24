@@ -21,6 +21,9 @@ import {
   attackExecutionSelectionForSubjectForTest,
   attackRollFill,
   battleId,
+  battleProcedureExecutionRefForTest,
+  battleStateWithAllocatedEffectForTest,
+  elapsedTimeTicks,
   BattleCheckpointFrontierEnvelopeSchema,
   battleCheckpointFrontierEnvelope,
   characterSeed,
@@ -61,6 +64,12 @@ import {
   battleTablePositionId,
   combatantId,
 } from "./identity.ts";
+
+import { battleStateWithRolledTurnBehavior } from "./battle-reducer/rolled-turn-behavior.ts";
+import {
+  attackedObjectId,
+  objectAttack,
+} from "./object-attack.test-support.ts";
 
 describe("battle runtime: Monk's Focus battle options", () => {
   test("rejects an unbound execution ref", () => {
@@ -1207,6 +1216,16 @@ describe("battle runtime: Monk's Focus battle options", () => {
     expect(monkFocusUsesRemaining(nextMonkTurn.snapshot)).toBe(0);
   });
 
+  test("Flurry of Blows is offered with no creature left, since its strikes can hit objects", () => {
+    const state = stateWithoutGoblin(monkFocusBattle({ usesRemaining: 2 }));
+
+    expect(
+      flurryResourceCount(
+        activateFlurryOfBlows(state).snapshot.turn.actionResources,
+      ),
+    ).toBe(2);
+  });
+
   test("stale Flurry activation fails without spending Focus or Bonus Action when targets disappear", () => {
     const state = monkFocusBattle({ usesRemaining: 2 });
     const subject = monkFocusSubject(
@@ -1215,7 +1234,8 @@ describe("battle runtime: Monk's Focus battle options", () => {
         candidate.tag === "monkFocusOption" &&
         candidate.option === "flurryOfBlows",
     );
-    const stale = stateWithoutGoblin(state);
+    // Confusion's one melee attack is against a creature, so no object is left.
+    const stale = stateMakingOneMeleeAttack(stateWithoutGoblin(state));
 
     const result = resolveBattleSubject({ state: stale, subject, fills: [] });
 
@@ -1295,26 +1315,32 @@ describe("battle runtime: Monk's Focus battle options", () => {
     expect(flurryResourceCount(result.snapshot.turn.actionResources)).toBe(0);
   });
 
-  test("stale Flurry strike subjects fail when their last target disappears", () => {
+  test("a Flurry of Blows strike can target an object, with no creature left to strike", () => {
     const activated = activateFlurryOfBlows(
       monkFocusBattle({ usesRemaining: 2 }),
     );
+    const state = stateWithoutGoblin(activated.state);
     const strikeSubject = monkFocusSubject(
-      activated.state,
+      state,
       (candidate) => candidate.tag === "monkFocusFlurryOfBlowsStrike",
     );
+    const attack = objectAttack(state, strikeSubject);
+    const resolved = requireResolved(
+      attack.resolve([attack.target, attack.hit]),
+    );
+
+    expect(resolved.objectDamages).toMatchObject([
+      { objectId: attackedObjectId },
+    ]);
+    expect(flurryResourceCount(resolved.snapshot.turn.actionResources)).toBe(1);
 
     expect(
       resolveBattleSubject({
-        state: stateWithoutGoblin(activated.state),
+        state: stateMakingOneMeleeAttack(state),
         subject: strikeSubject,
         fills: [],
       }),
-    ).toMatchObject({
-      tag: "invalid",
-      reason: "staleSubject",
-      message: "Flurry of Blows requires an available Unarmed Strike target.",
-    });
+    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
   });
 
   test("rejects a Flurry strike subject bound to a different attack", () => {
@@ -1596,6 +1622,27 @@ function stateWithoutGoblin(state: BattleState): BattleState {
   const combatants = new Map(state.combatants);
   combatants.delete(goblinId);
   return { ...state, combatants };
+}
+
+/** Confusion's roll: the turn's one melee attack, against a random creature. */
+function stateMakingOneMeleeAttack(state: BattleState): BattleState {
+  const confused = battleStateWithAllocatedEffectForTest({
+    state,
+    ownerId: fighterId,
+    effect: {
+      kind: "rolledTurnBehavior",
+      sourceProcedureRef: battleProcedureExecutionRefForTest("confusion"),
+      sourceCombatantId: goblinId,
+      expiresAt: {
+        kind: "concentration",
+        combatantId: goblinId,
+        durationTicks: elapsedTimeTicks(10),
+      },
+    },
+  });
+  return battleStateWithRolledTurnBehavior(confused, {
+    kind: "oneMeleeAttackAgainstRandomCreature",
+  });
 }
 
 function stateWithoutFlurryResources(state: BattleState): BattleState {

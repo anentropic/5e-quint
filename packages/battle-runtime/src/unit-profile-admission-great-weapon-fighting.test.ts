@@ -46,6 +46,8 @@ import type {
   UnitRecord,
 } from "./unit-profile-admission.test-support.ts";
 
+import { objectAttack } from "./object-attack.test-support.ts";
+
 describe("L3-FOLLOWUP-GREAT-WEAPON-FIGHTING-RUNTIME deterministic profile slice", () => {
   test("Great Weapon Fighting is admitted as an optional attack damage die floor", () => {
     const unit = unitLibrary.requireUnit(greatWeaponFightingUnitId);
@@ -323,6 +325,39 @@ describe("L3-FOLLOWUP-GREAT-WEAPON-FIGHTING-RUNTIME deterministic profile slice"
           { combatantId: spellTargetId, hp: 10 },
         ],
       },
+    });
+  });
+
+  test("Great Weapon Fighting floors the damage dice of a hit on an object", () => {
+    const session = greatWeaponFightingBattle({
+      attack: zeroAbilityWeaponAttack("weapon_greataxe"),
+      selectedLoadout: mainWeaponLoadout(
+        parseSharedUnitId("weapon_greataxe"),
+        "two_handed",
+      ),
+    });
+    const { target, hit, resolve } = objectAttack(
+      session.state,
+      weaponAttackSubject(session, "Greataxe"),
+    );
+    const damage = requireResultHole(resolve([target, hit]), "rolledDice");
+
+    expect(
+      resolve([
+        target,
+        hit,
+        damageRollFillWithGroups(damage, [[1]], undefined, {
+          procedureRef: requireCharacterUnitProcedureRefForTest(
+            session,
+            spellCasterId,
+            greatWeaponFightingUnitId,
+          ),
+          dice: [["apply"]],
+        }),
+      ]),
+    ).toMatchObject({
+      tag: "resolved",
+      objectDamages: [{ effectiveDamage: 3 }],
     });
   });
 

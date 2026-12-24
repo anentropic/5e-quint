@@ -61,7 +61,6 @@ import {
 } from "../character-execution-queries.ts";
 import {
   attackExecutionSelectionForOption,
-  type BoundCharacterWeaponAttackActionOption,
   type BoundSupportedAttackActionOption,
   type SupportedAttackActionOption,
 } from "../battle-action-options.ts";
@@ -123,14 +122,6 @@ import {
   shoveForTarget,
 } from "./movement-speed.ts";
 import { attackTargetConstraint } from "./statblock-attacks.ts";
-import {
-  attackDamageRidersApplyOnlyToFirstTarget,
-  attackRollMissToHitReplacementHolePayloadForAttacker,
-  eligibleAttackDamageDieFloorProcedureRefs,
-  ATTACK_ACTION_GRANT,
-  eligibleWeaponDamageDiceRollChoiceProcedureRefs,
-} from "./statblock-attacks.ts";
-import { activeSpellWeaponDamageRiders } from "./damage-helpers.ts";
 import { combatantEffectiveSize } from "./druid-wild-shape.ts";
 import { abilityCheckD20TestDieMinimumOption } from "./d20-test-die-minimum.ts";
 import {
@@ -464,14 +455,28 @@ export function ordinaryAttackTargetHole(
     : hole;
 }
 
-// A thrown attack's landing is a creature-target fact; object targets take
-// only their own object fact. Weapon Mastery riders aren't object outcomes.
-function weaponAttackHasOrdinaryObjectAttackShape(
-  attack: BoundCharacterWeaponAttackActionOption,
-): boolean {
-  return !weaponAttackIsThrown(attack) && !("masteryProperty" in attack.weapon);
+/**
+ * The target hole of an attack its host can offer: one with a creature or an
+ * object it can be made against.
+ */
+export function offeredOrdinaryAttackTargetHole(
+  state: BattleState,
+  actorId: CombatantId,
+  attack: BoundSupportedAttackActionOption,
+): BattleTargetChoiceHole | undefined {
+  const hole = ordinaryAttackTargetHole(state, actorId, attack);
+  return hole.choices.length > 0 || hole.attack?.acceptsObjectTarget === true
+    ? hole
+    : undefined;
 }
 
+/**
+ * Whether an attack can be made against an object (SRD 5.2.1 "Making an
+ * Attack": "a creature, an object, or a location"). Every weapon attack can,
+ * and so can an Unarmed Strike's damage. What names a creature (the Weapon
+ * Mastery options, Sneak Attack) never fires on an object, so it doesn't stop
+ * the attack.
+ */
 export function ordinaryObjectAttackOptionIsSupported(
   state: BattleState,
   actorId: CombatantId,
@@ -479,37 +484,8 @@ export function ordinaryObjectAttackOptionIsSupported(
 ): boolean {
   if (rolledTurnBehaviorAllowsOnlyOneMeleeAttack(state, actorId)) return false;
   return Match.value(attack).pipe(
-    Match.when({ kind: "weapon" }, (option) => {
-      const actor = state.combatants.get(actorId);
-      return (
-        actor?.origin.kind === "character" &&
-        weaponAttackHasOrdinaryObjectAttackShape(option) &&
-        activeSpellWeaponDamageRiders(
-          state,
-          actorId,
-          option,
-          "object",
-          ATTACK_ACTION_GRANT,
-        ).length === 0 &&
-        eligibleWeaponDamageDiceRollChoiceProcedureRefs(
-          state,
-          actorId,
-          option,
-          "object",
-          ATTACK_ACTION_GRANT,
-        ).length === 0 &&
-        eligibleAttackDamageDieFloorProcedureRefs(
-          state,
-          actorId,
-          option,
-          option.procedureRef,
-        ).length === 0 &&
-        attackDamageRidersApplyOnlyToFirstTarget(actor.origin) &&
-        attackRollMissToHitReplacementHolePayloadForAttacker(actor)
-          .missToHitReplacements === undefined
-      );
-    }),
-    Match.when({ kind: "unarmedStrike" }, () => false),
+    Match.when({ kind: "weapon" }, () => true),
+    Match.when({ kind: "unarmedStrike" }, () => true),
     Match.when(
       { kind: "statBlockAttack" },
       statBlockAttackSupportsOrdinaryObjectTarget,

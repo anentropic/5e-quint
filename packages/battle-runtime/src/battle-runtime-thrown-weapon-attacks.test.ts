@@ -105,6 +105,11 @@ import {
   proficiencyBonus,
 } from "./unit-profile-admission.test-support.ts";
 
+import {
+  attackedObjectId,
+  objectAttack,
+} from "./object-attack.test-support.ts";
+
 const mainDaggerId = battleObjectId("main:weapon_dagger");
 const offHandDaggerId = battleObjectId("off:weapon_dagger");
 
@@ -1604,20 +1609,98 @@ describe("battle runtime: thrown weapon attacks", () => {
     ).toBe(THROWN_WEAPON_LANDING_POSITION_FOR_TEST);
   });
 
-  test("a thrown Dagger isn't offered against objects, though the melee Dagger is", () => {
+  test("a Dagger thrown at an object lands there, hit or miss", () => {
     const state = battleWithDaggers({ mainHand: "dagger" });
-    const targetHole = (weaponDelivery: "thrown" | undefined) =>
-      requireHole(
-        resolveBattleSubject({
-          state,
-          subject: attackSubjectFor(state, weaponDelivery),
-          fills: [],
-        }),
-        "targetChoice",
-      );
+    const subject = attackSubjectFor(state, "thrown");
+    const attack = objectAttack(state, subject);
+    expect(attack.targetHole.attack).toMatchObject({
+      acceptsObjectTarget: true,
+      requiresThrownWeaponLanding: true,
+    });
 
-    expect(targetHole(undefined).attack?.acceptsObjectTarget).toBe(true);
-    expect(targetHole("thrown").attack?.acceptsObjectTarget).toBeUndefined();
+    const needsDamage = attack.resolve([attack.target, attack.hit]);
+    if (needsDamage.tag !== "needsHoles") throw new Error("Expected damage.");
+    expect(
+      battleObjectIsOnGround(needsDamage.state, fighterId, mainDaggerId),
+    ).toBe(true);
+    const damage = damageRollFill(requireHole(needsDamage, "rolledDice"), 3);
+    const fills = [attack.target, attack.hit, damage];
+    const inOneStep = requireResolved(attack.resolve(fills));
+    const resumed = requireResolved(
+      resolveBattleSubject({ state: needsDamage.state, subject, fills }),
+    );
+    const missed = requireResolved(
+      attack.resolve([attack.target, attack.miss]),
+    );
+
+    expect(inOneStep.objectDamages).toMatchObject([
+      { objectId: attackedObjectId, kind: "hitPoints" },
+    ]);
+    expect(resumed.objectDamages).toEqual(inOneStep.objectDamages);
+    expect(missed.objectDamages).toBeUndefined();
+    for (const result of [inOneStep, resumed, missed]) {
+      expect(result.droppedObjects).toEqual([thrownDaggerDrop(subject)]);
+      expect(
+        battleGroundObjectState(result.state, fighterId, mainDaggerId)
+          ?.positionId,
+      ).toBe(THROWN_WEAPON_LANDING_POSITION_FOR_TEST);
+    }
+  });
+
+  test("only a thrown attack on an object takes a landing position, and needs one", () => {
+    const state = battleWithDaggers({ mainHand: "dagger" });
+    const thrownSubject = attackSubjectFor(state, "thrown");
+    const thrown = objectAttack(state, thrownSubject);
+    const melee = objectAttack(state, attackSubjectFor(state, undefined));
+    const isLanding = (fact: BattleTargetSpatialFact) =>
+      fact.kind === "thrownWeaponLanding";
+
+    expect(
+      thrown.resolve([
+        {
+          ...thrown.target,
+          spatialFacts: thrown.target.spatialFacts.filter(
+            (fact) => !isLanding(fact),
+          ),
+        },
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message: expect.stringContaining("requires one thrown weapon landing"),
+    });
+    expect(
+      melee.resolve([
+        {
+          ...melee.target,
+          spatialFacts: [
+            ...melee.target.spatialFacts,
+            landingFact(thrownSubject),
+          ],
+        },
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message: expect.stringContaining("Only a thrown weapon attack"),
+    });
+  });
+
+  test("a thrown off-hand Dagger can target an object as the Light extra attack", () => {
+    const state = battleWithDaggers({ mainHand: "shortsword" });
+    const first = objectAttack(state, attackSubjectFor(state, undefined));
+    const afterFirst = requireResolved(
+      first.resolve([first.target, first.miss]),
+    ).state;
+    const extra = objectAttack(afterFirst, thrownOffHandSubject(afterFirst));
+    const resolved = requireResolved(extra.resolve([extra.target, extra.miss]));
+
+    expect(resolved.droppedObjects).toMatchObject([
+      { objectId: offHandDaggerId },
+    ]);
+    expect(resolved.state.currentTurnResources.currentHasBonusAction).toBe(
+      false,
+    );
   });
 
   test("a thrown Dagger can't make an Opportunity Attack, but the melee Dagger can", () => {

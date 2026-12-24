@@ -21,6 +21,7 @@ import {
 import {
   admitTriggeredUseFill,
   receivedTriggeredUseFills,
+  triggeredUseHoleNamesPoint,
   type ReceivedTriggeredUseFills,
   type TriggeredUseFillAdmission,
 } from "./triggered-use-stage.ts";
@@ -34,6 +35,7 @@ import {
   type SelectedAttackFillSet,
 } from "./battle-runtime-protocol.ts";
 import type { CombatantId } from "../identity.ts";
+import { thrownWeaponLandingFacts } from "./thrown-weapon-attack.ts";
 import {
   parseAttackTargetChoiceFill,
   type BattleAttackTargetChoiceFill,
@@ -184,7 +186,8 @@ export function selectedAttackFillSet(
             fill.holeId === ATTACK_TARGET_HOLE_ID) ||
           (fill.kind === "attackRoll" && fill.holeId === ATTACK_ROLL_HOLE_ID) ||
           fill === frenzyDamageTypeChoice ||
-          fill === damageRoll
+          fill === damageRoll ||
+          objectAttackHitUseDecision(fill)
         ),
     );
     if (incompatibleFills.length > 0) {
@@ -202,6 +205,7 @@ export function selectedAttackFillSet(
       attackRoll,
       frenzyDamageTypeChoice,
       damageRoll,
+      triggeredUseFills,
     };
   }
 
@@ -279,13 +283,23 @@ export function selectedAttackFillSet(
   };
 }
 
-type SelectedAttackObjectTarget = {
-  readonly objectId: import("../identity.ts").BattleObjectId;
-  readonly spatialFacts: readonly Extract<
-    BattleTargetSpatialFact,
-    { readonly kind: "attackObjectTarget" }
-  >[];
-};
+type SelectedAttackObjectTarget = Extract<
+  SelectedAttackFillSet,
+  { readonly tag: "objectTarget" }
+>["target"];
+
+/**
+ * Whether a fill decides a use at the hit of an attack on an object: only the
+ * uses that join the damage (Savage Attacker) can act there.
+ */
+function objectAttackHitUseDecision(fill: BattleFill): boolean {
+  return (
+    fill.kind === "triggeredUseDecision" &&
+    triggeredUseHoleNamesPoint(fill.holeId, [
+      { attackRollHoleId: ATTACK_ROLL_HOLE_ID, outcome: "attackHit" },
+    ])
+  );
+}
 
 type MutableFields<Value> = {
   -readonly [Key in keyof Value]: Value[Key];
@@ -943,12 +957,20 @@ function processObjectTargetChoiceFill(
       { readonly kind: "attackObjectTarget" }
     > => fact.kind === "attackObjectTarget",
   );
-  if (spatialFacts.length !== fill.spatialFacts.length) {
+  const thrownWeaponLandings = thrownWeaponLandingFacts(fill.spatialFacts);
+  if (
+    spatialFacts.length + thrownWeaponLandings.length !==
+    fill.spatialFacts.length
+  ) {
     return selectedAttackFillError(
       "Ordinary object attacks require object attack table facts.",
     );
   }
-  context.objectTarget = { objectId: fill.value, spatialFacts };
+  context.objectTarget = {
+    objectId: fill.value,
+    spatialFacts,
+    thrownWeaponLandings,
+  };
   return null;
 }
 

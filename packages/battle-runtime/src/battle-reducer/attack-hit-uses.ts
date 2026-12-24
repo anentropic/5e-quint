@@ -176,12 +176,12 @@ type AttackHitDamageUsesTaken = {
 function offeredAttackDamageUse(
   useRef: BattleProcedureExecutionRef,
   actorId: CombatantId,
-  targetId: CombatantId,
+  actsOn: readonly CombatantId[],
 ): OfferedTriggeredUse {
   return offeredTriggeredUse({
     useRef,
     actorId,
-    actsOn: [targetId],
+    actsOn,
     label: ATTACK_DAMAGE_USE_LABEL,
   });
 }
@@ -197,7 +197,9 @@ function offeredAttackDamageRiderUses(
   return damageRiders
     .filter((rider) => rider.optional)
     .map((rider) => ({
-      ...offeredAttackDamageUse(rider.procedureRef, rider.attackerId, targetId),
+      ...offeredAttackDamageUse(rider.procedureRef, rider.attackerId, [
+        targetId,
+      ]),
       choices: attackDamageRiderUseChoices(rider),
     }));
 }
@@ -219,12 +221,52 @@ function offeredAttackDamageUses(
   return [
     ...offeredAttackDamageRiderUses(offers.damageRiders, targetId),
     ...offers.weaponDamageDiceRollChoices.map((procedureRef) =>
-      offeredAttackDamageUse(procedureRef, attackerId, targetId),
+      offeredAttackDamageUse(procedureRef, attackerId, [targetId]),
     ),
     ...offers.damageSpellUses.map((procedureRef) =>
-      offeredAttackDamageUse(procedureRef, attackerId, targetId),
+      offeredAttackDamageUse(procedureRef, attackerId, [targetId]),
     ),
   ];
+}
+
+/**
+ * The weapon damage dice roll choices (Savage Attacker's) taken at the hit of
+ * an attack on an object. Of the uses at a hit, only these act without a
+ * creature hit: they change the attacker's own damage roll.
+ */
+export function resolveObjectAttackHitDamageUses(input: {
+  readonly state: BattleState;
+  readonly attackerId: CombatantId;
+  readonly attackRollHoleId: BattleHoleId;
+  readonly fills: TriggeredUseFills;
+  readonly weaponDamageDiceRollChoices: readonly BattleProcedureExecutionRef[];
+}):
+  | {
+      readonly tag: "ok";
+      readonly taken: readonly BattleProcedureExecutionRef[];
+    }
+  | TriggeredUseQuestion {
+  const uses = resolveTriggeredUsesAtPointWithDamageUses({
+    state: input.state,
+    fills: input.fills,
+    point: attackHitPoint(input.attackRollHoleId),
+    entries: [],
+    damageUses: input.weaponDamageDiceRollChoices.map((procedureRef) =>
+      offeredAttackDamageUse(procedureRef, input.attackerId, []),
+    ),
+  });
+  if (uses.tag !== "ok") return uses;
+  const taken = attackDamageUsesTaken(
+    {
+      damageRiders: [],
+      weaponDamageDiceRollChoices: input.weaponDamageDiceRollChoices,
+      damageSpellUses: [],
+    },
+    uses.chosenDamageUses,
+  );
+  return "tag" in taken
+    ? taken
+    : { tag: "ok", taken: taken.weaponDamageDiceRollChoices };
 }
 
 /** The damage riders the damage gets: each that just happens, and each one taken. */
@@ -469,11 +511,9 @@ export function attackHitUsesAfterDamage(
       point,
       entries: attackHitUseEntries(input, point),
       damageUses: input.damageUses.map(({ useRef, choices }) => ({
-        ...offeredAttackDamageUse(
-          useRef,
-          input.attacker.combatantId,
+        ...offeredAttackDamageUse(useRef, input.attacker.combatantId, [
           input.target.combatantId,
-        ),
+        ]),
         choices,
       })),
     },

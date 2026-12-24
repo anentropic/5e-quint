@@ -220,7 +220,14 @@ export type OrdinaryObjectAttackFillSet = {
       BattleTargetSpatialFact,
       { readonly kind: "attackObjectTarget" }
     >[];
+    /** Where a thrown weapon lands: exactly one for a thrown attack, else none. */
+    readonly thrownWeaponLandings: readonly Extract<
+      BattleTargetSpatialFact,
+      { readonly kind: "thrownWeaponLanding" }
+    >[];
   };
+  /** The decisions of the uses that join the hit's damage (Savage Attacker). */
+  readonly triggeredUseFills: TriggeredUseFills;
   readonly frenzyDamageTypeChoice:
     | Extract<BattleFill, { readonly kind: "damageTypeChoice" }>
     | undefined;

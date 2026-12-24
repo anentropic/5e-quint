@@ -52,6 +52,10 @@ import {
   settleBattleRuntimeTransaction,
 } from "./battle-runtime-transaction.ts";
 import {
+  attackedObjectId,
+  objectAttack,
+} from "./object-attack.test-support.ts";
+import {
   searingSmiteUnitId,
   twoWeaponFightingUnitId,
   unitLibrary,
@@ -115,6 +119,35 @@ describe("Weapon Mastery Nick", () => {
     expect(
       resolveBattleSubject({ state: after.state, subject, fills: [] }),
     ).toMatchObject({ tag: "invalid", reason: "unsupportedActOption" });
+  });
+
+  test("the Nick and Martial Arts extra attacks can target an object", () => {
+    const session = afterShortswordAttack(
+      nickBattle({ nick: true, monk: true }),
+    );
+    for (const subject of [
+      requireOffHandAct(session, "attackActionOffHandAttack"),
+      characterBonusAttackSubjectForTest(
+        session.state,
+        fighterId,
+        "martialArtsUnarmedStrike",
+      ),
+    ]) {
+      const attack = objectAttack(session.state, subject);
+      const damage = requireHole(
+        attack.resolve([attack.target, attack.hit]),
+        "rolledDice",
+      );
+      expect(
+        requireResolved(
+          attack.resolve([
+            attack.target,
+            attack.hit,
+            damageRollFill(damage, 2),
+          ]),
+        ).objectDamages,
+      ).toMatchObject([{ objectId: attackedObjectId }]);
+    }
   });
 
   test("another Light attack after the Nick extra attack does not restore it", () => {

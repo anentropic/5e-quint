@@ -162,7 +162,7 @@
       "qntOwners": [
         "packages/battle-runtime/battle-runtime-ordinary-object-attack.qnt"
       ],
-      "reason": "The focused procedure owner consumes table-supplied object AC, visibility, range, Cover, and damage disposition. Total Cover rejects the target without spending the action; an admitted target requests an attack roll before damage; Half Cover changes the hit threshold; a miss resolves without damage; and a hit requests damage before resolving and spending the action. Object immunity, Damage Threshold, and Hit Point mutation remain owned by BATTLE.DAMAGE.OBJECT_DAMAGE_TRANSITION.",
+      "reason": "The focused procedure owner consumes table-supplied object AC, visibility, range, Cover, and damage disposition. Total Cover rejects the target without spending the action; an admitted target requests an attack roll before damage; Half Cover changes the hit threshold; a miss resolves without damage; and a hit requests damage before resolving and spending the action. Every weapon attack, a thrown one with its landing position, and an Unarmed Strike's damage take this procedure, from the Attack action, the Light and Martial Arts extra attacks and Flurry of Blows; what names a creature, such as the Weapon Mastery options, does not fire. Object immunity, Damage Threshold, and Hit Point mutation remain owned by BATTLE.DAMAGE.OBJECT_DAMAGE_TRANSITION.",
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/attack-main.ts",

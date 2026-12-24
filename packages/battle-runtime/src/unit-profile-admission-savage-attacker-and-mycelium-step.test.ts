@@ -7,6 +7,7 @@ import { describe, expect, test } from "vitest";
 import { Result } from "effect";
 import {
   attackDamageUseDecisionFill,
+  battleResolutionHolesForTest,
   characterAttackSubjectForTest,
   characterBattleFeatureInitForTest,
   battleProcedureExecutionRefForTest,
@@ -53,6 +54,8 @@ import {
 } from "./battle-reducer/statblock-attacks.ts";
 import type { AttackOutcomeTrigger } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import type { BattleState } from "./unit-profile-admission.test-support.ts";
+
+import { objectAttack } from "./object-attack.test-support.ts";
 
 describe("QMBT31 deterministic Savage Attacker profile slice", () => {
   test("savage attacker is admitted and projected as a weapon damage dice roll choice", () => {
@@ -628,28 +631,95 @@ describe("QMBT31 deterministic Savage Attacker profile slice", () => {
     });
   });
 
-  // An object attack has no Savage Attacker outcome yet, so the Attack action
-  // offers an object target only when no Savage Attacker fires against one.
-  test("savage attacker hides the object target only when its trigger fires against objects", () => {
+  // SRD 5.2.1 Savage Attacker: "when you hit a target with a weapon".
+  test("savage attacker is a use of a hit on an object, once per turn", () => {
     const session = savageAttackerBattle({
       attack: zeroAbilityWeaponAttack("weapon_longsword"),
     });
-    const subject = weaponAttackSubject(session, "Longsword");
-    const objectTargetOffered = (state: BattleState) =>
-      requireResultHole(
-        resolveBattleSubject({ state, subject, fills: [] }),
-        "targetChoice",
-      ).attack?.acceptsObjectTarget;
+    const attack = objectAttack(
+      session.state,
+      weaponAttackSubject(session, "Longsword"),
+    );
+    const { target, hit, rollHole } = attack;
+    const taken = takeSavageAttacker(session, rollHole);
+    const procedureRef = requireCharacterUnitProcedureRefForTest(
+      session,
+      spellCasterId,
+      savageAttackerUnitId,
+    );
 
-    expect(objectTargetOffered(session.state)).toBeUndefined();
+    const decision = attack.resolve([target, hit]);
+    if (decision.tag !== "needsHoles") throw new Error("Expected a decision.");
+    expect(battleResolutionHolesForTest(decision)).toMatchObject([
+      { kind: "triggeredUseDecision", holeId: taken.holeId },
+    ]);
+    const damage = requireResultHole(
+      attack.resolve([target, hit, taken]),
+      "rolledDice",
+    );
+    expect(damage).toMatchObject({
+      weaponDamageDiceRollChoiceProcedureRefs: [procedureRef],
+    });
+    const fills = [
+      target,
+      hit,
+      taken,
+      damageRollFillWithGroups(damage, [[8]], {
+        procedureRef,
+        selection: "second",
+        candidates: [
+          { results: [DieRollResult(2)] },
+          { results: [DieRollResult(8)] },
+        ],
+      }),
+    ];
+    const resolved = requireResolved(attack.resolve(fills));
+    expect(resolved.objectDamages).toMatchObject([{ effectiveDamage: 8 }]);
     expect(
-      objectTargetOffered(
-        withSavageAttackerTrigger(session.state, {
-          on: "attackHit",
-          filter: { anyOf: [{ attackSource: "weapon", target: "creature" }] },
+      resolved.state.currentTurnResources
+        .weaponDamageDiceRollChoicesUsedThisTurn,
+    ).toEqual([{ attackerId: spellCasterId, procedureRef }]);
+    // The state that asked for the decision resumes to the same result.
+    expect(
+      requireResolved(
+        resolveBattleSubject({
+          state: decision.state,
+          subject: weaponAttackSubject(session, "Longsword"),
+          fills,
         }),
+      ).objectDamages,
+    ).toEqual(resolved.objectDamages);
+
+    expect(
+      requireResultHole(
+        attack.resolve([target, hit, { ...taken, value: "decline" }]),
+        "rolledDice",
       ),
-    ).toBe(true);
+    ).not.toHaveProperty("weaponDamageDiceRollChoiceProcedureRefs");
+    expect(attack.resolve([target, attack.miss, taken])).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+    });
+  });
+
+  test("savage attacker asks nothing on an object when its trigger names a creature", () => {
+    const session = savageAttackerBattle({
+      attack: zeroAbilityWeaponAttack("weapon_longsword"),
+    });
+    const attack = objectAttack(
+      withSavageAttackerTrigger(session.state, {
+        on: "attackHit",
+        filter: { anyOf: [{ attackSource: "weapon", target: "creature" }] },
+      }),
+      weaponAttackSubject(session, "Longsword"),
+    );
+
+    expect(
+      requireResultHole(
+        attack.resolve([attack.target, attack.hit]),
+        "rolledDice",
+      ),
+    ).not.toHaveProperty("weaponDamageDiceRollChoiceProcedureRefs");
   });
 
   test("savage attacker cannot be used after a miss or on non-weapon damage", () => {

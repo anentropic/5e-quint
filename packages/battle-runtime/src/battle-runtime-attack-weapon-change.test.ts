@@ -209,9 +209,9 @@ describe("weapon change before an attack", () => {
     expect(drawn.objectCustody.has(fighterId)).toBe(false);
   });
 
-  it("offers an attack that draws a stowed weapon when no attack has a target before the draw", () => {
-    // Alone, the Fighter's Unarmed Strike has no target: no creature, and no
-    // ordinary object attack. The drawn Longsword can attack an object.
+  it("offers an attack that draws a stowed weapon with no creature to attack", () => {
+    // Alone, the Fighter can still attack an object: unarmed, or with the
+    // Longsword once it is drawn.
     const stowed = fighterWithStowedLongsword();
     const fighter = stowed.combatants.get(fighterId);
     if (fighter === undefined) throw new Error("Expected the Fighter.");
@@ -223,7 +223,9 @@ describe("weapon change before an attack", () => {
     } as const;
 
     expect(attackActs(alone)).toEqual([
+      unarmedStrike(alone),
       withChange(fighterAttackSubject(fighterVsGoblinBattle()), draw),
+      withChange(unarmedStrike(alone), draw),
     ]);
   });
 

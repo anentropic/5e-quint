@@ -4227,8 +4227,8 @@ export const OPERATION_ACCOUNTING = {
       "continuation",
       "attackDamageRider",
       at(
-        "packages/battle-runtime/src/battle-reducer/hole-helpers.ts",
-        "ordinaryObjectAttackOptionIsSupported",
+        "packages/battle-runtime/src/battle-reducer/statblock-attacks.ts",
+        "eligibleAttackDamageRiders",
       ),
       REASONS.unitContinuation,
     ),
@@ -4683,8 +4683,8 @@ export const OPERATION_ACCOUNTING = {
       "continuation",
       "attackDamageRider",
       at(
-        "packages/battle-runtime/src/battle-reducer/hole-helpers.ts",
-        "ordinaryObjectAttackOptionIsSupported",
+        "packages/battle-runtime/src/battle-reducer/statblock-attacks.ts",
+        "eligibleAttackDamageRiders",
       ),
       REASONS.unitContinuation,
     ),

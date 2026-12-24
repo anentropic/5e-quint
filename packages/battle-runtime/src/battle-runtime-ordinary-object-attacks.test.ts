@@ -14,6 +14,7 @@ import {
   attackRollFill,
   attackRollHoleAfterTarget,
   battleId,
+  battleResolutionHolesForTest,
   battleProcedureExecutionRefForTest,
   characterBattleFeatureInitForTest,
   characterSeed,
@@ -59,6 +60,10 @@ import {
   BattleHoleSchema,
   BattleObjectDamageOutcomeSchema,
 } from "./index.ts";
+import {
+  attackedObjectId,
+  objectAttack,
+} from "./object-attack.test-support.ts";
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
 import { attackTargetHole } from "./battle-reducer/hole-helpers.ts";
 import {
@@ -182,17 +187,34 @@ describe("battle runtime: ordinary object attacks", () => {
     ).toBeUndefined();
   });
 
-  test("does not advertise object support when a character attack has an unsupported mastery rider", () => {
+  // SRD 5.2.1: every mastery option names a creature, so none acts on an object.
+  test("a weapon with a mastery hits an object, and its mastery asks nothing", () => {
     const state = fighterVsGoblinBattle({
       weaponMasteries: longswordWeaponMasterySelections(),
     });
-    const subject = fighterAttackSubject(state, "Longsword");
-    const targetHole = requireHole(
-      resolveBattleSubject({ state, subject, fills: [] }),
-      "targetChoice",
+    const attack = objectAttack(
+      state,
+      fighterAttackSubject(state, "Longsword"),
     );
-
-    expect(targetHole.attack?.acceptsObjectTarget).toBeUndefined();
+    const needsDamage = requireNeedsHoles(
+      attack.resolve([attack.target, attack.hit]),
+    );
+    expect(
+      battleResolutionHolesForTest(needsDamage).map(({ kind }) => kind),
+    ).toEqual(["rolledDice"]);
+    const resolved = requireResolved(
+      attack.resolve([
+        attack.target,
+        attack.hit,
+        damageRollFill(requireHole(needsDamage, "rolledDice"), 4),
+      ]),
+    );
+    expect(resolved.objectDamages).toMatchObject([
+      { objectId: attackedObjectId, kind: "hitPoints", effectiveDamage: 7 },
+    ]);
+    expect(resolved.state.combatants.get(goblinId)).toEqual(
+      state.combatants.get(goblinId),
+    );
   });
 
   test("weapon attacks use table object facts, preserve roll-before-damage ordering, and emit HP outcomes", () => {
@@ -1354,49 +1376,25 @@ describe("battle runtime: ordinary object attacks", () => {
     ).toBe(true);
   });
 
-  test("Unarmed Strike does not advertise the ordinary object target frontier", () => {
+  test("an Unarmed Strike's fixed damage hits an object", () => {
     const state = fighterVsGoblinBattle();
-    const subject = fighterAttackSubject(state, "Unarmed Strike");
-    const targetHole = requireHole(
-      resolveBattleSubject({ state, subject, fills: [] }),
-      "targetChoice",
+    const attack = objectAttack(
+      state,
+      fighterAttackSubject(state, "Unarmed Strike"),
     );
-
-    expect(targetHole.attack?.acceptsObjectTarget).toBeUndefined();
-    const objectId = battleObjectId("synthetic_unarmed_object");
+    const resolved = requireResolved(
+      attack.resolve([attack.target, attack.hit]),
+    );
+    expect(resolved.objectDamages).toMatchObject([
+      { objectId: attackedObjectId, kind: "hitPoints", effectiveDamage: 4 },
+    ]);
     expect(
       resolveBattleSubject({
-        state,
-        subject,
-        fills: [
-          {
-            kind: "objectTargetChoice",
-            holeId: targetHole.holeId,
-            value: objectId,
-            spatialFacts: [
-              {
-                kind: "attackObjectTarget",
-                actorId: fighterId,
-                objectId,
-                range: { kind: "meleeReach" },
-                attackerCanSeeObject: true,
-                cover: "none",
-                armorClass: armorClass(15),
-                damageDisposition: {
-                  kind: "hitPoints",
-                  hitPoints: Hp(30),
-                },
-              },
-            ],
-          },
-        ],
-      }),
-    ).toMatchObject({
-      tag: "invalid",
-      reason: "unsupportedActOption",
-      message:
-        "This attack procedure does not support an ordinary object target.",
-    });
+        state: resolved.state,
+        subject: fighterAttackSubject(state, "Unarmed Strike"),
+        fills: [],
+      }).tag,
+    ).toBe("invalid");
   });
 
   test("Stat Block attacks use the same object target and damage outcome path", () => {
