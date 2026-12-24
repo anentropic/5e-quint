@@ -13,17 +13,17 @@ import {
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
 import { berserkerAnd } from "./damage-reaction-battle.test-support.ts";
+import type { Played } from "./damage-reaction-played.test-support.ts";
 import {
   type Answer,
   BARBARIAN,
   hitPointsOf,
   type Json,
-  type Monster,
   offeredCommands,
-  type Played,
   SURFACES,
   Table,
 } from "./damage-reaction-table.test-support.ts";
+import type { Monster } from "./stat-block-battle.test-support.ts";
 
 const MONSTER = "monster";
 const TARGET = "target";

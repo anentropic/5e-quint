@@ -28,6 +28,18 @@ function traitTurnDamageFactRequest({
       };
 }
 
+/** The spatial fact of a hole that takes exactly one. */
+function singleSpatialFactRequest(hole: BattleHole) {
+  if ("sphereFactRequest" in hole) return hole.sphereFactRequest;
+  if ("sizeChangeSpaceRequest" in hole) return hole.sizeChangeSpaceRequest;
+  if ("meleeAttackerDistanceRequest" in hole)
+    return hole.meleeAttackerDistanceRequest;
+  if ("noLeapTargetRequest" in hole) return hole.noLeapTargetRequest;
+  if ("attachedMonsterReachRequest" in hole)
+    return hole.attachedMonsterReachRequest;
+  return hole.kind === "abilityCheck" ? hole.helperReachRequest : undefined;
+}
+
 /** The spatial fact a hole asks for, and how many answers it takes. */
 export function spatialFactRequest(hole: BattleHole): {
   readonly request: { readonly kind: string } | undefined;
@@ -35,26 +47,17 @@ export function spatialFactRequest(hole: BattleHole): {
   /** A kind of fact the hole asks for besides. */
   readonly alsoAccepts?: SpatialFactKind;
 } {
-  const exactly = (n: number) => ({ minItems: n, maxItems: n });
-  if ("sphereFactRequest" in hole)
-    return { request: hole.sphereFactRequest, count: exactly(1) };
-  if ("sizeChangeSpaceRequest" in hole)
-    return { request: hole.sizeChangeSpaceRequest, count: exactly(1) };
-  if ("meleeAttackerDistanceRequest" in hole)
-    return { request: hole.meleeAttackerDistanceRequest, count: exactly(1) };
-  if ("attachedMonsterReachRequest" in hole)
-    return { request: hole.attachedMonsterReachRequest, count: exactly(1) };
-  if (hole.kind === "abilityCheck")
-    return { request: hole.helperReachRequest, count: exactly(1) };
   if ("traitTurnDamageRequest" in hole) return traitTurnDamageFactRequest(hole);
-
-  return {
-    request:
-      "targetSpatialFactRequest" in hole
-        ? hole.targetSpatialFactRequest
-        : undefined,
-    count: { minItems: 1 },
-  };
+  const single = singleSpatialFactRequest(hole);
+  return single === undefined
+    ? {
+        request:
+          "targetSpatialFactRequest" in hole
+            ? hole.targetSpatialFactRequest
+            : undefined,
+        count: { minItems: 1 },
+      }
+    : { request: single, count: { minItems: 1, maxItems: 1 } };
 }
 
 export function traitTurnDamageInstructions(

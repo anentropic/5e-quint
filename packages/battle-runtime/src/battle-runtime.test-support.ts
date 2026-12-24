@@ -1970,12 +1970,12 @@ export function attackExecutionSelectionForSubjectForTest(
   if (subject.procedureRef === undefined) {
     throw new Error("Expected attack procedure execution reference.");
   }
-  return subject.attackAbility === undefined ||
-    subject.attackDamageType === undefined
+  return subject.attackAbility === undefined
     ? {
         procedureRef: subject.procedureRef,
         statBlockDamageSelection: subject.statBlockDamageSelection,
         ...optionalProperty("statBlockAttackType", subject.statBlockAttackType),
+        ...optionalProperty("attackDamageType", subject.attackDamageType),
       }
     : {
         procedureRef: subject.procedureRef,
@@ -6579,11 +6579,18 @@ export function opportunityAttackProcedureSelectionForTest(
     throw new Error("Expected an Opportunity Attack reaction choice.");
   }
   const selection: BattleInterruptAttackExecutionSelection =
-    choice.subject.attackAbility === undefined ||
-    choice.subject.attackDamageType === undefined
+    choice.subject.attackAbility === undefined
       ? {
           procedureRef: choice.subject.procedureRef,
           statBlockDamageSelection: choice.subject.statBlockDamageSelection,
+          ...optionalProperty(
+            "statBlockAttackType",
+            choice.subject.statBlockAttackType,
+          ),
+          ...optionalProperty(
+            "attackDamageType",
+            choice.subject.attackDamageType,
+          ),
         }
       : {
           procedureRef: choice.subject.procedureRef,
