@@ -126,7 +126,9 @@ function compositeBuffEffectsWithoutAftermath(
 }
 
 /** Everything the misty form does. The item says how its creature ends it. */
-function mistCloudFormEffects(spell: SpellRecord): Option.Option<SpellEffects> {
+function mistCloudFormSpellEffects(
+  spell: SpellRecord,
+): Option.Option<SpellEffects> {
   const inspection = mistCloudFormProfile.admitMechanics(
     spellMechanicsSource(spell),
   );
@@ -157,7 +159,7 @@ export function spellEffectsWithoutCasting(
           : Option.none();
       return aftermath === undefined
         ? Option.orElse(rollModifierEffects(unit), () =>
-            mistCloudFormEffects(unit),
+            mistCloudFormSpellEffects(unit),
           )
         : compositeBuffEffectsWithoutAftermath(unit);
     }),

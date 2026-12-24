@@ -46,6 +46,7 @@ import {
   effectiveMovementSpeed,
   representedMovementSpeedKinds,
 } from "./movement-speed-facts.ts";
+import { revertShapeShiftedCombatantToTrueForm } from "./shape-shifting.ts";
 import { tickBattleStateDurationEffects } from "./turn-boundary-lifecycle.ts";
 
 const POTION = "magic_item_potion_of_gaseous_form";
@@ -180,8 +181,19 @@ describe("a Potion of Gaseous Form", () => {
       deathFailuresAtZeroHp: 1,
       saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
     });
-    expect(effectKinds(down, battle.actorId)).not.toContain("mistCloudForm");
+    expect(effectKinds(down, battle.actorId)).toEqual([]);
     expect(fallsPending(down)).toEqual([battle.actorId]);
+  });
+
+  test("ends when an effect returns its creature to its true form", () => {
+    const battle = potionBattle(POTION);
+    const reverted = revertShapeShiftedCombatantToTrueForm({
+      state: used(battle),
+      combatantId: battle.actorId,
+    });
+    if (reverted.tag !== "reverted") throw new Error("Expected a reversion.");
+    expect(effectKinds(reverted.state, battle.actorId)).toEqual([]);
+    expect(fallsPending(reverted.state)).toEqual([battle.actorId]);
   });
 });
 
