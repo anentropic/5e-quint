@@ -19,7 +19,10 @@ import {
   offHandAttackActionOptionsForActor,
 } from "./battle-reducer/attack-damage-apply.ts";
 import { isCharacterBattleCreatureState } from "./battle-reducer/creature-state-queries.ts";
-import { battleObjectIsOnGround } from "./battle-reducer/object-custody-queries.ts";
+import {
+  battleObjectIsDestroyed,
+  battleObjectIsOnGround,
+} from "./battle-reducer/object-custody-queries.ts";
 import { stateWithOwnedWeaponChange } from "./battle-reducer/owned-weapon-custody.ts";
 import {
   characterWithWeaponAttackPenalty,
@@ -154,8 +157,11 @@ const penaltyOf = (
   objectId: BattleObjectId = maceId,
   ownerId: CombatantId = fighterId,
 ) => weaponAttackPenalty(state.combatants.get(ownerId), objectId);
-const isDestroyed = (state: BattleState, objectId: BattleObjectId = maceId) =>
-  state.objectCustody.get(fighterId)?.get(objectId)?.kind === "destroyed";
+const isDestroyed = (
+  state: BattleState,
+  objectId: BattleObjectId = maceId,
+  ownerId: CombatantId = fighterId,
+) => battleObjectIsDestroyed(state, ownerId, objectId);
 
 const plusOne: WeaponBonusTemplateMagic = {
   kind: "bonusTemplate",
@@ -773,9 +779,7 @@ describe("a spellcaster", () => {
     expect(attackBonusAsked(worn.asked)).toEqual(
       attackBonusAsked(whole.asked).map((bonus) => bonus - 4),
     );
-    expect(worn.after.objectCustody.get(spellCasterId)?.get(maceId)).toEqual({
-      kind: "destroyed",
-    });
+    expect(isDestroyed(worn.after, maceId, spellCasterId)).toBe(true);
   });
 
   test("keeps a weapon from corroding with Magic Weapon, which mends nothing", () => {

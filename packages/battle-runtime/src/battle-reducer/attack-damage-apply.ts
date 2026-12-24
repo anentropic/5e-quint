@@ -160,7 +160,10 @@ import {
   type WildShapeLoadoutObjectRef,
   type WildShapeWornLoadoutObjectRef,
 } from "./wild-shape-equipment.ts";
-import { battleObjectIsOnGround } from "./object-custody-queries.ts";
+import {
+  battleObjectIsDestroyed,
+  battleObjectIsOnGround,
+} from "./object-custody-queries.ts";
 import {
   combatantHandUses,
   currentActorId,
@@ -988,9 +991,15 @@ function wildShapeWornWeaponAttackOption(input: {
     input.objectKind,
     input.attack,
   );
-  // A worn weapon thrown in this form rests on the ground until picked up.
+  // A worn weapon thrown in this form rests on the ground until picked up, and
+  // one that corrodes away is gone.
   return item === undefined ||
-    battleObjectIsOnGround(input.state, input.actor.combatantId, item.objectId)
+    battleObjectIsOnGround(
+      input.state,
+      input.actor.combatantId,
+      item.objectId,
+    ) ||
+    battleObjectIsDestroyed(input.state, input.actor.combatantId, item.objectId)
     ? []
     : [
         ...weaponAttackOptionsForActor(
@@ -1323,20 +1332,7 @@ function weaponAttackWithActiveSacredWeapon(
     scoreModifier(characterAbilityScores(actor.origin).cha),
   );
   return {
-    ...attack,
-    attackBonus: attackBonus(
-      Number(
-        attack.attackBonus ?? attackBonus(Number(attack.abilityModifier)),
-      ) + sacredWeaponAttackBonus,
-    ),
-    ...(attack.alternateAbilityChoices === undefined
-      ? {}
-      : {
-          alternateAbilityChoices: sacredWeaponAbilityChoices(
-            attack.alternateAbilityChoices,
-            sacredWeaponAttackBonus,
-          ),
-        }),
+    ...weaponAttackWithAttackBonusChange(attack, sacredWeaponAttackBonus),
     ...(profile.sacredWeapon.hitDamageTypeChoice.includes("radiant") &&
     attack.weapon.damage.damageType !== "radiant"
       ? {
@@ -1346,31 +1342,6 @@ function weaponAttackWithActiveSacredWeapon(
           ] as const,
         }
       : {}),
-  };
-}
-
-function sacredWeaponAbilityChoices(
-  choices: ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice>,
-  sacredWeaponAttackBonus: number,
-): ReadonlyNonEmptyArray<CharacterWeaponAttackAbilityChoice> {
-  const [first, ...rest] = choices;
-  return [
-    sacredWeaponAbilityChoice(first, sacredWeaponAttackBonus),
-    ...rest.map((choice) =>
-      sacredWeaponAbilityChoice(choice, sacredWeaponAttackBonus),
-    ),
-  ];
-}
-
-function sacredWeaponAbilityChoice(
-  choice: CharacterWeaponAttackAbilityChoice,
-  sacredWeaponAttackBonus: number,
-): CharacterWeaponAttackAbilityChoice {
-  return {
-    ...choice,
-    attackBonus: attackBonus(
-      Number(choice.attackBonus) + sacredWeaponAttackBonus,
-    ),
   };
 }
 
