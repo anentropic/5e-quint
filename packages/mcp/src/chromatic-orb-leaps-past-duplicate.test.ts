@@ -14,6 +14,7 @@ import {
   leapsTo,
   leapsToNobody,
   noting,
+  rolls,
   rollsSpellDamage,
 } from "./damage-reaction-answers.test-support.ts";
 import { battleOf, ogre } from "./damage-reaction-battle.test-support.ts";
@@ -31,6 +32,7 @@ import {
   WIZARD,
   castsSpell,
   choosesFire,
+  refuses,
   sorcerer,
 } from "./impossible-spell-battle.test-support.ts";
 
@@ -47,17 +49,26 @@ const character = (
     unitLibrary,
   });
 
-/** A Wizard with Mirror Image, then a Sorcerer with Chromatic Orb, then an Ogre. */
-const wizardSorcererAndOgre = () =>
+const SHIELDER = "shielder";
+
+const wizard = (id: string, initiative: number, spell: string) =>
+  character(
+    id,
+    initiative,
+    levelFiveWizardBuild({ preparedSpells: [unitId(spell)] }),
+  );
+
+/**
+ * A Wizard with Mirror Image, then a Sorcerer with Chromatic Orb, then an Ogre,
+ * and then perhaps a Wizard with Shield.
+ */
+const wizardSorcererAndOgre = (withShielder?: "withShielder") =>
   battleOf({
     battleIdText: "battle:orb-and-mirrors",
     characters: [
-      character(
-        WIZARD,
-        20,
-        levelFiveWizardBuild({ preparedSpells: [unitId("mirror_image")] }),
-      ),
+      wizard(WIZARD, 20, "mirror_image"),
       character(CASTER, 10, sorcerer()),
+      ...(withShielder === undefined ? [] : [wizard(SHIELDER, 3, "shield")]),
     ],
     monsters: [ogre(OGRE, 5)],
   });
@@ -118,6 +129,27 @@ const AT_THE_DUPLICATE = [
 ];
 const AT_A_CREATURE = ["targetChoice", "attackRoll", "rolledDice"];
 
+/** The spell's second act: a level 5 caster has slots of levels 1 to 3. */
+const withLevelTwoSlot = (spell: string) => {
+  let slotLevel = 0;
+  return (act: { readonly summary: string }) =>
+    castsSpell(spell)(act) && ++slotLevel === 2;
+};
+
+const WRONG_COUNT = "filled dice count does not match current phase";
+const WRONG_ROLLS = [
+  { value: [{ results: [] }], message: WRONG_COUNT },
+  { value: [{ results: [4, 4] }], message: WRONG_COUNT },
+  { value: [{ results: [4, 4, 1, 2] }], message: WRONG_COUNT },
+  { value: [{ results: [4, 4, 1] }, { results: [4] }], message: WRONG_COUNT },
+  {
+    value: [{ results: [9, 9, 1] }],
+    message: "filled die roll 9 is outside d8",
+  },
+  { value: [{ results: [0, 4, 4] }], message: "INVALID_ARGUMENTS" },
+  { value: [], message: "INVALID_ARGUMENTS" },
+];
+
 /** The dice, what the orb leaps to, what it asks about the leap, and its damage. */
 const CASTS = [
   {
@@ -177,6 +209,124 @@ describe.each(SURFACES)(
           rollsSpellDamage(1, 2, 3),
         ]);
         expect(hitPointsOf(dealt, WIZARD)).toBe(wizardHitPoints - 6);
+        await table.goesOn();
+      });
+    }, 60_000);
+
+    // .references/srd-5.2.1/spells.md, Shield: "Until the start of your next
+    // turn, you have a +5 bonus to AC, including against the triggering attack."
+    it.each([
+      { shield: "is too weak", total: 25, damage: 9, ogreDamage: 26 },
+      {
+        shield: "turns the leap's hit into a miss",
+        total: 15,
+        damage: 0,
+        ogreDamage: 0,
+      },
+    ])(
+      "goes on after a Shield against its leap that $shield",
+      async ({ total, damage, ogreDamage }) => {
+        await Table.play(
+          surface,
+          wizardSorcererAndOgre("withShielder"),
+          async (table) => {
+            await table.act(castsSpell("Mirror Image"), []);
+            await table.endTurn();
+            const shielded = await table.act(
+              withLevelTwoSlot("Chromatic Orb"),
+              [
+                choosesFire,
+                inTurn(
+                  castsAt(WIZARD, undefined, { distanceFeet: 30 }),
+                  leapsTo(SHIELDER, 40),
+                ),
+                rolls(total),
+                duplicateTakesTheHit,
+                rollsSpellDamage(4, 4, 1, 2),
+              ],
+            );
+            const cast = await table.react(
+              shielded,
+              "castTriggeredReactionSpell",
+              [
+                leapsTo(OGRE, 40),
+                rolls(total),
+                inTurn(
+                  rollsSpellDamage(3, 3, 1, 2),
+                  rollsSpellDamage(5, 6, 7, 8),
+                ),
+              ],
+            );
+            const lost = (id: string) =>
+              (hitPointsOf(shielded, id) ?? 0) - (hitPointsOf(cast, id) ?? 0);
+            expect([WIZARD, SHIELDER, OGRE].map(lost)).toEqual([
+              0,
+              damage,
+              ogreDamage,
+            ]);
+            await table.endTurn();
+            expect((await table.acts()).length).toBeGreaterThan(0);
+          },
+        );
+      },
+    );
+
+    it("asks again after a wrong roll or leap, and the turn and the battle end", async () => {
+      await Table.play(surface, wizardSorcererAndOgre(), async (table) => {
+        await table.act(castsSpell("Mirror Image"), []);
+        await table.endTurn();
+        for (let duplicates = 3; duplicates > 1; duplicates -= 1) {
+          await castsOrbAtWizard(table, [1, 2, 3], leapsToNobody);
+          for (let turn = 0; turn < 3; turn += 1) await table.endTurn();
+        }
+
+        await expect(
+          table.act(castsSpell("Chromatic Orb"), [
+            choosesFire,
+            castsAt(WIZARD, undefined, { distanceFeet: 30 }),
+            hits,
+            duplicateTakesTheHit,
+          ]),
+        ).rejects.toThrow("Nobody answers");
+        const roll = await table.played("read_battle_state", {});
+        for (const { value, message } of WRONG_ROLLS) {
+          await refuses(
+            table,
+            table.settle(roll, [
+              (hole) => (hole.kind === "rolledDice" ? { value } : undefined),
+            ]),
+            message,
+            "rolledDice",
+          );
+        }
+        // The hit is known, so the cast can only go on.
+        for (const [tool, args, reason] of [
+          [
+            "cancel_battle_action",
+            { expectedSelectionId: "battle-action-selection:3" },
+            "acceptedOutcome",
+          ],
+          ["end_battle", {}, "BATTLE_FILLS_PENDING"],
+        ] as const) {
+          const { refused, text } = await table.call(tool, args);
+          expect(refused, text).toBe(true);
+          expect(text).toContain(reason);
+        }
+        expect((await table.acts()).map(({ label }) => label)).toEqual([]);
+
+        const leap = await refuses(
+          table,
+          table.settle(roll, [rollsSpellDamage(4, 4, 1), leapsTo(WIZARD, 30)]),
+          "invalid",
+        );
+        const cast = await table.settle(leap, [
+          leapsTo(OGRE, 40),
+          hits,
+          rollsSpellDamage(4, 4, 1),
+        ]);
+        expect(hitPointsOf(cast, OGRE)).toBe(
+          (hitPointsOf(leap, OGRE) ?? 0) - 9,
+        );
         await table.goesOn();
       });
     }, 60_000);
