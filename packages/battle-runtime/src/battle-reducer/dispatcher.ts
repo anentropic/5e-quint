@@ -52,6 +52,7 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 
 import { Match } from "effect";
 import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
+import { resolveLightExposureReport } from "./light-exposure-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
 import { optionalProperty } from "../optional-property.ts";
 
@@ -190,6 +191,15 @@ import {
   resolveShoveWithWeaponChange,
   resolveStatBlockBonusActionOption,
 } from "./attack-resolution.ts";
+import {
+  resolveEndBurningForEnvironment,
+  resolveExtinguishFire,
+} from "./extinguish-fire.ts";
+import {
+  resolveDetachMonster,
+  resolveEndAttachment,
+} from "./detach-monster.ts";
+import { resolveStanchWound } from "./stanch-wound.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {
   statBlockBonusActionOptionBindings,
@@ -206,14 +216,19 @@ import {
   resolveReleaseReadiedMovementCommand,
   resolveReleaseReadiedSpellCommand,
 } from "./readied-release.ts";
+import { isCompelledBehaviorFollowUpSubject } from "./compelled-behavior-follow-up.ts";
 import {
-  isCompelledBehaviorFollowUpSubject,
   pendingCompelledBehaviorObligationIssue,
   resolveCompelledHaltEndTurn,
   resolveCompelledBehaviorFollowUp,
 } from "./compelled-behavior-procedures.ts";
 import { compelledHaltSuppressionIssue } from "./compelled-behavior-halt.ts";
 import { pendingDirectedMoveObligationIssue } from "./directed-move-discovery.ts";
+import {
+  isHeldItemDestructionRollSubject,
+  owedDestructionRollIssue,
+  resolveHeldItemDestructionRoll,
+} from "./held-item-spell-destruction.ts";
 import {
   type DirectedMoveSubject,
   isDirectedMoveSubject,
@@ -361,6 +376,121 @@ function resolveHelpAction(
     ),
     Match.when({ action: "helpAbilityCheck" }, (helpAbilityCheck) =>
       resolveHelpAbilityCheck({ ...input, subject: helpAbilityCheck }),
+    ),
+    Match.exhaustive,
+  );
+}
+
+/** The actions that can end an effect on the actor or on another creature. */
+const ACTIVE_EFFECT_ENDING_ACTIONS = [
+  "escapeSpellRestraint",
+  "shakeAwakeFromStagedCondition",
+  "shakeAwakeFromAreaControl",
+  "stanchWound",
+  "detachCreature",
+  "extinguishFire",
+] as const;
+
+/**
+ * What the table can rule that wind, water or the like has ended, or a push or
+ * teleportation for a monster attached to a creature.
+ */
+const COMMANDS_FOR_WHAT_ENVIRONMENT_ENDS = [
+  "endPersistentAreaTraitForEnvironment",
+  "endBurningForEnvironment",
+  "endAttachment",
+  "endPersistentAreaSaveDamageForEnvironment",
+] as const;
+
+type EndedByEnvironmentSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command: (typeof COMMANDS_FOR_WHAT_ENVIRONMENT_ENDS)[number];
+  }
+>;
+
+function isEndedByEnvironmentSubject(
+  subject: Extract<BattleSubject, { readonly tag: "runtimeCommand" }>,
+): subject is EndedByEnvironmentSubject {
+  return COMMANDS_FOR_WHAT_ENVIRONMENT_ENDS.some(
+    (command) => command === subject.command,
+  );
+}
+
+function resolveEndedByEnvironment(
+  input: AdmittedBattleResolutionInput,
+  subject: EndedByEnvironmentSubject,
+): BattleResolutionResult {
+  return Match.value(subject).pipe(
+    Match.when(
+      { command: "endPersistentAreaTraitForEnvironment" },
+      (areaTrait) =>
+        resolveDispersePersistentAreaCommand({
+          ...input,
+          subject: areaTrait,
+        }),
+    ),
+    Match.when({ command: "endBurningForEnvironment" }, (burning) =>
+      resolveEndBurningForEnvironment({ ...input, subject: burning }),
+    ),
+    Match.when({ command: "endAttachment" }, (attachment) =>
+      resolveEndAttachment({ ...input, subject: attachment }),
+    ),
+    Match.when(
+      { command: "endPersistentAreaSaveDamageForEnvironment" },
+      (area) =>
+        resolveDisperseTranslatingPersistentAreaCommand({
+          ...input,
+          subject: area,
+        }),
+    ),
+    Match.exhaustive,
+  );
+}
+
+type ActiveEffectEndingActionSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "action";
+    readonly action: (typeof ACTIVE_EFFECT_ENDING_ACTIONS)[number];
+  }
+>;
+
+function isActiveEffectEndingActionSubject(
+  subject: BattleSubject,
+): subject is ActiveEffectEndingActionSubject {
+  return (
+    subject.tag === "action" &&
+    ACTIVE_EFFECT_ENDING_ACTIONS.some((action) => action === subject.action)
+  );
+}
+
+function resolveActiveEffectEndingAction(
+  input: AdmittedBattleResolutionInput,
+  subject: ActiveEffectEndingActionSubject,
+): BattleResolutionResult {
+  return Match.value(subject).pipe(
+    Match.when({ action: "escapeSpellRestraint" }, (escape) =>
+      resolveEscapeSpellRestraint({ ...input, subject: escape }),
+    ),
+    Match.when({ action: "shakeAwakeFromStagedCondition" }, (shake) =>
+      resolveShakeAwakeFromHitPointBudgetCondition({
+        ...input,
+        subject: shake,
+      }),
+    ),
+    Match.when({ action: "shakeAwakeFromAreaControl" }, (shake) =>
+      resolveShakeAwakeFromSaveGatedAreaControl({ ...input, subject: shake }),
+    ),
+    Match.when({ action: "stanchWound" }, (stanch) =>
+      resolveStanchWound({ ...input, subject: stanch }),
+    ),
+    Match.when({ action: "detachCreature" }, (detach) =>
+      resolveDetachMonster({ ...input, subject: detach }),
+    ),
+    Match.when({ action: "extinguishFire" }, (extinguish) =>
+      resolveExtinguishFire({ ...input, subject: extinguish }),
     ),
     Match.exhaustive,
   );
@@ -557,7 +687,11 @@ function resolveBattleSubjectThroughD20TestRerolls(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): BattleResolutionResult {
-  if (subjectResumesActiveReplay(input, options)) {
+  if (
+    subjectResumesActiveReplay(input, options) ||
+    // The release of a readied action folds the decisions on the action's rolls.
+    options.readiedActionActorId !== undefined
+  ) {
     return resolveBattleSubjectAfterD20TestRerolls(input, options);
   }
   const d20TestRerolls = resolveD20TestRerollFills({
@@ -606,6 +740,7 @@ const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
 const TABLE_REPORT_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
+  "reportLightExposure",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -635,6 +770,8 @@ function resolveTableReport(
         resolveReportReadyTriggerCommand({ ...input, subject: report }),
       reportEmanationAuraMembers: (report) =>
         resolveEmanationAuraMembersReport({ ...input, subject: report }),
+      reportLightExposure: (report) =>
+        resolveLightExposureReport({ ...input, subject: report }),
     }),
   );
 }
@@ -1005,6 +1142,7 @@ function battleSubjectHasWrongActor(
     options.interruptRouteOptions.replayParentPosition === undefined &&
     !isLegendaryAttackSubject(input.state, input.subject) &&
     !isReleaseGrappleSubject(input.subject) &&
+    !isHeldItemDestructionRollSubject(input.subject) &&
     !isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(input.subject)
   );
 }
@@ -1082,9 +1220,13 @@ function battleSubjectObligationAdmissionResult(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
-  const turnStartIssue = pendingTurnStartIssue(input);
-  if (turnStartIssue !== null) {
-    return invalidResult(input.state, "staleSubject", turnStartIssue);
+  // An item rolls for its last charge whatever its holder or the turn owes.
+  if (isHeldItemDestructionRollSubject(input.subject)) return null;
+  const turnIssue =
+    pendingTurnStartIssue(input) ??
+    owedDestructionRollIssue(input.state, input.subject);
+  if (turnIssue !== null) {
+    return invalidResult(input.state, "staleSubject", turnIssue);
   }
   const awayFromBattlefieldIssue = awayFromBattlefieldAdmissionResult(input);
   if (awayFromBattlefieldIssue !== null) return awayFromBattlefieldIssue;
@@ -1305,6 +1447,12 @@ function routeImmediateBattleSubject(
         ),
       } as const;
     }
+    if (isHeldItemDestructionRollSubject(subject)) {
+      return {
+        kind: "immediate",
+        result: resolveHeldItemDestructionRoll({ ...input, subject }),
+      } as const;
+    }
     if (subject.command === "resolveFallDamageLanding") {
       return {
         kind: "immediate",
@@ -1450,17 +1598,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
       if (subject.action === "escapeGrapple") {
         return resolveEscapeGrapple({ ...input, subject });
       }
-      if (subject.action === "escapeSpellRestraint") {
-        return resolveEscapeSpellRestraint({ ...input, subject });
-      }
-      if (subject.action === "shakeAwakeFromStagedCondition") {
-        return resolveShakeAwakeFromHitPointBudgetCondition({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.action === "shakeAwakeFromAreaControl") {
-        return resolveShakeAwakeFromSaveGatedAreaControl({ ...input, subject });
+      if (isActiveEffectEndingActionSubject(subject)) {
+        return resolveActiveEffectEndingAction(input, subject);
       }
     }
     if (subject.tag === "companionAttack") {
@@ -1626,14 +1765,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
           subject,
         });
       }
-      if (subject.command === "endPersistentAreaTraitForEnvironment") {
-        return resolveDispersePersistentAreaCommand({ ...input, subject });
-      }
-      if (subject.command === "endPersistentAreaSaveDamageForEnvironment") {
-        return resolveDisperseTranslatingPersistentAreaCommand({
-          ...input,
-          subject,
-        });
+      if (isEndedByEnvironmentSubject(subject)) {
+        return resolveEndedByEnvironment(input, subject);
       }
       if (subject.command === "linkedDefenseResistanceDamageShareSeparation") {
         return resolveLinkedDefenseResistanceDamageShareSeparationCommand({

@@ -50,12 +50,12 @@ import {
 import {
   applyAvailableSourceDamageRollPenalty,
   applyAvailableSpellDamageReduction,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
 } from "./damage-helpers.ts";
 import {
   resolveDamageRelationshipApplication,
   damageRelationshipFillBelongsToEvent,
-  isEnemyZeroHitPointTemporaryHitPointChoice,
+  isDamageRelationshipAnswer,
 } from "./damage-relationship-decisions.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHoleTarget } from "./staged-condition-repeat-save.ts";
 import {
@@ -701,9 +701,7 @@ export function withMarkedAttackDamage<
   const featureFills = input.fills.filter(belongsToMarkedSecondaryDamage);
   const relatedFills = input.fills.filter(
     (fill) =>
-      !belongsToMarkedSecondaryDamage(fill) &&
-      (fill.kind === "damageRelationshipDecisions" ||
-        isEnemyZeroHitPointTemporaryHitPointChoice(fill)),
+      !belongsToMarkedSecondaryDamage(fill) && isDamageRelationshipAnswer(fill),
   );
   const consumedRelationships = new Set<BattleFill>();
   const relationshipEvents = new Set<BattleHoleId>();
@@ -1000,14 +998,18 @@ function settleMarkedSecondaryHit(
     ),
   );
   if (reduced.tag !== "ok") return reduced;
-  const amount = canonicalDamageAmount(
-    damageAmountByTypeAfterTargetAdjustments(
-      state,
-      reduced.target,
-      reduced.damageByType,
-    ),
+  const damage = damageTakenByTarget(
+    state,
+    reduced.target,
+    reduced.damageByType,
   );
-  const application = { state, target: reduced.target, damageAmount: amount };
+  const amount = canonicalDamageAmount(damage.damageAmount);
+  const application = {
+    state,
+    target: reduced.target,
+    damageAmount: amount,
+    damageTypes: damage.damageTypes,
+  };
   const repeat = readSecondaryDamageRepeatSaves(answers, hit, application);
   if (repeat.tag !== "ok") return repeat;
   const concentration = readSecondaryDamageConcentration(answers, application);

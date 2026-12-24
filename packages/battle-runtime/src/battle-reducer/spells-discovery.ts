@@ -361,7 +361,7 @@ export function discoverSupportedSpellInvocations(
       ) {
         return [];
       }
-      if (!spellHasAvailableSpend(actor, executionInvocation)) {
+      if (!spellHasAvailableSpend(state, actor, executionInvocation)) {
         return [];
       }
       if (!spellInvocationCasterPrerequisiteIsMet(actor, executionInvocation)) {

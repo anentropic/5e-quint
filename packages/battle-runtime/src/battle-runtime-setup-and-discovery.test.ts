@@ -561,6 +561,7 @@ describe("battle runtime: setup and discovery", () => {
           ]),
           shoveOutcomeFill(shoveOutcome, {
             succeeded: false,
+            withoutRoll: true,
             failedEffect: { kind: "prone" },
           }),
         ],
@@ -773,7 +774,7 @@ describe("battle runtime: setup and discovery", () => {
           statBlockCreatureInit({ initiative: 10 }),
         ],
       }),
-    ).toThrow("Spell Slot levels must be unique.");
+    ).toThrow("Spell Slot levels must be unique within a slot pool.");
   });
 
   test("startBattle rejects class levels outside the character class-level domain", () => {

@@ -2,8 +2,8 @@ import {
   continueWithObjectOutcomes,
   stateWithCurrentInterruptFrame,
 } from "./retained-object-outcomes.ts";
-import { attackHitPointMaximumDecrease } from "../statblock-attack-hit-point-maximum-support.ts";
-import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
+import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import { attackGrantForHostSubject } from "./statblock-attacks.ts";
 import {
   stateAfterVexDamage,
@@ -37,7 +37,6 @@ import {
 } from "./subject-continuation-phase.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
 import { Match } from "effect";
-import type { DamageAmount } from "@dnd/shared/types";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
@@ -68,10 +67,13 @@ import { currentInterruptFrame, snapshotBattle } from "./battle-snapshot.ts";
 import { applyBattleMovement } from "./battle-movement.ts";
 import {
   attackDamageEventAmountForTarget,
+  attackDamageEventTakenByTarget,
+  attackDamageEventHitPointMaximumDecrease,
   battleAttackHostParticipantId,
 } from "./attack-damage-events.ts";
 import {
   applyAttackDamageAmount,
+  type AttackDamageApplication,
   attackHitPointDamageApplication,
   finishAttackDamageApplication,
   concentrationSavingThrowHole,
@@ -342,9 +344,9 @@ function resumeAttackDamageInterruptedProcedure(input: {
   readonly attackExecution: BattleAttackExecution;
 }): BattleResolutionResult {
   const { state, continuation, handledInterruptTrigger } = input;
-  const damageAmount = attackDamageContinuationAmount(state, continuation);
+  const damageTaken = attackDamageContinuationTaken(state, continuation);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (damageAmount === null) {
+  if (damageTaken === null) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
     return invalidResult(
       state,
@@ -380,7 +382,7 @@ function resumeAttackDamageInterruptedProcedure(input: {
   const damageRepeatSave = attackDamageContinuationRepeatSaveResolution(
     state,
     continuation,
-    damageAmount,
+    damageTaken.damageAmount,
   );
   if (damageRepeatSave.tag === "invalid") {
     return invalidResult(state, "invalidFill", damageRepeatSave.message);
@@ -407,10 +409,9 @@ function resumeAttackDamageInterruptedProcedure(input: {
     state,
     attackerId: attackDamageInterruptionParticipantId(continuation),
     targetId: continuation.target.combatantId,
-    damageAmount,
+    ...damageTaken,
     deathFailuresAtZeroHp: attackDamageDeathFailuresAtZeroHp(continuation),
-    hitPointMaximumDecrease:
-      attackDamageContinuationHitPointMaximumDecrease(continuation),
+    ...attackDamageContinuationHitRiders(state, continuation),
     damageDisposition: continuation.continuation.damageDisposition,
     attackDamageRiders: continuation.continuation.attackDamageRiders,
     saveGatedConditionDamageRepeatSave: damageRepeatSave.context,
@@ -1285,20 +1286,31 @@ function attackDamageInterruptionParticipantId(
 }
 
 /**
- * The drain the resumed hit deals with its damage. Only a primary attack can
- * be a stat block attack; a follow-up is a weapon's.
+ * What the resumed hit does with and after its damage. Only a primary attack
+ * can be a stat block attack; a follow-up is a weapon's.
  */
-function attackDamageContinuationHitPointMaximumDecrease(
+function attackDamageContinuationHitRiders(
+  state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
     { readonly kind: "attackDamage" }
   >,
-): HitPointMaximumDecrease | undefined {
+): Pick<
+  AttackDamageApplication,
+  "hitPointMaximumDecrease" | "timedConditions" | "limit"
+> {
   return Match.value(continuation.continuation).pipe(
-    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) =>
-      attackHitPointMaximumDecrease(attack),
-    ),
-    Match.when({ kind: "damageOnly" }, () => undefined),
+    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) => ({
+      hitPointMaximumDecrease: attackDamageEventHitPointMaximumDecrease(
+        state,
+        state.combatants.get(continuation.target.combatantId),
+        attack,
+        continuation.damageInput,
+      ),
+      timedConditions: attackTimedConditions(attack),
+      limit: attackLimit(attack),
+    })),
+    Match.when({ kind: "damageOnly" }, () => ({})),
     Match.exhaustive,
   );
 }
@@ -1316,17 +1328,17 @@ function attackDamageDeathFailuresAtZeroHp(
   );
 }
 
-function attackDamageContinuationAmount(
+function attackDamageContinuationTaken(
   state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
     { readonly kind: "attackDamage" }
   >,
-): DamageAmount | null {
+): ReturnType<typeof attackDamageEventTakenByTarget> | null {
   const target = state.combatants.get(continuation.target.combatantId);
   return target === undefined
     ? null
-    : attackDamageEventAmountForTarget(state, target, continuation.damageInput);
+    : attackDamageEventTakenByTarget(state, target, continuation.damageInput);
 }
 
 function attackDamageContinuationConcentrationHole(
@@ -1498,11 +1510,11 @@ function resolveAttackDamageContinuationRepeatSave(input: {
   readonly fills: readonly BattleFill[];
   readonly attackExecution: BattleAttackExecution;
 }): BattleResolutionResult {
-  const damageAmount = attackDamageContinuationAmount(
+  const damageTaken = attackDamageContinuationTaken(
     input.state,
     input.frame.continuation,
   );
-  if (damageAmount === null) {
+  if (damageTaken === null) {
     return invalidResult(
       input.state,
       "invalidFill",
@@ -1512,7 +1524,7 @@ function resolveAttackDamageContinuationRepeatSave(input: {
   const pending = attackDamageContinuationRepeatSaveResolution(
     input.state,
     input.frame.continuation,
-    Number(damageAmount),
+    Number(damageTaken.damageAmount),
   );
   if (pending.tag === "invalid") {
     return invalidResult(input.state, "invalidFill", pending.message);

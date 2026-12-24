@@ -7,15 +7,19 @@ import type {
   BattleActiveEffect,
   BattleCreatureState,
   BattleState,
+  CasterMoveRepositionPersistentAreaSaveDamageActiveEffect,
   OriginAttachedPersistentAreaSaveDamageActiveEffect,
+  SpatialManifestationPersistentAreaSaveDamageActiveEffect,
 } from "../battle-state-execution.ts";
 import type { BattleAreaId, BattleEffectExecutionRef } from "../identity.ts";
 import { creatureRetainedSpellProcedureExecution } from "../creature-spell-procedure.ts";
 import type {
+  CasterMoveRepositionPersistentAreaSaveDamageSpellProcedureExecution,
   CollisionRepositionPersistentAreaSaveDamageSpellProcedureExecution,
   DirectedRepositionPersistentAreaSaveDamageSpellProcedureExecution,
   OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution,
   SourceTurnTranslationPersistentAreaSaveDamageSpellProcedureExecution,
+  SpatialManifestationPersistentAreaSaveDamageSpellProcedureExecution,
   StationaryPersistentAreaSaveDamageSpellProcedureExecution,
 } from "../procedure-execution/spell-procedure-execution.ts";
 import { persistentAreaSaveDamageRepositionKind } from "./persistent-area-save-damage-lifecycle.ts";
@@ -60,6 +64,14 @@ type OriginAttachedFacts = Extract<
   RetainedPersistentAreaFacts,
   OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution
 >;
+type SpatialManifestationFacts = Extract<
+  RetainedPersistentAreaFacts,
+  SpatialManifestationPersistentAreaSaveDamageSpellProcedureExecution
+>;
+type CasterMoveFacts = Extract<
+  RetainedPersistentAreaFacts,
+  CasterMoveRepositionPersistentAreaSaveDamageSpellProcedureExecution
+>;
 type CollisionFacts = Extract<
   RetainedPersistentAreaFacts,
   CollisionRepositionPersistentAreaSaveDamageSpellProcedureExecution
@@ -86,6 +98,16 @@ export type BoundPersistentAreaSaveDamageEffect =
       readonly facts: OriginAttachedFacts;
     }
   | {
+      readonly kind: "spatialManifestation";
+      readonly effect: SpatialManifestationPersistentAreaSaveDamageActiveEffect;
+      readonly facts: SpatialManifestationFacts;
+    }
+  | {
+      readonly kind: "casterMoveReposition";
+      readonly effect: CasterMoveRepositionPersistentAreaSaveDamageActiveEffect;
+      readonly facts: CasterMoveFacts;
+    }
+  | {
       readonly kind: "collisionReposition";
       readonly effect: CollisionEffect;
       readonly facts: CollisionFacts;
@@ -101,12 +123,19 @@ export function boundPersistentAreaSaveDamageEffectForArea(
   effectRef: BattleEffectExecutionRef,
   areaId: BattleAreaId,
 ): BoundPersistentAreaSaveDamageEffect | undefined {
+  const bound = boundPersistentAreaSaveDamageEffectForRef(state, effectRef);
+  return bound?.effect.areaId === areaId ? bound : undefined;
+}
+
+export function boundPersistentAreaSaveDamageEffectForRef(
+  state: BattleState,
+  effectRef: BattleEffectExecutionRef,
+): BoundPersistentAreaSaveDamageEffect | undefined {
   for (const combatant of state.combatants.values()) {
     const effect = combatant.activeEffects.find(
       (candidate): candidate is PersistentAreaSaveDamageEffect =>
         candidate.kind === "persistentAreaSaveDamage" &&
-        candidate.effectRef === effectRef &&
-        candidate.areaId === areaId,
+        candidate.effectRef === effectRef,
     );
     if (effect === undefined) continue;
     const owner = state.combatants.get(effect.sourceCombatantId);
@@ -151,6 +180,18 @@ export function boundPersistentAreaSaveDamageEffect(
               facts,
             }
           : undefined,
+      spatialManifestation: (manifestationEffect) =>
+        isSpatialManifestationFacts(facts)
+          ? {
+              kind: "spatialManifestation" as const,
+              effect: manifestationEffect,
+              facts,
+            }
+          : undefined,
+      casterMoveReposition: (packEffect) =>
+        isCasterMoveFacts(facts)
+          ? { kind: "casterMoveReposition" as const, effect: packEffect, facts }
+          : undefined,
       collisionReposition: (collisionEffect) =>
         isCollisionFacts(facts)
           ? {
@@ -187,6 +228,18 @@ function isOriginAttachedFacts(
   facts: RetainedPersistentAreaFacts,
 ): facts is OriginAttachedFacts {
   return facts.lifecycle.kind === "originAttached";
+}
+
+function isSpatialManifestationFacts(
+  facts: RetainedPersistentAreaFacts,
+): facts is SpatialManifestationFacts {
+  return facts.lifecycle.kind === "spatialManifestation";
+}
+
+function isCasterMoveFacts(
+  facts: RetainedPersistentAreaFacts,
+): facts is CasterMoveFacts {
+  return facts.lifecycle.kind === "casterMoveReposition";
 }
 
 function isCollisionFacts(

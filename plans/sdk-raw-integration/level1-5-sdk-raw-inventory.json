@@ -3907,23 +3907,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Conjure Animals",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "table-spatial-derivation",
-          "owner": "future pack Spell Effect owner plus table/spatial pack-position and visible-creature witness owner",
-          "reason": "Conjure Animals supplies typed Surface facts for the spectral pack occurrence, visible-unoccupied placement and reposition destination, caster-proximity Strength Saving Throw Advantage predicate, caster-movement reposition trigger, optional Dexterity Saving Throw damage application, caster-visible creature trigger eligibility, shared once-per-turn limit, and higher-slot damage scaling. Promoted battle runtime still needs a pack Spell Effect owner that consumes caller/table-spatial pack position, caster proximity, visible-creature membership, and per-turn per-creature trigger witnesses without adding companion-control state or dispatching on the authored spell id or name.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 3952,
         "lineStart": 3952,
@@ -3942,22 +3932,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "table-spatial-derivation",
-          "owner": "future pack Spell Effect owner plus table/spatial pack-position and visible-creature witness owner",
-          "reason": "Conjure Animals supplies typed Surface facts for the spectral pack occurrence, visible-unoccupied placement and reposition destination, caster-proximity Strength Saving Throw Advantage predicate, caster-movement reposition trigger, optional Dexterity Saving Throw damage application, caster-visible creature trigger eligibility, shared once-per-turn limit, and higher-slot damage scaling. Promoted battle runtime still needs a pack Spell Effect owner that consumes caller/table-spatial pack position, caster proximity, visible-creature membership, and per-turn per-creature trigger witnesses without adding companion-control state or dispatching on the authored spell id or name.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "shared table/spatial area geometry owner; broader ongoing Spell Effect occurrence model",
+          "reason": "The runtime owns no positions. It consumes the table's area identity and reports, and doesn't check that a space is unoccupied and within range.; Dispel Magic doesn't yet track the area effects of any spell.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "conjure_animals"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -4536,23 +4526,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Wind Wall",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-          "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 4007,
         "lineStart": 4007,
@@ -4571,22 +4551,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-          "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "shared table/spatial area geometry owner; table projectile fact owner; table movement and environment owners",
+          "reason": "The runtime owns no positions. It consumes the table's area identity and membership reports, and doesn't check that the wall is one continuous path along the ground within range.; The table names the wall on the attack's target facts only for a projectile that it rules ordinary (ASSUMPTIONS A155).; The cast's area states what the wall stops. Whether a move or a cloud crosses it is a matter of positions, which the table owns.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
-          "state": "not-installed",
+          "state": "installed",
           "unitId": "wind_wall"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -8243,6 +8223,48 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
+      "candidateUnitIds": ["conjure_animals"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:conjure-animals",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"conjure_animals\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:3952",
+        ".references/srd-5.2.1/spells.md:1190"
+      ],
+      "rowCount": 1,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "conjure_animals",
+          "className": "Druid",
+          "concept": "Druid spell list Conjure Animals",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 3952,
+            "lineStart": 3952,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 1190,
+            "lineStart": 1190,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": ["Druid spell list Conjure Animals"],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
       "candidateUnitIds": ["daylight"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric", "Druid", "Sorcerer"],
@@ -8721,6 +8743,48 @@
         "Warlock spell list Vampiric Touch",
         "Wizard spell list Vampiric Touch"
       ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
+      "candidateUnitIds": ["wind_wall"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:wind-wall",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"wind_wall\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:4007",
+        ".references/srd-5.2.1/spells.md:5953"
+      ],
+      "rowCount": 1,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "wind_wall",
+          "className": "Druid",
+          "concept": "Druid spell list Wind Wall",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 4007,
+            "lineStart": 4007,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5953,
+            "lineStart": 5953,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": ["Druid spell list Wind Wall"],
       "sdkInventoryDispositions": ["sdk-scenario-needed"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -9329,48 +9393,6 @@
         "Sorcerer spell list Blink",
         "Wizard spell list Blink"
       ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["conjure_animals"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:conjure-animals",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"conjure_animals\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:3952",
-        ".references/srd-5.2.1/spells.md:1190"
-      ],
-      "rowCount": 1,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "conjure_animals",
-          "className": "Druid",
-          "concept": "Druid spell list Conjure Animals",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 3952,
-            "lineStart": 3952,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 1190,
-            "lineStart": 1190,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": ["Druid spell list Conjure Animals"],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -10369,48 +10391,6 @@
         "Druid spell list Water Walk",
         "Sorcerer spell list Water Walk"
       ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["wind_wall"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:wind-wall",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"wind_wall\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:4007",
-        ".references/srd-5.2.1/spells.md:5953"
-      ],
-      "rowCount": 1,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "wind_wall",
-          "className": "Druid",
-          "concept": "Druid spell list Wind Wall",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 4007,
-            "lineStart": 4007,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5953,
-            "lineStart": 5953,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": ["Druid spell list Wind Wall"],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -13725,8 +13705,14 @@
           "deterministic-admission-projection",
           "selected-identity-replay"
         ],
-        "profileIds": ["unit-feature.self-bonus-action-healing"],
-        "profileOwnerBoundaries": ["character-battle-to-battle"],
+        "profileIds": [
+          "character-sheet.class-feature-use-count-resource",
+          "unit-feature.self-bonus-action-healing"
+        ],
+        "profileOwnerBoundaries": [
+          "character-battle-to-battle",
+          "character-sheet"
+        ],
         "rowEvidenceOwnerBoundaries": [],
         "source": "unit-profile-owner-evidence",
         "unclassifiedProfileIds": [],
@@ -13737,7 +13723,7 @@
         ]
       },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "multi-owner-sdk-split",
       "rowId": "srd521:classes:level-1:class-feature-grant:fighter_second_wind",
       "rowKind": "class-feature-grant",
       "sdkInventoryDisposition": "seed-scenario-present",
@@ -20150,30 +20136,13 @@
       "category": "class feature",
       "className": "Fighter",
       "concept": "Fighter Action Surge",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-installed-owner-evidence-required",
       "levelBand": "level-2",
-      "ownerBoundaryEvidence": {
-        "claimTag": "supported-profile",
-        "evidenceTags": [
-          "deterministic-admission-projection",
-          "selected-identity-replay"
-        ],
-        "profileIds": ["unit-feature.action-surge-resource"],
-        "profileOwnerBoundaries": ["character-battle-to-battle"],
-        "rowEvidenceOwnerBoundaries": [],
-        "source": "unit-profile-owner-evidence",
-        "unclassifiedProfileIds": [],
-        "unitEvidenceOwnerBoundaries": ["character-battle-to-battle"],
-        "unitEvidenceOwnerPaths": [
-          "packages/battle-runtime/src/rule-core-features.mbt.test.ts",
-          "packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts"
-        ]
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:level-2:class-feature-grant:fighter_action_surge",
       "rowKind": "class-feature-grant",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 4813,
         "lineStart": 4808,
@@ -20187,7 +20156,7 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "owner-evidence-required"
         },
         "battleReadinessClosure": {
           "state": "not-recorded"
@@ -20196,7 +20165,7 @@
           "state": "installed",
           "unitId": "fighter_action_surge"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-installed-owner-evidence-required",
         "unitProfile": {
           "disposition": "supported-profile",
           "state": "recorded"
@@ -48447,23 +48416,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Conjure Animals",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "table-spatial-derivation",
-          "owner": "future pack Spell Effect owner plus table/spatial pack-position and visible-creature witness owner",
-          "reason": "Conjure Animals supplies typed Surface facts for the spectral pack occurrence, visible-unoccupied placement and reposition destination, caster-proximity Strength Saving Throw Advantage predicate, caster-movement reposition trigger, optional Dexterity Saving Throw damage application, caster-visible creature trigger eligibility, shared once-per-turn limit, and higher-slot damage scaling. Promoted battle runtime still needs a pack Spell Effect owner that consumes caller/table-spatial pack position, caster proximity, visible-creature membership, and per-turn per-creature trigger witnesses without adding companion-control state or dispatching on the authored spell id or name.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 3952,
         "lineStart": 3952,
@@ -48482,22 +48441,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "table-spatial-derivation",
-          "owner": "future pack Spell Effect owner plus table/spatial pack-position and visible-creature witness owner",
-          "reason": "Conjure Animals supplies typed Surface facts for the spectral pack occurrence, visible-unoccupied placement and reposition destination, caster-proximity Strength Saving Throw Advantage predicate, caster-movement reposition trigger, optional Dexterity Saving Throw damage application, caster-visible creature trigger eligibility, shared once-per-turn limit, and higher-slot damage scaling. Promoted battle runtime still needs a pack Spell Effect owner that consumes caller/table-spatial pack position, caster proximity, visible-creature membership, and per-turn per-creature trigger witnesses without adding companion-control state or dispatching on the authored spell id or name.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "shared table/spatial area geometry owner; broader ongoing Spell Effect occurrence model",
+          "reason": "The runtime owns no positions. It consumes the table's area identity and reports, and doesn't check that a space is unoccupied and within range.; Dispel Magic doesn't yet track the area effects of any spell.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "conjure_animals"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -49076,23 +49035,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Wind Wall",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-          "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 4007,
         "lineStart": 4007,
@@ -49111,22 +49060,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-battle-runtime",
-          "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-          "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "shared table/spatial area geometry owner; table projectile fact owner; table movement and environment owners",
+          "reason": "The runtime owns no positions. It consumes the table's area identity and membership reports, and doesn't check that the wall is one continuous path along the ground within range.; The table names the wall on the attack's target facts only for a projectile that it rules ordinary (ASSUMPTIONS A155).; The cast's area states what the wall stops. Whether a move or a cloud crosses it is a matter of positions, which the table owns.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
-          "state": "not-installed",
+          "state": "installed",
           "unitId": "wind_wall"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -55538,12 +55487,12 @@
       "levelBands": ["level-1", "level-2", "spell-level-0", "spell-level-1"],
       "productReadiness": {
         "denominator": 400,
-        "numerator": 398,
-        "percent": "99.5%",
+        "numerator": 397,
+        "percent": "99.3%",
         "rowsByStatus": {
-          "accepted": 299,
+          "accepted": 298,
           "accepted-no-battle-effect": 99,
-          "owner-evidence-required": 2
+          "owner-evidence-required": 3
         }
       },
       "sourcePath": "plans/unit-profile-coverage/level1-2-full-support.json",
@@ -58602,12 +58551,12 @@
       ],
       "productReadiness": {
         "denominator": 610,
-        "numerator": 608,
-        "percent": "99.7%",
+        "numerator": 607,
+        "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 447,
+          "accepted": 446,
           "accepted-no-battle-effect": 161,
-          "owner-evidence-required": 2
+          "owner-evidence-required": 3
         }
       },
       "sourcePath": "plans/unit-profile-coverage/level1-3-full-support.json",
@@ -61667,12 +61616,12 @@
       ],
       "productReadiness": {
         "denominator": 635,
-        "numerator": 633,
-        "percent": "99.7%",
+        "numerator": 632,
+        "percent": "99.5%",
         "rowsByStatus": {
-          "accepted": 460,
+          "accepted": 459,
           "accepted-no-battle-effect": 173,
-          "owner-evidence-required": 2
+          "owner-evidence-required": 3
         }
       },
       "sourcePath": "plans/unit-profile-coverage/level1-4-full-support.json",
@@ -61731,12 +61680,12 @@
         "nonSupportedFrontier": 27,
         "productReadiness": {
           "denominator": 400,
-          "numerator": 398,
-          "percent": "99.5%",
+          "numerator": 397,
+          "percent": "99.3%",
           "rowsByStatus": {
-            "accepted": 299,
+            "accepted": 298,
             "accepted-no-battle-effect": 99,
-            "owner-evidence-required": 2
+            "owner-evidence-required": 3
           }
         },
         "strictDenominator": 123,
@@ -61750,12 +61699,12 @@
         "nonSupportedFrontier": 59,
         "productReadiness": {
           "denominator": 610,
-          "numerator": 608,
-          "percent": "99.7%",
+          "numerator": 607,
+          "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 447,
+            "accepted": 446,
             "accepted-no-battle-effect": 161,
-            "owner-evidence-required": 2
+            "owner-evidence-required": 3
           }
         },
         "strictDenominator": 207,
@@ -61769,12 +61718,12 @@
         "nonSupportedFrontier": 59,
         "productReadiness": {
           "denominator": 635,
-          "numerator": 633,
-          "percent": "99.7%",
+          "numerator": 632,
+          "percent": "99.5%",
           "rowsByStatus": {
-            "accepted": 460,
+            "accepted": 459,
             "accepted-no-battle-effect": 173,
-            "owner-evidence-required": 2
+            "owner-evidence-required": 3
           }
         },
         "strictDenominator": 220,
@@ -61793,9 +61742,9 @@
     },
     "level5CompletionRowsByOwnerBoundary": {
       "build-progression": 12,
-      "character-battle-to-battle": 69,
+      "character-battle-to-battle": 71,
       "character-sheet": 3,
-      "future-runtime-owner-before-sdk": 38,
+      "future-runtime-owner-before-sdk": 36,
       "multi-owner-sdk-split": 1,
       "table-only-closure": 15
     },
@@ -61804,18 +61753,18 @@
     },
     "level5CompletionRowsBySdkInventoryDisposition": {
       "explicit-closure-recorded": 12,
-      "future-owner-before-sdk": 38,
-      "sdk-scenario-needed": 25,
+      "future-owner-before-sdk": 36,
+      "sdk-scenario-needed": 27,
       "seed-scenario-present": 48,
       "table-only-closure-needed": 15
     },
     "level5ScenarioGroups": 95,
     "level5ScenarioGroupsByLane": {
       "battle-feature-sdk": 1,
-      "battle-spell-sdk": 9,
+      "battle-spell-sdk": 11,
       "character-sheet-sdk": 2,
       "explicit-closure": 12,
-      "future-owner-before-sdk": 18,
+      "future-owner-before-sdk": 16,
       "multi-owner-feature-sdk": 1,
       "seed-present": 48,
       "table-only-closure": 4
@@ -61841,8 +61790,8 @@
       "character-creation": 28,
       "character-sheet": 9,
       "character-sheet-spell-access": 12,
-      "future-runtime-owner-before-sdk": 44,
-      "multi-owner-sdk-split": 8,
+      "future-runtime-owner-before-sdk": 43,
+      "multi-owner-sdk-split": 9,
       "spell-effect-owner-review": 106,
       "table-only-closure": 26
     },
@@ -61868,22 +61817,22 @@
       "closure-review-needed": 106,
       "explicit-closure-needed": 48,
       "explicit-closure-recorded": 12,
-      "future-owner-before-sdk": 44,
-      "sdk-scenario-needed": 425,
+      "future-owner-before-sdk": 43,
+      "sdk-scenario-needed": 426,
       "seed-scenario-present": 112,
       "table-only-closure-needed": 26
     },
     "levelOneFourRows": 635,
     "scenarioGroups": 435,
     "scenarioGroupsByLane": {
-      "battle-feature-sdk": 28,
-      "battle-spell-sdk": 80,
+      "battle-feature-sdk": 27,
+      "battle-spell-sdk": 82,
       "build-battle-sdk": 12,
       "build-sheet-sdk": 24,
       "character-creation-sdk": 28,
       "character-sheet-sdk": 8,
       "explicit-closure": 60,
-      "future-owner-before-sdk": 22,
+      "future-owner-before-sdk": 21,
       "multi-owner-feature-sdk": 7,
       "seed-present": 112,
       "sheet-spell-access-sdk": 12,
@@ -67834,7 +67783,7 @@
       "lane": "seed-present",
       "levelBands": ["level-1"],
       "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "proposedOwnerBoundaries": ["multi-owner-sdk-split"],
       "rawGroupKey": "[\"L15-SDK-RAW-03\",\"seed-present\",\"level-1:Fighter:fighter_second_wind\"]",
       "rawSources": [".references/srd-5.2.1/classes.md:4794"],
       "rowCount": 1,
@@ -67846,7 +67795,7 @@
           "concept": "Fighter Second Wind",
           "levelBand": "level-1",
           "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "character-battle-to-battle",
+          "proposedOwnerBoundary": "multi-owner-sdk-split",
           "rowId": "srd521:classes:level-1:class-feature-grant:fighter_second_wind",
           "sdkInventoryDisposition": "seed-scenario-present",
           "source": {
@@ -72892,40 +72841,6 @@
       "taskId": "L15-SDK-RAW-04"
     },
     {
-      "candidateUnitIds": ["fighter_action_surge"],
-      "categories": ["class feature"],
-      "classNames": ["Fighter"],
-      "groupId": "l15-sdk-raw-04:battle-feature-sdk:fighter-action-surge",
-      "lane": "battle-feature-sdk",
-      "levelBands": ["level-2"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["character-battle-to-battle"],
-      "rawGroupKey": "[\"L15-SDK-RAW-04\",\"battle-feature-sdk\",\"fighter_action_surge\"]",
-      "rawSources": [".references/srd-5.2.1/classes.md:4808"],
-      "rowCount": 1,
-      "rowKinds": ["class-feature-grant"],
-      "rows": [
-        {
-          "candidateUnitId": "fighter_action_surge",
-          "className": "Fighter",
-          "concept": "Fighter Action Surge",
-          "levelBand": "level-2",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:level-2:class-feature-grant:fighter_action_surge",
-          "sdkInventoryDisposition": "sdk-scenario-needed",
-          "source": {
-            "lineEnd": 4813,
-            "lineStart": 4808,
-            "path": ".references/srd-5.2.1/classes.md"
-          }
-        }
-      ],
-      "sampleConcepts": ["Fighter Action Surge"],
-      "sdkInventoryDispositions": ["sdk-scenario-needed"],
-      "taskId": "L15-SDK-RAW-04"
-    },
-    {
       "candidateUnitIds": ["fighter_tactical_mind"],
       "categories": ["class feature"],
       "classNames": ["Fighter"],
@@ -73705,6 +73620,40 @@
       ],
       "sampleConcepts": ["Wizard level 2 feature table row"],
       "sdkInventoryDispositions": ["explicit-closure-needed"],
+      "taskId": "L15-SDK-RAW-04"
+    },
+    {
+      "candidateUnitIds": ["fighter_action_surge"],
+      "categories": ["class feature"],
+      "classNames": ["Fighter"],
+      "groupId": "l15-sdk-raw-04:future-owner-before-sdk:fighter-action-surge",
+      "lane": "future-owner-before-sdk",
+      "levelBands": ["level-2"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
+      "rawGroupKey": "[\"L15-SDK-RAW-04\",\"future-owner-before-sdk\",\"fighter_action_surge\"]",
+      "rawSources": [".references/srd-5.2.1/classes.md:4808"],
+      "rowCount": 1,
+      "rowKinds": ["class-feature-grant"],
+      "rows": [
+        {
+          "candidateUnitId": "fighter_action_surge",
+          "className": "Fighter",
+          "concept": "Fighter Action Surge",
+          "levelBand": "level-2",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+          "rowId": "srd521:classes:level-2:class-feature-grant:fighter_action_surge",
+          "sdkInventoryDisposition": "future-owner-before-sdk",
+          "source": {
+            "lineEnd": 4813,
+            "lineStart": 4808,
+            "path": ".references/srd-5.2.1/classes.md"
+          }
+        }
+      ],
+      "sampleConcepts": ["Fighter Action Surge"],
+      "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-04"
     },
     {
@@ -81468,6 +81417,48 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
+      "candidateUnitIds": ["conjure_animals"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:conjure-animals",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"conjure_animals\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:3952",
+        ".references/srd-5.2.1/spells.md:1190"
+      ],
+      "rowCount": 1,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "conjure_animals",
+          "className": "Druid",
+          "concept": "Druid spell list Conjure Animals",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 3952,
+            "lineStart": 3952,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 1190,
+            "lineStart": 1190,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": ["Druid spell list Conjure Animals"],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
       "candidateUnitIds": ["daylight"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric", "Druid", "Sorcerer"],
@@ -81946,6 +81937,48 @@
         "Warlock spell list Vampiric Touch",
         "Wizard spell list Vampiric Touch"
       ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
+      "candidateUnitIds": ["wind_wall"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:wind-wall",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"wind_wall\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:4007",
+        ".references/srd-5.2.1/spells.md:5953"
+      ],
+      "rowCount": 1,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "wind_wall",
+          "className": "Druid",
+          "concept": "Druid spell list Wind Wall",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 4007,
+            "lineStart": 4007,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 5953,
+            "lineStart": 5953,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": ["Druid spell list Wind Wall"],
       "sdkInventoryDispositions": ["sdk-scenario-needed"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -82554,48 +82587,6 @@
         "Sorcerer spell list Blink",
         "Wizard spell list Blink"
       ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["conjure_animals"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:conjure-animals",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"conjure_animals\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:3952",
-        ".references/srd-5.2.1/spells.md:1190"
-      ],
-      "rowCount": 1,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "conjure_animals",
-          "className": "Druid",
-          "concept": "Druid spell list Conjure Animals",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_conjure_animals",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 3952,
-            "lineStart": 3952,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 1190,
-            "lineStart": 1190,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": ["Druid spell list Conjure Animals"],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -83594,48 +83585,6 @@
         "Druid spell list Water Walk",
         "Sorcerer spell list Water Walk"
       ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["wind_wall"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:wind-wall",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"wind_wall\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:4007",
-        ".references/srd-5.2.1/spells.md:5953"
-      ],
-      "rowCount": 1,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "wind_wall",
-          "className": "Druid",
-          "concept": "Druid spell list Wind Wall",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_wind_wall",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 4007,
-            "lineStart": 4007,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 5953,
-            "lineStart": 5953,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": ["Druid spell list Wind Wall"],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -86186,7 +86135,7 @@
             "succeeded: true",
             "hp: Hp(13)",
             "expect(snapshotBattle(successfulSave.state).turn.actionResources).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -86269,7 +86218,7 @@
             "hp: Hp(1)",
             "reactionAvailable: false",
             "expect(snapshotBattle(failedSave.state).turn.actionResources).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "succeeded: true",
             "damageRollFillWithGroups(successDamage, [[3, 4, 5]])",
             "hp: Hp(7)",
@@ -86341,7 +86290,7 @@
             "damageRollFillWithGroups(damage, [[4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(9));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(13));",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -86399,7 +86348,7 @@
             "damageRollFillWithGroups(damage, [[4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(9));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(13));",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -86474,7 +86423,7 @@
             "damageDice: [[8, 3]]",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(2));",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -86556,7 +86505,7 @@
         "build: druidBuild,",
         "casterId: poisonSprayDruidId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -86619,7 +86568,7 @@
         "build: sorcererBuild,",
         "casterId: poisonSpraySorcererId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -86719,7 +86668,7 @@
         "build: druidBuild,",
         "casterId: produceFlameDruidId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -86807,7 +86756,7 @@
         "cantrips: expect.arrayContaining([shillelaghSpellId])",
         "build: druidBuild,",
         "casterId: shillelaghDruidId,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -86861,7 +86810,7 @@
             "damageRollFillWithGroups(damage, [[7]])",
             "expect(requireCombatant(failedSave.state, monsterId).hp).toBe(Hp(6));",
             "expect(requireCombatant(successfulSave.state, monsterId).hp).toBe(Hp(13));",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -86960,7 +86909,7 @@
         "cantrips: expect.arrayContaining([thaumaturgySpellId])",
         "build: clericBuild,",
         "casterId: thaumaturgyClericId,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -87021,7 +86970,7 @@
             "combatantId: input.casterId",
             "round: 2",
             "expect(snapshotBattle(guided.state).turn.actionResources).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "const allyAttack = attackSubject(",
             "expect(allyAttackRoll).toMatchObject({ rollMode: \"advantage\" });",
             "expect(requireCombatant(consumed.state, monsterId).activeEffects).toEqual([]);"
@@ -87100,7 +87049,7 @@
             "expect(requireCombatant(failedSave.state, monsterId).hp).toBe(Hp(3));",
             "expect(snapshotBattle(failedSave.state).turn.actionResources).toEqual([]);",
             "failedSaveCaster.origin.spellcasting?.spellSlots",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "{ targetId: monsterId, succeeded: true, withoutRoll: true }",
             "damageRollFillWithGroups(successDamage, [[5, 5]])",
             "expect(requireCombatant(successfulSave.state, monsterId).hp).toBe(Hp(8));",
@@ -87187,7 +87136,7 @@
             "kind: \"committed\"",
             "combatantId: input.casterId",
             "expect(caster.concentration).toBeNull();",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -87292,7 +87241,7 @@
         "build: warlockBuild,",
         "casterId: poisonSprayWarlockId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 1, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"pactMagic\", spellLevel: 1, count: 1, expended: 0 }],"
       ]
     },
     {
@@ -87355,7 +87304,7 @@
         "build: wizardBuild,",
         "casterId: poisonSprayWizardId,",
         "expectedSpellAttackBonus: 5,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -87426,7 +87375,7 @@
         "build: sorcererBuild,",
         "casterId: chillTouchSorcererId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -87503,7 +87452,7 @@
         "build: warlockBuild,",
         "casterId: chillTouchWarlockId,",
         "expectedSpellAttackBonus: 4,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 1, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"pactMagic\", spellLevel: 1, count: 1, expended: 0 }],"
       ]
     },
     {
@@ -87574,7 +87523,7 @@
         "build: wizardBuild,",
         "casterId: chillTouchWizardId,",
         "expectedSpellAttackBonus: 5,",
-        "expectedSpellSlots: [{ spellLevel: 1, count: 2, expended: 0 }],"
+        "expectedSpellSlots: [{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }],"
       ]
     },
     {
@@ -87630,7 +87579,7 @@
             "damageRollFillWithGroups(damage, [[6]])",
             "Hp(4)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
-            "{ spellLevel: 1, count: 1, expended: 0 }"
+            "{ slotPool: \"pactMagic\", spellLevel: 1, count: 1, expended: 0 }"
           ]
         }
       ],
@@ -87786,7 +87735,7 @@
             "hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, beast), \"charmed\")",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "spellSlotUsesThisTurn",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -87877,7 +87826,7 @@
             "hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, beast), \"charmed\")",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "spellSlotUsesThisTurn",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -87968,7 +87917,7 @@
             "hasCondition(combatantConditions(BATTLE_WITHOUT_AURAS, beast), \"charmed\")",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "spellSlotUsesThisTurn",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -88154,7 +88103,7 @@
             "requiresTableSpatialFact: true",
             "spellSlotUsesThisTurn).toEqual([",
             "{ kind: \"committed\", combatantId: input.casterId }",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "expectLevelOneHuntersMarkActiveEffect({",
             "characterSheetSpellSlots(settled)",
             "sourceUnitId: authoredUnitId(\"ranger_favored_enemy\")"
@@ -88247,7 +88196,7 @@
             "effectKind: \"spellEffect\"",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -88354,7 +88303,7 @@
             "effectKind: \"spellEffect\"",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -88466,7 +88415,7 @@
             "expect(initialActionResources).toEqual(expectedPreservedActionResources)",
             "turn.bonusActionQuotaAvailable).toBe(",
             "spellSlotUsesThisTurn",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -88596,7 +88545,7 @@
             "expect(initialActionResources).toEqual(expectedPreservedActionResources)",
             "turn.bonusActionQuotaAvailable).toBe(",
             "spellSlotUsesThisTurn",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -88686,7 +88635,7 @@
             "Hp(input.expectedResolvedHp)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -88756,7 +88705,7 @@
             "Hp(input.expectedResolvedHp)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -88826,7 +88775,7 @@
             "Hp(input.expectedResolvedHp)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -88915,7 +88864,7 @@
             "Hp(input.expectedResolvedHp)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89004,7 +88953,7 @@
             "Hp(input.expectedResolvedHp)",
             "expect(snapshotBattle(resolved.state).turn.actionResources).toEqual([]);",
             "expect(snapshotBattle(resolved.state).turn.bonusActionQuotaAvailable).toBe(",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89075,7 +89024,7 @@
             "targeting: { kind: \"targetList\", minTargets: 1, maxTargets: 1 }",
             "damageRollFillWithGroups(healingRoll, [[2, 3]])",
             "expect(requireCombatant(resolved.state, input.targetId).hp).toBe(Hp(10));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -89153,7 +89102,7 @@
             "targeting: { kind: \"targetList\", minTargets: 1, maxTargets: 1 }",
             "damageRollFillWithGroups(healingRoll, [[2, 3]])",
             "expect(requireCombatant(resolved.state, input.targetId).hp).toBe(Hp(10));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -89231,7 +89180,7 @@
             "targeting: { kind: \"targetList\", minTargets: 1, maxTargets: 1 }",
             "damageRollFillWithGroups(healingRoll, [[2, 3]])",
             "expect(requireCombatant(resolved.state, input.targetId).hp).toBe(Hp(10));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -89305,7 +89254,7 @@
             "snapshotCombatant(resolved.state, monsterId).movement",
             "speedFeet: movementFeet(20)",
             "remainingFeet: movementFeet(20)",
-            "{ spellLevel: 1, count: 2, expended: 0 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }",
             "endTurn({ state: resolved.state, actorId: input.casterId })",
             "snapshotCombatant(afterCasterTurn.state, monsterId).movement",
             "endTurn({ state: afterCasterTurn.state, actorId: monsterId })",
@@ -89375,7 +89324,7 @@
             "snapshotCombatant(resolved.state, monsterId).movement",
             "speedFeet: movementFeet(20)",
             "remainingFeet: movementFeet(20)",
-            "{ spellLevel: 1, count: 2, expended: 0 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }",
             "endTurn({ state: resolved.state, actorId: input.casterId })",
             "snapshotCombatant(afterCasterTurn.state, monsterId).movement",
             "endTurn({ state: afterCasterTurn.state, actorId: monsterId })",
@@ -89442,7 +89391,7 @@
             "sourceProcedureRef: act.subject.procedureRef",
             "sourceCombatantId: input.casterId",
             "expiresAt: { kind: \"startOfTurn\", combatantId: monsterId }",
-            "{ spellLevel: 1, count: 2, expended: 0 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }",
             "endTurn({ state: resolved.state, actorId: input.casterId })",
             "afterInterveningTurnStart.state.combatants.get(monsterId)?.activeEffects",
             "state: afterInterveningTurnStart.state",
@@ -89507,7 +89456,7 @@
             "sourceProcedureRef: act.subject.procedureRef",
             "sourceCombatantId: input.casterId",
             "expiresAt: { kind: \"startOfTurn\", combatantId: monsterId }",
-            "{ spellLevel: 1, count: 2, expended: 0 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }",
             "endTurn({ state: resolved.state, actorId: input.casterId })",
             "afterInterveningTurnStart.state.combatants.get(monsterId)?.activeEffects",
             "state: afterInterveningTurnStart.state",
@@ -89620,7 +89569,7 @@
             "ability: \"dex\"",
             "durationTicks: mageArmorDurationTicks",
             "earlyEnds: [{ kind: \"targetDonsArmor\" }]",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89680,7 +89629,7 @@
             "ability: \"dex\"",
             "durationTicks: mageArmorDurationTicks",
             "earlyEnds: [{ kind: \"targetDonsArmor\" }]",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89736,7 +89685,7 @@
             "damageRollFillWithGroups(temporaryHitPoints, [[4, 3]])",
             "tempHp: 11",
             "expect(caster.activeEffects).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89790,7 +89739,7 @@
             "damageRollFillWithGroups(temporaryHitPoints, [[4, 3]])",
             "tempHp: 11",
             "expect(caster.activeEffects).toEqual([]);",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -89860,7 +89809,7 @@
             "end: { kind: \"expiry\" }",
             "turnStartDamage: null",
             "combatantId: input.casterId",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "endTurn({ state: afterGoblinTurn, actorId: input.casterId })",
             ").toBe(false);"
           ]
@@ -89935,7 +89884,7 @@
             "end: { kind: \"expiry\" }",
             "turnStartDamage: null",
             "combatantId: input.casterId",
-            "{ spellLevel: 1, count: 2, expended: 1 }",
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }",
             "endTurn({ state: afterGoblinTurn, actorId: input.casterId })",
             ").toBe(false);"
           ]
@@ -90001,7 +89950,7 @@
             "damageRollFillWithGroups(damage, [[4, 4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(5));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(9));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -90097,7 +90046,7 @@
             "damageRollFillWithGroups(damage, [[4, 4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(5));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(9));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -90197,7 +90146,7 @@
             "damageRollFillWithGroups(leapDamage, [[2, 2, 2]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(13));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(13));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -90276,7 +90225,7 @@
             "damageRollFillWithGroups(leapDamage, [[2, 2, 2]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(13));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(13));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         },
         {
@@ -90349,7 +90298,7 @@
             "damageRollFillWithGroups(damage, [[2, 3], [4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(6));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(8));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -90410,7 +90359,7 @@
             "damageRollFillWithGroups(damage, [[2, 3], [4]])",
             "expect(requireCombatant(resolved.state, monsterId).hp).toBe(Hp(6));",
             "expect(requireCombatant(resolved.state, secondMonsterId).hp).toBe(Hp(8));",
-            "{ spellLevel: 1, count: 2, expended: 1 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 1 }"
           ]
         }
       ],
@@ -90469,7 +90418,7 @@
             "spellTargetFill(",
             "attackRollFill(",
             "ordinaryAttackDamageFills({",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],
@@ -90528,7 +90477,7 @@
             "spellTargetFill(",
             "attackRollFill(",
             "ordinaryAttackDamageFills({",
-            "{ spellLevel: 1, count: 2, expended: 0 }"
+            "{ slotPool: \"spellcasting\", spellLevel: 1, count: 2, expended: 0 }"
           ]
         }
       ],

@@ -200,7 +200,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       throw new Error("Expected the fallen fighter.");
     }
 
-    const healed = applyHpHealing(combatant, 1);
+    const healed = applyHpHealing(fallen, combatant, 1);
 
     expect(healed).toMatchObject({
       hp: 1,
@@ -352,6 +352,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       state: initial,
       target,
       damageAmount: Number(target.hp),
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
     const zeroHpTarget = defeated.combatants.get(goblinId);
@@ -364,6 +365,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       state: defeated,
       target: zeroHpTarget,
       damageAmount: 1,
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
 
