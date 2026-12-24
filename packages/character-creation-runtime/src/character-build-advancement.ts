@@ -3,7 +3,7 @@ import {
   applyNewClassChoices,
   gainedSelectionForHole,
   gainedSelections,
-  hasFeatGain,
+  hasLegalFeatGain,
   selectedClassFeats,
   knownLanguages,
   newClassChoiceHoles,
@@ -4678,28 +4678,29 @@ function applyClassLevelFeatChoiceGains(input: {
     ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
   ].filter(isFeatHole);
   const gains = classLevelFeatGains(input.levelGain);
-  const invalid = (
+  const refused = (
     message: string,
   ): Result.Result<never, CharacterBuildAdvancementIssue> =>
-    Result.fail({ code: "invalidFeatChoiceGains", message });
-  if (gains.length !== holes.length)
-    return Result.fail({
+    Result.fail({
       code: "invalidFeatChoiceGains",
-      message:
-        "Class level gain must provide exactly the newly earned feat choices.",
+      message,
       openChoices: {
         classLevel: nextLevel,
         holes: holes
-          .filter((hole) => !hasFeatGain(hole, gains))
           .map((hole) =>
             withoutOwnedFeats(
               hole,
               selectedClassFeats(input.build),
               input.unitLibrary,
             ),
-          ),
+          )
+          .filter((hole) => !hasLegalFeatGain(hole, gains, nextLevel)),
       },
     });
+  if (gains.length !== holes.length)
+    return refused(
+      "Class level gain must provide exactly the newly earned feat choices.",
+    );
   const origins = new Set<string>();
   const addedFeatures: CharacterBuildFeature[] = [];
   const scoreSelections: FeatScoreSelection[] = [];
@@ -4710,7 +4711,7 @@ function applyClassLevelFeatChoiceGains(input: {
       origins,
       holes,
     );
-    if (Result.isFailure(granted)) return Result.fail(granted.failure);
+    if (Result.isFailure(granted)) return refused(granted.failure.message);
     const hole = granted.success;
     const featSelection = resolveAdvancedFeatScoreSelection(
       input.unitLibrary,
@@ -4731,13 +4732,13 @@ function applyClassLevelFeatChoiceGains(input: {
     input.unitLibrary,
   );
   if (Result.isFailure(repeatability))
-    return Result.fail(repeatability.failure);
+    return refused(repeatability.failure.message);
   const scores = resolveFeatSelectionScoreSequence(
     input.build.abilityScores,
     scoreSelections,
   );
   if (Result.isFailure(scores))
-    return invalid(
+    return invalidFeatGain(
       Match.value(scores.failure.kind).pipe(
         Match.when(
           "prerequisiteNotMet",

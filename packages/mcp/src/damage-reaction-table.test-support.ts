@@ -23,7 +23,7 @@ import { createDndMcpProtocolServer } from "./protocol-server.ts";
 import { openSqlitePlaySessionRepository } from "./recoverable-play-session.ts";
 
 export const SURFACES = ["regular", "chatgpt"] as const;
-type Surface = (typeof SURFACES)[number];
+export type Surface = (typeof SURFACES)[number];
 export type Json = Readonly<Record<string, unknown>>;
 
 const LOCAL_HOST = { tag: "localProcess" } as const;
@@ -116,6 +116,20 @@ export class Table {
     this.#databasePath = databasePath;
   }
 
+  /** Plays from an empty session, with what the tools themselves make. */
+  static async open(
+    surface: Surface,
+    game: (table: Table) => Promise<void>,
+  ): Promise<void> {
+    const table = new Table(surface, await connected(surface));
+    try {
+      await table.#sitDown();
+      await game(table);
+    } finally {
+      await table.#connection.close();
+    }
+  }
+
   static async play(
     surface: Surface,
     battle: Battle,
@@ -140,15 +154,19 @@ export class Table {
     }
   }
 
+  async #sitDown(): Promise<void> {
+    const { json } = await this.call("create_play_session", {});
+    this.#playSessionId = Schema.decodeUnknownSync(
+      Schema.Struct({ playSessionId: PlaySessionIdSchema }),
+    )(json).playSessionId;
+  }
+
   async #play(
     { session, sheets }: Battle,
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
     try {
-      const { json } = await this.call("create_play_session", {});
-      this.#playSessionId = Schema.decodeUnknownSync(
-        Schema.Struct({ playSessionId: PlaySessionIdSchema }),
-      )(json).playSessionId;
+      await this.#sitDown();
       const dealt = await this.#connection.host.playSessions.run(
         Schema.decodeUnknownSync(PlaySessionIdSchema)(this.#playSessionId),
         this.#databasePath === undefined ? LOCAL_HOST : SAVED_HOST,
