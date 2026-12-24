@@ -1,6 +1,11 @@
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-drop-held-and-dash-away
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DROP_HELD_AND_DASH_AWAY
+import type { DamageTaken } from "./damage-helpers.ts";
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.GRADED_SAVING_THROW_ON_HIT
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.CONDITION_UNTIL_END_TURN_SAVE_ON_HIT
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.WOUND_ON_HIT
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.BURNING_ON_HIT
 import { combinedSpellEffects } from "./combining-spell-effects.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
@@ -9,6 +14,7 @@ import { combinedSpellEffects } from "./combining-spell-effects.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.SELF_RESTORATION_END_TURN
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.self-restoration-end-turn
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMPOSITION.SHARED_TURN_START
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.REACTION_ON_EVERY_TURN
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SPELL_INVOCATION_UNRESTRICTED
 // KERNEL-COVERAGE: runtime-owner BATTLE.HELP.ABILITY_CHECK_ASSIST
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-SPELLCASTING-CONCENTRATION-001
@@ -25,6 +31,7 @@ import {
   combatantOwnConditions,
   isConditionActiveEffectEndingBy,
 } from "../active-effect/condition-ledger.ts";
+import { activeEffectOutlivesSource } from "../active-effect/source.ts";
 import { combatantAfterTransportsLastedFullDuration } from "./away-from-battlefield.ts";
 import {
   combatantConditions,
@@ -34,9 +41,19 @@ import type {
   ConditionActiveEffect,
   ConditionActiveEffectEndingBy,
   ConditionEffectFollowUpSave,
-  SpellConditionTurnStartDamage,
+  ConditionTurnStartDamage,
+  AttachedMonsterActiveEffect,
+  SmotheringGrappleActiveEffect,
+  BurningActiveEffect,
+  WoundActiveEffect,
 } from "../active-effect/types.ts";
+import { attachmentsOf } from "./attachments.ts";
+import { battleWithCreature } from "./battle-with-creature.ts";
+import { battleAfterTurnSuffocating } from "./suffocation.ts";
+import { BURNING_TURN_START_DAMAGE, isBurningEffect } from "./burning.ts";
+import { applySpellHpHealing, woundEffects } from "./wounds.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion } from "./spell-save-dc.ts";
 import { savingThrowLineOfSightIssue } from "./saving-throw-outcome-check.ts";
 import { conditionSaveHoleFields } from "./condition-save-hole.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
@@ -81,7 +98,6 @@ import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.OBJECT_LIGHT_EMITTER_LIFECYCLE BATTLE.SPELL.DANCING_LIGHTS_EMITTER_LIFECYCLE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-natural-one-reroll unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 
-import { enableMovementActionBonusActionExclusion } from "@dnd/shared-algebras/action-economy-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { currentActing } from "@dnd/shared-algebras/initiative-algebra";
@@ -132,17 +148,18 @@ import type {
   BattleConditionEndTurnSavingThrowOutcomeHole,
   BattleSpellTurnEndDamageRollHole,
   BattleSpellTurnStartDamageRollHole,
+  SpellTurnStartDamageOrigin,
+  BattleWoundHitPointLossRollHole,
   BattleSpellTurnStartSavingThrowOutcomeHole,
   BattleStatBlockRechargeRollHole,
   BattleStatBlockRechargeRollResult,
   BattleState,
-  BattleTurnResources,
   SpellTurnStartDamage,
   BattleTurnStartEntry,
 } from "../battle-state-execution.ts";
 import { battleResolutionResultCommitsState } from "../battle-state-execution.ts";
 import {
-  laterSpellDamageAmount,
+  laterSpellDamage,
   type LaterSpellDamageRoll,
   laterSpellDamageRollHole,
   laterSpellDamageRollIssue,
@@ -165,6 +182,7 @@ import {
   damageDispositionFillFor,
   damageDispositionFillsValidation,
   damageDispositionForTarget,
+  zeroHitPointReplacementDispositionHoleForProjection,
   zeroHitPointReplacementDispositionHole,
 } from "./attack-damage-apply.ts";
 import {
@@ -201,7 +219,8 @@ import { savingThrowOutcomeFillThatStands } from "./d20-test-rolls-that-stand.ts
 import {
   applyHitPointMaximumIncreaseExpiration,
   applyStartTurnDeathSavingThrow,
-  applyHpHealing,
+  applyBattleHitPointLoss,
+  hitPointLossProjection,
   hitPointRegainPrevented,
   applyTemporaryHitPoints,
   battleStateAfterSpellEndTargetStatePromotionConcentrationBreaks,
@@ -209,6 +228,7 @@ import {
   breakBattleConcentration,
   concentrationSavingThrowHole,
   damageLifecycleConcentrationSavingThrowHoles,
+  type SharedDamageDispositions,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
   deathSavingThrowHole,
@@ -216,7 +236,13 @@ import {
   processStatBlockRechargeRolls,
   startTurnDeathSavingThrowRequired,
   statBlockRechargeRollHole,
+  creatureAfterHeadsGrow,
 } from "./damage-apply.ts";
+import {
+  sharedDamageDispositionHoles,
+  sharedDamageDispositions,
+} from "./shared-damage-disposition.ts";
+import { creatureHeadsAtTurnStart } from "./multiple-heads.ts";
 import {
   activeDruidWildShape,
   refreshActiveDruidWildShapeStartTurnExecution,
@@ -267,6 +293,7 @@ import {
   battleAfterConditionRemoval,
   combatantsAfterConcentrationSpellEffectsEndedIfNoEffects,
   combatantsAfterConcentrationSpellEffectsEndedIfNoEffectsForSources,
+  conditionIsKeptFromCreature,
   spellConcentrationEffectSourceFromEffect,
 } from "./spell-condition-effects-helpers.ts";
 import { battleCreatureWithSpellCreatedHeldObjectHandStateFromActiveEffects } from "./spell-created-held-object.ts";
@@ -283,12 +310,18 @@ import {
 } from "./spell-curse.ts";
 import { battleStateAfterDodgeAction } from "./dodge-action.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
-import { spellGrantedActionResourceTurnResources } from "./spell-granted-action-resource.ts";
 import {
+  battleStateWithoutCurrentActorSpellGrantedActionResourcesForEffects,
+  spellGrantedActionResourceTurnResources,
+} from "./spell-granted-action-resource.ts";
+import {
+  combatantsWithoutEndedAreaRestraints,
   expireBattleLightEmitters,
+  resetAllCasterMoveRepositionPersistentAreasForTurn,
   resetAllTranslatingPersistentAreaSavedThisTurn,
   resetAllOriginAttachedPersistentAreaSavedThisTurn,
   resetAllStationaryPersistentAreaSavedThisTurn,
+  resetAllSpatialManifestationPersistentAreaSavedThisTurn,
   resetAllMovablePersistentAreaSavedThisTurn,
   resetAllPersistentAreaSaveCompositeSavedThisTurn,
   resetAllPersistentAreaSaveConditionEscapeSavedThisTurn,
@@ -306,6 +339,7 @@ import {
   repeatSaveConditionEffectSettledRoutes,
 } from "./repeat-save-condition-route-events.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
+import { moveActionOrBonusActionTurnResources } from "./turn-action-bar.ts";
 import { resetBattleTurnResources } from "./turn-resource-reset.ts";
 import {
   collectTurnBoundaryHoleFills,
@@ -455,6 +489,16 @@ type StartTurnOccurrenceHandle =
         { readonly kind: "spellTurnStartDamageAndSave" }
       >;
     }
+  | { readonly kind: "woundHitPointLoss"; readonly wound: WoundActiveEffect }
+  | { readonly kind: "burningDamage"; readonly effect: BurningActiveEffect }
+  | {
+      readonly kind: "attachedMonsterDamage";
+      readonly effect: AttachedMonsterDamageEffect;
+    }
+  | {
+      readonly kind: "smotheringGrappleDamage";
+      readonly effect: SmotheringGrappleActiveEffect;
+    }
   | {
       readonly kind: "spellCurseTurnStartSave";
       readonly effect: TurnStartDodgeCurseEffect;
@@ -549,6 +593,22 @@ function startTurnOccurrenceOptionForHandle(
     Match.when({ kind: "spellTurnStartDamageAndSave" }, ({ effect }) =>
       spellTurnStartDamageOccurrenceOption(effect),
     ),
+    Match.when({ kind: "burningDamage" }, ({ effect }) =>
+      spellTurnStartDamageOccurrenceOption(effect),
+    ),
+    Match.when({ kind: "attachedMonsterDamage" }, ({ effect }) =>
+      spellTurnStartDamageOccurrenceOption(effect),
+    ),
+    Match.when({ kind: "smotheringGrappleDamage" }, ({ effect }) =>
+      spellTurnStartDamageOccurrenceOption(effect),
+    ),
+    Match.when({ kind: "woundHitPointLoss" }, ({ wound }) =>
+      startTurnOccurrenceOption(
+        "woundHitPointLoss",
+        { effectRef: wound.effectRef },
+        "Lose Hit Points from a wound",
+      ),
+    ),
     Match.when({ kind: "spellCurseTurnStartSave" }, ({ effect }) =>
       spellCurseTurnStartSaveOccurrenceOption(effect),
     ),
@@ -618,11 +678,12 @@ function startTurnOccurrenceHandlesForState(
       ? [{ kind: "spellAuraTurnStartHealing" as const }]
       : []),
     ...spellTurnStartDamageEffects(state, actor).map(
-      (effect): StartTurnOccurrenceHandle =>
-        effect.kind === "condition"
-          ? { kind: "conditionTurnStartDamage", effect }
-          : { kind: "spellTurnStartDamageAndSave", effect },
+      spellTurnStartDamageOccurrenceHandle,
     ),
+    ...woundsThatLoseHitPoints(actor).map((wound) => ({
+      kind: "woundHitPointLoss" as const,
+      wound,
+    })),
     ...(actor === undefined ? [] : turnStartDodgeCurses(actor)).map(
       (effect) => ({ kind: "spellCurseTurnStartSave" as const, effect }),
     ),
@@ -720,13 +781,8 @@ function persistentAreaSourceTurnTranslationAffectedCombatantIssue(
     : null;
 }
 
-type TranslatingPersistentAreaMovementSaveSubject = Extract<
-  BattleSubject,
-  {
-    readonly tag: "runtimeCommand";
-    readonly command: "persistentAreaSaveDamageSave";
-  }
->;
+type TranslatingPersistentAreaMovementSaveSubject =
+  TranslatingPersistentAreaMovementSaveDamageRequest["subject"];
 
 function persistentAreaSourceTurnTranslationSaveSubject(
   targetId: CombatantId,
@@ -1267,20 +1323,38 @@ function outgoingLongCastMustFail(
   );
 }
 
+/**
+ * SRD 5.2.1 monsters-A-Z.md, "Marilith", Reactive: "can take one Reaction on
+ * every turn of combat", so another creature's turn gives it its Reaction back,
+ * and an unused one doesn't add up.
+ */
+function combatantWithReactionOnEveryTurn(
+  combatant: BattleCreatureState,
+): BattleCreatureState {
+  return combatant.origin.kind === "statBlock" &&
+    combatant.origin.mechanics.reactionOnEveryTurn
+    ? { ...combatant, reactionAvailable: true }
+    : combatant;
+}
+
 function resetStartingTurnCombatants(
   state: BattleState,
   actorId: CombatantId,
 ): Map<CombatantId, BattleCreatureState> {
   return new Map(
-    [...state.combatants].map(([id, combatant]) => [
-      id,
-      id === actorId
-        ? resetStartOfTurnCombatant(
-            state,
-            resetPerTurnCharacterResources(combatant),
-          )
-        : combatant,
-    ]),
+    [...state.combatants].map(([id, storedCombatant]) => {
+      const isActor = id === actorId;
+      const combatant = creatureHeadsAtTurnStart(storedCombatant, isActor);
+      return [
+        id,
+        isActor
+          ? resetStartOfTurnCombatant(
+              state,
+              resetPerTurnCharacterResources(combatant),
+            )
+          : combatantWithReactionOnEveryTurn(combatant),
+      ];
+    }),
   );
 }
 
@@ -1326,8 +1400,8 @@ type OutgoingTurnFills = {
 
 /**
  * End Turn's outgoing work, for the actor ending its turn: a long casting that
- * must fail, end-of-turn repeat saves and damage, and what expires at the end
- * of that turn. The next participant isn't chosen yet.
+ * must fail, end-of-turn repeat saves and damage, what expires at the end of
+ * that turn, and suffocating. The next participant isn't chosen yet.
  */
 function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
   const actorId = currentActorId(fills.state);
@@ -1382,13 +1456,30 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
     round,
     fills,
   ).combatants;
-  return expireEndOfTurnTimings(
-    {
-      ...stateAfterHitPointBudgetConditionRepeatSaves,
-      combatants: combatantsAfterSpellTurnEndDamage,
-    },
-    { actorId, round },
+  return battleAfterTurnSuffocating(
+    expireEndOfTurnTimings(
+      battleAfterHeadsGrow(
+        {
+          ...stateAfterHitPointBudgetConditionRepeatSaves,
+          combatants: combatantsAfterSpellTurnEndDamage,
+        },
+        actorId,
+      ),
+      { actorId, round },
+    ),
+    actorId,
   );
+}
+
+/** Heads grow after the turn's last damage, which can kill one more. */
+function battleAfterHeadsGrow(
+  state: BattleState,
+  actorId: CombatantId,
+): BattleState {
+  const actor = state.combatants.get(actorId);
+  return actor === undefined
+    ? state
+    : battleWithCreature(state, creatureAfterHeadsGrow(state, actor));
 }
 
 /**
@@ -1501,7 +1592,11 @@ function prepareStartingTurn(state: BattleState): BattleState {
           resetAllPersistentAreaSaveCompositeSavedThisTurn(
             resetAllPersistentAreaSaveConditionEscapeSavedThisTurn(
               resetAllMovablePersistentAreaSavedThisTurn(
-                stateAfterStartTimings.combatants,
+                resetAllSpatialManifestationPersistentAreaSavedThisTurn(
+                  resetAllCasterMoveRepositionPersistentAreasForTurn(
+                    stateAfterStartTimings.combatants,
+                  ),
+                ),
               ),
             ),
           ),
@@ -1523,7 +1618,8 @@ function prepareStartingTurn(state: BattleState): BattleState {
   const actor = stateAfterCompelledHalt.combatants.get(actorId);
   return {
     ...stateAfterCompelledHalt,
-    currentTurnResources: moveActionBonusActionTurnResources(
+    currentTurnResources: moveActionOrBonusActionTurnResources(
+      stateAfterCompelledHalt,
       rolledTurnBehaviorTurnResources(
         saveGatedTurnConstraintActionOrBonusActionTurnResources(
           stateAfterCompelledHalt,
@@ -1651,6 +1747,11 @@ function roundDurationCohort(
   };
 }
 
+/**
+ * The round that just ended counts down the effects that last some rounds. The
+ * first turn of the new round has started by now, so what an effect that ends
+ * here did to that turn's resources is undone.
+ */
 function applyRoundDurationTickAfterStartTurnOccurrences(
   state: BattleState,
   cohort: BattleStartTurnOccurrenceSequenceCheckpoint["roundDurationCohort"],
@@ -1683,34 +1784,28 @@ function applyRoundDurationTickAfterStartTurnOccurrences(
     },
     durationTick.grantedFlightEndFallCleanupFrames,
   );
-  return battleStateAfterSpellEndTargetStatePromotionConcentrationBreaks(
-    stateAfterTick,
-    durationTick.spellEndTargetStatePromotionIds,
+  return battleStateWithReconciledCurrentActorTurnConstraint(
+    battleStateAfterSpellEndTargetStatePromotionConcentrationBreaks(
+      battleStateWithoutCurrentActorSpellGrantedActionResourcesForEffects(
+        stateAfterTick,
+        currentActorEffectsEndedSince(state, stateAfterTick),
+      ),
+      durationTick.spellEndTargetStatePromotionIds,
+    ),
   );
 }
 
-function moveActionBonusActionTurnResources(
-  resources: BattleTurnResources,
-  actor: BattleCreatureState | undefined,
-): BattleTurnResources {
-  return combatantHasMoveActionBonusActionRestriction(actor)
-    ? enableMovementActionBonusActionExclusion(
-        resources,
-        Number(actor.movementSpentFeet) > 0,
-      )
-    : resources;
-}
-
-function combatantHasMoveActionBonusActionRestriction(
-  combatant: BattleCreatureState | undefined,
-): combatant is BattleCreatureState {
-  return (
-    combatant !== undefined &&
-    combatant.activeEffects.some(
-      (effect) =>
-        effect.kind === "condition" &&
-        effect.turnRestriction?.kind === "moveActionOrBonusAction",
-    )
+function currentActorEffectsEndedSince(
+  before: BattleState,
+  after: BattleState,
+): readonly BattleActiveEffect[] {
+  const effectsOfActor = ({ combatants }: BattleState) =>
+    combatants.get(currentActorId(after))?.activeEffects ?? [];
+  const lasting = new Set(
+    effectsOfActor(after).map(({ effectRef }) => effectRef),
+  );
+  return effectsOfActor(before).filter(
+    ({ effectRef }) => !lasting.has(effectRef),
   );
 }
 
@@ -1773,38 +1868,110 @@ function spellTurnStartDamageEffects(
     return [];
   }
   /* v8 ignore stop -- @preserve */
-  return combatant.activeEffects.filter(
-    (effect): effect is SpellTurnStartDamageEffect =>
-      (effect.kind === "condition" &&
-        effect.turnStartDamage !== null &&
-        effect.conditions.some((condition) =>
-          hasCondition(combatantConditions(state, combatant), condition),
-        )) ||
-      effect.kind === "spellTurnStartDamageAndSave",
+  return [
+    ...combatant.activeEffects.filter(
+      (effect): effect is SpellTurnStartDamageEffect =>
+        (effect.kind === "condition" &&
+          effect.turnStartDamage !== null &&
+          effect.conditions.some((condition) =>
+            hasCondition(combatantConditions(state, combatant), condition),
+          )) ||
+        effect.kind === "spellTurnStartDamageAndSave" ||
+        effect.kind === "smotheringGrapple" ||
+        isBurningEffect(effect),
+    ),
+    ...attachmentsOf(state, combatant.combatantId)
+      .map(({ effect }) => effect)
+      .filter(attachedMonsterEffectDealsDamage),
+  ];
+}
+
+/** An attachment that hurts its target at the monster's turn starts. */
+type AttachedMonsterDamageEffect = AttachedMonsterActiveEffect & {
+  readonly turnStartDamage: SpellTurnStartDamage;
+};
+
+function attachedMonsterEffectDealsDamage(
+  effect: AttachedMonsterActiveEffect,
+): effect is AttachedMonsterDamageEffect {
+  return effect.turnStartDamage !== undefined;
+}
+
+/**
+ * The creature that an effect hurts at the start of this creature's turn: the
+ * creature itself, or the one that it is attached to.
+ */
+function spellTurnStartDamageTarget(
+  state: BattleState,
+  actorId: CombatantId,
+  effect: SpellTurnStartDamageEffect,
+): BattleCreatureState | undefined {
+  return state.combatants.get(
+    effect.kind === "attachedMonster"
+      ? (attachmentsOf(state, actorId).find(
+          (attachment) => attachment.effect.effectRef === effect.effectRef,
+        )?.hostId ?? actorId)
+      : actorId,
   );
 }
 
+/**
+ * An effect that deals its damage at the start of a creature's turns: to that
+ * creature, or from it to the one it is attached to.
+ */
 type SpellTurnStartDamageEffect =
+  | BurningActiveEffect
+  | AttachedMonsterDamageEffect
+  | SmotheringGrappleActiveEffect
   | (Extract<
       ConditionActiveEffect,
       { readonly conditions: readonly [unknown, ...unknown[]] }
     > & {
-      readonly turnStartDamage: SpellConditionTurnStartDamage;
+      readonly turnStartDamage: ConditionTurnStartDamage;
     })
   | Extract<
       BattleActiveEffect,
       { readonly kind: "spellTurnStartDamageAndSave" }
     >;
 
+function spellTurnStartDamageOccurrenceHandle(
+  effect: SpellTurnStartDamageEffect,
+): Extract<
+  StartTurnOccurrenceHandle,
+  { readonly effect: SpellTurnStartDamageEffect }
+> {
+  return Match.value(effect).pipe(
+    Match.when({ kind: "condition" }, (condition) => ({
+      kind: "conditionTurnStartDamage" as const,
+      effect: condition,
+    })),
+    Match.when({ kind: "burning" }, (burning) => ({
+      kind: "burningDamage" as const,
+      effect: burning,
+    })),
+    Match.when({ kind: "attachedMonster" }, (attached) => ({
+      kind: "attachedMonsterDamage" as const,
+      effect: attached,
+    })),
+    Match.when({ kind: "smotheringGrapple" }, (smothering) => ({
+      kind: "smotheringGrappleDamage" as const,
+      effect: smothering,
+    })),
+    Match.when({ kind: "spellTurnStartDamageAndSave" }, (spell) => ({
+      kind: "spellTurnStartDamageAndSave" as const,
+      effect: spell,
+    })),
+    Match.exhaustive,
+  );
+}
+
 function spellTurnStartDamageOccurrenceOption(
   effect: SpellTurnStartDamageEffect,
 ): StartTurnOccurrenceOption {
   return startTurnOccurrenceOption(
-    effect.kind === "condition"
-      ? "conditionTurnStartDamage"
-      : "spellTurnStartDamageAndSave",
+    spellTurnStartDamageOccurrenceHandle(effect).kind,
     { effectRef: effect.effectRef },
-    "Resolve start-turn spell damage",
+    "Resolve start-turn damage",
   );
 }
 
@@ -1911,13 +2078,13 @@ function spellTurnEndDamageRollFor(
   );
 }
 
-function spellTurnEndDamageAmount(
+function spellTurnEndDamage(
   state: BattleState,
   target: BattleCreatureState,
   effect: SpellTurnEndDamageEffect,
   roll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
-): number {
-  return laterSpellDamageAmount({
+): DamageTaken {
+  return laterSpellDamage({
     state,
     target,
     damageRoll: spellTurnEndDamageRoll(effect, target.combatantId),
@@ -1969,21 +2136,44 @@ function spellTurnEndDamageDownstreamFillsForRawHoles<
 function spellTurnStartDamageForEffect(
   effect: SpellTurnStartDamageEffect,
 ): SpellTurnStartDamage {
+  if (effect.kind === "burning") return BURNING_TURN_START_DAMAGE;
+  if (
+    effect.kind === "attachedMonster" ||
+    effect.kind === "smotheringGrapple"
+  ) {
+    return effect.turnStartDamage;
+  }
   if (effect.kind !== "condition") return effect.damage;
   const { expr, damageType } = effect.turnStartDamage;
   return { expr, damageType };
 }
 
-function spellTurnStartDamageTrigger(
+function spellTurnStartDamageOrigin(
   effect: SpellTurnStartDamageEffect,
-): BattleSpellTurnStartDamageRollHole["spellTurnStartDamage"]["trigger"] {
+): SpellTurnStartDamageOrigin {
+  // The Burning hazard's damage is no creature's (ASSUMPTIONS A144).
+  if (effect.kind === "burning") return { trigger: { kind: "burning" } };
+  const { sourceProcedureRef, sourceCombatantId } = effect;
+  const source = { sourceProcedureRef, sourceCombatantId };
   if (effect.kind === "condition") {
-    return { kind: "condition", conditions: effect.conditions };
+    return {
+      ...source,
+      trigger: { kind: "condition", conditions: effect.conditions },
+    };
+  }
+  if (
+    effect.kind === "attachedMonster" ||
+    effect.kind === "smotheringGrapple"
+  ) {
+    return { ...source, trigger: { kind: effect.kind } };
   }
   return {
-    kind: "saveToEnd",
-    ability: effect.save.ability,
-    dc: effect.save.dc,
+    ...source,
+    trigger: {
+      kind: "saveToEnd",
+      ability: effect.save.ability,
+      dc: effect.save.dc,
+    },
   };
 }
 
@@ -1991,17 +2181,28 @@ function spellTurnStartDamageTrigger(
  * The casting a spell's start-of-turn damage roll belongs to, whose unused
  * spell damage roll modifiers the roll offers: Searing Smite's burning, or a
  * spell condition's damage (Ensnaring Strike's), with the turn it was cast on.
+ * A monster attack's damage (the Pit Fiend's Bite, the Stirge's Proboscis) and
+ * the Burning hazard's belong to none.
  */
 function spellTurnStartDamageLaterSource(
   effect: SpellTurnStartDamageEffect,
-): LaterSpellDamageRollSource {
-  return effect.kind === "condition"
-    ? {
+): LaterSpellDamageRollSource | null {
+  if (
+    effect.kind === "burning" ||
+    effect.kind === "attachedMonster" ||
+    effect.kind === "smotheringGrapple"
+  ) {
+    return null;
+  }
+  if (effect.kind !== "condition") return effect;
+  const { castOn } = effect.turnStartDamage;
+  return castOn === null
+    ? null
+    : {
         sourceCombatantId: effect.sourceCombatantId,
         sourceProcedureRef: effect.sourceProcedureRef,
-        castOn: effect.turnStartDamage.castOn,
-      }
-    : effect;
+        castOn,
+      };
 }
 
 /** The damage an effect deals its creature as the turn starts. */
@@ -2032,6 +2233,7 @@ function spellTurnStartDamageRollHole(
   state: BattleState,
   sourceTurn: BattleStartTurnOccurrenceSequenceCheckpoint["sourceTurn"],
   effect: SpellTurnStartDamageEffect,
+  targetId: CombatantId,
 ): BattleSpellTurnStartDamageRollHole {
   const damage = spellTurnStartDamageForEffect(effect);
   const expr = `${damage.expr.dice}d${damage.expr.dieSize}`;
@@ -2045,26 +2247,24 @@ function spellTurnStartDamageRollHole(
       kind: "rolledDice",
       holeId: holeId(key),
       holeInstanceKey: holeInstanceKey(key),
-      label: `Spell turn-start damage (${expr})`,
+      label: `Turn-start damage (${expr})`,
       spellTurnStartDamage: {
-        targetId: sourceTurn.actorId,
+        targetId,
         effectRef: effect.effectRef,
-        sourceProcedureRef: effect.sourceProcedureRef,
-        sourceCombatantId: effect.sourceCombatantId,
-        trigger: spellTurnStartDamageTrigger(effect),
+        ...spellTurnStartDamageOrigin(effect),
         damage,
       },
     },
   );
 }
 
-function spellTurnStartDamageAmount(
+function spellTurnStartDamage(
   state: BattleState,
   target: BattleCreatureState,
   effect: SpellTurnStartDamageEffect,
   roll: Extract<BattleFill, { readonly kind: "rolledDice" }>,
-): number {
-  return laterSpellDamageAmount({
+): DamageTaken {
+  return laterSpellDamage({
     state,
     target,
     damageRoll: spellTurnStartDamageRoll(effect, target.combatantId),
@@ -2085,6 +2285,7 @@ function applySpellTurnStartDamage(
     { readonly kind: "concentrationSavingThrow" }
   >[],
   damageDisposition: ReturnType<typeof damageDispositionForTarget>,
+  sharedDispositions: SharedDamageDispositions,
   saveGatedConditionWithRepeatDamageRepeatSaves: readonly Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
@@ -2094,21 +2295,29 @@ function applySpellTurnStartDamage(
   return applyPreparedSlotSpellDamage(
     stateWithSpellTurnStartDamageModifierUses(state, effect, roll),
     target.combatantId,
-    spellTurnStartDamageAmount(state, target, effect, roll),
+    spellTurnStartDamage(state, target, effect, roll),
     {
       concentrationSavingThrow,
       linkedDefenseResistanceDamageShareConcentrationSavingThrows,
       damageDisposition,
+      sharedDamageDispositions: sharedDispositions,
       saveGatedConditionDamageRepeatSave: {
         kind: "repeatSave",
         fills: saveGatedConditionWithRepeatDamageRepeatSaves,
         occurrenceKey:
           saveGatedConditionWithRepeatDamageRepeatSaveOccurrenceKey,
       },
-      damageSourceId: effect.sourceCombatantId,
+      damageSourceId: spellTurnStartDamageSourceId(effect),
       spatialFacts: [],
     },
   );
+}
+
+/** The Burning hazard's damage is no creature's (ASSUMPTIONS A144). */
+function spellTurnStartDamageSourceId(
+  effect: SpellTurnStartDamageEffect,
+): CombatantId | undefined {
+  return isBurningEffect(effect) ? undefined : effect.sourceCombatantId;
 }
 
 /** A save that a spell effect asks of its creature as the turn starts. */
@@ -2159,7 +2368,7 @@ function spellTurnStartSavingThrowOutcomeHole(
       save: asked.save,
     },
     ability: asked.save.ability,
-    dc: asked.save.dc,
+    dc: saveDcForQuestion(state, asked, asked.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2232,14 +2441,13 @@ function validateSpellTurnStartSavingThrowOutcome(
   return "Turn-start spell Saving Throw outcome must match the starting-turn target.";
 }
 
-type StagedSaveConditionPendingRepeatEffect = Omit<
-  ConditionActiveEffectEndingBy<"shake">,
-  "end"
-> & {
-  readonly end: ConditionActiveEffectEndingBy<"shake">["end"] & {
-    readonly followUpSave: ConditionEffectFollowUpSave;
-  };
-};
+type StagedSaveConditionPendingRepeatEffect =
+  | (Omit<ConditionActiveEffectEndingBy<"shake">, "end"> & {
+      readonly end: ConditionActiveEffectEndingBy<"shake">["end"] & {
+        readonly followUpSave: ConditionEffectFollowUpSave;
+      };
+    })
+  | ConditionActiveEffectEndingBy<"followUpSave">;
 
 type ConditionEndTurnSaveEffect = ConditionActiveEffectEndingBy<"endTurnSave">;
 
@@ -2293,17 +2501,27 @@ function stagedSaveConditionPendingRepeatEffects(
 ): readonly StagedSaveConditionPendingRepeatEffect[] {
   return combatant === undefined
     ? []
-    : combatant.activeEffects.flatMap((effect) => {
-        if (!isConditionActiveEffectEndingBy(effect, "shake")) {
-          return [];
-        }
-        const followUpSave = effect.end.followUpSave;
-        return followUpSave !== null &&
-          followUpSave.at.combatantId === actorId &&
-          followUpSave.at.round === round
-          ? [{ ...effect, end: { ...effect.end, followUpSave } }]
-          : [];
-      });
+    : combatant.activeEffects.flatMap(withPendingFollowUpSave).filter(
+        ({
+          end: {
+            followUpSave: { at },
+          },
+        }) =>
+          // A dead creature's turn passes without the save (ASSUMPTIONS A73), so
+          // the first turn it takes after that one asks for it.
+          at.combatantId === actorId && Number(at.round) <= Number(round),
+      );
+}
+
+function withPendingFollowUpSave(
+  effect: BattleActiveEffect,
+): readonly StagedSaveConditionPendingRepeatEffect[] {
+  if (isConditionActiveEffectEndingBy(effect, "followUpSave")) return [effect];
+  if (!isConditionActiveEffectEndingBy(effect, "shake")) return [];
+  const { followUpSave } = effect.end;
+  return followUpSave === null
+    ? []
+    : [{ ...effect, end: { ...effect.end, followUpSave } }];
 }
 
 function hitPointBudgetConditionRepeatSavingThrowOutcomeHole(
@@ -2325,7 +2543,7 @@ function hitPointBudgetConditionRepeatSavingThrowOutcomeHole(
       save,
     },
     ability: save.ability,
-    dc: save.dc,
+    dc: saveDcForQuestion(state, effect, save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2426,8 +2644,12 @@ function conditionEndTurnSavingThrowOutcomeHole(
     }),
     conditionEndTurnSave: {
       targetId,
-      sourceProcedureRef: effect.sourceProcedureRef,
-      sourceCombatantId: effect.sourceCombatantId,
+      ...(activeEffectOutlivesSource(effect)
+        ? { effectRef: effect.effectRef }
+        : {
+            sourceProcedureRef: effect.sourceProcedureRef,
+            sourceCombatantId: effect.sourceCombatantId,
+          }),
       conditions: effect.conditions,
       save: effect.end.save,
       ...optionalProperty(
@@ -2480,7 +2702,7 @@ function conditionCountedEndTurnSavingThrowOutcomeHole(
       failureThreshold: effect.end.failureThreshold,
     },
     ability: effect.end.save.ability,
-    dc: effect.end.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.end.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2546,7 +2768,7 @@ function turnConstraintEndTurnSavingThrowOutcomeHole(
       save: effect.save,
     },
     ability: effect.save.ability,
-    dc: effect.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2644,7 +2866,7 @@ function d20RollModeEndTurnSavingThrowOutcomeHole(
       save: effect.save,
     },
     ability: effect.save.ability,
-    dc: effect.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2784,7 +3006,7 @@ function applyStagedEndTurnRepeatSaveOccurrence(
     (candidate) => candidate.effectRef !== effect.effectRef,
   );
   const succeeded = save.value.outcomes[0]?.succeeded === true;
-  if (succeeded) {
+  if (succeeded || failedFollowUpSaveGivesNothing(nextState, target, effect)) {
     return {
       ...nextState,
       combatants: combatantsAfterConcentrationSpellEffectsEndedIfNoEffects(
@@ -2796,13 +3018,7 @@ function applyStagedEndTurnRepeatSaveOccurrence(
       ),
     };
   }
-  // The effect keeps its occurrence and duration, now giving the
-  // conditions a failed follow-up save leaves, with no save to come.
-  const settledEffect: BattleActiveEffect = {
-    ...effect,
-    conditions: effect.end.followUpSave.failedSaveConditions,
-    end: { ...effect.end, followUpSave: null },
-  };
+  const settledEffect = effectAfterFailedFollowUpSave(effect);
   const activeEffects = target.activeEffects.map((candidate) =>
     candidate.effectRef === effect.effectRef ? settledEffect : candidate,
   );
@@ -2829,6 +3045,51 @@ function applyStagedEndTurnRepeatSaveOccurrence(
   return battleStateAfterSpellEndTargetStatePromotionConcentrationBreaks(
     brokenState,
     broken.spellEndTargetStatePromotionIds,
+  );
+}
+
+/**
+ * The effect keeps its occurrence, now giving the conditions a failed
+ * follow-up save leaves, with no save to come: for the rest of its duration, or
+ * for a time of their own.
+ */
+function effectAfterFailedFollowUpSave(
+  effect: StagedSaveConditionPendingRepeatEffect,
+): BattleActiveEffect {
+  const conditions = effect.end.followUpSave.failedSaveConditions;
+  return effect.end.kind === "shake"
+    ? { ...effect, conditions, end: { ...effect.end, followUpSave: null } }
+    : {
+        ...effect,
+        conditions,
+        end: { kind: "expiry" },
+        expiresAt: {
+          kind: "duration",
+          durationTicks: effect.end.failedSaveDurationTicks,
+        },
+      };
+}
+
+/**
+ * Whether the conditions that take the first ones' place don't affect the
+ * creature: "The target has the Petrified condition, instead of the Restrained
+ * condition".
+ */
+function failedFollowUpSaveGivesNothing(
+  state: BattleState,
+  target: BattleCreatureState,
+  effect: StagedSaveConditionPendingRepeatEffect,
+): boolean {
+  return (
+    effect.end.kind === "followUpSave" &&
+    effect.end.followUpSave.failedSaveConditions.every((condition) =>
+      conditionIsKeptFromCreature(
+        state,
+        effect.sourceCombatantId,
+        target,
+        condition,
+      ),
+    )
   );
 }
 
@@ -3236,7 +3497,11 @@ function resolveSpellTurnStartDamageOccurrence(input: {
   if (effect === undefined) {
     return { tag: "advanced", state: input.state, acceptedFills: [] };
   }
-  const target = input.state.combatants.get(input.sourceTurn.actorId);
+  const target = spellTurnStartDamageTarget(
+    input.state,
+    input.sourceTurn.actorId,
+    effect,
+  );
   if (target === undefined) {
     return { tag: "advanced", state: input.state, acceptedFills: [] };
   }
@@ -3252,6 +3517,7 @@ function resolveSpellTurnStartDamageOccurrence(input: {
   const dispositionStage = resolveStartTurnDamageDispositionFills({
     input,
     effect,
+    target,
     roll: rollStage.value.roll,
   });
   if (dispositionStage.tag === "result") return dispositionStage;
@@ -3305,7 +3571,13 @@ type StartTurnDamageEffectResolution =
       readonly tag: "damageOnly";
       readonly effect: Extract<
         SpellTurnStartDamageEffect,
-        { readonly kind: "condition" }
+        {
+          readonly kind:
+            | "condition"
+            | "burning"
+            | "attachedMonster"
+            | "smotheringGrapple";
+        }
       >;
     }
   | {
@@ -3329,12 +3601,13 @@ function resolveStartTurnDamageRoll(input: {
 }): StartTurnDamageStage<{
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
-  readonly damageAmount: ReturnType<typeof spellTurnStartDamageAmount>;
+  readonly damageAmount: number;
 }> {
   const rollHole = spellTurnStartDamageRollHole(
     input.input.state,
     input.input.sourceTurn,
     input.effect,
+    input.target.combatantId,
   );
   const rollFills = input.input.fills.filter(
     (fill): fill is StartTurnDamageRollFill =>
@@ -3381,12 +3654,12 @@ function resolveStartTurnDamageRoll(input: {
     value: {
       rollHole,
       roll,
-      damageAmount: spellTurnStartDamageAmount(
+      damageAmount: spellTurnStartDamage(
         input.input.state,
         input.target,
         input.effect,
         roll,
-      ),
+      ).damageAmount,
     },
   };
 }
@@ -3395,7 +3668,7 @@ function resolveStartTurnDamageConcentrationFills(input: {
   readonly input: StartTurnDamageOccurrenceInput;
   readonly effect: SpellTurnStartDamageEffect;
   readonly target: BattleCreatureState;
-  readonly damageAmount: ReturnType<typeof spellTurnStartDamageAmount>;
+  readonly damageAmount: number;
 }): StartTurnDamageStage<{
   readonly concentrationHoles: readonly BattleConcentrationSavingThrowHole[];
   readonly exactConcentrationFills: readonly StartTurnDamageConcentrationFill[];
@@ -3453,6 +3726,7 @@ function resolveStartTurnDamageConcentrationFills(input: {
 function resolveStartTurnDamageDispositionFills(input: {
   readonly input: StartTurnDamageOccurrenceInput;
   readonly effect: SpellTurnStartDamageEffect;
+  readonly target: BattleCreatureState;
   readonly roll: StartTurnDamageRollFill;
 }): StartTurnDamageStage<{
   readonly dispositionHoles: readonly BattleAttackDamageDispositionHole[];
@@ -3461,7 +3735,7 @@ function resolveStartTurnDamageDispositionFills(input: {
   const dispositionHoles = startTurnDamageDispositionHoles(
     input.input.state,
     input.input.sourceTurn,
-    [{ effect: input.effect, roll: input.roll }],
+    input,
   );
   const fills = input.input.fills.filter(
     (fill): fill is StartTurnDamageDispositionFill =>
@@ -3506,7 +3780,7 @@ function resolveStartTurnDamageSaveGatedConditionWithRepeatFills(input: {
   readonly input: StartTurnDamageOccurrenceInput;
   readonly effect: SpellTurnStartDamageEffect;
   readonly target: BattleCreatureState;
-  readonly damageAmount: ReturnType<typeof spellTurnStartDamageAmount>;
+  readonly damageAmount: number;
 }): StartTurnDamageStage<{
   readonly damageOccurrenceKey: SaveGatedConditionDamageOccurrenceKey;
   readonly hideousHoles: readonly BattleSaveGatedConditionRepeatSavingThrowOutcomeHole[];
@@ -3671,7 +3945,7 @@ function applyResolvedStartTurnDamageOccurrence(input: {
   readonly target: BattleCreatureState;
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
-  readonly damageAmount: ReturnType<typeof spellTurnStartDamageAmount>;
+  readonly damageAmount: number;
   readonly concentrationHoles: readonly BattleConcentrationSavingThrowHole[];
   readonly exactConcentrationFills: readonly StartTurnDamageConcentrationFill[];
   readonly dispositionHoles: readonly BattleAttackDamageDispositionHole[];
@@ -3700,7 +3974,7 @@ function applyResolvedStartTurnDamageOccurrence(input: {
     return fill === undefined ? [] : [{ ...fill, holeId: rawHole.holeId }];
   });
   const mainConcentrationHole = rawConcentrationHoles.find(
-    (hole) => hole.combatantId === input.input.sourceTurn.actorId,
+    (hole) => hole.combatantId === input.target.combatantId,
   );
   const damaged = applySpellTurnStartDamage(
     input.input.state,
@@ -3717,8 +3991,15 @@ function applyResolvedStartTurnDamageOccurrence(input: {
     damageDispositionForTarget(
       input.dispositionHoles,
       input.exactDispositionFills,
-      input.input.sourceTurn.actorId,
+      input.target.combatantId,
     ),
+    sharedDamageDispositions({
+      state: input.input.state,
+      target: input.target,
+      damageAmount: input.damageAmount,
+      damageEventHoleId: input.roll.holeId,
+      fills: input.exactDispositionFills,
+    }),
     input.exactHideousFills,
     input.damageOccurrenceKey,
   );
@@ -3804,7 +4085,8 @@ function projectEndTurnSpellDamageOccurrence(
   effect: SpellTurnEndDamageEffect,
   roll: EndTurnDamageFills["spellTurnEndDamageRolls"][number],
 ) {
-  const damageAmount = spellTurnEndDamageAmount(state, target, effect, roll);
+  const damage = spellTurnEndDamage(state, target, effect, roll);
+  const { damageAmount } = damage;
   const damageOccurrenceKey = saveGatedConditionDamageOccurrenceKeyForHole(
     roll.holeId,
   );
@@ -3819,7 +4101,7 @@ function projectEndTurnSpellDamageOccurrence(
     target,
     effect,
     roll,
-    damageAmount,
+    damage,
     damageOccurrenceKey,
     concentration: concentrationSavingThrowHole(state, target, damageAmount),
     concentrationHoles: damageLifecycleConcentrationSavingThrowHoles({
@@ -3834,7 +4116,15 @@ function projectEndTurnSpellDamageOccurrence(
         damageAmount,
         damageOccurrenceKey,
       }),
-    dispositionHoles: disposition === null ? [] : [disposition],
+    dispositionHoles: [
+      ...(disposition === null ? [] : [disposition]),
+      ...sharedDamageDispositionHoles({
+        state,
+        target,
+        damageAmount,
+        damageEventHoleId: roll.holeId,
+      }),
+    ],
   };
 }
 
@@ -3847,7 +4137,7 @@ function applyEndTurnSpellDamageOccurrence(
     endTurnSaveGatedConditionWithRepeatDamageRepeatSaves,
   }: EndTurnDamageFills,
 ): BattleState {
-  const { state, effect, damageAmount, damageOccurrenceKey } = occurrence;
+  const { state, effect, damage, damageOccurrenceKey } = occurrence;
   const concentrationHole = occurrence.concentration;
   const exactConcentrationHole =
     concentrationHole === null
@@ -3886,7 +4176,7 @@ function applyEndTurnSpellDamageOccurrence(
     effect,
     occurrence.roll,
   );
-  return applyPreparedSlotSpellDamage(recorded, actorId, damageAmount, {
+  return applyPreparedSlotSpellDamage(recorded, actorId, damage, {
     concentrationSavingThrow: concentrationFill,
     linkedDefenseResistanceDamageShareConcentrationSavingThrows:
       concentrationLifecycleFills,
@@ -3895,6 +4185,13 @@ function applyEndTurnSpellDamageOccurrence(
       rawDispositionFills,
       actorId,
     ),
+    sharedDamageDispositions: sharedDamageDispositions({
+      state,
+      target: occurrence.target,
+      damageAmount: damage.damageAmount,
+      damageEventHoleId: occurrence.roll.holeId,
+      fills: rawDispositionFills,
+    }),
     saveGatedConditionDamageRepeatSave: {
       kind: "repeatSave",
       fills: saveGatedConditionWithRepeatLifecycleFills,
@@ -4118,6 +4415,34 @@ function resolveOrderedStartTurnOccurrenceHandle(input: {
         occurrence,
       }),
     ),
+    Match.when({ kind: "burningDamage" }, (handle) =>
+      resolveOrderedSpellTurnStartDamageOccurrence({
+        ...input,
+        handle,
+        occurrence,
+      }),
+    ),
+    Match.when({ kind: "attachedMonsterDamage" }, (handle) =>
+      resolveOrderedSpellTurnStartDamageOccurrence({
+        ...input,
+        handle,
+        occurrence,
+      }),
+    ),
+    Match.when({ kind: "smotheringGrappleDamage" }, (handle) =>
+      resolveOrderedSpellTurnStartDamageOccurrence({
+        ...input,
+        handle,
+        occurrence,
+      }),
+    ),
+    Match.when({ kind: "woundHitPointLoss" }, (handle) =>
+      resolveOrderedWoundHitPointLossOccurrence({
+        ...input,
+        handle,
+        occurrence,
+      }),
+    ),
     Match.when({ kind: "spellCurseTurnStartSave" }, (handle) =>
       resolveOrderedSpellCurseTurnStartSaveOccurrence({
         ...input,
@@ -4225,7 +4550,7 @@ function resolveOrderedDeathSavingThrowOccurrence(input: {
     {
       ...spent,
       combatants: applyStartTurnDeathSavingThrow(
-        spent.combatants,
+        spent,
         input.input.sourceTurn.actorId,
         afterRoll.roll,
       ),
@@ -4446,7 +4771,7 @@ function spellAuraTurnStartHealingHitPoints(
   return actor === undefined ||
     Number(actor.hp) > 0 ||
     zeroHpLifecycleIsTerminal(actor) ||
-    hitPointRegainPrevented(actor)
+    hitPointRegainPrevented(state, actor)
     ? 0
     : emanationAuraZeroHitPointTurnStartHitPoints(state, actor.combatantId);
 }
@@ -4465,9 +4790,175 @@ function resolveOrderedSpellAuraTurnStartHealingOccurrence(input: {
         ...input.state,
         combatants: new Map(input.state.combatants).set(
           actor.combatantId,
-          applyHpHealing(actor, hitPoints),
+          applySpellHpHealing(input.state, actor, hitPoints),
         ),
       });
+}
+
+// Whether a creature has Hit Points to lose: at 0 it loses no more (ASSUMPTIONS
+// A124).
+function woundsThatLoseHitPoints(
+  creature: BattleCreatureState | undefined,
+): readonly WoundActiveEffect[] {
+  return Number(creature?.hp ?? 0) > 0 ? woundEffects(creature) : [];
+}
+
+function woundHitPointLossRollHole(
+  { actorId, round }: BattleStartTurnOccurrenceSequenceCheckpoint["sourceTurn"],
+  wound: WoundActiveEffect,
+): BattleWoundHitPointLossRollHole {
+  const { dice, dieSize } = wound.turnStartHitPointLoss;
+  const key = `battle:wound-hit-point-loss:${actorId}:${Number(round)}:${wound.effectRef}`;
+  return {
+    kind: "rolledDice",
+    holeId: holeId(key),
+    holeInstanceKey: holeInstanceKey(key),
+    label: `Hit Points lost to a wound (${dice}d${dieSize})`,
+    woundHitPointLoss: {
+      targetId: actorId,
+      effectRef: wound.effectRef,
+      expr: wound.turnStartHitPointLoss,
+    },
+  };
+}
+
+/** The Hit Points the table rolled for the wound, once it has. */
+function woundHitPointLossRoll(
+  hole: BattleWoundHitPointLossRollHole,
+  fills: readonly BattleFill[],
+):
+  | { readonly tag: "missing" }
+  | { readonly tag: "invalid"; readonly message: string }
+  | { readonly tag: "rolled"; readonly hitPoints: number } {
+  const { expr } = hole.woundHitPointLoss;
+  const [roll, ...extraRolls] = fills.flatMap((fill) =>
+    fill.kind === "rolledDice" && fill.holeId === hole.holeId ? [fill] : [],
+  );
+  if (roll === undefined) return { tag: "missing" };
+  if (extraRolls.length > 0) {
+    return {
+      tag: "invalid",
+      message: "A wound's Hit Point loss is rolled once.",
+    };
+  }
+  const issue = validateRolledDiceFillForDiceExpr(roll, expr);
+  return issue === null
+    ? {
+        tag: "rolled",
+        hitPoints: rolledDiceTotal(roll.value) + (expr.flat ?? 0),
+      }
+    : { tag: "invalid", message: issue };
+}
+
+/**
+ * What can answer a drop to 0 Hit Points from the wound, if anything can. The
+ * loss is no creature's, so the question names none (ASSUMPTIONS A124).
+ */
+function woundDropToZeroDispositionHoles(input: {
+  readonly state: BattleState;
+  readonly target: BattleCreatureState;
+  readonly rollHole: BattleWoundHitPointLossRollHole;
+  readonly hitPoints: number;
+}): readonly BattleAttackDamageDispositionHole[] {
+  const { state, target, rollHole, hitPoints } = input;
+  const key = `${rollHole.holeId}:disposition`;
+  const hole = zeroHitPointReplacementDispositionHoleForProjection({
+    state,
+    target,
+    projection: hitPointLossProjection(target, hitPoints),
+    holeKey: {
+      holeId: holeId(key),
+      holeInstanceKey: holeInstanceKey(key),
+      label: "Dropping to 0 Hit Points from a wound",
+    },
+  });
+  return hole === null ? [] : [hole];
+}
+
+// Checked again when it resolves, since an occurrence ordered before it may
+// have closed the wound or taken the creature's last Hit Points.
+function resolveOrderedWoundHitPointLossOccurrence(input: {
+  readonly input: OrderedStartTurnOccurrenceInput;
+  readonly state: BattleState;
+  readonly resultState: BattleState;
+  readonly occurrence: StartTurnOccurrenceProjection;
+  readonly handle: Extract<
+    StartTurnOccurrenceHandle,
+    { readonly kind: "woundHitPointLoss" }
+  >;
+}): OrderedStartTurnOccurrenceSequenceResult {
+  const { state, resultState, occurrence } = input;
+  const { sourceTurn, subject, entry, fills } = input.input;
+  const target = state.combatants.get(sourceTurn.actorId);
+  const wound = woundsThatLoseHitPoints(target).find(
+    ({ effectRef }) => effectRef === input.handle.wound.effectRef,
+  );
+  if (target === undefined || wound === undefined) {
+    return ordinaryStartTurnOccurrenceAdvance(state);
+  }
+  const needsHole = (
+    hole: BattleWoundHitPointLossRollHole | BattleAttackDamageDispositionHole,
+  ): OrderedStartTurnOccurrenceSequenceResult => ({
+    tag: "result",
+    result: turnBoundaryNeedsHolesResult({
+      kind: "incomingStartTurnOccurrence",
+      state: resultState,
+      subject,
+      entry,
+      sourceTurn,
+      occurrence,
+      holes: [hole],
+    }),
+  });
+  const invalid = (
+    message: string,
+  ): OrderedStartTurnOccurrenceSequenceResult => ({
+    tag: "result",
+    result: invalidResult(resultState, "invalidFill", message),
+  });
+  const rollHole = woundHitPointLossRollHole(sourceTurn, wound);
+  const roll = woundHitPointLossRoll(rollHole, fills);
+  if (roll.tag === "missing") return needsHole(rollHole);
+  if (roll.tag === "invalid") return invalid(roll.message);
+  const { hitPoints } = roll;
+  const dispositionHoles = woundDropToZeroDispositionHoles({
+    state,
+    target,
+    rollHole,
+    hitPoints,
+  });
+  const [dispositionHole] = dispositionHoles;
+  const dispositionFills = fills.filter(
+    (
+      fill,
+    ): fill is Extract<
+      BattleFill,
+      { readonly kind: "attackDamageDisposition" }
+    > =>
+      fill.kind === "attackDamageDisposition" &&
+      fill.holeId === dispositionHole?.holeId,
+  );
+  const dispositionIssue = damageDispositionFillsValidation({
+    holes: dispositionHoles,
+    fills: dispositionFills,
+  });
+  if (dispositionIssue !== null) return invalid(dispositionIssue);
+  if (dispositionHole !== undefined && dispositionFills.length === 0) {
+    return needsHole(dispositionHole);
+  }
+  return ordinaryStartTurnOccurrenceAdvance(
+    applyBattleHitPointLoss({
+      state,
+      target,
+      hitPoints,
+      disposition: damageDispositionForTarget(
+        dispositionHoles,
+        dispositionFills,
+        target.combatantId,
+      ),
+    }),
+    [rollHole, ...dispositionHoles],
+  );
 }
 
 // SRD 5.2.1 classes.md, Champion, Heroic Warrior: "During combat, you can give
@@ -4684,9 +5175,7 @@ function resolveOrderedSpellTurnStartDamageOccurrence(input: {
   readonly occurrence: StartTurnOccurrenceProjection;
   readonly handle: Extract<
     StartTurnOccurrenceHandle,
-    {
-      readonly kind: "conditionTurnStartDamage" | "spellTurnStartDamageAndSave";
-    }
+    { readonly effect: SpellTurnStartDamageEffect }
   >;
 }): OrderedStartTurnOccurrenceSequenceResult {
   const step = resolveSpellTurnStartDamageOccurrence({
@@ -4912,33 +5401,40 @@ function mergeOrderedStartTurnOccurrenceStep(
 function startTurnDamageDispositionHoles(
   state: BattleState,
   sourceTurn: BattleStartTurnOccurrenceSequenceCheckpoint["sourceTurn"],
-  damageRolls: readonly {
+  {
+    effect,
+    target,
+    roll,
+  }: {
     readonly effect: SpellTurnStartDamageEffect;
+    readonly target: BattleCreatureState;
     readonly roll: Extract<BattleFill, { readonly kind: "rolledDice" }>;
-  }[],
+  },
 ): readonly BattleAttackDamageDispositionHole[] {
-  return damageRolls.flatMap(({ effect, roll }) => {
-    const target = state.combatants.get(sourceTurn.actorId);
-    if (target === undefined) {
-      return [];
-    }
-    const occurrenceId =
-      spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
-    const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
-    return (
-      zeroHitPointReplacementDispositionHole({
-        state,
-        damageSourceId: effect.sourceCombatantId,
-        target,
-        damageAmount: spellTurnStartDamageAmount(state, target, effect, roll),
-        holeKey: {
-          holeId: holeId(key),
-          holeInstanceKey: holeInstanceKey(key),
-          label: "Start-turn spell damage disposition",
-        },
-      }) ?? []
-    );
+  const occurrenceId =
+    spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
+  const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
+  const { damageAmount } = spellTurnStartDamage(state, target, effect, roll);
+  const hole = zeroHitPointReplacementDispositionHole({
+    state,
+    ...optionalProperty("damageSourceId", spellTurnStartDamageSourceId(effect)),
+    target,
+    damageAmount,
+    holeKey: {
+      holeId: holeId(key),
+      holeInstanceKey: holeInstanceKey(key),
+      label: "Start-turn damage disposition",
+    },
   });
+  return [
+    ...(hole === null ? [] : [hole]),
+    ...sharedDamageDispositionHoles({
+      state,
+      target,
+      damageAmount,
+      damageEventHoleId: roll.holeId,
+    }),
+  ];
 }
 
 function expireEndOfTurnEffects(
@@ -5030,7 +5526,7 @@ export function tickDurationEffects(
       context,
     );
   return {
-    value: concentrationExpired.value,
+    value: combatantsWithoutEndedAreaRestraints(concentrationExpired.value),
     grantedFlightEndFallCleanupFrames: [
       ...grantedFlightEndFallCleanupFrames,
       ...concentrationExpired.grantedFlightEndFallCleanupFrames,
@@ -7477,8 +7973,8 @@ function resolveEndTurnCommandForParent(
         );
   const endTurnSaveGatedConditionWithRepeatDamageRepeatSaveChecks =
     damageOccurrences.map((occurrence) => {
-      const { state, target, effect, damageAmount, damageOccurrenceKey } =
-        occurrence;
+      const { state, target, effect, damage, damageOccurrenceKey } = occurrence;
+      const { damageAmount } = damage;
       const check =
         damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck({
           state,

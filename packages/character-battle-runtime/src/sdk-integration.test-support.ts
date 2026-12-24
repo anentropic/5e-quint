@@ -57,7 +57,12 @@ import {
   type CreationHole,
 } from "@dnd/character-creation-runtime";
 
-import { completeCreationDraftWithFill } from "@dnd/character-creation-runtime/test-support";
+import {
+  completeCreationDraftWithFill,
+  completeSupportedProgressionDraft,
+  testProgression,
+  testUnitChoiceSourceKey,
+} from "@dnd/character-creation-runtime/test-support";
 import { Match, Option } from "effect";
 import {
   characterSheetId,
@@ -1180,6 +1185,29 @@ export function levelFiveClericBuild(input: {
   });
 }
 
+/** A Life Domain Cleric that character creation finalizes at this level. */
+export function lifeDomainClericBuild(level: number): FixtureBuild {
+  const clericUnitId = authoredUnitId("class_cleric");
+  const finalized = finalizeCharacterDraft({
+    draft: completeSupportedProgressionDraft({
+      draftId: `draft:life-domain-cleric-${level}`,
+      unitLibrary,
+      progression: testProgression(unitLibrary, clericUnitId, level),
+      preferredOptionIdsBySource: {
+        [testUnitChoiceSourceKey(clericUnitId, "class_subclass_choice")]: [
+          creationChoiceOptionId("subclass_cleric_life_domain"),
+        ],
+      },
+    }),
+    unitLibrary,
+  });
+  if (finalized.tag !== "ready")
+    throw new Error(
+      `Expected a legal Life Domain Cleric, got ${finalized.tag}.`,
+    );
+  return finalized.build;
+}
+
 export function levelFiveDruidBuild(input: {
   readonly preparedSpells: readonly UnitRecord["id"][];
 }): FixtureBuild {
@@ -1729,6 +1757,29 @@ export function areaSavingThrowOutcomeFill(
       },
       outcomes,
     },
+  };
+}
+
+/**
+ * The creatures an Evoker's Sculpt Spells protects from the save of the spell
+ * a cast act opens: none unless named.
+ */
+export function protectedCreaturesFill(
+  act: { readonly initialHoles: readonly BattleHole[] },
+  casterId: CombatantId,
+  targetIds: readonly CombatantId[] = [],
+): Extract<BattleFill, { readonly kind: "spellTargetList" }> {
+  const hole = requireHoleFromList(act.initialHoles, "spellTargetList");
+  return {
+    kind: "spellTargetList",
+    holeId: hole.holeId,
+    value: { targetIds },
+    spatialFacts: targetIds.map((targetId) => ({
+      kind: "spellTarget",
+      casterId,
+      targetId,
+      sourceProcedureRef: battleProcedureExecutionRefForHole(hole),
+    })),
   };
 }
 

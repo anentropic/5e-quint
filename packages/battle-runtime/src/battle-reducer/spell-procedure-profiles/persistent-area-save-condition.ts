@@ -217,6 +217,7 @@ function persistentAreaSaveConditionOperationRole(
       "on_spatial_manifestation_moves_within_distance_of_creature",
       "on_creature_enters_distance_of_spatial_manifestation",
       "on_creature_ends_turn_within_distance_of_spatial_manifestation",
+      "on_creature_starts_turn_within_distance_of_spatial_manifestation",
       "on_creature_exits_area",
       "on_caster_moves_on_turn",
       "on_structure_collapses",
@@ -534,7 +535,23 @@ function isPersistentAreaSaveConditionRepresentation(
   ) {
     return false;
   }
-  return true;
+  return ![
+    mechanics.initialPhase,
+    ...mechanics.operations.map(({ effect }) => effect),
+  ].some(failedSaveDealsDamage);
+}
+
+// A ground square any of whose failed saves also deals damage is another procedure's.
+function failedSaveDealsDamage(
+  effect:
+    | PersistentAreaSaveConditionMechanics["initialPhase"]
+    | PersistentAreaSaveConditionMechanics["operations"][number]["effect"],
+): boolean {
+  return (
+    effect?.kind === "save_gate" &&
+    effect.onFail.kind === "composite" &&
+    effect.onFail.effects.some(({ kind }) => kind === "damage")
+  );
 }
 
 function admitPersistentAreaSaveCondition(

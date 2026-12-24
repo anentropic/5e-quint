@@ -42,7 +42,10 @@ import {
   spellSlotInvocationRef,
 } from "./unit-profile-admission.test-support.ts";
 import type { BattleTranslatingPersistentAreaSaveDamageTrigger } from "./battle-state-execution.ts";
-import { resolveTranslatingPersistentAreaAreaSaveDamage } from "./battle-reducer/persistent-area-save-damage.ts";
+import {
+  resolvePersistentAreaReport,
+  translatingPersistentAreaReport,
+} from "./battle-reducer/persistent-area-save-damage.ts";
 
 function castCloudkill() {
   const spell = cloudkillSpellRecord();
@@ -202,7 +205,7 @@ describe("L19E deterministic Cloudkill area-hazard admission", () => {
     expect(spellHoleInvocation(session, [area])).toEqual(
       expect.objectContaining({
         procedure: "persistentAreaSaveDamage",
-        resource: { tag: "spellSlot", slotLevel: 5 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 5 },
         ability: "con",
         targeting: { kind: "pointOriginSphere", radiusFeet: movementFeet(20) },
         durationTicks: elapsedTimeTicks(100),
@@ -354,11 +357,13 @@ describe("L19E deterministic Cloudkill area-hazard admission", () => {
       spellTargetId,
       "entersArea",
     );
-    const duplicate = resolveTranslatingPersistentAreaAreaSaveDamage({
-      state: appeared.state,
-      subject: entryAct.subject,
-      fills: [],
-    });
+    const duplicate = resolvePersistentAreaReport(
+      translatingPersistentAreaReport({
+        state: appeared.state,
+        subject: entryAct.subject,
+        fills: [],
+      }),
+    );
     expect(duplicate).toMatchObject({
       tag: "invalid",
       reason: "staleSubject",
@@ -450,11 +455,13 @@ describe("L19E deterministic Cloudkill area-hazard admission", () => {
     const stateWithoutTarget = { ...targetTurn, combatants };
 
     expect(
-      resolveTranslatingPersistentAreaAreaSaveDamage({
-        state: stateWithoutTarget,
-        subject: saveAct.subject,
-        fills: [],
-      }),
+      resolvePersistentAreaReport(
+        translatingPersistentAreaReport({
+          state: stateWithoutTarget,
+          subject: saveAct.subject,
+          fills: [],
+        }),
+      ),
     ).toMatchObject({
       tag: "invalid",
       reason: "staleSubject",

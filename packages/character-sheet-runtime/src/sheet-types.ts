@@ -49,6 +49,11 @@ import type {
   ArmorClass,
   ArmorClassState,
 } from "@dnd/shared-algebras/armor-class-algebra";
+import {
+  applyCondition,
+  EMPTY_CONDITION_STATE,
+  isIncapacitated,
+} from "@dnd/shared-algebras/conditions-algebra";
 import type { DeathSaves } from "@dnd/shared-algebras/death-saves-algebra";
 import {
   RETAINED_COMPANION_PROTOCOL_TAGS,
@@ -104,17 +109,23 @@ export const ARMOR_TRAINING_CATEGORY_VALUES = [
 ] as const;
 // AUTHORED-IDENTITY DEBT — support gate; a tolerated exception, NOT a pattern to
 // copy. Enumerates the authored Unit ids whose use-count resource the sheet tracks
-// here. Admission can't key on the bare shape (class_feature + use_count +
-// resetCadence): ~10 SRD features share it (Rage, Action Surge, Bardic Inspiration,
-// …), so shape alone would over-admit. The durable form is a typed support-profile
-// discriminant in the authored data, not an id list. Keep additions tied to
-// supported Character Sheet resource profiles and focused owner evidence.
+// here; resources.ts admits a few more by their mechanics. The list stays until the
+// authored data carries a typed support-profile discriminant. A battle whose limited
+// use the sheet does not track fails to settle, so a missing id can't lose uses
+// unnoticed. Keep additions tied to supported Character Sheet resource profiles and
+// focused owner evidence.
 // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
 export const CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS = [
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("barbarian_rage"),
   // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
   authoredUnitId("bard_bardic_inspiration"),
   // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
   authoredUnitId("fighter_action_surge"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("fighter_second_wind"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("fighter_indomitable"),
   DRUID_WILD_SHAPE_UNIT_ID,
   MONK_MONKS_FOCUS_UNIT_ID,
   // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
@@ -125,6 +136,18 @@ export const CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS = [
   authoredUnitId("paladin_channel_divinity"),
   // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
   authoredUnitId("ranger_tireless"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("sorcerer_innate_sorcery"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("orc_adrenaline_rush"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("orc_relentless_endurance"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("species_dragonborn_breath_weapon"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("species_dragonborn_draconic_flight"),
+  // authored-id-dispatch-allow: character-sheet-resource-support-admission-boundary
+  authoredUnitId("species_goliath_large_form"),
 ] as const satisfies ReadonlyArray<UnitRecord["id"]>;
 export type CharacterSheetUseCountResourceUnitId =
   (typeof CHARACTER_SHEET_USE_COUNT_RESOURCE_UNIT_IDS)[number];
@@ -1530,6 +1553,22 @@ export const CharacterSheetIssueSchema = Schema.Struct({
 export type CharacterSheetIssue = Schema.Schema.Type<
   typeof CharacterSheetIssueSchema
 >;
+
+/** Whether the character is Incapacitated, as one at 0 Hit Points is. */
+export function characterSheetIsIncapacitated({
+  hitPoints,
+  conditions,
+}: CharacterSheet<SheetBuildHistory>): boolean {
+  return (
+    hitPoints.tag !== "positive" ||
+    isIncapacitated(
+      conditions.reduce(
+        (state, condition) => applyCondition(state, condition),
+        EMPTY_CONDITION_STATE,
+      ),
+    )
+  );
+}
 
 export function characterSheetIssue(
   message: string,

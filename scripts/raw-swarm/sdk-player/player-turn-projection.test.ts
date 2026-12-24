@@ -684,6 +684,20 @@ describe("player current-turn projection", () => {
     expect(attack("thrown")).toBeUndefined();
   });
 
+  test("keeps the chosen damage type of a Wild Shape form's Unarmed Strike, so its two acts differ", () => {
+    for (const attackDamageType of ["bludgeoning", "force"]) {
+      const subject = {
+        tag: "action",
+        actorId: "monk",
+        action: "attack",
+        procedureRef: statBlockProcedureRef,
+        statBlockDamageSelection: rolledStatBlockDamageSelection,
+        attackDamageType,
+      };
+      expect(projectPlayerSubject(subject)).toEqual(subject);
+    }
+  });
+
   test("keeps projected subjects discriminated by required protocol fields", () => {
     expect(
       projectPlayerSubject({
@@ -788,6 +802,7 @@ describe("player current-turn projection", () => {
       {
         kind: "condition",
         conditions: ["blinded"],
+        end: { kind: "expiry" },
         turnStartDamage: null,
         turnRestriction: null,
         speed: null,
@@ -965,6 +980,7 @@ describe("player current-turn projection", () => {
     for (const malformedEffect of [
       {
         kind: "condition",
+        end: { kind: "expiry" },
         turnStartDamage: null,
         turnRestriction: null,
         speed: null,
@@ -972,6 +988,7 @@ describe("player current-turn projection", () => {
       {
         kind: "condition",
         conditions: [],
+        end: { kind: "expiry" },
         turnStartDamage: null,
         turnRestriction: null,
         speed: null,
@@ -979,6 +996,14 @@ describe("player current-turn projection", () => {
       {
         kind: "condition",
         conditions: ["dazed"],
+        end: { kind: "expiry" },
+        turnStartDamage: null,
+        turnRestriction: null,
+        speed: null,
+      },
+      {
+        kind: "condition",
+        conditions: ["blinded"],
         turnStartDamage: null,
         turnRestriction: null,
         speed: null,

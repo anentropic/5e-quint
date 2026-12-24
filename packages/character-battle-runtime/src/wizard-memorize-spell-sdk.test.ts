@@ -32,9 +32,9 @@ import {
   characterSheet,
   damageRollFillWithGroups,
   monsterBattleInput,
+  protectedCreaturesFill,
   requireCharacterCombatant,
   requireHole,
-  requireHoleFromList,
   requireResolved,
   spellSlotActForProcedure,
   srdStatBlock,
@@ -189,12 +189,20 @@ test("Wizard gains level 9, prepares fifth-level spells and spends the new slot 
     5,
     "saveGatedDamage",
   );
-  const save = requireHoleFromList(act.initialHoles, "savingThrowOutcome");
+  const protection = protectedCreaturesFill(act, actorId);
+  const save = requireHole(
+    resolveBattleSubject({ state, subject: act.subject, fills: [protection] }),
+    "savingThrowOutcome",
+  );
   const saveFill = areaSavingThrowOutcomeFill(save, actorId, [
     { targetId, succeeded: false, withoutRoll: true },
   ]);
   const damage = requireHole(
-    resolveBattleSubject({ state, subject: act.subject, fills: [saveFill] }),
+    resolveBattleSubject({
+      state,
+      subject: act.subject,
+      fills: [protection, saveFill],
+    }),
     "rolledDice",
   );
   const resolved = requireResolved(
@@ -202,6 +210,7 @@ test("Wizard gains level 9, prepares fifth-level spells and spends the new slot 
       state,
       subject: act.subject,
       fills: [
+        protection,
         saveFill,
         damageRollFillWithGroups(damage, [[1, 1, 1, 1, 1, 1, 1, 1]]),
       ],
@@ -211,10 +220,10 @@ test("Wizard gains level 9, prepares fifth-level spells and spends the new slot 
     requireCharacterCombatant(resolved.state, actorId).origin.spellcasting
       ?.spellSlots,
   ).toEqual([
-    { spellLevel: 1, count: 4, expended: 0 },
-    { spellLevel: 2, count: 3, expended: 0 },
-    { spellLevel: 3, count: 3, expended: 0 },
-    { spellLevel: 4, count: 3, expended: 0 },
-    { spellLevel: 5, count: 1, expended: 1 },
+    { slotPool: "spellcasting", spellLevel: 1, count: 4, expended: 0 },
+    { slotPool: "spellcasting", spellLevel: 2, count: 3, expended: 0 },
+    { slotPool: "spellcasting", spellLevel: 3, count: 3, expended: 0 },
+    { slotPool: "spellcasting", spellLevel: 4, count: 3, expended: 0 },
+    { slotPool: "spellcasting", spellLevel: 5, count: 1, expended: 1 },
   ]);
 });

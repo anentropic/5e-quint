@@ -73,6 +73,7 @@ import {
 import {
   executeCompelledApproachMovementFill,
   executeCompelledFleeMovementFill,
+  notTakenFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
   battleId,
@@ -147,6 +148,7 @@ describe("Cleric Turn Undead Magic Action save-gated conditions", () => {
       state: session.state,
       target: requireCombatant(session.state, skeletonId),
       damageAmount: damageAmount(100),
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
       damageSourceId: allyId,
     });
@@ -260,6 +262,7 @@ describe("Cleric Turn Undead Magic Action save-gated conditions", () => {
       state: resolved,
       target: requireCombatant(resolved, zombieId),
       damageAmount: damageAmount(1),
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
       damageSourceId: allyId,
     });
@@ -307,6 +310,7 @@ describe("Cleric Turn Undead Magic Action save-gated conditions", () => {
       state: resolved,
       target: requireCombatant(resolved, spellCasterId),
       damageAmount: damageAmount(30),
+      damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
       damageSourceId: goblinId,
     });
@@ -690,7 +694,11 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
       resolveBattleSubject({
         state: zombieTurn,
         subject: requireFleeAct(zombieTurn).subject,
-        fills: [],
+        fills: [
+          notTakenFill(
+            requireHole(requireFleeAct(zombieTurn).initialHoles, "movement"),
+          ),
+        ],
       }),
     );
 
@@ -896,7 +904,7 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
     expect(flying(10)).toMatchObject({
       tag: "invalid",
       message:
-        "Command's Flee must spend the selected remaining Movement budget.",
+        "Command's Flee must spend the selected remaining Movement budget, unless value.compelledFlee.canGoNoFarther is true.",
     });
     const fled = recordResolvedState(flying(40));
     expect(requireCombatant(fled, ghostId).movementSpentFeet).toBe(
@@ -910,7 +918,11 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
       resolveBattleSubject({
         state: commanded,
         subject: requireFleeAct(commanded).subject,
-        fills: [],
+        fills: [
+          notTakenFill(
+            requireHole(requireFleeAct(commanded).initialHoles, "movement"),
+          ),
+        ],
       }),
     );
 
@@ -996,6 +1008,13 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
         subject: requireCompelledAct(commanded, "executeCompelledApproach")
           .subject,
         fills: [
+          notTakenFill(
+            requireHole(
+              requireCompelledAct(commanded, "executeCompelledApproach")
+                .initialHoles,
+              "movement",
+            ),
+          ),
           {
             kind: "savingThrowOutcome",
             holeId: holeId("turn-undead-stray-save"),
@@ -1019,7 +1038,15 @@ describe("Turned Undead move away from the Cleric on their turns", () => {
         state: commanded,
         subject: requireCompelledAct(commanded, "executeCompelledApproach")
           .subject,
-        fills: [],
+        fills: [
+          notTakenFill(
+            requireHole(
+              requireCompelledAct(commanded, "executeCompelledApproach")
+                .initialHoles,
+              "movement",
+            ),
+          ),
+        ],
       }),
     );
 

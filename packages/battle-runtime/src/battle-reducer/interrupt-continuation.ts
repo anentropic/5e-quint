@@ -2,19 +2,13 @@ import {
   continueWithObjectOutcomes,
   stateWithCurrentInterruptFrame,
 } from "./retained-object-outcomes.ts";
-import { attackHitPointMaximumDecrease } from "../statblock-attack-hit-point-maximum-support.ts";
-import type { HitPointMaximumDecrease } from "../procedure-execution/spell-execution-vocabulary.ts";
+import { attackLimit } from "../statblock-attack-limit-support.ts";
+import { attackTimedConditions } from "../statblock-attack-timed-condition-support.ts";
 import { attackGrantForHostSubject } from "./statblock-attacks.ts";
 import {
   stateAfterVexDamage,
   stateAfterVexWeaponDamage,
 } from "./weapon-mastery-uses.ts";
-import {
-  CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
-  CUNNING_STRIKE_MOVEMENT_HOLE_ID,
-  CUNNING_STRIKE_SAVE_HOLE_ID,
-  CUNNING_STRIKE_TOOL_POSSESSION_HOLE_ID,
-} from "./domain-constants.ts";
 import {
   nonEmptyArrayProperty,
   optionalProperty,
@@ -37,7 +31,6 @@ import {
 } from "./subject-continuation-phase.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.PROTOCOL.INTERRUPT_STACK_RESUME_REPLAY
 import { Match } from "effect";
-import type { DamageAmount } from "@dnd/shared/types";
 import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import { sameBattleSubject, type BattleSubject } from "../battle-subjects.ts";
 import type { BattleProcedureExecutionRef, CombatantId } from "../identity.ts";
@@ -62,16 +55,19 @@ import { DURABLE_CONTINUATION_CHECKPOINT_BOUNDARY } from "../battle-state-execut
 import type { BattleAttackExecution } from "./attack-resolvers.ts";
 import {
   battleFillPrefixAccumulated,
-  battleResubmittedFillKeepsAcceptedFill,
+  battleKeptAnswersWithSubmitted,
 } from "./battle-fill-equality.ts";
 import { currentInterruptFrame, snapshotBattle } from "./battle-snapshot.ts";
 import { applyBattleMovement } from "./battle-movement.ts";
 import {
   attackDamageEventAmountForTarget,
+  attackDamageEventTakenByTarget,
+  attackDamageEventHitPointMaximumDecrease,
   battleAttackHostParticipantId,
 } from "./attack-damage-events.ts";
 import {
   applyAttackDamageAmount,
+  type AttackDamageApplication,
   attackHitPointDamageApplication,
   finishAttackDamageApplication,
   concentrationSavingThrowHole,
@@ -93,6 +89,7 @@ import {
 } from "./interrupt-execution.ts";
 import { resolveMoveAfterMovement } from "./movement-procedures.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
+import { distanceAfterPushField } from "./distance-after-push.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 import { invalidResult } from "./result-helpers.ts";
 import {
@@ -342,9 +339,9 @@ function resumeAttackDamageInterruptedProcedure(input: {
   readonly attackExecution: BattleAttackExecution;
 }): BattleResolutionResult {
   const { state, continuation, handledInterruptTrigger } = input;
-  const damageAmount = attackDamageContinuationAmount(state, continuation);
+  const damageTaken = attackDamageContinuationTaken(state, continuation);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (damageAmount === null) {
+  if (damageTaken === null) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
     return invalidResult(
       state,
@@ -380,7 +377,7 @@ function resumeAttackDamageInterruptedProcedure(input: {
   const damageRepeatSave = attackDamageContinuationRepeatSaveResolution(
     state,
     continuation,
-    damageAmount,
+    damageTaken.damageAmount,
   );
   if (damageRepeatSave.tag === "invalid") {
     return invalidResult(state, "invalidFill", damageRepeatSave.message);
@@ -407,10 +404,9 @@ function resumeAttackDamageInterruptedProcedure(input: {
     state,
     attackerId: attackDamageInterruptionParticipantId(continuation),
     targetId: continuation.target.combatantId,
-    damageAmount,
+    ...damageTaken,
     deathFailuresAtZeroHp: attackDamageDeathFailuresAtZeroHp(continuation),
-    hitPointMaximumDecrease:
-      attackDamageContinuationHitPointMaximumDecrease(continuation),
+    ...attackDamageContinuationHitRiders(state, continuation),
     damageDisposition: continuation.continuation.damageDisposition,
     attackDamageRiders: continuation.continuation.attackDamageRiders,
     saveGatedConditionDamageRepeatSave: damageRepeatSave.context,
@@ -523,6 +519,7 @@ function settleResumedAttackDamage(
       damagedId: continuation.target.combatantId,
       damageSourceId: attackDamageInterruptionParticipantId(continuation),
     }),
+    ...distanceAfterResumedPushField(continuation),
   } satisfies BattleAfterDamageEvent;
   return resolveAttackDamageContinuationCunningStrike({
     state: stateAfterResumedVexDamage(
@@ -543,6 +540,23 @@ function settleResumedAttackDamage(
     subject: continuation.participant,
     fills: attackDamageContinuationCunningStrikePrefixFills(continuation),
     attackExecution,
+  });
+}
+
+/** The pushes of the hit whose damage waited for a Reaction. */
+function distanceAfterResumedPushField(
+  frame: Parameters<typeof attackDamageContinuationTargetSpatialFacts>[0],
+): ReturnType<typeof distanceAfterPushField> {
+  const { continuation } = frame;
+  return distanceAfterPushField({
+    attackerId: attackDamageInterruptionParticipantId(frame),
+    targetId: frame.target.combatantId,
+    facts: attackDamageContinuationTargetSpatialFacts(frame),
+    pushes: continuation.shovePushesBeforeDamage ?? [],
+    relocatedCreatureIds:
+      continuation.kind === "primaryAttackDamage"
+        ? continuation.hitAfterDamage.relocatedCreatureIds
+        : [],
   });
 }
 
@@ -729,17 +743,10 @@ export class InterruptContinuationExecution {
         "invalidFill",
         "Only the committed attack's damage consequence answers belong to this continuation.",
       );
-    const accumulated = frame.acceptedFills.every((accepted, index) => {
-      const submitted = input.fills[index];
-      return (
-        submitted !== undefined &&
-        battleResubmittedFillKeepsAcceptedFill(accepted, submitted)
-      );
-    });
-    const added = accumulated
-      ? input.fills.slice(frame.acceptedFills.length)
-      : input.fills;
-    const fills = [...frame.acceptedFills, ...added];
+    const fills = battleKeptAnswersWithSubmitted(
+      frame.acceptedFills,
+      input.fills,
+    );
     const state = {
       ...input.state,
       interruptStack: input.state.interruptStack.slice(0, -1),
@@ -770,15 +777,7 @@ export class InterruptContinuationExecution {
       alreadyAccepted === null
         ? input.fills
         : input.fills.slice(alreadyAccepted);
-    const retained = work.lifecycleFills;
-    const repeatsPrefix = retained.every((accepted, index) => {
-      const submitted = supplied[index];
-      return (
-        submitted !== undefined &&
-        battleResubmittedFillKeepsAcceptedFill(accepted, submitted)
-      );
-    });
-    const fills = repeatsPrefix ? supplied : [...retained, ...supplied];
+    const fills = battleKeptAnswersWithSubmitted(work.lifecycleFills, supplied);
     const result = resumeMarkedSecondaryAfterPrimary(
       {
         ...input.state,
@@ -1285,20 +1284,31 @@ function attackDamageInterruptionParticipantId(
 }
 
 /**
- * The drain the resumed hit deals with its damage. Only a primary attack can
- * be a stat block attack; a follow-up is a weapon's.
+ * What the resumed hit does with and after its damage. Only a primary attack
+ * can be a stat block attack; a follow-up is a weapon's.
  */
-function attackDamageContinuationHitPointMaximumDecrease(
+function attackDamageContinuationHitRiders(
+  state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
     { readonly kind: "attackDamage" }
   >,
-): HitPointMaximumDecrease | undefined {
+): Pick<
+  AttackDamageApplication,
+  "hitPointMaximumDecrease" | "timedConditions" | "limit"
+> {
   return Match.value(continuation.continuation).pipe(
-    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) =>
-      attackHitPointMaximumDecrease(attack),
-    ),
-    Match.when({ kind: "damageOnly" }, () => undefined),
+    Match.when({ kind: "primaryAttackDamage" }, ({ attack }) => ({
+      hitPointMaximumDecrease: attackDamageEventHitPointMaximumDecrease(
+        state,
+        state.combatants.get(continuation.target.combatantId),
+        attack,
+        continuation.damageInput,
+      ),
+      timedConditions: attackTimedConditions(attack),
+      limit: attackLimit(attack),
+    })),
+    Match.when({ kind: "damageOnly" }, () => ({})),
     Match.exhaustive,
   );
 }
@@ -1316,17 +1326,17 @@ function attackDamageDeathFailuresAtZeroHp(
   );
 }
 
-function attackDamageContinuationAmount(
+function attackDamageContinuationTaken(
   state: BattleState,
   continuation: Extract<
     BattleInterruptedProcedure,
     { readonly kind: "attackDamage" }
   >,
-): DamageAmount | null {
+): ReturnType<typeof attackDamageEventTakenByTarget> | null {
   const target = state.combatants.get(continuation.target.combatantId);
   return target === undefined
     ? null
-    : attackDamageEventAmountForTarget(state, target, continuation.damageInput);
+    : attackDamageEventTakenByTarget(state, target, continuation.damageInput);
 }
 
 function attackDamageContinuationConcentrationHole(
@@ -1498,11 +1508,11 @@ function resolveAttackDamageContinuationRepeatSave(input: {
   readonly fills: readonly BattleFill[];
   readonly attackExecution: BattleAttackExecution;
 }): BattleResolutionResult {
-  const damageAmount = attackDamageContinuationAmount(
+  const damageTaken = attackDamageContinuationTaken(
     input.state,
     input.frame.continuation,
   );
-  if (damageAmount === null) {
+  if (damageTaken === null) {
     return invalidResult(
       input.state,
       "invalidFill",
@@ -1512,7 +1522,7 @@ function resolveAttackDamageContinuationRepeatSave(input: {
   const pending = attackDamageContinuationRepeatSaveResolution(
     input.state,
     input.frame.continuation,
-    Number(damageAmount),
+    Number(damageTaken.damageAmount),
   );
   if (pending.tag === "invalid") {
     return invalidResult(input.state, "invalidFill", pending.message);
@@ -1689,21 +1699,6 @@ function isCunningStrikeContinuationFill(
     fill.kind === "movement" ||
     fill.kind === "toolPossessionFacts" ||
     fill.kind === "cunningStrikeEndTurnCoverFacts"
-  );
-}
-
-export function isCunningStrikeAfterDamageAnswer(
-  fill: BattleFill,
-): fill is BattleCunningStrikeContinuationFill {
-  return (
-    (fill.kind === "savingThrowOutcome" &&
-      fill.holeId === CUNNING_STRIKE_SAVE_HOLE_ID) ||
-    (fill.kind === "movement" &&
-      fill.holeId === CUNNING_STRIKE_MOVEMENT_HOLE_ID) ||
-    (fill.kind === "toolPossessionFacts" &&
-      fill.holeId === CUNNING_STRIKE_TOOL_POSSESSION_HOLE_ID) ||
-    (fill.kind === "cunningStrikeEndTurnCoverFacts" &&
-      fill.holeId === CUNNING_STRIKE_END_TURN_COVER_HOLE_ID)
   );
 }
 

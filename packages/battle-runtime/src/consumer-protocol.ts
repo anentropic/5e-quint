@@ -138,11 +138,11 @@ export {
   admitCharacterBattleResourceForUnit,
   type CharacterBattleResourceUnitAdmission,
   characterBattleResourceSupportedForUnit,
-  unitIsSupportedClassFeatureSpellFreeCastResource,
   classFeatureSpellFreeCastGrantsForUnit,
   type CharacterBattleBookOfShadowsPresence,
   type CharacterBattleBookOfShadowsSpellAccessInit,
   type CharacterBattleFeatureInit,
+  type CharacterBattleClassSpellcastingInit,
   type CharacterBattleFeaturePreparedSpellInit,
   type CharacterBattleDruidCircleLandSpellInit,
   type CharacterBattleInvocationSpellAccessInit,
@@ -158,6 +158,7 @@ export {
   type CharacterBattleSpellListFact,
   type CharacterBattleSpellSlotState,
 } from "./character-battle-resources.ts";
+export type { CharacterBattleHeldItemSpellAccessInit } from "./held-item-spell-access.ts";
 export {
   parseCharacterBattleClassLevels,
   type CharacterBattleClassLevelInit,
@@ -184,6 +185,7 @@ export {
   martialArtsAttackProjectionProfileForUnit,
   parseSupportedUnitFeatureProfile,
   passiveArmorClassBonusProfileForUnit,
+  unarmedStrikeAlternateDamageTypeForUnit,
   type BattleUnitSupportProfileSourceFacts,
 } from "./unit-feature-support.ts";
 export { bindCharacterWeaponExecutionWeapon } from "./character-weapon-execution-admission.ts";

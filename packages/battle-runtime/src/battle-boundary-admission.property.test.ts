@@ -79,7 +79,7 @@ import {
 } from "./battle-reducer/reaction-triggered-spells.ts";
 import {
   currentInterruptCheckpoint,
-  maybeOpenSightReactionWindow,
+  maybeOpenAttackHitReactionWindow,
   maybeOpenSpellCastInterruptWindowWithTriggeredSpellChoices,
   opportunityAttackReactionChoices,
   retaliationReactionAttackChoices,
@@ -236,6 +236,7 @@ function isResourceOwningStatBlockProcedureBinding(
       bonusActionOption: () => true,
       spellcasting: () => false,
       effectOccurrenceSource: () => false,
+      emanationAura: () => false,
     }),
   );
 }
@@ -738,6 +739,10 @@ describe("battle boundary admission owners", () => {
               },
               areaId: battleAreaId("boundary-insect"),
               savedThisTurn: [],
+              damagedWithoutSaveThisTurn: {
+                firstEntryOnTurn: [],
+                turnEndInArea: [],
+              },
               expiresAt: {
                 kind: "concentration",
                 combatantId: wizardId,
@@ -929,7 +934,7 @@ describe("battle boundary admission owners", () => {
       codecRolled("turnStartDamage", {
         spellTurnStartDamage: {
           ...codecSource,
-          effectRef: occurrenceRef("spellTurnStartDamageAndSave"),
+          effectRef: occurrenceRef("condition"),
           trigger: { kind: "condition", conditions: ["poisoned"] },
           damage: { expr: { dice: 1, dieSize: 6 }, damageType: "cold" },
         },
@@ -2205,23 +2210,25 @@ describe("battle boundary admission owners", () => {
       throw new Error("Expected the current attack-hit frame.");
     }
     expect(
-      maybeOpenSightReactionWindow(
-        setup.result.state,
+      maybeOpenAttackHitReactionWindow({
+        stateBeforeRoll: setup.result.state,
+        stateAfterRoll: setup.result.state,
         frame,
-        undefined,
-        undefined,
-      ),
+        handledInterruptTrigger: undefined,
+        battleObserverSenses: undefined,
+      }),
     ).toMatchObject({
       tag: "needsHoles",
       frontier: { kind: "interruptDecision" },
     });
     expect(
-      maybeOpenSightReactionWindow(
-        setup.result.state,
+      maybeOpenAttackHitReactionWindow({
+        stateBeforeRoll: setup.result.state,
+        stateAfterRoll: setup.result.state,
         frame,
-        frame.trigger,
-        undefined,
-      ),
+        handledInterruptTrigger: frame.trigger,
+        battleObserverSenses: undefined,
+      }),
     ).toBeNull();
     expect(
       maybeOpenSpellCastInterruptWindowWithTriggeredSpellChoices(
@@ -2323,15 +2330,15 @@ describe("battle boundary admission owners", () => {
     ).toMatchObject({ _tag: "Failure" });
     expect(
       admitBattleStatBlockCombatant({
-        battleId: battleId("boundary-stat-block-resistance-choice"),
-        combatantId: combatantId("boundary-stat-block-resistance-choice"),
-        statBlock: projectedStatBlockRuntimeSource({
-          ...authoredSource,
+        battleId: battleId("boundary-stat-block-damage-type-choice"),
+        combatantId: combatantId("boundary-stat-block-damage-type-choice"),
+        statBlock: {
+          ...source,
           statBlock: {
-            ...authoredSource.statBlock,
+            ...source.statBlock,
             resistances: { kind: "choose_one_from", options: ["fire"] },
           },
-        }),
+        },
         startingScopeOrdinal: battleExecutionScopeOrdinal(0),
       }),
     ).toMatchObject({ _tag: "Failure" });

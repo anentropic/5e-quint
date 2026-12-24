@@ -1,3 +1,5 @@
+import type { Condition, ReadonlyNonEmptyArray } from "@dnd/shared/types";
+import { optionalProperty } from "../optional-property.ts";
 import type {
   BattleFill,
   BattleState,
@@ -21,6 +23,7 @@ type UnitFeatureSavingThrowProjection = Pick<
   | "targetRollModes"
   | "targetBonuses"
   | "targetAutomaticFailures"
+  | "targetAutomaticSuccesses"
 >;
 
 export function unitFeatureSingleTargetSavingThrowProjection(input: {
@@ -29,8 +32,21 @@ export function unitFeatureSingleTargetSavingThrowProjection(input: {
   readonly targetId: CombatantId;
   readonly ability: BattleUnitFeatureSavingThrowOutcomeHole["ability"];
   readonly dc: BattleUnitFeatureSavingThrowOutcomeHole["dc"];
+  /** The conditions a success avoids, for what helps against them. */
+  readonly avoidsConditions?: ReadonlyNonEmptyArray<Condition>;
   readonly against: SavingThrowAgainst;
 }): UnitFeatureSavingThrowProjection {
+  const { targetId, ...save } = input;
+  return unitFeatureSavingThrowProjection({ ...save, targetIds: [targetId] });
+}
+
+/** The save of each creature the actor can force to make it. */
+export function unitFeatureSavingThrowProjection(
+  input: Omit<
+    Parameters<typeof unitFeatureSingleTargetSavingThrowProjection>[0],
+    "targetId"
+  > & { readonly targetIds: readonly CombatantId[] },
+): UnitFeatureSavingThrowProjection {
   return {
     ...(ongoingFeatureEnemyRelationshipDecisionRequired(
       input.state,
@@ -46,11 +62,15 @@ export function unitFeatureSingleTargetSavingThrowProjection(input: {
       : {}),
     ability: input.ability,
     dc: input.dc,
-    targetIds: [input.targetId],
+    targetIds: input.targetIds,
     ...savingThrowTargetModifiers(
       input.state,
-      { ability: input.ability, against: input.against },
-      [input.targetId],
+      {
+        ability: input.ability,
+        against: input.against,
+        ...optionalProperty("avoidsConditions", input.avoidsConditions),
+      },
+      input.targetIds,
     ),
   };
 }

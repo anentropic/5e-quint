@@ -92,10 +92,19 @@ const PositiveIntegerNumberSchema = Schema.Number.check(
   Schema.isGreaterThanOrEqualTo(1),
 );
 
+/** The D20 Tests an Emanation aura can give its members Advantage on. */
+export const EMANATION_AURA_ADVANTAGE_ROLLS = [
+  "attackRoll",
+  "savingThrow",
+] as const;
+export type EmanationAuraAdvantageRoll =
+  (typeof EMANATION_AURA_ADVANTAGE_ROLLS)[number];
+
 /**
  * What each creature that benefits from an active Emanation aura gains: a
- * bonus to its saving throws (Aura of Protection), or Immunity to conditions
- * (Aura of Courage, Aura of Devotion).
+ * bonus to its saving throws (Aura of Protection), Immunity to conditions
+ * (Aura of Courage, Aura of Devotion), or Advantage on some of its D20 Tests
+ * (the Hobgoblin Captain's Aura of Authority).
  */
 export const EmanationAuraMemberGrantSchema = Schema.Union([
   Schema.Struct({
@@ -110,6 +119,12 @@ export const EmanationAuraMemberGrantSchema = Schema.Union([
     kind: Schema.Literal("conditionImmunity"),
     conditions: Schema.NonEmptyArray(Schema.Literals(CONDITIONS)),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("d20RollAdvantage"),
+    rolls: Schema.NonEmptyArray(
+      Schema.Literals(EMANATION_AURA_ADVANTAGE_ROLLS),
+    ),
+  }),
 ]);
 export type EmanationAuraMemberGrant =
   typeof EmanationAuraMemberGrantSchema.Type;
@@ -123,7 +138,7 @@ export const EmanationAuraSchema = Schema.Struct({
   radiusFeet: MovementFeet,
   members: Schema.Literal("selfAndAllies"),
   inactiveWhileOriginHas: Schema.Literal("incapacitated"),
-  overlap: Schema.Literal("oneAuraOfThisFeature"),
+  overlap: Schema.Literals(["oneAuraOfThisFeature", "everyAura"]),
   memberGrants: Schema.NonEmptyArray(EmanationAuraMemberGrantSchema),
 });
 export type EmanationAura = typeof EmanationAuraSchema.Type;
@@ -597,6 +612,23 @@ export const SpellDamageRollAbilityModifierProcedureExecutionSchema =
     }),
   });
 
+/**
+ * A feature that lets the caster choose creatures a spell of the school makes
+ * save; each chosen creature succeeds without rolling and takes no damage
+ * where a success would halve it (SRD 5.2.1 classes.md: Sculpt Spells).
+ */
+export const SpellSaveProtectedCreaturesProcedureExecutionSchema =
+  Schema.Struct({
+    kind: Schema.Literal("spellSaveProtectedCreatures"),
+    spellSaveProtectedCreatures: Schema.Struct({
+      spellFilter: Schema.Struct({
+        kind: Schema.Literal("spellSchool"),
+        school: SpellSchoolSchema,
+      }),
+      maxCreatures: Schema.Literal("onePlusSpellLevel"),
+    }),
+  });
+
 export const PassiveDamageResistanceProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("passiveDamageResistance"),
   resistance: Schema.Struct({
@@ -959,6 +991,13 @@ const OngoingFeatureDamageModifierProcedureExecutionSchema = Schema.Struct({
   weaponUsageFilter: Schema.optionalKey(WeaponUsageSchema),
 });
 
+const OngoingFeatureAbilityRollModesProcedureExecutionSchema = Schema.Array(
+  Schema.Struct({
+    mode: Schema.Literals(ATTACK_ROLL_MODES),
+    ability: AbilitySchema,
+  }),
+);
+
 export const OngoingFeatureProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("ongoingFeature"),
   activationTrigger: Schema.Literals(["bonusAction", "firstAttackRoll"]),
@@ -983,12 +1022,8 @@ export const OngoingFeatureProcedureExecutionSchema = Schema.Struct({
     }),
   ),
   sizeSetting: Schema.optionalKey(Schema.Struct({ size: SizeSchema })),
-  abilityCheckRollModes: Schema.Array(
-    Schema.Struct({
-      mode: Schema.Literals(ATTACK_ROLL_MODES),
-      ability: AbilitySchema,
-    }),
-  ),
+  abilityCheckRollModes: OngoingFeatureAbilityRollModesProcedureExecutionSchema,
+  savingThrowRollModes: OngoingFeatureAbilityRollModesProcedureExecutionSchema,
   speedBonuses: Schema.Array(Schema.Struct({ deltaFeet: MovementDeltaFeet })),
   wildShapeRetention: Schema.Literals(ONGOING_FEATURE_WILD_SHAPE_RETENTIONS),
 });
@@ -1318,6 +1353,11 @@ const FixedD6AmountProcedureExecutionSchema = Schema.Struct({
   }),
 });
 
+const ClassSpellcastingSpellSaveDcSchema = Schema.Struct({
+  kind: Schema.Literal("classSpellcastingSpellSaveDc"),
+  className: ClassNameSchema,
+});
+
 export const MagicActionAreaSaveDamageHealingProcedureExecutionSchema =
   Schema.Struct({
     kind: Schema.Literal("magicActionAreaSaveDamageHealing"),
@@ -1339,7 +1379,7 @@ export const MagicActionAreaSaveDamageHealingProcedureExecutionSchema =
       }),
       save: Schema.Struct({
         ability: Schema.Literal("con"),
-        dc: Schema.Literal("classSpellcastingSpellSaveDc"),
+        dc: ClassSpellcastingSpellSaveDcSchema,
       }),
       damage: Schema.Struct({
         targetSelection: Schema.Literal("creaturesOfYourChoiceInArea"),
@@ -1381,7 +1421,7 @@ export const MagicActionSaveGatedConditionProcedureExecutionSchema =
       ]),
       save: Schema.Struct({
         ability: Schema.Literal("wis"),
-        dc: Schema.Literal("classSpellcastingSpellSaveDc"),
+        dc: ClassSpellcastingSpellSaveDcSchema,
       }),
       onFail: Schema.Union([
         Schema.Struct({
@@ -1665,6 +1705,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   PassiveAbilityCheckRollModeProcedureExecutionSchema,
   PassiveDamageResistanceProcedureExecutionSchema,
   SpellDamageRollAbilityModifierProcedureExecutionSchema,
+  SpellSaveProtectedCreaturesProcedureExecutionSchema,
   PassiveSpeedBonusProcedureExecutionSchema,
   PassiveSpeedKindGrantsProcedureExecutionSchema,
   AcrobaticMovementProcedureExecutionSchema,

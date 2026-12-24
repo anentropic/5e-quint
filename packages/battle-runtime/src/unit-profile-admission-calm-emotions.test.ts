@@ -59,7 +59,10 @@ describe("L12G deterministic Calm Emotions Spell Unit admission", () => {
         [
           {
             spellLevel: spellSlotLevel(1),
-            payment: { tag: "slot" as const },
+            payment: {
+              tag: "slot" as const,
+              slotPool: "spellcasting" as const,
+            },
           },
         ],
       ),
@@ -99,7 +102,7 @@ describe("L12G deterministic Calm Emotions Spell Unit admission", () => {
       expect.objectContaining({
         label: "Spell point-origin Sphere Saving Throw outcomes",
         ability: "cha",
-        dc: { kind: "caster_spell_save_dc" },
+        dc: { kind: "fixed", dc: 13 },
       }),
     );
     expect(spellHoleInvocation(session, [savingThrow])).toEqual(
@@ -107,6 +110,7 @@ describe("L12G deterministic Calm Emotions Spell Unit admission", () => {
         procedure: "saveGatedConditionImmunity",
         resource: {
           tag: "spellSlot",
+          slotPool: "spellcasting",
           slotLevel: 2,
         },
         ability: "cha",

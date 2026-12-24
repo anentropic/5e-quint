@@ -1,9 +1,12 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.spell-save-protected-creatures
 import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion, type SpellSaveEffect } from "./spell-save-dc.ts";
+import type { DcSource } from "@dnd/surface/surface/types";
 import { CombatantId } from "../identity.ts";
 import type {
   BattleActiveEffect,
@@ -88,20 +91,23 @@ type SingleTargetSavingThrowProjections<Save extends HazardSavingThrow> = Pick<
   | "targetRollModes"
   | "targetBonuses"
   | "targetAutomaticFailures"
+  | "targetAutomaticSuccesses"
 > & {
   readonly ability: Save["ability"];
-  readonly dc: Save["dc"];
+  readonly dc: DcSource;
 };
 
 function singleTargetSavingThrowProjections<Save extends HazardSavingThrow>(
   state: BattleState,
   targetId: CombatantId,
-  save: Save,
+  effect: SpellSaveEffect<Save>,
   heightenedRollMode?: BattleSavingThrowRollModeProjection,
+  automaticSuccessTargetIds: readonly CombatantId[] = [],
 ): SingleTargetSavingThrowProjections<Save> {
+  const { save } = effect;
   return {
     ability: save.ability,
-    dc: save.dc,
+    dc: saveDcForQuestion(state, effect, save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiers(
       state,
@@ -111,7 +117,7 @@ function singleTargetSavingThrowProjections<Save extends HazardSavingThrow>(
         procedureSources: {
           rollModes:
             heightenedRollMode === undefined ? [] : [heightenedRollMode],
-          automaticSuccessTargetIds: [],
+          automaticSuccessTargetIds,
           bonuses: [],
         },
       },
@@ -143,7 +149,7 @@ export function persistentAreaSaveConditionSavingThrowOutcomeHole(
     ...singleTargetSavingThrowProjections(
       state,
       targetId,
-      effect.save,
+      effect,
       persistentAreaSaveConditionHeightenedRollModeProjection(effect, targetId),
     ),
   };
@@ -164,7 +170,7 @@ export function persistentAreaSaveConditionEscapeSavingThrowOutcomeHole(
   effect: PersistentAreaSaveConditionEscapeEffect,
   trigger: BattlePersistentAreaSaveConditionEscapeTrigger,
 ): BattlePersistentAreaSaveConditionEscapeSavingThrowOutcomeHole {
-  const key = `battle:persistent-area-save-condition-escape-save:${targetId}:${effect.effectRef}:${trigger}`;
+  const key = `battle:persistent-area-save-condition-escape-save:${effect.effectRef}:${trigger}`;
   return {
     kind: "savingThrowOutcome",
     holeId: holeId(key),
@@ -179,7 +185,7 @@ export function persistentAreaSaveConditionEscapeSavingThrowOutcomeHole(
       trigger,
       save: effect.save,
     },
-    ...singleTargetSavingThrowProjections(state, targetId, effect.save),
+    ...singleTargetSavingThrowProjections(state, targetId, effect),
   };
 }
 
@@ -209,8 +215,9 @@ export function directionalPersistentAreaSavingThrowOutcomeHole(
     ...singleTargetSavingThrowProjections(
       state,
       targetId,
-      effect.save,
+      effect,
       directionalPersistentAreaHeightenedRollModeProjection(effect, targetId),
+      effect.featureProtectedTargetIds,
     ),
   };
 }
@@ -308,7 +315,7 @@ export function ramMovablePersistentAreaSavingThrowOutcomeHole(
     ...movableZoneSavingThrowOutcomeHoleBase(
       state,
       targetId,
-      effect.save,
+      effect,
       key,
       `${ramMovablePersistentAreaTriggerLabel(trigger)} DEX save`,
     ),
@@ -358,7 +365,7 @@ export function movablePersistentAreaSavingThrowOutcomeHole(
     ...movableZoneSavingThrowOutcomeHoleBase(
       state,
       targetId,
-      effect.save,
+      effect,
       key,
       `${movablePersistentAreaTriggerLabel(trigger)} CON save`,
     ),
@@ -381,7 +388,7 @@ function movableZoneSavingThrowOutcomeHoleBase<
 >(
   state: BattleState,
   targetId: CombatantId,
-  save: Save,
+  effect: SpellSaveEffect<Save>,
   key: string,
   label: string,
 ) {
@@ -390,7 +397,7 @@ function movableZoneSavingThrowOutcomeHoleBase<
     holeId: holeId(key),
     holeInstanceKey: holeInstanceKey(key),
     label,
-    ...singleTargetSavingThrowProjections(state, targetId, save),
+    ...singleTargetSavingThrowProjections(state, targetId, effect),
   };
 }
 

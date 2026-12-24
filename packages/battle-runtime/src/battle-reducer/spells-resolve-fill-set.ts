@@ -1,3 +1,5 @@
+import { isMovementNotTaken } from "./movement-holes.ts";
+import { spellSaveProtectedCreaturesHoleId } from "./spell-save-protected-creatures.ts";
 import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
 import { withoutSpellForcedDropFills } from "./spell-forced-drop.ts";
 import { withoutSpellEmanationTargetDamageTypeFills } from "./spell-emanation-target-damage.ts";
@@ -43,6 +45,7 @@ import {
   type BattleTargetSpatialFact,
   type BattleState,
   type TriggeredUseFills,
+  type BattleNotTakenFill,
 } from "../battle-state-execution.ts";
 import {
   ATTACK_HIT_SPELL_CAST_REACTION_FACTS_HOLE_ID,
@@ -95,6 +98,7 @@ import {
   spellConditionChoices,
   spellInvocationHasConditionChoice,
   spellAreaChoiceHoleId,
+  SAVE_SELECTION_SPELL_PROCEDURES,
   carefulSpellProtectedTargetsHoleId,
   spellConditionChoiceHoleId,
   heightenedSpellTargetChoiceHoleId,
@@ -116,6 +120,7 @@ import {
   spatialMeleeSpellAttackProxyPositionInvalidReason,
   spellTargetRequiresAttackRollRelationshipFact,
   spellAttackRequiresExactDistance,
+  isTargetNotTaken,
 } from "./spells-targeting.ts";
 import {
   qualifyRangedAttackEnemyProximity,
@@ -367,6 +372,7 @@ export type SpellFillSet =
         | undefined;
       readonly movement:
         | Extract<BattleFill, { readonly kind: "movement" }>
+        | BattleNotTakenFill
         | undefined;
       readonly spellDamageReductionRolls: readonly Extract<
         BattleFill,
@@ -501,6 +507,43 @@ function spellActChoiceFillIssue(
   }
   /* v8 ignore stop -- @preserve */
   return earlierChoice === undefined ? undefined : `${label} was filled twice.`;
+}
+
+/** Whether a fill names the creatures this spell's caster protects from its save. */
+function fillsSaveProtectedTargets(
+  fill: BattleFill,
+  invocation: Parameters<typeof carefulSpellProtectedTargetsHoleId>[0],
+): boolean {
+  return (
+    SAVE_SELECTION_SPELL_PROCEDURES.some(
+      (procedure) => procedure === invocation.procedure,
+    ) &&
+    (fill.holeId === carefulSpellProtectedTargetsHoleId(invocation) ||
+      fill.holeId === spellSaveProtectedCreaturesHoleId(invocation))
+  );
+}
+
+/**
+ * The answers of a spell's act that other steps of its procedure read: who is an
+ * enemy, whether a warded or suppressed cast fails, and that a spectral force
+ * makes no attack.
+ */
+function isReadElsewhere(fill: BattleFill): boolean {
+  return (
+    isDamageRelationshipAnswer(fill) ||
+    fill.kind === "turnConstraintSomaticSpellFailureOutcome" ||
+    fill.kind === "targetingSaveInterdictionOutcome" ||
+    isTargetNotTaken(fill)
+  );
+}
+
+/** Where a creature is made to move, or that it has nowhere to go. */
+function isMovementAnswer(
+  fill: BattleFill,
+): fill is
+  | Extract<BattleFill, { readonly kind: "movement" }>
+  | BattleNotTakenFill {
+  return fill.kind === "movement" || isMovementNotTaken(fill);
 }
 
 export function spellFillSet(
@@ -642,7 +685,10 @@ export function spellFillSet(
   let duplicateHitInterceptionRoll:
     | Extract<BattleFill, { readonly kind: "rolledDice" }>
     | undefined;
-  let movement: Extract<BattleFill, { readonly kind: "movement" }> | undefined;
+  let movement:
+    | Extract<BattleFill, { readonly kind: "movement" }>
+    | BattleNotTakenFill
+    | undefined;
   const spellDamageReductionRolls: Extract<
     BattleFill,
     { readonly kind: "rolledDice" }
@@ -682,16 +728,7 @@ export function spellFillSet(
     });
     if (isSpatialQualificationIssue(enemyProximity)) return enemyProximity;
 
-    if (isDamageRelationshipAnswer(fill)) {
-      continue;
-    }
-    if (fill.kind === "turnConstraintSomaticSpellFailureOutcome") {
-      continue;
-    }
-
-    if (fill.kind === "targetingSaveInterdictionOutcome") {
-      continue;
-    }
+    if (isReadElsewhere(fill)) continue;
 
     const triggeredUse = admitSpellAttackOutcomeFill({
       received: triggeredUseFills,
@@ -1175,7 +1212,7 @@ export function spellFillSet(
     }
 
     if (fill.kind === "spellTargetList") {
-      if (fill.holeId === carefulSpellProtectedTargetsHoleId(invocation)) {
+      if (fillsSaveProtectedTargets(fill, invocation)) {
         continue;
       }
       /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
@@ -2166,7 +2203,7 @@ export function spellFillSet(
       continue;
     }
 
-    if (fill.kind === "movement") {
+    if (isMovementAnswer(fill)) {
       /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
       if (
         invocation.procedure !== "saveGatedDamage" ||

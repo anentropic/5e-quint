@@ -73,12 +73,15 @@ const MIXED_SURFACE_EXECUTION_SAFE_SYMBOLS = new Map([
       "DurationSchema",
       "HELD_ITEM_LAST_CHARGE_DESTRUCTION",
       "ItemChargeActivationIdSchema",
+      "itemChargePhaseHasOneEffect",
       "RangeSchema",
       "SharedChargePoolMagicItemMechanicsSchema",
       "SORCERER_METAMAGIC_EFFECT_KINDS",
       "SizeSchema",
+      "SpellcastingChargePoolMagicItemMechanicsSchema",
       "SpellLevelSchema",
       "SpellSchoolSchema",
+      "StatBlockProcedureOrdinalSchema",
       "WeaponCategorySchema",
       "WeaponDamageSchema",
       "WeaponMasteryNameSchema",
@@ -92,6 +95,8 @@ const MIXED_SURFACE_EXECUTION_SAFE_SYMBOLS = new Map([
     SURFACE_STAT_BLOCK_TYPES_MODULE,
     new Set([
       "ChallengeRating",
+      "STAT_BLOCK_ATTACHED_SOURCE_ATTACK_LIMITS",
+      "StatBlockAttachedSourceAttackLimit",
       "StatBlockId",
       "StatBlockProcedureOrdinal",
       "StatBlockProcedureResource",
@@ -1123,7 +1128,7 @@ function runSelfTests() {
       false,
     );
     assertSurfaceImportRequiresAdmission(
-      'import { HELD_ITEM_LAST_CHARGE_DESTRUCTION, ItemChargeActivationIdSchema, SharedChargePoolMagicItemMechanicsSchema } from "@dnd/surface/surface/schema";\n',
+      'import { HELD_ITEM_LAST_CHARGE_DESTRUCTION, ItemChargeActivationIdSchema, itemChargePhaseHasOneEffect, SharedChargePoolMagicItemMechanicsSchema, SpellcastingChargePoolMagicItemMechanicsSchema } from "@dnd/surface/surface/schema";\n',
       false,
     );
     assertSurfaceImportRequiresAdmission(

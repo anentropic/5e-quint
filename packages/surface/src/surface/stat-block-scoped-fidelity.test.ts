@@ -1027,6 +1027,10 @@ describe("whole-lane SRD Stat Block scoped fidelity", () => {
         "The elemental makes two attacks, using Slam in any combination.",
       ),
     ).not.toMatchObject(slamOrRockLaunch);
+    expect(projectMultiattack("Hydra")).toMatchObject({
+      dispatches: [{ procedureName: "Bite", count: 1 }],
+      perLivingHead: true,
+    });
     expect(projectMultiattack("Tarrasque")).toMatchObject({
       dispatches: [
         { procedureName: "Bite", count: 1 },
@@ -3377,6 +3381,48 @@ describe("whole-lane SRD Stat Block scoped fidelity", () => {
           {
             kind: "malformed-evidence",
             field: "legendaryActionUses.usesInLair",
+            evidence: "0",
+          },
+        ],
+      },
+      {
+        name: "Adult Red Dragon",
+        mutate: (line: string) =>
+          line.startsWith("**_Legendary Resistance")
+            ? line.replace("4/Day in Lair", "3/Day in Lair")
+            : line,
+        expected: [
+          {
+            kind: "malformed-evidence",
+            field: "traits.uses.usesInLair",
+            evidence: "3",
+          },
+        ],
+      },
+      {
+        name: "Adult Red Dragon",
+        mutate: (line: string) =>
+          line.startsWith("**_Legendary Resistance")
+            ? line.replace(" (3/Day, or 4/Day in Lair)", "")
+            : line,
+        expected: [
+          {
+            kind: "malformed-evidence",
+            field: "traits.uses",
+            evidence: "Legendary Resistance",
+          },
+        ],
+      },
+      {
+        name: "Adult Red Dragon",
+        mutate: (line: string) =>
+          line.startsWith("**_Legendary Resistance")
+            ? line.replace("(3/Day, or 4/Day in Lair)", "(0/Day)")
+            : line,
+        expected: [
+          {
+            kind: "malformed-evidence",
+            field: "traits.uses.usesOutsideLair",
             evidence: "0",
           },
         ],

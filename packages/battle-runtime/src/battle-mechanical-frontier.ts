@@ -14,6 +14,7 @@ import { projectMechanicalAttackActionOption } from "./battle-mechanical-attack-
 import type {
   BattleCheckOrSaveAddedDieHoleOptions,
   BattleD20TestAddedDieHoleOptions,
+  BattleFailedSavingThrowSuccessHoleOptions,
   BattleSavingThrowRerollHoleOptions,
   BattleHole,
   BattleInputFrontier,
@@ -221,7 +222,10 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       directedMoveDirectionChoice: (value) =>
         projectHoleWithoutPresentationLabel(value),
-      grappleOutcome: (value) => projectHoleWithoutPresentationLabel(value),
+      grappleOutcome: (value) =>
+        value.mode === "grappleSave"
+          ? projectMechanicalD20Hole(value)
+          : projectHoleWithoutPresentationLabel(value),
       heldObjectFacts: (value) => projectHoleWithoutPresentationLabel(value),
       frightenedSourceSight: (value) =>
         projectHoleWithoutPresentationLabel(value),
@@ -264,7 +268,7 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
       savingThrowOutcome: (value) => projectMechanicalSavingThrowHole(value),
       selfTransformationModeChoice: (value) =>
         projectHoleWithoutPresentationLabel(value),
-      shoveOutcome: (value) => projectHoleWithoutPresentationLabel(value),
+      shoveOutcome: (value) => projectMechanicalD20Hole(value),
       skillChoice: (value) => projectHoleWithoutPresentationLabel(value),
       spatialMeleeSpellAttackProxyPosition: (value) =>
         projectHoleWithoutPresentationLabel(value),
@@ -288,7 +292,7 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
       targetChoice: (value) => projectHoleWithoutPresentationLabel(value),
       targetSpatialFacts: (value) => projectHoleWithoutPresentationLabel(value),
       targetingSaveInterdictionOutcome: (value) =>
-        projectHoleWithoutPresentationLabel(value),
+        projectMechanicalD20Hole(value),
       teleportDestination: (value) =>
         projectHoleWithoutPresentationLabel(value),
       temporaryAbilityCheckRollModeActiveEffectCount: (value) =>
@@ -344,28 +348,26 @@ function projectNestedPresentationLabel<
 type MechanicalHoleProjection<Hole extends { readonly label: string }> =
   Hole extends unknown ? Omit<Hole, "label"> : never;
 
-type BattleMechanicalD20Hole = Extract<
-  BattleMechanicalOrdinaryHole,
-  {
-    readonly kind:
-      | "abilityCheck"
-      | "concentrationSavingThrow"
-      | "deathSavingThrow"
-      | "spellcastingAbilityCheck";
-  }
->;
-
-function projectMechanicalD20Hole(
-  hole: Extract<
-    BattleHole,
-    {
+/** The rolls that carry after-roll options; a check to escape a grapple has none. */
+type D20HoleDiscriminator =
+  | {
       readonly kind:
         | "abilityCheck"
         | "concentrationSavingThrow"
         | "deathSavingThrow"
-        | "spellcastingAbilityCheck";
+        | "shoveOutcome"
+        | "spellcastingAbilityCheck"
+        | "targetingSaveInterdictionOutcome";
     }
-  >,
+  | { readonly kind: "grappleOutcome"; readonly mode: "grappleSave" };
+
+type BattleMechanicalD20Hole = Extract<
+  BattleMechanicalOrdinaryHole,
+  D20HoleDiscriminator
+>;
+
+function projectMechanicalD20Hole(
+  hole: Extract<BattleHole, D20HoleDiscriminator>,
 ): BattleMechanicalD20Hole {
   const { label, d20TestNaturalOneRerolls, ...mechanical } = hole;
   void label;
@@ -380,6 +382,9 @@ function projectMechanicalD20Hole(
         }),
     ...("failedSavingThrowRerolls" in hole
       ? mechanicalFailedSavingThrowRerollOptions(hole)
+      : {}),
+    ...("failedSavingThrowSuccesses" in hole
+      ? mechanicalFailedSavingThrowSuccessOptions(hole)
       : {}),
     ...("bardicInspirationDice" in hole
       ? mechanicalBardicInspirationDieOptions(hole)
@@ -427,6 +432,19 @@ function mechanicalFailedSavingThrowRerollOptions(
     : {
         failedSavingThrowRerolls: [
           projectNestedPresentationLabel(options.failedSavingThrowRerolls[0]),
+        ] as const,
+      };
+}
+
+/** A saving throw hole's choice to succeed on a failure, without its label. */
+function mechanicalFailedSavingThrowSuccessOptions(
+  options: BattleFailedSavingThrowSuccessHoleOptions,
+) {
+  return options.failedSavingThrowSuccesses === undefined
+    ? {}
+    : {
+        failedSavingThrowSuccesses: [
+          projectNestedPresentationLabel(options.failedSavingThrowSuccesses[0]),
         ] as const,
       };
 }
@@ -589,6 +607,7 @@ function projectMechanicalSavingThrowHole(
   const mechanical = {
     ...withoutLabel,
     ...mechanicalFailedSavingThrowRerollOptions(hole),
+    ...mechanicalFailedSavingThrowSuccessOptions(hole),
     ...mechanicalBardicInspirationDieOptions(hole),
     ...mechanicalD20TestFeatureDieOptions(hole),
   };

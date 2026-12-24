@@ -27,6 +27,7 @@ import {
   GRAPPLE_OUTCOME_HOLE_ID,
 } from "./battle-reducer/battle-runtime-protocol.ts";
 import {
+  ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DECISION_HOLE_ID,
   ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_TARGET_HOLE_ID,
   CUNNING_STRIKE_END_TURN_COVER_HOLE_ID,
   CUNNING_STRIKE_OPTION_HOLE_ID,
@@ -41,7 +42,7 @@ import { attackFillSet } from "./battle-reducer/attack-fill-set.ts";
 import { triggeredUseFollowUp } from "./battle-reducer/triggered-use-stage.ts";
 import { sourceDamageRollPenaltyRollHole } from "./battle-reducer/damage-helpers.ts";
 import {
-  saveMetamagicSelectionState,
+  spellSaveSelectionState,
   resolveSavingThrowOutcomes,
 } from "./battle-reducer/spells-resolve-save-gates.ts";
 import { supportedSpellActs } from "./battle-reducer/spells-profiles.ts";
@@ -90,7 +91,7 @@ type SavingThrowInvocation = Parameters<
   typeof resolveSavingThrowOutcomes
 >[0]["invocation"];
 type SaveMetamagicInvocation = Parameters<
-  typeof saveMetamagicSelectionState
+  typeof spellSaveSelectionState
 >[0]["invocation"];
 type SpellAct = ReturnType<typeof spellAct>;
 
@@ -624,6 +625,28 @@ describe("battle replay and spell route frontiers", () => {
     expect(attackFillSet([grapple], fighterId, state)).toEqual({
       tag: "invalid",
       message: "Grapple outcome fill uses an unexpected Attack hole.",
+    });
+  });
+
+  test("declines a redirect without a target, and not once its target is named", () => {
+    const state = fighterVsGoblinBattle();
+    const used = {
+      ...malformedUnitDecisionFill(
+        ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_DECISION_HOLE_ID,
+      ),
+      value: "use",
+    } as const;
+    const target = malformedTargetChoiceFill(
+      ATTACK_DAMAGE_REDUCTION_ZERO_DAMAGE_REDIRECT_TARGET_HOLE_ID,
+    );
+    const declined = malformedUnitDecisionFill(target.holeId);
+    expect(attackFillSet([used, declined], fighterId, state).tag).not.toBe(
+      "invalid",
+    );
+    expect(attackFillSet([used, target, declined], fighterId, state)).toEqual({
+      tag: "invalid",
+      message:
+        "Only a chosen use whose target isn't named yet can be declined at its target question.",
     });
   });
 
@@ -1182,37 +1205,44 @@ describe("save-gate outcome validation frontiers", () => {
       sorceryPointCost: resourceCount(2),
     };
     expect(
-      saveMetamagicSelectionState({
+      spellSaveSelectionState({
         state: burningHands.session.state,
         actorId: spellCasterId,
         invocation: burningHandsInvocation,
         fills: [],
         metamagicApplications: undefined,
         targetId: undefined,
+        storedGlyphRelease: false,
+        battleObserverSenses: undefined,
       }),
     ).toEqual({
       tag: "ok",
       carefulSpellProtectedTargetIds: [],
       heightenedSpellTargetId: undefined,
+      featureProtectedTargetIds: [],
     });
     expect(
-      saveMetamagicSelectionState({
+      spellSaveSelectionState({
         state: burningHands.session.state,
         actorId: spellCasterId,
         invocation: burningHandsInvocation,
         fills: [],
         metamagicApplications: [careful],
         targetId: undefined,
+        storedGlyphRelease: false,
+        battleObserverSenses: undefined,
       }),
     ).toMatchObject({ tag: "needsHoles" });
     expect(
-      saveMetamagicSelectionState({
+      spellSaveSelectionState({
         state: burningHands.session.state,
         actorId: spellCasterId,
         invocation: burningHandsInvocation,
         fills: [],
         metamagicApplications: [heightened],
         targetId: undefined,
+        storedGlyphRelease: false,
+        battleObserverSenses: undefined,
       }),
     ).toMatchObject({ tag: "needsHoles" });
   });

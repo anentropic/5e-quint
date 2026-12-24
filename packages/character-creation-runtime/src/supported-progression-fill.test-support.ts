@@ -21,6 +21,7 @@ import {
   type CharacterBuild,
   type CharacterDraftChoicePath,
   type CharacterProgression,
+  type CreationBatchFillIssue,
   type CreationChoiceOptionId,
   type CreationFill,
   type CreationHole,
@@ -38,6 +39,7 @@ import {
   BACKGROUND_EQUIPMENT_CHOICE_KEY,
   CLASS_EQUIPMENT_CHOICE_KEY,
   CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
+  ELDRITCH_INVOCATIONS_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
   PHASE1_ALIGNMENT_OPTION_ID,
   PHASE1_BACKGROUND_SOLDIER_UNIT_ID,
@@ -50,6 +52,10 @@ import {
   type CharacterCreationSupportProfile,
 } from "./support-gates.ts";
 import { soldierBackgroundFixtureOptionIds } from "./background-fixture.test-support.ts";
+import {
+  CREATION_ELDRITCH_INVOCATION_OPTIONS,
+  type EldritchInvocationOption,
+} from "./eldritch-invocations.ts";
 
 /**
  * Canonical supported-progression fill helpers (issue #528, Step 2): one
@@ -61,6 +67,30 @@ import { soldierBackgroundFixtureOptionIds } from "./background-fixture.test-sup
  * invalid test fixtures; production APIs keep their `Result`/tagged-union
  * boundaries.
  */
+
+const needsOnlyWarlockLevel = (option: EldritchInvocationOption) =>
+  option.prerequisites.every(
+    (prerequisite) => prerequisite.kind === "minimumWarlockLevel",
+  );
+const LEVEL_ONLY_ELDRITCH_INVOCATION_OPTION_IDS = [
+  ...CREATION_ELDRITCH_INVOCATION_OPTIONS.filter(
+    (option) => option.prerequisites.length === 0,
+  ),
+  ...CREATION_ELDRITCH_INVOCATION_OPTIONS.filter(
+    (option) =>
+      option.prerequisites.length > 0 && needsOnlyWarlockLevel(option),
+  ),
+].map((option) => option.optionId);
+
+function defaultUnitChoiceOptionIds(
+  choiceKey: UnitChoiceKey,
+): readonly CreationChoiceOptionId[] | undefined {
+  if (choiceKey === EQUIPMENT_PURCHASE_CHOICE_KEY)
+    return [creationChoiceOptionId("weapon_dagger")];
+  return choiceKey === ELDRITCH_INVOCATIONS_CHOICE_KEY
+    ? LEVEL_ONLY_ELDRITCH_INVOCATION_OPTION_IDS
+    : undefined;
+}
 
 export type PreferredSupportedFillOptionIdsBySource = Readonly<
   Partial<Record<UnitChoiceSourceKey, readonly CreationChoiceOptionId[]>>
@@ -414,9 +444,7 @@ export function supportedFillForHole(input: {
       return (
         preferred ??
         (input.fixtureOptionIds ?? soldierBackgroundFixtureOptionIds)(source) ??
-        (source.choiceKey === EQUIPMENT_PURCHASE_CHOICE_KEY
-          ? [creationChoiceOptionId("weapon_dagger")]
-          : undefined)
+        defaultUnitChoiceOptionIds(source.choiceKey)
       );
     }),
     // Loadout holes carry granted equipment rather than chooser preferences, so
@@ -469,14 +497,7 @@ export function completeSupportedProgressionDraft(input: {
   ) => boolean;
   readonly supportProfile?: CharacterCreationSupportProfile;
 }): CharacterDraft {
-  const classPath: ProgressionCreationFill["classPath"] = [
-    input.progression.startingClass,
-    ...input.progression.advancements.map(({ classUnitId, hitPointRule }) =>
-      hitPointRule.tag === "rolledHigherLevelGain"
-        ? { classUnitId, hitPointRule }
-        : classUnitId,
-    ),
-  ];
+  const classPath = progressionFillClassPath(input.progression);
 
   const standardArrayAssignment =
     input.standardArrayAssignment ??
@@ -532,13 +553,44 @@ export function completeSupportedProgressionDraft(input: {
   });
 }
 
-export function completeCreationDraftWithFill(input: {
+export function progressionFillClassPath(
+  progression: CharacterProgression,
+): ProgressionCreationFill["classPath"] {
+  return [
+    progression.startingClass,
+    ...progression.advancements.map(({ classUnitId, hitPointRule }) =>
+      hitPointRule.tag === "rolledHigherLevelGain"
+        ? { classUnitId, hitPointRule }
+        : classUnitId,
+    ),
+  ];
+}
+
+type CreationDraftFillInput = {
   readonly draftId: string;
   readonly unitLibrary: UnitCatalog;
   readonly fillForHole: (hole: CreationHole) => CreationFill;
   readonly selectLoadout?: (source: LoadoutSource) => boolean;
   readonly supportProfile?: CharacterCreationSupportProfile;
-}): CharacterDraft {
+};
+
+export function completeCreationDraftWithFill(
+  input: CreationDraftFillInput,
+): CharacterDraft {
+  const result = fillCreationDraftUntilComplete(input);
+  if (result.tag === "rejected")
+    throw new Error(
+      `Expected accepted character-creation fill batch, received ${JSON.stringify(result.issues)}`,
+    );
+  return result.draft;
+}
+
+export function fillCreationDraftUntilComplete(input: CreationDraftFillInput):
+  | { readonly tag: "complete"; readonly draft: CharacterDraft }
+  | {
+      readonly tag: "rejected";
+      readonly issues: readonly CreationBatchFillIssue[];
+    } {
   const support =
     input.supportProfile === undefined
       ? {}
@@ -555,7 +607,7 @@ export function completeCreationDraftWithFill(input: {
       ...support,
     });
     if (holes.length === 0) {
-      return draft;
+      return { tag: "complete", draft };
     }
 
     const claimedLoadoutSlots = new Set<LoadoutSource["slot"]>();
@@ -567,15 +619,16 @@ export function completeCreationDraftWithFill(input: {
       }
       return [input.fillForHole(hole)];
     });
-    draft = requireAcceptedBatch(
-      fillCreationHoles({
-        draft,
-        unitLibrary: input.unitLibrary,
-        expectedRevision: draft.revision,
-        fills,
-        ...support,
-      }),
-    );
+    const batch = fillCreationHoles({
+      draft,
+      unitLibrary: input.unitLibrary,
+      expectedRevision: draft.revision,
+      fills,
+      ...support,
+    });
+    if (batch.tag === "rejected")
+      return { tag: "rejected", issues: batch.issues };
+    draft = batch.draft;
   }
 
   throw new Error(

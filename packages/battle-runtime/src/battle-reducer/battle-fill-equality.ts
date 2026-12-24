@@ -4,6 +4,7 @@ import type {
   BattleCunningStrikeOptionChoice,
   BattleD20RollModifierDiceRoll,
   BattleD20TestDieRerollDecision,
+  BattleD20TestOutcome,
   BattleD20TestOutcomeRerollDecision,
   BattleD20TestRollRerollDecision,
   BattleFill,
@@ -17,6 +18,10 @@ import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import { Match } from "effect";
 import { sameMultisetBy } from "../mechanical-equality.ts";
 import { d20TestRollsEqual } from "@dnd/shared-algebras/runtime-hole-algebra";
+import {
+  d20TestOutcomeThatStands,
+  isD20TestOutcome,
+} from "./d20-test-rolls-that-stand.ts";
 import { opportunityAttackThreatEqual } from "./opportunity-attack-equality.ts";
 
 /**
@@ -134,19 +139,7 @@ export function battleContinuationFillEquals(
       concentrationSavingThrow: (left) =>
         b.kind === "concentrationSavingThrow" &&
         left.holeId === b.holeId &&
-        left.value.succeeded === b.value.succeeded &&
-        d20TestRollsEqual(left.value.d20TestRoll, b.value.d20TestRoll) &&
-        left.value.withoutRoll === b.value.withoutRoll &&
-        rerollDecisionListsEqual(
-          left.value.d20TestRerolls,
-          b.value.d20TestRerolls,
-          d20TestOutcomeRerollDecisionsEqual,
-        ) &&
-        rerollDecisionListsEqual(
-          left.value.d20TestAddedDice,
-          b.value.d20TestAddedDice,
-          d20TestAddedDieDecisionsEqual,
-        ),
+        savingThrowRollsAndDecisionsEqual(left.value, b.value),
       savingThrowOutcome: (left) =>
         b.kind === "savingThrowOutcome" &&
         left.holeId === b.holeId &&
@@ -240,7 +233,8 @@ export function battleContinuationFillEquals(
       grappleOutcome: (left) =>
         b.kind === "grappleOutcome" &&
         left.holeId === b.holeId &&
-        left.value.succeeded === b.value.succeeded &&
+        canonicalStructuralKey(left.value) ===
+          canonicalStructuralKey(b.value) &&
         sameMultisetBy(
           left.relationshipFacts ?? [],
           b.relationshipFacts ?? [],
@@ -308,6 +302,9 @@ const BATTLE_REROLL_DECISION_FILL_KINDS = [
   "concentrationSavingThrow",
   "savingThrowOutcome",
   "deathSavingThrow",
+  "grappleOutcome",
+  "shoveOutcome",
+  "targetingSaveInterdictionOutcome",
 ] as const satisfies ReadonlyArray<BattleFill["kind"]>;
 
 export type BattleRerollDecisionFill = Extract<
@@ -325,8 +322,10 @@ export function isBattleRerollDecisionFill(
 /**
  * Whether a fill submitted again for a hole the pending frontier asks again
  * keeps the accepted fill: it is the same fill, except that it may add
- * after-roll decisions after the accepted ones, and an ability check the
- * table's range facts for the reactors who could lower it.
+ * after-roll decisions after the accepted ones. With them, an ability check may
+ * add the table's range facts for the reactors who could lower it, and a saving
+ * throw may bring its margin and what its failure does up to date with the roll
+ * that then stands.
  */
 export function battleResubmittedFillKeepsAcceptedFill(
   accepted: BattleFill,
@@ -346,6 +345,31 @@ export function battleResubmittedFillKeepsAcceptedFill(
     canonicalStructuralKey(accepted) ===
       canonicalStructuralKey(atAcceptedDecisions)
   );
+}
+
+/**
+ * The answers suspended work kept, with the submitted ones: a kept roll asked
+ * again is answered by its resubmission, a repeated answer adds nothing, and
+ * the rest are new.
+ */
+export function battleKeptAnswersWithSubmitted(
+  kept: readonly BattleFill[],
+  submitted: readonly BattleFill[],
+): readonly BattleFill[] {
+  return [
+    ...kept.map(
+      (answer) =>
+        submitted.find((fill) =>
+          battleResubmittedFillKeepsAcceptedFill(answer, fill),
+        ) ?? answer,
+    ),
+    ...submitted.filter(
+      (fill) =>
+        !kept.some((answer) =>
+          battleResubmittedFillKeepsAcceptedFill(answer, fill),
+        ),
+    ),
+  ];
 }
 
 /**
@@ -400,18 +424,11 @@ function resubmittedFillAtAcceptedDecisions(
           : { ...fill, value };
       },
       concentrationSavingThrow: (fill) => {
-        const value = valueAtAcceptedAddedDice(
-          valueAtAcceptedRerolls(
-            fill.value,
-            accepted.kind === "concentrationSavingThrow"
-              ? accepted.value.d20TestRerolls
-              : undefined,
-            d20TestOutcomeRerollDecisionsEqual,
-          ),
+        const value = savingThrowOutcomeAtAcceptedDecisions(
+          fill.value,
           accepted.kind === "concentrationSavingThrow"
-            ? accepted.value.d20TestAddedDice
+            ? accepted.value
             : undefined,
-          d20TestAddedDieDecisionsEqual,
         );
         return value === null ? null : { ...fill, value };
       },
@@ -421,14 +438,9 @@ function resubmittedFillAtAcceptedDecisions(
             ? accepted.value.outcomes
             : undefined;
         const outcomes = fill.value.outcomes.map((outcome, index) =>
-          valueAtAcceptedAddedDice(
-            valueAtAcceptedRerolls(
-              outcome,
-              acceptedOutcomes?.[index]?.d20TestRerolls,
-              d20TestOutcomeRerollDecisionsEqual,
-            ),
-            acceptedOutcomes?.[index]?.d20TestAddedDice,
-            d20TestAddedDieDecisionsEqual,
+          savingThrowWithMarginAtAcceptedDecisions(
+            outcome,
+            acceptedOutcomes?.[index],
           ),
         );
         return outcomes.includes(null)
@@ -449,7 +461,161 @@ function resubmittedFillAtAcceptedDecisions(
             : undefined,
           d20TestAddedDieDecisionsEqual,
         ),
+      grappleOutcome: (fill) => {
+        // A check to escape brings no decisions.
+        if (!isD20TestOutcome(fill.value)) return fill;
+        const value = savingThrowOutcomeAtAcceptedDecisions(
+          fill.value,
+          accepted.kind === "grappleOutcome" && isD20TestOutcome(accepted.value)
+            ? accepted.value
+            : undefined,
+        );
+        return value === null ? null : { ...fill, value };
+      },
+      shoveOutcome: (fill) => {
+        const { failedEffect, ...savingThrow } = fill.value;
+        const acceptedValue =
+          accepted.kind === "shoveOutcome" ? accepted.value : undefined;
+        const value = savingThrowWithFailureAtAcceptedDecisions({
+          failureKey: "failedEffect",
+          savingThrow,
+          failure: failedEffect,
+          accepted: acceptedValue,
+          acceptedFailure: acceptedValue?.failedEffect,
+        });
+        return value === null ? null : { ...fill, value };
+      },
+      targetingSaveInterdictionOutcome: (fill) => {
+        const { failedOutcome, ...savingThrow } = fill.value;
+        const acceptedValue =
+          accepted.kind === "targetingSaveInterdictionOutcome"
+            ? accepted.value
+            : undefined;
+        const value = savingThrowWithFailureAtAcceptedDecisions({
+          failureKey: "failedOutcome",
+          savingThrow,
+          failure: failedOutcome,
+          accepted: acceptedValue,
+          acceptedFailure: acceptedValue?.failedOutcome,
+        });
+        return value === null ? null : { ...fill, value };
+      },
     }),
+  );
+}
+
+/**
+ * A saving throw's outcome with only the accepted after-roll decisions, when
+ * the resubmitted ones extend them. An accepted choice to succeed stays as it
+ * is; without one, the resubmission may add it.
+ */
+function savingThrowOutcomeAtAcceptedDecisions(
+  outcome: BattleD20TestOutcome,
+  accepted: BattleD20TestOutcome | undefined,
+): object | null {
+  const { failedSavingThrowSuccess, ...undecided } = outcome;
+  return valueAtAcceptedAddedDice(
+    valueAtAcceptedRerolls(
+      accepted?.failedSavingThrowSuccess === undefined
+        ? undecided
+        : { ...undecided, failedSavingThrowSuccess },
+      accepted?.d20TestRerolls,
+      d20TestOutcomeRerollDecisionsEqual,
+    ),
+    accepted?.d20TestAddedDice,
+    d20TestAddedDieDecisionsEqual,
+  );
+}
+
+function decisionsAfterAccepted<Decision>(
+  resubmitted: readonly Decision[] = [],
+  accepted: readonly Decision[] = [],
+): readonly Decision[] {
+  return resubmitted.slice(accepted.length);
+}
+
+/** The decisions a resubmission adds to a saving throw's accepted ones. */
+function savingThrowDecisionsAdded(
+  outcome: BattleD20TestOutcome,
+  accepted: BattleD20TestOutcome | undefined,
+) {
+  const choiceToSucceed =
+    accepted?.failedSavingThrowSuccess === undefined
+      ? outcome.failedSavingThrowSuccess
+      : undefined;
+  return [
+    ...decisionsAfterAccepted(outcome.d20TestRerolls, accepted?.d20TestRerolls),
+    ...decisionsAfterAccepted(
+      outcome.d20TestAddedDice,
+      accepted?.d20TestAddedDice,
+    ),
+    ...(choiceToSucceed === undefined ? [] : [choiceToSucceed]),
+  ];
+}
+
+/** The outcome with one fact as the accepted outcome has it, or without it. */
+function outcomeWithAcceptedFact(
+  outcome: object,
+  key: "failedByFiveOrMore" | "failedEffect" | "failedOutcome",
+  acceptedFact: unknown,
+): object {
+  return {
+    ...Object.fromEntries(
+      Object.entries(outcome).filter(([name]) => name !== key),
+    ),
+    ...(acceptedFact === undefined ? {} : { [key]: acceptedFact }),
+  };
+}
+
+/**
+ * A saving throw's outcome with only the accepted after-roll decisions. Its
+ * margin describes the roll that stands, so a reroll or an added die may
+ * change it; the check of the outcome judges the new one.
+ */
+function savingThrowWithMarginAtAcceptedDecisions(
+  outcome: BattleSavingThrowOutcome,
+  accepted: BattleSavingThrowOutcome | undefined,
+): object | null {
+  const value = savingThrowOutcomeAtAcceptedDecisions(outcome, accepted);
+  const rollChanged = savingThrowDecisionsAdded(outcome, accepted).some(
+    ({ kind }) => kind !== "decline" && kind !== "succeed",
+  );
+  return value === null || !rollChanged
+    ? value
+    : outcomeWithAcceptedFact(
+        value,
+        "failedByFiveOrMore",
+        accepted?.failedByFiveOrMore,
+      );
+}
+
+/**
+ * A saving throw's outcome with only the accepted after-roll decisions, and
+ * with what its failure does as the accepted outcome has it. That is needed
+ * only once the save stands failed, so the resubmission may add it, may correct
+ * it while it adds a decision, and may leave it out once the save stands
+ * successful.
+ */
+function savingThrowWithFailureAtAcceptedDecisions<Failure>(input: {
+  readonly failureKey: "failedEffect" | "failedOutcome";
+  readonly savingThrow: BattleD20TestOutcome;
+  readonly failure: Failure | undefined;
+  readonly accepted: BattleD20TestOutcome | undefined;
+  readonly acceptedFailure: Failure | undefined;
+}): object | null {
+  const value = savingThrowOutcomeAtAcceptedDecisions(
+    input.savingThrow,
+    input.accepted,
+  );
+  if (value === null || input.acceptedFailure === undefined) return value;
+  const mayDiffer =
+    input.failure === undefined
+      ? d20TestOutcomeThatStands(input.savingThrow).succeeded
+      : savingThrowDecisionsAdded(input.savingThrow, input.accepted).length > 0;
+  return outcomeWithAcceptedFact(
+    value,
+    input.failureKey,
+    mayDiffer ? input.acceptedFailure : input.failure,
   );
 }
 
@@ -656,9 +822,21 @@ function savingThrowOutcomesEqual(
   return (
     b !== undefined &&
     a.targetId === b.targetId &&
+    a.failedByFiveOrMore === b.failedByFiveOrMore &&
+    savingThrowRollsAndDecisionsEqual(a, b)
+  );
+}
+
+/** Whether two answers give a saving throw the same roll, ruling and after-roll decisions. */
+function savingThrowRollsAndDecisionsEqual(
+  a: BattleD20TestOutcome,
+  b: BattleD20TestOutcome,
+): boolean {
+  return (
     a.succeeded === b.succeeded &&
     d20TestRollsEqual(a.d20TestRoll, b.d20TestRoll) &&
     a.withoutRoll === b.withoutRoll &&
+    a.failedSavingThrowSuccess?.kind === b.failedSavingThrowSuccess?.kind &&
     rerollDecisionListsEqual(
       a.d20TestRerolls,
       b.d20TestRerolls,

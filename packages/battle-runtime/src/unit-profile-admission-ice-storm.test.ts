@@ -45,12 +45,12 @@ describe("Ice Storm", () => {
 
     expect(savingThrow).toMatchObject({
       ability: "dex",
-      dc: { kind: "caster_spell_save_dc" },
+      dc: { kind: "fixed", dc: 13 },
     });
     expect(spellHoleInvocation(session, [savingThrow])).toEqual(
       expect.objectContaining({
         procedure: "saveGatedDamage",
-        resource: { tag: "spellSlot", slotLevel: 5 },
+        resource: { tag: "spellSlot", slotPool: "spellcasting", slotLevel: 5 },
         ability: "dex",
         targeting: {
           kind: "pointOriginCylinder",

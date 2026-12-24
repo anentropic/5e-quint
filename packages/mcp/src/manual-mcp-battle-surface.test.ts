@@ -7,7 +7,17 @@ import {
 // KERNEL-COVERAGE: parity-witness BATTLE.FEATURE.WEAPON_MASTERY_GRAZE
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { battleRuntimeSessionForTest } from "@dnd/battle-runtime/test-support";
-import { characterBattleFeatureInitForTest } from "../../battle-runtime/src/battle-runtime.test-support.ts";
+import {
+  attackExecutionSelectionForSubjectForTest,
+  characterBattleFeatureInitForTest,
+  characterSeed,
+  movementFill,
+  startBattleSessionRight,
+} from "../../battle-runtime/src/battle-runtime.test-support.ts";
+import {
+  attackSubject,
+  monster,
+} from "../../battle-runtime/src/stat-block-attack-rider.test-support.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { decodeUnitRecordSync } from "@dnd/surface/surface/schema";
 import type { UnitRecord } from "@dnd/surface/surface/types";
@@ -743,6 +753,87 @@ describe("manual MCP battle surface coverage", () => {
     );
   });
 
+  test("an Opportunity Attack counts a straight move stated with its choice, and its hit stops the walk", () => {
+    const root = createMcpPlaySessionRoot();
+    const session = startBattleSessionRight({
+      battleId: battleId("synthetic-stopped-walk"),
+      combatants: [
+        characterSeed({ initiative: 20 }),
+        monster("elk", goblinId, 10),
+      ],
+    });
+    root.sessionStore.storeActiveBattle(session);
+    const selection = attackExecutionSelectionForSubjectForTest(
+      attackSubject(session.state, "Ram"),
+    );
+    const move = requireBattleActFrontier(
+      call(root, "discover_battle_acts", {}),
+    ).acts.find(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" && subject.command === "move",
+    );
+    if (move === undefined) throw new Error("Expected the fighter's Move act.");
+    const interrupted = call(root, "fill_battle_hole", {
+      subject: move.subject,
+      fill: movementFill(requireHole(move.initialHoles, "movement"), {
+        distanceFeet: 30,
+        provokedOpportunityAttacks: [
+          {
+            reactorId: goblinId,
+            distanceFeet: movementFeet(5),
+            ...selection,
+          },
+        ],
+      }),
+    });
+    const { decisionHole } = requireBattleInterruptFrontier(interrupted);
+    const attacked = call(root, "fill_battle_hole", {
+      subject: move.subject,
+      fill: {
+        kind: "interruptDecision",
+        holeId: decisionHole.holeId,
+        value: {
+          kind: "resolve",
+          responderId: goblinId,
+          choice: {
+            kind: "opportunityAttack",
+            selection,
+            fills: [
+              {
+                kind: "targetSpatialFacts",
+                holeId: "battle:attack:target",
+                spatialFacts: [
+                  {
+                    kind: "attackerMovedStraightTowardTarget",
+                    attackerId: goblinId,
+                    targetId: "fighter",
+                    movedFeet: 20,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    });
+    const { holes, replaySubject } = requireBattleHoles(attacked);
+    const resolved = call(root, "fill_battle_hole", {
+      subject: replaySubject,
+      fill: attackRollFill(requireHole(holes, "attackRoll").holeId, 25, 15),
+    });
+
+    expect(resolved.result.tag).toBe("resolved");
+    expect(resolved.envelope.checkpoint.combatants).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          combatantId: "fighter",
+          conditions: ["prone"],
+          movement: expect.objectContaining({ spentFeet: 0 }),
+        }),
+      ]),
+    );
+  });
+
   test("reopens a Horde Breaker damage frontier with earned Vex and spends it on the next attack against its target", () => {
     const seed = Result.getOrThrow(
       decodeDiceSeed(["12345678", "87654321", "11223344", "55667788"]),
@@ -1186,7 +1277,7 @@ describe("manual MCP battle surface coverage", () => {
     expect(warlock?.origin.kind).toBe("character");
     if (warlock?.origin.kind !== "character") return;
     expect(warlock.origin.spellcasting?.spellSlots).toEqual([
-      { spellLevel: 1, count: 1, expended: 0 },
+      { slotPool: "spellcasting", spellLevel: 1, count: 1, expended: 0 },
     ]);
   });
 
@@ -1277,7 +1368,14 @@ describe("manual MCP battle surface coverage", () => {
               origin: expect.objectContaining({
                 kind: "character",
                 spellcasting: expect.objectContaining({
-                  spellSlots: [{ spellLevel: 1, count: 1, expended: 1 }],
+                  spellSlots: [
+                    {
+                      slotPool: "spellcasting",
+                      spellLevel: 1,
+                      count: 1,
+                      expended: 1,
+                    },
+                  ],
                 }),
               }),
             }),
@@ -2181,7 +2279,7 @@ describe("manual MCP battle surface coverage", () => {
     expect(favoredEnemyOwnership?.unit.id).toBe("ranger_favored_enemy");
     expect(favoredEnemyResource.usesRemaining).toBe(1);
     expect(ranger.origin.spellcasting?.spellSlots).toEqual([
-      { spellLevel: 1, count: 1, expended: 0 },
+      { slotPool: "spellcasting", spellLevel: 1, count: 1, expended: 0 },
     ]);
   });
 

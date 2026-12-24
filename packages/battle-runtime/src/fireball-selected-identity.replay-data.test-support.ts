@@ -58,7 +58,7 @@ export const fireballSelectedIdentityReplay = {
               expect.objectContaining({
                 label: "Spell point-origin Sphere Saving Throw outcomes",
                 ability: "dex",
-                dc: { kind: "caster_spell_save_dc" },
+                dc: { kind: "fixed", dc: 13 },
               }),
             );
             expect(spellHoleInvocation(state, [savingThrow])).toEqual(
@@ -66,6 +66,7 @@ export const fireballSelectedIdentityReplay = {
                 procedure: "saveGatedDamage",
                 resource: {
                   tag: "spellSlot",
+                  slotPool: "spellcasting",
                   slotLevel: 3,
                 },
                 ability: "dex",

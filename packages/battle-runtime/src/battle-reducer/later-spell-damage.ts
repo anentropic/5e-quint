@@ -19,13 +19,15 @@ import type {
 import type { CombatantId } from "../identity.ts";
 import {
   addDamageAmountForType,
-  damageAmountByTypeAfterTargetAdjustments,
   damageByTypeWithCurseDamage,
+  damageTakenByTarget,
+  type DamageTaken,
 } from "./damage-helpers.ts";
 import {
   type SpellCurseDamage,
   spellCurseDamageFromGroups,
   spellCurseDamageGroupsIssue,
+  spellCurseDamageRiders,
   spellCurseDamageRidersForTargets,
   splitSpellDamageRoll,
   withSpellCurseDamageRiders,
@@ -39,9 +41,13 @@ import {
   validateLaterSpellDamageRollFill,
 } from "./spell-damage-roll-ability-modifier-uses.ts";
 
-/** A lasting spell's later damage roll, and the creatures it damages. */
+/**
+ * A lasting spell's later damage roll, and the creatures it damages. A roll
+ * with no source belongs to no spell (a monster attack's damage), so it takes
+ * no modifiers and no curse dice.
+ */
 export type LaterSpellDamageRoll = {
-  readonly source: LaterSpellDamageRollSource;
+  readonly source: LaterSpellDamageRollSource | null;
   readonly damage: { readonly expr: DiceExpr; readonly damageType: DamageType };
   readonly targetIds: readonly CombatantId[];
 };
@@ -50,11 +56,13 @@ function laterSpellCurseDamageRiders(
   state: BattleState,
   { source, targetIds }: LaterSpellDamageRoll,
 ): readonly SpellCurseDamageRider[] {
-  return spellCurseDamageRidersForTargets(
-    state,
-    source.sourceCombatantId,
-    targetIds,
-  );
+  return source === null
+    ? []
+    : spellCurseDamageRidersForTargets(
+        state,
+        source.sourceCombatantId,
+        targetIds,
+      );
 }
 
 /**
@@ -93,6 +101,68 @@ export function laterSpellDamageRollHole<
     ),
     laterSpellCurseDamageRiders(state, damageRoll),
   );
+}
+
+/**
+ * Damage a lasting spell deals later in an amount it fixes (Guardian of
+ * Faith's 20). No damage roll means no modifier to a roll, so the caster's
+ * curses on the creature are the only dice.
+ */
+export type LaterFixedSpellDamage = {
+  readonly sourceCombatantId: CombatantId;
+  readonly targetId: CombatantId;
+  readonly damage: { readonly amount: number; readonly damageType: DamageType };
+};
+
+/** Why a fill doesn't match the curse dice a lasting spell's fixed damage takes. */
+export function laterFixedSpellDamageIssue(
+  state: BattleState,
+  { sourceCombatantId, targetId }: LaterFixedSpellDamage,
+  fill: BattleRolledDiceFill,
+): string | null {
+  return spellCurseDamageGroupsIssue(
+    fill.value,
+    spellCurseDamageRiders(state, sourceCombatantId, targetId),
+  );
+}
+
+/**
+ * What a lasting spell's fixed damage comes to after the creature's save: what
+ * the spell deals, and what the creature takes of that and of the curses'
+ * damage. Its defences change only what it takes (ASSUMPTIONS.md A146).
+ */
+export function laterFixedSpellDamageAmounts(input: {
+  readonly state: BattleState;
+  readonly target: BattleCreatureState;
+  readonly fixedDamage: LaterFixedSpellDamage;
+  readonly curseFill: BattleRolledDiceFill | null;
+  readonly afterSave: (damage: number) => number;
+}): { readonly dealt: number; readonly taken: DamageTaken } {
+  const { state, target, fixedDamage, curseFill } = input;
+  const dealt = input.afterSave(fixedDamage.damage.amount);
+  const curseDamage =
+    curseFill === null
+      ? []
+      : spellCurseDamageFromGroups(
+          curseFill.value,
+          spellCurseDamageRiders(
+            state,
+            fixedDamage.sourceCombatantId,
+            fixedDamage.targetId,
+          ),
+        );
+  return {
+    dealt,
+    taken: damageTakenByTarget(
+      state,
+      target,
+      damageByTypeWithCurseDamage(
+        state,
+        addDamageAmountForType(new Map(), fixedDamage.damage.damageType, dealt),
+        curseDamage,
+      ),
+    ),
+  };
 }
 
 /** Why a later damage roll's fill doesn't match its hole. */
@@ -176,20 +246,20 @@ export function laterSpellRolledDamage(
  * The damage a later damage roll deals to the one creature it damages. Its
  * save changes the spell's own damage and leaves the curses' alone.
  */
-export function laterSpellDamageAmount(input: {
+export function laterSpellDamage(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageRoll: LaterSpellDamageRoll;
   readonly fill: BattleRolledDiceFill;
   readonly afterSave?: (rolledDamage: number) => number;
-}): number {
+}): DamageTaken {
   const { state, target, damageRoll, afterSave } = input;
   const { rolledDamage, curseDamage } = laterSpellRolledDamage(
     state,
     damageRoll,
     input.fill,
   );
-  return damageAmountByTypeAfterTargetAdjustments(
+  return damageTakenByTarget(
     state,
     target,
     damageByTypeWithCurseDamage(

@@ -10,7 +10,6 @@ import { spellProcedureExecutionFor } from "./battle-reducer/spell-procedure-pro
 import { characterSpellProcedure } from "./character-execution-admission.ts";
 import {
   characterBattleResourceInitFromAdmissionInput,
-  unitIsSupportedClassFeatureSpellFreeCastResource,
   classFeatureSpellFreeCastGrantsForUnit,
   characterBattleResourceForUnit,
 } from "./character-battle-resources.ts";
@@ -142,7 +141,7 @@ describe("battle runtime: Favored Enemy", () => {
         ?.usesRemaining,
     ).toBe(resourceCount(1));
     expect(ranger.origin.spellcasting?.spellSlots).toEqual([
-      { spellLevel: 1, count: 1, expended: 0 },
+      { slotPool: "spellcasting", spellLevel: 1, count: 1, expended: 0 },
     ]);
     expect(
       markedSession.state.currentTurnResources.spellSlotUsesThisTurn.some(
@@ -382,12 +381,7 @@ describe("battle runtime: Favored Enemy", () => {
       },
     };
 
-    expect(unitIsSupportedClassFeatureSpellFreeCastResource(favoredEnemy)).toBe(
-      true,
-    );
-    expect(
-      unitIsSupportedClassFeatureSpellFreeCastResource(mismatchedFreeCast),
-    ).toBe(false);
+    expect(characterBattleResourceSupportedForUnit(favoredEnemy)).toBe(true);
     expect(characterBattleResourceSupportedForUnit(mismatchedFreeCast)).toBe(
       false,
     );
@@ -432,9 +426,9 @@ describe("battle runtime: Favored Enemy", () => {
         grants: [...feature.mechanics.grants, ...feature.mechanics.grants],
       },
     };
-    expect(
-      unitIsSupportedClassFeatureSpellFreeCastResource(duplicateGrants),
-    ).toBe(false);
+    expect(characterBattleResourceSupportedForUnit(duplicateGrants)).toBe(
+      false,
+    );
     const shortRest = {
       ...feature,
       mechanics: {
@@ -446,9 +440,7 @@ describe("battle runtime: Favored Enemy", () => {
         ),
       },
     };
-    expect(unitIsSupportedClassFeatureSpellFreeCastResource(shortRest)).toBe(
-      false,
-    );
+    expect(characterBattleResourceSupportedForUnit(shortRest)).toBe(false);
   });
 
   test("Favored Enemy falls back to normal Hunter's Mark Spell Slot casting when free casts are exhausted", () => {
@@ -541,7 +533,7 @@ describe("battle runtime: Favored Enemy", () => {
         ?.usesRemaining,
     ).toBe(resourceCount(0));
     expect(ranger.origin.spellcasting?.spellSlots).toEqual([
-      { spellLevel: 1, count: 1, expended: 1 },
+      { slotPool: "spellcasting", spellLevel: 1, count: 1, expended: 1 },
     ]);
     expect(
       markedSession.state.currentTurnResources.spellSlotUsesThisTurn.some(
@@ -643,7 +635,7 @@ describe("battle runtime: Paladin's Smite", () => {
     }
     expect(paladinsSmiteResourceState.usesRemaining).toBe(resourceCount(0));
     expect(paladin.origin.spellcasting?.spellSlots).toEqual([
-      { spellLevel: 1, count: 1, expended: 0 },
+      { slotPool: "spellcasting", spellLevel: 1, count: 1, expended: 0 },
     ]);
     expect(
       resolved.state.currentTurnResources.spellSlotUsesThisTurn.some(

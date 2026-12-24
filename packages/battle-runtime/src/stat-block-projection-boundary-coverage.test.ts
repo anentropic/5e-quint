@@ -158,7 +158,7 @@ describe("Stat Block projection boundary coverage", () => {
           "Stat Block authored projection failed: battle initialization cannot apply a qualified condition Immunity without its qualifying state.",
       },
       {
-        reason: "unsupportedLairConditionalLegendaryActionUses" as const,
+        reason: "unresolvedLairPresence" as const,
         record: {
           ...source,
           statBlock: {
@@ -174,7 +174,7 @@ describe("Stat Block projection boundary coverage", () => {
           },
         },
         message:
-          "Stat Block authored projection failed: battle initialization does not own the lair context needed to select Legendary Action uses.",
+          "Stat Block authored projection failed: battle initialization requires the table to say whether the creature is in its lair, because its uses depend on it.",
       },
     ] as const;
 
@@ -672,7 +672,7 @@ describe("Stat Block projection boundary coverage", () => {
 
     const cases = [
       {
-        reason: "unsupportedLairConditionalLegendaryActionUses" as const,
+        reason: "unresolvedLairPresence" as const,
         record: {
           ...source,
           statBlock: {
@@ -688,7 +688,7 @@ describe("Stat Block projection boundary coverage", () => {
           },
         },
         message:
-          "Druid Wild Shape battle forms cannot select lair-conditional Legendary Action uses without lair context.",
+          "Druid Wild Shape battle forms cannot have uses that depend on the form being in its lair.",
       },
       {
         reason: "unsupportedFormRestrictedSpeed" as const,
@@ -948,6 +948,47 @@ describe("Stat Block projection boundary coverage", () => {
     if (Result.isFailure(unresolved)) {
       expect(wildShapeKnownFormsIssueMessage(unresolved.failure.issues)).toBe(
         "Druid Wild Shape battle forms require the GM's Table Decision selecting one authored Speed alternative.",
+      );
+    }
+  });
+
+  test("reports a Wild Shape form whose damage type choice is open", () => {
+    const source = assertStatBlockForTest(
+      statBlockCatalog,
+      statBlockId("stat_block_rat"),
+    );
+    const openChoiceForm: StatBlockRecord = {
+      ...source,
+      id: statBlockId("synthetic_open_damage_type_form"),
+      name: "Synthetic Open Damage Type Form",
+      provenance: {
+        kind: "synthetic-test",
+        section: "stat-block-projection-boundary-coverage",
+      },
+      statBlock: {
+        ...source.statBlock,
+        resistances: { kind: "choose_one_from", options: ["acid", "cold"] },
+      },
+    };
+    const result = battleAvailableDruidWildShapeKnownForms({
+      profile: druidWildShapeKnownFormProfile(),
+      forms: [openChoiceForm],
+    });
+    expect(result).toEqual(
+      Result.fail({
+        tag: "battleDruidWildShapeKnownFormsIssue",
+        issues: [
+          {
+            tag: "battleDruidWildShapeKnownFormIssue",
+            statBlockId: openChoiceForm.id,
+            reason: "unresolvedDamageTypeChoice",
+          },
+        ],
+      }),
+    );
+    if (Result.isFailure(result)) {
+      expect(wildShapeKnownFormsIssueMessage(result.failure.issues)).toBe(
+        "Druid Wild Shape battle forms require settled Resistances.",
       );
     }
   });

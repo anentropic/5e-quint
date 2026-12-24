@@ -17,6 +17,7 @@ import type {
 } from "../identity.ts";
 import {
   statBlockMultiattackListedProcedureRefs,
+  statBlockMultiattackOccurrencesForHeads,
   statBlockProcedureBinding,
   type StatBlockExecutionSnapshot,
   type StatBlockMultiattackProcedure,
@@ -152,6 +153,7 @@ export function statBlockMultiattackContinuationActionResourcesAreValid(
         statBlockMultiattack: () => true,
         classFeatureExtraAttack: () => false,
         monkFocusFlurryOfBlows: () => false,
+        statBlockHitGrantedAttack: () => true,
       }),
     ),
   );
@@ -186,6 +188,8 @@ export function actionResourceCollectionOwnershipActivityAndUniquenessAreValid(
         classFeatureExtraAttack: ({ sourceOwnerId }) =>
           sourceOwnerId === actorId,
         monkFocusFlurryOfBlows: ({ sourceOwnerId }) =>
+          sourceOwnerId === actorId,
+        statBlockHitGrantedAttack: ({ sourceOwnerId }) =>
           sourceOwnerId === actorId,
       }),
     ),
@@ -226,7 +230,10 @@ function statBlockMultiattackContinuationDispatchesAreValid(
     Match.whenOr({ kind: "listedOccurrence" }, { kind: "listedChoice" }, () =>
       listedOccurrenceMultiplicityIsValid(
         continuationResources,
-        firstBoundResource.value.sourceBinding.procedure.dispatchOccurrences,
+        statBlockMultiattackOccurrencesForHeads(
+          firstBoundResource.value.sourceBinding.procedure,
+          Number(execution.multipleHeads?.headsAtMultiattack ?? 0),
+        ),
       ),
     ),
     Match.exhaustive,

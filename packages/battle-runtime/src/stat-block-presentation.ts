@@ -3,7 +3,10 @@ import type {
   BoundCharacterWeaponAttackActionOption,
   SupportedAttackActionOption,
 } from "./battle-action-options.ts";
-import { UNARMED_STRIKE_NAME } from "./battle-action-options.ts";
+import {
+  statBlockChosenDamageType,
+  UNARMED_STRIKE_NAME,
+} from "./battle-action-options.ts";
 import { ammunitionRequirementForAttack } from "./battle-ammunition.ts";
 import type {
   AttackPresentationJoinIssue,
@@ -19,12 +22,11 @@ import {
   characterBoundWeaponAttacks,
   isCharacterBattleCreatureState,
 } from "./battle-reducer/creature-state-queries.ts";
-import { attackActionOptionName } from "./battle-reducer/statblock-attacks.ts";
 import type { CombatantId } from "./identity.ts";
 import { Match, Result } from "effect";
 import { PositiveInteger, type ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import type { StatBlockProcedureOrdinal } from "@dnd/surface/surface/stat-block-types";
-import type { WeaponRecord } from "@dnd/surface/surface/types";
+import type { DamageType, WeaponRecord } from "@dnd/surface/surface/types";
 import type { StatBlockProjectionIssue } from "./stat-block-execution-state.ts";
 import { statBlockTraitsAreSupported } from "./statblock-action-execution-support.ts";
 import type {
@@ -49,7 +51,15 @@ export type StatBlockPresentationAdmission = {
 
 type ExecutableStatBlockProcedure = Exclude<
   StatBlockProcedure,
-  { readonly kind: "unarmedStrike" | "effectOccurrenceSource" }
+  {
+    readonly kind: "unarmedStrike" | "emanationAura" | "effectOccurrenceSource";
+  }
+>;
+
+/** The procedures a creature uses. Its auras and effect sources aren't used. */
+type PresentedStatBlockProcedure = Exclude<
+  StatBlockProcedure,
+  { readonly kind: "emanationAura" | "effectOccurrenceSource" }
 >;
 
 export type StatBlockProcedurePresentationResult = Result.Result<
@@ -61,6 +71,17 @@ type CharacterWeaponAttackActionOption = Extract<
   SupportedAttackActionOption,
   { readonly kind: "weapon" }
 >;
+
+/** A procedure no authored action or Bonus Action gives a label. */
+function isUnlabeledStatBlockProcedure(
+  procedure: StatBlockProcedure,
+): procedure is Exclude<StatBlockProcedure, ExecutableStatBlockProcedure> {
+  return (
+    procedure.kind === "unarmedStrike" ||
+    procedure.kind === "emanationAura" ||
+    procedure.kind === "effectOccurrenceSource"
+  );
+}
 
 type CharacterBaseAttack = BoundCharacterWeaponAttackActionOption;
 
@@ -132,8 +153,7 @@ function statBlockProjectionIssues(
   }
   const admitted = procedureCoordinateIndex(
     execution.procedureBindings.flatMap((binding) =>
-      binding.procedure.kind === "unarmedStrike" ||
-      binding.procedure.kind === "effectOccurrenceSource"
+      isUnlabeledStatBlockProcedure(binding.procedure)
         ? []
         : [binding.procedure],
     ),
@@ -292,8 +312,7 @@ export function statBlockProcedurePresentations(
 ): StatBlockProcedurePresentationResult {
   if (admission.presentation === undefined) {
     const issues = admission.execution.procedureBindings.flatMap((binding) =>
-      binding.procedure.kind === "unarmedStrike" ||
-      binding.procedure.kind === "effectOccurrenceSource"
+      isUnlabeledStatBlockProcedure(binding.procedure)
         ? []
         : [
             {
@@ -332,16 +351,15 @@ export function statBlockProcedurePresentations(
 
 function isPresentedStatBlockProcedureBinding(
   binding: StatBlockExecutionState["procedureBindings"][number],
-): binding is StatBlockProcedureBindingFor<
-  Exclude<StatBlockProcedure, { readonly kind: "effectOccurrenceSource" }>
-> {
-  return binding.procedure.kind !== "effectOccurrenceSource";
+): binding is StatBlockProcedureBindingFor<PresentedStatBlockProcedure> {
+  return (
+    binding.procedure.kind !== "effectOccurrenceSource" &&
+    binding.procedure.kind !== "emanationAura"
+  );
 }
 
 function statBlockProcedurePresentationForBinding(
-  binding: StatBlockProcedureBindingFor<
-    Exclude<StatBlockProcedure, { readonly kind: "effectOccurrenceSource" }>
-  >,
+  binding: StatBlockProcedureBindingFor<PresentedStatBlockProcedure>,
   labels: ProcedureCoordinateIndex<
     BattleStatBlockPresentationSource["orderedProcedures"][number]
   >,
@@ -469,7 +487,13 @@ export function attackActionOptionPresentationName(
   attack: SupportedAttackActionOption,
 ): Result.Result<string, AttackPresentationJoinIssue> {
   if (attack.kind === "unarmedStrike") {
-    return Result.succeed(attackActionOptionName(attack));
+    return Result.succeed(
+      unarmedStrikePresentationName(
+        state,
+        actorId,
+        attack.effect.damage.damageType,
+      ),
+    );
   }
   if (attack.kind === "weapon") {
     const characterContext = context.characters.get(actorId);
@@ -500,13 +524,37 @@ export function attackActionOptionPresentationName(
       source.success,
     );
     return Result.succeed(
-      formatWeaponPresentationName(
+      formatPresentationName(
         characterWeaponItemName(attack, source.success),
         suffixes,
       ),
     );
   }
-  return statBlockAttackPresentationName(state, context, actorId, attack);
+  const name = statBlockAttackPresentationName(state, context, actorId, attack);
+  const damageType = statBlockChosenDamageType(attack);
+  return damageType === undefined
+    ? name
+    : Result.map(name, (statBlockName) =>
+        formatPresentationName(statBlockName, [damageType]),
+      );
+}
+
+/**
+ * A strike whose damage type is a choice is named with the chosen one, as a
+ * weapon is: "Unarmed Strike (force)".
+ */
+export function unarmedStrikePresentationName(
+  state: BattleState,
+  actorId: CombatantId,
+  damageType: DamageType | undefined,
+): string {
+  const actor = state.combatants.get(actorId);
+  return damageType === undefined ||
+    actor === undefined ||
+    !isCharacterBattleCreatureState(actor) ||
+    actor.origin.unarmedStrike.alternateDamageType === undefined
+    ? UNARMED_STRIKE_NAME
+    : formatPresentationName(UNARMED_STRIKE_NAME, [damageType]);
 }
 
 /** A magic weapon item is named with the bonus it gives: "Longsword +1". */
@@ -576,7 +624,7 @@ function characterWeaponDamageTypeSuffix(
     : [];
 }
 
-function formatWeaponPresentationName(
+function formatPresentationName(
   name: string,
   suffixes: readonly string[],
 ): string {

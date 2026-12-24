@@ -87,7 +87,11 @@ import {
   ELDRITCH_INVOCATIONS_CHOICE_KEY,
   SORCERER_METAMAGIC_OPTIONS_CHOICE_KEY,
 } from "./phase1-manifest.ts";
-import { levelOneEldritchInvocationChoiceOptions } from "./eldritch-invocations.ts";
+import {
+  chosenWarlockCantripIds,
+  eldritchInvocationChoiceFollowsCantrips,
+  eldritchInvocationCreationChoiceOptions,
+} from "./eldritch-invocations.ts";
 import {
   characterCreationLanguageTableOptions,
   languageFromCreationChoiceOptionId,
@@ -161,10 +165,10 @@ import {
   isListPreparedSpellcastingCreation,
   isPactMagicSpellcastingCreation,
   isWizardSpellcastingCreation,
-  listPreparedSpellOptionsAvailableToSpellcasting,
   spellsAlwaysPreparedFromFirstClassLevel,
   type ReadableClassSpellcasting,
 } from "./class-spellcasting.ts";
+import { listPreparedSpellOptionsAtClassLevel } from "./prepared-spell-list-expansion.ts";
 import {
   projectCharacterDefinition,
   type CharacterDefinitionProjection,
@@ -452,8 +456,16 @@ function wizardPreparedSpellHoleForSelectedSpellbook(
         : [],
     ),
   );
+  return preparedSpellHoleFromSpellbook(hole, selectedSpellbookOptionIds);
+}
+
+/** The prepared-spell hole with only spellbook spells, unless the spellbook holds too few. */
+export function preparedSpellHoleFromSpellbook(
+  hole: ChoiceCreationHole,
+  spellbookOptionIds: ReadonlySet<CreationChoiceOptionId>,
+): ChoiceCreationHole {
   const options = hole.options.filter((option) =>
-    selectedSpellbookOptionIds.has(option.optionId),
+    spellbookOptionIds.has(option.optionId),
   );
   return options.length >= choiceCardinalityMax(hole.cardinality)
     ? { ...hole, options }
@@ -476,9 +488,12 @@ export function classSpellcastingChoiceHoles(
       facts,
       unitLibrary,
     );
-    const preparedSpells = listPreparedSpellOptionsAvailableToSpellcasting(
+    const preparedSpells = listPreparedSpellOptionsAtClassLevel({
+      facts,
       spellcasting,
-    ).filter((spell) => !alwaysPrepared.has(authoredUnitId(spell.spellId)));
+      classLevel,
+      unitLibrary,
+    }).filter((spell) => !alwaysPrepared.has(authoredUnitId(spell.spellId)));
     return compactChoiceHoles([
       ...(spellcasting.cantripAccess == null
         ? []
@@ -707,10 +722,13 @@ function discoverSelectedSubclassFeatureGrantHoles(
       grant.level <= classLevel
         ? discoverClassFeatureGrantHoles(
             grant.unitId,
-            classLevel,
             input.draft,
             input.unitLibrary,
-            { supportProfile: input.supportProfile, grantLevel: grant.level },
+            {
+              levels: { classLevel },
+              supportProfile: input.supportProfile,
+              grantLevel: grant.level,
+            },
           )
         : [],
     );
@@ -743,8 +761,23 @@ function discoverAdditionalClassGrantedHoles(
     false,
     supportProfile,
   );
+  const subclassInput = { draft, unitLibrary, supportProfile };
+  const selectedSubclassFeatureGrantHoles =
+    discoverSelectedSubclassFeatureGrantHoles(
+      classUnitId,
+      classLevel,
+      projection.value.facts,
+      subclassInput,
+    );
   return [
     ...classFeatureGrantHoles,
+    ...discoverSubclassHoles(
+      classUnitId,
+      classLevel,
+      projection.value.facts,
+      subclassInput,
+    ),
+    ...selectedSubclassFeatureGrantHoles,
     ...proficiencyGrantChoiceHoles(
       classUnitId,
       projection.value.facts.multiclassProficiencies,
@@ -763,7 +796,7 @@ function discoverAdditionalClassGrantedHoles(
       draft,
       supportProfile,
       unitLibrary,
-      classFeatureGrantHoles,
+      [...classFeatureGrantHoles, ...selectedSubclassFeatureGrantHoles],
     ),
   ];
 }
@@ -785,17 +818,17 @@ function discoverClassFeatureGrantHolesInLevelOrder(
     }
 
     holes.push(
-      ...discoverClassFeatureGrantHoles(
-        grant.unitId,
-        classLevel,
-        draft,
-        unitLibrary,
-        {
-          grantLevel: grant.level,
-          deferOwnedSkillExpertiseChoices: deferLaterOwnedSkillExpertiseChoices,
-          supportProfile,
-        },
-      ),
+      ...discoverClassFeatureGrantHoles(grant.unitId, draft, unitLibrary, {
+        levels: classFeatureOccurrenceLevels(
+          featureGrants,
+          grant,
+          classLevel,
+          unitLibrary,
+        ),
+        grantLevel: grant.level,
+        deferOwnedSkillExpertiseChoices: deferLaterOwnedSkillExpertiseChoices,
+        supportProfile,
+      }),
     );
 
     if (
@@ -811,6 +844,56 @@ function discoverClassFeatureGrantHolesInLevelOrder(
   }
 
   return holes;
+}
+
+type ClassFeatureOccurrenceLevels = {
+  readonly classLevel: number;
+  readonly classLevelBeforeRepeatingExpertiseGrant?: number;
+};
+
+/** A class may grant one Expertise feature at several levels (Bard 2 and 9). */
+export function classFeatureOccurrenceLevels(
+  featureGrants: ReadableClassCreationFacts["featureGrants"],
+  grant: ReadableClassCreationFacts["featureGrants"][number],
+  classLevel: number,
+  unitLibrary: UnitCatalog,
+): ClassFeatureOccurrenceLevels {
+  if (!classFeatureHasOwnedSkillExpertiseChoice(grant.unitId, unitLibrary))
+    return { classLevel };
+  const levels = featureGrants
+    .filter((other) => other.unitId === grant.unitId)
+    .map((other) => other.level);
+  const later = levels.filter(
+    (level) => level > grant.level && level <= classLevel,
+  );
+  return {
+    classLevel: later.length === 0 ? classLevel : Math.min(...later) - 1,
+    ...(levels.some((level) => level < grant.level)
+      ? { classLevelBeforeRepeatingExpertiseGrant: grant.level - 1 }
+      : {}),
+  };
+}
+
+export function isClassFeatureProficiencySelectionForGrant(
+  selection: CharacterChoiceSelection,
+  featureUnitId: UnitRecord["id"],
+  grantLevel: number | undefined,
+  unitLibrary: UnitCatalog,
+): boolean {
+  if (
+    selection.kind !== "unitChoice" ||
+    selection.source.unitId !== featureUnitId ||
+    selection.source.choiceKey !== CLASS_FEATURE_PROFICIENCY_CHOICE_KEY
+  )
+    return false;
+  const acquiredAtLevel = projectClassFeatureFacts(
+    unitLibrary,
+    featureUnitId,
+  )?.acquiredAtLevel;
+  return (
+    (selection.source.grantLevel ?? acquiredAtLevel) ===
+    (grantLevel ?? acquiredAtLevel)
+  );
 }
 
 function classFeatureHasOwnedSkillExpertiseChoice(
@@ -2057,24 +2140,30 @@ function sameMultiset<T>(
 
 export function discoverClassFeatureGrantHoles(
   featureUnitId: UnitRecord["id"],
-  classLevel: number,
   draft: CreationSelectionsInput,
   unitLibrary: UnitCatalog,
   input: {
+    readonly levels: ClassFeatureOccurrenceLevels;
     readonly deferOwnedSkillExpertiseChoices?: boolean;
     readonly grantLevel?: number;
     readonly supportProfile: CharacterCreationSupportProfile;
   },
 ): readonly CreationHole[] {
   return classFeatureGrantChoiceHoles(featureUnitId, unitLibrary, {
-    classLevel,
+    ...input.levels,
     ...(input.grantLevel === undefined ? {} : { grantLevel: input.grantLevel }),
     deferOwnedSkillExpertiseChoices:
       input.deferOwnedSkillExpertiseChoices ?? false,
-    ownedSkillExpertise: draftOwnedSkillExpertise(
-      draft,
-      featureUnitId,
+    ownedSkillExpertise: skillExpertiseFromChoiceSelections(
+      draft.selections.choices,
       unitLibrary,
+      (selection) =>
+        isClassFeatureProficiencySelectionForGrant(
+          selection,
+          featureUnitId,
+          input.grantLevel,
+          unitLibrary,
+        ),
     ),
     ownedSkillProficiencies: draftOwnedSkillProficiencies(
       draft,
@@ -2085,6 +2174,10 @@ export function discoverClassFeatureGrantHoles(
         selection.source.choiceKey === CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
     ),
     knownLanguages: draftKnownLanguages(draft, featureUnitId, unitLibrary),
+    chosenWarlockCantripIds: chosenWarlockCantripIds({
+      choices: draft.selections.choices,
+      unitLibrary,
+    }),
   }).flatMap((hole) =>
     unselectedUnitChoiceHole(draft, hole, input.supportProfile),
   );
@@ -2140,6 +2233,7 @@ function classFeatureGrantBaseChoiceHoles(
   const optionChoices = classFeatureOptionChoiceHoles(
     featureUnitId,
     feature.mechanics,
+    unitLibrary,
     input,
   );
   if (optionChoices !== undefined) return optionChoices;
@@ -2171,6 +2265,8 @@ type ClassFeatureGrantChoiceInput = {
   readonly ownedSkillProficiencies?: readonly Skill[];
   readonly ownedToolProficiencies?: readonly ToolProficiencyId[];
   readonly knownLanguages?: readonly Language[];
+  /** Undefined while the Warlock's cantrips are still to be chosen. */
+  readonly chosenWarlockCantripIds?: readonly UnitRecord["id"][] | undefined;
 };
 
 function classFeatureSpellChoiceHoles(
@@ -2202,12 +2298,18 @@ function classFeatureSpellChoiceHoles(
 function classFeatureOptionChoiceHoles(
   featureUnitId: UnitRecord["id"],
   mechanics: CharacterCreationClassFeatureFacts["mechanics"],
+  unitLibrary: UnitCatalog,
   input: ClassFeatureGrantChoiceInput,
 ): readonly ChoiceCreationHole[] | undefined {
   if (mechanics.family === "class_feature_acquisition_choice")
     return classFeatureAcquisitionChoiceHoles(featureUnitId, mechanics);
   if (mechanics.family === "feature_choice")
-    return eldritchInvocationChoiceHoles(featureUnitId, mechanics, input);
+    return eldritchInvocationChoiceHoles(
+      featureUnitId,
+      mechanics,
+      unitLibrary,
+      input,
+    );
   if (mechanics.family === "metamagic_options")
     return sorcererMetamagicChoiceHoles(featureUnitId, mechanics, input);
   if (
@@ -2560,36 +2662,38 @@ function sorcererMetamagicChoiceHoles(
 function eldritchInvocationChoiceHoles(
   featureUnitId: UnitRecord["id"],
   mechanics: FeatureChoiceMechanics,
-  input: { readonly classLevel?: number },
+  unitLibrary: UnitCatalog,
+  input: Pick<
+    ClassFeatureGrantChoiceInput,
+    "classLevel" | "chosenWarlockCantripIds"
+  >,
 ): readonly ChoiceCreationHole[] {
-  /* v8 ignore start -- @preserve -- Admitted invocation mechanics use the canonical invocation key and a count supported by the installed roster. */
+  /* v8 ignore start -- @preserve -- Admitted invocation mechanics use the canonical invocation key. */
   if (mechanics.choiceKey !== ELDRITCH_INVOCATIONS_CHOICE_KEY) {
     return [];
   }
-
-  const cardinality = exactChoiceCardinality(
-    classLevelChoiceCountAtLevel(mechanics.choiceCount, input.classLevel ?? 1),
-  );
-  if (cardinality === undefined) {
-    return [];
-  }
-
-  const options = levelOneEldritchInvocationChoiceOptions();
-  if (choiceCardinalityMax(cardinality) > options.length) {
-    return [];
-  }
   /* v8 ignore stop -- @preserve */
 
+  const warlockLevel = input.classLevel ?? 1;
+  if (
+    input.chosenWarlockCantripIds === undefined &&
+    eldritchInvocationChoiceFollowsCantrips(warlockLevel)
+  )
+    return [];
   const hole = requireChoiceCreationHole(
     choiceHole({
       source: unitSource(featureUnitId, ELDRITCH_INVOCATIONS_CHOICE_KEY),
-      cardinality,
-      options,
+      cardinality: exactChoiceCardinality(
+        classLevelChoiceCountAtLevel(mechanics.choiceCount, warlockLevel),
+      ),
+      options: eldritchInvocationCreationChoiceOptions({
+        unitLibrary,
+        warlockLevel,
+        knownWarlockCantripIds: input.chosenWarlockCantripIds ?? [],
+      }),
     }),
   );
-  /* v8 ignore start -- @preserve -- The admitted invocation mechanics produce a well-formed choice hole. */
   return hole === undefined ? [] : [hole];
-  /* v8 ignore stop -- @preserve */
 }
 
 export function passiveGrantChoiceHoles(
@@ -2888,21 +2992,6 @@ export function eligibleExpertiseSkills(
         uniqueOwnedSkills.filter((skill) => listed.skills.includes(skill)),
     ),
     Match.exhaustive,
-  );
-}
-
-function draftOwnedSkillExpertise(
-  draft: CreationSelectionsInput,
-  expertiseChoiceSourceUnitId: UnitRecord["id"],
-  unitLibrary: UnitCatalog,
-): readonly Skill[] {
-  return skillExpertiseFromChoiceSelections(
-    draft.selections.choices,
-    unitLibrary,
-    (selection) =>
-      selection.kind === "unitChoice" &&
-      selection.source.unitId === expertiseChoiceSourceUnitId &&
-      selection.source.choiceKey === CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
   );
 }
 
@@ -3289,7 +3378,7 @@ function magicInitiateFeatUsesAnySpellList(
   return facts.tag === "readable" && spellLists.includes(facts.value.spellList);
 }
 
-function proficiencyGrantChoiceHoles(
+export function proficiencyGrantChoiceHoles(
   sourceUnitId: UnitRecord["id"],
   proficiency: ProficiencyGrant,
   ownedSkillProficiencies: readonly Skill[] = [],
@@ -3602,27 +3691,15 @@ function initialProgressionHole(
     .listUnits()
     .filter((unit) => unit.kind === "class");
   const catalogClassIds = new Set(classUnits.map((unit) => unit.id));
-  const { singleClassLevelFrontiers, firstMulticlassLevelGains } =
-    supportProfile.progressionCapabilities;
   const capabilities = {
-    singleClassLevelFrontiers: singleClassLevelFrontiers.filter((frontier) =>
-      catalogClassIds.has(frontier.classUnitId),
-    ),
-    firstMulticlassLevelGains: firstMulticlassLevelGains.filter(
-      (gain) =>
-        catalogClassIds.has(gain.startingClassUnitId) &&
-        catalogClassIds.has(gain.gainedClassUnitId),
-    ),
+    classLevelFrontiers:
+      supportProfile.progressionCapabilities.classLevelFrontiers.filter(
+        (frontier) => catalogClassIds.has(frontier.classUnitId),
+      ),
   };
-  const classIds = new Set([
-    ...capabilities.singleClassLevelFrontiers.map(
-      (frontier) => frontier.classUnitId,
-    ),
-    ...capabilities.firstMulticlassLevelGains.flatMap((gain) => [
-      gain.startingClassUnitId,
-      gain.gainedClassUnitId,
-    ]),
-  ]);
+  const classIds = new Set(
+    capabilities.classLevelFrontiers.map((frontier) => frontier.classUnitId),
+  );
 
   const source = draftSource(INITIAL_PROGRESSION_DRAFT_PATH);
   return {

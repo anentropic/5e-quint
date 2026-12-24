@@ -1,19 +1,31 @@
+import type { BattleActiveEffectSource } from "./active-effect/source.ts";
+import { boundPersistentAreaSaveDamageEffect } from "./battle-reducer/persistent-area-save-damage-binding.ts";
 import { retainedAttunementIssue } from "./attunement-end.ts";
+import {
+  isChosenAct,
+  isOutcomeAnswer,
+  tellsOfNamedTarget,
+} from "./battle-action-cancellation.ts";
 import { attackBurstProgressIssue } from "./battle-reducer/attack-burst-progress.ts";
 import type { BattleActiveEffect } from "./active-effect/types.ts";
 import {
+  heldChargeActivationAsks,
   heldChargeActivationSubmissionIssue,
   heldChargeDestructionOccurrenceMatches,
   heldChargePaymentUnchanged,
   isHeldChargeActivationSubject,
 } from "./battle-reducer/held-item-charge-activation.ts";
+import { heldItemSpellDestructionOccurrenceMatches } from "./battle-reducer/held-item-spell-destruction.ts";
 import type {
   BattleHoleId,
   BattleObjectCustody,
   CharacterBattleCreatureState,
 } from "./battle-state-execution.ts";
 import { heldConsumableIssue } from "./held-consumable.ts";
-import { heldItemChargePoolIssue } from "./held-item-charge-pool.ts";
+import {
+  heldItemChargePoolIssue,
+  isHeldItemActivationPool,
+} from "./held-item-charge-pool.ts";
 import {
   canonicalStructuralKey,
   compareCodePoints,
@@ -21,16 +33,15 @@ import {
 import {
   markedExtraAttackPaymentMatches,
   supportsMarkedAttackDamageContinuation,
-  isCunningStrikeAfterDamageAnswer,
 } from "./battle-reducer/interrupt-continuation.ts";
 import {
   belongsToMarkedSecondaryDamage,
-  deferredMarkedDamageAnswerOffset,
   type BattleDeferredMarkedSecondaryDamage,
   markedSecondaryWorkMatchesOwner,
 } from "./battle-reducer/marked-secondary-damage.ts";
 import { validateRetainedSpellScopedClassFeatures } from "./character-execution-admission.ts";
-import { characterHeldConsumableProcedureRef } from "./character-execution-queries.ts";
+import { characterHeldItemProcedureRef } from "./character-execution-queries.ts";
+import { heldItemProcedureKind } from "./held-item-procedure.ts";
 import { damageRelationshipFillBelongsToEvent } from "./battle-reducer/damage-relationship-decisions.ts";
 import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { STRICT_OBJECT_PARSE_OPTIONS } from "@dnd/shared/json-schema";
@@ -103,6 +114,7 @@ import {
   spellProcedureBoundToOccurrenceSource,
 } from "./battle-reducer/spell-active-effect-binding.ts";
 import { spellEndTargetStateLethargyOwnershipIsValid } from "./battle-reducer/spell-end-target-state.ts";
+import { savedStatBlockGrappleIssue } from "./battle-reducer/stat-block-grapple.ts";
 import { optionalProperty } from "./optional-property.ts";
 import {
   chainedSpellAttackRollHoleId,
@@ -112,6 +124,7 @@ import { spellInvocationCastLevel } from "./battle-reducer/spells-effective-leve
 import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
 import {
   currentInterruptCheckpoint,
+  currentInterruptFrame,
   interruptDecisionFrontier,
   snapshotBattle,
 } from "./battle-reducer/battle-snapshot.ts";
@@ -135,6 +148,7 @@ import type {
   BattleCreatureState,
   BattleFill,
   BattleInterruptCheckpoint,
+  BattleInterruptFrame,
   BattleSiphoningSpellCastCommitCheckpoint,
   BattleHole,
   BattleInterruptedProcedure,
@@ -147,8 +161,8 @@ import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
 import type { BattleSubject } from "./battle-subjects.ts";
 import type { HeldOwnedItem, ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import {
-  retainedAttackRollTableSource,
-  retainAdmittedAttackRollTableSource,
+  retainedTableSource,
+  retainAdmittedTableSource,
 } from "./d20-test-circumstance.ts";
 
 class BattlePendingTransactionToken {
@@ -237,7 +251,8 @@ export const BATTLE_ACTION_CANCELLATION_UNAVAILABLE_REASONS = [
   "nestedProcedure",
   "interruptDecision",
   "checkpointProgress",
-  "acceptedInput",
+  "acceptedOutcome",
+  "revealedDefense",
 ] as const;
 export type BattleActionCancellationUnavailableReason =
   (typeof BATTLE_ACTION_CANCELLATION_UNAVAILABLE_REASONS)[number];
@@ -260,10 +275,10 @@ export function battlePendingActionCancellationForSession(
   const pending = lookup.value;
   if (pending.currentSession !== session)
     return { kind: "unavailable", reason: "transactionSessionMismatch" };
-  return unansweredActionCancellation(pending);
+  return actionCancellation(pending);
 }
 
-function unansweredActionCancellation(
+function actionCancellation(
   pending: BattlePendingTransactionData,
 ): BattleActionCancellation {
   return Match.value(pending.completion).pipe(
@@ -286,7 +301,7 @@ function unansweredActionCancellation(
       ({ parent }): BattleActionCancellation => {
         if (parent !== null)
           return { kind: "unavailable", reason: "nestedProcedure" };
-        if (pending.subject.tag === "runtimeCommand")
+        if (!isChosenAct(pending.subject))
           return { kind: "unavailable", reason: "runtimeProcedure" };
         if (
           pending.frontier.kind !== "ordinaryHoles" ||
@@ -295,8 +310,10 @@ function unansweredActionCancellation(
           return { kind: "unavailable", reason: "interruptDecision" };
         if (pending.baseSession !== pending.currentSession)
           return { kind: "unavailable", reason: "checkpointProgress" };
-        if (pending.fills.length > 0)
-          return { kind: "unavailable", reason: "acceptedInput" };
+        if (pending.fills.some(isOutcomeAnswer))
+          return { kind: "unavailable", reason: "acceptedOutcome" };
+        if (tellsOfNamedTarget(pending.fills, pending.frontier.holes))
+          return { kind: "unavailable", reason: "revealedDefense" };
         return { kind: "available" };
       },
     ),
@@ -441,8 +458,9 @@ export type BattleRuntimeContinuation = {
     readonly frame: number;
     readonly identity: number;
   }[];
+  /** The table's rulings on the rolls that are kept: attack rolls and saving throws. */
   readonly attackRollTableSources: readonly NonNullable<
-    ReturnType<typeof retainedAttackRollTableSource>
+    ReturnType<typeof retainedTableSource>
   >[];
 } & (
   | { readonly pending: null; readonly pendingReplay: null }
@@ -463,13 +481,13 @@ function retainContinuationAttackRollSources(
   values: readonly unknown[],
 ): BattleRuntimeContinuation["attackRollTableSources"] {
   const attackRollTableSources: NonNullable<
-    ReturnType<typeof retainedAttackRollTableSource>
+    ReturnType<typeof retainedTableSource>
   >[] = [];
   const seen = new Set<object>();
   function collect(value: unknown): void {
     if (typeof value !== "object" || value === null || seen.has(value)) return;
     seen.add(value);
-    const retained = retainedAttackRollTableSource(value);
+    const retained = retainedTableSource(value);
     if (retained !== undefined) attackRollTableSources.push(retained);
     for (const entry of continuationGraphChildren(value)) collect(entry);
   }
@@ -683,19 +701,21 @@ function retainedHeldItemIssue(
     heldConsumableIssue(held, pool, origin.heldConsumable, "retained");
   if (itemIssue !== null || held === undefined) return itemIssue;
   return (
-    retainedHeldConsumableProcedureIssue(origin, held) ??
+    retainedHeldItemProcedureIssue(origin, held) ??
     retainedHeldItemCustodyIssue(state, id, origin, held)
   );
 }
 
-function retainedHeldConsumableProcedureIssue(
-  { execution, heldConsumable }: CharacterBattleCreatureState["origin"],
+function retainedHeldItemProcedureIssue(
+  origin: CharacterBattleCreatureState["origin"],
   { instanceId }: HeldOwnedItem,
 ): string | null {
-  return heldConsumable === undefined ||
-    characterHeldConsumableProcedureRef(execution, instanceId) !== undefined
+  const kind = heldItemProcedureKind(origin);
+  return kind === undefined ||
+    characterHeldItemProcedureRef(origin.execution, { kind, instanceId }) !==
+      undefined
     ? null
-    : "Saved Battle held consumable has no procedure of its own.";
+    : "Saved Battle held item has no procedure of its own.";
 }
 
 function retainedHeldItemCustodyIssue(
@@ -729,9 +749,15 @@ function retainedHeldChargeCustodyIssue(
     return custody?.kind === "stowed"
       ? "Saved Battle held item cannot be stowed."
       : null;
-  if (
-    !heldChargeDestructionOccurrenceMatches(state.battleId, origin, held, pool)
-  )
+  const occurrenceMatches = isHeldItemActivationPool(pool)
+    ? heldChargeDestructionOccurrenceMatches(state.battleId, origin, held, pool)
+    : heldItemSpellDestructionOccurrenceMatches(
+        state.battleId,
+        origin,
+        held,
+        pool,
+      );
+  if (!occurrenceMatches)
     return "Saved Battle held item destruction has the wrong roll occurrence.";
   return retainedDestructionCustodyIssue(
     custody !== undefined,
@@ -1692,15 +1718,106 @@ function retainedSiphoningMetamagicIssue(
     : "A saved paid siphoning checkpoint contradicts its accepted Metamagic choices.";
 }
 
+function retainedAreaRestraintIssue(
+  state: BattleRuntimeSessionContinuation["state"],
+  effect: BattleActiveEffect,
+): string | undefined {
+  if (effect.kind !== "condition" || effect.end.kind !== "escape")
+    return undefined;
+  if (effect.end.sourceAreaEffectRef === undefined)
+    return retainedUnlinkedAreaRestraintIssue(state, effect);
+  const sourceAreaEffectRef = effect.end.sourceAreaEffectRef;
+  const area = state.combatants
+    .get(effect.sourceCombatantId)
+    ?.activeEffects.find(
+      (candidate) => candidate.effectRef === sourceAreaEffectRef,
+    );
+  if (!areaRestraintSourceMatches(area, effect))
+    return "A saved area Restraint has no matching source area occurrence.";
+  return retainedAreaRestraintShapeIssue(state, area, effect);
+}
+
+function retainedAreaRestraintShapeIssue(
+  state: BattleRuntimeSessionContinuation["state"],
+  area: BattleActiveEffect,
+  effect: Extract<BattleActiveEffect, { readonly kind: "condition" }>,
+): string | undefined {
+  return areaRestraintSourceKindMatches(state, area) &&
+    effect.conditions.length === 1 &&
+    effect.conditions[0] === "restrained"
+    ? undefined
+    : "A saved area Restraint has an incompatible source area or condition.";
+}
+
+function areaRestraintSourceMatches(
+  area: BattleActiveEffect | undefined,
+  effect: BattleActiveEffectSource,
+): area is BattleActiveEffect & BattleActiveEffectSource {
+  return (
+    area !== undefined &&
+    "sourceProcedureRef" in area &&
+    area.sourceProcedureRef === effect.sourceProcedureRef &&
+    area.sourceCombatantId === effect.sourceCombatantId
+  );
+}
+
+function retainedUnlinkedAreaRestraintIssue(
+  state: BattleRuntimeSessionContinuation["state"],
+  effect: BattleActiveEffectSource,
+): string | undefined {
+  const hasArea = state.combatants
+    .get(effect.sourceCombatantId)
+    ?.activeEffects.some(
+      (candidate) =>
+        "sourceProcedureRef" in candidate &&
+        candidate.sourceProcedureRef === effect.sourceProcedureRef &&
+        areaRestraintSourceKindMatches(state, candidate),
+    );
+  return hasArea
+    ? "A saved area Restraint needs its original source area occurrence; recover the saved Battle before continuing."
+    : undefined;
+}
+
+function areaRestraintSourceKindMatches(
+  state: BattleRuntimeSessionContinuation["state"],
+  effect: BattleActiveEffect,
+): boolean {
+  if (effect.kind === "persistentAreaSaveConditionEscape") return true;
+  if (effect.kind !== "persistentAreaSaveDamage") return false;
+  const owner = state.combatants.get(effect.sourceCombatantId);
+  if (owner === undefined) return false;
+  const bound = boundPersistentAreaSaveDamageEffect(owner, effect);
+  return (
+    bound?.kind === "stationary" &&
+    bound.facts.hazard.kind === "damageAndRestrained"
+  );
+}
+
+function validateRetainedAreaRestraints(
+  retained: BattleRuntimeSessionContinuation,
+): Result.Result<void, string> {
+  for (const combatant of retained.state.combatants.values()) {
+    for (const effect of combatant.activeEffects) {
+      const issue = retainedAreaRestraintIssue(retained.state, effect);
+      if (issue !== undefined) return Result.fail(issue);
+    }
+  }
+  return Result.succeed(undefined);
+}
+
 function validateRetainedSession(
   retained: BattleRuntimeSessionContinuation,
 ): Result.Result<void, string> {
   return Result.gen(function* () {
     yield* validateRetainedCombatants(retained);
     yield* validateRetainedAttunements(retained);
+    yield* validateRetainedAreaRestraints(retained);
     yield* validateRetainedLiveScopes(retained);
     yield* validateRetainedScopeCursors(retained);
     yield* validateRetainedProcedureBindings(retained);
+    // Reads the grapplers' attacks, which the checks above have admitted.
+    const grappleIssue = savedStatBlockGrappleIssue(retained.state);
+    if (grappleIssue !== null) return yield* Result.fail(grappleIssue);
     const deferredMarkedIssue = retainedDeferredMarkedDamageIssue(
       retained.state,
     );
@@ -1846,7 +1963,7 @@ export function restoreBattleRuntimeContinuation(
         "The saved Battle session reference is absent.",
       );
     for (const retained of continuation.attackRollTableSources)
-      retainAdmittedAttackRollTableSource(retained.roll, retained.source);
+      retainAdmittedTableSource(retained.roll, retained.source);
     const { identities, identity } = yield* restoreContinuationCheckpoints(
       continuation,
       sessions,
@@ -2697,7 +2814,7 @@ function cloneOwnedReplayInputs<T>(inputs: T): T {
     attackRollTableSources: retainContinuationAttackRollSources([inputs]),
   });
   for (const source of owned.attackRollTableSources)
-    retainAdmittedAttackRollTableSource(source.roll, source.source);
+    retainAdmittedTableSource(source.roll, source.source);
   return owned.inputs;
 }
 
@@ -3153,7 +3270,6 @@ function resolvePendingTransactionSubject(input: {
     subject: input.subject,
     fills: preparePendingSubjectFills({
       session,
-      subject: input.subject,
       accepted,
       submitted,
     }),
@@ -3161,59 +3277,39 @@ function resolvePendingTransactionSubject(input: {
   });
 }
 
+/**
+ * Who holds the answers a suspended frame's work already has. A frame that
+ * keeps its own is answered with the new ones only: the earlier answers belong
+ * to work that is done, and no question asks for them any more. The others are
+ * resolved again from all the answers their subject was given.
+ */
+const INTERRUPT_FRAME_ANSWER_KEEPERS = {
+  interruptCheckpoint: "transaction",
+  replayContinuation: "transaction",
+  grantedFlightEndFallCleanup: "transaction",
+  fallDamageLandingMitigation: "transaction",
+  meleeHitRetaliatoryDamage: "transaction",
+  attackDamageContinuationConcentration: "frame",
+  attackDamageContinuationRepeatSave: "frame",
+  attackDamageContinuationMarkedSecondary: "frame",
+  attackDamageContinuationCunningStrike: "frame",
+  markedSecondaryAfterPrimary: "frame",
+  primaryAttackFollowUp: "frame",
+  followUpAttack: "frame",
+} as const satisfies Readonly<
+  Record<BattleInterruptFrame["kind"], "transaction" | "frame">
+>;
+
 function preparePendingSubjectFills(input: {
   readonly session: BattleRuntimeSession;
-  readonly subject: BattleSubject;
   readonly accepted: readonly BattleFill[];
   readonly submitted: readonly BattleFill[];
 }): readonly BattleFill[] {
-  const frame = input.session.state.interruptStack.at(-1);
-  if (
-    frame?.kind === "attackDamageContinuationMarkedSecondary" &&
-    sameBattleSubject(frame.continuation.participant, input.subject)
-  ) {
-    return appendFills(
-      input.accepted.filter(
-        (fill) =>
-          belongsToMarkedSecondaryDamage(fill) ||
-          damageRelationshipFillBelongsToEvent(
-            fill,
-            frame.continuation.continuation.damageRelationships
-              ?.damageEventHoleId ??
-              holeId("battle:resumed-primary-attack-damage"),
-          ),
-      ),
-      input.submitted,
-    );
-  }
-  const accepted =
-    frame?.kind === "markedSecondaryAfterPrimary" &&
-    sameBattleSubject(frame.continuation.subject, input.subject)
-      ? withoutConsumedPrimaryCunningAnswers(
-          frame.continuation.deferredMarkedSecondary,
-          input.accepted,
-        )
-      : input.accepted;
-  return appendFills(accepted, input.submitted);
-}
-
-function withoutConsumedPrimaryCunningAnswers(
-  work: BattleDeferredMarkedSecondaryDamage,
-  accepted: readonly BattleFill[],
-): readonly BattleFill[] {
-  const offset = deferredMarkedDamageAnswerOffset(work, accepted);
-  if (offset === null) return accepted;
-  const consumed = new Set<BattleFill["holeId"]>();
-  return accepted.filter((fill, index) => {
-    if (
-      index < offset ||
-      !isCunningStrikeAfterDamageAnswer(fill) ||
-      consumed.has(fill.holeId)
-    )
-      return true;
-    consumed.add(fill.holeId);
-    return false;
-  });
+  const frame = currentInterruptFrame(input.session.state);
+  return frame !== null &&
+    INTERRUPT_FRAME_ANSWER_KEEPERS[frame.kind] === "frame"
+    ? input.submitted
+    : appendFills(input.accepted, input.submitted);
 }
 
 function battleTransactionReplaySession(
@@ -3582,7 +3678,7 @@ function restoreRetainedTransactionFrontier(input: {
     return retained.kind === "heldChargeRoll" &&
       derived.kind === "ordinaryHoles" &&
       derived.holes.length === 1 &&
-      derived.holes[0].kind === "rolledDice" &&
+      heldChargeActivationAsks(derived.holes[0]) &&
       retained.holeId === derived.holes[0].holeId
       ? Result.succeed(derived)
       : Result.fail({ tag: "frontierKindMismatch" });
@@ -4101,7 +4197,6 @@ function resumePendingLayer(input: {
   const data = input.data;
   const fills = preparePendingSubjectFills({
     session: input.resolution.session,
-    subject: data.subject,
     accepted: data.fills,
     submitted: [],
   });
@@ -4343,12 +4438,13 @@ function pendingFrontierRetainedPrefix(
 }
 
 export const PENDING_FRONTIER_RESUBMISSION_CHANGED_MESSAGE =
-  "A hole asked again keeps its accepted fill; only after-roll decisions may be added to it.";
+  "A hole asked again keeps its accepted fill; only after-roll decisions, and what follows from the roll they leave, may be added to it.";
 
 /**
  * The issue with fills that answer holes the pending frontier asks again: each
  * must keep the accepted fill for that hole, adding only after-roll decisions
- * (rerolls and added dice) after the accepted ones.
+ * (rerolls, added dice, the choice to succeed) after the accepted ones, and what
+ * follows from the roll they leave ({@link battleResubmittedFillKeepsAcceptedFill}).
  */
 function pendingFrontierResubmissionIssue(
   accepted: readonly BattleFill[],

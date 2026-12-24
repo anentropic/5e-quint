@@ -69,6 +69,7 @@ import type {
 } from "@dnd/surface/surface/types";
 import { RolledHigherLevelClassHitPointRuleSchema } from "./character-progression-types.ts";
 import type { MulticlassPrerequisiteShortfall } from "./multiclass-prerequisites.ts";
+import type { EldritchInvocationPrerequisite } from "./eldritch-invocations.ts";
 import type {
   CharacterBuildProgression,
   CharacterProgression,
@@ -1127,16 +1128,11 @@ export type CharacterChoiceSelection =
     };
 
 export const ProgressionCapabilitiesSchema = Schema.Struct({
-  singleClassLevelFrontiers: Schema.Array(
+  /** The highest supported level in each class; a class path may mix them. */
+  classLevelFrontiers: Schema.Array(
     Schema.Struct({
       classUnitId: UnitIdSchema,
       throughClassLevel: CharacterClassLevelSchema,
-    }),
-  ),
-  firstMulticlassLevelGains: Schema.Array(
-    Schema.Struct({
-      startingClassUnitId: UnitIdSchema,
-      gainedClassUnitId: UnitIdSchema,
     }),
   ),
 });
@@ -1349,6 +1345,18 @@ export type CharacterBuildProjectionCause =
       readonly language: Language;
     }
   | {
+      readonly tag: "invalidEldritchInvocationSelectionCount";
+      readonly featureUnitId: UnitRecord["id"];
+      readonly warlockLevel: PositiveIntegerType;
+      readonly expectedCount: NonNegativeIntegerType;
+      readonly actualCount: NonNegativeIntegerType;
+    }
+  | {
+      readonly tag: "unmetEldritchInvocationPrerequisite";
+      readonly invocationId: EldritchInvocationId;
+      readonly prerequisite: EldritchInvocationPrerequisite;
+    }
+  | {
       readonly tag: "unprojectableAbilityCheckBonus";
       readonly featureUnitId: UnitRecord["id"];
       readonly optionId: string;
@@ -1430,6 +1438,7 @@ export type CreationFinalizationUnsupportedCause =
   | { readonly tag: "duplicateMagicInitiateSpellList" }
   | { readonly tag: "missingSpellcastingFacts" }
   | { readonly tag: "preparedSpellSelectionMismatch" }
+  | { readonly tag: "preparedSpellListExpansionExceeded" }
   | { readonly tag: "duplicateWizardSpellbookSelection" }
   | { readonly tag: "unsupportedEquipmentSelection" };
 

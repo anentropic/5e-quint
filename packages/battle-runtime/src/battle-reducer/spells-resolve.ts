@@ -1,3 +1,4 @@
+import { spellAttackRollHits } from "./spell-attack-roll-hits.ts";
 import {
   paidAttackBurstCast,
   type AttackBurstProgress,
@@ -71,10 +72,7 @@ import {
   spendAction,
   spendActivationResource,
 } from "@dnd/shared-algebras/action-economy-algebra";
-import {
-  attackRollHits,
-  attackRollResultIsValid,
-} from "@dnd/shared-algebras/attack-roll-algebra";
+import { attackRollResultIsValid } from "@dnd/shared-algebras/attack-roll-algebra";
 import { damageAmount as toDamageAmount } from "@dnd/shared/types";
 import { Result, Match } from "effect";
 import {
@@ -133,7 +131,7 @@ import { triggeredUseFillsOutsidePoint } from "./triggered-use-stage.ts";
 import {
   maybeOpenInterruptWindow,
   maybeOpenSpellCastInterruptWindow,
-  maybeOpenSightReactionWindow,
+  maybeOpenAttackHitReactionWindow,
 } from "./interrupt-execution.ts";
 import { spellReplayContinuation } from "./spell-reaction-continuation.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
@@ -152,6 +150,8 @@ import {
 } from "./attack-damage-apply.ts";
 import {
   attackRollModeMatches,
+  attackRollModeStands,
+  attackRollRerollMode,
   consumeHelpAttackForAttackRoll,
   recordAttackRollOngoingFeatures,
   requiredSpellAttackRollMode,
@@ -167,17 +167,17 @@ import {
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
 import {
   resolveDamageRelationshipApplication,
-  isEnemyZeroHitPointTemporaryHitPointChoice,
+  isDamageRelationshipAnswer,
 } from "./damage-relationship-decisions.ts";
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  adjustedDamageAmounts,
   damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
+  damageTakenWithLinkedAmount,
 } from "./damage-helpers.ts";
 import type { MissedSpellAttackRerollSource } from "./attack-roll-d20-test-rerolls.ts";
 import {
@@ -251,6 +251,7 @@ import {
   selectedAttackRollMissToHitReplacement,
 } from "./statblock-attacks.ts";
 import {
+  isTargetNotTaken,
   spatialMeleeSpellAttackProxyPositionHole,
   spatialMeleeSpellAttackProxyPositionInvalidReason,
   spellTargetInterdictionRequests,
@@ -586,7 +587,13 @@ function resolveInitialSpellAttackRoll(input: {
       ]),
   });
   if (rollInput.tag === "result") return rollInput;
-  const { requiredRollMode, attackRoll } = rollInput;
+  const { attackRoll } = rollInput;
+  const judgedRoll = {
+    roll: attackRoll,
+    requiredMode: rollInput.requiredRollMode,
+    hitReactionsAreDone: input.replayingAcceptedOpeningRoll,
+  };
+  const requiredRollMode = attackRollRerollMode(judgedRoll);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (!attackRollResultIsValid(attackRoll)) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
@@ -599,7 +606,7 @@ function resolveInitialSpellAttackRoll(input: {
       ),
     };
   }
-  if (!attackRollModeMatches(attackRoll, requiredRollMode)) {
+  if (!attackRollModeStands(judgedRoll)) {
     /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
     return {
       tag: "result",
@@ -621,6 +628,7 @@ function resolveInitialSpellAttackRoll(input: {
           optionsPerSpell,
           invocation: input.invocation,
           requiredRollMode,
+          target: input.target,
           targetArmorClass: input.targetArmorClass,
           ...input.seekingSpell,
         });
@@ -633,7 +641,8 @@ function resolveInitialSpellAttackRoll(input: {
     attackRoll: attackRoll,
     requiredRollMode,
     ...optionalProperty("missedSpellAttackReroll", missedSpellAttackReroll),
-    misses: (roll) => !attackRollHits(roll, input.targetArmorClass),
+    misses: (roll) =>
+      !spellAttackRollHits(input.target, roll, input.targetArmorClass),
   });
   if (afterRoll.tag === "decisionsRequired") {
     return {
@@ -1890,6 +1899,7 @@ function missedSpellAttackRerollSource(input: {
     ReturnType<typeof requiredSpellAttackRollMode>,
     { readonly tag: "invalid" }
   >;
+  readonly target: BattleCreatureState;
   readonly targetArmorClass: number;
   readonly castMetamagicApplications: readonly SpellMetamagicApplicationFact[];
   readonly paidSeekingReroll?: true;
@@ -1898,14 +1908,14 @@ function missedSpellAttackRerollSource(input: {
     offered: (roll) =>
       spellAttackSeekingRerollAvailable({
         ...input,
-        hit: attackRollHits(roll, input.targetArmorClass),
+        hit: spellAttackRollHits(input.target, roll, input.targetArmorClass),
       }),
     decisionIssue: (roll, decision) =>
       spellAttackRerollDecisionIssue({
         ...input,
         roll,
         decision,
-        hit: attackRollHits(roll, input.targetArmorClass),
+        hit: spellAttackRollHits(input.target, roll, input.targetArmorClass),
       }),
   };
 }
@@ -2087,11 +2097,7 @@ export function resolveSpellAttackDamageAct(
     return resolveSpellActInternal(cast, executionRegistry, options);
   }
   const answers = cast.fills.filter(belongsToMarkedSecondaryDamage);
-  const relationships = cast.fills.filter(
-    (fill) =>
-      fill.kind === "damageRelationshipDecisions" ||
-      isEnemyZeroHitPointTemporaryHitPointChoice(fill),
-  );
+  const relationships = cast.fills.filter(isDamageRelationshipAnswer);
   const consumedRelationships = new Set<BattleFill["holeId"]>();
   let reachedDamage = false;
   const result = resolveSpellActInternal(cast, executionRegistry, {
@@ -2346,6 +2352,90 @@ function spellDamageOnlyFillsReceived(
   );
 }
 
+/**
+ * A spell attack whose target isn't named: the question for it, or the end of an
+ * act whose optional attack isn't made.
+ */
+function resolveSpellAttackWithoutTarget(cast: {
+  readonly act: SpellActInternalInput;
+  readonly castingState: BattleState;
+  readonly invocation: SharedSpellAttackDamageInvocation;
+  readonly fillSet: Extract<SpellFillSet, { readonly tag: "ok" }>;
+  readonly actionCostOverride: "magicAction" | "bonusAction" | undefined;
+  readonly metamagicApplications:
+    | readonly SpellMetamagicApplicationFact[]
+    | undefined;
+}): BattleResolutionResult {
+  const { act, castingState, invocation } = cast;
+  if (
+    invocation.procedure === "spatialMeleeSpellAttackProxy" &&
+    act.fills.some(isTargetNotTaken)
+  ) {
+    return resolveSpectralForceWithoutAttack({ ...cast, invocation });
+  }
+  return needsHolesResult(castingState, act.subject, [
+    spellTargetHole(castingState, act.subject.actorId, invocation),
+    ...((invocation.procedure === "heldLightHurl" ||
+      invocation.procedure === "spellAttackDamage") &&
+    invocation.targeting.kind === "singleCreatureOrObject"
+      ? [spellObjectTargetHole(act.subject.actorId, invocation)]
+      : []),
+  ]);
+}
+
+/**
+ * The force appears or moves and attacks nobody. Its caster "can" attack (SRD
+ * 5.2.1 "Spiritual Weapon"), so the spell is cast and paid for all the same.
+ */
+function resolveSpectralForceWithoutAttack({
+  act,
+  castingState,
+  invocation,
+  fillSet,
+  actionCostOverride,
+  metamagicApplications,
+}: Parameters<typeof resolveSpellAttackWithoutTarget>[0] & {
+  readonly invocation: Extract<
+    SharedSpellAttackDamageInvocation,
+    { readonly procedure: "spatialMeleeSpellAttackProxy" }
+  >;
+}): BattleResolutionResult {
+  const { actorId } = act.subject;
+  const spellCastReactionWindow = spellInvocationIsSpellcasting(invocation)
+    ? maybeOpenSpellCastInterruptWindow(
+        castingState,
+        spellCastInterruptFrame({
+          casterId: actorId,
+          invocation,
+          targetIds: [],
+          reactionSpellTargetFacts: fillSet.reactionSpellTargetFacts,
+          castingResource: spellCastingTimeResourceForSpellCast({
+            invocation,
+            ...optionalProperty("actionCostOverride", actionCostOverride),
+          }),
+          ...spellCastMetamagicApplicationsInput(metamagicApplications ?? []),
+          continuation: spellReplayContinuation(act),
+        }),
+        act,
+      )
+    : null;
+  return (
+    spellCastReactionWindow ??
+    spendSpellActResolutionResources({
+      state: castingState,
+      actorId,
+      invocation,
+      errorState: act.state,
+      ...optionalProperty("actionCostOverride", actionCostOverride),
+      ...optionalProperty("metamagicApplications", metamagicApplications),
+      ...optionalProperty(
+        "spatialMeleeSpellAttackProxyPosition",
+        fillSet.spatialMeleeSpellAttackProxyPosition,
+      ),
+    })
+  );
+}
+
 function resolveSpellActInternal(
   unresolvedInput: SpellActInternalInput,
   executionRegistry: SpellProcedureExecutionRegistry,
@@ -2436,7 +2526,7 @@ function resolveSpellActInternal(
     paidAttackBurst !== undefined;
   if (
     !spellAttackCommitAlreadyApplied &&
-    !spellHasAvailableSpend(actor, invocation)
+    !spellHasAvailableSpend(input.state, actor, invocation)
   ) {
     return invalidResult(
       input.state,
@@ -2747,14 +2837,14 @@ function resolveSpellActInternal(
   }
   /* v8 ignore stop -- @preserve */
   if (fillSet.targetId == null && fillSet.objectTarget === undefined) {
-    return needsHolesResult(castingState, input.subject, [
-      spellTargetHole(castingState, subject.actorId, invocationForResolution),
-      ...((invocationForResolution.procedure === "heldLightHurl" ||
-        invocationForResolution.procedure === "spellAttackDamage") &&
-      invocationForResolution.targeting.kind === "singleCreatureOrObject"
-        ? [spellObjectTargetHole(subject.actorId, invocationForResolution)]
-        : []),
-    ]);
+    return resolveSpellAttackWithoutTarget({
+      act: input,
+      castingState,
+      invocation: invocationForResolution,
+      fillSet,
+      actionCostOverride: options.actionCostOverride,
+      metamagicApplications: metamagicApplicationsForResolution,
+    });
   }
   const objectTarget = fillSet.objectTarget;
   if (objectTarget !== undefined) {
@@ -3077,7 +3167,11 @@ function resolveSpellActInternal(
         paidSeekingApplication,
       );
     const effectiveAttackRoll = initialAttackRoll.effectiveAttackRoll;
-    const ordinaryHit = attackRollHits(effectiveAttackRoll, targetArmorClass);
+    const ordinaryHit = spellAttackRollHits(
+      target,
+      effectiveAttackRoll,
+      targetArmorClass,
+    );
     const missToHitReplacement = selectedAttackRollMissToHitReplacement({
       state: spellAttackCastingState,
       subject: input.subject,
@@ -3355,9 +3449,10 @@ function resolveSpellActInternal(
             ),
           )
         : spellDamageTypes(invocationForResolution);
-      const reactionWindow = maybeOpenSightReactionWindow(
-        attackRolledStateBeforeHitContinuations,
-        {
+      const reactionWindow = maybeOpenAttackHitReactionWindow({
+        stateBeforeRoll: input.state,
+        stateAfterRoll: attackRolledStateBeforeHitContinuations,
+        frame: {
           trigger: "attackHit",
           attackRollHoleId: ATTACK_ROLL_HOLE_ID,
           attackRollDependentFillHoleIds: input.fills
@@ -3394,9 +3489,9 @@ function resolveSpellActInternal(
             metamagicApplicationsForDamageAndSpend,
           ),
         },
-        input.handledInterruptTrigger,
-        input.battleObserverSenses,
-      );
+        handledInterruptTrigger: input.handledInterruptTrigger,
+        battleObserverSenses: input.battleObserverSenses,
+      });
       if (reactionWindow !== null) {
         return reactionWindow;
       }
@@ -3766,14 +3861,14 @@ function resolveSpellActInternal(
   const linkedDamage =
     linkedDamageType === undefined
       ? undefined
-      : adjustedDamageAmounts(
+      : damageTakenWithLinkedAmount(
           spellDamageBaseState,
           spellReduction.target,
           spellReduction.damageByType,
           linkedDamageType,
         );
   const spellDamageAmount =
-    linkedDamage?.total ??
+    linkedDamage?.taken.damageAmount ??
     damageAmountByTypeAfterTargetAdjustments(
       input.state,
       spellReduction.target,
@@ -3911,7 +4006,7 @@ function resolveSpellActInternal(
           spellDamageBaseState,
           {
             targetId: target.combatantId,
-            damageAmount: linkedDamage.total,
+            ...linkedDamage.taken,
             spellDamageReductionConsumption: spellReduction.consumption,
           },
           critical,
@@ -4666,7 +4761,10 @@ export function resolveBonusActionSpellAct(
     });
   const commitAlreadyApplied =
     paidSiphoningCast !== undefined || spatialProxyCommitAlreadyApplied;
-  if (!commitAlreadyApplied && !spellHasAvailableSpend(actor, invocation)) {
+  if (
+    !commitAlreadyApplied &&
+    !spellHasAvailableSpend(input.state, actor, invocation)
+  ) {
     return invalidResult(
       input.state,
       "staleSubject",
