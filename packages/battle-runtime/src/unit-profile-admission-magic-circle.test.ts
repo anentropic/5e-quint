@@ -49,6 +49,11 @@ import {
   counterspellTargetSpellcasting,
 } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
+  bonusSpellAct,
+  maybeSpellAct,
+  teleportDestinationFill,
+} from "./unit-profile-admission-spell-fill.test-support.ts";
+import {
   discoverBattleActCandidates,
   elapsedTimeTicks,
   movementFeet,
@@ -232,7 +237,45 @@ describe("a character casting a spell that takes a minute", () => {
     const { subject, fill } = wardFill(readyToComplete(session));
     expect(
       resolveBattleSubject({ state: session.state, subject, fills: [fill] }),
-    ).toMatchObject({ tag: "invalid" });
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "staleSubject",
+      message: "The spell has not completed its required casting time.",
+    });
+  });
+
+  test("can't be finished on a turn that has spent another slot", () => {
+    const ready = readyToComplete(
+      wardBattle(
+        {
+          spellSlots: [
+            { spellLevel: 2, count: 1 },
+            { spellLevel: 3, count: 1 },
+          ],
+        },
+        ["misty_step"],
+      ),
+    );
+    const step = bonusSpellAct({ session: ready, spellId: "misty_step" });
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: ready.state,
+        subject: step.subject,
+        fills: [
+          teleportDestinationFill({
+            hole: requireHole(step.initialHoles, "teleportDestination"),
+          }),
+        ],
+      }),
+    );
+    const offersWard = (battle: BattleState) =>
+      maybeSpellAct({
+        session: withState(ready, battle),
+        spellId: wardSpellId,
+      }) !== undefined;
+    expect(offersWard(ready.state)).toBe(true);
+    expect(offersWard(state)).toBe(false);
+    expect(spentSlots(state, 3)).toBe(0);
   });
 
   test("fails without spending the slot when Concentration breaks", () => {
@@ -260,6 +303,8 @@ describe("a character casting a spell that takes a minute", () => {
     expect(cast).toMatchObject({
       tag: "needsHoles",
       frontier: { trigger: "spellCast" },
+      // The slot is spent when the casting ends, so none is pending.
+      state: { currentTurnResources: { spellSlotUsesThisTurn: [] } },
     });
   });
 

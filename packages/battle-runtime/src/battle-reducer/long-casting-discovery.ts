@@ -23,8 +23,10 @@ import {
   statBlockInvocationRefOf,
 } from "./long-casting-readiness.ts";
 import { longCastingInterruptionHoles } from "./long-casting-interruption-holes.ts";
+import { combatantHasSpellSlotUseThisTurn } from "./spell-turn-resources.ts";
 // undefined delegates immediate casting or completed casting to the existing
-// target/procedure owners; [] means this long invocation has no available act.
+// target/procedure owners; [] means this long invocation has no available act,
+// which includes a completed casting whose Spell Slot this turn can't spend.
 export function discoverLongCastingSpellActs(input: {
   readonly state: BattleState;
   readonly actorId: CombatantId;
@@ -41,7 +43,7 @@ export function discoverLongCastingSpellActs(input: {
       ),
     )
   )
-    return undefined;
+    return spellSlotOfCastingIsBarredThisTurn(input) ? [] : undefined;
   if (!casterCanProgress(input.state, input.actorId)) return [];
   const sameCasting = longCastingConcentrationForInvocation(
     input.state,
@@ -72,6 +74,22 @@ export function discoverLongCastingSpellActs(input: {
       ),
     },
   ];
+}
+
+/** A turn allows one Spell Slot, and the finished casting spends its own. */
+function spellSlotOfCastingIsBarredThisTurn({
+  state,
+  actorId,
+  invocation,
+}: {
+  readonly state: BattleState;
+  readonly actorId: CombatantId;
+  readonly invocation: BattleExecutableSpellInvocation;
+}): boolean {
+  return (
+    invocation.resource.tag === "spellSlot" &&
+    combatantHasSpellSlotUseThisTurn(state.currentTurnResources, actorId)
+  );
 }
 
 function casterCanProgress(state: BattleState, actorId: CombatantId): boolean {
