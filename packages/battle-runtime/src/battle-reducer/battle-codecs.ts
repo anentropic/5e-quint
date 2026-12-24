@@ -4912,6 +4912,9 @@ const BattleHolePayloadMembers = [
       targetAutomaticFailures: Schema.Array(
         BattleSavingThrowAutomaticFailureProjectionSchema,
       ),
+      targetAutomaticSuccesses: Schema.optionalKey(
+        Schema.NonEmptyArray(CombatantId),
+      ),
       relationshipFactRequest: Schema.optionalKey(
         BattleSavingThrowRelationshipFactRequestSchema,
       ),

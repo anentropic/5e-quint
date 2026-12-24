@@ -24,7 +24,8 @@ module wornItemDetonationCore {
     charges: int,
     // On its wearer: not on the ground, and not merged with a Wild Shape form.
     worn: bool,
-    wearerInOwnForm: bool,
+    // Its own limbs can, and those of some Wild Shape forms.
+    wearerCanHandleObjects: bool,
     wearerInsideAntimagic: bool,
     magicActionAvailable: bool,
   }
@@ -63,7 +64,7 @@ module wornItemDetonationCore {
 
   pure def canThrowCharges(necklace: ThrowingItem, count: int): bool = all {
     necklace.worn,
-    necklace.wearerInOwnForm,
+    necklace.wearerCanHandleObjects,
     not(necklace.wearerInsideAntimagic),
     necklace.magicActionAvailable,
     count >= 1,

@@ -47,7 +47,6 @@ import {
   ongoingFeatureEnemyRelationshipDecisionRequired,
 } from "./attack-roll.ts";
 import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
-import { characterEffectiveLoadout } from "./character-effective-loadout.ts";
 import { isCharacterBattleCreatureState } from "./creature-state-queries.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
@@ -60,6 +59,7 @@ import {
   magicalEffectTargetsInterdictionMessage,
 } from "./magic-suppression-magical-effect-interdiction.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
+import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
 import { invalidResult } from "./result-helpers.ts";
 import { parseSavingThrowRelationshipFacts } from "./roll-trigger-relationship-facts.ts";
 import {
@@ -67,6 +67,8 @@ import {
   type SavedAreaDamageHit,
 } from "./saved-area-damage.ts";
 import { unitFeatureSavingThrowProjection } from "./unit-feature-saving-throw.ts";
+import { wildShapeFormLimbsCanHandleObjects } from "./wild-shape-equipment.ts";
+import { wornItemsInEffect } from "./worn-items.ts";
 
 export type WornItemChargeThrowSubject = Extract<
   BattleSubject,
@@ -89,8 +91,8 @@ type ThrowableItem = {
 };
 
 /**
- * A Wild Shape form throws nothing off an item, the way it uses nothing its
- * wearer held: its limbs decide what it can handle, which the table judges.
+ * A Wild Shape form throws charges only off an item that it wears, and only if
+ * its limbs can handle objects. The table judged both as the form was taken.
  */
 function throwableItems(
   state: BattleState,
@@ -100,12 +102,11 @@ function throwableItems(
   if (
     !isCharacterBattleCreatureState(thrower) ||
     thrower.origin.selectedLoadout.wornItems === undefined ||
-    combatantActiveDruidWildShape(state, thrower) !== null ||
+    !limbsCanHandleObjects(state, thrower) ||
     !creatureCanTakeMagicItemAction(state, thrower)
   )
     return [];
-  const { wornItems = [] } = characterEffectiveLoadout(state, thrower);
-  return wornItems.flatMap((item) => {
+  return wornItemsInEffect(state, thrower).flatMap((item) => {
     const thrown = wornItemThrownDetonation(item);
     const procedureRef = characterHeldItemProcedureRef(
       thrower.origin.execution,
@@ -115,6 +116,17 @@ function throwableItems(
       ? []
       : [{ thrower, item, thrown, procedureRef }];
   });
+}
+
+function limbsCanHandleObjects(
+  state: BattleState,
+  creature: CharacterBattleCreatureState,
+): boolean {
+  const wildShape = combatantActiveDruidWildShape(state, creature);
+  return (
+    wildShape === null ||
+    wildShapeFormLimbsCanHandleObjects(wildShape.effect.formLimbs)
+  );
 }
 
 /** One act for each number of charges the wearer can throw together. */
@@ -250,6 +262,8 @@ function detonationSaves(
     return Result.fail(
       "The saving throws do not answer this thrown item's detonation.",
     );
+  const reactionFactsIssue = reactionSpatialFactsFillIssue(fill);
+  if (reactionFactsIssue !== null) return Result.fail(reactionFactsIssue);
   return Result.flatMap(detonationArea(hole, fill), (area) => {
     const relationshipFacts = parseSavingThrowRelationshipFacts(
       fill.relationshipFacts ?? [],
@@ -352,6 +366,7 @@ function resolveDetonationDamage(
     state: afterSaves,
     damageSourceId: actorId,
     damageRollId: damage.damageRollId,
+    ability: throwable.thrown.detonation.save.ability,
     rolled: damage.rolled,
     hits: damage.hits,
     fills: damage.lifecycleFills,

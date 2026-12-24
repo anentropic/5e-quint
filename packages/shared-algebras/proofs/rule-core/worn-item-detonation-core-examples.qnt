@@ -17,7 +17,7 @@ module wornItemDetonationCoreExamples {
   pure val necklace: ThrowingItem = {
     charges: 9,
     worn: true,
-    wearerInOwnForm: true,
+    wearerCanHandleObjects: true,
     wearerInsideAntimagic: false,
     magicActionAvailable: true,
   }
@@ -51,7 +51,7 @@ module wornItemDetonationCoreExamples {
 
   run test_a_throw_needs_a_worn_working_necklace_and_the_action = all {
     assert(throwing({ ...necklace, worn: false }, 1) == RejectedThrow),
-    assert(throwing({ ...necklace, wearerInOwnForm: false }, 1) == RejectedThrow),
+    assert(throwing({ ...necklace, wearerCanHandleObjects: false }, 1) == RejectedThrow),
     assert(throwing({ ...necklace, wearerInsideAntimagic: true }, 1) == RejectedThrow),
     assert(throwing({ ...necklace, magicActionAvailable: false }, 1) == RejectedThrow),
   }

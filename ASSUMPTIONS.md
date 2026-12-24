@@ -3474,9 +3474,11 @@ effect of the item. Counterspell doesn't answer it, it needs no components or
 free hand, and it isn't a spell its wearer has cast. It is magical, so Magic
 Resistance applies to the save and it doesn't reach into an Antimagic Field.
 
-The necklace must be worn. A creature in a Wild Shape form throws no beads. A
-bead that was thrown never returns, and a necklace without beads stays with its
-owner and does nothing.
+The necklace must be worn. In a Wild Shape form that means that the form wears
+it, and the form's limbs must be able to handle objects. The table says both as
+the form is taken. A bead that was thrown never returns, and a necklace without
+beads stays with its owner and does nothing. A bead whose point is inside an
+Antimagic Field is spent and does nothing: the table reports nobody in the area.
 
 Every creature in the area takes its damage at once. What each one takes is
 worked out before any of them takes it, so a protection that one creature's
@@ -3489,6 +3491,11 @@ feet away. When it reaches the end of its trajectory, the bead detonates as a
 level 3 _Fireball_ (save DC 15)." "You can hurl multiple beads, or even the
 whole necklace, at one time." It doesn't say whether the wearer casts the
 spell, where several beads land, or what becomes of an empty necklace.
+`.references/srd-5.2.1/classes.md`, "Wild Shape": "Your ability to handle objects
+is determined by the form's limbs rather than your own" and "Worn equipment
+functions as normal". `.references/srd-5.2.1/spells.md`, "Antimagic Field":
+"Magical properties of magic items don't work inside the aura or on anything
+inside it."
 `.references/srd-5.2.1/playing-the-game.md`, "Damage against Multiple Targets":
 "roll the damage once for all the targets".
 
