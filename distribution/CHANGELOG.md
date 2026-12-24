@@ -978,7 +978,7 @@
   a javelin that is in hand, or can be drawn, as a bolt in that attack's place.
   It asks for the creatures in the Line and their saves in one
   `savingThrowOutcome`, then for the one damage roll, and the javelin is back in
-  hand (ASSUMPTIONS A166).
+  hand (ASSUMPTIONS A170).
 - Owned equipment can carry `weaponDawnUses`: how many copies of a magic weapon
   have spent a use that returns at dawn. Settling a battle records the bolts it
   spent, and `applyCharacterSheetWeaponDawnReset` gives them back for an

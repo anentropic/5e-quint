@@ -18,7 +18,7 @@
 //   of the attack".
 // - .references/srd-5.2.1/playing-the-game.md: "Round Down" and "Damage against
 //   Multiple Targets": "roll the damage once for all the targets".
-// Which throws can become a bolt is ASSUMPTIONS.md A166.
+// Which throws can become a bolt is ASSUMPTIONS.md A170.
 //
 // Scope: when a weapon can become a bolt, what the throw costs and leaves, what
 // the one roll does to a creature in the Line, the damage types of an ordinary

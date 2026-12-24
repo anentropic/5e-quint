@@ -3212,7 +3212,7 @@ spell, where several beads land, or what becomes of an empty necklace.
 [Damage](packages/battle-runtime/src/battle-reducer/saved-area-damage.ts) ·
 [Rule core](packages/shared-algebras/proofs/rule-core/worn-item-detonation-core.qnt).
 
-## A166: A Javelin of Lightning becomes a bolt in the place of one attack of the Attack action
+## A170: A Javelin of Lightning becomes a bolt in the place of one attack of the Attack action
 
 **Assumption:** The bolt is a throw that forgoes its attack roll, so it takes
 the place of one attack of the Attack action. It is a magical effect of the

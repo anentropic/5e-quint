@@ -8,7 +8,7 @@
 // target and each other creature in the Line (excluding you) makes a DC 13
 // Dexterity saving throw". "Immediately after dealing this damage, the weapon
 // reappears in your hand. This property can't be used again until the next
-// dawn." Which throws can become a bolt is ASSUMPTIONS.md A166.
+// dawn." Which throws can become a bolt is ASSUMPTIONS.md A170.
 import { canSpendAction } from "@dnd/shared-algebras/action-economy-algebra";
 import {
   holeId,

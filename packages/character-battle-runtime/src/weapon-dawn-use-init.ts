@@ -18,7 +18,7 @@ import {
 /**
  * The character's weapons, with the use of each copy spent or ready. Copies of
  * one weapon are alike, so the ones in hand have a use left before the others
- * do (ASSUMPTIONS.md A166).
+ * do (ASSUMPTIONS.md A170).
  */
 export function weaponsWithDawnUses(
   equipment: Pick<
