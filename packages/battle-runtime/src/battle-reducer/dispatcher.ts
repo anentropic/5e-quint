@@ -203,7 +203,8 @@ import {
   resolveDetachMonster,
   resolveEndAttachment,
 } from "./detach-monster.ts";
-import { resolveDealPhantasmDamage, resolveStudyPhantasm } from "./phantasm.ts";
+import { resolveDealPhantasmDamage } from "./phantasm.ts";
+import { resolveStudyPhantasm } from "./study-phantasm.ts";
 import { resolveStanchWound } from "./stanch-wound.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {

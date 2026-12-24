@@ -423,7 +423,7 @@ export const OPERATION_ACCOUNTING = {
       "operation",
       "action.studyPhantasm",
       at(
-        "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+        "packages/battle-runtime/src/battle-reducer/study-phantasm.ts",
         "resolveStudyPhantasm",
       ),
       REASONS.admittedSubject,

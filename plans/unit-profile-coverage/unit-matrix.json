@@ -10813,7 +10813,8 @@
       ],
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
-        "packages/battle-runtime/src/battle-reducer/phantasm.ts"
+        "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+        "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
       ],
       "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A185).",
       "taskRefs": [
@@ -60617,7 +60618,8 @@
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
-            "packages/battle-runtime/src/battle-reducer/phantasm.ts"
+            "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+            "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
           ],
           "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A185).",
           "taskRefs": [

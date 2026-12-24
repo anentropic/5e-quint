@@ -5,20 +5,19 @@
 //
 // RAW anchors:
 //   - SRD 5.2.1, spells.md, Phantasmal Force: the target can see through the
-//     phantasm with a Study action, and on each of the caster's turns it can
-//     damage the target if it is a dangerous creature or a hazard with the
-//     target in its area or near it. The battle has no phantasm on a map and
-//     doesn't know what it looks like, so the table answers both.
+//     phantasm with a Study action (study-phantasm.ts), and on each of the
+//     caster's turns it can damage the target if it is a dangerous creature or
+//     a hazard with the target in its area or near it. The battle has no
+//     phantasm on a map and doesn't know what it looks like, so the table
+//     answers both.
 //   - SRD 5.2.1, spells.md, Combining Spell Effects: castings of one spell
 //     don't combine. Phantasms aren't more or less potent than each other, so
 //     the most recent applies.
 //   - ASSUMPTIONS.md A185.
-import { spendAction } from "@dnd/shared-algebras/action-economy-algebra";
 import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import { Result } from "effect";
 
 import type { PhantasmActiveEffect } from "../active-effect/types.ts";
 import type {
@@ -29,17 +28,13 @@ import type {
   BattleResolutionResult,
   BattleState,
   BattleTargetSpatialFact,
-  StudyPhantasmBattleResolutionInput,
 } from "../battle-state-execution.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import type { CombatantId } from "../identity.ts";
-import { abilityCheckFill } from "./attack-resolution.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
 import { combinedSpellEffects } from "./combining-spell-effects.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
-import { breakBattleConcentration } from "./damage-apply.ts";
 import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
-import { studyPhantasmSkillCheck } from "./hole-helpers.ts";
 import { laterSpellDamageRollHole } from "./later-spell-damage.ts";
 import {
   type LaterSpellDamageRollOnCreature,
@@ -48,7 +43,7 @@ import {
 import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
-import { invalidResult, resolvedResult } from "./result-helpers.ts";
+import { invalidResult } from "./result-helpers.ts";
 import { currentTurnAnchor } from "./spell-casting-turn.ts";
 import { participantIsDead } from "./turn-order-advance.ts";
 
@@ -84,49 +79,6 @@ export function perceivedPhantasms(
         creature.activeEffects.filter((effect) => effect.kind === "phantasm"),
         () => 0,
       );
-}
-
-/** The target's Study action to see through a phantasm, which ends the spell. */
-export function resolveStudyPhantasm(
-  input: StudyPhantasmBattleResolutionInput,
-): BattleResolutionResult {
-  const { state, subject, fills } = input;
-  const { actorId, effectRef } = subject;
-  const phantasm = perceivedPhantasms(
-    state,
-    state.combatants.get(actorId),
-  ).find((candidate) => candidate.effectRef === effectRef);
-  if (phantasm === undefined) {
-    return invalidResult(
-      state,
-      "staleSubject",
-      "The creature no longer perceives the phantasm.",
-    );
-  }
-  const { hole, stateAfterCheck } = studyPhantasmSkillCheck(
-    state,
-    actorId,
-    phantasm,
-  );
-  const check = abilityCheckFill(input, fills, hole.holeId, "Study phantasm");
-  if (check.tag === "invalid")
-    return invalidResult(state, "invalidFill", check.message);
-  if (check.value === undefined)
-    return needsHolesResult(state, subject, [hole]);
-  const spent = spendAction(state.currentTurnResources, "study");
-  if (Result.isFailure(spent)) {
-    return invalidResult(
-      state,
-      "staleSubject",
-      "The Study action is no longer available for the current actor.",
-    );
-  }
-  const studied = { ...stateAfterCheck, currentTurnResources: spent.success };
-  return resolvedResult(
-    check.value.value.total >= hole.dc
-      ? breakBattleConcentration(studied, phantasm.sourceCombatantId)
-      : studied,
-  );
 }
 
 /** A creature that a caster's phantasm can damage on the current turn. */

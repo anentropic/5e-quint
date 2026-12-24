@@ -4,7 +4,7 @@
 // SRD 5.2.1, spells.md, Phantasmal Force. One creature the caster can see
 // makes an Intelligence save. If it fails, a phantasm that only it perceives is
 // on it while the caster concentrates. What it can do about the phantasm, and
-// the caster with it, is in phantasm.ts.
+// the caster with it, is in study-phantasm.ts and phantasm.ts.
 
 import { ElapsedTimeTicksSchema } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { canonicalStructuralKey } from "@dnd/shared/structural-value";
@@ -18,7 +18,7 @@ import {
   spellOngoingOperationEffectPath,
   spellOngoingOperationPath,
 } from "@dnd/surface/surface/spell-mechanics-path";
-import type { ActivationPhase } from "@dnd/surface/surface/types";
+import type { ActivationPhase, DiceExpr } from "@dnd/surface/surface/types";
 import { Match, Schema } from "effect";
 import * as Result from "effect/Result";
 
@@ -222,13 +222,25 @@ function phantasmDamage(
   ) {
     return undefined;
   }
-  const { dice, dieSize, ...modifiers } = mechanic.amount.expr;
-  return Object.keys(modifiers).length > 0
+  const expr = unmodifiedDice(mechanic.amount.expr);
+  return expr === undefined
     ? undefined
     : {
-        damage: { expr: { dice, dieSize }, damageType: mechanic.damageType },
+        damage: { expr, damageType: mechanic.damageType },
         damageWithinFeet: movementFeet(mechanic.eligibility.feet),
       };
+}
+
+/** The dice alone, when nothing is added to them. */
+function unmodifiedDice({
+  dice,
+  dieSize,
+  flat = 0,
+  ...modifiers
+}: DiceExpr): DiceExpr | undefined {
+  return flat === 0 && Object.keys(modifiers).length === 0
+    ? { dice, dieSize }
+    : undefined;
 }
 
 function phantasmDurationTicks(

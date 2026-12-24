@@ -79,6 +79,7 @@ const MIXED_SURFACE_EXECUTION_SAFE_SYMBOLS = new Map([
       "SORCERER_METAMAGIC_EFFECT_KINDS",
       "SizeSchema",
       "SpellcastingChargePoolMagicItemMechanicsSchema",
+      "SkillSchema",
       "SpellLevelSchema",
       "SpellSchoolSchema",
       "StatBlockProcedureOrdinalSchema",

@@ -10545,7 +10545,8 @@
       "runtime": "battle",
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
-        "packages/battle-runtime/src/battle-reducer/phantasm.ts"
+        "packages/battle-runtime/src/battle-reducer/phantasm.ts",
+        "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
