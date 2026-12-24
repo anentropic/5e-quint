@@ -14,7 +14,6 @@ import {
   type BattleFill,
   type BattleHole,
 } from "@dnd/battle-runtime";
-import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Result, Schema } from "effect";
 import { expect, test } from "vitest";
 import { SHARED_HOST_TEST_TIMEOUT_MILLISECONDS } from "../../../scripts/shared-host-test-policy.mjs";
@@ -63,13 +62,10 @@ import { decodePrincipalId } from "./play-session-access.ts";
 import { PlaySessionIdSchema } from "./play-session.ts";
 import { createDndMcpProtocolServer } from "./protocol-server.ts";
 import { openSqlitePlaySessionRepository } from "./recoverable-play-session.ts";
+import { savedSheet } from "./damage-reaction-battle.test-support.ts";
 
 type Answer = (holes: readonly BattleHole[]) => BattleFill;
 type Sheet = ReturnType<typeof characterSheet>["sheet"];
-
-/** Whether the sheet has the history of its creation, which a saved game keeps. */
-const canBeSaved = (sheet: Sheet): sheet is CharacterSheet =>
-  sheet.build.development !== undefined;
 
 const requestIdentity = {
   tag: "authenticated",
@@ -176,8 +172,7 @@ async function savedBattle(sheets: readonly Sheet[]) {
   };
   await inRoot(({ sessionStore: { characters } }) => {
     for (const sheet of sheets) {
-      assert(canBeSaved(sheet));
-      characters.set(sheet);
+      characters.set(savedSheet(sheet));
     }
   });
   await accepted("start_battle", {

@@ -1,7 +1,6 @@
 // A table that plays a Staff of Fire as a host does: from the acts the tools
 // offer to the saved sheet, answering only what they ask.
 // RAW: .references/srd-5.2.1/magic-items.md, "Staff of Fire".
-import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import {
@@ -9,11 +8,10 @@ import {
   enemyId,
   heldItem,
   holderId,
-  nonCaster,
   wizard,
 } from "../../character-battle-runtime/src/charged-item-sdk.test-support.ts";
-import { characterSheet } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
 import { keepsConcentration } from "./damage-reaction-answers.test-support.ts";
+import { savedSheet } from "./damage-reaction-battle.test-support.ts";
 import {
   casts,
   hitPointsOf,
@@ -30,24 +28,14 @@ const STAFF = {
   definitionId: "magic_item_staff_of_fire",
 } as const;
 
-type Sheet = ReturnType<typeof characterSheet>["sheet"];
-const canBeSaved = (sheet: Sheet): sheet is CharacterSheet =>
-  sheet.build.development !== undefined;
-
 /** No tool gives a character a magic item yet, so the sheet starts with it. */
 function wizardWithStaff(): Battle {
-  const { sheet, session } = chargedItemBattle(wizard(), {
+  const { sheet, enemySheet, session } = chargedItemBattle(wizard(), {
     item: STAFF.definitionId,
     charges: CHARGES,
     attuned: true,
   });
-  const enemy = characterSheet({
-    characterIdText: "character:wand-enemy",
-    combatantId: enemyId,
-    build: nonCaster(),
-    initiative: 10,
-  });
-  return { session, sheets: [sheet, enemy.sheet].filter(canBeSaved) };
+  return { session, sheets: [sheet, enemySheet].map(savedSheet) };
 }
 
 const rolls =
