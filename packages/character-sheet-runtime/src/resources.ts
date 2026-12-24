@@ -55,7 +55,9 @@ import { Result, Match, Option } from "effect";
 import { characterSheetProficiencyBonusForCharacterLevel } from "./ability-checks.ts";
 import {
   projectCharacterSheetClassFeature,
+  projectCharacterSheetFeature,
   type CharacterSheetClassFeatureFacts,
+  type CharacterSheetFeatureProjection,
 } from "./character-feature-projection.ts";
 import { recoverCharacterSheetHitPoints } from "./hit-points.ts";
 import {
@@ -158,10 +160,7 @@ export function characterSheetResources(
     });
   }
 
-  const useCountResources = classFeatureUseCountResourcesForBuild(
-    sheet.build,
-    unitLibrary,
-  );
+  const useCountResources = useCountResourcesForBuild(sheet.build, unitLibrary);
   /* v8 ignore start -- @preserve -- Malformed build/catalog correlation: feature ids admitted into the build must still resolve to their use-count resource profiles. */
   if (Result.isFailure(useCountResources)) {
     return Result.fail(useCountResources.failure);
@@ -495,7 +494,7 @@ export function resourceExpendituresFromInput(
     return Result.fail(freeCastResources.failure);
   }
   /* v8 ignore stop -- @preserve */
-  const useCountResources = classFeatureUseCountResourcesForBuild(
+  const useCountResources = useCountResourcesForBuild(
     input.build,
     input.unitLibrary,
   );
@@ -640,7 +639,7 @@ function characterSheetResourceExpenditureCapacity(input: {
     /* v8 ignore start -- @preserve -- Malformed stored sheet: a use-count expenditure names no retained use-count resource. */
     if (useCountResource === undefined) {
       return characterSheetIssue(
-        "Class feature use-count expenditure requires the matching class feature.",
+        "Use-count expenditure requires the matching feature.",
       );
     }
     /* v8 ignore stop -- @preserve */
@@ -1018,7 +1017,7 @@ export function spendCharacterSheetSpellAccessFreeCast<
   return Result.succeed({ ...input.sheet, resourceExpenditures });
 }
 
-function classFeatureUseCountResourcesForBuild(
+function useCountResourcesForBuild(
   build: CharacterBuildProjection,
   unitLibrary: UnitCatalog,
 ): Result.Result<
@@ -1041,7 +1040,7 @@ function classFeatureUseCountResourcesForBuild(
     /* v8 ignore start -- @preserve -- Malformed build/catalog correlation: an admitted use-count resource lacks its installed rest-reset feature shape. */
     if (resource.resource.kind !== "use_count" || resetCadence === undefined) {
       return characterSheetIssue(
-        "Class feature use-count resource requires an installed rest-reset class feature.",
+        "Use-count resource requires an installed rest-reset feature.",
       );
     }
     /* v8 ignore stop -- @preserve */
@@ -1329,10 +1328,14 @@ function isShortRestPointPoolRecovery(
   );
 }
 
+// A species trait's use count resets like a class feature's.
 function restResetCadenceForUseCountResourceUnit(
   unit: UnitRecord,
 ): RestResetCadence | undefined {
-  return restResetCadenceForClassFeatureResourceUnit(unit);
+  const projection = projectCharacterSheetFeature(unit);
+  /* v8 ignore next -- @preserve -- Unsupported authored resource data: this projector is called only for admitted class-feature and species-trait resource Units. */
+  if (projection.tag !== "readable") return undefined;
+  return restResetCadenceForResourceMechanics(projection.value.facts.mechanics);
 }
 
 function restResetCadenceForClassFeatureResourceUnit(
@@ -1341,8 +1344,13 @@ function restResetCadenceForClassFeatureResourceUnit(
   /* v8 ignore next -- @preserve -- Unsupported authored resource data: this projector is called only for admitted class-feature resource Units. */
   const projection = projectCharacterSheetClassFeature(unit);
   if (Option.isNone(projection)) return undefined;
-  const mechanics = projection.value.mechanics;
-  /* v8 ignore start -- @preserve -- Malformed admitted resource Unit: its class-feature mechanics omit a reset cadence or carry a cadence outside the closed rest roster. */
+  return restResetCadenceForResourceMechanics(projection.value.mechanics);
+}
+
+function restResetCadenceForResourceMechanics(
+  mechanics: CharacterSheetFeatureProjection["facts"]["mechanics"],
+): RestResetCadence | undefined {
+  /* v8 ignore start -- @preserve -- Malformed admitted resource Unit: its mechanics omit a reset cadence or carry a cadence outside the closed rest roster. */
   if (!("resetCadence" in mechanics) || mechanics.resetCadence === undefined) {
     return undefined;
   }
