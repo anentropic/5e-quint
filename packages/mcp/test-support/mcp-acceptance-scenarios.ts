@@ -3725,6 +3725,34 @@ export async function createAndFinalizeOrcBarbarianOne(
   });
 }
 
+/** A Cleric 1 with no healing spell prepared. */
+export async function createAndFinalizeOrcClericOne(
+  client: Client,
+  draftId: string,
+) {
+  return createAndFinalizeIteratively(client, draftId, {
+    classPath: ["class_cleric"],
+    abilityScores: { str: 14, dex: 12, con: 13, int: 8, wis: 15, cha: 10 },
+    unsupportedHoleMessage: "Unsupported Cleric 1 creation hole kind",
+    optionIdsForReturnedHole: (holeId) =>
+      ({
+        "cc:draft:draft.background": ["background_soldier"],
+        "cc:draft:draft.species": ["species_orc"],
+        "cc:draft:draft.languages": ["Dwarvish", "Goblin"],
+        "cc:draft:draft.alignment": ["lawful_good"],
+        [unitHoleId("background_soldier", "background_ability_score_increase")]:
+          ["two_and_one:str:con"],
+        [unitHoleId("class_cleric", "class_prepared_spell_choices")]: [
+          "bless",
+          "command",
+          "guiding_bolt",
+          "sanctuary",
+        ],
+        [unitHoleId("class_cleric", "equipment_purchase")]: ["weapon_dagger"],
+      })[holeId],
+  });
+}
+
 async function createAndFinalizeIteratively(
   client: Client,
   draftId: string,

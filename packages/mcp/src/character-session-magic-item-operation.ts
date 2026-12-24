@@ -13,12 +13,12 @@ import { Match, Result } from "effect";
 
 import type { McpPlaySessionRoot } from "./composition-root.ts";
 import { filledHoleValuesFromTool } from "./character-session-calendar-operation.ts";
+import { characterSessionOperationInvalid } from "./character-session-operation-invalid.ts";
 import type { ApplyCharacterSessionOperationToolInput } from "./character-session-operation-tool-input.ts";
 import { CharacterSessionOperationOutputSchema } from "./character-tool-output.ts";
 import { schemaJsonContent } from "./schema-codec.ts";
 import { mcpSessionSummary } from "./session-snapshot-output.ts";
 import type { AvailableCharacterSession } from "./session-store.ts";
-import { errorContent } from "./tool-content.ts";
 
 type OperationOf<
   Kind extends ApplyCharacterSessionOperationToolInput["operation"]["kind"],
@@ -45,7 +45,10 @@ export function applyGiveMagicItemOperation(
       }),
   );
   if (Result.isFailure(given))
-    return magicItemOperationInvalid(input.characterId, given.failure.message);
+    return characterSessionOperationInvalid(
+      input.characterId,
+      given.failure.message,
+    );
   const { sheet, item } = given.success;
   root.sessionStore.characters.set(sheet);
   return schemaJsonContent(CharacterSessionOperationOutputSchema, {
@@ -59,7 +62,7 @@ function magicItemGiftFromTool(
   item: OperationOf<"giveMagicItem">["item"],
 ): Result.Result<CharacterMagicItemGift, { readonly message: string }> {
   return Match.value(item).pipe(
-    Match.when({ kind: "magicItem" }, ({ unitId, charges, damageType }) =>
+    Match.when({ kind: "itemInstance" }, ({ unitId, charges, damageType }) =>
       Result.succeed({
         kind: "itemInstance" as const,
         definitionId: unitId,
@@ -67,7 +70,7 @@ function magicItemGiftFromTool(
         ...(damageType === undefined ? {} : { damageType }),
       }),
     ),
-    Match.when({ kind: "magicEquipment" }, ({ unitId, magicVariantId }) =>
+    Match.when({ kind: "catalogItem" }, ({ unitId, magicVariantId }) =>
       Result.gen(function* () {
         return {
           kind: "catalogItem" as const,
@@ -100,7 +103,10 @@ export function applyPassDawnOperation(
     fills: filledHoleValuesFromTool(input.operation.fills),
   });
   if (Result.isFailure(dawn))
-    return magicItemOperationInvalid(input.characterId, dawn.failure.message);
+    return characterSessionOperationInvalid(
+      input.characterId,
+      dawn.failure.message,
+    );
   if (dawn.success.tag === "resolved")
     root.sessionStore.characters.set(dawn.success.sheet);
   return schemaJsonContent(CharacterSessionOperationOutputSchema, {
@@ -118,16 +124,5 @@ export function applyPassDawnOperation(
       Match.exhaustive,
     ),
     session: mcpSessionSummary(root.sessionStore.snapshot()),
-  });
-}
-
-function magicItemOperationInvalid(
-  characterId: CharacterSheetId,
-  message: string,
-) {
-  return errorContent("Character session operation failed.", {
-    code: "CHARACTER_SESSION_OPERATION_INVALID",
-    characterId,
-    message,
   });
 }

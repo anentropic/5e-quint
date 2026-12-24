@@ -23,7 +23,6 @@ import {
   type Surface,
 } from "./damage-reaction-connection.test-support.ts";
 import { PlaySessionIdSchema } from "./play-session.ts";
-import type { McpSessionStore } from "./session-store.ts";
 
 export { SURFACES } from "./damage-reaction-connection.test-support.ts";
 
@@ -100,19 +99,6 @@ export class Table {
     }
   }
 
-  /** Plays a game that starts with these characters and no battle. */
-  static async playFromSheets(
-    surface: Surface,
-    sheets: readonly CharacterSheet[],
-    game: (table: Table) => Promise<void>,
-  ): Promise<void> {
-    const table = new Table(surface, await connected(surface));
-    await table.#deal((store) => {
-      for (const sheet of sheets) store.characters.set(sheet);
-      return Result.succeed(undefined);
-    }, game);
-  }
-
   /** Plays on a server that saves each call's game, so it can be reopened. */
   static async playSaved(
     surface: Surface,
@@ -133,20 +119,6 @@ export class Table {
     { session, sheets }: Battle,
     game: (table: Table) => Promise<void>,
   ): Promise<void> {
-    await this.#deal((store) => {
-      for (const sheet of sheets) {
-        const { battleId } = session.state;
-        store.characters.set({ tag: "inBattle", sheet, battleId });
-      }
-      return store.storeActiveBattle(session);
-    }, game);
-  }
-
-  /** Puts what the game starts with into its Play Session, and plays it. */
-  async #deal(
-    place: (store: McpSessionStore) => Result.Result<unknown, unknown>,
-    game: (table: Table) => Promise<void>,
-  ): Promise<void> {
     try {
       const { json } = await this.call("create_play_session", {});
       this.#playSessionId = Schema.decodeUnknownSync(
@@ -155,7 +127,13 @@ export class Table {
       const dealt = await this.#connection.host.playSessions.run(
         Schema.decodeUnknownSync(PlaySessionIdSchema)(this.#playSessionId),
         this.#databasePath === undefined ? LOCAL_HOST : SAVED_HOST,
-        ({ sessionStore }) => place(sessionStore),
+        ({ sessionStore }) => {
+          for (const sheet of sheets) {
+            const { battleId } = session.state;
+            sessionStore.characters.set({ tag: "inBattle", sheet, battleId });
+          }
+          return sessionStore.storeActiveBattle(session);
+        },
       );
       expect(Result.isSuccess(dealt)).toBe(true);
       await game(this);

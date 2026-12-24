@@ -20,7 +20,7 @@ export const GiveMagicItemOperationArgsSchema = Schema.Struct({
   kind: Schema.Literal("giveMagicItem"),
   item: Schema.Union([
     Schema.Struct({
-      kind: Schema.Literal("magicItem"),
+      kind: Schema.Literal("itemInstance"),
       unitId: UnitId,
       charges: Schema.optionalKey(
         Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
@@ -39,7 +39,7 @@ export const GiveMagicItemOperationArgsSchema = Schema.Struct({
         "A potion, wand, staff or worn item: its magic_item Unit id from list_catalog_units.",
     }),
     Schema.Struct({
-      kind: Schema.Literal("magicEquipment"),
+      kind: Schema.Literal("catalogItem"),
       unitId: UnitId,
       magicVariantId: Schema.Trimmed.check(Schema.isNonEmpty()),
     }).annotate({

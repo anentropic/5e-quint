@@ -68,13 +68,11 @@ export function characterSheetAtDawn<History extends SheetBuildHistory>(input: {
     if (Result.isFailure(found)) return dawnIssue(found.failure);
     recharging.push({ instanceId, hole: found.success.hole });
   }
-  const unasked = fills.find(
-    (fill) => !recharging.some(({ hole }) => hole.holeId === fill.holeId),
+  const wrongFill = wrongFillMessage(
+    fills,
+    recharging.map(({ hole }) => hole),
   );
-  if (unasked !== undefined)
-    return characterSheetIssue(
-      `This dawn doesn't ask for the roll ${unasked.holeId}.`,
-    );
+  if (wrongFill !== undefined) return characterSheetIssue(wrongFill);
   const [firstMissing, ...otherMissing] = recharging
     .map(({ hole }) => hole)
     .filter((hole) => !fills.some((fill) => fill.holeId === hole.holeId));
@@ -108,6 +106,24 @@ export function characterSheetAtDawn<History extends SheetBuildHistory>(input: {
       }),
     ),
   });
+}
+
+/** Why these fills don't answer the dawn's rolls once each, if they don't. */
+function wrongFillMessage(
+  fills: readonly FilledHoleValue[],
+  holes: readonly CharacterSheetOwnedItemDawnRechargeHole[],
+): string | undefined {
+  const unasked = fills.find(
+    (fill) => !holes.some(({ holeId }) => holeId === fill.holeId),
+  );
+  if (unasked !== undefined)
+    return `This dawn doesn't ask for the roll ${unasked.holeId}.`;
+  const repeated = fills.find(
+    (fill, at) => fills.findIndex(({ holeId }) => holeId === fill.holeId) < at,
+  );
+  return repeated === undefined
+    ? undefined
+    : `This dawn has two answers to the roll ${repeated.holeId}.`;
 }
 
 function itemsRechargedAtDawn(input: {
