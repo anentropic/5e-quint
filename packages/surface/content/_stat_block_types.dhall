@@ -1118,6 +1118,7 @@ let TraitEffect : Type =
       { kind : Text
       , affects : Optional Text
       , damage : Optional TraitDamage
+      , damageType : Optional Text
       , growthPreventedByDamageType : Optional Text
       , headDiesAtDamageInTurn : Optional Natural
       , heads : Optional Natural
@@ -1127,6 +1128,7 @@ let TraitEffect : Type =
       , inactiveWhileOriginHas : Optional Text
       , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
+      , reductionFeet : Optional Natural
       , uses : Optional TraitUses
       }
 
@@ -1135,6 +1137,7 @@ let traitEffect : Text -> TraitEffect =
         { kind
         , affects = None Text
         , damage = None TraitDamage
+        , damageType = None Text
         , growthPreventedByDamageType = None Text
         , headDiesAtDamageInTurn = None Natural
         , heads = None Natural
@@ -1144,6 +1147,7 @@ let traitEffect : Text -> TraitEffect =
         , inactiveWhileOriginHas = None Text
         , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
+        , reductionFeet = None Natural
         , uses = None TraitUses
         }
 
@@ -1343,6 +1347,45 @@ let sunlightDamageTrait : WeaknessDamageTraitInput -> Trait =
       weaknessDamageTrait
         "takes_damage_at_turn_start_and_attack_roll_and_ability_check_disadvantage_in_sunlight"
 
+let DamageResponseTraitInput : Type =
+      { name : Text, description : Text, damageType : Text }
+
+let damageResponseTrait : Text -> DamageResponseTraitInput -> Trait =
+      λ(kind : Text) ->
+      λ(input : DamageResponseTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (traitEffect kind // { damageType = Some input.damageType })
+        }
+
+let damageAbsorptionTrait : DamageResponseTraitInput -> Trait =
+      damageResponseTrait "regain_hit_points_from_damage"
+
+let rollDisadvantageAfterDamageTrait : DamageResponseTraitInput -> Trait =
+      damageResponseTrait
+        "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage"
+
+let SpeedReductionAfterDamageTraitInput : Type =
+      { name : Text
+      , description : Text
+      , damageType : Text
+      , reductionFeet : Natural
+      }
+
+let speedReductionAfterDamageTrait : SpeedReductionAfterDamageTraitInput -> Trait =
+      λ(input : SpeedReductionAfterDamageTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "speed_reduction_until_end_of_next_turn_after_damage"
+             // { damageType = Some input.damageType
+                , reductionFeet = Some input.reductionFeet
+                }
+            )
+        }
+
 in  { Effect
     , Trait
     , Dispatch
@@ -1411,6 +1454,9 @@ in  { Effect
     , grappleDamageTrait
     , runningWaterDamageTrait
     , sunlightDamageTrait
+    , damageAbsorptionTrait
+    , rollDisadvantageAfterDamageTrait
+    , speedReductionAfterDamageTrait
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

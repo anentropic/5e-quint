@@ -335,6 +335,36 @@ const traits = fc.oneof(
         effect: { kind, damage: { damageType, static: 20 } },
       },
     ]),
+  fc
+    .record({
+      kind: fc.constantFrom(
+        "regain_hit_points_from_damage" as const,
+        "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage" as const,
+      ),
+      damageType: fc.constantFrom("acid" as const, "fire" as const),
+    })
+    .map((effect) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect,
+      },
+    ]),
+  fc
+    .record({
+      kind: fc.constant(
+        "speed_reduction_until_end_of_next_turn_after_damage" as const,
+      ),
+      damageType: fc.constantFrom("cold" as const, "fire" as const),
+      reductionFeet: fc.constantFrom(5, 10, 20),
+    })
+    .map((effect) => [
+      {
+        name: "Synthetic Trait",
+        description: "Synthetic comparison evidence.",
+        effect,
+      },
+    ]),
   fc.constantFrom(5, 10, 60).map((radiusFeet) => [
     {
       name: "Synthetic Trait",
@@ -661,6 +691,11 @@ function expectIndependentProjectionInvariants(
         },
         { kind: "opportunity_attack_reaction_per_head_beyond_first" },
         { kind: "emanation_attack_roll_and_saving_throw_advantage" },
+        { kind: "regain_hit_points_from_damage" },
+        {
+          kind: "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+        },
+        { kind: "cannot_regain_hit_points_or_gain_temporary_hit_points" },
         () => undefined,
       ),
       Match.when(
@@ -696,6 +731,12 @@ function expectIndependentProjectionInvariants(
         },
         ({ damage }) => {
           expect(damage.static).toBeGreaterThan(0);
+        },
+      ),
+      Match.when(
+        { kind: "speed_reduction_until_end_of_next_turn_after_damage" },
+        ({ reductionFeet }) => {
+          expect(reductionFeet).toBeGreaterThan(0);
         },
       ),
       Match.when({ kind: "caster_shared_resistance" }, ({ chosenFrom }) => {

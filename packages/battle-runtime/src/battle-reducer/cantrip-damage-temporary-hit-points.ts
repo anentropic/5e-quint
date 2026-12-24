@@ -15,6 +15,7 @@ import {
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { combatantsOnBattlefield } from "./away-from-battlefield.ts";
+import { creatureCannotGainHitPoints } from "./damage-response-traits.ts";
 import { Hp, movementFeet } from "@dnd/shared/types";
 import { Match } from "effect";
 import type { BattleSubject } from "../battle-subjects.ts";
@@ -293,7 +294,8 @@ function recipientHole(
       .filter(
         (combatant) =>
           combatant.combatantId !== cast.casterId &&
-          !zeroHpLifecycleIsTerminal(combatant),
+          !zeroHpLifecycleIsTerminal(combatant) &&
+          !creatureCannotGainHitPoints(combatant),
       )
       .map((combatant) => combatant.combatantId),
   };

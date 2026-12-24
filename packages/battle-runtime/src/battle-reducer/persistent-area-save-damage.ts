@@ -1986,6 +1986,7 @@ function resolvePersistentAreaDispositionStage(input: {
     damageSourceId: effect.sourceCombatantId,
     target,
     damageAmount: input.adjustedDamage.damageAmount,
+    absorbedDamage: input.adjustedDamage.absorbedDamage,
   });
   const fills =
     hole === null

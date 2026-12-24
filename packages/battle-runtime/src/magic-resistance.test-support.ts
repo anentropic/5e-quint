@@ -1,3 +1,5 @@
+import { Hp } from "@dnd/shared/types";
+import type { DamageType } from "@dnd/surface/surface/types";
 import type {
   BattleCreatureState,
   BattleState,
@@ -42,4 +44,36 @@ export function battleStateWithMagicResistanceForTest(
       { mode: "advantage", predicate: "againstSpellOrOtherMagicalEffect" },
     ],
   });
+}
+
+/** The state with a Stat Block creature at 1 Hit Point that is Immune to the type and absorbs it. */
+export function battleStateWithDamageAbsorptionForTest(
+  state: BattleState,
+  targetId: CombatantId,
+  damageType: DamageType,
+): BattleState {
+  const absorbing = battleStateWithStatBlockMechanicsForTest(state, targetId, {
+    absorbedDamageTypes: [damageType],
+    immunities: { damageTypes: [damageType], conditions: [] },
+  });
+  return battleStateWithHitPointsForTest(absorbing, targetId, 1);
+}
+
+/** The state with a conscious creature at these Hit Points. */
+export function battleStateWithHitPointsForTest(
+  state: BattleState,
+  targetId: CombatantId,
+  hitPoints: number,
+): BattleState {
+  const target = requireCombatant(state, targetId);
+  if (target.positiveHpUnconscious !== null) {
+    throw new Error("Expected a conscious creature.");
+  }
+  return {
+    ...state,
+    combatants: new Map(state.combatants).set(targetId, {
+      ...target,
+      hp: Hp(hitPoints),
+    }),
+  };
 }

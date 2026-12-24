@@ -37,7 +37,7 @@ import {
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
 import {
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
   sourceDamageRollPenaltyRollForDamageRoll,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   unexpectedSourceDamageRollPenaltyRoll,
@@ -625,7 +625,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
       ...sourcePenalty.holes,
     ]);
   }
-  const damageAmount = damageAmountByTypeAfterTargetAdjustments(
+  const { damageAmount, absorbedDamage } = damageTakenByTarget(
     input.state,
     target,
     damageByTypeWithCurseDamage(
@@ -685,6 +685,7 @@ export function resolveTriggeredReactionSaveGatedDamage(
     damageSourceId: input.subject.reactorId,
     target,
     damageAmount,
+    absorbedDamage,
   });
   const damageDispositionHoles =
     damageDispositionHole === null ? [] : [damageDispositionHole];

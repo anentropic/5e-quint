@@ -45,6 +45,11 @@ export type BattleStatBlockCombatantMechanics = {
     BattleStatBlockRuntimeFacts["regeneration"]
   >;
   readonly turnDamage: BattleStatBlockRuntimeFacts["turnDamage"];
+  readonly absorbedDamageTypes: BattleStatBlockRuntimeFacts["absorbedDamageTypes"];
+  readonly penaltyAfterDamage?: NonNullable<
+    BattleStatBlockRuntimeFacts["penaltyAfterDamage"]
+  >;
+  readonly cannotGainHitPoints: BattleStatBlockRuntimeFacts["cannotGainHitPoints"];
   readonly skillModifiers: readonly CreatureSkillModifier[];
   readonly vulnerabilities: readonly DamageType[];
   readonly resistances: readonly DamageType[];

@@ -1011,6 +1011,7 @@ function settleMarkedSecondaryHit(
     target: reduced.target,
     damageAmount: amount,
     damageTypes: damage.damageTypes,
+    absorbedDamage: damage.absorbedDamage,
   };
   const repeat = readSecondaryDamageRepeatSaves(answers, hit, application);
   if (repeat.tag !== "ok") return repeat;
@@ -1069,6 +1070,7 @@ function spendMarkedSecondaryDamage(
 
 type SecondaryDamageApplication = Pick<PrimaryDamage, "state" | "target"> & {
   readonly damageAmount: BattleAfterDamageEvent["damageAmount"];
+  readonly absorbedDamage: number;
 };
 
 type PendingSecondaryDamage = Exclude<

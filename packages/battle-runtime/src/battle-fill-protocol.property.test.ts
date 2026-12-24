@@ -1857,7 +1857,7 @@ describe("battle fill protocol boundary owners", () => {
       applyPreparedSlotSpellDamage(
         session.state,
         missingTarget,
-        { damageAmount: 1, damageTypes: ["slashing"] },
+        { damageAmount: 1, absorbedDamage: 0, damageTypes: ["slashing"] },
         {
           saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
           spatialFacts: [],

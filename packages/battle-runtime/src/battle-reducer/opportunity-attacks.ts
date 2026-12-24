@@ -1698,12 +1698,15 @@ function resolveReactionAttackDamageTransaction(input: {
       spellReduction.target,
     ),
   };
-  const { damageAmount: reducedDamageAmount, damageTypes: reducedDamageTypes } =
-    attackDamageEventTakenByTarget(
-      spellReducedState,
-      spellReduction.target,
-      reducedDamageEventAfterSpellReduction,
-    );
+  const {
+    damageAmount: reducedDamageAmount,
+    damageTypes: reducedDamageTypes,
+    absorbedDamage,
+  } = attackDamageEventTakenByTarget(
+    spellReducedState,
+    spellReduction.target,
+    reducedDamageEventAfterSpellReduction,
+  );
 
   const dispositionCheck = reactionAttackDamageDispositionCheck({
     resolutionInput,
@@ -1712,6 +1715,7 @@ function resolveReactionAttackDamageTransaction(input: {
     attack,
     target: spellReduction.target,
     damageAmount: reducedDamageAmount,
+    absorbedDamage,
   });
   if (dispositionCheck !== null) return dispositionCheck;
 
@@ -1872,6 +1876,7 @@ function resolveReactionAttackDamageTransaction(input: {
     targetId: subject.targetId,
     damageAmount: reducedDamageAmount,
     damageTypes: reducedDamageTypes,
+    absorbedDamage,
     deathFailuresAtZeroHp: critical ? 2 : 1,
     hitPointMaximumDecrease: attackHitPointMaximumDecrease(attack),
     damageDisposition: fillSet.damageDisposition,
@@ -1986,11 +1991,11 @@ function reactionAttackDamageDispositionCheck(
   input: Pick<
     Parameters<typeof resolveReactionAttackDamageTransaction>[0],
     "resolutionInput" | "fillSet" | "preConsumptionState" | "attack" | "target"
-  > & {
-    readonly damageAmount: Parameters<
-      typeof attackDamageDispositionHole
-    >[0]["damageAmount"];
-  },
+  > &
+    Pick<
+      Parameters<typeof attackDamageDispositionHole>[0],
+      "damageAmount" | "absorbedDamage"
+    >,
 ): BattleResolutionResult | null {
   const { resolutionInput, fillSet, preConsumptionState, attack } = input;
   const damageDispositionHole = attackDamageDispositionHole({
@@ -1999,6 +2004,7 @@ function reactionAttackDamageDispositionCheck(
     attackerId: resolutionInput.subject.reactorId,
     target: input.target,
     damageAmount: input.damageAmount,
+    absorbedDamage: input.absorbedDamage,
   });
   const damageDispositionValidation = damageDispositionFillValidation({
     hole: damageDispositionHole,

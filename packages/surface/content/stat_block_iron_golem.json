@@ -218,6 +218,10 @@
     "traits": [
       {
         "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+        "effect": {
+          "damageType": "fire",
+          "kind": "regain_hit_points_from_damage"
+        },
         "name": "Fire Absorption"
       },
       {

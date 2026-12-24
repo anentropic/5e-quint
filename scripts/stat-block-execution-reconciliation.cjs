@@ -164,6 +164,18 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.turn-damage",
   ],
   [
+    "battle-runtime Stat Block trait damage absorption",
+    "stat-block.trait.damage-absorption",
+  ],
+  [
+    "battle-runtime Stat Block trait penalty after damage",
+    "stat-block.trait.penalty-after-damage",
+  ],
+  [
+    "battle-runtime Stat Block trait no Hit Points gained",
+    "stat-block.trait.no-hit-points-gained",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -339,6 +351,28 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.TURN_DAMAGE",
+  },
+  {
+    id: "stat-block.trait.damage-absorption",
+    title: "Stat Block trait that turns damage of a type into Hit Points",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION",
+  },
+  {
+    id: "stat-block.trait.penalty-after-damage",
+    title:
+      "Stat Block trait that penalizes the creature after damage of a type",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE",
+  },
+  {
+    id: "stat-block.trait.no-hit-points-gained",
+    title: "Stat Block trait that keeps the creature from gaining Hit Points",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

@@ -1,10 +1,13 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.class-cantrip-damage-modifier
+import { statBlockId } from "@dnd/shared/game-facts";
 import { Hp, movementFeet } from "@dnd/shared/types";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { describe, expect, test } from "vitest";
 import { testCharacterD20Statistics } from "./battle-runtime-test-d20-statistics.ts";
 import {
   attackRollFill,
   requireResolved,
+  statBlockCatalog,
   syntheticClassFeatureForTest,
 } from "./battle-runtime.test-support.ts";
 import {
@@ -13,6 +16,7 @@ import {
   type BattleHole,
   type BattleResolutionResult,
 } from "./index.ts";
+import { optionalProperty } from "./optional-property.ts";
 import {
   sacredFlameUnitId,
   spellCasterId,
@@ -51,6 +55,9 @@ function potentSpellcastingClericBattle(input: {
   readonly cantripId?: string;
   readonly casterTempHp?: number;
   readonly wisdom?: number;
+  readonly statBlockTargets?: Parameters<
+    typeof spellBattle
+  >[0]["statBlockTargets"];
 }) {
   const classLevels = [
     { className: "cleric", level: input.clericLevel },
@@ -75,6 +82,7 @@ function potentSpellcastingClericBattle(input: {
     targetHp: TARGET_HP,
     targetMaxHp: TARGET_HP,
     extraTargetIds: [ALLY_ID],
+    ...optionalProperty("statBlockTargets", input.statBlockTargets),
   });
   if (input.casterTempHp === undefined) {
     return { session, state: session.state };
@@ -283,6 +291,41 @@ describe("battle runtime: Improved Blessed Strikes Potent Spellcasting Temporary
     });
 
     expect(result.tag).toBe("invalid");
+  });
+
+  // SRD 5.2.1 animals.md, "Swarm of Rats": "The swarm can't regain Hit Points
+  // or gain Temporary Hit Points."
+  test("doesn't offer them to a swarm, which can't gain any", () => {
+    const swarmId = combatantId("blessed-strikes-swarm");
+    const battle = potentSpellcastingClericBattle({
+      clericLevel: 14,
+      statBlockTargets: [
+        {
+          combatantId: swarmId,
+          statBlock: assertStatBlockForTest(
+            statBlockCatalog,
+            statBlockId("stat_block_swarm_of_rats"),
+          ),
+          initiative: 1,
+        },
+      ],
+    });
+    const fills = sacredFlameFills(battle, false);
+    const asked = castWith(battle, sacredFlameUnitId, fills);
+    expect(
+      requireResultHole(asked, "cantripDamageTemporaryHitPointsRecipient")
+        .otherCreatureChoices,
+    ).toEqual([spellTargetId, ALLY_ID]);
+    expect(
+      castWith(battle, sacredFlameUnitId, [
+        ...fills,
+        recipientFill(asked, {
+          kind: "otherCreature",
+          targetId: swarmId,
+          distanceFeet: movementFeet(5),
+        }),
+      ]).tag,
+    ).toBe("invalid");
   });
 
   test("gives nothing when the caster declines", () => {

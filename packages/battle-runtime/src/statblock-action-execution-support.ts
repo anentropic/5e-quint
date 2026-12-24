@@ -5,6 +5,7 @@ import type {
   CreatureTrait,
   CreatureTraitEffect,
   CreatureStatBlock,
+  DamageType,
 } from "@dnd/surface/surface/types";
 import type {
   StandaloneStatBlock,
@@ -20,6 +21,7 @@ import type {
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
   StatBlockTraitMultipleHeads,
+  StatBlockTraitPenaltyAfterDamage,
   StatBlockTraitRegeneration,
   StatBlockTraitTurnDamage,
   StatBlockTraitUnprovokingMovement,
@@ -122,6 +124,15 @@ export type StatBlockTraitSupport =
       readonly attackRollMode?: StatBlockTraitInLightRollMode;
       readonly abilityCheckRollMode?: StatBlockTraitInLightRollMode;
     }
+  | {
+      readonly kind: "damageAbsorption";
+      readonly damageType: DamageType;
+    }
+  | {
+      readonly kind: "penaltyAfterDamage";
+      readonly penalty: StatBlockTraitPenaltyAfterDamage;
+    }
+  | { readonly kind: "cannotGainHitPoints" }
   | {
       readonly kind: "failedSavingThrowSuccess";
       readonly uses: StatBlockUses;
@@ -319,6 +330,32 @@ export function statBlockTraitSupport(
           attackRollMode: disadvantageWhileInLight("sunlight"),
           abilityCheckRollMode: disadvantageWhileInLight("sunlight"),
         }),
+      regain_hit_points_from_damage: ({ damageType }) => ({
+        kind: "damageAbsorption" as const,
+        damageType,
+      }),
+      speed_reduction_until_end_of_next_turn_after_damage: ({
+        damageType,
+        reductionFeet,
+      }) => ({
+        kind: "penaltyAfterDamage" as const,
+        penalty: {
+          kind: "speedReduction" as const,
+          damageType,
+          reductionFeet,
+        },
+      }),
+      attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage:
+        ({ damageType }) => ({
+          kind: "penaltyAfterDamage" as const,
+          penalty: {
+            kind: "attackRollAndAbilityCheckDisadvantage" as const,
+            damageType,
+          },
+        }),
+      cannot_regain_hit_points_or_gain_temporary_hit_points: () => ({
+        kind: "cannotGainHitPoints" as const,
+      }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -477,6 +514,34 @@ export function statBlockTraitTurnDamage(
     const support = statBlockTraitSupport(trait);
     return support.kind === "turnDamage" ? [support.turnDamage] : [];
   });
+}
+
+/** The damage types its traits turn into Hit Points. */
+export function statBlockTraitAbsorbedDamageTypes(
+  traits: StandaloneStatBlock["traits"],
+): readonly DamageType[] {
+  return (traits ?? []).flatMap((trait) => {
+    const support = statBlockTraitSupport(trait);
+    return support.kind === "damageAbsorption" ? [support.damageType] : [];
+  });
+}
+
+export function statBlockTraitPenaltyAfterDamage(
+  traits: StandaloneStatBlock["traits"],
+): StatBlockTraitPenaltyAfterDamage | undefined {
+  for (const trait of traits ?? []) {
+    const support = statBlockTraitSupport(trait);
+    if (support.kind === "penaltyAfterDamage") return support.penalty;
+  }
+  return undefined;
+}
+
+export function statBlockTraitPreventsGainingHitPoints(
+  traits: StandaloneStatBlock["traits"],
+): boolean {
+  return (traits ?? []).some(
+    (trait) => statBlockTraitSupport(trait).kind === "cannotGainHitPoints",
+  );
 }
 
 /** How often its traits let a creature succeed on a saving throw it failed. */

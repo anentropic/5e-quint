@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 271,
-    "covered": 255,
+    "total": 274,
+    "covered": 258,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 223,
+      "battle": 226,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 255,
+      "covered": 258,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6260,6 +6260,91 @@
         "ASSUMPTIONS.md#A163"
       ],
       "title": "A creature's trait deals damage as one of its turns starts or ends: to those in its Emanation, to those it grapples or that grapple it, or to the creature itself in sunlight or running water"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-damage-responses.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "reason": "The QNT owner covers the Hit Points regained with and without Resistance, the maximum, the rest of the hit that can come first and kill, the absorbed part that can come first instead, when that order is asked, and Temporary Hit Points left alone. damage-response-traits says which types a creature absorbs, damage-helpers splits off what it absorbs from every damage, damage-apply gives it back in the order chosen, and attack-damage-apply asks for that order when it matters. The runtime contract covers each creature, Resistance, another Immunity, a hit with both kinds of damage in either order and who chooses, a creature the rest kills or that was knocked out, a dead one, and spell attacks, saving throws, weapon hits and a spell of two damage types; tests of Dragon's Breath and Glyph of Warding cover the two routes that skip damage of 0. It does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/damage-response-traits.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-helpers.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts",
+        "packages/battle-runtime/src/battle-reducer/attack-damage-apply.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Clay Golem",
+        ".references/srd-5.2.1/monsters-A-Z.md#Flesh Golem",
+        ".references/srd-5.2.1/monsters-A-Z.md#Iron Golem",
+        ".references/srd-5.2.1/monsters-A-Z.md#Shambling Mound",
+        "ASSUMPTIONS.md#A164"
+      ],
+      "title": "A creature that absorbs a type of damage regains it as Hit Points instead of taking it, before or after the rest of the damage as whoever's turn it is decides"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-damage-responses.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "reason": "The QNT owner covers what brings the penalty on, how long it lasts for damage on the creature's own turn and on others, and that it doesn't add to itself. damage-response-traits owns the runtime state change; damage-apply asks it for every damage a creature takes, turn-boundary-lifecycle as the creature's turns start and end, and the Speed, attack roll and ability check collectors for the penalty. The runtime contract covers both traits, damage of another type, Temporary Hit Points, Immunity, damage on its own turn, repeated damage and a restored battle; it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/damage-response-traits.ts",
+        "packages/battle-runtime/src/stat-block-execution-state.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Water Elemental",
+        ".references/srd-5.2.1/monsters-A-Z.md#Flesh Golem",
+        "ASSUMPTIONS.md#A164"
+      ],
+      "title": "A creature that takes damage of its trait's type has a lower Speed, or Disadvantage on attack rolls and ability checks, until the end of its next turn"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-damage-responses.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "reason": "The QNT owner covers healing and Temporary Hit Points that leave such a creature as it was, and one without the trait that gains them. damage-response-traits says which creatures have it, and damage-apply, which every healing and grant of Temporary Hit Points goes through, asks it. The runtime contract covers the SRD's seven swarms and a creature without the trait; it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/damage-response-traits.ts",
+        "packages/battle-runtime/src/battle-reducer/damage-apply.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Swarm of Crawling Claws",
+        ".references/srd-5.2.1/animals.md#Swarm of Rats",
+        "ASSUMPTIONS.md#A164"
+      ],
+      "title": "A Swarm can't regain Hit Points or gain Temporary Hit Points"
     },
     {
       "bridgeOwners": [
@@ -15723,6 +15808,22 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns what a creature regains from damage it absorbs, how long a penalty that damage brought on lasts, and that a Swarm gains no Hit Points.",
+      "obligationIds": [
+        "BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION",
+        "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
+        "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE"
+      ],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for absorbed damage before and after the rest of its hit, Temporary Hit Points, a Swarm's healing, and a penalty from damage on the creature's own turn and on others.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused Bonus Action lifecycle run-block evidence.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-bonus-action-lifecycle-examples.qnt",
@@ -21551,6 +21652,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-failed-saving-throw-success-core-examples.qnt",
       "role": "proof-only"
     },
@@ -27048,6 +27154,84 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-turn-damage.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-damage-responses.qnt"
       ],
       "status": "generation-subset-clean"
     },

@@ -2308,22 +2308,33 @@ const AttackDamageAbilityModifierChoiceHoleFields = (() => {
   };
 })();
 
+const AbsorbedDamageFirstFields = {
+  absorbedDamageFirst: Schema.optionalKey(Schema.Literal(true)),
+};
 const AttackDamageDispositionChoiceFields = (() => {
   const labeled = Schema.Struct({
     kind: Schema.Literal("zeroHitPointReplacement"),
     procedureRef: BattleProcedureExecutionRef,
+    ...AbsorbedDamageFirstFields,
     unitId: Schema.optionalKey(Schema.Never),
   });
   const mechanical = Schema.Struct({
     kind: Schema.Literal("zeroHitPointReplacement"),
     procedureRef: BattleProcedureExecutionRef,
+    ...AbsorbedDamageFirstFields,
   });
   return {
     labeled: {
       choices: Schema.Array(
         Schema.Union([
-          Schema.Struct({ kind: Schema.Literal("ordinaryDamage") }),
-          Schema.Struct({ kind: Schema.Literal("knockOut") }),
+          Schema.Struct({
+            kind: Schema.Literal("ordinaryDamage"),
+            ...AbsorbedDamageFirstFields,
+          }),
+          Schema.Struct({
+            kind: Schema.Literal("knockOut"),
+            ...AbsorbedDamageFirstFields,
+          }),
           labeled,
         ]),
       ),
@@ -2331,8 +2342,14 @@ const AttackDamageDispositionChoiceFields = (() => {
     mechanical: {
       choices: Schema.Array(
         Schema.Union([
-          Schema.Struct({ kind: Schema.Literal("ordinaryDamage") }),
-          Schema.Struct({ kind: Schema.Literal("knockOut") }),
+          Schema.Struct({
+            kind: Schema.Literal("ordinaryDamage"),
+            ...AbsorbedDamageFirstFields,
+          }),
+          Schema.Struct({
+            kind: Schema.Literal("knockOut"),
+            ...AbsorbedDamageFirstFields,
+          }),
           mechanical,
         ]),
       ),
@@ -5028,6 +5045,7 @@ const BattleHolePayloadMembers = [
       damageOccurrence: BattleDamageOccurrenceSourceSchema,
       attackerId: Schema.optionalKey(CombatantId),
       targetId: CombatantId,
+      absorbedDamageOrderChooserId: Schema.optionalKey(CombatantId),
     },
     AttackDamageDispositionChoiceFields,
   ),
@@ -6594,11 +6612,15 @@ type BattleFillEncoded =
       readonly kind: "attackDamageDisposition";
       readonly holeId: string;
       readonly value:
-        | { readonly kind: "ordinaryDamage" }
-        | { readonly kind: "knockOut" }
+        | {
+            readonly kind: "ordinaryDamage";
+            readonly absorbedDamageFirst?: true;
+          }
+        | { readonly kind: "knockOut"; readonly absorbedDamageFirst?: true }
         | {
             readonly kind: "zeroHitPointReplacement";
             readonly procedureRef: string;
+            readonly absorbedDamageFirst?: true;
             readonly unitId?: never;
           };
     }
@@ -7980,11 +8002,18 @@ export const BattleFillSchema: Schema.Codec<
       kind: Schema.Literal("attackDamageDisposition"),
       holeId: BattleHoleIdSchema,
       value: Schema.Union([
-        Schema.Struct({ kind: Schema.Literal("ordinaryDamage") }),
-        Schema.Struct({ kind: Schema.Literal("knockOut") }),
+        Schema.Struct({
+          kind: Schema.Literal("ordinaryDamage"),
+          ...AbsorbedDamageFirstFields,
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("knockOut"),
+          ...AbsorbedDamageFirstFields,
+        }),
         Schema.Struct({
           kind: Schema.Literal("zeroHitPointReplacement"),
           procedureRef: BattleProcedureExecutionRef,
+          ...AbsorbedDamageFirstFields,
           unitId: Schema.optionalKey(Schema.Never),
         }),
       ]),
@@ -8636,6 +8665,11 @@ const StatBlockRegenerationStateSchema = Schema.Struct({
   preventedNextTurn: Schema.Boolean,
 });
 
+const StatBlockPenaltyAfterDamageStateSchema = Schema.Struct({
+  lastsThroughThisTurn: Schema.Boolean,
+  lastsThroughNextTurn: Schema.Boolean,
+});
+
 const StatBlockBonusActionOptionProcedureSchema = Schema.Struct({
   kind: Schema.Literal("bonusActionOption"),
   section: Schema.Literal("bonusActions"),
@@ -8740,6 +8774,9 @@ type StatBlockExecutionSnapshotShapeCodec = Schema.Struct<{
   readonly regeneration: Schema.optionalKey<
     typeof StatBlockRegenerationStateSchema
   >;
+  readonly penaltyAfterDamage: Schema.optionalKey<
+    typeof StatBlockPenaltyAfterDamageStateSchema
+  >;
 }>;
 
 const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCodec =
@@ -8749,6 +8786,9 @@ const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCode
     resourcePools: Schema.Array(StatBlockResourcePoolStateSchema),
     multipleHeads: Schema.optionalKey(StatBlockMultipleHeadsStateSchema),
     regeneration: Schema.optionalKey(StatBlockRegenerationStateSchema),
+    penaltyAfterDamage: Schema.optionalKey(
+      StatBlockPenaltyAfterDamageStateSchema,
+    ),
   });
 
 export const StatBlockExecutionSnapshotSchema: Schema.Codec<

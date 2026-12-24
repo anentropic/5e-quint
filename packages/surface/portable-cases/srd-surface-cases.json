@@ -52552,7 +52552,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -52699,7 +52702,10 @@
                 },
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -52830,7 +52836,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 },
                 {
                   "name": "Water Breathing",
@@ -52965,7 +52974,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -53119,7 +53131,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -53250,7 +53265,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -64612,7 +64630,11 @@
               "traits": [
                 {
                   "name": "Acid Absorption",
-                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt."
+                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "acid"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -67131,7 +67153,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -71622,7 +71647,11 @@
               "traits": [
                 {
                   "name": "Aversion to Fire",
-                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn."
+                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+                  "effect": {
+                    "kind": "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -71634,7 +71663,11 @@
                 },
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 },
                 {
                   "name": "Magic Resistance",
@@ -81734,7 +81767,11 @@
               "traits": [
                 {
                   "name": "Fire Absorption",
-                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt."
+                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Immutable Form",
@@ -94289,7 +94326,11 @@
               "traits": [
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 }
               ]
             },
@@ -102334,7 +102375,12 @@
               "traits": [
                 {
                   "name": "Freeze",
-                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+                  "effect": {
+                    "kind": "speed_reduction_until_end_of_next_turn_after_damage",
+                    "damageType": "cold",
+                    "reductionFeet": 20
+                  }
                 },
                 {
                   "name": "Water Form",
@@ -139580,7 +139626,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -139727,7 +139776,10 @@
                 },
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -139858,7 +139910,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 },
                 {
                   "name": "Water Breathing",
@@ -139993,7 +140048,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -140147,7 +140205,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -140278,7 +140339,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -151506,7 +151570,11 @@
               "traits": [
                 {
                   "name": "Acid Absorption",
-                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt."
+                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "acid"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -154025,7 +154093,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -158516,7 +158587,11 @@
               "traits": [
                 {
                   "name": "Aversion to Fire",
-                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn."
+                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+                  "effect": {
+                    "kind": "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -158528,7 +158603,11 @@
                 },
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 },
                 {
                   "name": "Magic Resistance",
@@ -168628,7 +168707,11 @@
               "traits": [
                 {
                   "name": "Fire Absorption",
-                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt."
+                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Immutable Form",
@@ -181183,7 +181266,11 @@
               "traits": [
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 }
               ]
             },
@@ -189228,7 +189315,12 @@
               "traits": [
                 {
                   "name": "Freeze",
-                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+                  "effect": {
+                    "kind": "speed_reduction_until_end_of_next_turn_after_damage",
+                    "damageType": "cold",
+                    "reductionFeet": 20
+                  }
                 },
                 {
                   "name": "Water Form",
@@ -204499,7 +204591,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -204646,7 +204741,10 @@
                 },
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -204777,7 +204875,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 },
                 {
                   "name": "Water Breathing",
@@ -204912,7 +205013,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -205066,7 +205170,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -205197,7 +205304,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -216559,7 +216669,11 @@
               "traits": [
                 {
                   "name": "Acid Absorption",
-                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt."
+                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "acid"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -219078,7 +219192,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -223569,7 +223686,11 @@
               "traits": [
                 {
                   "name": "Aversion to Fire",
-                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn."
+                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+                  "effect": {
+                    "kind": "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -223581,7 +223702,11 @@
                 },
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 },
                 {
                   "name": "Magic Resistance",
@@ -233681,7 +233806,11 @@
               "traits": [
                 {
                   "name": "Fire Absorption",
-                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt."
+                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Immutable Form",
@@ -246236,7 +246365,11 @@
               "traits": [
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 }
               ]
             },
@@ -254281,7 +254414,12 @@
               "traits": [
                 {
                   "name": "Freeze",
-                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+                  "effect": {
+                    "kind": "speed_reduction_until_end_of_next_turn_after_damage",
+                    "damageType": "cold",
+                    "reductionFeet": 20
+                  }
                 },
                 {
                   "name": "Water Form",
@@ -270627,7 +270765,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -270774,7 +270915,10 @@
                 },
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -270905,7 +271049,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 },
                 {
                   "name": "Water Breathing",
@@ -271040,7 +271187,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -271194,7 +271344,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -271325,7 +271478,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -282687,7 +282843,11 @@
               "traits": [
                 {
                   "name": "Acid Absorption",
-                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt."
+                  "description": "Whenever the golem is subjected to Acid damage, it takes no damage and instead regains a number of Hit Points equal to the Acid damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "acid"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -285206,7 +285366,10 @@
               "traits": [
                 {
                   "name": "Swarm",
-                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points."
+                  "description": "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can't regain Hit Points or gain Temporary Hit Points.",
+                  "effect": {
+                    "kind": "cannot_regain_hit_points_or_gain_temporary_hit_points"
+                  }
                 }
               ]
             },
@@ -289697,7 +289860,11 @@
               "traits": [
                 {
                   "name": "Aversion to Fire",
-                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn."
+                  "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+                  "effect": {
+                    "kind": "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Berserk",
@@ -289709,7 +289876,11 @@
                 },
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 },
                 {
                   "name": "Magic Resistance",
@@ -299809,7 +299980,11 @@
               "traits": [
                 {
                   "name": "Fire Absorption",
-                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt."
+                  "description": "Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "fire"
+                  }
                 },
                 {
                   "name": "Immutable Form",
@@ -312364,7 +312539,11 @@
               "traits": [
                 {
                   "name": "Lightning Absorption",
-                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+                  "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+                  "effect": {
+                    "kind": "regain_hit_points_from_damage",
+                    "damageType": "lightning"
+                  }
                 }
               ]
             },
@@ -320221,7 +320400,12 @@
               "traits": [
                 {
                   "name": "Freeze",
-                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+                  "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+                  "effect": {
+                    "kind": "speed_reduction_until_end_of_next_turn_after_damage",
+                    "damageType": "cold",
+                    "reductionFeet": 20
+                  }
                 },
                 {
                   "name": "Water Form",

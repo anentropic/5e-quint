@@ -62,6 +62,9 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_CATEGORIES = [
   "traitDerivedMultipleHeads",
   "traitDerivedOpportunityAttackReactionPerExtraHead",
   "traitDerivedRegeneration",
+  "traitDerivedDamageAbsorption",
+  "traitDerivedPenaltyAfterDamage",
+  "traitDerivedCannotGainHitPoints",
   "traitDerivedTurnDamage",
   "tableOrProseOnlyTrait",
 ] as const;
@@ -196,6 +199,21 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime Stat Block trait Regeneration",
     reason:
       "Regeneration belongs to a creature's own Stat Block, and no Beast a Druid can become has it.",
+  },
+  traitDerivedDamageAbsorption: {
+    owner: "battle-runtime Stat Block trait damage absorption",
+    reason:
+      "Regaining Hit Points from damage belongs to a creature's own Stat Block, and no Beast a Druid can become does.",
+  },
+  traitDerivedPenaltyAfterDamage: {
+    owner: "battle-runtime Stat Block trait penalty after damage",
+    reason:
+      "A penalty after damage of a type belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedCannotGainHitPoints: {
+    owner: "battle-runtime Stat Block trait no Hit Points gained",
+    reason:
+      "Only swarms can't regain Hit Points, and a Druid can't become a swarm.",
   },
   traitDerivedTurnDamage: {
     owner: "battle-runtime Stat Block trait turn damage",
@@ -350,6 +368,11 @@ function addStatBlockTraitCategory(
       opportunityAttackReactionPerExtraHead: () =>
         categories.add("traitDerivedOpportunityAttackReactionPerExtraHead"),
       regeneration: () => categories.add("traitDerivedRegeneration"),
+      damageAbsorption: () => categories.add("traitDerivedDamageAbsorption"),
+      penaltyAfterDamage: () =>
+        categories.add("traitDerivedPenaltyAfterDamage"),
+      cannotGainHitPoints: () =>
+        categories.add("traitDerivedCannotGainHitPoints"),
       turnDamage: () => categories.add("traitDerivedTurnDamage"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),

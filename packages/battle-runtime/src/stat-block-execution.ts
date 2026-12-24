@@ -59,6 +59,7 @@ import {
   type BattleStatBlockRuntimeThrownGear,
   type BattleStatBlockRuntimeResource,
   type StatBlockMultipleHeadsState,
+  type StatBlockPenaltyAfterDamageState,
   type StatBlockRegenerationState,
   type BattleStatBlockRuntimeSpellcastingGroup,
   type StatBlockSpellcastingGroup,
@@ -105,7 +106,8 @@ export type StatBlockExecutionRestoreIssue = {
     | "procedureBindingsMismatch"
     | "resourcePoolsMismatch"
     | "multipleHeadsMismatch"
-    | "regenerationMismatch";
+    | "regenerationMismatch"
+    | "penaltyAfterDamageMismatch";
 };
 
 type ExecutionReferenceAllocator = {
@@ -236,6 +238,9 @@ export type AdmittedStatBlockOccurrences = {
   >;
   readonly regeneration?: NonNullable<
     BattleStatBlockCombatantSource["statBlock"]["regeneration"]
+  >;
+  readonly penaltyAfterDamage?: NonNullable<
+    BattleStatBlockCombatantSource["statBlock"]["penaltyAfterDamage"]
   >;
   readonly resources: readonly BattleStatBlockRuntimeResource[];
 };
@@ -407,6 +412,10 @@ function admitStatBlock(
       emanationAuras: statBlock.statBlock.emanationAuras,
       ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
       ...optionalProperty("regeneration", statBlock.statBlock.regeneration),
+      ...optionalProperty(
+        "penaltyAfterDamage",
+        statBlock.statBlock.penaltyAfterDamage,
+      ),
       resources: statBlock.resources,
     },
   };
@@ -711,6 +720,10 @@ function allocateStatBlockExecution(
         "regeneration",
         startingRegeneration(admitted.regeneration),
       ),
+      ...optionalProperty(
+        "penaltyAfterDamage",
+        startingPenaltyAfterDamage(admitted.penaltyAfterDamage),
+      ),
     }),
     procedureRefs,
   };
@@ -738,6 +751,14 @@ function startingRegeneration(
   return trait?.kind === "diesOnlyWithoutIt"
     ? { preventedThisTurn: false, preventedNextTurn: false }
     : undefined;
+}
+
+function startingPenaltyAfterDamage(
+  trait: AdmittedStatBlockOccurrences["penaltyAfterDamage"],
+): StatBlockPenaltyAfterDamageState | undefined {
+  return trait === undefined
+    ? undefined
+    : { lastsThroughThisTurn: false, lastsThroughNextTurn: false };
 }
 
 /** A full pool for uses the Stat Block does not list among its resources. */
@@ -1050,21 +1071,22 @@ function validateStatBlockExecutionRestoration<
   });
 }
 
+const STAT_BLOCK_TRAIT_STATE_MISMATCHES = [
+  ["multipleHeads", "multipleHeadsMismatch"],
+  ["regeneration", "regenerationMismatch"],
+  ["penaltyAfterDamage", "penaltyAfterDamageMismatch"],
+] as const;
+
 /** The state of a trait the creature lacks, or a trait's state that is missing. */
 function statBlockTraitStateMismatch(
   snapshot: StatBlockExecutionSnapshot,
   expected: StatBlockExecutionState,
-): "multipleHeadsMismatch" | "regenerationMismatch" | null {
-  if (
-    (snapshot.multipleHeads === undefined) !==
-    (expected.multipleHeads === undefined)
-  ) {
-    return "multipleHeadsMismatch";
-  }
-  return (snapshot.regeneration === undefined) ===
-    (expected.regeneration === undefined)
-    ? null
-    : "regenerationMismatch";
+): (typeof STAT_BLOCK_TRAIT_STATE_MISMATCHES)[number][1] | null {
+  const mismatch = STAT_BLOCK_TRAIT_STATE_MISMATCHES.find(
+    ([state]) =>
+      (snapshot[state] === undefined) !== (expected[state] === undefined),
+  );
+  return mismatch === undefined ? null : mismatch[1];
 }
 
 function restoreStatBlockExecutionAdmissionAtIndex<
@@ -1188,6 +1210,7 @@ function restoreStatBlockExecutionAdmissionAtIndex<
         resourcePools: restoredResourcePools,
         ...optionalProperty("multipleHeads", snapshot.multipleHeads),
         ...optionalProperty("regeneration", snapshot.regeneration),
+        ...optionalProperty("penaltyAfterDamage", snapshot.penaltyAfterDamage),
       }),
     }),
   );

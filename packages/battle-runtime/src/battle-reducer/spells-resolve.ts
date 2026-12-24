@@ -170,7 +170,7 @@ import {
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
   spellDamageReductionRollForTarget,
   sourceDamageRollPenaltyRollHoleForDamageRoll,
   sourceDamageRollPenaltyRollForDamageRoll,
@@ -3777,9 +3777,9 @@ function resolveSpellActInternal(
           spellReduction.damageByType,
           linkedDamageType,
         );
-  const spellDamageAmount =
-    linkedDamage?.taken.damageAmount ??
-    damageAmountByTypeAfterTargetAdjustments(
+  const { damageAmount: spellDamageAmount, absorbedDamage } =
+    linkedDamage?.taken ??
+    damageTakenByTarget(
       input.state,
       spellReduction.target,
       spellReduction.damageByType,
@@ -3823,6 +3823,7 @@ function resolveSpellActInternal(
     damageSourceId: subject.actorId,
     target: spellReduction.target,
     damageAmount: spellDamageAmount,
+    absorbedDamage,
   });
   const damageDispositionValidation = damageDispositionFillsValidation({
     holes: damageDispositionHole === null ? [] : [damageDispositionHole],

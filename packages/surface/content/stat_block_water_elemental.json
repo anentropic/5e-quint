@@ -202,6 +202,11 @@
     "traits": [
       {
         "description": "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
+        "effect": {
+          "damageType": "cold",
+          "kind": "speed_reduction_until_end_of_next_turn_after_damage",
+          "reductionFeet": 20
+        },
         "name": "Freeze"
       },
       {

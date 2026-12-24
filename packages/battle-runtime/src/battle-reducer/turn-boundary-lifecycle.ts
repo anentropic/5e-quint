@@ -221,6 +221,10 @@ import {
   creatureAfterHeadsGrow,
   creatureAfterTurnStartRegeneration,
 } from "./damage-apply.ts";
+import {
+  creaturePenaltyAfterOwnTurn,
+  creaturePenaltyAtOwnTurnStart,
+} from "./damage-response-traits.ts";
 import { creatureHeadsAtTurnStart } from "./multiple-heads.ts";
 import {
   creatureRegenerationAtOwnTurnStart,
@@ -1316,7 +1320,9 @@ function resetStartingTurnCombatants(
           ? resetStartOfTurnCombatant(
               state,
               resetPerTurnCharacterResources(
-                creatureRegenerationAtOwnTurnStart(combatant),
+                creaturePenaltyAtOwnTurnStart(
+                  creatureRegenerationAtOwnTurnStart(combatant),
+                ),
               ),
             )
           : combatantWithReactionOnEveryTurn(combatant),
@@ -1426,7 +1432,7 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
   return expireEndOfTurnTimings(
     {
       ...stateAfterHitPointBudgetConditionRepeatSaves,
-      combatants: combatantsAfterHeadsGrow(
+      combatants: combatantsAfterOwnTurnTraits(
         combatantsAfterSpellTurnEndDamage,
         actorId,
       ),
@@ -1435,15 +1441,22 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
   );
 }
 
-/** Heads grow after the turn's last damage, which can kill one more. */
-function combatantsAfterHeadsGrow(
+/**
+ * Heads grow, and a penalty that damage brought on before the turn ends, after
+ * the turn's last damage: it can kill one more head, or bring the penalty on
+ * anew.
+ */
+function combatantsAfterOwnTurnTraits(
   combatants: BattleState["combatants"],
   actorId: CombatantId,
 ): BattleState["combatants"] {
   const actor = combatants.get(actorId);
   return actor === undefined
     ? combatants
-    : new Map(combatants).set(actorId, creatureAfterHeadsGrow(actor));
+    : new Map(combatants).set(
+        actorId,
+        creaturePenaltyAfterOwnTurn(creatureAfterHeadsGrow(actor)),
+      );
 }
 
 /**
@@ -3873,6 +3886,7 @@ function projectEndTurnSpellDamageOccurrence(
     damageSourceId: effect.sourceCombatantId,
     target,
     damageAmount,
+    absorbedDamage: damage.absorbedDamage,
   });
   return {
     state,
@@ -5007,13 +5021,14 @@ function startTurnDamageDispositionHoles(
     const occurrenceId =
       spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
     const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
+    const damage = spellTurnStartDamage(state, target, effect, roll);
     return (
       zeroHitPointReplacementDispositionHole({
         state,
         damageSourceId: effect.sourceCombatantId,
         target,
-        damageAmount: spellTurnStartDamage(state, target, effect, roll)
-          .damageAmount,
+        damageAmount: damage.damageAmount,
+        absorbedDamage: damage.absorbedDamage,
         holeKey: {
           holeId: holeId(key),
           holeInstanceKey: holeInstanceKey(key),

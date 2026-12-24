@@ -462,6 +462,7 @@ describe("returned to life", () => {
         state: session.state,
         target,
         damageAmount: Number(target.hp),
+        absorbedDamage: 0,
         damageTypes: ["fire"],
         deathFailuresAtZeroHp: 1,
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },

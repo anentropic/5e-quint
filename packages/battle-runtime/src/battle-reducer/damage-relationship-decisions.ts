@@ -89,6 +89,7 @@ type DamageRelationshipDecisionFacts = readonly [
 type DamageRelationshipApplication = {
   readonly targetId: CombatantId;
   readonly damageAmount: DamageAmount;
+  readonly absorbedDamage: number;
   readonly damageDisposition?: BattleAttackDamageDisposition | undefined;
 };
 
@@ -251,6 +252,7 @@ export function damageRelationshipDecisionHole(input: {
       damageAmount: application.damageAmount,
       // No type of damage changes whether the creature drops to 0 Hit Points.
       damageTypes: [],
+      absorbedDamage: application.absorbedDamage,
       deathFailuresAtZeroHp: 1,
       ...optionalProperty("damageDisposition", application.damageDisposition),
     });
@@ -405,6 +407,7 @@ function currentDamageOccurrenceRelationshipHole(
           {
             targetId: application.target.combatantId,
             damageAmount: toDamageAmount(application.damageAmount),
+            absorbedDamage: application.absorbedDamage,
             damageDisposition: application.damageDisposition,
           },
         ]

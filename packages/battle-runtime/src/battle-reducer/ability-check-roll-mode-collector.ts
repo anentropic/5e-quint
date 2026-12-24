@@ -66,6 +66,7 @@ import {
   creatureSizeChangeStrengthRollMode,
 } from "./creature-size-change-effects.ts";
 import { abilityIsCursed } from "./spell-curse.ts";
+import { creatureHasRollDisadvantageAfterDamage } from "./damage-response-traits.ts";
 import { combatantStatBlockAbilityCheckRollModes } from "./druid-wild-shape.ts";
 import { combatantIsInLight } from "./light-exposure.ts";
 import { TEMPORARY_ABILITY_CHECK_ROLL_MODE_SKILL } from "./domain-constants.ts";
@@ -402,19 +403,27 @@ function conditionEndFeatureContributions(
   );
 }
 
-// Sunlight Sensitivity, on the roller's own Stat Block or its form's.
+// Sunlight Sensitivity, on the roller's own Stat Block or its form's, and
+// Aversion to Fire on its own.
 function statBlockTraitContributions(
   state: BattleState,
   roller: BattleCreatureState,
 ): readonly AbilityCheckRollModeContribution[] {
-  return combatantStatBlockAbilityCheckRollModes(state, roller).flatMap(
-    ({ light, mode }) =>
-      contributionsWhen(
-        combatantIsInLight(roller, light),
-        "statBlockTrait",
-        mode,
-      ),
-  );
+  return [
+    ...combatantStatBlockAbilityCheckRollModes(state, roller).flatMap(
+      ({ light, mode }) =>
+        contributionsWhen(
+          combatantIsInLight(roller, light),
+          "statBlockTrait",
+          mode,
+        ),
+    ),
+    ...contributionsWhen(
+      creatureHasRollDisadvantageAfterDamage(roller),
+      "statBlockTrait",
+      "disadvantage",
+    ),
+  ];
 }
 
 /**

@@ -1,6 +1,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-failed-save-hit-point-maximum-decrease
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.HIT_POINTS.MAXIMUM_DECREASE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DAMAGE_ZERO_HP_PROTECTION
@@ -49,6 +50,10 @@ import {
   emanationAuraProtectsHitPointMaximum,
 } from "./emanation-aura-membership.ts";
 import { optionalProperty } from "../optional-property.ts";
+import {
+  creatureCannotGainHitPoints,
+  creaturePenaltyAfterDamage,
+} from "./damage-response-traits.ts";
 import {
   creatureHeadsAfterDamage,
   creatureHeadsAfterOwnTurn,
@@ -121,6 +126,7 @@ import {
   STAT_BLOCK_RECHARGE_ROLL_HOLE_ID,
   STAT_BLOCK_RECHARGE_ROLL_HOLE_INSTANCE,
 } from "./battle-runtime-protocol.ts";
+import { canonicalStructuralKey } from "@dnd/shared/structural-value";
 import { zeroHpLifecycleIsTerminal } from "./creature-state-leaves.ts";
 import {
   resourceHasUsesRemaining,
@@ -431,6 +437,7 @@ export function applyTemporaryHitPoints(
   combatant: BattleCreatureState,
   temporaryHitPoints: number,
 ): BattleCreatureState {
+  if (creatureCannotGainHitPoints(combatant)) return combatant;
   return {
     ...combatant,
     tempHp: Hp(Math.max(Number(combatant.tempHp), temporaryHitPoints)),
@@ -553,6 +560,8 @@ export type BattleHitPointDamageApplication = {
   readonly damageAmount: number;
   /** The types of the damage the target takes (`damageTakenByTarget`). */
   readonly damageTypes: readonly DamageType[];
+  /** What the target regains instead of taking (`damageTakenByTarget`). */
+  readonly absorbedDamage: number;
   /** The damage also reduces the target's Hit Point maximum (a drain). */
   readonly hitPointMaximumDecrease?: HitPointMaximumDecrease | undefined;
   readonly deathFailuresAtZeroHp: 1 | 2;
@@ -669,6 +678,7 @@ function damagedAndDrainedCreature(
     target: input.target,
     damageAmount: input.damageAmount,
     damageTypes: input.damageTypes,
+    absorbedDamage: input.absorbedDamage,
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
     ...optionalProperty("damageDisposition", input.damageDisposition),
   });
@@ -1100,6 +1110,8 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
         target: caster,
         damageAmount: input.damageAmount,
         damageTypes: input.damageTypes,
+        // The caster takes the amount the target took, whatever its own traits.
+        absorbedDamage: 0,
         deathFailuresAtZeroHp: 1,
         concentrationSavingThrow,
         saveGatedConditionDamageRepeatSave:
@@ -1267,6 +1279,7 @@ export type AttackDamageApplication = {
   readonly targetId: CombatantId;
   readonly damageAmount: DamageAmount;
   readonly damageTypes: readonly DamageType[];
+  readonly absorbedDamage: number;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition: BattleAttackDamageDisposition;
   readonly attackDamageRiders: readonly AttackDamageRider[];
@@ -1296,6 +1309,7 @@ export function attackHitPointDamageApplication(
     target,
     damageAmount: Number(input.damageAmount),
     damageTypes: input.damageTypes,
+    absorbedDamage: input.absorbedDamage,
     ...optionalProperty(
       "hitPointMaximumDecrease",
       input.hitPointMaximumDecrease,
@@ -1518,14 +1532,61 @@ type ResolveHpDamageInput = {
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
   readonly damageTypes: readonly DamageType[];
+  readonly absorbedDamage: number;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition?: BattleAttackDamageDisposition;
 };
+
+function damageDispositionWithoutOrder({
+  absorbedDamageFirst: _order,
+  ...disposition
+}: BattleAttackDamageDisposition): BattleAttackDamageDisposition {
+  return disposition;
+}
+
+/**
+ * Whether it matters to the target which comes first, what its trait absorbs or
+ * the rest of the damage.
+ */
+export function absorbedDamageOrderMatters(
+  input: Pick<
+    ResolveHpDamageInput,
+    "state" | "target" | "damageAmount" | "absorbedDamage"
+  > & { readonly damageDisposition: BattleAttackDamageDisposition },
+): boolean {
+  if (!(input.damageAmount > 0 && input.absorbedDamage > 0)) return false;
+  // Neither the types nor the failed Death Saving Throws depend on the order.
+  const damage = {
+    ...input,
+    damageTypes: [],
+    deathFailuresAtZeroHp: 1,
+  } as const;
+  return (
+    canonicalStructuralKey(resolveHpDamage(damage)) !==
+    canonicalStructuralKey(
+      resolveHpDamage({
+        ...damage,
+        damageDisposition: {
+          ...input.damageDisposition,
+          absorbedDamageFirst: true,
+        },
+      }),
+    )
+  );
+}
 
 export function resolveHpDamage(input: ResolveHpDamageInput): {
   readonly damaged: BattleCreatureState;
   readonly targetReducedToZeroHitPoints: boolean;
 } {
+  if (input.damageDisposition?.absorbedDamageFirst === true) {
+    return resolveHpDamage({
+      ...input,
+      target: applyHpHealing(input.target, input.absorbedDamage),
+      absorbedDamage: 0,
+      damageDisposition: damageDispositionWithoutOrder(input.damageDisposition),
+    });
+  }
   const projection = hpDamageProjection(input.target, input.damageAmount);
   const outcome = projectPositiveHpDamageOutcome({ ...input, projection });
   const resolved = applyHpDamage(input.target, projection, input, outcome);
@@ -1533,7 +1594,10 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     return { damaged: resolved, targetReducedToZeroHitPoints: false };
   }
   const { creature: damaged, allHeadsDied } = creatureHeadsAfterDamage(
-    creatureRegenerationAfterDamage(resolved, input),
+    creaturePenaltyAfterDamage(
+      creatureRegenerationAfterDamage(resolved, input),
+      input,
+    ),
     input,
   );
   if (allHeadsDied) {
@@ -1543,7 +1607,9 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     };
   }
   return {
-    damaged,
+    // Unless it was chosen to come first, what its trait turns into Hit Points
+    // follows the rest of the damage: a creature that dies of it regains none.
+    damaged: applyHpHealing(damaged, input.absorbedDamage),
     // #739 retains the original reduction for optional Relentless Endurance.
     // A mandatory spell replacement or a chosen Knock Out prevents the drop.
     targetReducedToZeroHitPoints: outcome.kind === "ordinaryDropToZero",
@@ -1894,12 +1960,15 @@ export function creatureAfterTurnStartRegeneration(
     : regenerated;
 }
 
-/** Whether an effect keeps the creature from regaining Hit Points. */
+/** Whether an effect or a trait keeps the creature from regaining Hit Points. */
 export function hitPointRegainPrevented(
   combatant: BattleCreatureState,
 ): boolean {
-  return combatant.activeEffects.some(
-    (effect) => effect.kind === "hitPointRegainPrevented",
+  return (
+    creatureCannotGainHitPoints(combatant) ||
+    combatant.activeEffects.some(
+      (effect) => effect.kind === "hitPointRegainPrevented",
+    )
   );
 }
 

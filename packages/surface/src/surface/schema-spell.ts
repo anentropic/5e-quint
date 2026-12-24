@@ -7158,6 +7158,26 @@ export const CreatureTraitEffectSchema = Schema.Union([
     damage: TraitFixedDamageSchema,
   }),
   Schema.Struct({
+    kind: Schema.Literal("regain_hit_points_from_damage"),
+    damageType: DamageTypeSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("speed_reduction_until_end_of_next_turn_after_damage"),
+    damageType: DamageTypeSchema,
+    reductionFeet: BrandedPositiveIntegerSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+    ),
+    damageType: DamageTypeSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal(
+      "cannot_regain_hit_points_or_gain_temporary_hit_points",
+    ),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
     radiusFeet: BrandedPositiveIntegerSchema,
   }),

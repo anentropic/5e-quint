@@ -2,6 +2,26 @@
 
 ## 0.2.0 — unreleased
 
+- Monster traits that respond to damage run in battles. The Clay Golem regains the
+  Acid damage it would take, the Iron Golem the Fire damage, and the Flesh Golem
+  and the Shambling Mound the Lightning damage. Cold damage takes 20 feet off the
+  Water Elemental's Speed, and Fire damage gives the Flesh Golem Disadvantage on
+  attack rolls and ability checks, until the end of its next turn. The SRD's seven
+  swarms can't regain Hit Points or gain Temporary Hit Points (ASSUMPTIONS.md
+  A164).
+- When one hit deals damage a golem or a Shambling Mound absorbs along with other
+  damage, whoever's turn it is decides which comes first. The
+  `attackDamageDisposition` hole asks when it matters: a choice with
+  `absorbedDamageFirst: true` heals the creature first, and
+  `absorbedDamageOrderChooserId` says whose choice that is.
+- Breaking: these traits have the new effect kinds `regain_hit_points_from_damage`,
+  `speed_reduction_until_end_of_next_turn_after_damage`,
+  `attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage`
+  and `cannot_regain_hit_points_or_gain_temporary_hit_points`. A Stat Block's
+  mechanics in a battle have the new required `absorbedDamageTypes` and
+  `cannotGainHitPoints`, and a Water Elemental and a Flesh Golem need
+  `penaltyAfterDamage` in their execution state, so Play Session continuations
+  saved before this change with a Stat Block no longer decode.
 - Monster traits that deal damage as a turn starts or ends run in battles: the
   Fire Aura of the Azer Sentinel, Balor and Salamander, the Remorhaz's Heat Aura,
   the Barbed Devil's Barbed Hide, and Running Water and Sunlight for the Vampire

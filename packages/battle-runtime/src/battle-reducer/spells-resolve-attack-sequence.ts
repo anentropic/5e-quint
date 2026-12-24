@@ -86,7 +86,7 @@ import {
 import {
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
-  damageAmountByTypeAfterTargetAdjustments,
+  damageTakenByTarget,
   spellDamageReductionRollHole,
   sourceDamageRollPenaltyRollForDamageRoll,
 } from "./damage-helpers.ts";
@@ -1232,11 +1232,12 @@ function resolveSpellAttackSequenceCreaturePart(input: {
       ]),
     );
   }
-  const spellDamageAmount = damageAmountByTypeAfterTargetAdjustments(
-    postAttackHitUsesState,
-    spellReduction.target,
-    spellReduction.damageByType,
-  );
+  const { damageAmount: spellDamageAmount, absorbedDamage } =
+    damageTakenByTarget(
+      postAttackHitUsesState,
+      spellReduction.target,
+      spellReduction.damageByType,
+    );
   const concentrationSaveBase = concentrationSavingThrowHole(
     postAttackHitUsesState,
     spellReduction.target,
@@ -1276,6 +1277,7 @@ function resolveSpellAttackSequenceCreaturePart(input: {
     damageSourceId: input.actorId,
     target: spellReduction.target,
     damageAmount: spellDamageAmount,
+    absorbedDamage,
     holeKey: spellAttackSequencePartDamageDispositionHoleKey(
       input.invocation,
       input.partIndex,

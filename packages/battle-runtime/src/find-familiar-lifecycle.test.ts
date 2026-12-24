@@ -3071,6 +3071,7 @@ describe("Find Familiar lifecycle", () => {
       state: cast.state,
       target: familiar,
       damageAmount: Number(familiar.hp),
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
@@ -3491,6 +3492,7 @@ describe("Find Familiar lifecycle", () => {
       state: delivered.state,
       target: familiar,
       damageAmount: Number(familiar.hp) + 1,
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
@@ -4847,6 +4849,7 @@ describe("Find Familiar lifecycle", () => {
       state: cast.state,
       target: owner,
       damageAmount: Number(owner.hp),
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });

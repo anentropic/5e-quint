@@ -352,6 +352,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       state: initial,
       target,
       damageAmount: Number(target.hp),
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
@@ -365,6 +366,7 @@ describe("GitHub #227 attack and damage coverage", () => {
       state: defeated,
       target: zeroHpTarget,
       damageAmount: 1,
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });

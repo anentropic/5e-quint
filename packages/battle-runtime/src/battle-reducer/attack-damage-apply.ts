@@ -1,4 +1,5 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.ITEM.WEAPON_BONUS_TEMPLATE
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION
 // UNIT-PROFILE-COVERAGE: runtime-owner magic-item.weapon-bonus-template magic-item.ammunition-bonus-template
 // KERNEL-COVERAGE: runtime-owner BATTLE.FEATURE.WEAPON_MASTERY_NICK
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.weapon-mastery-nick
@@ -100,6 +101,8 @@ import {
 import { weaponAttackDamageEnhancementBonus } from "./spell-modifier-binding.ts";
 import { attackDamageDieFloorChoiceProcedureRefs } from "./attack-damage-die-floor-choice.ts";
 import {
+  absorbedDamageOrderMatters,
+  applyHpHealing,
   damageAllowsKnockOut,
   hpDamageProjection,
   projectPositiveHpDamageOutcome,
@@ -151,6 +154,7 @@ import {
 import { battleObjectIsOnGround } from "./object-custody-queries.ts";
 import {
   combatantHandUses,
+  currentActorId,
   weaponIsHeldWithTwoHands,
 } from "./creature-state-leaves.ts";
 import {
@@ -259,25 +263,65 @@ function attackDamageAbilityModifierChoiceProperty(
       };
 }
 
+/**
+ * The outcomes the damage can have, with those it can have only when the damage
+ * that the target's trait absorbs comes first.
+ */
+function damageDispositionChoices(
+  damage: {
+    readonly state: BattleState;
+    readonly target: BattleCreatureState;
+    readonly damageAmount: number;
+    readonly absorbedDamage: number;
+  },
+  atZeroHitPoints: (
+    target: BattleCreatureState,
+  ) => readonly BattleAttackDamageDisposition[],
+): readonly BattleAttackDamageDisposition[] {
+  const choicesFor = (
+    target: BattleCreatureState,
+  ): readonly BattleAttackDamageDisposition[] => [
+    { kind: "ordinaryDamage" },
+    ...atZeroHitPoints(target),
+  ];
+  return [
+    ...choicesFor(damage.target),
+    ...choicesFor(applyHpHealing(damage.target, damage.absorbedDamage))
+      .filter((damageDisposition) =>
+        absorbedDamageOrderMatters({ ...damage, damageDisposition }),
+      )
+      .map((choice) => ({ ...choice, absorbedDamageFirst: true as const })),
+  ];
+}
+
+/**
+ * SRD 5.2.1 rules-glossary.md, "Simultaneous Effects": whoever's turn it is
+ * decides the order.
+ */
+function absorbedDamageOrderChooser(
+  state: BattleState,
+  choices: readonly BattleAttackDamageDisposition[],
+): Pick<BattleAttackDamageDispositionHole, "absorbedDamageOrderChooserId"> {
+  return choices.some((choice) => choice.absorbedDamageFirst === true)
+    ? { absorbedDamageOrderChooserId: currentActorId(state) }
+    : {};
+}
+
 export function attackDamageDispositionHole(input: {
   readonly state: BattleState;
   readonly attack: SupportedAttackActionOption;
   readonly attackerId: CombatantId;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  readonly absorbedDamage: number;
 }): BattleAttackDamageDispositionHole | null {
-  const choices: BattleAttackDamageDisposition[] = [
-    { kind: "ordinaryDamage" },
-    ...zeroHitPointReplacementChoices(
-      input.state,
-      input.target,
-      input.damageAmount,
-    ),
+  const choices = damageDispositionChoices(input, (target) => [
+    ...zeroHitPointReplacementChoices(input.state, target, input.damageAmount),
     ...(attackCanCarryKnockOutChoice(input.attack) &&
-    damageAllowsKnockOut(input.target, input.damageAmount)
+    damageAllowsKnockOut(target, input.damageAmount)
       ? [{ kind: "knockOut" } as const]
       : []),
-  ];
+  ]);
   return choices.length > 1
     ? {
         kind: "attackDamageDisposition",
@@ -287,6 +331,7 @@ export function attackDamageDispositionHole(input: {
         label: "Attack damage disposition",
         attackerId: input.attackerId,
         targetId: input.target.combatantId,
+        ...absorbedDamageOrderChooser(input.state, choices),
         choices,
       }
     : null;
@@ -298,20 +343,16 @@ export function zeroHitPointReplacementDispositionHole(input: {
   readonly damageSourceId?: CombatantId;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  readonly absorbedDamage: number;
   readonly holeKey?: {
     readonly holeId: BattleHoleId;
     readonly holeInstanceKey: HoleInstanceKey;
     readonly label: string;
   };
 }): BattleAttackDamageDispositionHole | null {
-  const choices: BattleAttackDamageDisposition[] = [
-    { kind: "ordinaryDamage" },
-    ...zeroHitPointReplacementChoices(
-      input.state,
-      input.target,
-      input.damageAmount,
-    ),
-  ];
+  const choices = damageDispositionChoices(input, (target) =>
+    zeroHitPointReplacementChoices(input.state, target, input.damageAmount),
+  );
   return choices.length > 1
     ? {
         kind: "attackDamageDisposition",
@@ -325,6 +366,7 @@ export function zeroHitPointReplacementDispositionHole(input: {
         label: input.holeKey?.label ?? "Damage disposition",
         ...optionalProperty("attackerId", input.damageSourceId),
         targetId: input.target.combatantId,
+        ...absorbedDamageOrderChooser(input.state, choices),
         choices,
       }
     : null;
@@ -435,7 +477,8 @@ export function damageDispositionChoicesEqual(
   a: BattleAttackDamageDisposition,
   b: BattleAttackDamageDisposition,
 ): boolean {
-  if (a.kind !== b.kind) return false;
+  if (a.kind !== b.kind || a.absorbedDamageFirst !== b.absorbedDamageFirst)
+    return false;
   return a.kind === "zeroHitPointReplacement" &&
     b.kind === "zeroHitPointReplacement"
     ? a.procedureRef === b.procedureRef

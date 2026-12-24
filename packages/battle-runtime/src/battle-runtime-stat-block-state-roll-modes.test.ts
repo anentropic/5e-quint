@@ -14,7 +14,6 @@
 //   or fewer remaining".
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { statBlockId } from "@dnd/shared/game-facts";
-import { Hp } from "@dnd/shared/types";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { describe, expect, test } from "vitest";
 import { firstMeleeAttack } from "./attack-roll-spatial.test-support.ts";
@@ -50,6 +49,7 @@ import {
   testRangedCleaveLongbowAttack,
 } from "./battle-runtime.test-support.ts";
 import { battleObjectId } from "./identity.ts";
+import { battleStateWithHitPointsForTest } from "./magic-resistance.test-support.ts";
 import { requireCombatant } from "./unit-profile-admission-creature-fixture.test-support.ts";
 
 const creatureId = goblinId;
@@ -87,21 +87,6 @@ function battleWith(
       characterSeed({ initiative: 10 }),
     ],
   });
-}
-
-function withHp(
-  state: BattleState,
-  id: typeof creatureId,
-  hp: number,
-): BattleState {
-  const creature = requireCombatant(state, id);
-  if (creature.positiveHpUnconscious !== null) {
-    throw new Error("Expected a creature that isn't Knocked Out.");
-  }
-  return {
-    ...state,
-    combatants: new Map(state.combatants).set(id, { ...creature, hp: Hp(hp) }),
-  };
 }
 
 function contributionsFor(input: {
@@ -249,15 +234,19 @@ describe("Blood Frenzy", () => {
 
   test("gives the Sahuagin Warrior Advantage against a creature missing Hit Points", () => {
     expect(askedRollMode(state)).toBeUndefined();
-    expect(askedRollMode(withHp(state, fighterId, fighterMaximum - 1))).toBe(
-      "advantage",
-    );
+    expect(
+      askedRollMode(
+        battleStateWithHitPointsForTest(state, fighterId, fighterMaximum - 1),
+      ),
+    ).toBe("advantage");
   });
 
   test("doesn't look at the Sahuagin Warrior's own Hit Points", () => {
-    expect(contributionsFor({ state: withHp(state, creatureId, 1) })).toEqual(
-      [],
-    );
+    expect(
+      contributionsFor({
+        state: battleStateWithHitPointsForTest(state, creatureId, 1),
+      }),
+    ).toEqual([]);
   });
 
   test("doesn't reach an object", () => {

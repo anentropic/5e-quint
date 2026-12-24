@@ -10,6 +10,7 @@ import { discoverSrdStatBlocks } from "../../../../scripts/srd521-stat-block-par
 import hydraInput from "../../content/stat_block_hydra.json";
 import { decodeStatBlockRecordResult } from "./schema.ts";
 import { srdStatBlockCollection } from "./stat-block-catalog.ts";
+import type { CreatureTraitEffect } from "./types.ts";
 
 const TRAIT_NAMES = [
   "Bloodied Fury",
@@ -255,13 +256,59 @@ describe("Stat Block traits with a typed effect of their own, RAW fidelity", () 
   });
 });
 
+type ExpectedTraits = Readonly<
+  Record<
+    string,
+    readonly {
+      readonly name: string;
+      readonly effect: Readonly<Record<string, unknown>> & {
+        readonly kind: CreatureTraitEffect["kind"];
+      };
+    }[]
+  >
+>;
+
+/** The creatures with a trait of these effects, and what the SRD prints for each. */
+function expectPrintedTraits(expected: ExpectedTraits): void {
+  const printed = SOURCE_PATHS.map((sourcePath) =>
+    readFileSync(join(repositoryRoot, sourcePath), "utf8"),
+  ).join("\n");
+  const effectKinds: ReadonlySet<string> = new Set(
+    Object.values(expected).flatMap((traits) =>
+      traits.map(({ effect }) => effect.kind),
+    ),
+  );
+  const authored = srdStatBlockCollection.statBlocks.flatMap(
+    ({ name, statBlock }) => {
+      const traits = (statBlock.traits ?? []).filter(
+        ({ effect }) => effect !== undefined && effectKinds.has(effect.kind),
+      );
+      return traits.length === 0 ? [] : [[name, traits] as const];
+    },
+  );
+
+  expect(
+    Object.fromEntries(
+      authored.map(([name, traits]) => [
+        name,
+        traits.map(({ description: _description, ...trait }) => trait),
+      ]),
+    ),
+  ).toEqual(expected);
+  for (const { name, description } of authored.flatMap(
+    ([, traits]) => traits,
+  )) {
+    expect(printed).toContain(`**_${name}._** ${description}`);
+  }
+}
+
 describe("traits that deal damage as a turn starts or ends", () => {
   const fire = (dice: number, dieSize: number, average: number) => ({
     damageType: "fire",
     expr: { dice, dieSize },
     static: average,
   });
-  const vampireWeaknesses = [
+  const vampireWeaknesses: ExpectedTraits[string] = [
     {
       name: "Running Water",
       effect: {
@@ -277,7 +324,7 @@ describe("traits that deal damage as a turn starts or ends", () => {
       },
     },
   ];
-  const expected = {
+  const expected: ExpectedTraits = {
     "Azer Sentinel": [
       {
         name: "Fire Aura",
@@ -337,37 +384,7 @@ describe("traits that deal damage as a turn starts or ends", () => {
   };
 
   test("each one says what the SRD prints", () => {
-    const printed = readFileSync(
-      join(repositoryRoot, ".references/srd-5.2.1/monsters-A-Z.md"),
-      "utf8",
-    );
-    const effectKinds: ReadonlySet<string> = new Set(
-      Object.values(expected).flatMap((traits) =>
-        traits.map(({ effect }) => effect.kind),
-      ),
-    );
-    const authored = srdStatBlockCollection.statBlocks.flatMap(
-      ({ name, statBlock }) => {
-        const traits = (statBlock.traits ?? []).filter(
-          ({ effect }) => effect !== undefined && effectKinds.has(effect.kind),
-        );
-        return traits.length === 0 ? [] : [[name, traits] as const];
-      },
-    );
-
-    expect(
-      Object.fromEntries(
-        authored.map(([name, traits]) => [
-          name,
-          traits.map(({ description: _description, ...trait }) => trait),
-        ]),
-      ),
-    ).toEqual(expected);
-    for (const { name, description } of authored.flatMap(
-      ([, traits]) => traits,
-    )) {
-      expect(printed).toContain(`**_${name}._** ${description}`);
-    }
+    expectPrintedTraits(expected);
   });
 
   test("the Fire Elemental's aura, which also burns, stays text", () => {
@@ -380,6 +397,54 @@ describe("traits that deal damage as a turn starts or ends", () => {
 
     expect(aura?.description).toContain("start burning");
     expect(aura?.effect).toBeUndefined();
+  });
+});
+
+describe("traits that respond to damage or healing", () => {
+  const absorption = (name: string, damageType: string) => ({
+    name,
+    effect: { kind: "regain_hit_points_from_damage" as const, damageType },
+  });
+  const swarm: ExpectedTraits[string] = [
+    {
+      name: "Swarm",
+      effect: { kind: "cannot_regain_hit_points_or_gain_temporary_hit_points" },
+    },
+  ];
+
+  test("each one says what the SRD prints", () => {
+    expectPrintedTraits({
+      "Clay Golem": [absorption("Acid Absorption", "acid")],
+      "Flesh Golem": [
+        {
+          name: "Aversion to Fire",
+          effect: {
+            kind: "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+            damageType: "fire",
+          },
+        },
+        absorption("Lightning Absorption", "lightning"),
+      ],
+      "Iron Golem": [absorption("Fire Absorption", "fire")],
+      "Shambling Mound": [absorption("Lightning Absorption", "lightning")],
+      "Swarm of Bats": swarm,
+      "Swarm of Crawling Claws": swarm,
+      "Swarm of Insects": swarm,
+      "Swarm of Piranhas": swarm,
+      "Swarm of Rats": swarm,
+      "Swarm of Ravens": swarm,
+      "Swarm of Venomous Snakes": swarm,
+      "Water Elemental": [
+        {
+          name: "Freeze",
+          effect: {
+            kind: "speed_reduction_until_end_of_next_turn_after_damage",
+            damageType: "cold",
+            reductionFeet: 20,
+          },
+        },
+      ],
+    });
   });
 });
 

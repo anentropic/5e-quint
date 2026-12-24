@@ -273,6 +273,7 @@ describe("a head dies", () => {
       state: twoTurns,
       target,
       damageAmount: 25,
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });

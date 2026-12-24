@@ -3976,8 +3976,8 @@
     "procedureReference": 90
   },
   "dispositionCounts": {
-    "executable": 1601,
-    "textOnly": 715,
+    "executable": 1614,
+    "textOnly": 702,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -10704,8 +10704,12 @@
     {
       "rowId": "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 82,
         "statBlockId": "stat_block_swarm_of_bats",
@@ -10787,8 +10791,12 @@
     {
       "rowId": "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 83,
         "statBlockId": "stat_block_swarm_of_insects",
@@ -10852,8 +10860,12 @@
     {
       "rowId": "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 84,
         "statBlockId": "stat_block_swarm_of_piranhas",
@@ -10935,8 +10947,12 @@
     {
       "rowId": "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 85,
         "statBlockId": "stat_block_swarm_of_rats",
@@ -11022,8 +11038,12 @@
     {
       "rowId": "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 86,
         "statBlockId": "stat_block_swarm_of_ravens",
@@ -11139,8 +11159,12 @@
     {
       "rowId": "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 87,
         "statBlockId": "stat_block_swarm_of_venomous_snakes",
@@ -22535,8 +22559,12 @@
     {
       "rowId": "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"acid\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
       "witness": {
         "recordOrdinal": 141,
         "statBlockId": "stat_block_clay_golem",
@@ -26000,8 +26028,12 @@
     {
       "rowId": "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
       "witness": {
         "recordOrdinal": 151,
         "statBlockId": "stat_block_swarm_of_crawling_claws",
@@ -31800,8 +31832,12 @@
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"fire\",\"kind\":\"attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait penalty after damage",
+        "runtimeShape": "penaltyAfterDamage"
+      },
       "witness": {
         "recordOrdinal": 171,
         "statBlockId": "stat_block_flesh_golem",
@@ -31854,8 +31890,12 @@
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"lightning\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
       "witness": {
         "recordOrdinal": 171,
         "statBlockId": "stat_block_flesh_golem",
@@ -41491,8 +41531,12 @@
     {
       "rowId": "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"fire\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
       "witness": {
         "recordOrdinal": 219,
         "statBlockId": "stat_block_iron_golem",
@@ -56493,8 +56537,12 @@
     {
       "rowId": "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"lightning\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
       "witness": {
         "recordOrdinal": 277,
         "statBlockId": "stat_block_shambling_mound",
@@ -65914,8 +65962,12 @@
     {
       "rowId": "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"damageType\":\"cold\",\"kind\":\"speed_reduction_until_end_of_next_turn_after_damage\",\"reductionFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait penalty after damage",
+        "runtimeShape": "penaltyAfterDamage"
+      },
       "witness": {
         "recordOrdinal": 312,
         "statBlockId": "stat_block_water_elemental",
@@ -81470,6 +81522,106 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait damage absorption\",\"runtimeShape\":\"damageAbsorption\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageType\\\":\\\"acid\\\",\\\"kind\\\":\\\"regain_hit_points_from_damage\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageType\":\"acid\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 141,
+          "statBlockId": "stat_block_clay_golem",
+          "statBlockName": "Clay Golem",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 3720,
+            "lastLine": 3807
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait damage absorption\",\"runtimeShape\":\"damageAbsorption\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"regain_hit_points_from_damage\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageType\":\"fire\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 219,
+          "statBlockId": "stat_block_iron_golem",
+          "statBlockName": "Iron Golem",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 10117,
+            "lastLine": 10199
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait damage absorption\",\"runtimeShape\":\"damageAbsorption\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageType\\\":\\\"lightning\\\",\\\"kind\\\":\\\"regain_hit_points_from_damage\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageType\":\"lightning\",\"kind\":\"regain_hit_points_from_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait damage absorption",
+        "runtimeShape": "damageAbsorption"
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 171,
+          "statBlockId": "stat_block_flesh_golem",
+          "statBlockName": "Flesh Golem",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 6212,
+            "lastLine": 6295
+          },
+          "location": { "kind": "trait", "traitOrdinal": 4 }
+        },
+        {
+          "recordOrdinal": 277,
+          "statBlockId": "stat_block_shambling_mound",
+          "statBlockName": "Shambling Mound",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 14981,
+            "lastLine": 15059
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait Emanation aura\",\"runtimeShape\":\"emanationAura\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"emanation_attack_roll_and_saving_throw_advantage\\\",\\\"radiusFeet\\\":\\\"number\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"emanation_attack_roll_and_saving_throw_advantage\",\"radiusFeet\":\"number\"}}",
@@ -81664,6 +81816,65 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait no Hit Points gained\",\"runtimeShape\":\"cannotGainHitPoints\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"cannot_regain_hit_points_or_gain_temporary_hit_points\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"cannot_regain_hit_points_or_gain_temporary_hit_points\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait no Hit Points gained",
+        "runtimeShape": "cannotGainHitPoints"
+      },
+      "occurrenceCount": 7,
+      "statBlockCount": 7,
+      "memberRowIds": [
+        "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 82,
+          "statBlockId": "stat_block_swarm_of_bats",
+          "statBlockName": "Swarm of Bats",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/animals.md",
+            "firstLine": 5898,
+            "lastLine": 5971
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        },
+        {
+          "recordOrdinal": 83,
+          "statBlockId": "stat_block_swarm_of_insects",
+          "statBlockName": "Swarm of Insects",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/animals.md",
+            "firstLine": 5973,
+            "lastLine": 6048
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        },
+        {
+          "recordOrdinal": 84,
+          "statBlockId": "stat_block_swarm_of_piranhas",
+          "statBlockName": "Swarm of Piranhas",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/animals.md",
+            "firstLine": 6050,
+            "lastLine": 6125
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait Opportunity Attack Reactions\",\"runtimeShape\":\"opportunityAttackReactionPerExtraHead\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"opportunity_attack_reaction_per_head_beyond_first\\\"}}\"}",
       "kind": "trait",
       "structuralShape": "{\"effect\":{\"kind\":\"opportunity_attack_reaction_per_head_beyond_first\"}}",
@@ -81689,6 +81900,64 @@
             "lastLine": 9773
           },
           "location": { "kind": "trait", "traitOrdinal": 3 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait penalty after damage\",\"runtimeShape\":\"penaltyAfterDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageType\\\":\\\"cold\\\",\\\"kind\\\":\\\"speed_reduction_until_end_of_next_turn_after_damage\\\",\\\"reductionFeet\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageType\":\"cold\",\"kind\":\"speed_reduction_until_end_of_next_turn_after_damage\",\"reductionFeet\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait penalty after damage",
+        "runtimeShape": "penaltyAfterDamage"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 312,
+          "statBlockId": "stat_block_water_elemental",
+          "statBlockName": "Water Elemental",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 17982,
+            "lastLine": 18061
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait penalty after damage\",\"runtimeShape\":\"penaltyAfterDamage\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"damageType\\\":\\\"fire\\\",\\\"kind\\\":\\\"attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"damageType\":\"fire\",\"kind\":\"attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait penalty after damage",
+        "runtimeShape": "penaltyAfterDamage"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 171,
+          "statBlockId": "stat_block_flesh_golem",
+          "statBlockName": "Flesh Golem",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 6212,
+            "lastLine": 6295
+          },
+          "location": { "kind": "trait", "traitOrdinal": 1 }
         }
       ]
     },
@@ -83250,8 +83519,8 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 212,
-      "statBlockCount": 151,
+      "occurrenceCount": 199,
+      "statBlockCount": 145,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83289,14 +83558,8 @@
         "stat-block-80:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-81:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-81:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":4}",
@@ -83323,12 +83586,10 @@
         "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-145:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-150:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -83348,10 +83609,8 @@
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":4}",
-        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-177:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83383,7 +83642,6 @@
         "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-217:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-218:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -83423,7 +83681,6 @@
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -83451,7 +83708,6 @@
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":5}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":7}",
         "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-318:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-319:{\"kind\":\"trait\",\"traitOrdinal\":1}",

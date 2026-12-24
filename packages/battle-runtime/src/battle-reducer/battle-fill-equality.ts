@@ -129,6 +129,7 @@ export function battleContinuationFillEquals(
         b.kind === "attackDamageDisposition" &&
         left.holeId === b.holeId &&
         left.value.kind === b.value.kind &&
+        left.value.absorbedDamageFirst === b.value.absorbedDamageFirst &&
         (left.value.kind !== "zeroHitPointReplacement" ||
           (b.value.kind === "zeroHitPointReplacement" &&
             left.value.procedureRef === b.value.procedureRef)),

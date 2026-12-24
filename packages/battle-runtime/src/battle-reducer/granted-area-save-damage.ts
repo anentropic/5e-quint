@@ -31,11 +31,11 @@ import type { BattleObserverSenses } from "./observer-sight.ts";
 import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import {
   applyAvailableSpellDamageReduction,
-  damageAmountByTypeAfterTargetAdjustments,
   damageAmountByTypeEntriesToMap,
   damageByTypeWithCurseDamage,
   isSpellDamageReductionRollFill,
   spellDamageReductionRollForTarget,
+  damageAffectsTarget,
   damageTakenByTarget,
 } from "./damage-helpers.ts";
 import { extendSavingThrowOngoingFeatures } from "./attack-roll.ts";
@@ -93,6 +93,7 @@ type GrantedAreaSaveDamageActionDamageEntry = {
     | Extract<BattleFill, { readonly kind: "rolledDice" }>
     | undefined;
   readonly damageAmount: number;
+  readonly absorbedDamage: number;
   readonly spellDamageReductionHoles: readonly ExpectedGrantedAreaSaveDamageFill[];
 };
 type GrantedAreaSaveDamageActionOutcomes = NonNullable<
@@ -404,16 +405,18 @@ function prepareGrantedAreaSaveDamageEntries(stage: {
         ]),
       };
     }
+    const { damageAmount, absorbedDamage } = damageTakenByTarget(
+      input.state,
+      spellReduction.target,
+      spellReduction.damageByType,
+    );
     damageEntriesByTarget.push({
       targetId: outcome.targetId,
       targetForHoles: spellReduction.target,
       damageByType,
       spellDamageReductionRoll,
-      damageAmount: damageAmountByTypeAfterTargetAdjustments(
-        input.state,
-        spellReduction.target,
-        spellReduction.damageByType,
-      ),
+      damageAmount,
+      absorbedDamage,
       spellDamageReductionHoles:
         spellDamageReductionRoll === undefined
           ? []
@@ -556,6 +559,7 @@ function resolveGrantedAreaSaveDamageLifecycle(stage: {
             damageSourceId: input.actorId,
             target: entry.targetForHoles,
             damageAmount: entry.damageAmount,
+            absorbedDamage: entry.absorbedDamage,
           });
     return hole === null ? [] : [hole];
   });
@@ -689,7 +693,7 @@ function applyGrantedAreaSaveDamageEntries(stage: {
       spellReduction.damageByType,
     );
     const { damageAmount } = damage;
-    if (damageAmount <= 0) {
+    if (!damageAffectsTarget(damage)) {
       continue;
     }
     const dispositionHole = zeroHitPointReplacementDispositionHole({
@@ -697,6 +701,7 @@ function applyGrantedAreaSaveDamageEntries(stage: {
       damageSourceId: input.actorId,
       target: spellReduction.target,
       damageAmount,
+      absorbedDamage: damage.absorbedDamage,
     });
     const targetConcentrationHole = concentrationSavingThrowHole(
       damaged,

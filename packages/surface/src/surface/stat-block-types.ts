@@ -905,6 +905,22 @@ type CreatureTrait = {
         readonly damage: TraitFixedDamage;
       }
     | {
+        readonly kind: "regain_hit_points_from_damage";
+        readonly damageType: DamageType;
+      }
+    | {
+        readonly kind: "speed_reduction_until_end_of_next_turn_after_damage";
+        readonly damageType: DamageType;
+        readonly reductionFeet: PositiveInteger;
+      }
+    | {
+        readonly kind: "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage";
+        readonly damageType: DamageType;
+      }
+    | {
+        readonly kind: "cannot_regain_hit_points_or_gain_temporary_hit_points";
+      }
+    | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
         readonly radiusFeet: PositiveInteger;
       }

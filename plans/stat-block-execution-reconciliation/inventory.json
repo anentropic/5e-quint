@@ -7,9 +7,9 @@
     "occurrenceCount": 2646
   },
   "stateCounts": {
-    "executable": 1601,
+    "executable": 1614,
     "missingOwner": 273,
-    "textOnly": 715,
+    "textOnly": 702,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -1170,7 +1170,7 @@
     },
     {
       "rowId": "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-82:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -1186,7 +1186,7 @@
     },
     {
       "rowId": "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-83:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -1198,7 +1198,7 @@
     },
     {
       "rowId": "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -1214,7 +1214,7 @@
     },
     {
       "rowId": "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-85:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -1230,7 +1230,7 @@
     },
     {
       "rowId": "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-86:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -1250,7 +1250,7 @@
     },
     {
       "rowId": "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-87:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -3090,7 +3090,7 @@
     },
     {
       "rowId": "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.damage-absorption"
     },
     {
       "rowId": "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -3626,7 +3626,7 @@
     },
     {
       "rowId": "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.no-hit-points-gained"
     },
     {
       "rowId": "stat-block-151:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -4542,7 +4542,7 @@
     },
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.penalty-after-damage"
     },
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -4554,7 +4554,7 @@
     },
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.damage-absorption"
     },
     {
       "rowId": "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":5}",
@@ -6122,7 +6122,7 @@
     },
     {
       "rowId": "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.damage-absorption"
     },
     {
       "rowId": "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -8534,7 +8534,7 @@
     },
     {
       "rowId": "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.damage-absorption"
     },
     {
       "rowId": "stat-block-277:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -10058,7 +10058,7 @@
     },
     {
       "rowId": "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.penalty-after-damage"
     },
     {
       "rowId": "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":2}",
@@ -12353,6 +12353,79 @@
       ]
     },
     {
+      "id": "stat-block.trait.damage-absorption",
+      "title": "Stat Block trait that turns damage of a type into Hit Points",
+      "state": "executable",
+      "formalEvidenceState": "covered",
+      "obligationId": "BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION",
+      "occurrenceCount": 4,
+      "dispositionCounts": {
+        "executable": 4,
+        "missingOwner": 0,
+        "textOnly": 0,
+        "tableOwned": 0,
+        "initializationOwned": 0,
+        "tableWorldContinuation": 0,
+        "malformed": 0
+      },
+      "statBlockCount": 4,
+      "memberRowIds": [
+        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
+        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ]
+    },
+    {
+      "id": "stat-block.trait.penalty-after-damage",
+      "title": "Stat Block trait that penalizes the creature after damage of a type",
+      "state": "executable",
+      "formalEvidenceState": "covered",
+      "obligationId": "BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE",
+      "occurrenceCount": 2,
+      "dispositionCounts": {
+        "executable": 2,
+        "missingOwner": 0,
+        "textOnly": 0,
+        "tableOwned": 0,
+        "initializationOwned": 0,
+        "tableWorldContinuation": 0,
+        "malformed": 0
+      },
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ]
+    },
+    {
+      "id": "stat-block.trait.no-hit-points-gained",
+      "title": "Stat Block trait that keeps the creature from gaining Hit Points",
+      "state": "executable",
+      "formalEvidenceState": "covered",
+      "obligationId": "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
+      "occurrenceCount": 7,
+      "dispositionCounts": {
+        "executable": 7,
+        "missingOwner": 0,
+        "textOnly": 0,
+        "tableOwned": 0,
+        "initializationOwned": 0,
+        "tableWorldContinuation": 0,
+        "malformed": 0
+      },
+      "statBlockCount": 7,
+      "memberRowIds": [
+        "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
+        "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}"
+      ]
+    },
+    {
       "id": "stat-block.trait.failed-saving-throw-success",
       "title": "Stat Block trait choice to succeed on a failed saving throw",
       "state": "executable",
@@ -13649,17 +13722,17 @@
       "id": "stat-block.text-only.trait",
       "title": "Text-only Stat Block trait presentation",
       "state": "textOnly",
-      "occurrenceCount": 212,
+      "occurrenceCount": 199,
       "dispositionCounts": {
         "executable": 0,
         "missingOwner": 0,
-        "textOnly": 212,
+        "textOnly": 199,
         "tableOwned": 0,
         "initializationOwned": 0,
         "tableWorldContinuation": 0,
         "malformed": 0
       },
-      "statBlockCount": 151,
+      "statBlockCount": 145,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-13:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -13697,14 +13770,8 @@
         "stat-block-80:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-81:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-81:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-82:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-83:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-84:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-85:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-86:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-87:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-96:{\"kind\":\"trait\",\"traitOrdinal\":4}",
@@ -13731,12 +13798,10 @@
         "stat-block-138:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-140:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-        "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-141:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-145:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-150:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-151:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-156:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-157:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -13756,10 +13821,8 @@
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-169:{\"kind\":\"trait\",\"traitOrdinal\":4}",
-        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":3}",
-        "stat-block-171:{\"kind\":\"trait\",\"traitOrdinal\":4}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-176:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-177:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -13791,7 +13854,6 @@
         "stat-block-215:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-217:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-218:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-219:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-222:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -13831,7 +13893,6 @@
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-275:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-276:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-277:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-278:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-286:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -13859,7 +13920,6 @@
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":5}",
         "stat-block-308:{\"kind\":\"trait\",\"traitOrdinal\":7}",
         "stat-block-309:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-312:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-318:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-319:{\"kind\":\"trait\",\"traitOrdinal\":1}",

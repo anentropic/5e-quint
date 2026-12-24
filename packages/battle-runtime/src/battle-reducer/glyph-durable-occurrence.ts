@@ -173,10 +173,10 @@ import {
   addDamageAmountForType,
   applyAvailableSpellDamageReduction,
   availableSpellDamageReduction,
-  damageAmountByTypeAfterTargetAdjustments,
   spellDamageReductionRollForTarget,
   spellDamageReductionRollHole,
   damageByTypeWithCurseDamage,
+  damageAffectsTarget,
   damageTakenByTarget,
 } from "./damage-helpers.ts";
 import { spellSaveDcForCaster } from "./spell-save-dc.ts";
@@ -3016,6 +3016,7 @@ function glyphExplosiveRuneDamageLifecycleCheck(input: {
     BattleDamageTarget<{
       readonly damageByType: ReadonlyMap<DamageType, number>;
       readonly damageAmount: number;
+      readonly absorbedDamage: number;
       readonly spellDamageReductionRoll:
         | GlyphExplosiveRuneSpellDamageReductionRollFill
         | undefined;
@@ -3038,15 +3039,17 @@ function glyphExplosiveRuneDamageLifecycleCheck(input: {
     if (spellReduction.tag === "needsHoles") {
       return { tag: "invalid", reason: "spellDamageReductionMismatch" };
     }
+    const { damageAmount, absorbedDamage } = damageTakenByTarget(
+      input.state,
+      spellReduction.target,
+      spellReduction.damageByType,
+    );
     damageLifecycleTargets.push({
       target: spellReduction.target,
       damage: {
         damageByType,
-        damageAmount: damageAmountByTypeAfterTargetAdjustments(
-          input.state,
-          spellReduction.target,
-          spellReduction.damageByType,
-        ),
+        damageAmount,
+        absorbedDamage,
         spellDamageReductionRoll,
       },
     });
@@ -3096,6 +3099,7 @@ function glyphExplosiveRuneDamageLifecycleCheck(input: {
         damageSourceId: input.effect.sourceCombatantId,
         target,
         damageAmount: damage.damageAmount,
+        absorbedDamage: damage.absorbedDamage,
       });
       return hole === null ? [] : [hole];
     },
@@ -3345,7 +3349,7 @@ function applyGlyphExplosiveRuneDamage(input: {
       spellReduction.damageByType,
     );
     const { damageAmount } = damage;
-    if (damageAmount <= 0) {
+    if (!damageAffectsTarget(damage)) {
       state = stateWithCombatant(state, targetId, spellReduction.target);
       continue;
     }

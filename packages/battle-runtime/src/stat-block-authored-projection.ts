@@ -50,6 +50,9 @@ import {
   statBlockTraitMultipleHeads,
   statBlockTraitRegeneration,
   statBlockTraitTurnDamage,
+  statBlockTraitAbsorbedDamageTypes,
+  statBlockTraitPenaltyAfterDamage,
+  statBlockTraitPreventsGainingHitPoints,
   statBlockTraitGivesReactionOnEveryTurn,
   statBlockTraitSaveDamageReplacements,
   statBlockTraitStateAttackRollModes,
@@ -331,6 +334,12 @@ function runtimeStatBlockProjection(
       statBlockTraitRegeneration(source.traits),
     ),
     turnDamage: statBlockTraitTurnDamage(source.traits),
+    absorbedDamageTypes: statBlockTraitAbsorbedDamageTypes(source.traits),
+    ...optionalProperty(
+      "penaltyAfterDamage",
+      statBlockTraitPenaltyAfterDamage(source.traits),
+    ),
+    cannotGainHitPoints: statBlockTraitPreventsGainingHitPoints(source.traits),
     ...(source.savingThrowModifiers === undefined
       ? {}
       : { savingThrowModifiers: source.savingThrowModifiers }),

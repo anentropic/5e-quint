@@ -59,6 +59,7 @@ import {
   isCharacterBattleCreatureState,
   ongoingFeatureProfileForSourceKey,
 } from "./creature-state-queries.ts";
+import { creatureHasRollDisadvantageAfterDamage } from "./damage-response-traits.ts";
 import { hasDodgeBenefit } from "./dodge-benefit.ts";
 import {
   emanationAuraGrantsD20RollAdvantage,
@@ -723,8 +724,8 @@ function statBlockTraitGrantsAttackRollAdvantage(
   );
 }
 
-// Bloodied Fury, Bloodied Frenzy, Blood Frenzy, Sunlight Sensitivity and Light
-// Sensitivity, on the attacker.
+// Bloodied Fury, Bloodied Frenzy, Blood Frenzy, Sunlight Sensitivity, Light
+// Sensitivity and Aversion to Fire, on the attacker.
 function attackerStateTraitSources(
   facts: CollectorFacts,
 ): D20TestRollModeSources {
@@ -754,7 +755,10 @@ function attackerStateTraitSources(
         Match.exhaustive,
       ),
     )
-    .reduce(D20TestRollModeSourcesMonoid.combine, NO_SOURCES);
+    .reduce(
+      D20TestRollModeSourcesMonoid.combine,
+      disadvantageIf(creatureHasRollDisadvantageAfterDamage(attacker)),
+    );
 }
 
 // Blurred Form, on the target.

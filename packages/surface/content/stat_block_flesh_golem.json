@@ -172,6 +172,10 @@
     "traits": [
       {
         "description": "If the golem takes Fire damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn.",
+        "effect": {
+          "damageType": "fire",
+          "kind": "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage"
+        },
         "name": "Aversion to Fire"
       },
       {
@@ -184,6 +188,10 @@
       },
       {
         "description": "Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+        "effect": {
+          "damageType": "lightning",
+          "kind": "regain_hit_points_from_damage"
+        },
         "name": "Lightning Absorption"
       },
       {

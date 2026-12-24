@@ -119,7 +119,13 @@ describe("damage relationship decision protocol", () => {
       state: relationshipState,
       damageEventHoleId,
       damageSourceId: combatantId("synthetic-ally-damager"),
-      targets: [{ targetId: goblinId, damageAmount: damageAmount(1) }],
+      targets: [
+        {
+          targetId: goblinId,
+          damageAmount: damageAmount(1),
+          absorbedDamage: 0,
+        },
+      ],
       spatialFacts: [],
     });
     if (hole === null) {
@@ -167,6 +173,7 @@ describe("damage relationship decision protocol", () => {
           state: relationshipState,
           target: damageTarget,
           damageAmount: damageAmount(1),
+          absorbedDamage: 0,
           damageTypes: ["slashing"],
           deathFailuresAtZeroHp: 1,
           damageSourceId: combatantId("synthetic-ally-damager"),
