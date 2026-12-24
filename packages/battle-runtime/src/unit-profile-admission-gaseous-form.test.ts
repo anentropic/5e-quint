@@ -217,13 +217,30 @@ function standardAction(state: BattleState, action: "dash" | "dodge") {
   ).state;
 }
 
+function subjectName(subject: BattleSubject): string {
+  return subject.tag === "action"
+    ? subject.action
+    : subject.tag === "runtimeCommand"
+      ? subject.command
+      : subject.tag;
+}
+
 function subjectNames(state: BattleState): readonly string[] {
   return discoverBattleActCandidates(state).map(({ subject }) =>
-    subject.tag === "action"
-      ? subject.action
-      : subject.tag === "runtimeCommand"
-        ? subject.command
-        : subject.tag,
+    subjectName(subject),
+  );
+}
+
+/** The responses that the Ready action offers. */
+function readyResponseNames(state: BattleState): readonly string[] {
+  const ready = discoverBattleActCandidates(state).find(
+    ({ subject }) => subjectName(subject) === "ready",
+  );
+  return requireHole(
+    ready?.initialHoles ?? [],
+    "readyDeclaration",
+  ).responseChoices.map((response) =>
+    response.kind === "action" ? subjectName(response.subject) : response.kind,
   );
 }
 
@@ -473,6 +490,21 @@ describe("what a misty creature can't do", () => {
       expect(before).toContain(name);
       expect(names).not.toContain(name);
     }
+  });
+
+  test("is offered none of them to Ready either", () => {
+    const before = readyResponseNames(battle().state);
+    for (const name of ["attack", "grapple", "shove", "interactWithObject"])
+      expect(before).toContain(name);
+
+    expect(readyResponseNames(misty())).toEqual([
+      "movement",
+      "dash",
+      "disengage",
+      "dodge",
+      "helpAttack",
+      "endMistCloudForm",
+    ]);
   });
 
   test("still has its other actions", () => {

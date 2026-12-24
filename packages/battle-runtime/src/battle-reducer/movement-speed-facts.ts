@@ -24,6 +24,7 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import { mistCloudFormEffect } from "../active-effect/mist-cloud-form.ts";
+import { activeEffectSourceMatches } from "../active-effect/source.ts";
 import { activeOngoingFeatureSpeedGrants } from "./creature-state-queries.ts";
 import { activeDruidWildShapeForm } from "./druid-wild-shape.ts";
 import { selfTransformationModeSpecialSpeedKind } from "./self-transformation-speed.ts";
@@ -145,8 +146,7 @@ function mistCloudFormSpeed(
   return combatant.activeEffects.flatMap((effect) =>
     effect.kind === "specialSpeedGrant" &&
     effect.speed.kind === "fixed" &&
-    effect.sourceProcedureRef === form.sourceProcedureRef &&
-    effect.sourceCombatantId === form.sourceCombatantId
+    activeEffectSourceMatches(effect, form)
       ? [
           {
             kind: "fixed" as const,

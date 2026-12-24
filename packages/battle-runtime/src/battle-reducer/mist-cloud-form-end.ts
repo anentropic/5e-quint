@@ -10,11 +10,9 @@
 import { battleCreatureWithSpellActiveEffects } from "../active-effect/lifecycle.ts";
 import { mistCloudFormEffect } from "../active-effect/mist-cloud-form.ts";
 import type { MistCloudFormEffect } from "../active-effect/types.ts";
-import type {
-  BattleActiveEffect,
-  BattleState,
-} from "../battle-state-execution.ts";
+import type { BattleState } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
+import { activeEffectSourceMatches } from "../active-effect/source.ts";
 import {
   type battleStateWithFlySpeedGrantEndFallCleanupFrames,
   battleStateWithGrantedFlightEndFallCleanupBelowOpenFrames,
@@ -55,8 +53,9 @@ export function battleWithoutMistCloudForm(
 ): BattleState {
   const creature = state.combatants.get(creatureId);
   if (creature === undefined) return state;
-  const ending = creature.activeEffects.filter((effect) =>
-    effectIsOfCasting(effect, form),
+  const ending = creature.activeEffects.filter(
+    (effect) =>
+      "sourceProcedureRef" in effect && activeEffectSourceMatches(effect, form),
   );
   const remaining = creature.activeEffects.filter(
     (effect) => !ending.includes(effect),
@@ -77,16 +76,5 @@ export function battleWithoutMistCloudForm(
       ending,
       remaining,
     ),
-  );
-}
-
-function effectIsOfCasting(
-  effect: BattleActiveEffect,
-  form: MistCloudFormEffect,
-): boolean {
-  return (
-    "sourceProcedureRef" in effect &&
-    effect.sourceProcedureRef === form.sourceProcedureRef &&
-    effect.sourceCombatantId === form.sourceCombatantId
   );
 }
