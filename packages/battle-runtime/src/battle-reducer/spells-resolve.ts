@@ -165,7 +165,7 @@ import {
 import { saveGatedConditionDamageOccurrenceKeyForHole } from "./staged-condition-repeat-save.ts";
 import {
   resolveDamageRelationshipApplication,
-  isEnemyZeroHitPointTemporaryHitPointChoice,
+  isDamageRelationshipAnswer,
 } from "./damage-relationship-decisions.ts";
 import {
   applyAvailableSpellDamageReduction,
@@ -2099,11 +2099,7 @@ export function resolveSpellAttackDamageAct(
     return resolveSpellActInternal(cast, executionRegistry, options);
   }
   const answers = cast.fills.filter(belongsToMarkedSecondaryDamage);
-  const relationships = cast.fills.filter(
-    (fill) =>
-      fill.kind === "damageRelationshipDecisions" ||
-      isEnemyZeroHitPointTemporaryHitPointChoice(fill),
-  );
+  const relationships = cast.fills.filter(isDamageRelationshipAnswer);
   const consumedRelationships = new Set<BattleFill["holeId"]>();
   let reachedDamage = false;
   const result = resolveSpellActInternal(cast, executionRegistry, {

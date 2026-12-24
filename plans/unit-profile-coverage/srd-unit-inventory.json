@@ -343,9 +343,9 @@
     "levelTwelveClassRows": 24,
     "spellPressureRows": 370,
     "levelThreeSpellPressureRows": 128,
-    "levelThreeInstalledSpellPressureRows": 125,
+    "levelThreeInstalledSpellPressureRows": 127,
     "levelFourSpellPressureRows": 90,
-    "levelFourInstalledSpellPressureRows": 75,
+    "levelFourInstalledSpellPressureRows": 81,
     "levelFiveSpellPressureRows": 95,
     "levelFiveInstalledSpellPressureRows": 95,
     "levelSixSpellPressureRows": 63,
@@ -361,32 +361,32 @@
     },
     "levelOneTwoBattleReadiness": {
       "denominator": 400,
-      "numerator": 398,
-      "percent": "99.5%",
+      "numerator": 397,
+      "percent": "99.3%",
       "rowsByStatus": {
-        "accepted": 299,
+        "accepted": 298,
         "accepted-no-battle-effect": 99,
-        "owner-evidence-required": 2
+        "owner-evidence-required": 3
       }
     },
     "levelOneThreeBattleReadiness": {
       "denominator": 610,
-      "numerator": 608,
-      "percent": "99.7%",
+      "numerator": 607,
+      "percent": "99.5%",
       "rowsByStatus": {
-        "accepted": 447,
+        "accepted": 446,
         "accepted-no-battle-effect": 161,
-        "owner-evidence-required": 2
+        "owner-evidence-required": 3
       }
     },
     "levelOneFourBattleReadiness": {
       "denominator": 635,
-      "numerator": 633,
-      "percent": "99.7%",
+      "numerator": 632,
+      "percent": "99.5%",
       "rowsByStatus": {
-        "accepted": 460,
+        "accepted": 459,
         "accepted-no-battle-effect": 173,
-        "owner-evidence-required": 2
+        "owner-evidence-required": 3
       }
     },
     "levelThreeClassBattleReadiness": {
@@ -412,18 +412,17 @@
       "numerator": 128,
       "percent": "100%",
       "rowsByStatus": {
-        "accepted": 66,
-        "accepted-no-battle-effect": 62
+        "accepted": 68,
+        "accepted-no-battle-effect": 60
       }
     },
     "levelFourSpellBattleReadiness": {
       "denominator": 90,
-      "numerator": 86,
-      "percent": "95.6%",
+      "numerator": 90,
+      "percent": "100%",
       "rowsByStatus": {
-        "accepted": 49,
-        "accepted-no-battle-effect": 37,
-        "partial-battle-runtime": 4
+        "accepted": 56,
+        "accepted-no-battle-effect": 34
       }
     },
     "levelFiveSpellBattleReadiness": {
@@ -451,8 +450,8 @@
       "non-runtime": 12
     },
     "levelTwoRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 19,
-      "catalog-installed-owner-evidence-required": 2,
+      "catalog-installed-owner-evidence-present": 18,
+      "catalog-installed-owner-evidence-required": 3,
       "non-runtime": 12
     },
     "levelThreeClassRowsByDisposition": {
@@ -475,13 +474,11 @@
       "character-creation or progression mechanic": 12
     },
     "levelFiveClassRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 15,
-      "catalog-only/dead-for-now": 1,
+      "catalog-installed-owner-evidence-present": 16,
       "non-runtime": 12
     },
     "levelSixClassRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 11,
-      "catalog-only/dead-for-now": 2,
+      "catalog-installed-owner-evidence-present": 13,
       "non-runtime": 12
     },
     "levelSevenClassRowsByDisposition": {
@@ -550,11 +547,11 @@
       "character-creation or progression mechanic": 12
     },
     "allRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 759,
+      "catalog-installed-owner-evidence-present": 770,
       "non-runtime": 240,
       "class-progression-follow-up-required": 79,
-      "catalog-installed-owner-evidence-required": 4,
-      "catalog-only/dead-for-now": 275,
+      "catalog-installed-owner-evidence-required": 5,
+      "catalog-only/dead-for-now": 263,
       "missing-authored-runtime-closed": 9,
       "missing-authored-record": 82,
       "catalog-authored-review-required": 63
@@ -564,21 +561,21 @@
       "catalog-only/dead-for-now": 121
     },
     "levelThreeSpellPressureRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 66,
-      "catalog-only/dead-for-now": 62
+      "catalog-installed-owner-evidence-present": 68,
+      "catalog-only/dead-for-now": 60
     },
     "levelThreeInstalledSpellPressureRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 66,
+      "catalog-installed-owner-evidence-present": 68,
       "catalog-only/dead-for-now": 59
     },
     "levelFourSpellPressureRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 49,
-      "catalog-only/dead-for-now": 32,
+      "catalog-installed-owner-evidence-present": 56,
+      "catalog-only/dead-for-now": 25,
       "missing-authored-runtime-closed": 9
     },
     "levelFourInstalledSpellPressureRowsByDisposition": {
-      "catalog-installed-owner-evidence-present": 49,
-      "catalog-only/dead-for-now": 26
+      "catalog-installed-owner-evidence-present": 56,
+      "catalog-only/dead-for-now": 25
     },
     "levelFiveSpellPressureRowsByDisposition": {
       "catalog-installed-owner-evidence-present": 95
@@ -14703,7 +14700,7 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "battle-runtime",
+          "owner": "character-sheet-runtime; battle-runtime",
           "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L19D-04-FIGHTER-INDOMITABLE at packages/battle-runtime/src/unit-profile-admission-class-roll-and-resource-features.test.ts",
           "status": "owner evidence present"
         }
@@ -19169,7 +19166,7 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "battle-runtime",
+          "owner": "character-sheet-runtime; battle-runtime",
           "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; QMBT8 at packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts",
           "status": "owner evidence present"
         }
@@ -19221,7 +19218,7 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "battle-runtime",
+          "owner": "character-sheet-runtime; battle-runtime",
           "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L19D-04-FIGHTER-INDOMITABLE at packages/battle-runtime/src/unit-profile-admission-class-roll-and-resource-features.test.ts",
           "status": "owner evidence present"
         }
@@ -23573,7 +23570,7 @@
         "unitId": "fighter_action_surge"
       },
       "unitProfileDisposition": "supported-profile",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-installed-owner-evidence-required",
       "ownerEvidence": [
         {
           "owner": "Unit catalog/admission",
@@ -23581,12 +23578,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "battle-runtime",
-          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; QMBT8 at packages/battle-runtime/src/unit-profile-admission-martial-action-features.test.ts",
-          "status": "owner evidence present"
+          "owner": "character-sheet-runtime",
+          "evidence": "character-sheet-runtime: Add checker-readable character-sheet owner evidence before treating this level-2 class feature as operationally supported.",
+          "status": "owner evidence required"
         }
       ],
-      "battleReadinessStatus": "accepted"
+      "battleReadinessStatus": "owner-evidence-required"
     },
     {
       "id": "srd521:classes:level-2:class-feature-grant:fighter_tactical_mind",
@@ -29462,22 +29459,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "paladin_faithful_steed",
+        "sourceRecordPath": "packages/surface/content/paladin_faithful_steed.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "paladin_faithful_steed"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "character-fact-and-runtime-detached-split",
-        "owner": "future character-sheet-runtime Paladin Faithful Steed prepared Spell Access and once-per-Long-Rest casting owner plus existing Find Steed companion-control boundary",
-        "reason": "SRD Faithful Steed grants a Paladin Find Steed as always prepared and one casting without expending a Spell Slot, recovered on a Long Rest. A future Character Sheet owner should derive the prepared Spell Access and Long Rest-cleared casting marker from the Paladin level-5 feature and existing Spell Slot and rest state, while the existing find_steed Unit remains closed at the companion-control boundary for summoned steed lifecycle, rider/control state, stat-block projection and actions, disappearance, and item-drop handling. Paladin class state must not copy steed identity, companion lifecycle, or mount execution state, and generic runtime code must not dispatch on Paladin or Faithful Steed authored identity."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future mount companion lifecycle/control owner",
+        "reason": "Nothing casts Find Steed, in battle or outside it, so spending the free use only marks it as spent. The find_steed Unit is closed at the same boundary."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit paladin_faithful_steed is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "character-sheet-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH561-PALADIN-FAITHFUL-STEED at packages/character-sheet-runtime/src/resources.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-5:class-feature-grant:ranger_extra_attack",
@@ -30203,22 +30213,29 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "monk_empowered_strikes",
+        "sourceRecordPath": "packages/surface/content/monk_empowered_strikes.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "monk_empowered_strikes"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
-      "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future-owner-before-SDK battle-runtime Unarmed Strike damage-type-choice owner plus selected Monk class-feature admission owner",
-        "reason": "SRD Empowered Strikes applies whenever the Monk deals damage with an Unarmed Strike, allowing a choice between Force damage and the strike's normal damage type. Existing Martial Arts support owns Unarmed Strike damage die replacement, Dexterity attack and damage projection, Grapple/Shove DC projection, and Bonus Action Unarmed Strike discovery, while existing spell and weapon-imbue damage-type-choice holes are scoped to their own host profiles. A future owner must consume typed Surface facts for the selected Empowered Strikes feature and the existing Unarmed Strike damage profile, then offer and validate the Force-or-normal damage type choice at attack damage resolution without adding duplicate Unarmed Strike state, Martial Arts state, class progression state, or authored-identity dispatch."
-      },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "unitProfileDisposition": "supported-profile",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit monk_empowered_strikes is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH569-MONK-EMPOWERED-STRIKES at packages/character-battle-runtime/src/monk-grants-sdk-handoff.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-6:class-feature-grant:paladin_aura_of_protection",
@@ -31126,22 +31143,35 @@
         "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
-        "state": "missing-authored-record"
+        "state": "authored-record-present",
+        "unitId": "wizard_sculpt_spells",
+        "sourceRecordPath": "packages/surface/content/wizard_sculpt_spells.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "wizard_sculpt_spells"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "table-spatial-derivation",
-        "owner": "future-owner-before-SDK battle-runtime selected area spell save-damage exemption owner plus table/sight affected-creature witness owner",
-        "reason": "SRD Sculpt Spells lets the caster choose up to 1 plus the spell's level creatures the caster can see among the other creatures affected by an Evocation spell the caster casts. The chosen creatures automatically succeed on their Saving Throws against that spell and take no damage if they would normally take half damage on a successful save. Existing spell invocation owners can represent spell School of Magic, effective spell level for a casting, affected-creature or area witnesses, Saving Throw outcomes, half-damage success branches, and damage application, but they do not admit a selected class-feature pre-save exemption choice over visible affected creatures. A future owner must consume typed Surface facts for the selected Sculpt Spells feature, the existing Spell Definition school fact, the spell invocation's effective spell level for that casting, the existing spell affected-creature or area membership witnesses, caster sight witnesses, and the shared Saving Throw/save-damage boundary without duplicating spell identity, effective spell level, area membership, line-of-sight, target selection, Saving Throw result, damage state, subclass selection state, or dispatching on Wizard, Evoker, Sculpt Spells, or selected spell authored identity."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "future persistent-area save and single-target save owners",
+        "reason": "The table reports a creature in a lasting area after the cast has resolved, and the area's effect keeps no list of protected creatures, so those saves have no place yet for a choice made at the casting. Single-target procedures ask for no choice before their save. Until they do, the choice is not offered there (ASSUMPTIONS A164)."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit wizard_sculpt_spells is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L6-WIZARD-SCULPT-SPELLS at packages/battle-runtime/src/sculpt-spells-runtime.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:level-7:class-feature-grant:barbarian_feral_instinct",
@@ -33748,7 +33778,7 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "battle-runtime",
+          "owner": "character-sheet-runtime; battle-runtime",
           "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; L19D-04-FIGHTER-INDOMITABLE at packages/battle-runtime/src/unit-profile-admission-class-roll-and-resource-features.test.ts",
           "status": "owner evidence present"
         }
@@ -49253,7 +49283,7 @@
         "sourceRecordPath": "packages/surface/content/find_steed.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "find_steed"
       },
       "unitProfileDisposition": "unsupported-profile",
@@ -49264,7 +49294,18 @@
         "owner": "future mount companion lifecycle/control owner",
         "reason": "Find Steed's Surface-represented runtime behavior is closed at the companion-control boundary: a future mount companion owner must model summoned mount lifecycle, rider/control state, stat-block projection and actions, disappearance, and item-drop boundaries without autonomous companion action selection or authored-identity dispatch in generic runtime code."
       },
-      "ownerEvidence": [],
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit find_steed is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "future mount companion lifecycle/control owner",
+          "evidence": "Find Steed's Surface-represented runtime behavior is closed at the companion-control boundary: a future mount companion owner must model summoned mount lifecycle, rider/control state, stat-block projection and actions, disappearance, and item-drop boundaries without autonomous companion action selection or authored-identity dispatch in generic runtime code.",
+          "status": "catalog-only/dead-for-now closure"
+        }
+      ],
       "battleReadinessStatus": "accepted-no-battle-effect"
     },
     {
@@ -57005,7 +57046,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -57013,19 +57054,30 @@
         "sourceRecordPath": "packages/surface/content/wind_wall.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "wind_wall"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-        "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner; table projectile fact owner; table movement and environment owners",
+        "reason": "The runtime owns no positions. It consumes the table's area identity and membership reports, and doesn't check that the wall is one continuous path along the ground within range.; The table names the wall on the attack's target facts only for a projectile that it rules ordinary (ASSUMPTIONS A155).; The cast's area states what the wall stops. Whether a move or a cloud crosses it is a matter of positions, which the table owns."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit wind_wall is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; SPELLS-L3-WIND-WALL at packages/battle-runtime/src/unit-profile-admission-wind-wall.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-3:spell-unit-pressure:paladin_spell_list_create_food_and_water",
@@ -57996,7 +58048,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -58004,19 +58056,30 @@
         "sourceRecordPath": "packages/surface/content/wind_wall.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "wind_wall"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active wall-area Spell Effect and table/spatial/environment projectile owner",
-        "reason": "Wind Wall's represented battle behavior is closed outside the promoted battle-runtime boundary: a future active Spell Effect owner must carry the Concentration-owned wall occurrence, resolve the appearance-time Strength Saving Throw and Bludgeoning damage for creatures in the wall's area, project ordinary projectile deflection against targets behind the wall while preserving giant-hurled and siege-engine exceptions, keep fog, smoke, and other gases at bay, block creatures in gaseous form, and block Small-or-smaller flying creatures or objects from passing through. Table/spatial/environment ownership must supply the shaped continuous line geometry, height and thickness placement, area-membership witnesses, behind-wall target relation, projectile ordinariness/source classification, gas or fog overlap, gaseous-form movement attempt, object size and flight facts, and loose lightweight material movement rather than duplicating map, projectile, object, or weather state inside generic Spell Invocation reducers."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner; table projectile fact owner; table movement and environment owners",
+        "reason": "The runtime owns no positions. It consumes the table's area identity and membership reports, and doesn't check that the wall is one continuous path along the ground within range.; The table names the wall on the attack's target facts only for a projectile that it rules ordinary (ASSUMPTIONS A155).; The cast's area states what the wall stops. Whether a move or a cloud crosses it is a matter of positions, which the table owns."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit wind_wall is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; SPELLS-L3-WIND-WALL at packages/battle-runtime/src/unit-profile-admission-wind-wall.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_blink",
@@ -62136,7 +62199,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "future instant-death-without-damage lifecycle owner; future nondamage zero-Hit-Point lifecycle owner",
-        "reason": "The runtime has no public nondamage instant-kill application that could consume the ward. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
+        "reason": "The sixth Exhaustion level from suffocating is the only death without damage in a battle, and the ward answers it. No other nondamage instant-kill application exists yet. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
       },
       "ownerEvidence": [
         {
@@ -62631,19 +62694,30 @@
         "sourceRecordPath": "packages/surface/content/conjure_minor_elementals.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "conjure_minor_elementals"
       },
       "unitProfileDisposition": "profile-subset-supported",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "shared table/spatial area geometry owner; shared table/spatial movement-cost owner",
         "reason": "The runtime consumes the table's member reports; it doesn't infer positions or membership.; Which ground lies in the moving Emanation and who is an enemy are table facts; the table charges the movement, as for other spell-made Difficult Terrain."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "partial-battle-runtime"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit conjure_minor_elementals is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-CONJURE-MINOR-ELEMENTALS at packages/battle-runtime/src/unit-profile-admission-conjure-minor-elementals.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:druid_spell_list_conjure_woodland_beings",
@@ -62676,19 +62750,30 @@
         "sourceRecordPath": "packages/surface/content/conjure_woodland_beings.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "conjure_woodland_beings"
       },
       "unitProfileDisposition": "profile-subset-supported",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "shared table/spatial area geometry owner",
         "reason": "The runtime consumes the table's trigger facts; it doesn't infer positions or which creatures the Emanation enters."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "partial-battle-runtime"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit conjure_woodland_beings is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-CONJURE-WOODLAND-BEINGS at packages/battle-runtime/src/unit-profile-admission-conjure-woodland-beings.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:druid_spell_list_control_water",
@@ -63359,7 +63444,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -63370,13 +63455,13 @@
         "state": "installed",
         "unitId": "wall_of_fire"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-        "reason": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime owns no positions. It consumes the table's area identity, membership and sight reports, and doesn't check that the wall stands on a solid surface within range."
       },
       "ownerEvidence": [
         {
@@ -63385,12 +63470,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-          "evidence": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state.",
-          "status": "catalog-only/dead-for-now closure"
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; SPELLS-L4-WALL-OF-FIRE at packages/battle-runtime/src/unit-profile-admission-wall-of-fire.test.ts",
+          "status": "owner evidence present"
         }
       ],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:paladin_spell_list_aura_of_life",
@@ -63544,7 +63629,7 @@
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "future instant-death-without-damage lifecycle owner; future nondamage zero-Hit-Point lifecycle owner",
-        "reason": "The runtime has no public nondamage instant-kill application that could consume the ward. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
+        "reason": "The sixth Exhaustion level from suffocating is the only death without damage in a battle, and the ward answers it. No other nondamage instant-kill application exists yet. Issue #945 tracks that owner.; The promoted damage lifecycle receives resolved damage. It cannot intercept direct nondamage Hit Point reductions. Issue #945 tracks that owner."
       },
       "ownerEvidence": [
         {
@@ -63647,19 +63732,30 @@
         "sourceRecordPath": "packages/surface/content/conjure_woodland_beings.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "conjure_woodland_beings"
       },
       "unitProfileDisposition": "profile-subset-supported",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "shared table/spatial area geometry owner",
         "reason": "The runtime consumes the table's trigger facts; it doesn't infer positions or which creatures the Emanation enters."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "partial-battle-runtime"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit conjure_woodland_beings is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-CONJURE-WOODLAND-BEINGS at packages/battle-runtime/src/unit-profile-admission-conjure-woodland-beings.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:ranger_spell_list_dominate_beast",
@@ -64580,7 +64676,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -64591,13 +64687,13 @@
         "state": "installed",
         "unitId": "wall_of_fire"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-        "reason": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime owns no positions. It consumes the table's area identity, membership and sight reports, and doesn't check that the wall stands on a solid surface within range."
       },
       "ownerEvidence": [
         {
@@ -64606,12 +64702,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-          "evidence": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state.",
-          "status": "catalog-only/dead-for-now closure"
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; SPELLS-L4-WALL-OF-FIRE at packages/battle-runtime/src/unit-profile-admission-wall-of-fire.test.ts",
+          "status": "owner evidence present"
         }
       ],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:warlock_spell_list_banishment",
@@ -64911,7 +65007,7 @@
         "sourceRecordPath": "packages/surface/content/arcane_eye.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "arcane_eye"
       },
       "unitProfileDisposition": "unsupported-profile",
@@ -64922,7 +65018,18 @@
         "owner": "future remote visual sensor Spell Effect plus table/spatial sight and movement owner",
         "reason": "A future owner must carry the sensor occurrence, caster ownership, Concentration duration, Invisible/invulnerable presentation, remote visual feed, Darkvision range, Bonus Action movement, solid-barrier blocking, and one-inch opening passage. Table/spatial ownership must supply map openings, barriers, movement path, line of sight, and what the eye can see without duplicating map or perception state inside generic spell reducers."
       },
-      "ownerEvidence": [],
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit arcane_eye is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "future remote visual sensor Spell Effect plus table/spatial sight and movement owner",
+          "evidence": "A future owner must carry the sensor occurrence, caster ownership, Concentration duration, Invisible/invulnerable presentation, remote visual feed, Darkvision range, Bonus Action movement, solid-barrier blocking, and one-inch opening passage. Table/spatial ownership must supply map openings, barriers, movement path, line of sight, and what the eye can see without duplicating map or perception state inside generic spell reducers.",
+          "status": "catalog-only/dead-for-now closure"
+        }
+      ],
       "battleReadinessStatus": "accepted-no-battle-effect"
     },
     {
@@ -65236,19 +65343,30 @@
         "sourceRecordPath": "packages/surface/content/conjure_minor_elementals.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "conjure_minor_elementals"
       },
       "unitProfileDisposition": "profile-subset-supported",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
         "source": "deferred-mechanics",
         "kind": "profile-subset-remaining-mechanics-closed",
         "owner": "shared table/spatial area geometry owner; shared table/spatial movement-cost owner",
         "reason": "The runtime consumes the table's member reports; it doesn't infer positions or membership.; Which ground lies in the moving Emanation and who is an enemy are table facts; the table charges the movement, as for other spell-made Difficult Terrain."
       },
-      "ownerEvidence": [],
-      "battleReadinessStatus": "partial-battle-runtime"
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit conjure_minor_elementals is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; GH695-CONJURE-MINOR-ELEMENTALS at packages/battle-runtime/src/unit-profile-admission-conjure-minor-elementals.test.ts",
+          "status": "owner evidence present"
+        }
+      ],
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-4:spell-unit-pressure:wizard_spell_list_control_water",
@@ -65449,7 +65567,7 @@
         "sourceRecordPath": "packages/surface/content/fabricate.json"
       },
       "catalogAdmission": {
-        "state": "not-installed",
+        "state": "installed",
         "unitId": "fabricate"
       },
       "unitProfileDisposition": "unsupported-profile",
@@ -65460,7 +65578,18 @@
         "owner": "runtime-detached crafting, inventory, and object-material owner",
         "reason": "A future owner must consume raw material identity, quantity, visibility, material type, object dimensions, quality, item recipe, Artisan's Tools proficiency, and resulting inventory/object placement. These facts belong to crafting/inventory/table owners and must not be represented as generic battle spell state."
       },
-      "ownerEvidence": [],
+      "ownerEvidence": [
+        {
+          "owner": "Unit catalog/admission",
+          "evidence": "candidate Unit fabricate is installed in srdUnitCollection",
+          "status": "catalog evidence"
+        },
+        {
+          "owner": "runtime-detached crafting, inventory, and object-material owner",
+          "evidence": "A future owner must consume raw material identity, quantity, visibility, material type, object dimensions, quality, item recipe, Artisan's Tools proficiency, and resulting inventory/object placement. These facts belong to crafting/inventory/table owners and must not be represented as generic battle spell state.",
+          "status": "catalog-only/dead-for-now closure"
+        }
+      ],
       "battleReadinessStatus": "accepted-no-battle-effect"
     },
     {
@@ -66205,7 +66334,7 @@
         }
       },
       "surface": {
-        "state": "outside-surface-runtime-mechanics"
+        "state": "current-surface-can-express-source-facts"
       },
       "authoredContent": {
         "state": "authored-record-present",
@@ -66216,13 +66345,13 @@
         "state": "installed",
         "unitId": "wall_of_fire"
       },
-      "unitProfileDisposition": "unsupported-profile",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "unitProfileDisposition": "profile-subset-supported",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "battleReadinessClosure": {
-        "source": "unit-claim",
-        "kind": "outside-battle-runtime",
-        "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-        "reason": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state."
+        "source": "deferred-mechanics",
+        "kind": "profile-subset-remaining-mechanics-closed",
+        "owner": "shared table/spatial area geometry owner",
+        "reason": "The runtime owns no positions. It consumes the table's area identity, membership and sight reports, and doesn't check that the wall stands on a solid surface within range."
       },
       "ownerEvidence": [
         {
@@ -66231,12 +66360,12 @@
           "status": "catalog evidence"
         },
         {
-          "owner": "future active wall-area hazard Spell Effect plus table/spatial wall-geometry owner",
-          "evidence": "A future owner must carry wall shape, dimensions, ring/line mode, opaque projection, selected damaging side, Concentration duration, appearance-time affected creatures, Dexterity save damage, first-entry/end-turn damage timing, and slot-scaled damage. Table/spatial ownership must supply solid-surface placement, wall geometry, side relation, entry, and area membership without duplicating map or line-of-sight state.",
-          "status": "catalog-only/dead-for-now closure"
+          "owner": "battle-runtime spell invocation/projection",
+          "evidence": "plans/unit-profile-coverage/unit-claims.jsonl records this SRD Unit as supported or subset-supported; plans/unit-profile-coverage/unit-evidence.jsonl records deterministic-admission-projection evidence; SPELLS-L4-WALL-OF-FIRE at packages/battle-runtime/src/unit-profile-admission-wall-of-fire.test.ts",
+          "status": "owner evidence present"
         }
       ],
-      "battleReadinessStatus": "accepted-no-battle-effect"
+      "battleReadinessStatus": "accepted"
     },
     {
       "id": "srd521:classes:spell-level-5:spell-unit-pressure:bard_spell_list_animate_objects",

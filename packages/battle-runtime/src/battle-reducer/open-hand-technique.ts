@@ -18,7 +18,7 @@ import type {
   BattleFill,
   BattleCreatureState,
   BattleShovePushDisposition,
-  BattleShovePushOutcome,
+  BattlePushAwayOutcome,
   BattleState,
   BattleUnitFeatureSavingThrowOutcomeHole,
   CharacterBattleCreatureState,
@@ -255,6 +255,14 @@ function openHandTechniqueSavingThrowHole(
       actorId: hit.actorId,
       targetId: hit.targetId,
       ability,
+      ...(choice === "applyConditionOnFailedSave"
+        ? {
+            avoidsConditions: [
+              hit.execution.technique.effects.applyConditionOnFailedSave
+                .condition,
+            ] as const,
+          }
+        : {}),
       against: AGAINST_NONMAGICAL_EFFECT,
       dc: {
         kind: "fixed",
@@ -305,7 +313,7 @@ function applyOpenHandTechniqueOpportunityAttackDenial(
 function applyOpenHandTechniquePushAway(
   state: BattleState,
   hit: OpenHandTechniqueHit,
-  push: BattleShovePushOutcome | undefined,
+  push: BattlePushAwayOutcome | undefined,
 ): TriggeredUseBodyResult {
   const distanceFeet =
     hit.execution.technique.effects.pushAwayOnFailedSave.distanceFeet;
@@ -448,7 +456,7 @@ function openHandTechniqueFiringFor(
 
 function openHandTechniquePush(
   fill: Extract<BattleFill, { readonly kind: "savingThrowOutcome" }>,
-): BattleShovePushOutcome | undefined {
+): BattlePushAwayOutcome | undefined {
   return "openHandTechniquePush" in fill.value
     ? fill.value.openHandTechniquePush
     : undefined;

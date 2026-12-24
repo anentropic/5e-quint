@@ -1,21 +1,25 @@
+import { battleWithoutMonsterHoldsWhere } from "./monster-holds.ts";
 import { removeFromInitiative } from "@dnd/shared-algebras/initiative-algebra";
 import * as Option from "effect/Option";
 import { Result } from "effect";
 
+import { activeEffectOutlivesSource } from "../active-effect/source.ts";
 import type { BattleCompanionState } from "../companion-state.ts";
 import { battleCompanionEntries } from "../spawned-companion-state.ts";
 import {
   battleAttackExecutionScopeRefForProcedureRef,
+  combatantId,
   type CombatantId,
 } from "../identity.ts";
 import type {
+  BattleActiveEffect,
   BattleCreatureState,
   BattleHidePrerequisite,
   BattleMeleeHitRetaliatoryDamageFrame,
   BattleRetiredExecutionScopeOwnership,
   BattleState,
   BattleStateInitIssue,
-  BattleActiveEffect,
+  BattleTurnResources,
 } from "../battle-state-execution.ts";
 import {
   currentActorId,
@@ -113,7 +117,11 @@ export function removeCombatantsFromBattle(input: {
   /* v8 ignore stop -- @preserve */
   const settled = battleStateWithRecordedDeaths(input.state);
   const combatants = new Map(
-    [...settled.combatants]
+    [
+      ...battleWithoutMonsterHoldsWhere(settled, ({ effect }) =>
+        removeIds.has(effect.sourceCombatantId),
+      ).combatants,
+    ]
       .filter(([id]) => !removeIds.has(id))
       .map(([id, combatant]) => [
         id,
@@ -124,10 +132,9 @@ export function removeCombatantsFromBattle(input: {
             settled,
             removeIds,
           ),
-          activeEffects: combatant.activeEffects.flatMap((effect) =>
-            removeIds.has(effect.sourceCombatantId)
-              ? []
-              : [effectWithoutRemovedMembers(effect, removeIds)],
+          activeEffects: activeEffectsAfterRemoval(
+            combatant.activeEffects,
+            removeIds,
           ),
         },
       ]),
@@ -159,7 +166,10 @@ export function removeCombatantsFromBattle(input: {
       ),
       currentTurnResources: currentRemoved
         ? resetBattleTurnResources(input.state.currentTurnResources)
-        : input.state.currentTurnResources,
+        : turnResourcesAfterRemoval(
+            input.state.currentTurnResources,
+            removeIds,
+          ),
       subjectResolutionPhase:
         input.state.subjectResolutionPhase.kind === "subjectContinuation"
           ? { kind: "subjectSelection" }
@@ -216,6 +226,37 @@ export function removeCombatantsFromBattle(input: {
           : input.state.legendaryActionWindow,
     }),
   );
+}
+
+/** An effect ends with the creature that caused it, unless it outlives it. */
+function activeEffectsAfterRemoval(
+  activeEffects: readonly BattleActiveEffect[],
+  removeIds: ReadonlySet<CombatantId>,
+): readonly BattleActiveEffect[] {
+  return activeEffects.flatMap((effect): readonly BattleActiveEffect[] => {
+    if (
+      removeIds.has(effect.sourceCombatantId) &&
+      !activeEffectOutlivesSource(effect)
+    ) {
+      return [];
+    }
+    return [effectWithoutRemovedMembers(effect, removeIds)];
+  });
+}
+
+/** An attack that a hit granted against a creature goes with that creature. */
+function turnResourcesAfterRemoval(
+  resources: BattleTurnResources,
+  removeIds: ReadonlySet<CombatantId>,
+): BattleTurnResources {
+  return {
+    ...resources,
+    actionResources: resources.actionResources.filter(
+      (resource) =>
+        resource.source !== "statBlockHitGrantedAttack" ||
+        !removeIds.has(combatantId(resource.targetId)),
+    ),
+  };
 }
 
 function combatantRemovalIssue(

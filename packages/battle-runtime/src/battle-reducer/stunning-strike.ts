@@ -231,6 +231,7 @@ function stunningStrikeSavingThrowHole(
       actorId: hit.actorId,
       targetId: hit.targetId,
       ability,
+      avoidsConditions: [hit.execution.stunningStrike.onFail.condition],
       against: AGAINST_NONMAGICAL_EFFECT,
       dc: {
         kind: "fixed",
@@ -431,6 +432,7 @@ function stunningStrikeExecution(
       unavailableSpellInvocation: () => undefined,
       effectOccurrenceSource: () => undefined,
       heldConsumable: () => undefined,
+      heldChargedItem: () => undefined,
     }),
   );
 }
