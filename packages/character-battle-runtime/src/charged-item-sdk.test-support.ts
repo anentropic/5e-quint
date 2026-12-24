@@ -188,6 +188,34 @@ export const failsInConeOf =
       [outcome(false)],
     );
 
+/** These creatures fail their saves against an area centred on the first. */
+export const failedSaveOf =
+  (first: CombatantId, ...others: readonly CombatantId[]) =>
+  (holes: readonly BattleHole[]) => {
+    const { holeId } = requireHoleFromList(holes, "savingThrowOutcome");
+    const [firstOutcome, ...otherOutcomes] = [first, ...others].map(
+      (targetId) => ({
+        targetId,
+        succeeded: false,
+        withoutRoll: true as const,
+      }),
+    );
+    if (firstOutcome === undefined) throw new Error("Expected an outcome.");
+    return {
+      kind: "savingThrowOutcome" as const,
+      holeId,
+      value: {
+        area: {
+          kind: "pointOriginSphereSaveDamageArea" as const,
+          originAnchor: { kind: "combatant" as const, combatantId: first },
+          affectedTargetIds: [first, ...others],
+          objectIgnitionFacts: [],
+        },
+        outcomes: [firstOutcome, ...otherOutcomes],
+      },
+    };
+  };
+
 /** Where one of the frightened Fighter's weapon and Shield lands. */
 export const drops: Answer = (holes) => ({
   kind: "compelledDropPosition",
@@ -235,4 +263,32 @@ export function runtimeCommandAct(
     ({ subject }) =>
       subject.tag === "runtimeCommand" && subject.command === command,
   );
+}
+
+/** The holder takes a form its hands go into, and the item in hand falls. */
+export function wildShapeDroppingItem(session: BattleRuntimeSession) {
+  const shape = discoverBattleActs(session).find(({ initialHoles }) =>
+    initialHoles.some(({ kind }) => kind === "wildShapeEquipmentDisposition"),
+  );
+  if (shape === undefined) throw new Error("Expected Wild Shape.");
+  return settle(session, shape.subject, [
+    (holes) => {
+      const hole = requireHoleFromList(holes, "wildShapeEquipmentDisposition");
+      return {
+        kind: "wildShapeEquipmentDisposition",
+        holeId: hole.holeId,
+        value: {
+          formLimbs: { kind: "cannotHandleObjects" },
+          choices: hole.candidates.map((item) => ({
+            item,
+            disposition: "falls",
+            fallInActorSpace: {
+              kind: "actorSpace",
+              positionId: battleTablePositionId("wand:holder-space"),
+            },
+          })),
+        },
+      };
+    },
+  ]);
 }

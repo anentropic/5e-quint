@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 292,
-    "covered": 276,
+    "total": 293,
+    "covered": 277,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 243,
+      "battle": 244,
       "character-creation": 22,
       "character-sheet": 22,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 276,
+      "covered": 277,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -8739,6 +8739,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/item-changed-spells-sdk-handoff.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/held-item-resistance-sdk-handoff.test.ts"
         }
       ],
       "profiles": ["magic-item.held-charge-spellcasting"],
@@ -8755,6 +8759,7 @@
       "status": "covered",
       "surfaceEvidence": [
         ".references/srd-5.2.1/magic-items.md#Spells Cast from Items",
+        ".references/srd-5.2.1/magic-items.md#Staff of Fire",
         ".references/srd-5.2.1/magic-items.md#Staff of Healing",
         ".references/srd-5.2.1/magic-items.md#Wand of Fear",
         ".references/srd-5.2.1/magic-items.md#Wand of Fireballs",
@@ -8763,6 +8768,43 @@
         ".references/srd-5.2.1/rules-glossary.md#Ready [Action]"
       ],
       "title": "Held item casts its own spell for charges"
+    },
+    {
+      "id": "BATTLE.ITEM.HELD_ITEM_RESISTANCE",
+      "kind": "projection-scalar",
+      "parityWitnesses": [
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-creation-runtime/src/character-build-attunement.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-sheet-runtime/src/passive-defenses.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-battle-runtime/src/held-item-resistance-sdk-handoff.test.ts"
+        }
+      ],
+      "profiles": ["magic-item.held-damage-resistance"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt",
+        "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt"
+      ],
+      "reason": "A charged item that its holder has in hand halves damage of the types its record names, once with any other Resistance to them. That asks for the Attunement the item requires and for no charge, so it lasts through the last charge until the item is destroyed, leaves the hand or merges with a Wild Shape form. The Character Sheet lists the damage types, and Battle asks at each instance of damage.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/character-creation-runtime/src/character-build-equipment.ts",
+        "packages/character-sheet-runtime/src/passive-defenses.ts",
+        "packages/battle-runtime/src/battle-reducer/held-item-damage-defense.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/magic-items.md#Staff of Fire",
+        ".references/srd-5.2.1/equipment.md#Attunement",
+        ".references/srd-5.2.1/rules-glossary.md#Resistance"
+      ],
+      "title": "Held charged item gives its holder Resistance to damage"
     },
     {
       "id": "BATTLE.FEATURE.MARKED_SECONDARY_DAMAGE",
@@ -14518,6 +14560,10 @@
       "profileId": "magic-item.held-charge-spellcasting"
     },
     {
+      "obligationIds": ["BATTLE.ITEM.HELD_ITEM_RESISTANCE"],
+      "profileId": "magic-item.held-damage-resistance"
+    },
+    {
       "obligationIds": ["SHEET.SPELLBOOK_RITUAL.RETAINED_CASTING_PROGRESS"],
       "profileId": "character-sheet.find-familiar-ritual-progress"
     },
@@ -19423,17 +19469,21 @@
       "role": "proof-only"
     },
     {
-      "evidence": "Owns the levels a held item casts its spell at, the charges each one takes, and the roll its last charge asks for.",
+      "evidence": "Owns the levels a held item casts its spell at, the charges each one takes, the roll its last charge asks for, and when the item protects its holder from damage.",
       "obligationIds": [
         "BATTLE.ITEM.HELD_CHARGE_SPELLCASTING",
+        "BATTLE.ITEM.HELD_ITEM_RESISTANCE",
         "BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION"
       ],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt",
       "role": "semantic-core"
     },
     {
-      "evidence": "Exercises every level and charge balance of the wands, an item out of hand or unattuned, and both results of the last-charge roll.",
-      "obligationIds": ["BATTLE.ITEM.HELD_CHARGE_SPELLCASTING"],
+      "evidence": "Exercises every level and charge balance of the wands, an item out of hand or unattuned, both results of the last-charge roll, and the damage an item's holder takes in each of those states.",
+      "obligationIds": [
+        "BATTLE.ITEM.HELD_CHARGE_SPELLCASTING",
+        "BATTLE.ITEM.HELD_ITEM_RESISTANCE"
+      ],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt",
       "role": "proof-only"
     },
@@ -29696,6 +29746,29 @@
     {
       "blockedBy": [],
       "generatorSubset": [
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "record",
+        "variant",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block"
+      ],
+      "obligationId": "BATTLE.ITEM.HELD_ITEM_RESISTANCE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/held-item-spellcasting-core.qnt"
+      ],
+      "status": "semantic-core-candidate"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
         "import",
         "variant",
         "record",
@@ -31533,6 +31606,7 @@
     "magic-item.held-charge-healing",
     "magic-item.held-charge-saving-throw",
     "magic-item.held-charge-spellcasting",
+    "magic-item.held-damage-resistance",
     "magic-item.held-last-charge-destruction",
     "magic-item.initiative-perception-advantage-template",
     "magic-item.owned-consumable-effects",

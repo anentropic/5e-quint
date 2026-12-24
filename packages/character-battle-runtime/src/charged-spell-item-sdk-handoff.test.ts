@@ -2,7 +2,6 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test magic-item.held-charge-spellcasting magic-item.held-last-charge-destruction
 import {
   battleActSpellPresentation,
-  battleTablePositionId,
   discoverBattleActs,
   initiativeScore,
   resolveBattleRuntimeSubject,
@@ -42,6 +41,7 @@ import {
   drops,
   endTurn,
   enemyId,
+  failedSaveOf,
   fails,
   failsInConeOf,
   heldItem,
@@ -55,6 +55,7 @@ import {
   runtimeCommandAct,
   targetsEnemy,
   wizard,
+  wildShapeDroppingItem,
   type Holding,
 } from "./charged-item-sdk.test-support.ts";
 import {
@@ -112,34 +113,6 @@ const dartsFrom =
     );
 const darts = (count: number) => dartsFrom(holderId, enemyId, count);
 
-/** These creatures fail their saves against an area centred on the first. */
-const failedSaveOf =
-  (first: CombatantId, ...others: readonly CombatantId[]) =>
-  (holes: readonly BattleHole[]) => {
-    const { holeId } = requireHoleFromList(holes, "savingThrowOutcome");
-    const [firstOutcome, ...otherOutcomes] = [first, ...others].map(
-      (targetId) => ({
-        targetId,
-        succeeded: false,
-        withoutRoll: true as const,
-      }),
-    );
-    if (firstOutcome === undefined) throw new Error("Expected an outcome.");
-    return {
-      kind: "savingThrowOutcome" as const,
-      holeId,
-      value: {
-        area: {
-          kind: "pointOriginSphereSaveDamageArea" as const,
-          originAnchor: { kind: "combatant" as const, combatantId: first },
-          affectedTargetIds: [first, ...others],
-          objectIgnitionFacts: [],
-        },
-        outcomes: [firstOutcome, ...otherOutcomes],
-      },
-    };
-  };
-
 const failedSave = failedSaveOf(enemyId);
 
 function castMagicMissile(session: BattleRuntimeSession, castLevel: number) {
@@ -186,34 +159,6 @@ function startTurn(session: BattleRuntimeSession) {
   const act = runtimeCommandAct(session, "startTurn");
   if (act === undefined) throw new Error("Expected a turn to start.");
   return settle(session, act.subject, []);
-}
-
-/** The holder takes a form its hands go into, and the wand falls. */
-function wildShapeDroppingWand(session: BattleRuntimeSession) {
-  const shape = discoverBattleActs(session).find(({ initialHoles }) =>
-    initialHoles.some(({ kind }) => kind === "wildShapeEquipmentDisposition"),
-  );
-  if (shape === undefined) throw new Error("Expected Wild Shape.");
-  return settle(session, shape.subject, [
-    (holes) => {
-      const hole = requireHoleFromList(holes, "wildShapeEquipmentDisposition");
-      return {
-        kind: "wildShapeEquipmentDisposition",
-        holeId: hole.holeId,
-        value: {
-          formLimbs: { kind: "cannotHandleObjects" },
-          choices: hole.candidates.map((item) => ({
-            item,
-            disposition: "falls",
-            fallInActorSpace: {
-              kind: "actorSpace",
-              positionId: battleTablePositionId("wand:holder-space"),
-            },
-          })),
-        },
-      };
-    },
-  ]);
 }
 
 function settleSheet(
@@ -962,7 +907,7 @@ describe("a wand's last charge", () => {
           levelFiveDruidWildShapeKnownFormStatBlockIds,
       },
     );
-    const dropped = wildShapeDroppingWand(castMagicMissile(battle.session, 1));
+    const dropped = wildShapeDroppingItem(castMagicMissile(battle.session, 1));
     expect(dropped.state.objectCustody.get(holderId)?.size).toBe(1);
     const destroyed = rollForWand(dropped, 1);
     expect(destroyed.state.objectCustody.has(holderId)).toBe(false);

@@ -30,6 +30,7 @@ import {
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
+import { heldItemResistsDamageType } from "./held-item-damage-defense.ts";
 import { emanationAuraResistsDamageType } from "./emanation-aura-membership.ts";
 import {
   DieRollResult,
@@ -1276,6 +1277,17 @@ function statBlockOrEffectResistsDamageType(
   );
 }
 
+function magicItemResistsDamageType(
+  state: BattleState,
+  target: BattleCreatureState,
+  damageType: DamageType,
+): boolean {
+  return (
+    wornItemsResistDamageType(state, target, damageType) ||
+    heldItemResistsDamageType(state, target, damageType)
+  );
+}
+
 /**
  * Whether the creature has Resistance to the damage type. RAW:
  * rules-glossary.md, "Petrified": "You have Resistance to all damage."
@@ -1291,7 +1303,7 @@ export function combatantHasDamageResistance(
     combatantHasLinkedDefenseResistanceDamageShareResistance(target) ||
     characterExecutionGrantsPassiveDamageResistance(target, damageType) ||
     emanationAuraResistsDamageType(state, target.combatantId, damageType) ||
-    wornItemsResistDamageType(state, target, damageType) ||
+    magicItemResistsDamageType(state, target, damageType) ||
     [...activeOngoingFeatureOccurrencesForCombatant(state, target)].some(
       ([key]) =>
         ongoingFeatureProfileForSourceKey(target, key)?.resistances.includes(
