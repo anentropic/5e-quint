@@ -3427,6 +3427,7 @@ const SpellObjectTargetSpatialFactRequestFields = {
   sourceProcedureRef: BattleProcedureExecutionRef,
   rangeFeet: MovementFeet,
   requiresAttackerSight: Schema.Literal(true),
+  endsReactionIfImpossible: Schema.optionalKey(Schema.Literal(true)),
 };
 
 const BattleDamageTakenReactionRequestsFields = {
@@ -3560,6 +3561,7 @@ const BattleHolePayloadMembers = [
         requiresEnemyProximityQualification: Schema.optionalKey(
           Schema.Literal(true),
         ),
+        endsReactionIfImpossible: Schema.optionalKey(Schema.Literal(true)),
       }),
     ),
     targetSightRequest: Schema.optionalKey(BattleTargetSightRequestSchema),
