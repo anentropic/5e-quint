@@ -78,8 +78,8 @@ export function traitTurnDamageInstructions(
   return [
     `Supply one spatialFacts entry matching traitTurnDamageRequest, with targetIds ${
       request.affects === "eachCreature"
-        ? "every other creature"
-        : "the other creatures it chooses"
+        ? "every other living creature on the battlefield"
+        : "the other living creatures on the battlefield that it chooses"
     } within radiusFeet that no Total Cover shields, or [] for none.`,
   ];
 }

@@ -103,10 +103,14 @@ export const ogre = (id: string, initiative: number) =>
 
 export type Builder = Parameters<typeof characterSheet>[0]["build"];
 
-export const barbarian = (initiative: number, level: 9 | 10 = 10) =>
+export const barbarian = (
+  initiative: number,
+  level: 9 | 10 = 10,
+  id: string = BARBARIAN,
+) =>
   characterSheet({
-    characterIdText: "character:barbarian",
-    combatantId: combatantId(BARBARIAN),
+    characterIdText: `character:${id}`,
+    combatantId: combatantId(id),
     build: createClassLevelPathBuild(
       barbarianLevelPathScenario,
       unitLibrary,
@@ -124,11 +128,15 @@ export const berserkerAndSatyr = () =>
     monsters: [satyr(20)],
   });
 
-/** A Berserker 10 beside a monster, whose turn comes first. */
-export const berserkerAnd = (monster: string, combatantIdText: string) =>
+/** Berserkers 10 beside a monster, whose turn comes first. */
+export const berserkerAnd = (
+  monster: string,
+  combatantIdText: string,
+  ...others: readonly string[]
+) =>
   battleOf({
     battleIdText: "battle:monster-trait",
-    characters: [barbarian(1)],
+    characters: [barbarian(1), ...others.map((id) => barbarian(1, 10, id))],
     monsters: [
       monsterBattleInput(
         combatantId(combatantIdText),

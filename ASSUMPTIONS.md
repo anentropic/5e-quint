@@ -3270,10 +3270,13 @@ vampire's Running Water):
   damage's source is in range, and in sight, of each creature that could.
 - No creature deals the damage of sunlight or running water, so nothing can
   react to its source.
-- The table says whether a vampire ends its turn in running water. It says the
-  same of sunlight as the vampire's turn starts, unless it already reported the
-  vampire in sunlight (A148). A yes counts as that report too, so the vampire has
-  Disadvantage from then on, until the table reports it out of the light.
+- The table says whether a vampire ends its turn in running water, and whether it
+  starts its turn in sunlight, each time. What it says about sunlight counts as a
+  light report too (A148), so the vampire has Disadvantage, or no longer has it,
+  from then on.
+- Left out: the Fire Elemental's Fire Aura, which sets creatures burning, and
+  Incorporeal Movement (Ghost, Specter, Will-o'-Wisp, Wraith), which damages a
+  creature that ends its turn inside an object. The table deals with both.
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Azer Sentinel":
 "At the end of each of the azer's turns, each creature of the azer's choice in a
@@ -3284,11 +3287,12 @@ grappling or any creature grappling it." "Vampire": "The vampire takes 20 Acid
 damage if it ends its turn in running water." and "The vampire takes 20 Radiant
 damage if it starts its turn in sunlight." `rules-glossary.md`, "Simultaneous
 Effects", lets the person whose turn it is choose the order of what happens at
-the same time; the battle settles on one order here. "Emanation" leaves its
-origin out unless its creator decides otherwise. `playing-the-game.md`, "Damage
-against Multiple Targets", rolls once for targets that make saving throws at the
-same time; it doesn't mention damage without a saving throw. The battle has no
-positions, weather or water.
+the same time. The battle doesn't offer that choice here: it always keeps to the
+order above, which is a limit of the battle and not a reading of the rule.
+"Emanation" leaves its origin out unless its creator decides otherwise.
+`playing-the-game.md`, "Damage against Multiple Targets", rolls once for targets
+that make saving throws at the same time; it doesn't mention damage without a
+saving throw. The battle has no positions, weather or water.
 
 [Trait damage](packages/battle-runtime/src/battle-reducer/turn-damage-traits.ts) ·
 [Damage to one creature](packages/battle-runtime/src/battle-reducer/creature-damage-application.ts).

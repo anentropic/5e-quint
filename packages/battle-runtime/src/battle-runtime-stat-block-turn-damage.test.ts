@@ -21,6 +21,7 @@ import type { StatBlockRecord } from "@dnd/surface/surface/types";
 import { Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import { abilityCheckRollModeContributions } from "./battle-reducer/ability-check-roll-mode-collector.ts";
+import { withDerivedConditions } from "./condition-ledger.test-support.ts";
 import { BattleHoleSchema } from "./battle-reducer/battle-codecs.ts";
 import { currentActorId } from "./battle-reducer/creature-state-leaves.ts";
 import { combatantIsInLight } from "./battle-reducer/light-exposure.ts";
@@ -80,7 +81,12 @@ import {
   requireHole,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
-import { spellAct } from "./unit-profile-admission-spell-fill.test-support.ts";
+import {
+  persistentAreaSaveCompositeSaveAct,
+  singleTargetSavingThrowOutcomeFill,
+  sleetStormAreaFill,
+  spellAct,
+} from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 
 const monsterId = combatantId("combatant:turn-damage");
@@ -932,30 +938,27 @@ describe("the vampire's weaknesses", () => {
     expect(offeredCommands(after)).toContain("endTurn");
   });
 
-  test("one already reported in sunlight isn't asked about", () => {
-    const fighters = battle("vampire");
-    const reported = requireResolved(
-      resolveBattleSubject({
-        state: fighters,
-        subject: {
-          tag: "runtimeCommand",
-          actorId: fighterId,
-          command: "reportLightExposure",
-          creatureId: monsterId,
-          light: "sunlight",
-          inLight: true,
-        },
-        fills: [],
-      }),
-    ).state;
-    const state = monstersTurn(reported);
-    const [act] = discoverBattleActCandidates(state);
-    expect(act?.initialHoles).toEqual([]);
-    const { result, asked } = dealDamage(state);
-    expect(asked).toEqual([]);
-    expect(hp(requireResolved(result).state, monsterId)).toBe(
-      hp(state, monsterId) - 20,
+  test("one that was in sunlight is asked again as each turn starts, and can have left it", () => {
+    const burned = dealt(monstersTurn(battle("vampire_spawn")), {
+      inPlace: true,
+    });
+    const nextTurn = [monsterId, goblinId, fighterId].reduce(
+      endTurnOf,
+      dealt(endTurnOf(burned, monsterId)),
     );
+    expect(offeredCommands(nextTurn)).toEqual(["resolveTraitTurnDamage"]);
+
+    const { result, asked } = dealDamage(nextTurn, { inPlace: false });
+    expect(asked).toMatchObject([
+      { traitTurnDamageRequest: { place: "sunlight" } },
+    ]);
+    const inTheShade = requireResolved(result).state;
+    expect(hp(inTheShade, monsterId)).toBe(hp(burned, monsterId));
+    expect(strengthCheck(burned)).not.toEqual([]);
+    expect(strengthCheck(inTheShade)).toEqual([]);
+
+    const inTheSun = dealt(nextTurn, { inPlace: true });
+    expect(hp(inTheSun, monsterId)).toBe(hp(burned, monsterId) - 20);
   });
 
   test("a battle that opens with its turn asks before anything else", () => {
@@ -1055,6 +1058,69 @@ describe("the vampire's weaknesses", () => {
     ).state;
     expect(hp(burned, spellTargetId)).toBe(hp(soaked, spellTargetId) - 5);
     expect(currentActorId(endTurnOf(burned, spellTargetId))).not.toBe(
+      spellTargetId,
+    );
+  });
+
+  test("Sleet Storm's reports offered after a turn's end damage are taken", () => {
+    const session = spellBattle({
+      preparedSpells: [spellRecord("sleet_storm")],
+      spellSlots: [{ spellLevel: 3, count: 1 }],
+      targetStatBlock: statBlock("vampire_spawn"),
+    });
+    const cast = spellAct({ session, spellId: "sleet_storm", slotLevel: 3 });
+    const { state: stormy } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: cast.subject,
+        fills: [
+          sleetStormAreaFill(requireHole(cast.initialHoles, "spellAreaChoice")),
+        ],
+      }),
+    );
+    const started = dealt(
+      endTurnOf(stormy, spellCasterId),
+      { inPlace: false },
+      spellTargetId,
+    );
+    const soaked = dealt(
+      endTurnOf(started, spellTargetId),
+      { inPlace: true },
+      spellTargetId,
+    );
+    const reports = discoverBattleActCandidates(soaked).filter(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" &&
+        subject.command === "persistentAreaSaveCompositeSave",
+    );
+    expect(reports).not.toEqual([]);
+    for (const { subject } of reports)
+      expect(
+        resolveBattleSubject({ state: soaked, subject, fills: [] }),
+      ).toMatchObject({ tag: "needsHoles" });
+
+    const entry = persistentAreaSaveCompositeSaveAct(
+      soaked,
+      spellTargetId,
+      "entersArea",
+    );
+    const slipped = requireResolved(
+      resolveBattleSubject({
+        state: soaked,
+        subject: entry.subject,
+        fills: [
+          singleTargetSavingThrowOutcomeFill(
+            requireHole(entry.initialHoles, "savingThrowOutcome"),
+            spellTargetId,
+            false,
+          ),
+        ],
+      }),
+    ).state;
+    expect(
+      withDerivedConditions(requireCombatant(slipped, spellTargetId)),
+    ).toMatchObject({ conditions: expect.objectContaining({ prone: true }) });
+    expect(currentActorId(endTurnOf(slipped, spellTargetId))).not.toBe(
       spellTargetId,
     );
   });

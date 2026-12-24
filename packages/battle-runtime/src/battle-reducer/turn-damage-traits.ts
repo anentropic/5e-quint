@@ -50,6 +50,7 @@ import { combatantConditions } from "./combatant-conditions.ts";
 import { currentActorId, procedureIsOpen } from "./creature-state-leaves.ts";
 import { damageAmountByTypeEntriesToMap } from "./damage-helpers.ts";
 import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
+import { isPersistentAreaReportSubject } from "./persistent-area-reports.ts";
 import { reactionSpatialFactsFillIssue } from "./reaction-spatial-facts-validation.ts";
 import {
   fillsAnswerDistinctHoles,
@@ -57,7 +58,6 @@ import {
 } from "./damage-lifecycle-answers.ts";
 import { openAfterDamageSequenceInterruptWindow } from "./interrupt-execution.ts";
 import { combatantWithLightExposure } from "./light-exposure-report.ts";
-import { combatantIsInLight } from "./light-exposure.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { reactionSpellTargetFactsForAfterDamage } from "./reaction-triggered-spells.ts";
 import { invalidResult, resolvedResult } from "./result-helpers.ts";
@@ -208,8 +208,9 @@ export function subjectAllowedAfterTurnEndTraitDamage(
   subject: BattleSubject,
 ): boolean {
   return (
-    subject.tag === "runtimeCommand" &&
-    SUBJECTS_AFTER_TURN_END_TRAIT_DAMAGE.has(subject.command)
+    isPersistentAreaReportSubject(subject) ||
+    (subject.tag === "runtimeCommand" &&
+      SUBJECTS_AFTER_TURN_END_TRAIT_DAMAGE.has(subject.command))
   );
 }
 
@@ -217,7 +218,6 @@ const SUBJECTS_AFTER_TURN_END_TRAIT_DAMAGE: ReadonlySet<BattleRuntimeCommand> =
   new Set([
     "endTurn",
     "endConcentration",
-    "persistentAreaSaveDamageSave",
     "releaseReadiedSpell",
     "reportReadyTrigger",
     "reportEmanationAuraMembers",
@@ -286,7 +286,7 @@ export function resolveTraitTurnDamage(
     });
   }
   return fillsAnswerDistinctHoles(fills, reached.holeIds)
-    ? resolvedResult(withoutCurrentFrame(state))
+    ? resolvedResult(withoutCurrentFrame(reached.state))
     : unexpectedFill(state);
 }
 
@@ -369,21 +369,16 @@ function damagedCreatures(
           }),
           fills,
         ),
-      sunlightAtTurnStart: () => {
-        const creature = state.combatants.get(creatureId);
-        return creature !== undefined &&
-          combatantIsInLight(creature, "sunlight")
-          ? known([creatureId])
-          : tableAnswer(
-              state,
-              factsHole("Whether the creature starts its turn in sunlight", {
-                kind: "creatureInHarmfulPlace",
-                creatureId,
-                place: "sunlight",
-              }),
-              fills,
-            );
-      },
+      sunlightAtTurnStart: () =>
+        tableAnswer(
+          state,
+          factsHole("Whether the creature starts its turn in sunlight", {
+            kind: "creatureInHarmfulPlace",
+            creatureId,
+            place: "sunlight",
+          }),
+          fills,
+        ),
     }),
   );
 }
@@ -462,7 +457,7 @@ function tableAnswer(
 /** What a refused answer has to be. */
 const FACTS_INSTRUCTIONS = {
   traitEmanationDamageTargets:
-    "Answer once who the trait's damage reaches, naming each other living creature on the battlefield at most once.",
+    "Answer once who the trait's damage reaches, naming each other living creature on the battlefield at most once and keeping the question's other fields.",
   creatureInHarmfulPlace:
     "Answer once whether the creature is in the place that the question names.",
   grappleDamageTargets:
@@ -544,12 +539,10 @@ function damagedInPlace(
   ) {
     return null;
   }
-  return answer.inPlace
-    ? {
-        state: stateWithReportedPlace(state, request),
-        targetIds: [request.creatureId],
-      }
-    : { state, targetIds: [] };
+  return {
+    state: stateWithReportedPlace(state, answer),
+    targetIds: answer.inPlace ? [request.creatureId] : [],
+  };
 }
 
 function targetsAreDamageable(
@@ -568,10 +561,17 @@ function targetsAreDamageable(
   );
 }
 
-/** A creature the table places in sunlight is in it for its rolls too (A148). */
+/** Whether the table places the creature in sunlight counts for its rolls too (A148). */
 function stateWithReportedPlace(
   state: BattleState,
-  { creatureId, place }: FactsRequestOf<"creatureInHarmfulPlace">,
+  {
+    creatureId,
+    place,
+    inPlace,
+  }: Extract<
+    BattleTargetSpatialFact,
+    { readonly kind: "creatureInHarmfulPlace" }
+  >,
 ): BattleState {
   const creature = state.combatants.get(creatureId);
   return place !== "sunlight" || creature === undefined
@@ -580,7 +580,7 @@ function stateWithReportedPlace(
         ...state,
         combatants: new Map(state.combatants).set(
           creatureId,
-          combatantWithLightExposure(creature, "sunlight", true),
+          combatantWithLightExposure(creature, "sunlight", inPlace),
         ),
       };
 }

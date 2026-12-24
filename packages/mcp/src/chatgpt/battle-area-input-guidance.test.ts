@@ -369,7 +369,8 @@ describe("Battle area input guidance", () => {
       },
       answer: { targetIds: ["synthetic-burned-creature"] },
       other: { radiusFeet: 10 },
-      instruction: "the other creatures it chooses within radiusFeet",
+      instruction:
+        "the other living creatures on the battlefield that it chooses within radiusFeet",
       reactions: true,
     },
     {
@@ -381,7 +382,8 @@ describe("Battle area input guidance", () => {
       },
       answer: { targetIds: [] },
       other: { sourceCombatantId: "another-actor" },
-      instruction: "every other creature within radiusFeet",
+      instruction:
+        "every other living creature on the battlefield within radiusFeet",
       reactions: true,
     },
     {
