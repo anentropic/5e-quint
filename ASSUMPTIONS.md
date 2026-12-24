@@ -1868,15 +1868,6 @@ unmodelled are the separate model choices stated above.
 
 ## A132: A Chromatic Orb that hits a Mirror Image duplicate doesn't leap
 
-**Status: to-revise — provisional ruling.**
-
-The operator prefers rolling the damage dice to determine a possible leap,
-even though the duplicate takes no damage. Until that reading is implemented
-and reviewed, the simpler behavior below is temporarily accepted for this rare
-case. It must not be presented as settled RAW. The provisional integration
-ruling and the preferred alternative are communicated in the PR discussion;
-follow-up #1082 tracks the revision.
-
 **Assumption:** When a duplicate takes the hit of a Chromatic Orb attack, no
 damage is rolled, so the orb can't leap and the spell ends there, as it does on
 a miss.
@@ -1885,9 +1876,15 @@ a miss.
 "one of the duplicates is hit instead of you, and the duplicate is destroyed.
 The duplicates otherwise ignore all other damage and effects." "Chromatic Orb"
 has the target take 3d8 damage on a hit, and leap "if you roll the same number
-on two or more of the d8s." The rules don't say whether the caster still rolls
-damage against a duplicate that ignores it, to see whether the orb leaps. The
-model asks for no damage roll against a duplicate, as for every other attack.
+on two or more of the d8s." The leap follows from a damage roll, so it needs a
+reason to roll damage. `.references/srd-5.2.1/rules-glossary.md`, "Damage
+Roll," describes a roll "that deals damage to a target," and a duplicate is
+destroyed by the hit and ignores damage, so there is none to roll. The rules
+don't say this outright: `.references/srd-5.2.1/playing-the-game.md`, "Making
+an Attack," says "On a hit, you roll damage unless the particular attack has
+rules that specify otherwise," which could also be read as asking for the roll
+only to see whether the orb leaps. The model asks for no damage roll against a
+duplicate, as for every other attack.
 
 [Chromatic Orb](packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts) ·
 [Mirror Image](packages/battle-runtime/src/battle-reducer/duplicate-hit-interception.ts).
