@@ -1388,13 +1388,19 @@ describe("battle runtime: ordinary object attacks", () => {
     expect(resolved.objectDamages).toMatchObject([
       { objectId: attackedObjectId, kind: "hitPoints", effectiveDamage: 4 },
     ]);
+    // The strike spent the Attack action.
     expect(
       resolveBattleSubject({
         state: resolved.state,
         subject: fighterAttackSubject(state, "Unarmed Strike"),
         fills: [],
-      }).tag,
-    ).toBe("invalid");
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "staleSubject",
+      message:
+        "The selected action is no longer available for the current actor.",
+    });
   });
 
   test("Stat Block attacks use the same object target and damage outcome path", () => {

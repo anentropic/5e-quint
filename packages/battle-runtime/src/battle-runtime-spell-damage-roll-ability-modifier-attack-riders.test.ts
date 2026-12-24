@@ -26,6 +26,7 @@ import {
   movementFill,
   opportunityAttackProcedureSelectionForTest,
   reactionChoiceWithSubject,
+  requireResolved,
   statBlockCatalog,
   targetFill,
   testGreataxeAttack,
@@ -40,6 +41,7 @@ import {
 } from "./elemental-affinity.test-support.ts";
 import { BattleHoleSchema, combatantId, type CombatantId } from "./index.ts";
 import {
+  divineFavorUnitId,
   searingSmiteUnitId,
   spellCasterId,
   spellTargetId,
@@ -71,7 +73,11 @@ import {
   withElementals,
   withModifiers,
 } from "./spell-attack-rider-modifier.test-support.ts";
-import { spellAct } from "./unit-profile-admission-spell-fill.test-support.ts";
+import { objectAttack } from "./object-attack.test-support.ts";
+import {
+  bonusSpellAct,
+  spellAct,
+} from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
   decodeSpellRecordForTest,
   spellRecord,
@@ -323,6 +329,57 @@ describe("battle runtime: the modifier on a spell's damage added to a weapon att
         },
       },
     ]);
+  });
+
+  test("offers it on Divine Favor's Radiant roll when the hit is on an object", () => {
+    const session = spellBattle({
+      preparedSpells: [spellRecord(divineFavorUnitId)],
+      casterClassLevels: ELEMENTAL_AFFINITY_CLASS_LEVELS,
+      casterSpellcastingSourceClassName: "sorcerer",
+      casterD20Statistics: testCharacterD20Statistics({ cha: 16 }),
+      casterUnitRefs: [
+        elementalAffinityUnitRef(
+          "radiant",
+          syntheticElementalAffinityRecord("radiant"),
+        ),
+      ],
+      attack: zeroAbilityWeaponAttack("weapon_longsword"),
+    });
+    const favor = bonusSpellAct({ session, spellId: divineFavorUnitId });
+    const { state } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: favor.subject,
+        fills: [],
+      }),
+    );
+    const attack = objectAttack(
+      state,
+      weaponAttackSubject(
+        battleRuntimeSessionForTest({ ...session, state }),
+        "Longsword",
+      ),
+    );
+    const damage = requireResultHole(
+      attack.resolve([attack.target, attack.hit]),
+      "rolledDice",
+    );
+    const options = offeredModifiers(damage);
+    // The Longsword's roll is group 0, Divine Favor's 1d4 group 1.
+    expect(options.map((option) => option.groupIndex)).toEqual([1]);
+    const roll = damageRollFillWithGroups(damage, [[5], [4]]);
+    const resolveWith = (damageRoll: RolledDiceFill) =>
+      requireResolved(attack.resolve([attack.target, attack.hit, damageRoll]));
+
+    const taken = resolveWith(withModifiers(roll, options));
+    expect(taken.objectDamages).toMatchObject([
+      { effectiveDamage: 5 + 4 + CHARISMA_MODIFIER },
+    ]);
+    expect(castingsUsed(taken.state)).toEqual([favor.subject.procedureRef]);
+
+    const declined = resolveWith(roll);
+    expect(declined.objectDamages).toMatchObject([{ effectiveDamage: 5 + 4 }]);
+    expect(castingsUsed(declined.state)).toEqual([]);
   });
 
   test("the smite's burning offers nothing once its hit's roll took it", () => {
