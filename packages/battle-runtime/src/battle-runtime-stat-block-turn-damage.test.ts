@@ -69,13 +69,17 @@ import {
   wizardId,
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
-import { combatantId, type CombatantId } from "./identity.ts";
+import { battleAreaId, combatantId, type CombatantId } from "./identity.ts";
 import {
   spellCasterId,
   spellTargetId,
 } from "./unit-profile-admission-catalog.test-support.ts";
-import { requireCombatant } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import {
+  requireCombatant,
+  requireHole,
+} from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
+import { spellAct } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 
 const monsterId = combatantId("combatant:turn-damage");
@@ -135,11 +139,11 @@ function changing(
   };
 }
 
-const damageSubject: BattleSubject = {
+const damageSubject = {
   tag: "runtimeCommand",
   actorId: monsterId,
   command: "resolveTraitTurnDamage",
-};
+} as const satisfies BattleSubject;
 const offeredCommands = (state: BattleState) =>
   discoverBattleActCandidates(state).map(({ subject }) =>
     subject.tag === "runtimeCommand" ? subject.command : subject.tag,
@@ -177,6 +181,7 @@ function answer(hole: BattleHole, answers: Answers): BattleFill | undefined {
 function dealDamage(
   state: BattleState,
   answers: Answers = {},
+  actorId: CombatantId = monsterId,
 ): {
   readonly result: BattleResolutionResult;
   readonly asked: readonly BattleHole[];
@@ -186,7 +191,7 @@ function dealDamage(
   for (;;) {
     const result = resolveBattleSubject({
       state,
-      subject: damageSubject,
+      subject: { ...damageSubject, actorId },
       fills,
     });
     if (result.tag !== "needsHoles") return { result, asked };
@@ -201,8 +206,8 @@ function dealDamage(
     fills.push(...answered);
   }
 }
-const dealt = (state: BattleState, answers?: Answers) =>
-  requireResolved(dealDamage(state, answers).result).state;
+const dealt = (state: BattleState, answers?: Answers, actorId?: CombatantId) =>
+  requireResolved(dealDamage(state, answers, actorId).result).state;
 
 const grapple = (
   grapplerId: CombatantId,
@@ -917,6 +922,63 @@ describe("the vampire's weaknesses", () => {
       expect(after.interruptStack).toEqual([]);
     },
   );
+
+  test("a Wall of Fire can still burn one whose turn's end dealt its damage", () => {
+    const session = spellBattle({
+      preparedSpells: [spellRecord("wall_of_fire")],
+      spellSlots: [{ spellLevel: 4, count: 1 }],
+      targetStatBlock: statBlock("vampire_spawn"),
+    });
+    const cast = spellAct({ session, spellId: "wall_of_fire", slotLevel: 4 });
+    const { holeId } = requireHole(cast.initialHoles, "spellAreaChoice");
+    const { state: walled } = requireResolved(
+      resolveBattleSubject({
+        state: session.state,
+        subject: cast.subject,
+        fills: [
+          {
+            kind: "spellAreaChoice",
+            holeId,
+            value: {
+              kind: "anchoredPointOriginWallArea",
+              areaId: battleAreaId("wall"),
+              originAnchor: { kind: "tableSelectedPoint" },
+            },
+          },
+        ],
+      }),
+    );
+    const ofVampire = (state: BattleState, inPlace: boolean) =>
+      dealt(state, { inPlace }, spellTargetId);
+    const inTheShade = ofVampire(endTurnOf(walled, spellCasterId), false);
+    const soaked = ofVampire(endTurnOf(inTheShade, spellTargetId), true);
+    expect(hp(soaked, spellTargetId)).toBe(hp(walled, spellTargetId) - 20);
+
+    const report = discoverBattleActCandidates(soaked).find(
+      ({ subject }) =>
+        subject.tag === "runtimeCommand" &&
+        subject.command === "persistentAreaSaveDamageSave" &&
+        subject.actorId === spellTargetId &&
+        subject.areaMembershipTrigger.kind === "turnEndInArea",
+    );
+    if (report === undefined) throw new Error("Expected the wall's report.");
+    const burned = requireResolved(
+      resolveBattleSubject({
+        state: soaked,
+        subject: report.subject,
+        fills: [
+          damageRollFillWithGroups(
+            requireHole(report.initialHoles, "rolledDice"),
+            [[1, 1, 1, 1, 1]],
+          ),
+        ],
+      }),
+    ).state;
+    expect(hp(burned, spellTargetId)).toBe(hp(soaked, spellTargetId) - 5);
+    expect(currentActorId(endTurnOf(burned, spellTargetId))).not.toBe(
+      spellTargetId,
+    );
+  });
 
   test("the damage asks for its Concentration", () => {
     const state = concentrating(

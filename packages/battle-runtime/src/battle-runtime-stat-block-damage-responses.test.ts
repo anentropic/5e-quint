@@ -89,13 +89,20 @@ const authoredStatBlock = (name: string) =>
 /** The Iron Golem without its Poison Breath, which doesn't run in a battle yet. */
 function ironGolem(): StatBlockRecord {
   const golem = authoredStatBlock("iron_golem");
-  const [multiattack, bladedArm] = golem.statBlock.actions ?? [];
-  if (multiattack === undefined || bladedArm === undefined) {
+  const [multiattack, bladedArm, fieryBolt] = golem.statBlock.actions ?? [];
+  if (
+    multiattack === undefined ||
+    bladedArm === undefined ||
+    fieryBolt === undefined
+  ) {
     throw new Error("Expected the Iron Golem's actions.");
   }
   return {
     ...golem,
-    statBlock: { ...golem.statBlock, actions: [multiattack, bladedArm] },
+    statBlock: {
+      ...golem.statBlock,
+      actions: [multiattack, bladedArm, fieryBolt],
+    },
   };
 }
 
@@ -641,14 +648,16 @@ describe("a swarm", () => {
     "swarm_of_ravens",
     "swarm_of_venomous_snakes",
   ])("%s regains no Hit Points and gains no Temporary ones", (name) => {
-    const swarm = monster(battle(name, { currentHp: 3 }));
-    expect(applyHpHealing(swarm, 5)).toEqual(swarm);
+    const state = battle(name, { currentHp: 3 });
+    const swarm = monster(state);
+    expect(applyHpHealing(state, swarm, 5)).toEqual(swarm);
     expect(applyTemporaryHitPoints(swarm, 5)).toEqual(swarm);
   });
 
   test("a creature without the trait does", () => {
-    const golem = monster(battle("iron_golem", { currentHp: 3 }));
-    const healed = applyTemporaryHitPoints(applyHpHealing(golem, 5), 4);
+    const state = battle("iron_golem", { currentHp: 3 });
+    const golem = monster(state);
+    const healed = applyTemporaryHitPoints(applyHpHealing(state, golem, 5), 4);
     expect([Number(healed.hp), Number(healed.tempHp)]).toEqual([8, 4]);
   });
 });

@@ -85,6 +85,7 @@ import {
 } from "./attack-roll.ts";
 import { armorClassAgainstAttack } from "./armor-class-collector.ts";
 import {
+  concentrationSavingThrowFillForDamagedTarget,
   damageLifecycleConcentrationSavingThrowHoles,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -1817,19 +1818,9 @@ function resolveAttackBurstConcentration(
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationSaveByTargetId = new Map(
-    concentrationSaves.map((concentrationSave) => [
-      concentrationSave.combatantId,
-      concentrationSavingThrowFillFor(
-        input.fillSet.concentrationSavingThrows,
-        concentrationSave,
-      ),
-    ]),
-  );
   return {
     ...context,
     concentrationDamageByTargetId,
-    concentrationSaveByTargetId,
   };
 }
 
@@ -1935,7 +1926,6 @@ function applyAttackBurstDamage(
     burstDamageByTargetId,
     burstDamageDispositionHoles,
     concentrationDamageByTargetId,
-    concentrationSaveByTargetId,
   } = context;
   const burstEvent = input.fillSet.damageRoll?.holeId;
   const burstRelated =
@@ -1953,15 +1943,17 @@ function applyAttackBurstDamage(
             }
             /* v8 ignore stop -- @preserve */
             const { damageAmount } = damage;
-            const concentrationLifecycleFills = fillsMatchingHoleIds(
-              input.fillSet.concentrationSavingThrows,
+            const concentrationLifecycleHoles =
               damageLifecycleConcentrationSavingThrowHoles({
                 state,
                 target: damagedTarget,
                 damageAmount:
                   concentrationDamageByTargetId.get(targetId)?.damageAmount ??
                   damageAmount,
-              }).map(burstConcentrationHole),
+              });
+            const concentrationLifecycleFills = fillsMatchingHoleIds(
+              input.fillSet.concentrationSavingThrows,
+              concentrationLifecycleHoles.map(burstConcentrationHole),
             ).map(legacyConcentrationFill);
             const burstDamageEventKey =
               saveGatedConditionDamageOccurrenceKeyForHole(
@@ -1987,7 +1979,11 @@ function applyAttackBurstDamage(
               false,
               {
                 concentrationSavingThrow:
-                  concentrationSaveByTargetId.get(targetId),
+                  concentrationSavingThrowFillForDamagedTarget(
+                    concentrationLifecycleFills,
+                    concentrationLifecycleHoles,
+                    targetId,
+                  ),
                 linkedDefenseResistanceDamageShareConcentrationSavingThrows:
                   concentrationLifecycleFills,
                 damageDisposition: damageDispositionForTarget(

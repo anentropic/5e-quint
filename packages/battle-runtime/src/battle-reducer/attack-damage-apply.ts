@@ -93,6 +93,7 @@ import {
 import {
   ATTACK_DAMAGE_DISPOSITION_HOLE_ID,
   ATTACK_DAMAGE_DISPOSITION_HOLE_INSTANCE,
+  type HpDamageProjection,
 } from "./battle-runtime-protocol.ts";
 import {
   hasStatBlockMultiattackContinuationResource,
@@ -286,7 +287,9 @@ function damageDispositionChoices(
   ];
   return [
     ...choicesFor(damage.target),
-    ...choicesFor(applyHpHealing(damage.target, damage.absorbedDamage))
+    ...choicesFor(
+      applyHpHealing(damage.state, damage.target, damage.absorbedDamage),
+    )
       .filter((damageDisposition) =>
         absorbedDamageOrderMatters({ ...damage, damageDisposition }),
       )
@@ -337,22 +340,53 @@ export function attackDamageDispositionHole(input: {
     : null;
 }
 
-export function zeroHitPointReplacementDispositionHole(input: {
+type ZeroHitPointReplacementDispositionInput = {
   readonly state: BattleState;
   /** The creature that deals the damage, if any does. */
   readonly damageSourceId?: CombatantId;
   readonly target: BattleCreatureState;
-  readonly damageAmount: number;
-  readonly absorbedDamage: number;
   readonly holeKey?: {
     readonly holeId: BattleHoleId;
     readonly holeInstanceKey: HoleInstanceKey;
     readonly label: string;
   };
-}): BattleAttackDamageDispositionHole | null {
-  const choices = damageDispositionChoices(input, (target) =>
-    zeroHitPointReplacementChoices(input.state, target, input.damageAmount),
+};
+
+export function zeroHitPointReplacementDispositionHole(
+  input: ZeroHitPointReplacementDispositionInput & {
+    readonly damageAmount: number;
+    readonly absorbedDamage: number;
+  },
+): BattleAttackDamageDispositionHole | null {
+  const { state, damageAmount } = input;
+  return zeroHitPointReplacementDispositionHoleForChoices(
+    input,
+    damageDispositionChoices(input, (creature) =>
+      zeroHitPointReplacementChoices(state, creature, damageAmount),
+    ),
   );
+}
+
+/** The same choice for a loss of Hit Points that is not damage. */
+export function zeroHitPointReplacementDispositionHoleForProjection(
+  input: ZeroHitPointReplacementDispositionInput & {
+    readonly projection: HpDamageProjection;
+  },
+): BattleAttackDamageDispositionHole | null {
+  return zeroHitPointReplacementDispositionHoleForChoices(input, [
+    { kind: "ordinaryDamage" },
+    ...zeroHitPointReplacementChoicesForProjection(
+      input.state,
+      input.target,
+      input.projection,
+    ),
+  ]);
+}
+
+function zeroHitPointReplacementDispositionHoleForChoices(
+  input: ZeroHitPointReplacementDispositionInput,
+  choices: readonly BattleAttackDamageDisposition[],
+): BattleAttackDamageDispositionHole | null {
   return choices.length > 1
     ? {
         kind: "attackDamageDisposition",
@@ -490,7 +524,18 @@ export function zeroHitPointReplacementChoices(
   target: BattleCreatureState,
   damageAmount: number,
 ): readonly BattleAttackDamageDisposition[] {
-  const projection = hpDamageProjection(target, damageAmount);
+  return zeroHitPointReplacementChoicesForProjection(
+    state,
+    target,
+    hpDamageProjection(target, damageAmount),
+  );
+}
+
+function zeroHitPointReplacementChoicesForProjection(
+  state: BattleState,
+  target: BattleCreatureState,
+  projection: HpDamageProjection,
+): readonly BattleAttackDamageDisposition[] {
   if (
     projectPositiveHpDamageOutcome({ state, target, projection }).kind !==
       "ordinaryDropToZero" ||

@@ -307,7 +307,7 @@ describe("a troll at 0 Hit Points", () => {
   test("a drain that takes its maximum to 0 kills it as its turn starts", () => {
     const whole = battle("troll");
     const drained = takeDamage(whole, hitPoints(whole), "necrotic", {
-      hitPointMaximumDecrease: { amount: "damageTaken", floor: 0 },
+      hitPointMaximumDecrease: { damageTaken: hitPoints(whole), floor: 0 },
     });
     expect([
       Number(effectiveHitPointMaximum(monster(drained))),

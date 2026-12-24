@@ -74,6 +74,7 @@ import {
 } from "./damage-helpers.ts";
 import {
   breakBattleConcentration,
+  concentrationSavingThrowFillForDamagedTarget,
   damageLifecycleConcentrationSavingThrowHoles,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveFillCheck,
   damageLifecycleSaveGatedConditionWithRepeatDamageRepeatSaveHoles,
@@ -1969,15 +1970,6 @@ export function resolveSaveGateDamageSpellAct(input: {
     );
   }
   /* v8 ignore stop -- @preserve */
-  const concentrationSaveByTargetId = new Map(
-    concentrationSaves.map((concentrationSave) => [
-      concentrationSave.combatantId,
-      concentrationSavingThrowFillFor(
-        input.fillSet.concentrationSavingThrows,
-        concentrationSave,
-      ),
-    ]),
-  );
   const damageDispositionHoles = resolvedTargetDamages.flatMap(
     ({ target, damageAmount, absorbedDamage }) => {
       const hole = zeroHitPointReplacementDispositionHole({
@@ -2162,7 +2154,12 @@ export function resolveSaveGateDamageSpellAct(input: {
         },
         false,
         {
-          concentrationSavingThrow: concentrationSaveByTargetId.get(targetId),
+          concentrationSavingThrow:
+            concentrationSavingThrowFillForDamagedTarget(
+              concentrationLifecycleFills,
+              concentrationLifecycleHoles,
+              targetId,
+            ),
           linkedDefenseResistanceDamageShareConcentrationSavingThrows:
             concentrationLifecycleFills,
           saveGatedConditionDamageRepeatSave: {
