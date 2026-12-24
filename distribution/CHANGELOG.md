@@ -9,13 +9,12 @@
   for 1 hour, and Paralyzed while Poisoned, unless the damage left over kills it
   outright. The mouther kills its target and absorbs the body, so Revivify can't
   target it (ASSUMPTIONS A171). A battle still can't start with a Vampire
-  Familiar, whose Immunity to the Charmed condition has an exception. Breaking: an authored `onHit` effect's `kind` can
-  be `target_reduced_to_0_hit_points`; the attack option can have
-  `zeroHitPointRider`; a monster's `zeroHpLifecycle` can have the policy
-  `usesDeathSavingThrows`; a combatant can have `bodyAbsorbed`; and a condition
-  effect's `end` is `dependentCondition`, with `endsOnDamage`, instead of
-  `dependentConditionEndsOnDamage`, so a play session saved while the
-  Homunculus's poison lasts can't be continued.
+  Familiar, whose Immunity to the Charmed condition has an exception. Breaking:
+  an authored `onHit` effect's `kind` can be `target_reduced_to_0_hit_points`; the
+  attack option can have `zeroHitPointRider`; a monster's `zeroHpLifecycle` can
+  have the policy `usesDeathSavingThrows`; a combatant can have `bodyAbsorbed`; and
+  a condition effect's `end` is `dependentCondition`, with `endsOnDamage`, instead
+  of `dependentConditionEndsOnDamage`.
 - The Roper's Tentacle runs, the first Stat Block attack whose hit deals no
   damage. It holds up to six creatures, each Poisoned until its grapple ends. The
   table reports a destroyed tentacle with the new `destroyGrapplingPart` command,
