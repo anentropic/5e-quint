@@ -6,11 +6,13 @@
 // Gibbering Mouther, "Bite": "The target dies if it is reduced to 0 Hit Points
 // by this attack. Its body is then absorbed into the mouther, leaving only
 // equipment behind."
-import { Hp } from "@dnd/shared/types";
+import { unmodifiedDeathSavingThrowRoll } from "@dnd/shared-algebras/death-saves-algebra";
+import { d20Roll, Hp } from "@dnd/shared/types";
 import { describe, expect, test } from "vitest";
 
 import {
   applyHpHealing,
+  applyStartTurnDeathSavingThrow,
   resolveHpDamage,
 } from "./battle-reducer/damage-apply.ts";
 import {
@@ -251,6 +253,30 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
     expect(Number(damaged.hp)).toBe(0);
   });
 
+  test("a monster that rolls a 20 on a Death Saving Throw dies at 0 again too", () => {
+    const state = withFighter(battleWith("phase_spider", { target: "ogre" }), {
+      hp: Hp(10),
+    });
+    const stable = afterHit(state, BITE);
+    const { damaged: dying } = resolveHpDamage({
+      state: stable,
+      target: fighter(stable),
+      damageAmount: 3,
+      deathFailuresAtZeroHp: 1,
+    });
+    const recovered = applyStartTurnDeathSavingThrow(
+      new Map(stable.combatants).set(fighterId, dying),
+      fighterId,
+      unmodifiedDeathSavingThrowRoll(d20Roll(20)),
+    ).get(fighterId);
+
+    expect(dying.zeroHpLifecycle).toMatchObject({
+      deathSaves: { tag: "dying" },
+    });
+    expect(Number(recovered?.hp)).toBe(1);
+    expect(recovered?.zeroHpLifecycle).toEqual({ policy: "diesAtZeroHp" });
+  });
+
   test("a target that already had 0 Hit Points isn't reduced to them", () => {
     const down = withFighter(battleAgainst("phase_spider", 5), {
       hp: Hp(0),
@@ -265,7 +291,10 @@ describe("battle runtime: a hit whose target becomes Stable at 0 Hit Points", ()
       roll: CRITICAL_HIT,
     });
 
-    expect(fighter(hit).zeroHpLifecycle).not.toEqual(STABLE);
+    expect(fighter(hit).zeroHpLifecycle).toEqual({
+      policy: "usesDeathSavingThrows",
+      deathSaves: { tag: "dying", deathSaves: { successes: 0, failures: 2 } },
+    });
     expect(combatantHasCondition(hit, "poisoned")).toBe(false);
   });
 
