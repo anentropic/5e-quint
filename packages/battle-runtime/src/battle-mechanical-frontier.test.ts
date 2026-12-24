@@ -614,6 +614,13 @@ const projectionHoles = [
     maxDistanceFeet: 30,
     requiresTableSpatialFact: true,
   }),
+  projectionHole("accompaniedTeleportation", {
+    sourceProcedureRef: projectionProcedureRef,
+    actorId: "projection-actor",
+    maxDistanceFeet: 500,
+    companion: { withinFeet: 5, arrivesWithinFeet: 5, choices: [] },
+    requiresTableSpatialFact: true,
+  }),
   projectionHole("temporaryAbilityCheckRollModeActiveEffectCount", {
     sourceProcedureRef: projectionProcedureRef,
     maximumActiveOneMinuteEffects: 3,

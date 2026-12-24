@@ -211,6 +211,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         () => "teleportDestination" as const,
       ),
       byBattleFillKind(
+        "accompaniedTeleportation",
+        () => "accompaniedTeleportation" as const,
+      ),
+      byBattleFillKind(
         "temporaryAbilityCheckRollModeActiveEffectCount",
         () => "temporaryAbilityCheckRollModeActiveEffectCount" as const,
       ),

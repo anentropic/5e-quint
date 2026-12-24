@@ -1395,12 +1395,19 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
   ),
   ...exactCollisionsAt(
     "teleport",
+    "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/accompanied-teleportation.ts",
+    [{ identifier: "teleport", roles: ["discriminant-literal"] }],
+    "teleport names the Surface effect that relocates a creature",
+  ),
+  ...exactCollisionsAt(
+    "teleport",
     "packages/battle-runtime/src/battle-reducer/spells-resolve-fill-set.ts",
     [
       {
         identifier: "teleportDestination",
-        roles: ["declaration-identifier", "discriminant-literal"],
+        roles: ["discriminant-literal", "protocol-array-member"],
       },
+      { identifier: "selfTeleport", roles: ["protocol-array-member"] },
       {
         identifier: "Teleport destination does not match this spell act.",
         roles: ["execution-diagnostic"],
@@ -2962,7 +2969,7 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "e97c3e2ce894bdd0b71e4913fd2f4c54b17d68489d0fbb1b854cdb5aa708788b",
+  sha256: "4a6929673b7bcf759119a93a5d33c055b89d05eea95353cf3a5c47cc86441f56",
   siteCount: 1908,
   violationCount: 2071,
 };

@@ -184,6 +184,7 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     targetChoice: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     targetSpatialFacts: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     targetingSaveInterdictionOutcome: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    accompaniedTeleportation: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     teleportDestination: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     temporaryAbilityCheckRollModeActiveEffectCount:
       CHATGPT_ORDINARY_BATTLE_CONTINUATION,

@@ -54,6 +54,7 @@ export const BATTLE_TRACE_HOLE_KINDS = [
   "directionalPersistentAreaDirectionChoice",
   "directedMoveDirectionChoice",
   "teleportDestination",
+  "accompaniedTeleportation",
   "spatialMeleeSpellAttackProxyPosition",
   "movableZoneRamMovement",
   "movableZoneRepositionMovement",

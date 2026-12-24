@@ -3048,8 +3048,9 @@ target, once the hit is settled and before any damage is rolled.
   Darkmantle's and the Cloaker's targets.
 - Everything the rug does to its target ends with the grapple, however it ends.
 - A creature that the Tarrasque's Bite holds can't cast a spell that only
-  teleports its caster, such as Misty Step: it isn't offered. The table rules on
-  any other teleportation.
+  teleports its caster, such as Misty Step, or one that teleports its caster and
+  a companion (Dimension Door): neither is offered. Another caster can't bring it
+  along with Dimension Door either. The table rules on any other teleportation.
 
 **Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Animated Rug of
 Smothering," Smother: "the rug can give it the Grappled condition (escape DC 13)
@@ -3292,3 +3293,34 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 
 [Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
 [Conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A172: Dimension Door's blocked arrival is one damage roll, and the table says when an arrival is blocked
+
+**Assumption:** When Dimension Door's caster or the creature it brings would
+arrive in a blocked space, the 4d6 Force damage is rolled once, and both take
+that roll. Neither moves, and the action and the Spell Slot are spent. Each
+answers for itself what the damage asks, such as a Concentration save. The
+caster is damaged first, which matters only when a Warding Bond between them
+makes one of them take both.
+
+The table answers what the battle can't know: the destination, whether the
+companion is willing, how far each of them is from the caster and from the
+destination, and whether the arrival is clear or blocked. The battle refuses a
+destination past 500 feet, a companion farther than 5 feet at either end, a dead
+one, and one that a grapple keeps from teleporting (A158). It refuses a clear
+arrival of both travellers in the same space, since one would block the other.
+It also refuses the whole teleport when either traveller would cross the edge of
+an Antimagic Field.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Dimension Door": "If
+you, the other creature, or both would arrive in a space occupied by a creature
+or completely filled by one or more objects, you and any creature traveling with
+you each take 4d6 Force damage, and the teleportation fails." The entry doesn't
+say whether "each take" is one roll or two.
+`.references/srd-5.2.1/playing-the-game.md`, "Damage against Multiple Targets",
+rolls once for an effect that makes several targets save at the same time. This
+damage has no save, but it lands on both at once in the same way.
+
+[Teleport](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/accompanied-teleportation.ts) ·
+[Blocked arrival](packages/battle-runtime/src/battle-reducer/blocked-teleportation-arrival.ts) ·
+[Rule](packages/shared-algebras/proofs/rule-core/spell-accompanied-teleportation.qnt).

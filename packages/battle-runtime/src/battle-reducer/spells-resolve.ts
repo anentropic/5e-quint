@@ -1106,6 +1106,17 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      accompaniedTeleportation: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       heldLightHurl: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -4297,6 +4308,7 @@ function spendSpellActResolutionResources(
       fixedCostMovementReplacement: spendSpellCast,
       fallingCreatureMitigationReaction: spendSpellCast,
       selfTeleport: spendSpellCast,
+      accompaniedTeleportation: spendSpellCast,
       selfTransformationMode: spendSpellCast,
       grantedAreaSaveDamageAction: spendSpellCast,
       repeatableAreaSaveDamage: spendSpellCast,

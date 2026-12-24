@@ -1797,6 +1797,29 @@ type EffectAtom =
       readonly destination: "unoccupied_visible_space";
     }
   | {
+      /**
+       * A teleport to a space its caster sees, visualizes or describes, which
+       * can bring one willing creature (Dimension Door).
+       */
+      readonly kind: "teleport";
+      readonly maxFeet: number;
+      readonly destination: "seen_visualized_or_described_space";
+      readonly companion: {
+        readonly disposition: "willing";
+        readonly withinFeet: number;
+        readonly arrivesWithinFeet: number;
+      };
+      /**
+       * Each creature teleporting takes this damage, and the teleport fails,
+       * when any of them would arrive in a space a creature occupies or
+       * objects completely fill.
+       */
+      readonly blockedArrivalDamage: {
+        readonly expr: Schema.Schema.Type<typeof DiceExprSchema>;
+        readonly damageType: Schema.Schema.Type<typeof DamageTypeSchema>;
+      };
+    }
+  | {
       readonly kind: "transport_exile";
       readonly destination: ExileDestination;
       /**
@@ -4725,6 +4748,20 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           destination: Schema.Literal("unoccupied_visible_space"),
         }),
         Schema.Struct({
+          kind: Schema.Literal("teleport"),
+          maxFeet: PositiveIntegerSchema,
+          destination: Schema.Literal("seen_visualized_or_described_space"),
+          companion: Schema.Struct({
+            disposition: TargetDispositionSchema,
+            withinFeet: PositiveIntegerSchema,
+            arrivesWithinFeet: PositiveIntegerSchema,
+          }),
+          blockedArrivalDamage: Schema.Struct({
+            expr: DiceExprSchema,
+            damageType: DamageTypeSchema,
+          }),
+        }),
+        Schema.Struct({
           kind: Schema.Literal("transport_exile"),
           destination: Schema.Literals([
             "demiplane",
@@ -4864,7 +4901,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           shape: optionalExact(AreaShapeSpecSchema),
           consumable: optionalExact(Schema.Literal(true)),
           durability: optionalExact(CreatedObjectDurabilitySchema),
-        }),
+          // Named, so that the published JSON schema refers to its many shapes.
+          // Ajv checks what isn't a reference in one function, which ran out of
+          // Node 24's stack.
+        }).pipe(Schema.annotate({ identifier: "CreateObjectEffect" })),
         Schema.Struct({
           kind: Schema.Literal("create_illusion"),
           maxSize: SizeSchema,
