@@ -4,7 +4,7 @@
     "plans/rules-kernel-coverage/qnt-owner-roles.jsonl"
   ],
   "provenance": {
-    "registryCommit": "98a155251a932422becadf5bd36858a5a15034b2",
+    "registryCommit": "f879a7e895e6f688f5ef7f132b671e12df9dba31",
     "generator": {
       "path": "scripts/spell-lifecycle-owner-manifest.cjs",
       "sha256": "ba903bab8bc134d711ea81052abfbf0c0ec78df56db45a273c909adbdda6d15f"
@@ -12,7 +12,7 @@
     "inputs": [
       {
         "path": "plans/rules-kernel-coverage/obligations.jsonl",
-        "sha256": "e539f9458629ec3a62b009cef30a8d9c41387a6f61eaf960aaec19153b01aedc"
+        "sha256": "ebfc27dbe874d3c3a8aaa902aee3896a9065ae5edcb04d1287b613a66ff463c2"
       },
       {
         "path": "plans/rules-kernel-coverage/qnt-owner-roles.jsonl",
@@ -704,6 +704,7 @@
     "packages/battle-runtime/src/battle-reducer/spells-targeting.ts",
     "packages/battle-runtime/src/battle-reducer/staged-condition-repeat-save.ts",
     "packages/battle-runtime/src/battle-reducer/statblock.ts",
+    "packages/battle-runtime/src/battle-reducer/study-phantasm.ts",
     "packages/battle-runtime/src/battle-reducer/targeting-save-interdiction.ts",
     "packages/battle-runtime/src/battle-reducer/turn-action-bar.ts",
     "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts",
@@ -1186,7 +1187,7 @@
   ],
   "pathCounts": {
     "obligationCount": 79,
-    "sourceOrPure": 316,
+    "sourceOrPure": 317,
     "parityOrFixture": 136,
     "qntFixtureSpec": 51,
     "deferredLaterIssue": 2
