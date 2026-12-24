@@ -379,6 +379,12 @@ void (true satisfies [MissingClassLevelGainTags] extends [never]
   ? true
   : false);
 
+export type ClassLevelOpenChoices = {
+  /** The level gained in the class. */
+  readonly classLevel: CharacterClassLevel;
+  readonly holes: readonly ChoiceCreationHole[];
+};
+
 export type CharacterBuildAdvancementIssue =
   | {
       readonly code: "listPreparedSpellReplacementRequiresLongRest";
@@ -411,7 +417,12 @@ export type CharacterBuildAdvancementIssue =
       readonly code: "invalidPreparedSpellAccessGain";
       readonly message: string;
     }
-  | { readonly code: "invalidClassLevelChoices"; readonly message: string }
+  | {
+      readonly code: "invalidClassLevelChoices";
+      readonly message: string;
+      /** The choices that the level still asks for, when it is these that are missing or not legal. */
+      readonly openChoices?: ClassLevelOpenChoices;
+    }
   | {
       readonly code: "unknownUnitId";
       readonly unitId: UnitRecord["id"];
@@ -2810,6 +2821,7 @@ function applyListPreparedSpellcastingLevelGain(input: {
   /* v8 ignore stop -- @preserve */
 
   const preparedSpellChanges = applyListPreparedSpellChanges({
+    classLabel: classUnit.success.name,
     alwaysPrepared: spellsAlwaysPreparedFromFirstClassLevel(
       facts,
       input.unitLibrary,
@@ -2898,6 +2910,7 @@ function applyListPreparedCantripGain(input: {
 }
 
 function applyListPreparedSpellChanges(input: {
+  readonly classLabel: string;
   readonly alwaysPrepared: ReadonlySet<UnitRecord["id"]>;
   readonly eligibleSpellLists: readonly ClassSpellListName[];
   readonly unitLibrary: UnitCatalog;
@@ -2931,8 +2944,7 @@ function applyListPreparedSpellChanges(input: {
       classLevel: input.nextClassLevel,
       expectedGains,
       actualGains: input.levelGain.gainedPreparedSpells.length,
-      message:
-        "List-prepared spell gains must match the class spellcasting progression table.",
+      message: `Prepared spells gained at ${input.classLabel} level ${input.nextClassLevel}: ${expectedGains}. preparedSpellcasting.gainedPreparedSpells names ${input.levelGain.gainedPreparedSpells.length}.`,
     });
   }
 
@@ -4785,7 +4797,7 @@ function applyHeldClassLevelChoices(
   return Result.gen(function* () {
     const gainedChoices = classLevelChoiceGains(input.levelGain, classUnit);
     const classLevel = classLevelForUnit(build.progression, classUnit.id);
-    const nextLevel = classLevel + 1;
+    const nextLevel = characterClassLevel(classLevel + 1);
     const facts = projectClassDefinitionFacts(classUnit);
     const subclassHoles = subclassChoiceHolesAtLevel({
       classUnitId: classUnit.id,
@@ -4837,7 +4849,8 @@ function applyHeldClassLevelChoices(
         ...classLevelAcquisitionGrantHoles(input, featureUnitIds),
       ],
       gainedChoices,
-      level: `level ${nextLevel} in ${classUnit.id}`,
+      classUnitId: classUnit.id,
+      classLevel: nextLevel,
     });
     return yield* withGainedChoices({
       build: withGainedCantrips(input, choices),
