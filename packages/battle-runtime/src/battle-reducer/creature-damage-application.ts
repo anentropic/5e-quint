@@ -114,6 +114,7 @@ export function resolveCreatureDamage(
       target: reduced.target,
       damageAmount: reduced.damageAmount,
       damageTypes: reduced.damageTypes,
+      absorbedDamage: reduced.absorbedDamage,
       deathFailuresAtZeroHp: 1,
       ...optionalProperty("damageSourceId", occurrence.damageSourceId),
       ...lifecycle.answers,

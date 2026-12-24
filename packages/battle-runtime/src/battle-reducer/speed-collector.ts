@@ -24,6 +24,9 @@
 // - .references/srd-5.2.1/rules-glossary.md, "Exhaustion [Condition]":
 //   "Your Speed is reduced by a number of feet equal to 5 times your
 //   Exhaustion level."
+// - .references/srd-5.2.1/monsters-A-Z.md, "Water Elemental", Freeze: "If the
+//   elemental takes Cold damage, its Speed decreases by 20 feet until the end
+//   of its next turn."
 // - .references/srd-5.2.1/spells.md, "Freedom of Movement": "spells and other
 //   magical effects can [not] reduce the target's Speed". Only the spells'
 //   sources below are magical (ASSUMPTIONS A127).
@@ -56,6 +59,7 @@ import { combatantD20AbilityScore } from "./druid-wild-shape.ts";
 import { HEAVY_ARMOR_STRENGTH_SPEED_REDUCTION_FEET } from "./domain-constants.ts";
 import { boundSaveGatedTurnConstraintBundleEffect } from "./spell-modifier-binding.ts";
 import { activeOngoingFeatureSpeedBonusFeet } from "./creature-state-queries.ts";
+import { speedReductionFeetAfterDamage } from "./damage-response-traits.ts";
 import { exhaustionSpeedReductionFeet } from "./exhaustion.ts";
 import { combinedSpellEffects } from "./combining-spell-effects.ts";
 import { unhinderedMovementEffect } from "../active-effect/unhindered-movement.ts";
@@ -76,6 +80,7 @@ export const SPEED_DELTA_SOURCES = [
   "hamstringBlow",
   "heavyArmorStrength",
   "exhaustion",
+  "statBlockTrait",
 ] as const;
 export type SpeedDeltaSource = (typeof SPEED_DELTA_SOURCES)[number];
 
@@ -415,6 +420,7 @@ function deltaContributions(
       "exhaustion",
       -exhaustionSpeedReductionFeet(combatant.exhaustionLevel),
     ),
+    ...delta("statBlockTrait", -speedReductionFeetAfterDamage(combatant)),
   ];
 }
 

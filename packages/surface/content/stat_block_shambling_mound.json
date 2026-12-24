@@ -142,6 +142,10 @@
     "traits": [
       {
         "description": "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
+        "effect": {
+          "damageType": "lightning",
+          "kind": "regain_hit_points_from_damage"
+        },
         "name": "Lightning Absorption"
       }
     ]

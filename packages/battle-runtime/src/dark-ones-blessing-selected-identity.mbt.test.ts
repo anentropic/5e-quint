@@ -251,6 +251,7 @@ function damageEnemyToZero(input: {
     state,
     target,
     damageAmount: 5,
+    absorbedDamage: 0,
     damageTypes: ["slashing"],
     deathFailuresAtZeroHp: 1,
     damageSourceId: input.damageSourceId,

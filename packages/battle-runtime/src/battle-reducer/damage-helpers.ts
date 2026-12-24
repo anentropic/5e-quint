@@ -1,5 +1,6 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION
 import {
   attackOutcomeTriggerFires,
   type AttackGrant,
@@ -26,6 +27,7 @@ import {
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ATTACK_PROCEDURE
 // KERNEL-COVERAGE: runtime-owner BATTLE.ITEM.WORN_ITEM_BENEFITS
 // UNIT-PROFILE-COVERAGE: runtime-owner magic-item.worn-damage-defense
+import { creatureAbsorbsDamageType } from "./damage-response-traits.ts";
 import { emanationAuraResistsDamageType } from "./emanation-aura-membership.ts";
 import {
   DieRollResult,
@@ -1139,19 +1141,51 @@ export type DamageTaken = {
   readonly damageAmount: number;
   /** The types some of the damage is of. */
   readonly damageTypes: readonly DamageType[];
+  /**
+   * The damage a trait of the creature turns into Hit Points it regains, which
+   * is no part of `damageAmount`.
+   */
+  readonly absorbedDamage: number;
 };
 
 export const NO_DAMAGE_TAKEN: DamageTaken = {
   damageAmount: 0,
   damageTypes: [],
+  absorbedDamage: 0,
 };
+
+/** Whether the damage does anything to the target's Hit Points. */
+export function damageAffectsTarget(damage: DamageTaken): boolean {
+  return damage.damageAmount > 0 || damage.absorbedDamage > 0;
+}
 
 export function damageTakenByTarget(
   state: BattleState,
   target: BattleCreatureState,
   damageByType: ReadonlyMap<DamageType, number>,
 ): DamageTaken {
-  return damageTaken(adjustedDamageByType(state, target, damageByType));
+  return damageTaken(
+    adjustedDamageByType(state, target, damageByType),
+    damageAbsorbedByTarget(state, target, damageByType),
+  );
+}
+
+/**
+ * The damage a trait of the target turns into Hit Points: what it would take
+ * without its Immunity to the type (ASSUMPTIONS.md A164).
+ */
+function damageAbsorbedByTarget(
+  state: BattleState,
+  target: BattleCreatureState,
+  damageByType: ReadonlyMap<DamageType, number>,
+): number {
+  return [...damageByType]
+    .filter(([damageType]) => creatureAbsorbsDamageType(target, damageType))
+    .reduce(
+      (total, [damageType, amount]) =>
+        total + damageAmountIgnoringImmunity(state, target, amount, damageType),
+      0,
+    );
 }
 
 /** The same adjusted components supply both HP damage and a hit's linked effects. */
@@ -1163,7 +1197,10 @@ export function damageTakenWithLinkedAmount(
 ): { readonly taken: DamageTaken; readonly linked: number } {
   const adjusted = adjustedDamageByType(state, target, damageByType);
   return {
-    taken: damageTaken(adjusted),
+    taken: damageTaken(
+      adjusted,
+      damageAbsorbedByTarget(state, target, damageByType),
+    ),
     linked: adjusted.get(linkedType) ?? 0,
   };
 }
@@ -1183,11 +1220,13 @@ function adjustedDamageByType(
 
 function damageTaken(
   adjustedByType: ReadonlyMap<DamageType, number>,
+  absorbedDamage: number,
 ): DamageTaken {
   const taken = [...adjustedByType].filter(([, amount]) => amount > 0);
   return {
     damageAmount: taken.reduce((total, [, amount]) => total + amount, 0),
     damageTypes: taken.map(([damageType]) => damageType),
+    absorbedDamage,
   };
 }
 
@@ -1197,7 +1236,17 @@ export function damageAmountAfterTargetAdjustments(
   amount: number,
   damageType: DamageType,
 ): number {
-  if (combatantHasDamageImmunity(state, target, damageType)) return 0;
+  return combatantHasDamageImmunity(state, target, damageType)
+    ? 0
+    : damageAmountIgnoringImmunity(state, target, amount, damageType);
+}
+
+function damageAmountIgnoringImmunity(
+  state: BattleState,
+  target: BattleCreatureState,
+  amount: number,
+  damageType: DamageType,
+): number {
   const afterResistance = combatantHasDamageResistance(
     state,
     target,

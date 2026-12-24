@@ -36,6 +36,7 @@ import {
   damageByTypeWithCurseDamage,
   isSpellDamageReductionRollFill,
   spellDamageReductionRollForTarget,
+  damageAffectsTarget,
   damageTakenByTarget,
 } from "./damage-helpers.ts";
 import { extendSavingThrowOngoingFeatures } from "./attack-roll.ts";
@@ -689,7 +690,7 @@ function applyGrantedAreaSaveDamageEntries(stage: {
       spellReduction.damageByType,
     );
     const { damageAmount } = damage;
-    if (damageAmount <= 0) {
+    if (!damageAffectsTarget(damage)) {
       continue;
     }
     const dispositionHole = zeroHitPointReplacementDispositionHole({

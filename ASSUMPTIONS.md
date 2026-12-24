@@ -2634,3 +2634,40 @@ positions, weather or water.
 
 [Trait damage](packages/battle-runtime/src/battle-reducer/turn-damage-traits.ts) ·
 [Damage to one creature](packages/battle-runtime/src/battle-reducer/creature-damage-application.ts).
+
+## A164: What damage does for a creature that absorbs it, freezes or fears fire
+
+**Assumption:** For the traits that respond to damage (Acid, Fire and Lightning
+Absorption, the Water Elemental's Freeze, the Flesh Golem's Aversion to Fire) and
+for a Swarm's trait:
+
+- A creature regains the damage it would take without its Immunity to that type:
+  what is left after a successful saving throw and its Resistance.
+- When a hit deals damage it absorbs along with other damage, the other damage
+  comes first. A golem that it kills regains nothing, and one that it knocks out
+  regains the Hit Points and wakes.
+- Damage that Temporary Hit Points take in its place counts as damage it takes,
+  so it brings on Freeze and Aversion to Fire. Damage that Immunity or Resistance
+  leaves at 0 doesn't.
+- Freeze and Aversion to Fire last until the creature's next turn ends. Damage on
+  its own turn, as that turn starts too, brings them on through the end of the
+  turn after. More damage of the type doesn't add to them.
+- Whose space a swarm shares, and which openings it fits through, are for the
+  table to rule: the battle has no positions.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Iron Golem":
+"Whenever the golem is subjected to Fire damage, it regains a number of Hit Points
+equal to the Fire damage dealt." "Water Elemental": "If the elemental takes Cold
+damage, its Speed decreases by 20 feet until the end of its next turn." "Flesh
+Golem": "If the golem takes Fire damage, it has Disadvantage on attack rolls and
+ability checks until the end of its next turn." The golems are Immune to the
+damage they absorb, so read to the letter "the damage dealt" would be 0.
+`rules-glossary.md`, "Simultaneous Effects", lets the person whose turn it is
+choose the order of a hit's two parts; the battle settles on one order here.
+`playing-the-game.md`, "Damage Types" and "Temporary Hit Points", don't say
+whether damage they absorb was taken (A161 reads it the same way). "Combining
+Game Effects" keeps an effect from adding to itself.
+
+[Traits](packages/battle-runtime/src/battle-reducer/damage-response-traits.ts) ·
+[Damage taken](packages/battle-runtime/src/battle-reducer/damage-helpers.ts) ·
+[Damage applied](packages/battle-runtime/src/battle-reducer/damage-apply.ts).

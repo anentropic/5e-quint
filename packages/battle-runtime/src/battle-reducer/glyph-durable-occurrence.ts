@@ -177,6 +177,7 @@ import {
   spellDamageReductionRollForTarget,
   spellDamageReductionRollHole,
   damageByTypeWithCurseDamage,
+  damageAffectsTarget,
   damageTakenByTarget,
 } from "./damage-helpers.ts";
 import { spellSaveDcForCaster } from "./spell-save-dc.ts";
@@ -3345,7 +3346,7 @@ function applyGlyphExplosiveRuneDamage(input: {
       spellReduction.damageByType,
     );
     const { damageAmount } = damage;
-    if (damageAmount <= 0) {
+    if (!damageAffectsTarget(damage)) {
       state = stateWithCombatant(state, targetId, spellReduction.target);
       continue;
     }

@@ -415,6 +415,7 @@ describe("Paladin Abjure Foes Magic Action save-gated condition", () => {
       state: resolved,
       target: failedTarget,
       damageAmount: damageAmount(1),
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
       damageSourceId: secondTargetId,

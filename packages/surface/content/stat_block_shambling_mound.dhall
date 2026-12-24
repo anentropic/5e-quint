@@ -1,4 +1,6 @@
-{ challengeRating = 5
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 5
 , id = "stat_block_shambling_mound"
 , kind = "statBlock"
 , name = "Shambling Mound"
@@ -58,10 +60,12 @@
     , { feet = { kind = "literal", value = 20 }, kind = "swim" }
     ]
   , traits =
-    [ { description =
-          "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
-      , name = "Lightning Absorption"
-      }
+    [ T.damageAbsorptionTrait
+        { name = "Lightning Absorption"
+        , description =
+            "Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+        , damageType = "lightning"
+        }
     ]
   }
 }

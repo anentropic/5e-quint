@@ -2821,6 +2821,7 @@ function resolveSelectedAttackBeforeDamage<
     const {
       damageAmount: reducedFixedDamageAmount,
       damageTypes: reducedFixedDamageTypes,
+      absorbedDamage: absorbedFixedDamage,
     } = attackDamageEventTakenByTarget(
       spellReducedState,
       spellReduction.target,
@@ -3003,6 +3004,7 @@ function resolveSelectedAttackBeforeDamage<
         targetId: target.combatantId,
         damageAmount: toDamageAmount(reducedFixedDamageAmount),
         damageTypes: reducedFixedDamageTypes,
+        absorbedDamage: absorbedFixedDamage,
         deathFailuresAtZeroHp: critical ? 2 : 1,
         hitPointMaximumDecrease: attackHitPointMaximumDecrease(attack),
         damageDisposition: fillSet.damageDisposition,
@@ -3334,6 +3336,7 @@ function resolveSelectedAttackBeforeDamage<
     const {
       damageAmount: reducedDamageAmount,
       damageTypes: reducedDamageTypes,
+      absorbedDamage,
     } = attackDamageEventTakenByTarget(
       spellReducedState,
       spellReduction.target,
@@ -3586,6 +3589,7 @@ function resolveSelectedAttackBeforeDamage<
         targetId: target.combatantId,
         damageAmount: toDamageAmount(reducedDamageAmount),
         damageTypes: reducedDamageTypes,
+        absorbedDamage,
         deathFailuresAtZeroHp: critical ? 2 : 1,
         hitPointMaximumDecrease: attackHitPointMaximumDecrease(attack),
         damageDisposition: fillSet.damageDisposition,

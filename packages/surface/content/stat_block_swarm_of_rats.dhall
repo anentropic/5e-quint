@@ -59,7 +59,7 @@ in  { challengeRating = 0.25
             { name = "Swarm"
             , description =
                 "The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain Hit Points or gain Temporary Hit Points."
-            , effectKind = None Text
+            , effectKind = Some "cannot_regain_hit_points_or_gain_temporary_hit_points"
             }
         ]
       }

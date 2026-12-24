@@ -1,5 +1,6 @@
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-SPELL-INVOCATION-SELF-ONLY-AT-WILL-CONDITION-001
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SPELL_INVOCATION_RESTRICTED_SELF_ONLY_AT_WILL_CONDITION
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.PENALTY_AFTER_DAMAGE
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.spell-invocation.restricted-self-only-at-will-condition
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-SPELLCASTING-LIMITED-GROUP-001
 // UNIT-PROFILE-COVERAGE: runtime-owner stat-block.spellcasting.limited-group
@@ -33,6 +34,7 @@ import type {
   StatBlockLiteralValue,
   CreatureResistanceList,
   CreatureVulnerabilityList,
+  DamageType,
 } from "@dnd/surface/surface/types";
 import type {
   ChallengeRating,
@@ -49,6 +51,7 @@ import type {
   StatBlockTraitAttackRollMode,
   StatBlockTraitInLightRollMode,
   StatBlockTraitMultipleHeads,
+  StatBlockTraitPenaltyAfterDamage,
   StatBlockTraitRegeneration,
   StatBlockTraitSavingThrowRollMode,
   StatBlockTraitStateAttackRollMode,
@@ -507,6 +510,12 @@ export type BattleStatBlockRuntimeFacts = {
   readonly regeneration?: StatBlockTraitRegeneration;
   /** The damage its traits deal as its turns start and end. */
   readonly turnDamage: readonly StatBlockTraitTurnDamage[];
+  /** The types whose damage its traits turn into Hit Points it regains. */
+  readonly absorbedDamageTypes: readonly DamageType[];
+  /** What damage of a type its trait names does until the end of its next turn. */
+  readonly penaltyAfterDamage?: StatBlockTraitPenaltyAfterDamage;
+  /** Whether a trait keeps it from regaining Hit Points and gaining Temporary ones. */
+  readonly cannotGainHitPoints: boolean;
 };
 
 export type BattleStatBlockCombatantFacts = Omit<
@@ -687,6 +696,14 @@ export type StatBlockRegenerationState = {
   readonly preventedThisTurn: boolean;
   /** It took damage since the start of its last turn that stops it on the next. */
   readonly preventedNextTurn: boolean;
+};
+
+/** How long the penalty lasts that damage brought on a creature, if it did. */
+export type StatBlockPenaltyAfterDamageState = {
+  /** Until this turn of the creature's own ends. */
+  readonly lastsThroughThisTurn: boolean;
+  /** Until its next turn ends. */
+  readonly lastsThroughNextTurn: boolean;
 };
 
 /**
@@ -967,6 +984,7 @@ export type StatBlockExecutionSnapshot = {
   readonly resourcePools: readonly StatBlockResourcePoolState[];
   readonly multipleHeads?: StatBlockMultipleHeadsState;
   readonly regeneration?: StatBlockRegenerationState;
+  readonly penaltyAfterDamage?: StatBlockPenaltyAfterDamageState;
 };
 
 type StatBlockExecutionStateData = {
@@ -975,6 +993,7 @@ type StatBlockExecutionStateData = {
   readonly resourcePools: readonly StatBlockResourcePoolState[];
   readonly multipleHeads?: StatBlockMultipleHeadsState;
   readonly regeneration?: StatBlockRegenerationState;
+  readonly penaltyAfterDamage?: StatBlockPenaltyAfterDamageState;
 };
 export type StatBlockExecutionState = StatBlockExecutionStateData &
   Brand.Brand<"AdmittedStatBlockExecutionState">;
@@ -1000,6 +1019,13 @@ export function statBlockExecutionWithRegeneration(
   regeneration: StatBlockRegenerationState,
 ): StatBlockExecutionState {
   return admittedStatBlockExecutionState({ ...execution, regeneration });
+}
+
+export function statBlockExecutionWithPenaltyAfterDamage(
+  execution: StatBlockExecutionState,
+  penaltyAfterDamage: StatBlockPenaltyAfterDamageState,
+): StatBlockExecutionState {
+  return admittedStatBlockExecutionState({ ...execution, penaltyAfterDamage });
 }
 
 export type StatBlockExecutionAdmission<
@@ -1057,6 +1083,7 @@ export function statBlockExecutionSnapshot(
     resourcePools: execution.resourcePools,
     ...optionalProperty("multipleHeads", execution.multipleHeads),
     ...optionalProperty("regeneration", execution.regeneration),
+    ...optionalProperty("penaltyAfterDamage", execution.penaltyAfterDamage),
   };
 }
 

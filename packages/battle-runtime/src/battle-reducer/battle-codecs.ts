@@ -8636,6 +8636,11 @@ const StatBlockRegenerationStateSchema = Schema.Struct({
   preventedNextTurn: Schema.Boolean,
 });
 
+const StatBlockPenaltyAfterDamageStateSchema = Schema.Struct({
+  lastsThroughThisTurn: Schema.Boolean,
+  lastsThroughNextTurn: Schema.Boolean,
+});
+
 const StatBlockBonusActionOptionProcedureSchema = Schema.Struct({
   kind: Schema.Literal("bonusActionOption"),
   section: Schema.Literal("bonusActions"),
@@ -8740,6 +8745,9 @@ type StatBlockExecutionSnapshotShapeCodec = Schema.Struct<{
   readonly regeneration: Schema.optionalKey<
     typeof StatBlockRegenerationStateSchema
   >;
+  readonly penaltyAfterDamage: Schema.optionalKey<
+    typeof StatBlockPenaltyAfterDamageStateSchema
+  >;
 }>;
 
 const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCodec =
@@ -8749,6 +8757,9 @@ const StatBlockExecutionSnapshotShapeSchema: StatBlockExecutionSnapshotShapeCode
     resourcePools: Schema.Array(StatBlockResourcePoolStateSchema),
     multipleHeads: Schema.optionalKey(StatBlockMultipleHeadsStateSchema),
     regeneration: Schema.optionalKey(StatBlockRegenerationStateSchema),
+    penaltyAfterDamage: Schema.optionalKey(
+      StatBlockPenaltyAfterDamageStateSchema,
+    ),
   });
 
 export const StatBlockExecutionSnapshotSchema: Schema.Codec<

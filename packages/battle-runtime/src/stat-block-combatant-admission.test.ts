@@ -580,6 +580,8 @@ describe("Stat Block combatant admission capability", () => {
       "automaticMagicDefense",
       "opportunityAttackReactionPerExtraHead",
       "turnDamage",
+      "absorbedDamageTypes",
+      "cannotGainHitPoints",
       "skillModifiers",
       "vulnerabilities",
       "resistances",

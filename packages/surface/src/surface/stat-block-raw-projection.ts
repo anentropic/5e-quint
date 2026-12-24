@@ -3348,6 +3348,15 @@ const RAW_TRAIT_EFFECTS: ReadonlyArray<{
       kind: "opportunity_attack_reaction_per_head_beyond_first",
     },
   },
+  {
+    // Whose space the creature shares, and the openings it fits through, are
+    // the table's to rule.
+    pattern:
+      /^The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny \w+\. The swarm can't regain Hit Points or gain Temporary Hit Points\.$/,
+    effect: {
+      kind: "cannot_regain_hit_points_or_gain_temporary_hit_points",
+    },
+  },
 ];
 
 const RAW_MULTIPLE_HEADS_TRAIT =
@@ -3371,27 +3380,26 @@ const RAW_RUNNING_WATER_DAMAGE_TRAIT =
 const RAW_SUNLIGHT_DAMAGE_TRAIT =
   /^The .+ takes (\d+) (\w+) damage if it starts its turn in sunlight\. While in sunlight, it has Disadvantage on attack rolls and ability checks\.$/;
 
+const RAW_DAMAGE_ABSORPTION_TRAIT =
+  /^Whenever the .+ is subjected to (\w+) damage, it (?:takes no damage and instead )?regains a number of Hit Points equal to the (\w+) damage dealt\.$/;
+
+const RAW_SPEED_REDUCTION_AFTER_DAMAGE_TRAIT =
+  /^If the .+ takes (\w+) damage, its Speed decreases by (\d+) feet until the end of its next turn\.$/;
+
+const RAW_ROLL_DISADVANTAGE_AFTER_DAMAGE_TRAIT =
+  /^If the .+ takes (\w+) damage, it has Disadvantage on attack rolls and ability checks until the end of its next turn\.$/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
-const parseRawTraitEffect = (
-  description: string,
-): StatBlockScopedFidelityProjection["traits"][number]["effect"] =>
-  RAW_TRAIT_EFFECTS.find(({ pattern }) => pattern.test(description))?.effect ??
-  parseRawRollAdvantageEmanation(description) ??
-  parseRawMultipleHeads(description) ??
-  parseRawRegeneration(description) ??
-  parseRawEmanationDamage(description) ??
-  parseRawGrappleDamage(description) ??
-  parseRawWeaknessDamage(description);
+const rawDamageType = (printedType: string | undefined) =>
+  DAMAGE_TYPES.find((candidate) => candidate === printedType?.toLowerCase());
 
 const rawTraitFixedDamage = (
   average: string | undefined,
   printedType: string | undefined,
 ) => {
-  const damageType = DAMAGE_TYPES.find(
-    (candidate) => candidate === printedType?.toLowerCase(),
-  );
+  const damageType = rawDamageType(printedType);
   return damageType === undefined
     ? undefined
     : { damageType, static: PositiveInteger(Number(average)) };
@@ -3512,6 +3520,36 @@ const parseRawRegeneration = (
       };
 };
 
+const parseRawDamageAbsorption = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_DAMAGE_ABSORPTION_TRAIT.exec(description);
+  const damageType = rawDamageType(match?.[1]);
+  return damageType === undefined || match?.[1] !== match?.[2]
+    ? undefined
+    : { kind: "regain_hit_points_from_damage", damageType };
+};
+
+const parseRawPenaltyAfterDamage = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const speed = RAW_SPEED_REDUCTION_AFTER_DAMAGE_TRAIT.exec(description);
+  const match =
+    speed ?? RAW_ROLL_DISADVANTAGE_AFTER_DAMAGE_TRAIT.exec(description);
+  const damageType = rawDamageType(match?.[1]);
+  if (damageType === undefined) return undefined;
+  return speed === null
+    ? {
+        kind: "attack_roll_and_ability_check_disadvantage_until_end_of_next_turn_after_damage",
+        damageType,
+      }
+    : {
+        kind: "speed_reduction_until_end_of_next_turn_after_damage",
+        damageType,
+        reductionFeet: PositiveInteger(Number(speed[2])),
+      };
+};
+
 const parseRawRollAdvantageEmanation = (
   description: string,
 ): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
@@ -3522,6 +3560,29 @@ const parseRawRollAdvantageEmanation = (
         kind: "emanation_attack_roll_and_saving_throw_advantage",
         radiusFeet: PositiveInteger(Number(radiusFeet)),
       };
+};
+
+const RAW_TRAIT_EFFECT_PARSERS = [
+  (description: string) =>
+    RAW_TRAIT_EFFECTS.find(({ pattern }) => pattern.test(description))?.effect,
+  parseRawRollAdvantageEmanation,
+  parseRawMultipleHeads,
+  parseRawRegeneration,
+  parseRawEmanationDamage,
+  parseRawGrappleDamage,
+  parseRawWeaknessDamage,
+  parseRawDamageAbsorption,
+  parseRawPenaltyAfterDamage,
+];
+
+const parseRawTraitEffect = (
+  description: string,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  for (const parse of RAW_TRAIT_EFFECT_PARSERS) {
+    const effect = parse(description);
+    if (effect !== undefined) return effect;
+  }
+  return undefined;
 };
 
 /** "If the dragon fails a saving throw, it can choose to succeed instead.", with the uses the trait's name prints. */

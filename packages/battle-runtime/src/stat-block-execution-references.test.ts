@@ -3097,6 +3097,66 @@ describe("Stat Block execution references", () => {
     ]);
   });
 
+  test("restores the penalty that damage brought on a creature", () => {
+    const actorId = combatantId("combatant:penalty-after-damage-restoration");
+    const statBlocks = [
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_water_elemental"),
+      ),
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_oni"),
+      ),
+    ] as const;
+    const [elemental, oni] = isolatedStatBlockAdmissions(actorId, statBlocks);
+    if (elemental === undefined || oni === undefined) {
+      throw new Error("Expected two admitted Stat Blocks.");
+    }
+    const elementalSnapshot = statBlockExecutionSnapshot(elemental.execution);
+    const { penaltyAfterDamage, ...withoutPenalty } = elementalSnapshot;
+    expect(penaltyAfterDamage).toEqual({
+      lastsThroughThisTurn: false,
+      lastsThroughNextTurn: false,
+    });
+    const oniSnapshot = statBlockExecutionSnapshot(oni.execution);
+    expect(oniSnapshot).not.toHaveProperty("penaltyAfterDamage");
+    const restore = (
+      elementalState: typeof elementalSnapshot,
+      oniState: typeof oniSnapshot,
+    ) =>
+      restoreStatBlockExecutionAdmissions(isolatedExecutionBattleId, actorId, [
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[0]),
+          snapshot: elementalState,
+        },
+        {
+          statBlock: projectedStatBlockRuntimeSource(statBlocks[1]),
+          snapshot: oniState,
+        },
+      ]);
+
+    const chilled = { lastsThroughThisTurn: false, lastsThroughNextTurn: true };
+    const restored = restore(
+      { ...elementalSnapshot, penaltyAfterDamage: chilled },
+      oniSnapshot,
+    );
+    if (Result.isFailure(restored)) throw new Error("Expected a restoration.");
+    expect(restored.success[0]?.execution.penaltyAfterDamage).toEqual(chilled);
+
+    const mismatched = restore(withoutPenalty, {
+      ...oniSnapshot,
+      penaltyAfterDamage: chilled,
+    });
+    if (Result.isSuccess(mismatched)) {
+      throw new Error("Expected each mismatch to be reported.");
+    }
+    expect(mismatched.failure).toMatchObject([
+      { restorationIndex: 0, reason: "penaltyAfterDamageMismatch" },
+      { restorationIndex: 1, reason: "penaltyAfterDamageMismatch" },
+    ]);
+  });
+
   test("restores an ordered cohort without resetting later-form execution scopes", () => {
     const actorId = combatantId("execution-ref-restored-cohort");
     const firstForm = monsterResourceStatBlock();

@@ -2275,6 +2275,7 @@ export function resolvedSpellDamageApplication(
     target,
     damageAmount: resolved.damageAmount,
     damageTypes: resolved.damageTypes,
+    absorbedDamage: resolved.absorbedDamage,
     hitPointMaximumDecrease,
     deathFailuresAtZeroHp: critical ? 2 : 1,
     damageDisposition,

@@ -35,6 +35,7 @@ import {
   attackDamageDispositionFill,
   statBlockWithCreatureType,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import { battleStateWithDamageAbsorptionForTest } from "./magic-resistance.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 import {
@@ -937,7 +938,10 @@ describe("Dragon's Breath initial cast admission", () => {
     );
   });
 
-  test("spends the Magic action without damaging an immune Cone target", () => {
+  test.each([
+    { absorbs: false, outcome: "spends the Magic action without damaging" },
+    { absorbs: true, outcome: "gives the damage it absorbs to" },
+  ])("$outcome an immune Cone target", ({ absorbs }) => {
     const immuneTargetId = combatantId("dragons-breath-fire-immune-target");
     const session = spellBattle({
       preparedSpells: [grantedAreaSaveDamageActionSpell()],
@@ -955,7 +959,13 @@ describe("Dragon's Breath initial cast admission", () => {
     if (endedCasterTurn.tag !== "resolved") {
       throw new Error("Expected caster End Turn to resolve.");
     }
-    const targetTurn = endedCasterTurn.state;
+    const targetTurn = absorbs
+      ? battleStateWithDamageAbsorptionForTest(
+          endedCasterTurn.state,
+          immuneTargetId,
+          "fire",
+        )
+      : endedCasterTurn.state;
     const exhaleAct = grantedAreaSaveDamageActionAct(targetTurn);
     const saveHole = requireHole(exhaleAct.initialHoles, "savingThrowOutcome");
     const saveFill = grantedAreaSaveDamageActionSavingThrowOutcomeFill(
@@ -983,7 +993,7 @@ describe("Dragon's Breath initial cast admission", () => {
     const resolved = resolveBattleSubject({
       state: targetTurn,
       subject: exhaleAct.subject,
-      fills: [saveFill, damageRollFillWithGroups(damageHole, [[4, 4, 4]])],
+      fills: [saveFill, damageRollFillWithGroups(damageHole, [[2, 2, 2]])],
     });
 
     expect(resolved).toMatchObject({
@@ -993,7 +1003,9 @@ describe("Dragon's Breath initial cast admission", () => {
     if (resolved.tag !== "resolved") {
       throw new Error("Expected damage-immune exhale to resolve.");
     }
-    expect(requireCombatant(resolved.state, immuneTargetId).hp).toBe(beforeHp);
+    expect(Number(requireCombatant(resolved.state, immuneTargetId).hp)).toBe(
+      Number(beforeHp) + (absorbs ? 6 : 0),
+    );
   });
 
   test("offers and applies zero-Hit-Point replacement for exhale damage", () => {

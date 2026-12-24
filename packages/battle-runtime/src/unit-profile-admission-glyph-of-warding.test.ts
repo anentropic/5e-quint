@@ -219,6 +219,7 @@ import {
   abilityCheckFill,
   damageRollFillWithGroups,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import { battleStateWithDamageAbsorptionForTest } from "./magic-resistance.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   empoweredEvocationUnitRef,
@@ -4796,6 +4797,19 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
         }),
       damagePips: [1, 1, 1, 1, 1] as const,
       expectedDamage: 0,
+    },
+    {
+      scenario: "damage the target absorbs",
+      createBattle: () =>
+        battleStateWithDamageAbsorptionForTest(
+          glyphBattle({
+            targetStatBlock: damageImmuneHumanoidStatBlock("thunder"),
+          }),
+          spellTargetId,
+          "thunder",
+        ),
+      damagePips: [2, 2, 2, 2, 2] as const,
+      expectedDamage: -6,
     },
   ])(
     "explosive-rune release requests and consumes spell damage reduction fills before damage: $scenario",

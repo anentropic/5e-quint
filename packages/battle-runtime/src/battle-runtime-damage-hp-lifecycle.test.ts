@@ -679,6 +679,7 @@ describe("damage and hit point lifecycle helpers", () => {
       state,
       target,
       damageAmount: 0,
+      absorbedDamage: 0,
       damageTypes: ["slashing"],
       deathFailuresAtZeroHp: 1,
     });
@@ -691,6 +692,7 @@ describe("damage and hit point lifecycle helpers", () => {
         attackerId: fighterId,
         targetId: combatantId("missing-target"),
         damageAmount: damageAmount(1),
+        absorbedDamage: 0,
         damageTypes: ["slashing"],
         deathFailuresAtZeroHp: 1,
         damageDisposition: { kind: "ordinaryDamage" },

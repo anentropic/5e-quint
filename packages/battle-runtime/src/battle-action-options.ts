@@ -462,6 +462,21 @@ export type StatBlockTraitTurnDamage =
       readonly damage: TraitTurnDamageAmount;
     };
 
+/**
+ * What damage of a type does to a creature until the end of its next turn:
+ * Freeze, or Aversion to Fire.
+ */
+export type StatBlockTraitPenaltyAfterDamage =
+  | {
+      readonly kind: "speedReduction";
+      readonly damageType: DamageType;
+      readonly reductionFeet: PositiveInteger;
+    }
+  | {
+      readonly kind: "attackRollAndAbilityCheckDisadvantage";
+      readonly damageType: DamageType;
+    };
+
 export const STAT_BLOCK_ATTACK_SECTIONS = [
   "actions",
   "legendaryActions",

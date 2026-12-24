@@ -1453,6 +1453,7 @@ function endSlowConcentrationAfterAction(
     state: state.battle.state,
     target: caster,
     damageAmount: 1,
+    absorbedDamage: 0,
     damageTypes: ["slashing"],
     deathFailuresAtZeroHp: 1,
     concentrationSavingThrow: concentrationFill,

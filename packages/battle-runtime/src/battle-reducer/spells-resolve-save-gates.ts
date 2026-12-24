@@ -2155,6 +2155,7 @@ export function resolveSaveGateDamageSpellAct(input: {
           targetId,
           damageAmount: resolvedDamage.damageAmount,
           damageTypes: resolvedDamage.damageTypes,
+          absorbedDamage: resolvedDamage.absorbedDamage,
           spellDamageReductionConsumption:
             resolvedDamage.spellDamageReductionConsumption,
         },

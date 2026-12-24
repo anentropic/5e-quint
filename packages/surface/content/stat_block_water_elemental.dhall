@@ -1,4 +1,6 @@
-{ challengeRating = 5
+let T = ./_stat_block_types.dhall
+
+in  { challengeRating = 5
 , id = "stat_block_water_elemental"
 , kind = "statBlock"
 , name = "Water Elemental"
@@ -177,14 +179,19 @@
     , { feet = { kind = "literal", value = 90 }, kind = "swim" }
     ]
   , traits =
-    [ { description =
-          "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
-      , name = "Freeze"
-      }
-    , { description =
-          "The elemental can enter an enemy's space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so."
-      , name = "Water Form"
-      }
+    [ T.speedReductionAfterDamageTrait
+        { name = "Freeze"
+        , description =
+            "If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn."
+        , damageType = "cold"
+        , reductionFeet = 20
+        }
+    , T.trait
+        { name = "Water Form"
+        , description =
+            "The elemental can enter an enemy's space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so."
+        , effectKind = None Text
+        }
     ]
   }
 }

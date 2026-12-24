@@ -167,6 +167,7 @@ describe("damage relationship decision protocol", () => {
           state: relationshipState,
           target: damageTarget,
           damageAmount: damageAmount(1),
+          absorbedDamage: 0,
           damageTypes: ["slashing"],
           deathFailuresAtZeroHp: 1,
           damageSourceId: combatantId("synthetic-ally-damager"),
