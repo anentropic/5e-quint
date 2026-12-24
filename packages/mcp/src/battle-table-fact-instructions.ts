@@ -22,6 +22,10 @@ export const STOPPED_WALK_INSTRUCTION =
 export const DAMAGE_TAKEN_REACTION_INSTRUCTION =
   "When hole.damageTakenReactionRequests is present, each entry names a creature that could take a Reaction to this damage, such as Retaliation or Hellish Rebuke. For each reactorId that this answer targets, or that is in its area, if damageSourceId is within rangeFeet of it, include one damageSourceWithinReactionRange fact {reactorId, damageSourceId, sourceProcedureRef, rangeFeet, reactorCanSeeSource}; reactorCanSeeSource says whether the reactor sees it when the damage lands, which an attacker unseen for its attack roll can be, and an entry with requiresVisibleSource needs it to be true. Without the fact that Reaction isn't offered.";
 
+/** SRD 5.2.1 "Dimension Door" (ASSUMPTIONS A172). */
+export const ACCOMPANIED_TELEPORTATION_INSTRUCTION =
+  "For an accompaniedTeleportation hole, report where the caster teleports: actorId and sourceProcedureRef from the hole, a destinationId of the table's choosing and its distanceFeet, at most hole.maxDistanceFeet. companion is null, or one willing creature of hole.companion.choices with its distanceFromCasterFeet, its own destinationId and that space's distanceFromDestinationFeet from the caster's. arrival is blocked when a creature is in a space one of them would arrive in or objects completely fill it: nobody teleports, and the next hole asks for the damage. Otherwise it is clear. Each magicSuppressionTransit has one entry per active Antimagic Field, and is [] without one.";
+
 /** A Reaction attack that waits while its target is pushed (SRD 5.2.1 "Retaliation"). */
 export const IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION =
   "When hole.attack.endsReactionIfImpossible is true, this is a Reaction attack and its target may have moved since, for example by a push that came with the damage: report the true distance and cover as they are now. A distance out of the attack's reach or range, or cover total, is a valid answer: it ends the Reaction with no attack, the Reaction stays unspent, and the battle goes on.";

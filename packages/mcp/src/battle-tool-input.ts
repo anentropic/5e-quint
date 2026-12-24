@@ -32,6 +32,7 @@ import {
 } from "./battle-lifecycle-tool-input.ts";
 
 import {
+  ACCOMPANIED_TELEPORTATION_INSTRUCTION,
   DAMAGE_TAKEN_REACTION_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
@@ -100,6 +101,7 @@ export const fillBattleHoleInputSchema = mcpObjectJsonSchemaWithCopiedObjects(
       FORCED_MOVEMENT_INSTRUCTION,
       PROJECTILE_DEFLECTION_INSTRUCTION,
       DAMAGE_TAKEN_REACTION_INSTRUCTION,
+      ACCOMPANIED_TELEPORTATION_INSTRUCTION,
       IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
       IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
       "Copy a hole's helperReachRequest or attachedMonsterReachRequest into spatialFacts when the table confirms it; without it the fill is refused.",

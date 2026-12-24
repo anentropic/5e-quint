@@ -77,6 +77,50 @@ export function reportsAsAsked(hole: Json): readonly Json[] {
   );
 }
 
+const TeleportationHoleSchema = Schema.Struct({
+  actorId: Schema.String,
+  sourceProcedureRef: Schema.String,
+  companion: Schema.Struct({ choices: Schema.Array(Schema.String) }),
+});
+
+/** Teleports the caster 60 feet away, with the companion if there is one. */
+export const teleportsAway =
+  (
+    companionId: string | null,
+    arrival: "clear" | "blocked",
+    reports: (hole: Json) => readonly Json[] = () => [],
+  ): Answer =>
+  (hole) => {
+    if (hole.kind !== "accompaniedTeleportation") return undefined;
+    const { actorId, sourceProcedureRef, companion } = Schema.decodeUnknownSync(
+      TeleportationHoleSchema,
+    )(hole);
+    if (companionId !== null && !companion.choices.includes(companionId))
+      throw new Error(`${companionId} can't be brought along.`);
+    return {
+      value: {
+        actorId,
+        sourceProcedureRef,
+        destinationId: "far-side",
+        distanceFeet: 60,
+        companion:
+          companionId === null
+            ? null
+            : {
+                combatantId: companionId,
+                disposition: "willing",
+                distanceFromCasterFeet: 5,
+                destinationId: "beside-far-side",
+                distanceFromDestinationFeet: 5,
+                magicSuppressionTransit: [],
+              },
+        arrival,
+        magicSuppressionTransit: [],
+      },
+      spatialFacts: reports(hole),
+    };
+  };
+
 const SpellTargetHoleSchema = Schema.Struct({
   spellTargetSpatialFactRequest: Schema.Struct({
     casterId: Schema.String,

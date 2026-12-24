@@ -6875,20 +6875,21 @@ export type BattleTeleportDestinationHole = {
   readonly maxDistanceFeet: MovementFeet;
   readonly requiresTableSpatialFact: true;
 };
-export type BattleAccompaniedTeleportationHole = {
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly holeInstanceKey: HoleInstanceKey;
-  readonly holeId: BattleHoleId;
-  readonly kind: "accompaniedTeleportation";
-  readonly label: string;
-  readonly actorId: CombatantId;
-  readonly maxDistanceFeet: MovementFeet;
-  /** The creatures the caster can bring, if the table finds one near enough. */
-  readonly companion: SpellTeleportationCompanion & {
-    readonly choices: readonly CombatantId[];
+export type BattleAccompaniedTeleportationHole =
+  BattleDamageTakenReactionRequests & {
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly holeInstanceKey: HoleInstanceKey;
+    readonly holeId: BattleHoleId;
+    readonly kind: "accompaniedTeleportation";
+    readonly label: string;
+    readonly actorId: CombatantId;
+    readonly maxDistanceFeet: MovementFeet;
+    /** The creatures the caster can bring, if the table finds one near enough. */
+    readonly companion: SpellTeleportationCompanion & {
+      readonly choices: readonly CombatantId[];
+    };
+    readonly requiresTableSpatialFact: true;
   };
-  readonly requiresTableSpatialFact: true;
-};
 export type BattleSpatialMeleeSpellAttackProxyPositionHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly holeInstanceKey: HoleInstanceKey;

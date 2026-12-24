@@ -1,6 +1,7 @@
 import type { BattleHole } from "@dnd/battle-runtime";
 import { Match } from "effect";
 import {
+  ACCOMPANIED_TELEPORTATION_INSTRUCTION,
   DAMAGE_TAKEN_REACTION_INSTRUCTION,
   FORCED_MOVEMENT_INSTRUCTION,
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
@@ -41,6 +42,8 @@ function spellTargetRequest(hole: BattleHole) {
 
 function requestedFactInstructions(hole: BattleHole): readonly string[] {
   if (hole.kind === "movement") return [STOPPED_WALK_INSTRUCTION];
+  if (hole.kind === "accompaniedTeleportation")
+    return [ACCOMPANIED_TELEPORTATION_INSTRUCTION];
   if (hole.kind === "abilityCheck")
     return helperReachInstructions(hole.helperReachRequest);
   if (hole.kind === "targetChoice")
