@@ -3341,6 +3341,9 @@ one. The limit is on what a creature does on its turn, so the model counts it.
   cast, so it can release it, unless the release makes an attack.
 - What it wears keeps working: its AC and the effects of worn magic items don't
   change. A creature it was grappling stays grappled until it lets go.
+- It moves only by its Fly Speed, so no part of its path climbs, swims or crawls.
+- Heat Metal can't make it drop the object, so a failed save gives it the
+  Disadvantage at once.
 - Its Speed is its Fly Speed of 10 feet, so rules that ask whether its Speed is
   0, as Dodge does, look at that. What changes its Speed for a time changes the
   10 feet: Haste makes it 20, Slow 5 and a grapple 0. What changes its Speed all
@@ -3354,7 +3357,9 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 
 The table says whether the creature fits through an opening, that it can't pass
 through a liquid's surface, and that it can't talk. It also decides where the
-creature ends up when the form ends in another creature's space.
+creature ends up when the form ends in another creature's space. The engine
+doesn't know which class features present a Holy Symbol, such as Turn Undead and
+Abjure Foes, so it still offers them, and the table turns them down.
 
 **Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Gaseous Form": "A
 willing creature you touch shape-shifts, along with everything it's wearing and

@@ -14,12 +14,14 @@ import { combatantConditions } from "./battle-reducer/combatant-conditions.ts";
 import {
   applyBattleHitPointDamage,
   breakBattleConcentration,
+  concentrationSavingThrowHole,
 } from "./battle-reducer/damage-apply.ts";
 import { damageTakenByTarget } from "./battle-reducer/damage-helpers.ts";
 import {
   battleMovementBudgetForActor,
   effectiveMovementSpeed,
 } from "./battle-reducer/movement-speed.ts";
+import { MIST_CLOUD_MOVEMENT_PATH_MESSAGE } from "./battle-reducer/movement-path.ts";
 import { representedMovementSpeedKinds } from "./battle-reducer/movement-speed-facts.ts";
 import {
   AGAINST_NONMAGICAL_EFFECT,
@@ -47,8 +49,10 @@ import {
   elapsedTimeTicks,
   movementFeet,
   movementFill,
+  readyDeclarationFillForTest,
   requireResolved,
   startBattleSessionRight,
+  testMovementPath,
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
 import {
@@ -67,20 +71,26 @@ import {
   discoverBattleActCandidates,
   discoverBattleActs,
   endTurn,
+  resolveBattleInterrupt,
   resolveBattleSubject,
   restoreBattleRuntimeContinuation,
   retainBattleRuntimeContinuation,
+  type BattleFill,
+  type BattleMovementPathActivity,
   type BattleState,
   type BattleSubject,
   type CombatantId,
 } from "./index.ts";
 import { monster } from "./stat-block-attack-rider.test-support.ts";
 import {
+  heatMetalUnitId,
   moonbeamUnitId,
   spellCasterId,
   spellTargetId,
 } from "./unit-profile-admission-catalog.test-support.ts";
 import {
+  damageRollFillWithGroups,
+  interruptDecisionFill,
   requireCombatant,
   requireHole,
   requireResultHole,
@@ -89,7 +99,10 @@ import {
 import {
   knownWillingSpellTargetFill,
   moonbeamAreaFill,
+  savingThrowOutcomeFill,
   spellAct,
+  spellManufacturedMetalObjectTargetFill,
+  spellObjectContactTargetsFill,
   spellTargetFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
@@ -177,12 +190,15 @@ function withSpeedRatio(
 
 type Flight = Partial<
   Omit<Parameters<typeof movementFill>[1], "distanceFeet" | "path">
-> & { readonly distanceFeet?: number };
+> & {
+  readonly distanceFeet?: number;
+  readonly path?: ReturnType<typeof testMovementPath>;
+};
 
 function fly(
   state: BattleState,
   actorId: CombatantId,
-  { distanceFeet = 10, speedKind = "fly", ...movement }: Flight = {},
+  { distanceFeet = 10, path, speedKind = "fly", ...movement }: Flight = {},
 ) {
   const subject = {
     tag: "runtimeCommand",
@@ -198,7 +214,7 @@ function fly(
     subject,
     fills: [
       movementFill(hole, {
-        distanceFeet,
+        ...(path === undefined ? { distanceFeet } : { path }),
         speedKind,
         provokedOpportunityAttacks: [],
         ...movement,
@@ -266,6 +282,10 @@ describe("casting Gaseous Form", () => {
     });
     expect(requireHole(act.initialHoles, "targetChoice")).toMatchObject({
       choices: [spellCasterId, spellTargetId, allyId],
+      spellTargetSpatialFactRequest: {
+        rangeFeet: 5,
+        requiresKnownWillingTarget: true,
+      },
     });
 
     const { state } = castGaseousForm(session);
@@ -404,6 +424,21 @@ describe("what the misty form gives", () => {
   });
 });
 
+describe("a misty caster's Concentration", () => {
+  test("is saved with Advantage, since the save is a Constitution one", () => {
+    const saveRollModeAfterHit = ({ state }: BattleRuntimeSession) =>
+      concentrationSavingThrowHole(
+        state,
+        requireCombatant(state, spellCasterId),
+        5,
+      )?.rollMode;
+    expect(saveRollModeAfterHit(mistyCaster())).toBe("advantage");
+    expect(
+      saveRollModeAfterHit(castGaseousForm(gaseousBattle())),
+    ).toBeUndefined();
+  });
+});
+
 describe("how a misty creature moves", () => {
   test("only by its Fly Speed of 10 feet", () => {
     const { state } = mistyCaster();
@@ -413,6 +448,20 @@ describe("how a misty creature moves", () => {
     expect(fly(state, spellCasterId, { speedKind: "walk" }).tag).toBe(
       "invalid",
     );
+  });
+
+  test("not by climbing, swimming or crawling with it", () => {
+    const { state } = mistyCaster();
+    const moves = (activity: BattleMovementPathActivity) =>
+      fly(state, spellCasterId, {
+        path: testMovementPath({ distanceFeet: 5, activity }),
+      });
+    expect(moves("ordinary").tag).toBe("resolved");
+    for (const activity of ["climbing", "swimming", "crawling"] as const)
+      expect(moves(activity)).toMatchObject({
+        tag: "invalid",
+        message: MIST_CLOUD_MOVEMENT_PATH_MESSAGE,
+      });
   });
 
   test("what changes its Speed changes its Fly Speed", () => {
@@ -505,6 +554,24 @@ describe("what a misty creature can't do", () => {
       "helpAttack",
       "endMistCloudForm",
     ]);
+  });
+
+  test("doesn't drop what Heat Metal heats, and pays for it", () => {
+    const session = gaseousBattle({
+      spellSlots: [{ spellLevel: 2, count: 1 }],
+      preparedSpells: [spellRecord(heatMetalUnitId)],
+    });
+    const heats = (state: BattleState) =>
+      heatMetalOnHeldObject(sessionWithState(session, state));
+    expect(
+      requireResultHole(heats(session.state), "objectDropResolution"),
+    ).toBeDefined();
+    const { state } = requireResolved(
+      heats(withMistCloudForm(session.state, spellTargetId)),
+    );
+    expect(effectKinds(state, spellTargetId)).toContain(
+      "selfAttackRollAndAbilityCheckRollMode",
+    );
   });
 
   test("still has its other actions", () => {
@@ -638,6 +705,62 @@ describe("how the misty form ends", () => {
     ).toBe("invalid");
   });
 
+  test("by the Magic action it readied", () => {
+    const { state } = mistyCaster();
+    const ready = discoverBattleActCandidates(state).find(
+      ({ subject }) => subjectName(subject) === "ready",
+    );
+    if (ready === undefined) throw new Error("Expected the Ready act.");
+    const declaration = requireHole(ready.initialHoles, "readyDeclaration");
+    const response = declaration.responseChoices.find(
+      (choice) =>
+        choice.kind === "action" &&
+        subjectName(choice.subject) === "endMistCloudForm",
+    );
+    if (response === undefined) throw new Error("Expected End Misty Form.");
+    const readied = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject: ready.subject,
+        fills: [
+          readyDeclarationFillForTest(
+            declaration,
+            "a foe comes near",
+            response,
+          ),
+        ],
+      }),
+    ).state;
+    expect(effectKinds(readied, spellCasterId)).toEqual(GASEOUS_FORM_EFFECTS);
+    const nextTurn = requireResolved(
+      endTurn({ state: readied, actorId: spellCasterId }),
+    ).state;
+    const reported = resolveBattleSubject({
+      state: nextTurn,
+      subject: {
+        tag: "runtimeCommand",
+        actorId: spellTargetId,
+        command: "reportReadyTrigger",
+        readiedActorId: spellCasterId,
+      },
+      fills: [],
+    });
+    const decision = requireResultHole(reported, "interruptDecision");
+    if (reported.tag !== "needsHoles") throw new Error("Expected a decision.");
+    const released = requireResolved(
+      resolveBattleInterrupt({
+        state: reported.state,
+        fill: interruptDecisionFill(decision, {
+          kind: "resolve",
+          responderId: spellCasterId,
+          choice: { kind: "releaseReadiedAction", fills: [] },
+        }),
+      }),
+    ).state;
+    expect(effectKinds(released, spellCasterId)).toEqual([]);
+    expect(fallsPending(released)).toEqual([spellCasterId]);
+  });
+
   test("on one target alone while the spell goes on for the others", () => {
     const both = withFreshTurn(
       castGaseousForm(gaseousBattle(), [spellCasterId, allyId], 4),
@@ -765,4 +888,34 @@ function moonbeamOnAlly(): BattleRuntimeSession {
     start,
     requireResolved(endTurn({ state: allyTurn, actorId: allyId })).state,
   );
+}
+
+/** Heat Metal on what the target holds, until its failed save is recorded. */
+function heatMetalOnHeldObject(session: BattleRuntimeSession) {
+  const { subject, initialHoles } = spellAct({
+    session,
+    spellId: heatMetalUnitId,
+    slotLevel: 2,
+  });
+  const resolve = (fills: readonly BattleFill[]) =>
+    resolveBattleSubject({ state: session.state, subject, fills });
+  const object = spellManufacturedMetalObjectTargetFill({
+    hole: requireHole(initialHoles, "objectTargetChoice"),
+    spellId: heatMetalUnitId,
+    casterId: spellCasterId,
+  });
+  const contact = spellObjectContactTargetsFill({
+    hole: requireResultHole(resolve([object]), "objectContactTargets"),
+    targetIds: [spellTargetId],
+    holdingOrWearing: new Map([[spellTargetId, "holding"]]),
+  });
+  const damage = damageRollFillWithGroups(
+    requireResultHole(resolve([object, contact]), "rolledDice"),
+    [[1, 1]],
+  );
+  const failedSave = savingThrowOutcomeFill(
+    requireResultHole(resolve([object, contact, damage]), "savingThrowOutcome"),
+    [{ targetId: spellTargetId, succeeded: false, withoutRoll: true }],
+  );
+  return resolve([object, contact, damage, failedSave]);
 }
