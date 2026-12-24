@@ -3487,7 +3487,7 @@ becomes a magic weapon".
 [Acid damage](packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts) ·
 [Destroyed weapons](packages/battle-runtime/src/battle-reducer/owned-weapon-custody.ts).
 
-## A181: When a Troll loses a limb, and what the limb and the loss do
+## A186: When a Troll loses a limb, and what the limb and the loss do
 
 **Assumption:** For the Troll's Loathsome Limbs:
 

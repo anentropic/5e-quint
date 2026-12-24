@@ -5,7 +5,7 @@
 // becomes a Troll Limb. The limb acts immediately after the troll's turn. The
 // troll has 1 Exhaustion level for each missing limb, and it grows replacement
 // limbs the next time it regains Hit Points."
-// ASSUMPTIONS.md A181 says how this is read.
+// ASSUMPTIONS.md A186 says how this is read.
 import {
   currentActing,
   initiativeOrder,
