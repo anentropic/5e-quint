@@ -1,4 +1,5 @@
 import type { BattleHole } from "@dnd/battle-runtime";
+import { COVER_TYPES } from "@dnd/shared/types";
 import {
   jsonSchemaRecord as record,
   jsonSchemaAlternatives as alternatives,
@@ -71,6 +72,8 @@ export function objectAttackTargetInputSchemas(
   });
 }
 
+const TARGETABLE_COVER = COVER_TYPES.filter((cover) => cover !== "total");
+
 /** The table's fact about the object, as this attack needs it. */
 function objectTargetFact(
   fact: McpOutputSchema,
@@ -95,6 +98,8 @@ function objectTargetFact(
           (range) => hasKind(range, attack.targetConstraint.kind, definitions),
         ),
       },
+      // An object behind Total Cover can't be targeted.
+      cover: { enum: TARGETABLE_COVER },
       projectileDeflectedBy:
         attack.projectileDeflectingEffectRefs === undefined
           ? false

@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  attacksFrom,
   declines,
   hits,
   misses,
   rollsTwos,
 } from "./damage-reaction-answers.test-support.ts";
+import { walksAwayFrom } from "./damage-reaction-battle.test-support.ts";
 import {
   type Answer,
+  OGRE,
   SURFACES,
   Table,
   casts,
+  hitPointsOf,
   objectDamagesOf,
 } from "./damage-reaction-table.test-support.ts";
 import {
@@ -81,6 +85,29 @@ describe.each(SURFACES)("an attack on a door on the %s surface", (surface) => {
       await table.goesOn();
     }),
   );
+
+  it("goes on after the Ogre's Opportunity Attack in the middle of the turn", () =>
+    Table.play(surface, doorBattle("barbarian"), async (table) => {
+      const door = new Door();
+      await breaks(table, door, [["Attack action with Longsword", 6]]);
+      const provoked = await table.act(
+        ({ label }) => label === "Move",
+        [walksAwayFrom(OGRE)],
+      );
+      const hit = await table.react(provoked, "opportunityAttack", [
+        attacksFrom("barbarian", 5),
+        hits,
+        rollsTwos,
+        declines,
+      ]);
+      expect(hitPointsOf(hit, "barbarian")).toBeLessThan(
+        hitPointsOf(provoked, "barbarian") ?? 0,
+      );
+      await table.passes(hit, []);
+      await breaks(table, door, [["Attack action with Unarmed Strike", 5]]);
+      expect(door.hitPoints).toBe(49);
+      await table.goesOn();
+    }));
 
   it("each strike of a Flurry of Blows can hit it", () =>
     Table.play(surface, doorBattle("monk"), async (table) => {
