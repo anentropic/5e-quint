@@ -4,34 +4,16 @@
 // counts the copies that spent it, and Battle keeps it on each weapon.
 import type { CharacterBattleCreatureInitWeaponAttack } from "@dnd/battle-runtime";
 import {
-  characterEquipmentItemSourceFromId,
-  characterEquipmentItemStockKey,
   ownedCopiesQuantity,
   spentWeaponDawnUses,
   type CharacterBuildEquipment,
-  type CharacterEquipmentItemId,
 } from "@dnd/character-creation-runtime/consumer-protocol";
 
 import type { CharacterBattleWeaponAttackInitProjection } from "./battle-character-build-projection.ts";
-
-/** The owned item a battle weapon is a copy of: `<item>`, `<item>#2` and so on. */
-export function ownedItemIdOfWeapon(
-  { owned }: Pick<CharacterBuildEquipment, "owned">,
-  objectId: string | undefined,
-): CharacterEquipmentItemId | undefined {
-  return owned.flatMap((item) =>
-    (item.kind === "catalogItem" || item.kind === "authoredCatalogItem") &&
-    (objectId === item.itemId || objectId?.startsWith(`${item.itemId}#`))
-      ? [item.itemId]
-      : [],
-  )[0];
-}
-
-export function weaponStockKey(itemId: CharacterEquipmentItemId): string {
-  return characterEquipmentItemStockKey(
-    characterEquipmentItemSourceFromId(itemId),
-  );
-}
+import {
+  ownedItemIdOfWeapon,
+  weaponStockKey,
+} from "./owned-weapon-object-id.ts";
 
 /**
  * The character's weapons, with the use of each copy spent or ready. Copies of

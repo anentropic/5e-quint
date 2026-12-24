@@ -36,6 +36,7 @@ import {
   battleAreaId,
   battleId,
   battleObjectId,
+  battleProcedureExecutionRefForTest,
   battleStateWithAllocatedEffectForTest,
   battleTablePositionId,
   characterSeed,
@@ -642,10 +643,34 @@ describe("the Lightning damage of a Javelin of Lightning's hit", () => {
   });
 
   test("is what the hit deals", () => {
-    const session = boltSession();
+    const plain = boltSession();
+    const session = withState(
+      plain,
+      battleStateWithAllocatedEffectForTest({
+        state: plain.state,
+        ownerId: targetId,
+        effect: {
+          kind: "damageResistance",
+          sourceProcedureRef: battleProcedureExecutionRefForTest("resistance"),
+          sourceCombatantId: targetId,
+          damageType: "lightning",
+          expiresAt: { kind: "untilDispelled" },
+        },
+      }),
+    );
+    // The target's Resistance halves Lightning damage, and not Piercing.
+    expect(meleeHitDamage(session, "piercing")).toBe(6 + 3);
+    expect(meleeHitDamage(session, "lightning")).toBe(4);
+  });
+
+  /** What a melee hit that rolls a 6 and adds 3 deals to the target. */
+  function meleeHitDamage(
+    session: BattleRuntimeSession,
+    damageType: "piercing" | "lightning",
+  ) {
     const melee = attackSubjects(session).find(
       ({ attackDamageType, thrown: isThrown }) =>
-        attackDamageType === "lightning" && !isThrown,
+        attackDamageType === damageType && !isThrown,
     );
     if (melee === undefined) throw new Error("Expected the attack.");
     const { subject } = melee;
@@ -663,8 +688,14 @@ describe("the Lightning damage of a Javelin of Lightning's hit", () => {
       ),
       "rolledDice",
     );
-    expect(damage.label).toMatch(/lightning/i);
-  });
+    const result = table.tryAnswer(
+      subject,
+      damageRollFillWithGroups(damage, [[6]]),
+    );
+    if (result.tag !== "settled" || !("session" in result))
+      throw new Error(`Expected the hit to settle, got ${result.tag}.`);
+    return damageTo(session, result.session, targetId);
+  }
 
   test("joins the types another feature offers, and replaces only its own", () => {
     const { weapon } = javelin();

@@ -12,14 +12,12 @@ import type {
   BattleResolutionInputForSubject,
   BattleResolutionResult,
   BattleState,
+  CharacterBattleCreatureState,
 } from "../battle-state-execution.ts";
 import type { BattleObjectId, CombatantId } from "../identity.ts";
 import { spendAttackAction } from "./attack-resolution.ts";
 import { stateWithWeaponChangeAfterReplacedAttack } from "./attack-weapon-change.ts";
-import {
-  characterBoundWeaponAttacks,
-  isCharacterBattleCreatureState,
-} from "./creature-state-queries.ts";
+import { characterBoundWeaponAttacks } from "./creature-state-queries.ts";
 import {
   itemAreaSaves,
   resolveItemAreaDamage,
@@ -44,30 +42,21 @@ export function resolveWeaponBoltThrow(
 ): BattleResolutionResult {
   const { state, subject, fills } = input;
   const { actorId, weaponObjectId } = subject;
-  const thrower = boltThrower(state, actorId);
-  const attack =
-    thrower === undefined
-      ? undefined
-      : characterBoundWeaponAttacks(thrower).find(
-          (candidate) => candidate.weaponObjectId === weaponObjectId,
-        );
-  const throwable =
-    thrower === undefined || attack === undefined
-      ? undefined
-      : throwableWeapon(state, thrower, attack);
-  if (throwable === undefined)
+  const thrown = thrownWeapon(state, subject);
+  if (thrown === undefined)
     return invalidResult(
       state,
       "staleSubject",
       "The weapon can't be thrown as a bolt now.",
     );
+  const { thrower, throwable } = thrown;
   const hole = boltSaveHole(state, actorId, throwable);
   const [saveFill, ...damageFills] = fills;
   if (saveFill === undefined) return needsHolesResult(state, subject, [hole]);
   const saves = boltSaves(state, actorId, hole, saveFill);
   if (Result.isFailure(saves))
     return invalidResult(state, "invalidFill", saves.failure);
-  const paid = stateAfterBolt(state, actorId, throwable);
+  const paid = stateAfterBolt(state, thrower, throwable);
   if (Result.isFailure(paid))
     return invalidResult(state, "staleSubject", paid.failure);
   const { damageType, dice, dieSize } = throwable.bolt.damage;
@@ -84,6 +73,25 @@ export function resolveWeaponBoltThrow(
     fills: damageFills,
     objectIgnitions: [],
   });
+}
+
+/** The thrower and the weapon named, when it can become a bolt now. */
+function thrownWeapon(
+  state: BattleState,
+  { actorId, weaponObjectId }: WeaponBoltThrowSubject,
+):
+  | {
+      readonly thrower: CharacterBattleCreatureState;
+      readonly throwable: ThrowableWeapon;
+    }
+  | undefined {
+  const thrower = boltThrower(state, actorId);
+  if (thrower === undefined) return undefined;
+  const attack = characterBoundWeaponAttacks(thrower).find(
+    (candidate) => candidate.weaponObjectId === weaponObjectId,
+  );
+  const throwable = attack && throwableWeapon(state, thrower, attack);
+  return throwable && { thrower, throwable };
 }
 
 /** The saves of the target and of every other creature in the Line. */
@@ -116,13 +124,15 @@ function boltSaves(
  */
 function stateAfterBolt(
   state: BattleState,
-  actorId: CombatantId,
+  thrower: CharacterBattleCreatureState,
   { attack, draw }: ThrowableWeapon,
 ): Result.Result<BattleState, string> {
+  const { combatantId: actorId } = thrower;
+  const spent = stateWithBoltSpent(state, thrower, attack.weaponObjectId);
   const inHand =
     draw === null
-      ? { tag: "applied" as const, state }
-      : stateWithOwnedWeaponChange(state, actorId, draw);
+      ? { tag: "applied" as const, state: spent }
+      : stateWithOwnedWeaponChange(spent, actorId, draw);
   if (inHand.tag === "invalid") return Result.fail(inHand.message);
   const paid = spendAttackAction(inHand.state, actorId, attack, {
     kind: "acceptedAttack",
@@ -130,22 +140,16 @@ function stateAfterBolt(
   return paid.tag === "invalid"
     ? Result.fail(paid.message)
     : Result.succeed(
-        stateWithBoltSpent(
-          stateWithWeaponChangeAfterReplacedAttack(paid.state, actorId),
-          actorId,
-          attack.weaponObjectId,
-        ),
+        stateWithWeaponChangeAfterReplacedAttack(paid.state, actorId),
       );
 }
 
 /** The use is spent on the weapon itself, wherever its owner keeps it. */
 function stateWithBoltSpent(
   state: BattleState,
-  actorId: CombatantId,
+  owner: CharacterBattleCreatureState,
   weaponObjectId: BattleObjectId,
 ): BattleState {
-  const owner = state.combatants.get(actorId);
-  if (!isCharacterBattleCreatureState(owner)) return state;
   const { attack, offHandAttack, otherOwnedWeaponAttacks } = owner.origin;
   const spent = (weapon: BoundCharacterWeaponAttackActionOption) =>
     weapon.weaponObjectId === weaponObjectId
@@ -153,7 +157,7 @@ function stateWithBoltSpent(
       : weapon;
   return {
     ...state,
-    combatants: new Map(state.combatants).set(actorId, {
+    combatants: new Map(state.combatants).set(owner.combatantId, {
       ...owner,
       origin: {
         ...owner.origin,
