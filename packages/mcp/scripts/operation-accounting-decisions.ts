@@ -401,6 +401,33 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "action.extinguishFire": account(
+      "operation",
+      "action.extinguishFire",
+      at(
+        "packages/battle-runtime/src/battle-reducer/extinguish-fire.ts",
+        "resolveExtinguishFire",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "action.stanchWound": account(
+      "operation",
+      "action.stanchWound",
+      at(
+        "packages/battle-runtime/src/battle-reducer/stanch-wound.ts",
+        "resolveStanchWound",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "action.detachCreature": account(
+      "operation",
+      "action.detachCreature",
+      at(
+        "packages/battle-runtime/src/battle-reducer/detach-monster.ts",
+        "resolveDetachMonster",
+      ),
+      REASONS.admittedSubject,
+    ),
     "actionSpell.cast": account(
       "dispatch",
       "actionSpell.cast",
@@ -790,6 +817,33 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/spell-effect-cleanup-procedures.ts",
         "resolveDisperseTranslatingPersistentAreaCommand",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.endBurningForEnvironment": account(
+      "operation",
+      "runtimeCommand.endBurningForEnvironment",
+      at(
+        "packages/battle-runtime/src/battle-reducer/extinguish-fire.ts",
+        "resolveEndBurningForEnvironment",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.endAttachment": account(
+      "operation",
+      "runtimeCommand.endAttachment",
+      at(
+        "packages/battle-runtime/src/battle-reducer/detach-monster.ts",
+        "resolveEndAttachment",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.detachFromCreature": account(
+      "operation",
+      "runtimeCommand.detachFromCreature",
+      at(
+        "packages/battle-runtime/src/battle-reducer/detach-monster.ts",
+        "resolveDetachFromCreature",
       ),
       REASONS.admittedSubject,
     ),
@@ -1430,6 +1484,33 @@ export const OPERATION_ACCOUNTING = {
     "action.shove": account(
       "operation",
       "action.shove",
+      at(
+        "packages/battle-runtime/src/battle-reducer/readied-release.ts",
+        "resolveReleaseReadiedActionCommand",
+      ),
+      "Release resolves the retained action subject. The ChatGPT route must narrow that subject to its named action tool before calling the shared runtime resolver.",
+    ),
+    "action.extinguishFire": account(
+      "operation",
+      "action.extinguishFire",
+      at(
+        "packages/battle-runtime/src/battle-reducer/readied-release.ts",
+        "resolveReleaseReadiedActionCommand",
+      ),
+      "Release resolves the retained action subject. The ChatGPT route must narrow that subject to its named action tool before calling the shared runtime resolver.",
+    ),
+    "action.stanchWound": account(
+      "operation",
+      "action.stanchWound",
+      at(
+        "packages/battle-runtime/src/battle-reducer/readied-release.ts",
+        "resolveReleaseReadiedActionCommand",
+      ),
+      "Release resolves the retained action subject. The ChatGPT route must narrow that subject to its named action tool before calling the shared runtime resolver.",
+    ),
+    "action.detachCreature": account(
+      "operation",
+      "action.detachCreature",
       at(
         "packages/battle-runtime/src/battle-reducer/readied-release.ts",
         "resolveReleaseReadiedActionCommand",
@@ -4146,6 +4227,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/effect-execution-ref.ts",
         "allocateBattleEffectOccurrenceForCreature",
+      ),
+      REASONS.binding,
+    ),
+    heldChargedItem: account(
+      "internal",
+      "heldChargedItem",
+      at(
+        "packages/battle-runtime/src/battle-reducer/held-item-saving-throw.ts",
+        "heldItemSavingThrowEffect",
       ),
       REASONS.binding,
     ),

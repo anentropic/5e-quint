@@ -215,6 +215,7 @@ const SUBJECTS_AFTER_TURN_END_TRAIT_DAMAGE: ReadonlySet<BattleRuntimeCommand> =
   new Set([
     "endTurn",
     "endConcentration",
+    "persistentAreaSaveDamageSave",
     "releaseReadiedSpell",
     "reportReadyTrigger",
     "reportEmanationAuraMembers",

@@ -38,6 +38,10 @@ export function spatialFactRequest(hole: BattleHole): {
     return { request: hole.sizeChangeSpaceRequest, count: exactly(1) };
   if ("meleeAttackerDistanceRequest" in hole)
     return { request: hole.meleeAttackerDistanceRequest, count: exactly(1) };
+  if ("attachedMonsterReachRequest" in hole)
+    return { request: hole.attachedMonsterReachRequest, count: exactly(1) };
+  if (hole.kind === "abilityCheck")
+    return { request: hole.helperReachRequest, count: exactly(1) };
   if ("traitTurnDamageRequest" in hole)
     return traitTurnDamageFactRequest(hole.traitTurnDamageRequest);
 
@@ -51,8 +55,10 @@ export function spatialFactRequest(hole: BattleHole): {
 }
 
 export function traitTurnDamageInstructions(
-  request: Parameters<typeof traitTurnDamageFactRequest>[0],
+  hole: BattleHole,
 ): readonly string[] {
+  if (!("traitTurnDamageRequest" in hole)) return [];
+  const request = hole.traitTurnDamageRequest;
   if (request.kind === "creatureInHarmfulPlace")
     return [
       `Supply exactly one spatialFacts entry matching traitTurnDamageRequest, with inPlace true when the creature is in ${

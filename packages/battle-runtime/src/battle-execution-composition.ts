@@ -19,6 +19,7 @@ import type {
   BattleState,
   BattleAcceptedSubjectReplayEvidence,
   BattleInterruptRouteOptions,
+  BattleObjectOutcomeAccumulation,
 } from "./battle-state-execution.ts";
 import type { BattleSubject } from "./battle-subjects.ts";
 import {
@@ -78,6 +79,7 @@ import {
   normalizeBattleGrapples,
   procedureIsOpen,
 } from "./battle-reducer/creature-state-leaves.ts";
+import { normalizeBattleMonsterHolds } from "./battle-reducer/monster-holds.ts";
 import { battleStateWithReconciledActionBar } from "./battle-reducer/turn-action-bar.ts";
 
 const BATTLE_ATTACK_ROUTE_RESOLVERS = {
@@ -492,6 +494,10 @@ function battleResolutionWithExecutionSnapshot(
                         continuation.admittedMovement,
                       ),
                       ...acceptedSubjectReplayEvidence(continuation),
+                      ...optionalProperty(
+                        "objectOutcomes",
+                        continuation.objectOutcomes,
+                      ),
                       ...(continuation.handledInterruptTrigger !== undefined
                         ? {
                             handledInterruptTrigger:
@@ -519,7 +525,7 @@ function snapshotBattleProcedureResolution(
   return resultWithCommittedState(
     inputState,
     { ...result, state, snapshot: snapshotBattleFromState(state) },
-    normalizeBattleGrapples,
+    normalizeBattleHolds,
   );
 }
 
@@ -535,11 +541,20 @@ export function completeBattleResolution(
   return { ...result, state, snapshot: snapshotBattleFromState(state) };
 }
 
-/** Any procedure can end a grapple, by leaving its grappler Incapacitated. */
+/** The battle without the grapples and other holds that have ended. */
+function normalizeBattleHolds(state: BattleState): BattleState {
+  return normalizeBattleMonsterHolds(normalizeBattleGrapples(state));
+}
+
+/**
+ * Any procedure can end a grapple: by leaving its grappler Incapacitated, or
+ * by taking the body part that holds it, as when a Wild Shape form ends. One
+ * that kills a creature ends its attachments.
+ */
 function stateAfterCompletedProcedure(state: BattleState): BattleState {
   const ended = battleStateWithoutTerminalAttunementBenefits(state);
   return battleStateWithReconciledActionBar(
-    normalizeBattleGrapples(
+    normalizeBattleHolds(
       procedureIsOpen(ended)
         ? ended
         : battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
@@ -570,6 +585,7 @@ function continuationMetadata(
     BattleState["subjectResolutionPhase"],
     { readonly kind: "subjectContinuation" }
   >["admittedMovement"];
+  readonly objectOutcomes?: BattleObjectOutcomeAccumulation;
 } & BattleAcceptedSubjectReplayEvidence {
   if (
     result.tag === "invalid" ||
@@ -580,18 +596,21 @@ function continuationMetadata(
       admittedMovement: undefined,
     };
   }
+  const phase = result.state.subjectResolutionPhase;
   return {
     ...(pendingSubject !== null &&
-    sameBattleSubject(
-      result.state.subjectResolutionPhase.subject,
-      pendingSubject,
-    )
-      ? acceptedSubjectReplayEvidence(result.state.subjectResolutionPhase)
+    sameBattleSubject(phase.subject, pendingSubject)
+      ? {
+          ...acceptedSubjectReplayEvidence(phase),
+          // A frame of the stack keeps them instead, once there is one.
+          ...(result.state.interruptStack.length === 0
+            ? optionalProperty("objectOutcomes", phase.objectOutcomes)
+            : {}),
+        }
       : {}),
     handledInterruptTrigger:
-      result.state.subjectResolutionPhase.handledInterruptTrigger ??
-      handledInterruptTrigger,
-    admittedMovement: result.state.subjectResolutionPhase.admittedMovement,
+      phase.handledInterruptTrigger ?? handledInterruptTrigger,
+    admittedMovement: phase.admittedMovement,
   };
 }
 
