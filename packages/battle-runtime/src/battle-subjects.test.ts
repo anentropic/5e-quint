@@ -187,6 +187,11 @@ describe("BattleSubject identity", () => {
           "restore_spark",
         ),
       },
+      rollHeldItemDestruction: {
+        instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
+          "runtime-command-held-wand",
+        ),
+      },
       consumeHeldPotion: {
         instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
           "runtime-command-held-potion",
@@ -215,6 +220,11 @@ describe("BattleSubject identity", () => {
         originId: targetId,
         auraRef: targetProcedureRef,
         memberIds: [actorId],
+      },
+      reportLightExposure: {
+        creatureId: targetId,
+        light: "sunlight",
+        inLight: true,
       },
       releaseReadiedAction: { reactorId: targetId },
       releaseReadiedAttack: {
@@ -304,6 +314,7 @@ describe("BattleSubject identity", () => {
         sourceCombatantId: targetId,
       },
       endPersistentAreaTraitForEnvironment: { areaId },
+      endBurningForEnvironment: { targetId },
       linkedDefenseResistanceDamageShareSeparation: { effectRef, targetId },
       fixedCostMovementReplacement: { effectRef },
       grantedAreaSaveDamageAction: { effectRef },
@@ -327,6 +338,8 @@ describe("BattleSubject identity", () => {
       resolveGrantedFlightEnd: { targetId },
       resolveMeleeHitRetaliatoryDamage: { targetId, retaliatorId: targetId },
       creatureFalls: { fallingCreatureId: targetId },
+      detachFromCreature: { effectRef, targetId },
+      endAttachment: { effectRef, targetId },
     } as const satisfies Record<
       BattleRuntimeCommand,
       Readonly<Record<string, unknown>>
@@ -397,6 +410,9 @@ describe("BattleSubject identity", () => {
       escapeSpellRestraint: { targetId, effectRef },
       shakeAwakeFromStagedCondition: {},
       shakeAwakeFromAreaControl: {},
+      stanchWound: { targetId, effectRef },
+      detachCreature: { targetId, effectRef },
+      extinguishFire: {},
     } as const satisfies Record<
       BattleSubjectAction,
       Readonly<Record<string, unknown>>

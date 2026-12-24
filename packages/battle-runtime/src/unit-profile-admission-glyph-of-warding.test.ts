@@ -128,6 +128,8 @@ import type {
   BattleSpellDamageRollAbilityModifierOption,
 } from "./battle-reducer/spell-damage-roll-ability-modifier.ts";
 import { statBlockId } from "@dnd/shared/game-facts";
+import type { StatBlockRecord } from "@dnd/surface/surface/types";
+import { mediumAssassin } from "./assassin.test-support.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
   BattleHoleSchema,
@@ -339,6 +341,8 @@ const glyphStoredWebAreaId = battleAreaId("glyph-stored-web-area");
 const glyphStoredBlackTentaclesAreaId = battleAreaId(
   "glyph-stored-black-tentacles-area",
 );
+const glyphStoredWallAreaId = battleAreaId("glyph-stored-wall-area");
+const glyphStoredWindWallAreaId = battleAreaId("glyph-stored-wind-wall-area");
 const glyphStoredGustOfWindAreaId = battleAreaId(
   "glyph-stored-gust-of-wind-area",
 );
@@ -479,6 +483,36 @@ const GLYPH_STORED_AREA_ONGOING_RELEASE_CASES = [
       glyphStoredAreaChoiceFill(requireReleaseHole(holes, "spellAreaChoice"), {
         kind: "anchoredPointOriginGroundSquareArea",
         areaId: glyphStoredBlackTentaclesAreaId,
+        originAnchor,
+      }),
+    ],
+  },
+  {
+    label: "Wall of Fire",
+    spellId: "wall_of_fire",
+    slotLevel: 4,
+    procedure: "persistentAreaSaveDamage",
+    effectKind: "persistentAreaSaveDamage",
+    areaId: glyphStoredWallAreaId,
+    fillsFromHoles: (holes, originAnchor = glyphStoredAreaOriginAnchor) => [
+      glyphStoredAreaChoiceFill(requireReleaseHole(holes, "spellAreaChoice"), {
+        kind: "anchoredPointOriginWallArea",
+        areaId: glyphStoredWallAreaId,
+        originAnchor,
+      }),
+    ],
+  },
+  {
+    label: "Wind Wall",
+    spellId: "wind_wall",
+    slotLevel: 3,
+    procedure: "persistentAreaSaveDamage",
+    effectKind: "persistentAreaSaveDamage",
+    areaId: glyphStoredWindWallAreaId,
+    fillsFromHoles: (holes, originAnchor = glyphStoredAreaOriginAnchor) => [
+      glyphStoredAreaChoiceFill(requireReleaseHole(holes, "spellAreaChoice"), {
+        kind: "anchoredPointOriginWallArea",
+        areaId: glyphStoredWindWallAreaId,
         originAnchor,
       }),
     ],
@@ -6053,6 +6087,109 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     expect(Number(damagedTarget?.hp)).toBe(1);
   });
 
+  test("explosive-rune release offers it to whoever shares the damage through Warding Bond", () => {
+    const relentlessEndurance = unitLibrary.requireUnit(
+      orcRelentlessEnduranceUnitId,
+    );
+    const session = spellBattle({
+      preparedSpells: [],
+      spellSlots: [],
+      targetHp: 50,
+      targetMaxHp: 50,
+      casterHp: 2,
+      casterMaxHp: 50,
+      casterResources: [{ unit: relentlessEndurance }],
+      casterUnitRefs: [
+        {
+          unit: relentlessEndurance,
+          supportProfiles: [ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE],
+        },
+      ],
+    });
+    const state = battleStateWithAllocatedEffectForTest({
+      state: stateWithGlyphEffect(
+        requireCompletedGlyphEffect({
+          anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
+        }),
+        session.state,
+      ),
+      ownerId: spellTargetId,
+      effect: {
+        kind: "linkedDefenseResistanceDamageShare",
+        sourceProcedureRef: battleProcedureExecutionRefForTest("warding-bond"),
+        sourceCombatantId: spellCasterId,
+        expiresAt: { kind: "duration", durationTicks: elapsedTimeTicks(100) },
+      },
+    });
+    const [effect] = glyphEffects(state);
+    if (effect === undefined) throw new Error("Expected the glyph.");
+    const profile = requireGlyphExplosiveRuneProfile();
+    const release = (
+      damageDispositions: readonly ReturnType<
+        typeof attackDamageDispositionFill
+      >[],
+    ) =>
+      releaseGlyphExplosiveRune({
+        state,
+        profile,
+        witness: {
+          kind: "tableWitnessedGlyphExplosiveRuneRelease",
+          triggerOccurrence: glyphTriggerOccurrenceWitness(
+            glyphEffectRef(state),
+          ),
+          coveredAreaId: glyphCoveredAreaId,
+          areaMembership: {
+            kind: "creaturesInArea",
+            affectedTargetIds: [spellTargetId],
+            savingThrowOutcomes: [
+              glyphSavingThrowOutcomeFillForTargets({
+                state,
+                effect,
+                targetIds: [spellTargetId],
+                outcomes: [
+                  {
+                    targetId: spellTargetId,
+                    succeeded: false,
+                    withoutRoll: true,
+                  },
+                ],
+              }),
+            ],
+            damageRoll: glyphDamageRollFill(
+              glyphExplosiveRuneDamageRollHole({ profile, effect }),
+              [[4, 4, 4, 4, 4]],
+            ),
+            spellDamageReductionRolls: [],
+            concentrationSavingThrows: [],
+            damageDispositions,
+            saveGatedConditionWithRepeatDamageRepeatSaves: [],
+          },
+        },
+      });
+    const pending = release([]);
+    if (pending.tag !== "needsHoles") throw new Error("Expected the choice.");
+    const disposition = requireReleaseHole(
+      pending.holes,
+      "attackDamageDisposition",
+    );
+    const casterHpAfter = disposition.choices.map((choice) => {
+      const released = release([
+        attackDamageDispositionFill(disposition, choice),
+      ]);
+      if (released.tag !== "released") throw new Error("Expected the release.");
+      return [
+        choice.kind,
+        Number(requireCombatant(released.state, spellCasterId).hp),
+      ];
+    });
+
+    expect(disposition.targetId).toBe(spellCasterId);
+    expect(casterHpAfter).toEqual([
+      ["ordinaryDamage", 0],
+      ["zeroHitPointReplacement", 1],
+    ]);
+  });
+
   test("explosive-rune release rejects duplicate Hideous Laughter repeat-save fills", () => {
     const baseSession = glyphBattleSession({
       preparedSpells: [spellRecord(saveGatedConditionWithRepeatUnitId)],
@@ -7672,6 +7809,7 @@ function glyphReplayProcedure(
 
 describe("Glyph of Warding explosive rune: spell damage roll ability modifiers", () => {
   const RUNE_TARGET_HP = 60;
+  const ASSASSIN_HP = 97;
   type RuneCaster = Pick<
     Parameters<typeof spellBattle>[0],
     | "casterClassLevels"
@@ -7712,6 +7850,8 @@ describe("Glyph of Warding explosive rune: spell damage roll ability modifiers",
     readonly profile?: GlyphExplosiveRuneReleaseProfile;
     /** Who has the caster's Bestow Curse damage curse. */
     readonly cursedTargetIds?: readonly CombatantId[];
+    /** The Stat Block of the creature that fails its save. */
+    readonly targetStatBlock?: StatBlockRecord;
   }) {
     const glyphState = stateWithGlyphEffect(
       requireCompletedGlyphEffect({
@@ -7725,6 +7865,9 @@ describe("Glyph of Warding explosive rune: spell damage roll ability modifiers",
         extraTargetIds: [thunderwaveSecondTargetId],
         extraTargetHp: RUNE_TARGET_HP,
         extraTargetMaxHp: RUNE_TARGET_HP,
+        ...(input.targetStatBlock === undefined
+          ? {}
+          : { targetStatBlock: input.targetStatBlock }),
       }),
     );
     const [effect] = glyphEffects(glyphState);
@@ -7868,6 +8011,20 @@ describe("Glyph of Warding explosive rune: spell damage roll ability modifiers",
     expect(
       release(glyphDamageRollFill(hole, [[4, 4, 4, 4, 4], [7]])),
     ).toMatchObject({ tag: "invalidWitness" });
+  });
+
+  // RAW: monsters-A-Z.md, "Assassin", "Evasion": "only half damage if it
+  // fails".
+  test("halves the rune's damage for an Assassin that fails its save", () => {
+    const { release, rolledFours } = triggeredRune({
+      caster: evokerCaster(),
+      damageType: "fire",
+      targetStatBlock: mediumAssassin,
+    });
+    // 5d8 rolled as 4s is 20.
+    expect(hpAfter(release(rolledFours()), spellTargetId)).toBe(
+      ASSASSIN_HP - 10,
+    );
   });
 
   test("rejects the modifier named twice on the rune's roll", () => {

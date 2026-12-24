@@ -140,6 +140,7 @@ import { buildStatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog";
 import type {
   AreaDirectEffectAtom,
   AuthoredExecutableProcedure,
+  ClassName,
   DamageType,
   EffectAtom,
   Size,
@@ -740,6 +741,29 @@ export function characterSpellInvocationRefForProcedureRefForTest(
   );
 }
 
+/** The free cast that a feat or species trait gives of its own spell. */
+export function spellAccessFreeCastRefForTest(
+  session: BattleRuntimeSession,
+  actorId: CombatantId,
+  spellId: string,
+): Extract<SpellInvocationRef, { readonly tag: "spellAccessFreeCast" }> {
+  for (const { procedureRef } of session.context.characters.get(actorId)
+    ?.spellPresentationSources ?? []) {
+    const ref = characterSpellInvocationRefForProcedureRefForTest(
+      session,
+      actorId,
+      procedureRef,
+    );
+    if (
+      ref.tag === "spellAccessFreeCast" &&
+      ref.spellId === spellId &&
+      ref.source.tag === "spellAccess"
+    )
+      return ref;
+  }
+  throw new Error(`Expected ${actorId}'s own free cast of ${spellId}.`);
+}
+
 export function characterSpellProcedureRefMatchesSpellForTest(
   session: BattleRuntimeSession,
   actorId: CombatantId,
@@ -827,6 +851,14 @@ export function spellInvocationRefsEqualForTest(
           right.source,
         ) &&
         invocation.resourcePoolRef === right.resourcePoolRef,
+      heldItemCharges: (invocation) =>
+        right.tag === "heldItemCharges" &&
+        spellInvocationSourceRefsEqualForTest(
+          invocation.source,
+          right.source,
+        ) &&
+        invocation.castLevel === right.castLevel &&
+        invocation.coneLengthFeet === right.coneLengthFeet,
       armorOfShadows: () => right.tag === "armorOfShadows",
       spellEffect: (invocation) =>
         right.tag === "spellEffect" &&
@@ -4160,7 +4192,10 @@ export function grappleOutcomeFill(
   return {
     kind: "grappleOutcome",
     holeId: hole.holeId,
-    value: { succeeded },
+    value:
+      hole.mode === "grappleSave"
+        ? { succeeded, withoutRoll: true }
+        : { succeeded },
     ...(selectedRelationshipFacts === undefined
       ? {}
       : { relationshipFacts: selectedRelationshipFacts }),
@@ -4210,6 +4245,7 @@ export function savingThrowOutcomeFill(
     readonly rollMode?: AttackRollMode;
     readonly rolledD20s?: TestD20RolledD20s;
     readonly withoutRoll?: true;
+    readonly failedByFiveOrMore?: boolean;
     readonly d20TestRerolls?: Extract<
       BattleFill,
       { readonly kind: "savingThrowOutcome" }
@@ -4269,6 +4305,7 @@ function d20TestSavingThrowOutcomeValue(outcome: {
   readonly rollMode?: AttackRollMode;
   readonly rolledD20s?: TestD20RolledD20s;
   readonly withoutRoll?: true;
+  readonly failedByFiveOrMore?: boolean;
   readonly d20TestRerolls?: Extract<
     BattleFill,
     { readonly kind: "savingThrowOutcome" }
@@ -4301,6 +4338,9 @@ function d20TestSavingThrowOutcomeValue(outcome: {
     targetId: outcome.targetId,
     succeeded: outcome.succeeded,
     d20TestRoll,
+    ...(outcome.failedByFiveOrMore === undefined
+      ? {}
+      : { failedByFiveOrMore: outcome.failedByFiveOrMore }),
     ...(outcome.d20TestRerolls === undefined
       ? {}
       : { d20TestRerolls: outcome.d20TestRerolls }),
@@ -5299,6 +5339,24 @@ export function statBlockRecord(): NonSwarmStatBlockRecord {
   );
 }
 
+/** A Goblin with the Balor's Legendary Resistance, small enough to grapple. */
+export function legendaryGoblinStatBlock(): StatBlockRecord {
+  const goblin = statBlockRecord();
+  const legendaryResistance = assertStatBlockForTest(
+    statBlockCatalog,
+    statBlockId("stat_block_balor"),
+  ).statBlock.traits?.find(
+    ({ name }) => name === "Legendary Resistance (3/Day)",
+  );
+  if (legendaryResistance === undefined) {
+    throw new Error("Expected the Balor's Legendary Resistance.");
+  }
+  return {
+    ...goblin,
+    statBlock: { ...goblin.statBlock, traits: [legendaryResistance] },
+  };
+}
+
 export function expectCasterDerivedArmorClassSourceRejectedAtStatBlockDecodeBoundary(
   record: StatBlockRecord,
 ): void {
@@ -5966,7 +6024,7 @@ export function cunningStrikeFeature(input?: {
   );
 }
 
-function evasionFeature(input?: {
+export function evasionFeature(input?: {
   readonly ability?: "dex" | "con";
 }): NonNullable<
   Extract<
@@ -7164,6 +7222,7 @@ export function wizardVsRogueBattle(input: {
 }
 
 export function wizardSpellcasting(input?: {
+  readonly className?: ClassName;
   readonly cantrips?: readonly SpellRecord[];
   readonly preparedSpells?: readonly SpellRecord[];
   readonly spellSlots?: NonNullable<
@@ -7193,7 +7252,7 @@ export function wizardSpellcasting(input?: {
   return {
     spellcastingSource: {
       tag: "classSpellcasting",
-      className: "wizard",
+      className: input?.className ?? "wizard",
       abilityModifier: 3,
     },
     proficiencyBonus: proficiencyBonus(2),
@@ -7214,7 +7273,8 @@ export function wizardSpellcasting(input?: {
   };
 }
 
-function dexHalfDamageCantrip(): SpellRecord {
+/** A cantrip whose Dexterity save halves its damage. */
+export function dexHalfDamageCantrip(): SpellRecord {
   const spell = spellRecord("acid_splash");
   if (spell.mechanics.family !== "activation") {
     throw new Error("Expected Acid Splash activation spell.");
@@ -7582,6 +7642,7 @@ export function applyIsolatedHpDamageForTest(
     state: { combatants: new Map([[target.combatantId, target]]) },
     target,
     damageAmount,
+    damageTypes: ["slashing"],
     ...context,
   }).damaged;
 }

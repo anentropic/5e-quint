@@ -93,6 +93,8 @@ import type {
   CantripSpellInvocationResource,
   NoSpellInvocationResource,
   LeveledSpellAccess,
+  PointOriginWallTargeting,
+  PointOriginDeflectingWallTargeting,
   RollModifierSpellSaveGate,
   SaveGatedConditionSpellTargeting,
   SaveGatedDamageSpellTargeting,
@@ -922,7 +924,10 @@ export type SaveGatedAreaControlSpellProcedureExecution =
  * What a stationary damage area does to a creature that saves against it. The
  * save halves the damage of Insect Plague's swarm, which obscures its Sphere;
  * Black Tentacles' square of ground damages and restrains a creature that
- * fails, and does nothing to one that succeeds.
+ * fails, and does nothing to one that succeeds. Wall of Fire asks for a save
+ * that halves its damage only as it appears: a creature that enters it, or
+ * ends its turn by it, takes the damage without one. Wind Wall harms a creature
+ * only as it appears; the wall that stays deflects projectiles.
  */
 type StationaryPersistentAreaHazardFacts =
   | {
@@ -944,6 +949,24 @@ type StationaryPersistentAreaHazardFacts =
         readonly kind: "pointOriginGroundSquare";
         readonly sideFeet: MovementFeet;
       };
+      readonly damage: {
+        readonly expr: DiceExpr;
+        readonly damageType: Extract<DamageType, "bludgeoning">;
+      };
+    }
+  | {
+      readonly hazard: { readonly kind: "damageWithoutSaveAfterAppearance" };
+      readonly ability: "dex";
+      readonly targeting: PointOriginWallTargeting;
+      readonly damage: {
+        readonly expr: DiceExpr;
+        readonly damageType: Extract<DamageType, "fire">;
+      };
+    }
+  | {
+      readonly hazard: { readonly kind: "deflectingWindAfterAppearance" };
+      readonly ability: "str";
+      readonly targeting: PointOriginDeflectingWallTargeting;
       readonly damage: {
         readonly expr: DiceExpr;
         readonly damageType: Extract<DamageType, "bludgeoning">;
@@ -988,6 +1011,84 @@ export type OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution =
     /** The spell, for "Combining Spell Effects" with its halved Speed. */
     readonly spellCombiningKey: SpellCombiningKey;
   };
+
+// Something the spell puts in a space and that stays there, affecting enemies
+// near it (Guardian of Faith): an enemy saves when it enters the area for the
+// first time on a turn and when it starts its turn there, against damage the
+// spell fixes, and the spell ends once it has dealt so much damage in all.
+export type SpatialManifestationPersistentAreaSaveDamageSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly ability: "dex";
+    readonly access: LeveledSpellAccess;
+    readonly damage: SpatialManifestationPersistentAreaDamage;
+    readonly dc: DcSource;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: SpatialManifestationPersistentAreaLifecycle;
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: Extract<
+      SpellTargeting,
+      { readonly kind: "unoccupiedSpaceOriginEmanation" }
+    >;
+    /** The spell, for "Combining Spell Effects" between overlapping castings. */
+    readonly spellCombiningKey: SpellCombiningKey;
+  };
+
+// Something the spell puts in a space that its caster moves when they move on
+// their turn (Conjure Animals): the caster may force a creature they see to
+// save when it comes within reach of the pack, enters the area around it or
+// ends its turn there, against damage that a success avoids; and the caster has
+// Advantage on some saving throws while they are near it.
+export type CasterMoveRepositionPersistentAreaSaveDamageSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly ability: "dex";
+    readonly access: LeveledSpellAccess;
+    readonly damage: CasterMoveRepositionPersistentAreaDamage;
+    readonly dc: DcSource;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: CasterMoveRepositionPersistentAreaLifecycle;
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: Extract<
+      SpellTargeting,
+      { readonly kind: "unoccupiedSpaceOriginEmanation" }
+    >;
+    /** The spell, for "Combining Spell Effects" between overlapping castings. */
+    readonly spellCombiningKey: SpellCombiningKey;
+  };
+
+/** The save damage of a pack its caster moves, rolled at each failed save. */
+export type CasterMoveRepositionPersistentAreaDamage = {
+  readonly expr: DiceExpr;
+  readonly damageType: DamageType;
+};
+
+/**
+ * How far the caster can move a pack on their turn, and the ability whose
+ * saving throws they have Advantage on while they are within so many feet of it.
+ */
+export type CasterMoveRepositionPersistentAreaLifecycle = {
+  readonly kind: "casterMoveReposition";
+  readonly maxMoveFeet: MovementFeet;
+  readonly casterSavingThrowAdvantage: {
+    readonly ability: Ability;
+    readonly withinFeet: MovementFeet;
+  };
+};
+
+/** A manifestation's save damage: an amount the spell fixes, never rolled. */
+export type SpatialManifestationPersistentAreaDamage = {
+  readonly amount: PositiveInteger;
+  readonly damageType: DamageType;
+};
+
+/** How a manifestation ends before its duration: once it has dealt this much damage in all. */
+export type SpatialManifestationPersistentAreaLifecycle = {
+  readonly kind: "spatialManifestation";
+  readonly endsAfterTotalDamage: PositiveInteger;
+};
 
 /**
  * A moving Emanation's save damage: the caster picks its type at casting
@@ -2043,6 +2144,8 @@ export interface SpellProcedureExecutionByProcedure {
     | StationaryPersistentAreaSaveDamageSpellProcedureExecution
     | SourceTurnTranslationPersistentAreaSaveDamageSpellProcedureExecution
     | OriginAttachedPersistentAreaSaveDamageSpellProcedureExecution
+    | SpatialManifestationPersistentAreaSaveDamageSpellProcedureExecution
+    | CasterMoveRepositionPersistentAreaSaveDamageSpellProcedureExecution
     | CollisionRepositionPersistentAreaSaveDamageSpellProcedureExecution
     | DirectedRepositionPersistentAreaSaveDamageSpellProcedureExecution;
   readonly compelledNextTurnBehavior: CompelledNextTurnBehaviorSpellProcedureExecution;

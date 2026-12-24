@@ -27,7 +27,9 @@ import { frightenedRollHasDisadvantage } from "./frightened-source-sight.ts";
 // "Disadvantage" (one of each cancels, however many there are), and "Help
 // [Action]" (the ally "has Advantage on the next ability check they make with
 // the chosen skill or tool"); .references/srd-5.2.1/playing-the-game.md,
-// "Initiative" ("they make a Dexterity check").
+// "Initiative" ("they make a Dexterity check"); .references/srd-5.2.1/
+// monsters-A-Z.md, "Kobold Warrior", Sunlight Sensitivity ("While in sunlight,
+// the kobold has Disadvantage on ability checks and attack rolls").
 import { combatantConditions } from "./combatant-conditions.ts";
 import { Match } from "effect";
 import {
@@ -64,6 +66,8 @@ import {
   creatureSizeChangeStrengthRollMode,
 } from "./creature-size-change-effects.ts";
 import { abilityIsCursed } from "./spell-curse.ts";
+import { combatantStatBlockAbilityCheckRollModes } from "./druid-wild-shape.ts";
+import { combatantIsInLight } from "./light-exposure.ts";
 import { TEMPORARY_ABILITY_CHECK_ROLL_MODE_SKILL } from "./domain-constants.ts";
 import { activeOngoingFeatureAbilityCheckRollModes } from "./creature-state-queries.ts";
 
@@ -82,7 +86,9 @@ export const ABILITY_CHECK_ROLL_MODE_SOURCES = [
   "temporaryRollModeEffect",
   "skillFeature",
   "conditionEndFeature",
+  "escapedGrapple",
   "initiativeFeature",
+  "statBlockTrait",
   "help",
 ] as const;
 export type AbilityCheckRollModeSource =
@@ -98,6 +104,8 @@ type AbilityCheckContextBase = {
   readonly ability: Ability;
   /** The condition the check is made to end, when it is made to end one. */
   readonly endingCondition?: Condition;
+  /** The roll mode the grapple itself gives a check to escape it (Mimic). */
+  readonly grappleRollMode?: "disadvantage";
 };
 
 /** A check of an ability alone, with no skill and nothing it looks for. */
@@ -397,6 +405,21 @@ function conditionEndFeatureContributions(
   );
 }
 
+// Sunlight Sensitivity, on the roller's own Stat Block or its form's.
+function statBlockTraitContributions(
+  state: BattleState,
+  roller: BattleCreatureState,
+): readonly AbilityCheckRollModeContribution[] {
+  return combatantStatBlockAbilityCheckRollModes(state, roller).flatMap(
+    ({ light, mode }) =>
+      contributionsWhen(
+        combatantIsInLight(roller, light),
+        "statBlockTrait",
+        mode,
+      ),
+  );
+}
+
 /**
  * Every source that reaches the roller's check, leaving out a Help benefit:
  * a check uses that benefit up, so only `abilityCheckRoll`, which also gives
@@ -432,6 +455,12 @@ export function abilityCheckRollModeContributions(
     ...markingCreatureRiderContributions(state, rollerId, context.ability),
     ...skillContributions(state, roller, rollerId, context),
     ...conditionEndFeatureContributions(roller, context.endingCondition),
+    ...statBlockTraitContributions(state, roller),
+    ...contributionsWhen(
+      context.grappleRollMode !== undefined,
+      "escapedGrapple",
+      context.grappleRollMode ?? "normal",
+    ),
   ];
 }
 

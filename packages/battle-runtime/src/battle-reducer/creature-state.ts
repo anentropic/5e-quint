@@ -11,6 +11,7 @@ import {
   heldItemChargePoolInitIssue,
   initializeHeldItemChargePool,
 } from "../held-item-charge-pool.ts";
+import { heldItemSpellAccessInitIssue } from "../held-item-spell-access.ts";
 import { traverseValidation } from "@dnd/shared/validation";
 import { admitVersatileMeleeDamage } from "../weapon-melee-grip-damage.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-natural-one-reroll
@@ -99,6 +100,7 @@ import {
   characterBattleResourceInitFromAdmissionInput,
   characterBattleSpellbookRitualSpellAccessInitIssue,
   characterSpellcastingStateInitIssue,
+  isHeldItemSpellAccessInit,
   characterSpellcastingExecutionState,
   characterSpellcastingState,
   classSpellcastingInits,
@@ -122,10 +124,11 @@ import type { BattleDruidWildShapeKnownFormRuntime } from "../druid-wild-shape-k
 import {
   boundUnitFeatureProcedureFactsFromProfile,
   characterExecutionFromUnits,
-  characterExecutionWithHeldConsumable,
+  characterExecutionWithHeldItem,
   type CharacterProcedureBinding,
 } from "../character-execution-admission.ts";
 import type { CharacterExecutionState } from "../character-execution-vocabulary.ts";
+import { heldItemProcedureKind } from "../held-item-procedure.ts";
 import type { BattleUnitSupportProfileIssue } from "../unit-feature-support.ts";
 import {
   type BattleCreatureKnockOutLifecycle,
@@ -160,6 +163,7 @@ export {
   characterResourceSnapshot,
   closeLegendaryActionWindow,
   combatantCanTakeActions,
+  combatantCanTakeOpportunityAttackReaction,
   combatantCanTakeReactions,
   combatantOriginSnapshot,
   combatantSnapshot,
@@ -633,6 +637,12 @@ function attunementResourceCapacityLoss(
   classLevels: CharacterBattleCreatureState["origin"]["classLevels"],
 ): number {
   if (before === undefined || after === undefined) return 0;
+  // A spell's free castings don't depend on what the creature is attuned to.
+  if (
+    before.spellAccessFreeCast !== undefined ||
+    after.spellAccessFreeCast !== undefined
+  )
+    return 0;
   const oldMaximum = characterBattleResourceMaxUses({ ...before, classLevels });
   const newMaximum = characterBattleResourceMaxUses({ ...after, classLevels });
   return oldMaximum === undefined || newMaximum === undefined
@@ -930,7 +940,7 @@ export function battleCreatureStateAdmissionFromInit(
       origin: {
         kind: "character",
         characterId: creatureInit.characterId,
-        execution: characterExecutionWithSelectedConsumable(
+        execution: characterExecutionWithSelectedHeldItem(
           execution.success.execution,
           creatureInit,
         ),
@@ -1353,7 +1363,19 @@ function characterBattleLoadoutIssues(
     ...characterBattleLoadoutTwoHandedGripIssues(creatureInit),
     ...characterBattleLoadoutHandStateIssues(creatureInit),
     ...characterBattleHeldItemHandIssues(creatureInit),
+    ...characterBattleHeldItemSpellAccessIssues(creatureInit),
   ];
+}
+
+function characterBattleHeldItemSpellAccessIssues({
+  heldItemChargePool,
+  spellcasting,
+}: CharacterBattleCreatureInit): BattleStateInitLeafIssue[] {
+  const message = heldItemSpellAccessInitIssue(
+    heldItemChargePool,
+    (spellcasting?.spellAccesses ?? []).filter(isHeldItemSpellAccessInit),
+  );
+  return message === null ? [] : [{ tag: "battleStateInitIssue", message }];
 }
 
 function characterBattleLoadoutShieldOffhandIssues(
@@ -1392,19 +1414,21 @@ function characterBattleLoadoutTwoHandedGripIssues(
   return [];
 }
 
-function characterExecutionWithSelectedConsumable(
+function characterExecutionWithSelectedHeldItem(
   execution: CharacterExecutionState,
-  {
-    heldConsumable,
-    selectedLoadout,
-  }: Pick<CharacterBattleCreatureInit, "heldConsumable" | "selectedLoadout">,
+  creatureInit: Pick<
+    CharacterBattleCreatureInit,
+    "heldConsumable" | "heldItemChargePool" | "selectedLoadout"
+  >,
 ): CharacterExecutionState {
-  return heldConsumable === undefined || selectedLoadout.heldItem === undefined
+  const { heldItem } = creatureInit.selectedLoadout;
+  const kind = heldItemProcedureKind(creatureInit);
+  return kind === undefined || heldItem === undefined
     ? execution
-    : characterExecutionWithHeldConsumable(
-        execution,
-        selectedLoadout.heldItem.instanceId,
-      );
+    : characterExecutionWithHeldItem(execution, {
+        kind,
+        instanceId: heldItem.instanceId,
+      });
 }
 
 function characterBattleHeldItemHandIssues(

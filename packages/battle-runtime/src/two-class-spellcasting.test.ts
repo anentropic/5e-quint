@@ -1,5 +1,7 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL_ACCESS.SOURCE_SCOPED_CASTING
+import { statBlockId } from "@dnd/shared/game-facts";
 import { classLevel } from "@dnd/shared/types";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { classSpellListForSpellcastingClassRecord } from "@dnd/surface/surface/unit-catalog";
 import { Result } from "effect";
 import { expect, test } from "vitest";
@@ -23,6 +25,7 @@ import {
   spellSaveDcForCaster,
   startBattle,
   startBattleSessionRight,
+  statBlockCatalog,
   statBlockCreatureInit,
   unitLibrary,
   wizardSpellcasting,
@@ -32,6 +35,7 @@ import {
   retainBattleRuntimeContinuation,
   type BattleState,
 } from "./index.ts";
+import type { CharacterBattleSpellcastingInit } from "./character-battle-resources.ts";
 import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
 import {
   casterClass,
@@ -156,18 +160,18 @@ test("a readied spell keeps its class through a saved battle until its release",
   ]);
 });
 
+const favoredEnemyHuntersMark = {
+  sourceUnitId: unitLibrary.requireUnit("ranger_favored_enemy").id,
+  spell: spellRecord("hunters_mark"),
+};
+
 test("a spell a class feature prepares belongs to that feature's class", () => {
-  const huntersMark = {
-    sourceUnitId: unitLibrary.requireUnit("ranger_favored_enemy").id,
-    spell: spellRecord("hunters_mark"),
-  };
-  const favoredEnemy = { resources: [rangerFavoredEnemyResource()] };
   const session = startBattleSessionRight(
     twoClassCaster(
       casterClass("wizard", 3),
       casterClass("ranger", 1),
-      favoredEnemy,
-      { featurePreparedSpells: [huntersMark] },
+      { resources: [rangerFavoredEnemyResource()] },
+      { featurePreparedSpells: [favoredEnemyHuntersMark] },
     ),
   );
 
@@ -177,20 +181,204 @@ test("a spell a class feature prepares belongs to that feature's class", () => {
     { source: { tag: "classSpellcasting", className: "ranger" } },
     { source: { tag: "classSpellcasting", className: "ranger" } },
   ]);
-
-  const withoutRanger = startBattle(
-    twoClassCaster(
-      casterClass("wizard", 3),
-      casterClass("cleric", 1),
-      favoredEnemy,
-      { featurePreparedSpells: [huntersMark] },
-    ),
-  );
-  expect(
-    Result.isFailure(withoutRanger) &&
-      battleInitializationIssueMessage(withoutRanger.failure),
-  ).toContain("Feature-prepared spells require their class's Spellcasting.");
 });
+
+const clericLevels = [
+  { className: "wizard", level: classLevel(1) },
+  { className: "cleric", level: classLevel(2) },
+] as const;
+const turnUndead = unitLibrary.requireUnit("cleric_turn_undead");
+const turnUndeadSeed = {
+  classLevels: clericLevels,
+  unitFeatures: [characterBattleFeatureInitForTest(turnUndead, clericLevels)],
+  resources: [
+    {
+      unit: unitLibrary.requireUnit("cleric_channel_divinity"),
+      usesRemaining: 2,
+    },
+  ],
+};
+
+test.each([
+  {
+    feature: "Turn Undead",
+    className: "cleric",
+    seed: turnUndeadSeed,
+    spellcasting: {},
+    issue:
+      "A class feature's spell save DC requires that class's Spellcasting.",
+  },
+  {
+    feature: "Favored Enemy",
+    className: "ranger",
+    seed: { resources: [rangerFavoredEnemyResource()] },
+    spellcasting: { featurePreparedSpells: [favoredEnemyHuntersMark] },
+    issue: "Feature-prepared spells require their class's Spellcasting.",
+  },
+  {
+    feature: "Armor of Shadows",
+    className: "warlock",
+    seed: {},
+    spellcasting: {
+      invocationSpellAccesses: [
+        {
+          tag: "armorOfShadowsMageArmor",
+          spell: spellRecord("mage_armor"),
+        },
+      ],
+    },
+    issue: "Armor of Shadows and Book of Shadows require Warlock spellcasting.",
+  },
+  {
+    feature: "Book of Shadows",
+    className: "warlock",
+    seed: {},
+    spellcasting: {
+      bookOfShadowsSpellAccesses: [
+        {
+          tag: "bookOfShadows",
+          bookPresence: { tag: "onPerson" },
+          cantrips: [
+            spellRecord("poison_spray"),
+            spellRecord("chill_touch"),
+            spellRecord("starry_wisp"),
+          ],
+          ritualSpells: [
+            spellRecord("detect_magic"),
+            spellRecord("detect_poison_and_disease"),
+          ],
+          spellcastingFocus: "book_of_shadows",
+        },
+      ],
+    },
+    issue: "Armor of Shadows and Book of Shadows require Warlock spellcasting.",
+  },
+] as const)(
+  "$feature is refused when only another class's Spellcasting is listed",
+  ({ className, seed, spellcasting, issue }) => {
+    const start = (
+      listed: Parameters<typeof twoClassCaster>[3] = {},
+    ): ReturnType<typeof startBattle> =>
+      startBattle(
+        twoClassCaster(
+          casterClass("wizard", 3),
+          casterClass(className, 1),
+          seed,
+          { ...spellcasting, ...listed },
+        ),
+      );
+    expect(Result.isSuccess(start())).toBe(true);
+
+    const onlyWizard = start({
+      spellcastingSource: {
+        tag: "classSpellcasting",
+        className: "wizard",
+        abilityModifier: 3,
+      },
+    });
+    expect(
+      Result.isFailure(onlyWizard) &&
+        battleInitializationIssueMessage(onlyWizard.failure),
+    ).toContain(issue);
+  },
+);
+
+const paladinLevels = [{ className: "paladin", level: classLevel(9) }] as const;
+const druidLevels = [{ className: "druid", level: classLevel(3) }] as const;
+
+test.each([
+  { feature: "Turn Undead", className: "cleric", seed: turnUndeadSeed },
+  {
+    feature: "Abjure Foes",
+    className: "paladin",
+    seed: {
+      classLevels: paladinLevels,
+      unitFeatures: [
+        characterBattleFeatureInitForTest(
+          unitLibrary.requireUnit("paladin_abjure_foes"),
+          paladinLevels,
+        ),
+      ],
+      resources: [
+        {
+          unit: unitLibrary.requireUnit("paladin_channel_divinity"),
+          usesRemaining: 2,
+        },
+      ],
+    },
+  },
+  {
+    feature: "Land's Aid",
+    className: "druid",
+    seed: {
+      classLevels: druidLevels,
+      unitFeatures: [
+        characterBattleFeatureInitForTest(
+          unitLibrary.requireUnit("druid_lands_aid"),
+          druidLevels,
+        ),
+      ],
+      resources: [
+        { unit: unitLibrary.requireUnit("druid_wild_shape"), usesRemaining: 2 },
+      ],
+      druidWildShapeAvailableForms: ["cat", "rat", "spider", "wolf"].map(
+        (form) =>
+          assertStatBlockForTest(
+            statBlockCatalog,
+            statBlockId(`stat_block_${form}`),
+          ),
+      ),
+    },
+  },
+] as const)(
+  "$feature is refused without any class's Spellcasting",
+  ({ className, seed }) => {
+    const issueWith = (
+      spellcasting: Pick<
+        CharacterBattleSpellcastingInit,
+        "spellcastingSource" | "spellSlots"
+      >,
+    ) => {
+      const started = startBattle({
+        battleId: battleId("save-dc-without-spellcasting"),
+        combatants: [
+          characterSeed({
+            initiative: 20,
+            attack: null,
+            ...seed,
+            spellcasting: {
+              ...wizardSpellcasting({ cantrips: [], preparedSpells: [] }),
+              ...spellcasting,
+            },
+          }),
+          statBlockCreatureInit({ initiative: 10 }),
+        ],
+      });
+      return Result.isFailure(started)
+        ? battleInitializationIssueMessage(started.failure)
+        : null;
+    };
+
+    expect(
+      issueWith({
+        spellcastingSource: {
+          tag: "classSpellcasting",
+          className,
+          abilityModifier: 3,
+        },
+        spellSlots: [{ spellLevel: 1, count: 2 }],
+      }),
+    ).toBeNull();
+    expect(
+      issueWith({
+        spellcastingSource: { tag: "spellAccessOnly" },
+        spellSlots: [],
+      }),
+    ).toBe(
+      "A class feature's spell save DC requires that class's Spellcasting.",
+    );
+  },
+);
 
 test("Circle Spells belong to the Druid's Spellcasting", () => {
   const circleSpells = unitLibrary.requireUnit(
@@ -233,7 +421,8 @@ test("Circle Spells belong to the Druid's Spellcasting", () => {
   }
 });
 
-test("a Magic Initiate spell's save DC uses the feat's ability", () => {
+/** Magic Initiate (Wizard) with Charisma +2, whose level 1 spell is Burning Hands. */
+function magicInitiateBurningHands() {
   const magicInitiate = unitLibrary.requireUnit("feat_magic_initiate_wizard");
   const wizard = unitLibrary.requireUnit("class_wizard");
   if (
@@ -244,78 +433,105 @@ test("a Magic Initiate spell's save DC uses the feat's ability", () => {
   ) {
     throw new Error("Expected the Magic Initiate and Wizard units.");
   }
-  const session = startBattleSessionRight({
-    battleId: battleId("magic-initiate-save-dc"),
-    combatants: [
-      characterSeed({
-        initiative: 20,
-        attack: null,
-        classLevels: [{ className: "cleric", level: classLevel(1) }],
-        resources: [
-          {
-            unit: magicInitiate,
-            spellAccessFreeCast: {
-              spellId: spellRecord("burning_hands").id,
-              count: 1,
-            },
-            usesRemaining: 1,
-          },
-        ],
-        spellcasting: {
-          ...wizardSpellcasting({
-            cantrips: [spellRecord("sacred_flame")],
-            preparedSpells: [],
-          }),
-          spellcastingSource: {
-            tag: "classSpellcasting",
-            className: "cleric",
-            abilityModifier: 1,
-          },
-          spellAccesses: [
-            {
-              source: {
-                tag: "feat",
-                sourceUnit: magicInitiate,
-                spellList: {
-                  className: wizard.className,
-                  ...classSpellListForSpellcastingClassRecord(wizard),
-                },
-              },
-              spellcastingAbilityModifier: 3,
-              cantrips: [spellRecord("acid_splash"), spellRecord("light")],
-              levelOneSpell: spellRecord("burning_hands"),
-            },
-          ],
+  const burningHands = spellRecord("burning_hands");
+  return {
+    resource: {
+      unit: magicInitiate,
+      spellAccessFreeCast: { spellId: burningHands.id, count: 1 },
+      usesRemaining: 1,
+    },
+    spellAccess: {
+      source: {
+        tag: "feat",
+        sourceUnit: magicInitiate,
+        spellList: {
+          className: wizard.className,
+          ...classSpellListForSpellcastingClassRecord(wizard),
         },
-      }),
-      statBlockCreatureInit({ initiative: 10 }),
-    ],
-  });
+      },
+      spellcastingAbilityModifier: 2,
+      cantrips: [spellRecord("acid_splash"), spellRecord("light")],
+      levelOneSpell: burningHands,
+    },
+  } as const;
+}
+
+test("a Magic Initiate spell's save DC uses the feat's ability", () => {
+  const { resource, spellAccess } = magicInitiateBurningHands();
+  const session = startBattleSessionRight(
+    twoClassCaster(
+      casterClass("cleric", 1, { cantrips: [spellRecord("sacred_flame")] }),
+      casterClass("druid", 3),
+      { resources: [resource] },
+      { spellAccesses: [spellAccess] },
+    ),
+  );
 
   expect(saveDcsOf(session, "sacred_flame")).toEqual([11]);
-  expect(saveDcsOf(session, "acid_splash")).toEqual([13]);
-  expect(saveDcsOf(session, "burning_hands")).toEqual([13]);
+  expect(saveDcsOf(session, "acid_splash")).toEqual([12]);
+  expect(saveDcsOf(session, "burning_hands")).toEqual([12]);
+});
+
+/** The save DC of each way to cast the spell without a slot. */
+function freeCastSaveDcsOf(session: Session, spellId: string) {
+  const procedureRefs = new Set(
+    castsOf(session, spellId).flatMap(({ invocation, procedureRef }) =>
+      invocation.tag === "spellAccessFreeCast" ? [procedureRef] : [],
+    ),
+  );
+  return [...procedureRefs].map((procedureRef) =>
+    spellSaveDcForCaster(session.state, fighterId, procedureRef),
+  );
+}
+
+test("Magic Initiate's free cast is the feat's, not that of a class that prepares the spell", () => {
+  const { resource, spellAccess } = magicInitiateBurningHands();
+  const spells = { preparedSpells: [spellRecord("burning_hands")] };
+  const session = startBattleSessionRight(
+    twoClassCaster(
+      casterClass("sorcerer", 1, spells),
+      casterClass("wizard", 3, spells),
+      { resources: [resource] },
+      { spellAccesses: [spellAccess] },
+    ),
+  );
+
+  expect(freeCastSaveDcsOf(session, "burning_hands")).toEqual([12]);
+  // With a slot, the spell is cast through either class or the feat.
+  expect(new Set(saveDcsOf(session, "burning_hands"))).toEqual(
+    new Set([11, 12, 13]),
+  );
+});
+
+test("a class feature's free cast is that of its own class", () => {
+  const session = startBattleSessionRight(
+    twoClassCaster(
+      casterClass("wizard", 3, {
+        preparedSpells: [spellRecord("hunters_mark")],
+      }),
+      casterClass("ranger", 1),
+      { resources: [rangerFavoredEnemyResource()] },
+      { featurePreparedSpells: [favoredEnemyHuntersMark] },
+    ),
+  );
+  const classesCasting = (tag: "spellSlot" | "spellAccessFreeCast") =>
+    castsOf(session, "hunters_mark").flatMap(({ invocation }) =>
+      invocation.tag === tag && invocation.source.tag === "classSpellcasting"
+        ? [invocation.source.className]
+        : [],
+    );
+
+  expect(classesCasting("spellAccessFreeCast")).toEqual(["ranger"]);
+  expect(classesCasting("spellSlot")).toEqual(["wizard", "ranger"]);
 });
 
 test("Turn Undead uses the Cleric's spell save DC", () => {
-  const turnUndead = unitLibrary.requireUnit("cleric_turn_undead");
-  const classLevels = [
-    { className: "wizard", level: classLevel(1) },
-    { className: "cleric", level: classLevel(2) },
-  ] as const;
   const session = startBattleSessionRight(
-    twoClassCaster(casterClass("wizard", 3), casterClass("cleric", 1), {
-      classLevels,
-      unitFeatures: [
-        characterBattleFeatureInitForTest(turnUndead, classLevels),
-      ],
-      resources: [
-        {
-          unit: unitLibrary.requireUnit("cleric_channel_divinity"),
-          usesRemaining: 2,
-        },
-      ],
-    }),
+    twoClassCaster(
+      casterClass("wizard", 3),
+      casterClass("cleric", 1),
+      turnUndeadSeed,
+    ),
   );
 
   expect(

@@ -108,7 +108,9 @@ import { spellcastingSlotPoolForProgression } from "./multiclass-spell-slots.ts"
 import {
   backgroundToolChoiceSpec,
   classFeatureGrantChoiceHoles,
+  classFeatureOccurrenceLevels,
   classSpellcastingChoiceHoles,
+  isClassFeatureProficiencySelectionForGrant,
   choiceOptionIdsFitHole,
   choiceSelectionOptionIds,
   choiceSelectionMatchesHole,
@@ -196,6 +198,7 @@ import {
   isWizardSpellcastingCreation,
   type ReadableClassSpellcasting,
 } from "./class-spellcasting.ts";
+import { preparedSpellsFitListExpansions } from "./prepared-spell-list-expansion.ts";
 import {
   languageFromCreationChoiceOptionId,
   languageFromSurfaceLanguageId,
@@ -816,6 +819,14 @@ export function executableSupportIssues(
       { tag: "preparedSpellSelectionMismatch" },
     ),
     ...expectedValueIssue(
+      selectedPreparedSpellsFitSpellListExpansions(
+        selections,
+        dependencies.classFactsByUnitId.value,
+        unitLibrary,
+      ),
+      { tag: "preparedSpellListExpansionExceeded" },
+    ),
+    ...expectedValueIssue(
       finalizedWizardSpellbookSelectionsAreDistinct(selections),
       { tag: "duplicateWizardSpellbookSelection" },
     ),
@@ -1217,6 +1228,24 @@ function selectedPreparedSpellsAreInSelectedSpellbook(
       preparedSpellsAreInSpellbook(selections, spellcasting)
     );
   });
+}
+
+function selectedPreparedSpellsFitSpellListExpansions(
+  selections: FinalizedCharacterSelections,
+  classFactsByUnitId: ClassFactsByUnitId,
+  unitLibrary: UnitCatalog,
+): boolean {
+  return [...classFactsByUnitId].every(([classUnitId, facts]) =>
+    preparedSpellsFitListExpansions({
+      facts,
+      classLevel: classLevelForUnit(selections.progression, classUnitId),
+      preparedSpellIds: selectedUnitRefsForChoiceSource(
+        unitChoiceSelections(selections),
+        unitSource(classUnitId, CLASS_PREPARED_SPELL_CHOICE_KEY),
+      ),
+      unitLibrary,
+    }),
+  );
 }
 
 function preparedSpellsAreInSpellbook(
@@ -1849,6 +1878,11 @@ function unsupportedFinalizationCauseMessage(
       { tag: "preparedSpellSelectionMismatch" },
       () =>
         "Finalized prepared spells must be selected from the spellbook and match available Spell Slot levels.",
+    ),
+    Match.when(
+      { tag: "preparedSpellListExpansionExceeded" },
+      () =>
+        "Finalized prepared spells from added spell lists exceed what gained and replaced prepared spells allow.",
     ),
     Match.when(
       { tag: "duplicateWizardSpellbookSelection" },
@@ -3992,24 +4026,30 @@ function supportedFinalizationChoiceHoles(
         )
         .map((grant) => ({
           classUnitId,
+          featureGrants: facts.featureGrants,
           grant,
         })),
     )
-    .flatMap(({ classUnitId, grant }) =>
+    .flatMap(({ classUnitId, featureGrants, grant }) =>
       classFeatureGrantChoiceHoles(grant.unitId, input.unitLibrary, {
         grantLevel: grant.level,
         progression: input.selections.progression,
-        classLevel: classLevelForUnit(
-          input.selections.progression,
-          classUnitId,
+        ...classFeatureOccurrenceLevels(
+          featureGrants,
+          grant,
+          classLevelForUnit(input.selections.progression, classUnitId),
+          input.unitLibrary,
         ),
         ownedSkillExpertise: skillExpertiseFromChoiceSelections(
           input.selections.choices,
           input.unitLibrary,
           (selection) =>
-            selection.kind === "unitChoice" &&
-            selection.source.unitId === grant.unitId &&
-            selection.source.choiceKey === CLASS_FEATURE_PROFICIENCY_CHOICE_KEY,
+            isClassFeatureProficiencySelectionForGrant(
+              selection,
+              grant.unitId,
+              grant.level,
+              input.unitLibrary,
+            ),
         ),
         ownedSkillProficiencies: selectedSkillProficiencies(
           input.selections,

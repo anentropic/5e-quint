@@ -1,3 +1,6 @@
+import { firstMeleeAttack } from "./attack-roll-spatial.test-support.ts";
+import { attackRollModeContributions } from "./battle-reducer/attack-roll-mode-collector.ts";
+import { opportunityAttackExecutionCandidates } from "./battle-reducer/movement-speed.ts";
 import { savingThrowContributions } from "./battle-reducer/saving-throw-modifier-collector.ts";
 import { BATTLE_WITHOUT_AURAS } from "./condition-ledger.test-support.ts";
 import {
@@ -101,6 +104,7 @@ import {
 } from "./battle-reducer/druid-wild-shape.ts";
 import { damageAmountAfterTargetAdjustments } from "./battle-reducer/damage-helpers.ts";
 import { conditionApplicationPreventedByConditionImmunity } from "./battle-reducer/spell-condition-effects-helpers.ts";
+import { applyStatBlockAttackHitConditionRiders } from "./battle-reducer/statblock-attack-hit-condition-riders.ts";
 import { attackActionOptionsForActor } from "./battle-reducer/attack-damage-apply.ts";
 import { sacredWeaponHeldMeleeWeapons } from "./battle-reducer/unit-feature-discovery.ts";
 import { combatantHandUses } from "./battle-reducer/creature-state-leaves.ts";
@@ -806,6 +810,67 @@ test("a Wild Shape form's thrown weapon is used up in the form", () => {
       .execution.resourcePools,
   ).toMatchObject([{ kind: "thrownWeapon", usesMax: 1, usesRemaining: 0 }]);
   expect(throwsOffered(spent)).toEqual([]);
+});
+
+test("a Wild Shape form's claw holds a creature only while the form lasts", () => {
+  const session = druidWildShapeSession({
+    knownForms: druidWildShapeKnownFormsReplacingRidingHorse(
+      assertStatBlockForTest(
+        statBlockCatalog,
+        parseSharedStatBlockId("stat_block_giant_crab"),
+      ),
+    ),
+  });
+  const initial = session.state;
+  const assumed = requireResolved(
+    resolveDruidWildShapeWithoutLoadoutEquipment(
+      initial,
+      wildShapeSubject(initial, {
+        action: "assumeForm",
+        formStatBlockId: "stat_block_giant_crab",
+      }),
+    ),
+  ).state;
+  const [claw] = attackActionOptionsForActor(assumed, druidId).filter(
+    (option) =>
+      option.kind === "statBlockAttack" &&
+      option.attack.onHit.grappleRider !== undefined,
+  );
+  const target = assumed.combatants.get(goblinId);
+  if (claw?.kind !== "statBlockAttack" || target === undefined) {
+    throw new Error("Expected the form's Claw and its target.");
+  }
+  const holding = applyStatBlockAttackHitConditionRiders({
+    state: assumed,
+    attackerId: druidId,
+    target,
+    attack: claw,
+  });
+  expect(holding.grapples).toMatchObject([
+    { grapplerId: druidId, targetId: goblinId, escapeDc: 11 },
+  ]);
+  const retained = Result.getOrThrow(
+    retainBattleRuntimeContinuation(
+      battleRuntimeSessionForTest({ state: holding, context: session.context }),
+      null,
+    ),
+  );
+  expect(
+    Result.getOrThrow(
+      restoreBattleRuntimeContinuation(structuredClone(retained)),
+    ).session.state.grapples,
+  ).toEqual(holding.grapples);
+  const dismissTurn = restoreBonusAction(holding);
+  expect(dismissTurn.grapples).toEqual(holding.grapples);
+
+  expect(
+    requireResolved(
+      resolveDruidWildShape(
+        dismissTurn,
+        wildShapeSubject(dismissTurn, { action: "dismiss" }),
+      ),
+    ).state.grapples,
+  ).toEqual([]);
 });
 
 test("an active Wild Shape form restores a spent recharge action from its start-turn roll", () => {
@@ -3933,6 +3998,183 @@ test("a form's Magic Resistance lasts as long as the form", () => {
   expect(contributions(dismissed)).toEqual([]);
 });
 
+test("a form's Bloodied trait reads the druid's Hit Points while it is in the form", () => {
+  const form = syntheticCoordinatedShape([
+    {
+      name: "Bloodied Fury",
+      description: "While Bloodied, the form has Advantage on attack rolls.",
+      effect: { kind: "attack_roll_advantage_while_bloodied" },
+    },
+  ]);
+  const initial = druidWildShapeSession({
+    knownForms: druidWildShapeKnownFormsReplacingRidingHorse(form),
+  }).state;
+  const assumed = requireResolved(
+    resolveDruidWildShapeWithoutLoadoutEquipment(
+      initial,
+      wildShapeSubject(initial, {
+        action: "assumeForm",
+        formStatBlockId: syntheticCoordinatedShapeId,
+      }),
+    ),
+  ).state;
+  const contributionsAt = (state: BattleState, hp: number) => {
+    const druid = requireCharacter(state, druidId);
+    if (druid.positiveHpUnconscious !== null) {
+      throw new Error("Expected a druid that isn't Knocked Out.");
+    }
+    return attackRollModeContributions(
+      {
+        ...state,
+        combatants: new Map(state.combatants).set(druidId, {
+          ...druid,
+          hp: Hp(hp),
+        }),
+      },
+      {
+        attackerId: druidId,
+        target: {
+          kind: "object",
+          objectId: battleObjectId("synthetic-form-target"),
+          attackerCanSeeObject: true,
+        },
+        means: {
+          kind: "attack",
+          attack: firstMeleeAttack(state, druidId),
+          opportunityAttack: false,
+        },
+        targetSpatialFacts: [],
+        ranged: { longRange: false, closeCombat: false },
+      },
+    );
+  };
+  const half = Math.floor(Number(requireCharacter(initial, druidId).maxHp) / 2);
+
+  expect(contributionsAt(initial, half)).toEqual([]);
+  expect(contributionsAt(assumed, half + 1)).toEqual([]);
+  expect(contributionsAt(assumed, half)).toEqual([
+    { source: "statBlockTrait", mode: "advantage" },
+  ]);
+});
+
+test.each([
+  {
+    trait: {
+      name: "Agile",
+      description:
+        "The form doesn't provoke an Opportunity Attack when it moves out of an enemy's reach.",
+      effect: { kind: "movement_does_not_provoke_opportunity_attacks" },
+    },
+    inForm: { walk: false, fly: false },
+  },
+  {
+    trait: {
+      name: "Flyby",
+      description:
+        "The form doesn't provoke an Opportunity Attack when it flies out of an enemy's reach.",
+      effect: { kind: "flying_does_not_provoke_opportunity_attacks" },
+    },
+    inForm: { walk: true, fly: false },
+  },
+] as const)(
+  "a form's $trait.name decides whether the druid provokes Opportunity Attacks as long as the form lasts",
+  ({ trait, inForm }) => {
+    const initial = druidWildShapeSession({
+      knownForms: druidWildShapeKnownFormsReplacingRidingHorse(
+        syntheticCoordinatedShape([trait]),
+      ),
+    }).state;
+    const provokes = (state: BattleState) => {
+      const provokesWith = (speedKind: "walk" | "fly") =>
+        opportunityAttackExecutionCandidates(
+          state,
+          goblinId,
+          druidId,
+          undefined,
+          speedKind,
+        ).length > 0;
+      return { walk: provokesWith("walk"), fly: provokesWith("fly") };
+    };
+    const assumed = requireResolved(
+      resolveDruidWildShapeWithoutLoadoutEquipment(
+        initial,
+        wildShapeSubject(initial, {
+          action: "assumeForm",
+          formStatBlockId: syntheticCoordinatedShapeId,
+        }),
+      ),
+    ).state;
+    const dismissTurn = restoreBonusAction(assumed);
+    const dismissed = requireResolved(
+      resolveDruidWildShape(
+        dismissTurn,
+        wildShapeSubject(dismissTurn, { action: "dismiss" }),
+      ),
+    ).state;
+
+    expect(provokes(initial)).toEqual({ walk: true, fly: true });
+    expect(provokes(assumed)).toEqual(inForm);
+    expect(provokes(dismissed)).toEqual({ walk: true, fly: true });
+  },
+);
+
+test("a new form is in no light until the table reports it", () => {
+  const form = syntheticCoordinatedShape([
+    {
+      name: "Sunlight Weakness",
+      description: "While in sunlight, the form has Disadvantage on D20 Tests.",
+      effect: { kind: "d20_test_disadvantage_in_sunlight" },
+    },
+  ]);
+  const initial = druidWildShapeSession({
+    knownForms: druidWildShapeKnownFormsReplacingRidingHorse(form),
+  }).state;
+  const assume = (state: BattleState) =>
+    requireResolved(
+      resolveDruidWildShapeWithoutLoadoutEquipment(
+        state,
+        wildShapeSubject(state, {
+          action: "assumeForm",
+          formStatBlockId: syntheticCoordinatedShapeId,
+        }),
+      ),
+    ).state;
+  const saveModes = (state: BattleState) =>
+    savingThrowContributions(state, requireCharacter(state, druidId), {
+      ability: "wis",
+      against: { kind: "spell" },
+    });
+  const assumed = assume(initial);
+  const inSunlight = requireResolved(
+    resolveBattleSubject({
+      state: assumed,
+      subject: {
+        tag: "runtimeCommand",
+        actorId: druidId,
+        command: "reportLightExposure",
+        creatureId: druidId,
+        light: "sunlight",
+        inLight: true,
+      },
+      fills: [],
+    }),
+  ).state;
+  const dismissTurn = restoreBonusAction(inSunlight);
+  const dismissed = requireResolved(
+    resolveDruidWildShape(
+      dismissTurn,
+      wildShapeSubject(dismissTurn, { action: "dismiss" }),
+    ),
+  ).state;
+
+  expect(saveModes(assumed)).toEqual([]);
+  expect(saveModes(inSunlight)).toEqual([
+    { role: "rollMode", source: "statBlockTrait", mode: "disadvantage" },
+  ]);
+  expect(saveModes(dismissed)).toEqual([]);
+  expect(saveModes(assume(restoreBonusAction(dismissed)))).toEqual([]);
+});
+
 test("threads typed trait-derived attack-roll advantage through caller spatial witnesses", () => {
   const form = syntheticCoordinatedShape();
   const initialSession = druidWildShapeSession({
@@ -4059,8 +4301,21 @@ test("classifies eligible Wild Shape Beast action surfaces without making ids th
         ]),
       }),
       expect.objectContaining({
+        category: "alternativeDamageOnHit",
+        exampleStatBlockIds: expect.arrayContaining([
+          parseSharedStatBlockId("stat_block_goat"),
+          parseSharedStatBlockId("stat_block_swarm_of_rats"),
+        ]),
+      }),
+      expect.objectContaining({
         category: "traitDerivedConditionalAttackRollAdvantage",
         exampleStatBlockIds: expect.arrayContaining([wolfId]),
+      }),
+      expect.objectContaining({
+        category: "printedConditionalAttackRollAdvantage",
+        exampleStatBlockIds: expect.arrayContaining([
+          parseSharedStatBlockId("stat_block_piranha"),
+        ]),
       }),
       expect.objectContaining({
         category: "attackHitOtherRider",
@@ -4073,8 +4328,12 @@ test("classifies eligible Wild Shape Beast action surfaces without making ids th
         }),
       }),
       expect.objectContaining({
-        category: "tableOrProseOnlyTrait",
+        category: "traitDerivedUnprovokingMovement",
         exampleStatBlockIds: expect.arrayContaining([ratId]),
+      }),
+      expect.objectContaining({
+        category: "tableOrProseOnlyTrait",
+        exampleStatBlockIds: expect.arrayContaining([spiderId]),
       }),
       expect.objectContaining({
         category: "statBlockActionMultiattack",

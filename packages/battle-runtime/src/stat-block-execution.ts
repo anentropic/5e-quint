@@ -6,12 +6,16 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SPELL_INVOCATION_UNRESTRICTED
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog";
 import type { StatBlockRecord } from "@dnd/surface/surface/types";
-import type { BattleState } from "./battle-state-execution.ts";
+import type {
+  BattleCreatureState,
+  BattleState,
+} from "./battle-state-execution.ts";
 import type { BattleStatBlockProjectionFailure } from "./stat-block-projection-failure.ts";
 import {
   projectAuthoredStatBlock,
+  resolveAuthoredStatBlockChoices,
+  type AuthoredStatBlockChoices,
   resolveAuthoredStatBlockLairPresence,
-  resolveAuthoredStatBlockSize,
 } from "./stat-block-authored-projection.ts";
 import { statBlockSpellInvocationAdmissionPlan } from "./stat-block-spell-invocation-admission-plan.ts";
 import { admitStatBlockSpellInvocations } from "./stat-block-spell-invocation-admission.ts";
@@ -25,6 +29,7 @@ import {
   ResourceCount,
   abilityScoreToMod,
   resourceCount,
+  type DamageType,
   type PositiveInteger,
   type ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
@@ -58,6 +63,7 @@ import {
   type BattleStatBlockRuntimeProcedure,
   type BattleStatBlockRuntimeThrownGear,
   type BattleStatBlockRuntimeResource,
+  type StatBlockMultipleHeadsState,
   type BattleStatBlockRuntimeSpellcastingGroup,
   type StatBlockSpellcastingGroup,
   type StatBlockExecutionState,
@@ -101,7 +107,8 @@ export type StatBlockExecutionRestoreIssue = {
     | "invalidResourceCount"
     | "invalidLegendaryActionUses"
     | "procedureBindingsMismatch"
-    | "resourcePoolsMismatch";
+    | "resourcePoolsMismatch"
+    | "multipleHeadsMismatch";
 };
 
 type ExecutionReferenceAllocator = {
@@ -170,6 +177,7 @@ export type AdmittedMultiattackOccurrence = {
     readonly attacks: ReadonlyNonEmptyArray<AdmittedAttackOccurrence>;
     readonly count: PositiveInteger;
   }>;
+  readonly perLivingHead?: true;
 };
 
 type AdmittedMultiattackDispatch =
@@ -225,6 +233,10 @@ export type AdmittedStatBlockOccurrences = {
   readonly multiattacks: readonly AdmittedMultiattackOccurrence[];
   readonly bonusActions: readonly AdmittedBonusActionOccurrence[];
   readonly spellcastings: readonly AdmittedSpellcastingOccurrence[];
+  readonly emanationAuras: BattleStatBlockCombatantSource["statBlock"]["emanationAuras"];
+  readonly multipleHeads?: NonNullable<
+    BattleStatBlockCombatantSource["statBlock"]["multipleHeads"]
+  >;
   readonly resources: readonly BattleStatBlockRuntimeResource[];
 };
 
@@ -337,6 +349,7 @@ function admitStatBlock(
       procedureOrdinal: multiattack.procedureOrdinal,
       resourceRefs: multiattack.resourceRefs,
       dispatches,
+      ...optionalProperty("perLivingHead", multiattack.perLivingHead),
     };
     multiattacks.push(occurrence);
   }
@@ -391,6 +404,8 @@ function admitStatBlock(
       multiattacks,
       bonusActions,
       spellcastings,
+      emanationAuras: statBlock.statBlock.emanationAuras,
+      ...optionalProperty("multipleHeads", statBlock.statBlock.multipleHeads),
       resources: statBlock.resources,
     },
   };
@@ -597,6 +612,7 @@ function allocateStatBlockExecution(
         section: "actions",
         procedureOrdinal: multiattack.procedureOrdinal,
         dispatchOccurrences,
+        ...optionalProperty("perLivingHead", multiattack.perLivingHead),
       },
       resourcePoolRefs,
     });
@@ -660,6 +676,17 @@ function allocateStatBlockExecution(
     });
   }
 
+  // Auras come last, so every other procedure keeps its reference.
+  procedureBindings.push(
+    ...admitted.emanationAuras.map(
+      (aura): StatBlockProcedureBinding => ({
+        procedureRef: allocateProcedureRef(allocator),
+        procedure: { kind: "emanationAura", aura },
+        resourcePoolRefs: [],
+      }),
+    ),
+  );
+
   // Allocated last, so the trait does not move any procedure's pool reference.
   const failedSavingThrowSuccessPool = fullPoolWithoutDeclaration(
     allocator,
@@ -675,8 +702,27 @@ function allocateStatBlockExecution(
       scopeRef: allocator.scopeRef,
       procedureBindings,
       resourcePools,
+      ...optionalProperty(
+        "multipleHeads",
+        startingHeads(admitted.multipleHeads),
+      ),
     }),
     procedureRefs,
+  };
+}
+
+/** A creature's heads as the battle begins, all of them living. */
+function startingHeads(
+  trait: AdmittedStatBlockOccurrences["multipleHeads"],
+): StatBlockMultipleHeadsState | undefined {
+  if (trait === undefined) return undefined;
+  return {
+    livingHeads: NonNegativeInteger(Number(trait.heads)),
+    headsDiedSinceLastTurn: NonNegativeInteger(0),
+    damageTakenThisTurn: NonNegativeInteger(0),
+    growthPrevented: false,
+    opportunityAttackReactionsSpent: NonNegativeInteger(0),
+    headsAtMultiattack: NonNegativeInteger(0),
   };
 }
 
@@ -1086,6 +1132,18 @@ function restoreStatBlockExecutionAdmissionAtIndex<
       ),
     );
   }
+  if (
+    (snapshot.multipleHeads === undefined) !==
+    (expected.execution.multipleHeads === undefined)
+  ) {
+    return Result.fail(
+      statBlockExecutionRestoreIssue(
+        restorationIndex,
+        snapshot.scopeRef,
+        "multipleHeadsMismatch",
+      ),
+    );
+  }
   return Result.succeed(
     Brand.nominal<RestoredStatBlockExecutionAdmission<TStatBlock>>()({
       statBlock,
@@ -1096,6 +1154,7 @@ function restoreStatBlockExecutionAdmissionAtIndex<
           ...effectOccurrenceSourceBindings,
         ],
         resourcePools: restoredResourcePools,
+        ...optionalProperty("multipleHeads", snapshot.multipleHeads),
       }),
     }),
   );
@@ -1137,6 +1196,25 @@ export function restoreStatBlockExecutionAdmission<
   return Result.succeed(restored.success[0]);
 }
 
+/**
+ * The GM's choices that the creature started with: the battle keeps them only
+ * as the creature's own Size and Resistances.
+ */
+function startedStatBlockChoices(
+  authored: StatBlockRecord["statBlock"],
+  creature: Pick<BattleCreatureState, "size"> & {
+    readonly resistances: readonly DamageType[];
+  },
+): AuthoredStatBlockChoices {
+  return {
+    size: typeof authored.size === "string" ? undefined : creature.size,
+    chosenDamageType:
+      authored.resistances?.kind === "choose_one_from"
+        ? creature.resistances[0]
+        : undefined,
+  };
+}
+
 /** Re-admit catalog-backed spell facts before trusting a persisted execution. */
 export function restoreAuthoredStatBlockExecutionAdmission(input: {
   readonly state: BattleState;
@@ -1159,9 +1237,12 @@ export function restoreAuthoredStatBlockExecutionAdmission(input: {
   const actor = input.state.combatants.get(input.actorId);
   if (actor?.origin.kind !== "statBlock")
     return Result.fail("missingStatBlockActor");
-  const resolvedStatBlock = resolveAuthoredStatBlockSize(
+  const resolvedStatBlock = resolveAuthoredStatBlockChoices(
     input.statBlock,
-    typeof input.statBlock.statBlock.size === "string" ? undefined : actor.size,
+    startedStatBlockChoices(input.statBlock.statBlock, {
+      size: actor.size,
+      resistances: actor.origin.mechanics.resistances,
+    }),
   );
   if (Result.isFailure(resolvedStatBlock))
     return Result.fail(resolvedStatBlock.failure);

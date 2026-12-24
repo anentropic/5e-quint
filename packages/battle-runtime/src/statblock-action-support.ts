@@ -21,19 +21,31 @@ export {
 
 const WILD_SHAPE_FORM_EXECUTABLE_ATTACK_HIT_RIDER_CATEGORIES = [
   "attackHitTargetSizeConditionRider",
+  "attackHitStraightMovementRider",
+  "attackHitGrappleRider",
+  "attackHitTimedConditionRider",
+  "attackHitForcedMovementRider",
+  "attackHitNextAttackRollRider",
+  "attackHitSavingThrowRider",
+  "attackHitLimitRider",
+  "attackHitBurningRider",
+  "attackHitAttachRider",
 ] as const;
 
 const WILD_SHAPE_FORM_EXECUTABLE_ACTION_SURFACE_CATEGORIES = [
   "simpleLiteralAttackSingleDamage",
   "multiDamageComponentsOnHit",
+  "alternativeDamageOnHit",
   "traitDerivedConditionalAttackRollAdvantage",
   "traitDerivedConditionalSavingThrowAdvantage",
+  "traitDerivedStateRollMode",
+  "traitDerivedUnprovokingMovement",
+  "printedConditionalAttackRollAdvantage",
   ...WILD_SHAPE_FORM_EXECUTABLE_ATTACK_HIT_RIDER_CATEGORIES,
 ] as const;
 
 const WILD_SHAPE_FORM_CLOSED_ATTACK_HIT_RIDER_CATEGORIES = [
   "attackHitConditionRider",
-  "attackHitForcedMovementRider",
   "attackHitOtherRider",
 ] as const;
 
@@ -51,7 +63,14 @@ const WILD_SHAPE_FORM_ACTION_SECTION_CATEGORIES = [
 const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_CATEGORIES = [
   ...WILD_SHAPE_FORM_CLOSED_ATTACK_HIT_RIDER_CATEGORIES,
   ...WILD_SHAPE_FORM_ACTION_SECTION_CATEGORIES,
+  "traitDerivedEmanationAura",
   "traitDerivedFailedSavingThrowSuccess",
+  "traitDerivedReactionOnEveryTurn",
+  "traitDerivedSaveDamageReplacement",
+  "traitDerivedConstantCondition",
+  "traitDerivedAutomaticMagicDefense",
+  "traitDerivedMultipleHeads",
+  "traitDerivedOpportunityAttackReactionPerExtraHead",
   "tableOrProseOnlyTrait",
 ] as const;
 
@@ -91,12 +110,6 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime generic Stat Block attack-hit condition rider owner",
     reason:
       "Attack-hit condition rider shapes outside the typed target Size Prone payload remain closed so the host attack cannot drop required condition-specific facts or over-apply the condition.",
-  },
-  attackHitForcedMovementRider: {
-    owner:
-      "battle-runtime generic Stat Block attack-hit forced-movement rider owner",
-    reason:
-      "Attack-hit forced movement must carry a typed movement payload and target-position owner before Wild Shape admits the host attack.",
   },
   attackHitOtherRider: {
     owner: "battle-runtime generic Stat Block attack-hit rider owner",
@@ -145,6 +158,41 @@ const WILD_SHAPE_FORM_CLOSED_ACTION_SURFACE_BOUNDARIES = {
     owner: "battle-runtime Stat Block Legendary Action lifecycle owner",
     reason:
       "Surface legendaryActions use Stat Block-only round resources and need a generic lifecycle owner before any Wild Shape form admits them.",
+  },
+  traitDerivedEmanationAura: {
+    owner: "battle-runtime Stat Block trait Emanation aura",
+    reason:
+      "A trait's Emanation aura belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedReactionOnEveryTurn: {
+    owner: "battle-runtime Stat Block trait Reaction on every turn",
+    reason:
+      "A trait's Reaction on every turn belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedSaveDamageReplacement: {
+    owner: "battle-runtime Stat Block trait save damage replacement",
+    reason:
+      "A trait's save damage replacement belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedConstantCondition: {
+    owner: "battle-runtime Stat Block trait constant condition",
+    reason:
+      "A trait's constant condition belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedAutomaticMagicDefense: {
+    owner: "battle-runtime Stat Block trait automatic magic defense",
+    reason:
+      "A trait's automatic defense against magic belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
+  },
+  traitDerivedMultipleHeads: {
+    owner: "battle-runtime Stat Block trait multiple heads",
+    reason:
+      "Heads that die and grow back belong to a creature's own Stat Block, and no Beast a Druid can become has them.",
+  },
+  traitDerivedOpportunityAttackReactionPerExtraHead: {
+    owner: "battle-runtime Stat Block trait Opportunity Attack Reactions",
+    reason:
+      "A Reaction for each extra head belongs to a creature's own Stat Block, and no Beast a Druid can become has one.",
   },
   traitDerivedFailedSavingThrowSuccess: {
     owner: "battle-runtime Stat Block trait failed-saving-throw success",
@@ -279,6 +327,20 @@ function addStatBlockTraitCategory(
         categories.add("traitDerivedConditionalAttackRollAdvantage"),
       savingThrowRollMode: () =>
         categories.add("traitDerivedConditionalSavingThrowAdvantage"),
+      stateRollMode: () => categories.add("traitDerivedStateRollMode"),
+      emanationAura: () => categories.add("traitDerivedEmanationAura"),
+      unprovokingMovement: () =>
+        categories.add("traitDerivedUnprovokingMovement"),
+      reactionOnEveryTurn: () =>
+        categories.add("traitDerivedReactionOnEveryTurn"),
+      saveDamageReplacement: () =>
+        categories.add("traitDerivedSaveDamageReplacement"),
+      constantCondition: () => categories.add("traitDerivedConstantCondition"),
+      automaticMagicDefense: () =>
+        categories.add("traitDerivedAutomaticMagicDefense"),
+      multipleHeads: () => categories.add("traitDerivedMultipleHeads"),
+      opportunityAttackReactionPerExtraHead: () =>
+        categories.add("traitDerivedOpportunityAttackReactionPerExtraHead"),
       failedSavingThrowSuccess: () =>
         categories.add("traitDerivedFailedSavingThrowSuccess"),
       textOnly: () => categories.add("tableOrProseOnlyTrait"),
@@ -292,12 +354,16 @@ function addAttackRollActionSurfaceCategories(
   procedure: CreatureNamedAttackRoll,
 ): void {
   const damageCount = procedure.onHit.filter(
-    (effect) => effect.kind === "damage",
+    (effect) =>
+      effect.kind === "damage" || effect.kind === "damage_with_alternative",
   ).length;
   if (damageCount === 1) {
     categories.add("simpleLiteralAttackSingleDamage");
   } else if (damageCount > 1) {
     categories.add("multiDamageComponentsOnHit");
+  }
+  if (procedure.advantageWhen !== undefined) {
+    categories.add("printedConditionalAttackRollAdvantage");
   }
   addAttackHitEffectCategories(categories, procedure);
 }
@@ -307,10 +373,36 @@ function addAttackHitEffectCategories(
   procedure: CreatureNamedAttackRoll,
 ): void {
   for (const effect of procedure.onHit) {
-    if (effect.kind === "apply_condition_if_target_size_at_most") {
-      categories.add("attackHitTargetSizeConditionRider");
-    } else if (effect.kind !== "damage") {
-      categories.add("attackHitOtherRider");
-    }
+    if (effect.kind === "damage") continue;
+    categories.add(attackHitEffectCategory(effect));
   }
+}
+
+const attackHitEffectCategories: Partial<
+  Record<
+    CreatureNamedAttackRoll["onHit"][number]["kind"],
+    WildShapeFormActionSurfaceCategory
+  >
+> = {
+  damage_with_alternative: "alternativeDamageOnHit",
+  apply_condition_if_target_size_at_most: "attackHitTargetSizeConditionRider",
+  straight_movement_rider: "attackHitStraightMovementRider",
+  grapple_target: "attackHitGrappleRider",
+  forced_movement: "attackHitForcedMovementRider",
+  next_attack_roll_disadvantage: "attackHitNextAttackRollRider",
+  next_attack_roll_advantage: "attackHitNextAttackRollRider",
+  prevent_reactions: "attackHitLimitRider",
+  decrease_speed: "attackHitLimitRider",
+  start_burning: "attackHitBurningRider",
+  attach_to_target: "attackHitAttachRider",
+  apply_condition_until_long_rest_save: "attackHitTimedConditionRider",
+  target_saving_throw: "attackHitSavingThrowRider",
+};
+
+function attackHitEffectCategory(
+  effect: CreatureNamedAttackRoll["onHit"][number],
+): WildShapeFormActionSurfaceCategory {
+  return effect.kind === "apply_condition" && "expiresAt" in effect
+    ? "attackHitTimedConditionRider"
+    : (attackHitEffectCategories[effect.kind] ?? "attackHitOtherRider");
 }
