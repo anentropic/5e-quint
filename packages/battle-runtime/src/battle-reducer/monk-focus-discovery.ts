@@ -1,9 +1,10 @@
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.unarmed-strike-damage-type-choice
 import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
-import type { DiceExpr } from "@dnd/surface/surface/types";
+import type { DamageType, DiceExpr } from "@dnd/surface/surface/types";
 import { canSpendBonusAction } from "@dnd/shared-algebras/action-economy-algebra";
 import type { BoundCharacterUnarmedStrikeActionOption } from "../battle-action-options.ts";
 import type {
@@ -71,12 +72,11 @@ function monkFocusOptionActs(
   if (focus === null) return [];
   const acts: BattleActDiscoveryCandidate[] = [];
   const hasFocusPoint = resourceHasUsesRemaining(focus.resource);
-  const unarmedStrike = flurryOfBlowsUnarmedStrikeForActor(
-    state,
-    actor.combatantId,
-  );
 
-  if (hasFocusPoint && unarmedStrike !== undefined) {
+  if (
+    hasFocusPoint &&
+    flurryOfBlowsStrikesForActor(state, actor.combatantId).length > 0
+  ) {
     acts.push({
       subject: {
         tag: "monkFocusOption",
@@ -159,26 +159,20 @@ function monkFocusFlurryOfBlowsStrikeActs(
   );
   if (flurryResource === undefined) return [];
 
-  const unarmedStrike = flurryOfBlowsUnarmedStrikeForActor(
-    state,
-    actor.combatantId,
-  );
-  if (unarmedStrike === undefined) {
-    return [];
-  }
-  return [
-    {
+  return flurryOfBlowsStrikesForActor(state, actor.combatantId).map(
+    ({ unarmedStrike, selection }) => ({
       subject: {
         tag: "monkFocusFlurryOfBlowsStrike",
         actorId: actor.combatantId,
         focusProcedureRef: flurryResource.sourceProcedureRef,
         procedureRef: unarmedStrike.procedureRef,
+        ...selection,
       },
       initialHoles: [
         ordinaryAttackTargetHole(state, actor.combatantId, unarmedStrike),
       ],
-    },
-  ];
+    }),
+  );
 }
 
 export function heightenedPatientDefenseTemporaryHitPointsRollHole(
@@ -304,26 +298,27 @@ export function monkFocusResourceForActor(
   return null;
 }
 
-function unarmedStrikeForActor(
-  state: BattleState,
-  actorId: CombatantId,
-): BoundCharacterUnarmedStrikeActionOption | undefined {
-  return attackActionOptionsForActor(state, actorId).find(
-    (attack): attack is BoundCharacterUnarmedStrikeActionOption =>
-      attack.kind === "unarmedStrike",
-  );
-}
+type FlurryOfBlowsStrike = {
+  readonly unarmedStrike: BoundCharacterUnarmedStrikeActionOption;
+  /** What the strike's subject names: its damage type, when that is a choice. */
+  readonly selection: { readonly attackDamageType?: DamageType };
+};
 
-export function flurryOfBlowsUnarmedStrikeForActor(
+/** The strikes Flurry of Blows offers, one for each damage type. */
+export function flurryOfBlowsStrikesForActor(
   state: BattleState,
   actorId: CombatantId,
-): BoundCharacterUnarmedStrikeActionOption | undefined {
-  const unarmedStrike = unarmedStrikeForActor(state, actorId);
-  if (
-    unarmedStrike === undefined ||
-    offeredOrdinaryAttackTargetHole(state, actorId, unarmedStrike) === undefined
-  ) {
-    return undefined;
-  }
-  return unarmedStrike;
+): readonly FlurryOfBlowsStrike[] {
+  const unarmedStrikes = attackActionOptionsForActor(state, actorId).filter(
+    (attack): attack is BoundCharacterUnarmedStrikeActionOption =>
+      attack.kind === "unarmedStrike" &&
+      offeredOrdinaryAttackTargetHole(state, actorId, attack) !== undefined,
+  );
+  return unarmedStrikes.map((unarmedStrike) => ({
+    unarmedStrike,
+    selection:
+      unarmedStrikes.length > 1
+        ? { attackDamageType: unarmedStrike.effect.damage.damageType }
+        : {},
+  }));
 }

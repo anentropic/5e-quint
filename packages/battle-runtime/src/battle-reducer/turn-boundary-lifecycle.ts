@@ -53,6 +53,7 @@ import { battleAfterTurnSuffocating } from "./suffocation.ts";
 import { BURNING_TURN_START_DAMAGE, isBurningEffect } from "./burning.ts";
 import { applySpellHpHealing, woundEffects } from "./wounds.ts";
 import { savingThrowTargetModifiersWhenStateKnown } from "./saving-throw-modifier-collector.ts";
+import { saveDcForQuestion } from "./spell-save-dc.ts";
 import { savingThrowLineOfSightIssue } from "./saving-throw-outcome-check.ts";
 import { conditionSaveHoleFields } from "./condition-save-hole.ts";
 import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
@@ -97,7 +98,6 @@ import { longCastingMustFailAtTurnEnd } from "./long-casting-progress.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.OBJECT_LIGHT_EMITTER_LIFECYCLE BATTLE.SPELL.DANCING_LIGHTS_EMITTER_LIFECYCLE
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-natural-one-reroll unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.passive-ranged-attack-roll-bonus unit-feature.reaction-roll-or-damage-reduction unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-after-hit-timed-damage-save spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 
-import { enableMovementActionBonusActionExclusion } from "@dnd/shared-algebras/action-economy-algebra";
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { currentActing } from "@dnd/shared-algebras/initiative-algebra";
@@ -154,7 +154,6 @@ import type {
   BattleStatBlockRechargeRollHole,
   BattleStatBlockRechargeRollResult,
   BattleState,
-  BattleTurnResources,
   SpellTurnStartDamage,
   BattleTurnStartEntry,
 } from "../battle-state-execution.ts";
@@ -340,6 +339,7 @@ import {
   repeatSaveConditionEffectSettledRoutes,
 } from "./repeat-save-condition-route-events.ts";
 import { concentrationSavingThrowFillFor } from "./spells-resolve-fill-helpers.ts";
+import { moveActionOrBonusActionTurnResources } from "./turn-action-bar.ts";
 import { resetBattleTurnResources } from "./turn-resource-reset.ts";
 import {
   collectTurnBoundaryHoleFills,
@@ -1618,7 +1618,8 @@ function prepareStartingTurn(state: BattleState): BattleState {
   const actor = stateAfterCompelledHalt.combatants.get(actorId);
   return {
     ...stateAfterCompelledHalt,
-    currentTurnResources: moveActionBonusActionTurnResources(
+    currentTurnResources: moveActionOrBonusActionTurnResources(
+      stateAfterCompelledHalt,
       rolledTurnBehaviorTurnResources(
         saveGatedTurnConstraintActionOrBonusActionTurnResources(
           stateAfterCompelledHalt,
@@ -1805,31 +1806,6 @@ function currentActorEffectsEndedSince(
   );
   return effectsOfActor(before).filter(
     ({ effectRef }) => !lasting.has(effectRef),
-  );
-}
-
-function moveActionBonusActionTurnResources(
-  resources: BattleTurnResources,
-  actor: BattleCreatureState | undefined,
-): BattleTurnResources {
-  return combatantHasMoveActionBonusActionRestriction(actor)
-    ? enableMovementActionBonusActionExclusion(
-        resources,
-        Number(actor.movementSpentFeet) > 0,
-      )
-    : resources;
-}
-
-function combatantHasMoveActionBonusActionRestriction(
-  combatant: BattleCreatureState | undefined,
-): combatant is BattleCreatureState {
-  return (
-    combatant !== undefined &&
-    combatant.activeEffects.some(
-      (effect) =>
-        effect.kind === "condition" &&
-        effect.turnRestriction?.kind === "moveActionOrBonusAction",
-    )
   );
 }
 
@@ -2392,7 +2368,7 @@ function spellTurnStartSavingThrowOutcomeHole(
       save: asked.save,
     },
     ability: asked.save.ability,
-    dc: asked.save.dc,
+    dc: saveDcForQuestion(state, asked, asked.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2567,7 +2543,7 @@ function hitPointBudgetConditionRepeatSavingThrowOutcomeHole(
       save,
     },
     ability: save.ability,
-    dc: save.dc,
+    dc: saveDcForQuestion(state, effect, save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2726,7 +2702,7 @@ function conditionCountedEndTurnSavingThrowOutcomeHole(
       failureThreshold: effect.end.failureThreshold,
     },
     ability: effect.end.save.ability,
-    dc: effect.end.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.end.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2792,7 +2768,7 @@ function turnConstraintEndTurnSavingThrowOutcomeHole(
       save: effect.save,
     },
     ability: effect.save.ability,
-    dc: effect.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
@@ -2890,7 +2866,7 @@ function d20RollModeEndTurnSavingThrowOutcomeHole(
       save: effect.save,
     },
     ability: effect.save.ability,
-    dc: effect.save.dc,
+    dc: saveDcForQuestion(state, effect, effect.save.dc),
     areaChoices: [],
     ...savingThrowTargetModifiersWhenStateKnown(
       state,
