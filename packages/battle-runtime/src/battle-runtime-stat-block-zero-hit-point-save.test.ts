@@ -60,6 +60,7 @@ import {
 import {
   DAMAGE_SOURCES,
   played,
+  rays,
   type DamagedCreatures,
   type Disposition,
 } from "./damage-sources.test-support.ts";
@@ -82,7 +83,10 @@ import {
 import { SpellCombiningKeySchema } from "./procedure-execution/spell-combining-key.ts";
 import { beginReaction, HIT } from "./reaction-attack.test-support.ts";
 import { battleEnemyZeroHitPointTemporaryHitPointsSupportForUnit } from "./unit-feature-support.ts";
-import { spellTargetId } from "./unit-profile-admission-catalog.test-support.ts";
+import {
+  eldritchBlastUnitId,
+  spellTargetId,
+} from "./unit-profile-admission-catalog.test-support.ts";
 import {
   characterCreature,
   requireCombatant,
@@ -441,9 +445,26 @@ describe("what deals the damage", () => {
     });
     const stood = played(damage, answers(true));
     expect(condition(stood.after, spellTargetId)).toEqual(STANDS);
-    expect(asked[0]).toBeGreaterThanOrEqual(5 + 4);
+    // The dice are all the damage, and each damage asks once.
+    const dc = 5 + damage.dice.reduce((total, die) => total + die, 0);
+    const rolls = stood.asked.filter(({ kind }) => kind === "rolledDice");
+    expect(asked).toEqual(rolls.map(() => dc));
+    asked.length = 0;
     const fell = played(damage, answers(false));
+    expect(asked).toEqual([dc]);
     expect(condition(fell.after, spellTargetId)).toEqual(DEAD);
+  });
+
+  test("a spell attack's Critical Hit allows no save", () => {
+    const blast = rays({ spellId: eldritchBlastUnitId }, [10, 10], hurtZombie);
+    const { after, asked } = played(
+      { ...blast, attackRoll: { total: 29, naturalD20: 20 } },
+      { concentration: true },
+    );
+    expect(asked.map(({ kind }) => kind)).not.toContain(
+      "attackDamageDisposition",
+    );
+    expect(condition(after, spellTargetId)).toEqual(DEAD);
   });
 
   test("Moonbeam's Radiant damage allows no save", () => {

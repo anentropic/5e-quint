@@ -219,7 +219,10 @@ import {
   abilityCheckFill,
   damageRollFillWithGroups,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
-import { battleStateWithDamageAbsorptionForTest } from "./magic-resistance.test-support.ts";
+import {
+  battleStateWithDamageAbsorptionForTest,
+  battleStateWithHitPointsForTest,
+} from "./magic-resistance.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   empoweredEvocationUnitRef,
@@ -6003,6 +6006,88 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     expect(
       target.activeEffects.some((held) => held.kind === "bardicInspirationDie"),
     ).toBe(false);
+  });
+
+  test("explosive-rune release asks for a zombie's save against dropping to 0 Hit Points", () => {
+    const baseState = stateWithGlyphEffect(
+      requireCompletedGlyphEffect({
+        anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
+      }),
+      battleStateWithHitPointsForTest(
+        glyphBattle({
+          targetStatBlock: assertStatBlockForTest(
+            statBlockCatalog,
+            statBlockId("stat_block_zombie"),
+          ),
+        }),
+        spellTargetId,
+        10,
+      ),
+    );
+    const effect = glyphEffects(baseState)[0];
+    if (effect === undefined) throw new Error("Expected the Glyph.");
+    const profile = requireGlyphExplosiveRuneProfile();
+    const released = (
+      damageDispositions: readonly ReturnType<
+        typeof attackDamageDispositionFill
+      >[],
+    ) =>
+      releaseGlyphExplosiveRune({
+        state: baseState,
+        profile,
+        witness: {
+          kind: "tableWitnessedGlyphExplosiveRuneRelease",
+          triggerOccurrence: glyphTriggerOccurrenceWitness(
+            glyphEffectRef(baseState),
+          ),
+          coveredAreaId: glyphCoveredAreaId,
+          areaMembership: {
+            kind: "creaturesInArea",
+            affectedTargetIds: [spellTargetId],
+            savingThrowOutcomes: [
+              glyphSavingThrowOutcomeFillForTargets({
+                state: baseState,
+                effect,
+                targetIds: [spellTargetId],
+                outcomes: [
+                  {
+                    targetId: spellTargetId,
+                    succeeded: false,
+                    withoutRoll: true,
+                  },
+                ],
+              }),
+            ],
+            damageRoll: glyphDamageRollFill(
+              glyphExplosiveRuneDamageRollHole({ profile, effect }),
+              [[4, 4, 4, 4, 4]],
+            ),
+            spellDamageReductionRolls: [],
+            concentrationSavingThrows: [],
+            damageDispositions,
+            saveGatedConditionWithRepeatDamageRepeatSaves: [],
+          },
+        },
+      });
+    const pending = released([]);
+    if (pending.tag !== "needsHoles") throw new Error("Expected the save.");
+    const disposition = requireReleaseHole(
+      pending.holes,
+      "attackDamageDisposition",
+    );
+    expect(disposition).toMatchObject({
+      targetId: spellTargetId,
+      zeroHitPointSavingThrow: { dc: 5 + 20 },
+    });
+
+    const answered = released([
+      attackDamageDispositionFill(disposition, {
+        kind: "zeroHitPointSavingThrow",
+        outcome: { succeeded: true, withoutRoll: true },
+      }),
+    ]);
+    if (answered.tag !== "released") throw new Error("Expected the release.");
+    expect(Number(answered.state.combatants.get(spellTargetId)?.hp)).toBe(1);
   });
 
   test("explosive-rune release requests and consumes zero-HP damage disposition fills", () => {
