@@ -273,29 +273,17 @@ export function discoverClassGrantedHoles(input: {
   }
   /* v8 ignore stop -- @preserve */
 
-  const classFeatureGrantHoles = discoverClassFeatureGrantHolesInLevelOrder(
-    projection.value.facts.featureGrants,
+  const levelHoles = discoverClassLevelHoles({
+    ...input,
+    classUnitId,
     classLevel,
-    input.draft,
-    input.unitLibrary,
-    !hasUnitChoiceSelection(
+    facts: projection.value.facts,
+    deferOwnedSkillExpertiseChoices: !hasUnitChoiceSelection(
       input.draft,
       classUnitId,
       CLASS_SKILL_PROFICIENCY_CHOICE_KEY,
     ),
-    input.supportProfile,
-  );
-  const selectedSubclassFeatureGrantHoles =
-    discoverSelectedSubclassFeatureGrantHoles(
-      classUnitId,
-      classLevel,
-      projection.value.facts,
-      input,
-    );
-  const pendingSpellbookGrantHoles = [
-    ...classFeatureGrantHoles,
-    ...selectedSubclassFeatureGrantHoles,
-  ];
+  });
 
   return [
     ...unselectedUnitChoiceHole(
@@ -318,24 +306,9 @@ export function discoverClassGrantedHoles(input: {
       projection.value.facts,
       input.supportProfile,
     ),
-    ...classFeatureGrantHoles,
-    ...discoverSubclassHoles(
-      classUnitId,
-      classLevel,
-      projection.value.facts,
-      input,
-    ),
-    ...selectedSubclassFeatureGrantHoles,
+    ...levelHoles.features,
     ...discoverSelectedFeatAbilityScoreIncreaseHoles(input),
-    ...selectedClassFeatureAcquisitionGrantChoiceHoles({
-      choices: input.draft.selections.choices,
-      classUnitId,
-      classFacts: projection.value.facts,
-      classLevel,
-      unitLibrary: input.unitLibrary,
-    }).flatMap((hole) =>
-      unselectedUnitChoiceHole(input.draft, hole, input.supportProfile),
-    ),
+    ...levelHoles.featureAcquisitions,
     ...unselectedUnitChoiceHole(
       input.draft,
       startingEquipmentChoiceHole(
@@ -344,15 +317,7 @@ export function discoverClassGrantedHoles(input: {
       ),
       input.supportProfile,
     ),
-    ...discoverClassSpellcastingHoles(
-      classUnitId,
-      classLevel,
-      projection.value.facts,
-      input.draft,
-      input.supportProfile,
-      input.unitLibrary,
-      pendingSpellbookGrantHoles,
-    ),
+    ...levelHoles.spellcasting,
     ...progressionClassUnitIds(progression).flatMap((progressionClassUnitId) =>
       progressionClassUnitId === startingUnitId
         ? []
@@ -743,37 +708,80 @@ function discoverAdditionalClassGrantedHoles(
   }
   /* v8 ignore stop -- @preserve */
 
-  const classFeatureGrantHoles = discoverClassFeatureGrantHolesInLevelOrder(
-    projection.value.facts.featureGrants,
+  const levelHoles = discoverClassLevelHoles({
+    classUnitId,
     classLevel,
+    facts: projection.value.facts,
     draft,
     unitLibrary,
-    false,
     supportProfile,
-  );
+    deferOwnedSkillExpertiseChoices: false,
+  });
   return [
-    ...classFeatureGrantHoles,
+    ...levelHoles.features,
     ...proficiencyGrantChoiceHoles(
       classUnitId,
       projection.value.facts.multiclassProficiencies,
     ).flatMap((hole) => unselectedUnitChoiceHole(draft, hole, supportProfile)),
-    ...selectedClassFeatureAcquisitionGrantChoiceHoles({
+    ...levelHoles.featureAcquisitions,
+    ...levelHoles.spellcasting,
+  ];
+}
+
+/** The holes that a class's levels open, whichever class the character took first. */
+function discoverClassLevelHoles(input: {
+  readonly classUnitId: UnitRecord["id"];
+  readonly classLevel: number;
+  readonly facts: ReadableClassCreationFacts;
+  readonly draft: CreationSelectionsInput;
+  readonly unitLibrary: UnitCatalog;
+  readonly supportProfile: CharacterCreationSupportProfile;
+  readonly deferOwnedSkillExpertiseChoices: boolean;
+}): {
+  readonly features: readonly CreationHole[];
+  readonly featureAcquisitions: readonly CreationHole[];
+  readonly spellcasting: readonly CreationHole[];
+} {
+  const { classUnitId, classLevel, facts, draft, unitLibrary, supportProfile } =
+    input;
+  const classFeatureGrantHoles = discoverClassFeatureGrantHolesInLevelOrder(
+    facts.featureGrants,
+    classLevel,
+    draft,
+    unitLibrary,
+    input.deferOwnedSkillExpertiseChoices,
+    supportProfile,
+  );
+  const selectedSubclassFeatureGrantHoles =
+    discoverSelectedSubclassFeatureGrantHoles(
+      classUnitId,
+      classLevel,
+      facts,
+      input,
+    );
+  return {
+    features: [
+      ...classFeatureGrantHoles,
+      ...discoverSubclassHoles(classUnitId, classLevel, facts, input),
+      ...selectedSubclassFeatureGrantHoles,
+    ],
+    featureAcquisitions: selectedClassFeatureAcquisitionGrantChoiceHoles({
       choices: draft.selections.choices,
       classUnitId,
-      classFacts: projection.value.facts,
+      classFacts: facts,
       classLevel,
       unitLibrary,
     }).flatMap((hole) => unselectedUnitChoiceHole(draft, hole, supportProfile)),
-    ...discoverClassSpellcastingHoles(
+    spellcasting: discoverClassSpellcastingHoles(
       classUnitId,
       classLevel,
-      projection.value.facts,
+      facts,
       draft,
       supportProfile,
       unitLibrary,
-      classFeatureGrantHoles,
+      [...classFeatureGrantHoles, ...selectedSubclassFeatureGrantHoles],
     ),
-  ];
+  };
 }
 
 function discoverClassFeatureGrantHolesInLevelOrder(

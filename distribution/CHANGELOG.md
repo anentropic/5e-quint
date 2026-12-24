@@ -509,6 +509,12 @@
   that misses one fails with `invalidClassLevelChoices`, naming it. Before, the
   character silently went without, so one saved after such a gain no longer
   restores.
+- Breaking: creating a character whose second or later class is level 3 or
+  higher asks for that class's subclass, and for the choices of the subclass's
+  features, like the starting class. Before, creation never offered them, and
+  the character was finalized without a subclass. One saved that way no longer
+  restores: it fails with `missingCreationChoices`, which names the subclass
+  choice.
 - A character with Spellcasting from two classes gets the shared spell slots of
   the SRD's Multiclass Spellcaster table, at creation and at each later level:
   a Cleric 1 / Wizard 2 has four level 1 and two level 2 slots, and still
