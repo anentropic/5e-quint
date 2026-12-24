@@ -14,7 +14,11 @@
 
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { attachmentsLetAttackTarget, attachmentsOf } from "./attachments.ts";
-import { barrierSeparates, creatureIsEnclosed } from "./enclosing-barrier.ts";
+import {
+  barrierSeparates,
+  creatureIsEnclosed,
+  isEnclosingBarrierEffect,
+} from "./enclosing-barrier.ts";
 import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
 import { unarmedStrikeWithRaisedStrength } from "./character-attack-ability-scores.ts";
 import {
@@ -235,14 +239,16 @@ export function movementLeftToStandUp(
   state: BattleState,
   creature: BattleCreatureState,
 ): MovementFeet {
-  const { combatantId } = creature;
-  return attachmentsOf(state, combatantId).length > 0
-    ? movementFeet(0)
-    : remainingMovementFeet(
-        creature,
-        effectiveMovementSpeed(state, creature, "walk"),
-        dashMovementBonusFor(state, combatantId),
-      );
+  return battleMovementBudget(
+    state,
+    {
+      ...creature,
+      activeEffects: creature.activeEffects.filter(
+        (effect) => !isEnclosingBarrierEffect(effect),
+      ),
+    },
+    dashMovementBonusFor(state, creature.combatantId),
+  ).remainingFeet;
 }
 
 export function movementHoleHasRemainingBudget(

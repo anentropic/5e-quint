@@ -3305,7 +3305,8 @@ to another creature, or from another creature to it:
 - The sphere doesn't block sight. What the creature does to itself works, and so
   do effects that were already on it.
 - An area the enclosed creature had left outside goes on, but the creature can't
-  move it or turn it. An Emanation stays inside with it.
+  move it or turn it. An Emanation stays inside with it. A spell that it stored
+  in a Glyph of Warding outside still reaches the creature that sets it off.
 - The sphere fits the one creature, which doesn't move in it. It can stand up, and
   it can take an action to roll the sphere up to half its Speed. The roll spends
   no movement and provokes no Opportunity Attacks.
