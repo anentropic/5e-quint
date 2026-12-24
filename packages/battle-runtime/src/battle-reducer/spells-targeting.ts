@@ -1168,7 +1168,8 @@ function spellTargetFactMatchesProcedureRange(
     );
   }
   if (
-    invocation.procedure === "spellDamageZeroHitPointProtection" &&
+    (invocation.procedure === "spellDamageZeroHitPointProtection" ||
+      invocation.procedure === "enclosingBarrier") &&
     fact.distanceFeet !== undefined
   ) {
     return fact.distanceFeet <= invocation.rangeFeet;
