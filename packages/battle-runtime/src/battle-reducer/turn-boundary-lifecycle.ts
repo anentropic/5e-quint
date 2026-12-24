@@ -33,6 +33,7 @@ import {
 } from "../active-effect/condition-ledger.ts";
 import { activeEffectOutlivesSource } from "../active-effect/source.ts";
 import { combatantAfterTransportsLastedFullDuration } from "./away-from-battlefield.ts";
+import { resolveTurnEndEtherealPhase } from "./turn-end-ethereal-phase.ts";
 import {
   combatantConditions,
   type CombatantConditionsBattle,
@@ -8285,12 +8286,83 @@ function endTurnFillIdentities(
   return Array.from(holeIds, (holeId) => ({ kind, holeId }));
 }
 
+type EndedTurn =
+  | { readonly tag: "result"; readonly result: BattleResolutionResult }
+  | {
+      readonly tag: "ended";
+      readonly state: BattleState;
+      readonly acceptedFills: readonly EndTurnFillIdentity[];
+    };
+
+/**
+ * The ending turn's last roll, once everything else that ends with the turn has
+ * settled: the one that may take the creature to the Ethereal Plane until its
+ * next turn. Where nobody has a next turn, nothing is rolled.
+ */
+function resolveEndingTurnEtherealPhase(
+  input: EndTurnResolutionInput,
+  outgoing: BattleState,
+  outgoingFills: readonly EndTurnFillIdentity[],
+): EndedTurn {
+  const endingActorId = currentActorId(input.state);
+  const nextTurn = endTurnAdvance(outgoing);
+  const withoutRoll: EndedTurn = {
+    tag: "ended",
+    state: outgoing,
+    acceptedFills: outgoingFills,
+  };
+  if (nextTurn.tag === "noLivingParticipant") return withoutRoll;
+  const phase = resolveTurnEndEtherealPhase(
+    outgoing,
+    { actorId: endingActorId, round: input.state.initiative.round },
+    input.fills,
+  );
+  return Match.value(phase).pipe(
+    Match.withReturnType<EndedTurn>(),
+    Match.when({ tag: "notDue" }, () => withoutRoll),
+    Match.when({ tag: "needsRoll" }, ({ hole }) => ({
+      tag: "result",
+      result: turnBoundaryNeedsHolesResult({
+        kind: "outgoingEndTurn",
+        state: input.state,
+        subject: input.subject,
+        endingActorId,
+        sourceTurn: {
+          actorId: currentActing(nextTurn.initiative),
+          round: nextTurn.initiative.round,
+        },
+        holes: [hole],
+      }),
+    })),
+    Match.when({ tag: "invalid" }, ({ message }) => ({
+      tag: "result",
+      result: invalidResult(input.state, "invalidFill", message),
+    })),
+    Match.when({ tag: "rolled" }, ({ hole, state }) => ({
+      tag: "ended",
+      state,
+      acceptedFills: [
+        ...outgoingFills,
+        ...endTurnFillIdentities(hole.kind, [hole.holeId]),
+      ],
+    })),
+    Match.exhaustive,
+  );
+}
+
 function resolveStartTurnAfterEndTurn(
   input: EndTurnResolutionInput,
   parent: ReplayParentContinuation,
-  outgoing: BattleState,
-  outgoingFills: readonly EndTurnFillIdentity[],
+  settledOutgoing: BattleState,
+  settledOutgoingFills: readonly EndTurnFillIdentity[],
 ): BattleResolutionResult {
+  const endedTurn = resolveEndingTurnEtherealPhase(
+    input,
+    settledOutgoing,
+    settledOutgoingFills,
+  );
+  if (endedTurn.tag === "result") return endedTurn.result;
+  const { state: outgoing, acceptedFills: outgoingFills } = endedTurn;
   const settledNextTurn = endTurnAdvance(outgoing);
   if (settledNextTurn.tag === "noLivingParticipant") {
     return input.fills.some(

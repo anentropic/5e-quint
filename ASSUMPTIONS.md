@@ -3292,3 +3292,51 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 
 [Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
 [Conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A173: Blink rolls last at the end of each of ten turns, and its caster is out of reach until its next turn
+
+**Assumption:** Blink's d6 is rolled after everything else that happens at the
+end of the caster's turn: its saves, and the damage or conditions that end with
+the turn. The caster rolls at the end of the turn it casts the spell on and of
+the nine after it, ten in all. A caster at 0 Hit Points still rolls, and a dead
+one doesn't.
+
+On a 4 to 6 the caster is on the Ethereal Plane until the start of its next
+turn, before anything else that turn starts with. That holds after the tenth
+roll too, although the minute may run out a little earlier in the round. While
+it is away it is out of reach the way a creature in Banishment's demiplane is
+(A119): it can't be targeted or affected, it can't react, and its grapples, its
+auras, its light and the Emanations that move with it are gone from the
+battlefield. An area it left there, such as a Wall of Fire, goes on, and so do
+its Concentration and the spells on it. Nobody on the battlefield sees it except
+a creature that sees the Ethereal Plane, with See Invisibility for example,
+which still can't reach it.
+
+A banished caster that rolls 4 to 6 goes from the demiplane to the Ethereal
+Plane, and at the start of its next turn it is back in the demiplane if
+Banishment still lasts. A second casting of Blink replaces the first.
+
+The table places the caster when it returns, and knows of anyone else on the
+Ethereal Plane. The spell ends at once for a caster already there. That never
+comes up in battle: nothing else takes a creature there, and Blink has its
+caster back before the next roll.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md:842`, "Blink": "Roll 1d6
+at the end of each of your turns for the duration. On a roll of 4–6, you vanish
+from your current plane of existence and appear in the Ethereal Plane". "You can
+affect and be affected only by other creatures on the Ethereal Plane, and
+creatures on the other plane can't perceive you unless they have a special
+ability that lets them perceive things on the Ethereal Plane." "You return to
+the other plane at the start of your next turn and when the spell ends if you
+are on the Ethereal Plane." The caster decides the order of what happens at the
+end of its turn (`.references/srd-5.2.1/rules-glossary.md`, "Simultaneous
+Effects"), so it could roll before an area's end-of-turn effect and vanish from
+it. The model has one order, and a table that wants the other reports no save
+for the area. The rules don't say whether a spell already on the battlefield
+counts as the caster affecting creatures there: the model takes the sentence to
+be about what the caster does while it is away, and about effects that are
+centred on it.
+
+[Roll](packages/battle-runtime/src/battle-reducer/turn-end-ethereal-phase.ts) ·
+[Away from the battlefield](packages/battle-runtime/src/battle-reducer/away-from-battlefield.ts) ·
+[End of the turn](packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts).

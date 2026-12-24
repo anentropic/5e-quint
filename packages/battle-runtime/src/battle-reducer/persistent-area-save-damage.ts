@@ -4,6 +4,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.PERCEPTION.OBSERVER_SIGHT
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL_EFFECTS.SAME_SPELL_AREA_OVERLAP
 import type { DamageTaken } from "./damage-helpers.ts";
+import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
@@ -2741,6 +2742,12 @@ function persistentAreaSaveDamageEffectForRef(
   if (located?.effect.lifecycle !== expectedLifecycle) return undefined;
   const source = state.combatants.get(located.effect.sourceCombatantId);
   if (source === undefined) return undefined;
+  // An Emanation goes with its caster.
+  if (
+    expectedLifecycle === "originAttached" &&
+    combatantIsAwayFromBattlefield(source)
+  )
+    return undefined;
   const effect = areaHazardEffectWithFacts(
     boundPersistentAreaSaveDamageEffect(source, located.effect),
   );

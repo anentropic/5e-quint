@@ -49,6 +49,7 @@ import type {
   SpellTurnEndDamage,
   SpatialMeleeSpellAttackProxyActiveEffect,
   SpatialMeleeSpellAttackProxyRepeatTargeting,
+  TurnEndEtherealPhaseRoll,
 } from "../active-effect/types.ts";
 import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import type {
@@ -341,6 +342,20 @@ export type MeleeHitRetaliatoryDamageSpellProcedureExecution =
     };
     readonly modes: readonly MeleeHitRetaliatoryDamageMode[];
     readonly procedure: "meleeHitRetaliatoryDamage";
+    readonly resource: LeveledSpellInvocationResource;
+    readonly spellCombiningKey: SpellCombiningKey;
+  };
+
+export type TurnEndEtherealPhaseSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly actionCost: "magicAction" | "bonusAction";
+    readonly expiresAt: Extract<
+      BattleActiveEffectExpiration,
+      { readonly kind: "duration" }
+    >;
+    readonly phaseRoll: TurnEndEtherealPhaseRoll;
+    readonly procedure: "turnEndEtherealPhase";
     readonly resource: LeveledSpellInvocationResource;
     readonly spellCombiningKey: SpellCombiningKey;
   };
@@ -2139,6 +2154,7 @@ export interface SpellProcedureExecutionByProcedure {
   readonly chainedSpellAttackDamage: ChainedSpellAttackDamageSpellProcedureExecution;
   readonly chosenDamageResistance: ChosenDamageResistanceSpellProcedureExecution;
   readonly meleeHitRetaliatoryDamage: MeleeHitRetaliatoryDamageSpellProcedureExecution;
+  readonly turnEndEtherealPhase: TurnEndEtherealPhaseSpellProcedureExecution;
   readonly spellEmanationAura: SpellEmanationAuraSpellProcedureExecution;
   readonly persistentAreaSaveDamage:
     | StationaryPersistentAreaSaveDamageSpellProcedureExecution

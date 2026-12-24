@@ -41,6 +41,7 @@ import type {
   DifficultyClass,
   MovementFeet,
   NonNegativeInteger,
+  PositiveInteger,
   ReadonlyNonEmptyArray,
   Round as RoundType,
 } from "@dnd/shared/types";
@@ -256,6 +257,14 @@ export type ConditionTurnStartDamage = SpellTurnStartDamage & {
 export type SpellTurnEndDamage = {
   readonly expr: DiceExpr;
   readonly damageType: DamageType;
+};
+/**
+ * The roll a spell makes at the end of each of its caster's turns. The caster
+ * goes to the Ethereal Plane when the die shows this number or higher.
+ */
+export type TurnEndEtherealPhaseRoll = {
+  readonly expr: DiceExpr;
+  readonly phasesOnAtLeast: PositiveInteger;
 };
 export type SpellMeleeHitRetaliatoryDamage = {
   readonly expr: DiceExpr;
@@ -1238,6 +1247,28 @@ export type BattleActiveEffect = (
         { readonly kind: "duration" }
       >;
     })
+  | (BattleSpellEffectBase & {
+      /**
+       * A spell on its caster that rolls at the end of each of the caster's
+       * turns whether the caster is on the Ethereal Plane until its next turn.
+       */
+      readonly kind: "turnEndEtherealPhase";
+      readonly phaseRoll: TurnEndEtherealPhaseRoll;
+      /** The spell that made it: castings of one spell don't combine. */
+      readonly spellCombiningKey: SpellCombiningKey;
+      readonly expiresAt: Extract<
+        BattleActiveEffectExpiration,
+        { readonly kind: "duration" }
+      >;
+    })
+  | (BattleSpellEffectBase & {
+      /** The creature is on the Ethereal Plane, off the battlefield. */
+      readonly kind: "etherealPhase";
+      readonly expiresAt: Extract<
+        BattleActiveEffectExpiration,
+        { readonly kind: "startOfTurn" }
+      >;
+    })
   | ((BattleSpellEffectBase | BattleUnitFeatureEffectBase) & {
       readonly kind: "opportunityAttackDenied";
       readonly expiresAt: BattleActiveEffectExpiration;
@@ -1663,6 +1694,8 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "spellShapeShiftedForm",
   "spellTurnEndDamage",
   "meleeHitRetaliatoryDamage",
+  "turnEndEtherealPhase",
+  "etherealPhase",
   "spellTurnStartDamageAndSave",
   "spellWeaponAttackOverride",
   "spellWeaponDamageRider",

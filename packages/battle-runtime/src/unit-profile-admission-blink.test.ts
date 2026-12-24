@@ -1,0 +1,682 @@
+// UNIT-IDENTITY-EVIDENCE: deterministic-admission-projection SPELLS-L3-BLINK blink
+// UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-turn-end-ethereal-phase
+// KERNEL-COVERAGE: parity-witness BATTLE.SPELL.TURN_END_ETHEREAL_PHASE
+import { DieRollResult, difficultyClass, Hp } from "@dnd/shared/types";
+import { decodeUnitRecordSync } from "@dnd/surface/surface/schema";
+import type { SpellRecord } from "@dnd/surface/surface/types";
+import { Schema } from "effect";
+import { describe, expect, test } from "vitest";
+import blinkInput from "../../surface/content/blink.json";
+import {
+  battleResolutionHolesForTest,
+  characterAttackSubjectForTest,
+  wizardSpellcasting,
+} from "./battle-runtime.test-support.ts";
+import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
+import {
+  BattleHoleSchema,
+  BattleSnapshotSchema,
+} from "./battle-reducer/battle-codecs.ts";
+import {
+  combatantCanSee,
+  currentActorId,
+} from "./battle-reducer/creature-state-leaves.ts";
+import { resolveTurnEndEtherealPhase } from "./battle-reducer/turn-end-ethereal-phase.ts";
+import { statBlockWithCreatureType } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import type {
+  BattleFill,
+  BattleResolutionResult,
+  BattleRuntimeSession,
+  BattleState,
+  CombatantId,
+} from "./index.ts";
+import { battleAreaId, combatantId } from "./identity.ts";
+import {
+  damageTypeChoiceFill,
+  discoverBattleActCandidates,
+  elapsedTimeTicks,
+  endTurn,
+  holeId,
+  inspectRegisteredSpellMechanicsForTest,
+  movementFeet,
+  requireCombatant,
+  requireHole,
+  requireResultHole,
+  resolveBattleSubject,
+  savingThrowOutcomeFill,
+  snapshotBattle,
+  spellAct,
+  spellBattle,
+  spellCasterId,
+  spellRecord,
+  spellTargetId,
+  spellTargetListFill,
+} from "./unit-profile-admission.test-support.ts";
+
+const blinkUnitId = "blink";
+const allyId = combatantId("blink-ally");
+const AWAY_TARGET =
+  "A creature that isn't on the battlefield can't be targeted or affected.";
+/** Blink lasts 1 minute: the caster ends 10 turns under it. */
+const DURATION_ROUNDS = 10;
+const STAYS = 3;
+const VANISHES = 4;
+
+type SpellBattleInput = Parameters<typeof spellBattle>[0];
+
+function battle(input: Partial<SpellBattleInput> = {}): BattleRuntimeSession {
+  return spellBattle({
+    preparedSpells: [spellRecord(blinkUnitId)],
+    spellSlots: [{ spellLevel: 3, count: 2 }],
+    targetAttack: null,
+    ...input,
+  });
+}
+
+function resolved(result: BattleResolutionResult) {
+  if (result.tag !== "resolved") {
+    throw new Error(
+      result.tag === "invalid"
+        ? result.message
+        : `Expected resolution, got ${JSON.stringify(battleResolutionHolesForTest(result))}.`,
+    );
+  }
+  return result;
+}
+
+function castBlink(session: BattleRuntimeSession = battle()): BattleState {
+  const { subject } = spellAct({ session, spellId: blinkUnitId, slotLevel: 3 });
+  return resolved(
+    resolveBattleSubject({ state: session.state, subject, fills: [] }),
+  ).state;
+}
+
+/** Ends the current turn, which asks for the caster's roll. */
+function requestRoll(state: BattleState, fills: readonly BattleFill[] = []) {
+  return requireResultHole(
+    endTurn({ state, actorId: currentActorId(state), fills }),
+    "rolledDice",
+  );
+}
+
+function rollFill(
+  hole: ReturnType<typeof requestRoll>,
+  face: number,
+): BattleFill {
+  return {
+    kind: "rolledDice",
+    holeId: hole.holeId,
+    value: [{ results: [DieRollResult(face)] }],
+  };
+}
+
+function endCastersTurn(state: BattleState, face: number): BattleState {
+  return resolved(
+    endTurn({
+      state,
+      actorId: spellCasterId,
+      fills: [rollFill(requestRoll(state), face)],
+    }),
+  ).state;
+}
+
+function endOtherTurn(state: BattleState): BattleState {
+  return resolved(endTurn({ state, actorId: currentActorId(state) })).state;
+}
+
+/** Ends the turns of the others, up to the caster's next. */
+function untilCastersTurn(state: BattleState): BattleState {
+  let next = state;
+  while (currentActorId(next) !== spellCasterId) next = endOtherTurn(next);
+  return next;
+}
+
+function awayPlace(state: BattleState, id: CombatantId = spellCasterId) {
+  return snapshotBattle(state).combatants.find(
+    (combatant) => combatant.combatantId === id,
+  )?.awayFromBattlefield;
+}
+
+function effectKinds(state: BattleState): readonly string[] {
+  return requireCombatant(state, spellCasterId).activeEffects.map(
+    ({ kind }) => kind,
+  );
+}
+
+function withCaster(
+  session: BattleRuntimeSession,
+  state: BattleState,
+): BattleRuntimeSession {
+  return battleRuntimeSessionWithState(session, state);
+}
+
+function attackTargets(state: BattleState, actorId: CombatantId) {
+  const subject = characterAttackSubjectForTest(
+    state,
+    actorId,
+    "Unarmed Strike",
+  );
+  const request = resolveBattleSubject({ state, subject, fills: [] });
+  return { subject, targets: requireResultHole(request, "targetChoice") };
+}
+
+describe("Blink casting", () => {
+  test("puts a one-minute spell on the caster and asks nothing", () => {
+    const session = battle();
+    const act = spellAct({ session, spellId: blinkUnitId, slotLevel: 3 });
+    expect(act.initialHoles).toEqual([]);
+
+    const state = castBlink(session);
+    expect(requireCombatant(state, spellCasterId)).toMatchObject({
+      concentration: null,
+      activeEffects: [
+        {
+          kind: "turnEndEtherealPhase",
+          phaseRoll: { expr: { dice: 1, dieSize: 6 }, phasesOnAtLeast: 4 },
+          expiresAt: {
+            kind: "duration",
+            durationTicks: elapsedTimeTicks(DURATION_ROUNDS),
+          },
+        },
+      ],
+    });
+    expect(awayPlace(state)).toBeUndefined();
+  });
+
+  test("takes no fill", () => {
+    const session = battle();
+    const { subject } = spellAct({
+      session,
+      spellId: blinkUnitId,
+      slotLevel: 3,
+    });
+    const roll = rollFill(requestRoll(castBlink(session)), VANISHES);
+
+    expect(
+      resolveBattleSubject({ state: session.state, subject, fills: [roll] }),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+  });
+
+  test("a second casting replaces the first", () => {
+    const session = battle();
+    const nextTurn = untilCastersTurn(
+      endCastersTurn(castBlink(session), STAYS),
+    );
+    const state = castBlink(withCaster(session, nextTurn));
+
+    expect(requireCombatant(state, spellCasterId).activeEffects).toMatchObject([
+      {
+        kind: "turnEndEtherealPhase",
+        expiresAt: { durationTicks: elapsedTimeTicks(DURATION_ROUNDS) },
+      },
+    ]);
+  });
+});
+
+describe("The roll at the end of the caster's turn", () => {
+  test("is a d6 that belongs to the spell", () => {
+    const hole = requestRoll(castBlink());
+
+    expect(hole).toMatchObject({
+      label: "Vanish to the Ethereal Plane on 4 or higher (1d6)",
+      turnEndEtherealPhase: {
+        targetId: spellCasterId,
+        sourceCombatantId: spellCasterId,
+        roll: { expr: { dice: 1, dieSize: 6 }, phasesOnAtLeast: 4 },
+      },
+    });
+    expect(Schema.is(BattleHoleSchema)(hole)).toBe(true);
+  });
+
+  test.each([
+    [1, undefined],
+    [STAYS, undefined],
+    [VANISHES, "etherealPlane"],
+    [6, "etherealPlane"],
+  ])("on a %i leaves the caster %s", (face, place) => {
+    const state = endCastersTurn(castBlink(), face);
+
+    expect(currentActorId(state)).toBe(spellTargetId);
+    expect(awayPlace(state)).toBe(place);
+    expect(Schema.is(BattleSnapshotSchema)(snapshotBattle(state))).toBe(true);
+  });
+
+  test("isn't made at the end of anyone else's turn", () => {
+    const state = endCastersTurn(castBlink(), STAYS);
+
+    expect(currentActorId(endOtherTurn(state))).toBe(spellCasterId);
+  });
+
+  test("is refused off the die, twice, or beside a fill of nothing", () => {
+    const state = castBlink();
+    const hole = requestRoll(state);
+    const end = (...fills: readonly BattleFill[]) =>
+      endTurn({ state, actorId: spellCasterId, fills });
+    const good = rollFill(hole, VANISHES);
+    const twoDice: BattleFill = {
+      kind: "rolledDice",
+      holeId: hole.holeId,
+      value: [{ results: [DieRollResult(2), DieRollResult(3)] }],
+    };
+
+    expect(end(twoDice)).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+    });
+    expect(end(good, good)).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message: "The roll at the end of the turn is made once.",
+    });
+    expect(
+      end(good, { ...good, holeId: holeId("blink-unrelated") }),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+  });
+
+  test("comes after the turn's other saves", () => {
+    const session = battle({
+      targetSpellcasting: wizardSpellcasting({
+        cantrips: [],
+        preparedSpells: [spellRecord("hold_person")],
+        spellSlots: [{ spellLevel: 2, count: 1 }],
+      }),
+    });
+    const targetsTurn = endCastersTurn(castBlink(session), STAYS);
+    const held = untilCastersTurn(
+      castAtCaster(withCaster(session, targetsTurn), "hold_person", 2),
+    );
+
+    const saveHole = requireResultHole(
+      endTurn({ state: held, actorId: spellCasterId }),
+      "savingThrowOutcome",
+    );
+    const save = savingThrowOutcomeFill(saveHole, [
+      { targetId: spellCasterId, succeeded: false, withoutRoll: true },
+    ]);
+    const roll = rollFill(requestRoll(held, [save]), VANISHES);
+    const state = resolved(
+      endTurn({ state: held, actorId: spellCasterId, fills: [save, roll] }),
+    ).state;
+
+    expect(awayPlace(state)).toBe("etherealPlane");
+    // A spell on the caster goes on while it is away.
+    expect(
+      snapshotBattle(state).combatants.find(
+        ({ combatantId: id }) => id === spellCasterId,
+      )?.conditions,
+    ).toContain("paralyzed");
+  });
+
+  test("is made by a dying caster, and not by a dead one", () => {
+    const state = castBlink();
+    const caster = requireCombatant(state, spellCasterId);
+    const atZero = (deathSaves: unknown): BattleState => ({
+      ...state,
+      combatants: new Map(state.combatants).set(spellCasterId, {
+        ...caster,
+        hp: Hp(0),
+        zeroHpLifecycle: { policy: "usesDeathSavingThrows", deathSaves },
+      } as typeof caster),
+    });
+    const turn = { actorId: spellCasterId, round: state.initiative.round };
+
+    expect(
+      resolveTurnEndEtherealPhase(
+        atZero({ tag: "dying", deathSaves: { successes: 0, failures: 1 } }),
+        turn,
+        [],
+      ).tag,
+    ).toBe("needsRoll");
+    expect(
+      resolveTurnEndEtherealPhase(atZero({ tag: "dead" }), turn, []).tag,
+    ).toBe("notDue");
+  });
+
+  test("is made ten times, and the last can still take the caster away", () => {
+    let state = castBlink();
+    for (let turn = 1; turn < DURATION_ROUNDS; turn += 1) {
+      state = untilCastersTurn(endCastersTurn(state, STAYS));
+      expect(effectKinds(state)).toEqual(["turnEndEtherealPhase"]);
+    }
+    const lastAway = endCastersTurn(state, VANISHES);
+    expect(awayPlace(lastAway)).toBe("etherealPlane");
+
+    const after = untilCastersTurn(lastAway);
+    expect(awayPlace(after)).toBeUndefined();
+    expect(effectKinds(after)).toEqual([]);
+    expect(currentActorId(endOtherTurn(after))).toBe(spellTargetId);
+  });
+
+  test("keeps the caster away until its own turn, past the round's end", () => {
+    // With somebody ahead of the caster, the minute runs out before its turn.
+    const firstInOrder = combatantId("blink-first-in-order");
+    const ahead = battle({
+      statBlockTargets: [
+        {
+          combatantId: firstInOrder,
+          statBlock: statBlockWithCreatureType("humanoid"),
+          initiative: 25,
+        },
+      ],
+    });
+    expect(currentActorId(ahead.state)).toBe(firstInOrder);
+    const session = withCaster(ahead, untilCastersTurn(ahead.state));
+    let state = castBlink(session);
+    for (let turn = 1; turn < DURATION_ROUNDS; turn += 1) {
+      state = untilCastersTurn(endCastersTurn(state, STAYS));
+    }
+    state = endCastersTurn(state, VANISHES);
+    while (currentActorId(state) !== firstInOrder) state = endOtherTurn(state);
+    expect(effectKinds(state)).toEqual(["etherealPhase"]);
+    expect(awayPlace(state)).toBe("etherealPlane");
+    state = endOtherTurn(state);
+    expect(currentActorId(state)).toBe(spellCasterId);
+    expect(awayPlace(state)).toBeUndefined();
+  });
+});
+
+/** The creature whose turn it is casts a one-save spell at the caster. */
+function castAtCaster(
+  session: BattleRuntimeSession,
+  spellId: string,
+  slotLevel: number,
+): BattleState {
+  const act = spellAct({ session, spellId, slotLevel });
+  const targets = spellTargetListFill(
+    requireHole(act.initialHoles, "spellTargetList"),
+    spellTargetId,
+    spellId,
+    [spellCasterId],
+  );
+  const pending = resolveBattleSubject({
+    state: session.state,
+    subject: act.subject,
+    fills: [targets],
+  });
+  return resolved(
+    resolveBattleSubject({
+      state: session.state,
+      subject: act.subject,
+      fills: [
+        targets,
+        savingThrowOutcomeFill(
+          requireResultHole(pending, "savingThrowOutcome"),
+          [{ targetId: spellCasterId, succeeded: false, withoutRoll: true }],
+        ),
+      ],
+    }),
+  ).state;
+}
+
+describe("A caster on the Ethereal Plane", () => {
+  test("can't be attacked until it is back", () => {
+    const session = battle({ extraTargetIds: [allyId] });
+    const state = endCastersTurn(castBlink(session), VANISHES);
+    const attack = attackTargets(state, spellTargetId);
+
+    expect(attack.targets.choices).toEqual([allyId]);
+    expect(
+      resolveBattleSubject({
+        state,
+        subject: attack.subject,
+        fills: [
+          {
+            kind: "targetChoice",
+            holeId: attack.targets.holeId,
+            value: spellCasterId,
+          },
+        ],
+      }),
+    ).toMatchObject({
+      tag: "invalid",
+      reason: "invalidFill",
+      message: AWAY_TARGET,
+    });
+    const back = untilCastersTurn(state);
+    expect(awayPlace(back)).toBeUndefined();
+    expect(attackTargets(back, spellCasterId).targets.choices).toEqual([
+      spellTargetId,
+      allyId,
+    ]);
+    expect(
+      discoverBattleActCandidates(back).map(({ subject }) =>
+        subject.tag === "runtimeCommand" ? subject.command : subject.tag,
+      ),
+    ).toContain("move");
+  });
+
+  test("is no longer grappled, nor grapples", () => {
+    const session = battle({ extraTargetIds: [allyId] });
+    const cast = castBlink(session);
+    const grapple = (grapplerId: CombatantId, targetId: CombatantId) => ({
+      grapplerId,
+      targetId,
+      escapeDc: difficultyClass(12),
+      reachFeet: movementFeet(5),
+      hand: "left" as const,
+    });
+    const state = {
+      ...cast,
+      grapples: [
+        grapple(spellTargetId, spellCasterId),
+        grapple(spellCasterId, allyId),
+      ],
+    };
+
+    expect(endCastersTurn(state, STAYS).grapples).toHaveLength(2);
+    expect(endCastersTurn(state, VANISHES).grapples).toEqual([]);
+  });
+
+  test("is seen by nobody but a creature that sees the Ethereal Plane", () => {
+    const session = battle({
+      extraTargetIds: [allyId],
+      targetSpellcasting: wizardSpellcasting({
+        cantrips: [],
+        preparedSpells: [spellRecord("see_invisibility")],
+        spellSlots: [{ spellLevel: 2, count: 1 }],
+      }),
+    });
+    const targetsTurn = endCastersTurn(castBlink(session), STAYS);
+    const seeing = resolved(
+      resolveBattleSubject({
+        state: targetsTurn,
+        subject: spellAct({
+          session: withCaster(session, targetsTurn),
+          spellId: "see_invisibility",
+          slotLevel: 2,
+        }).subject,
+        fills: [],
+      }),
+    ).state;
+    const castersTurn = untilCastersTurn(seeing);
+    expect(combatantCanSee(castersTurn, allyId, spellCasterId)).toBe(true);
+
+    const state = endCastersTurn(castersTurn, VANISHES);
+    expect(combatantCanSee(state, allyId, spellCasterId)).toBe(false);
+    expect(combatantCanSee(state, spellTargetId, spellCasterId)).toBe(true);
+    // Seen, but still out of reach.
+    expect(attackTargets(state, spellTargetId).targets.choices).toEqual([
+      allyId,
+    ]);
+  });
+
+  test("takes its own Emanation along", () => {
+    const session = battle({
+      preparedSpells: [
+        spellRecord(blinkUnitId),
+        spellRecord("spirit_guardians"),
+      ],
+    });
+    const guarded = castSpiritGuardians(session);
+    const castersTurn = untilCastersTurn(endOtherTurn(guarded));
+    const blinking = castBlink(withCaster(session, castersTurn));
+
+    expect(turnEndSaveInEmanation(endCastersTurn(blinking, STAYS)).tag).toBe(
+      "needsHoles",
+    );
+    const away = endCastersTurn(blinking, VANISHES);
+    expect(turnEndSaveInEmanation(away)).toMatchObject({ tag: "invalid" });
+    // The caster still concentrates on it, and it is there again on its return.
+    expect(
+      requireCombatant(untilCastersTurn(away), spellCasterId).concentration,
+    ).not.toBeNull();
+    const stays = endCastersTurn(untilCastersTurn(away), STAYS);
+    expect(turnEndSaveInEmanation(stays).tag).toBe("needsHoles");
+  });
+
+  test("that is banished too goes back to the demiplane, not the fight", () => {
+    const session = battle({
+      targetSpellcasting: wizardSpellcasting({
+        cantrips: [],
+        preparedSpells: [spellRecord("banishment")],
+        spellSlots: [{ spellLevel: 4, count: 1 }],
+      }),
+    });
+    const targetsTurn = endCastersTurn(castBlink(session), STAYS);
+    const banished = castAtCaster(
+      withCaster(session, targetsTurn),
+      "banishment",
+      4,
+    );
+    expect(awayPlace(banished)).toBe("harmlessDemiplane");
+
+    const phased = endCastersTurn(untilCastersTurn(banished), VANISHES);
+    expect(awayPlace(phased)).toBe("etherealPlane");
+    expect(awayPlace(untilCastersTurn(phased))).toBe("harmlessDemiplane");
+  });
+});
+
+function castSpiritGuardians(session: BattleRuntimeSession): BattleState {
+  const { state } = session;
+  const { subject, initialHoles } = spellAct({
+    session,
+    spellId: "spirit_guardians",
+    slotLevel: 3,
+  });
+  const area: BattleFill = {
+    kind: "spellAreaChoice",
+    holeId: requireHole(initialHoles, "spellAreaChoice").holeId,
+    value: {
+      kind: "casterDesignatedSelfEmanationArea",
+      areaId: battleAreaId("blink-spirit-guardians"),
+      unaffectedCreatureIds: [],
+    },
+  };
+  const pending = resolveBattleSubject({ state, subject, fills: [area] });
+  return resolved(
+    resolveBattleSubject({
+      state,
+      subject,
+      fills: [
+        area,
+        damageTypeChoiceFill(
+          requireResultHole(pending, "damageTypeChoice"),
+          "radiant",
+        ),
+      ],
+    }),
+  ).state;
+}
+
+/** The table reports that the target ends its turn in the Emanation. */
+function turnEndSaveInEmanation(state: BattleState): BattleResolutionResult {
+  const effect = requireCombatant(state, spellCasterId).activeEffects.find(
+    (candidate) => candidate.kind === "persistentAreaSaveDamage",
+  );
+  if (effect === undefined) throw new Error("Expected Spirit Guardians.");
+  return resolveBattleSubject({
+    state,
+    subject: {
+      tag: "runtimeCommand",
+      actorId: spellTargetId,
+      command: "persistentAreaSaveDamageSave",
+      areaMembershipTrigger: {
+        kind: "turnEndInArea",
+        areaId: effect.areaId,
+        effectRef: effect.effectRef,
+      },
+    },
+    fills: [],
+  });
+}
+
+describe("The mechanics Blink is admitted by", () => {
+  const { mechanics } = blinkInput;
+  const [operation] = mechanics.operations;
+  if (operation === undefined) throw new Error("Expected Blink's roll.");
+  const { effect } = operation;
+  const [stays, vanishes] = effect.outcomes;
+
+  function spellWith(changes: Record<string, unknown>): SpellRecord {
+    const unit = decodeUnitRecordSync({
+      ...blinkInput,
+      mechanics: { ...mechanics, ...changes },
+    });
+    if (unit.kind !== "spell") throw new Error("Expected a Spell record.");
+    return unit;
+  }
+
+  function tableOf(...outcomes: readonly unknown[]) {
+    return { operations: [{ ...operation, effect: { ...effect, outcomes } }] };
+  }
+
+  test("accepts the record as written", () => {
+    expect(inspectRegisteredSpellMechanicsForTest(spellWith({})).tag).toBe(
+      "admitted",
+    );
+  });
+
+  test.each<[string, string, Record<string, unknown>]>([
+    [
+      "a Bonus Action",
+      "castingTime",
+      { castingTime: { kind: "bonus_action" } },
+    ],
+    ["a range of touch", "range", { range: { kind: "touch" } }],
+    [
+      "Concentration",
+      "duration",
+      { duration: { kind: "concentration", upTo: mechanics.duration.value } },
+    ],
+    ["a second operation", "operation", { operations: [operation, operation] }],
+    [
+      "a roll at the turn's start",
+      "operation",
+      {
+        operations: [
+          { ...operation, trigger: { kind: "on_caster_turn_start" } },
+        ],
+      },
+    ],
+    [
+      "a modified roll",
+      "operation",
+      {
+        operations: [
+          {
+            ...operation,
+            effect: { ...effect, roll: { die: 6, modifier: 1 } },
+          },
+        ],
+      },
+    ],
+    ["only the row that vanishes", "operation", tableOf(vanishes)],
+    ["a third row", "operation", tableOf(stays, vanishes, vanishes)],
+    ["a gap", "operation", tableOf(stays, { ...vanishes, min: 5 })],
+    ["a missing top row", "operation", tableOf(stays, { ...vanishes, max: 5 })],
+    ["the rows swapped", "operation", tableOf(vanishes, stays)],
+  ])("refuses a record with %s", (_, failedFact, changes) => {
+    const inspection = inspectRegisteredSpellMechanicsForTest(
+      spellWith(changes),
+    );
+
+    expect(inspection.tag).toBe("rejected");
+    if (inspection.tag !== "rejected") return;
+    expect(inspection.issues).toContainEqual(
+      expect.objectContaining({
+        procedure: "turnEndEtherealPhase",
+        failedFact,
+      }),
+    );
+  });
+});

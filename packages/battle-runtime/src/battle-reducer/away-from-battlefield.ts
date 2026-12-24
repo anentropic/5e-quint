@@ -1,17 +1,20 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-demiplane-transport
+// UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-turn-end-ethereal-phase
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.DEMIPLANE_TRANSPORT
+// KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.TURN_END_ETHEREAL_PHASE
 //
 // A creature a spell took off the battlefield: held in a harmless demiplane
-// until the spell ends, or on another plane for good. Its turns still come,
-// but nothing on the battlefield reaches it, and it reaches nothing there
-// (ASSUMPTIONS.md A119).
+// until the spell ends, on the Ethereal Plane until its next turn, or on
+// another plane for good. Nothing on the battlefield reaches it, and it reaches
+// nothing there (ASSUMPTIONS.md A119 and A173).
 // RAW: .references/srd-5.2.1/spells.md, "Banishment" ("One creature that you
 // can see within range must succeed on a Charisma saving throw or be
 // transported to a harmless demiplane for the duration. While there, the
 // target has the Incapacitated condition. When the spell ends, the target
 // reappears in the space it left ... If the target is an Aberration, a
 // Celestial, an Elemental, a Fey, or a Fiend, the target doesn't return if the
-// spell lasts for 1 minute.").
+// spell lasts for 1 minute."); "Blink" ("You can affect and be affected only by
+// other creatures on the Ethereal Plane").
 import { Match } from "effect";
 import type {
   BattleActiveEffect,
@@ -35,10 +38,18 @@ export function awayFromBattlefieldPlace(
   combatant: BattleCreatureState,
 ): BattleCreatureAwayPlace | null {
   if (combatant.onAnotherPlane === true) return "anotherPlane";
+  if (combatantIsOnEtherealPlane(combatant)) return "etherealPlane";
   const transport = combatant.activeEffects
     .map(effectTransport)
     .find((candidate) => candidate !== undefined);
   return transport?.kind ?? null;
+}
+
+/** Whether a spell has the creature on the Ethereal Plane until its next turn. */
+export function combatantIsOnEtherealPlane({
+  activeEffects,
+}: BattleCreatureState): boolean {
+  return activeEffects.some(({ kind }) => kind === "etherealPhase");
 }
 
 function effectTransport(effect: BattleActiveEffect) {

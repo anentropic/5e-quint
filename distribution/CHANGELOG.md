@@ -878,6 +878,14 @@
   a Fiend stays away when the spell lasts its full minute: it is then marked
   `"anotherPlane"`, and End Turn passes its turns until the table removes it.
   The Surface's `transport_exile` effect has the new `afterFullDuration`.
+- Blink runs in battle, as the new spell procedure `turnEndEtherealPhase`. While
+  it lasts, End Turn on the caster's turn asks one more `rolledDice` hole, with
+  `turnEndEtherealPhase`: a d6, after everything else that ends with the turn. On
+  a 4 to 6 the caster is on the Ethereal Plane until the start of its next turn:
+  the battle snapshot marks it with `awayFromBattlefield: "etherealPlane"`, and
+  it is out of reach there as a banished creature is. A creature with See
+  Invisibility still sees it. The table places it when it returns, within 10
+  feet of the space it left (ASSUMPTIONS A173).
 
 - A creature's Stat Block condition immunities now keep every condition an
   active effect gives from affecting it. Until now only its immunity to Prone,
