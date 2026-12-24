@@ -9,7 +9,10 @@
   Concentration. Its `emission` has `sunlight: true`; its `attachment` can be the
   new kind `area`, a point, which opaque cover doesn't block. Dispel Magic and
   Antimagic Field work on it. Darkness of level 3 or lower cast into it names the
-  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. When the two
+  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. The area
+  question lists what the answer can name: `spellCreatedDarknessOverlapChoices`
+  for Daylight, each with its `areaId`, and `spellCreatedLightOverlapChoices` for
+  Darkness, each with its light's `attachment`. When the two
   come to overlap later, `endPersistentAreaTraitForEnvironment` ends the
   Darkness (ASSUMPTIONS A168). That command also no longer ends its caster's
   Concentration on another spell when the area came from a Glyph of Warding.

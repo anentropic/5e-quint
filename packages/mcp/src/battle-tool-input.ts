@@ -37,8 +37,10 @@ import {
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
+  SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
+  SUNLIGHT_AREA_INSTRUCTION,
 } from "./battle-table-fact-instructions.ts";
 import { CancelBattleActionArgsSchema } from "./battle-action-selection-id.ts";
 
@@ -104,6 +106,8 @@ export const fillBattleHoleInputSchema = mcpObjectJsonSchemaWithCopiedObjects(
       IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
       "Copy a hole's helperReachRequest or attachedMonsterReachRequest into spatialFacts when the table confirms it; without it the fill is refused.",
       STOPPED_WALK_INSTRUCTION,
+      SUNLIGHT_AREA_INSTRUCTION,
+      SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
     ].join(" "),
   },
 );

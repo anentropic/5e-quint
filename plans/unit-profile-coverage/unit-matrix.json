@@ -2324,7 +2324,8 @@
         "packages/battle-runtime/src/battle-state-execution.ts",
         "packages/battle-runtime/src/battle-reducer/spells-profiles.ts",
         "packages/battle-runtime/src/battle-reducer/spells-resolve-area-effects.ts",
-        "packages/battle-runtime/src/battle-reducer/spells-active-effects.ts"
+        "packages/battle-runtime/src/battle-reducer/spells-active-effects.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-area-overlap-choices.ts"
       ],
       "sourceBoundary": "The runtime consumes a typed table-supplied point-origin magical Darkness area identity and typed caller-supplied spell-created light overlap facts keyed by tracked source effect id. Runtime owns Magic Action and level-2-or-higher Spell Slot spend, 15-foot Sphere radius, caster-owned Concentration up to 10 minutes, active zone projection, ordinary-sight and Darkvision Heavily Obscured consequence, nonmagical-light denial as a witness consequence, overlap-triggered dispel of tracked spell-light emitters whose source spell level is 2 or lower without authored spell identity dispatch, and cleanup. Object-origin Emanation, opaque-cover blocking, automatic area membership, line-of-sight drawing, and map illumination remain outside this profile.",
       "taskRefs": [
@@ -10784,7 +10785,8 @@
       ],
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/sunlight-emission.ts",
-        "packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts"
+        "packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-area-overlap-choices.ts"
       ],
       "sourceBoundary": "Battle runtime admits the spell by shape: a level-3 Action spell with a 60-foot range and a 1-hour duration whose 60-foot Sphere comes from a point or from an object nobody wears or carries, sheds sunlight as Bright Light with 60 feet of Dim Light beyond it, and ends overlapping spell-created Darkness of level 3 or lower. The runtime owns the cast, the stored light with its duration, and the end of that Darkness with its Concentration. The table gives distances, opaque cover, where the object goes, and which Darkness the sunlight reaches (ASSUMPTIONS A168).",
       "taskRefs": [
@@ -54933,7 +54935,8 @@
             "packages/battle-runtime/src/battle-state-execution.ts",
             "packages/battle-runtime/src/battle-reducer/spells-profiles.ts",
             "packages/battle-runtime/src/battle-reducer/spells-resolve-area-effects.ts",
-            "packages/battle-runtime/src/battle-reducer/spells-active-effects.ts"
+            "packages/battle-runtime/src/battle-reducer/spells-active-effects.ts",
+            "packages/battle-runtime/src/battle-reducer/spell-area-overlap-choices.ts"
           ],
           "sourceBoundary": "The runtime consumes a typed table-supplied point-origin magical Darkness area identity and typed caller-supplied spell-created light overlap facts keyed by tracked source effect id. Runtime owns Magic Action and level-2-or-higher Spell Slot spend, 15-foot Sphere radius, caster-owned Concentration up to 10 minutes, active zone projection, ordinary-sight and Darkvision Heavily Obscured consequence, nonmagical-light denial as a witness consequence, overlap-triggered dispel of tracked spell-light emitters whose source spell level is 2 or lower without authored spell identity dispatch, and cleanup. Object-origin Emanation, opaque-cover blocking, automatic area membership, line-of-sight drawing, and map illumination remain outside this profile.",
           "taskRefs": [
@@ -55051,7 +55054,8 @@
           ],
           "runtimeOwners": [
             "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/sunlight-emission.ts",
-            "packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts"
+            "packages/battle-runtime/src/battle-reducer/sunlight-and-darkness.ts",
+            "packages/battle-runtime/src/battle-reducer/spell-area-overlap-choices.ts"
           ],
           "sourceBoundary": "Battle runtime admits the spell by shape: a level-3 Action spell with a 60-foot range and a 1-hour duration whose 60-foot Sphere comes from a point or from an object nobody wears or carries, sheds sunlight as Bright Light with 60 feet of Dim Light beyond it, and ends overlapping spell-created Darkness of level 3 or lower. The runtime owns the cast, the stored light with its duration, and the end of that Darkness with its Concentration. The table gives distances, opaque cover, where the object goes, and which Darkness the sunlight reaches (ASSUMPTIONS A168).",
           "taskRefs": [

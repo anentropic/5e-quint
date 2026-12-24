@@ -6,8 +6,10 @@ import {
   IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION,
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
+  SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
+  SUNLIGHT_AREA_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
 import type { AttackTargetRequest } from "./battle-target-fact-schema.ts";
 
@@ -21,6 +23,7 @@ export function tableFactInputInstructions(
 ): readonly string[] {
   return [
     ...requestedFactInstructions(hole),
+    ...lightAndDarknessInstructions(hole),
     ...("damageTakenReactionRequests" in hole &&
     hole.damageTakenReactionRequests !== undefined
       ? [DAMAGE_TAKEN_REACTION_INSTRUCTION]
@@ -28,6 +31,19 @@ export function tableFactInputInstructions(
     ...(spellTargetRequest(hole)?.endsReactionIfImpossible === true
       ? [IMPOSSIBLE_READIED_SPELL_INSTRUCTION]
       : []),
+  ];
+}
+
+/** What the area question of Daylight or Darkness asks of the table. */
+function lightAndDarknessInstructions(hole: BattleHole): readonly string[] {
+  if (hole.kind !== "spellAreaChoice") return [];
+  return [
+    ...(hole.area.kind === "pointOrObjectOriginSphere"
+      ? [SUNLIGHT_AREA_INSTRUCTION]
+      : []),
+    ...(hole.spellCreatedLightOverlapChoices === undefined
+      ? []
+      : [SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION]),
   ];
 }
 

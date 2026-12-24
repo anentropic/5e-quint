@@ -6862,6 +6862,16 @@ export type BattleSpellAreaChoiceHole = {
         | "unoccupiedSpaceOriginEmanation";
     }
   >;
+  // The standing areas and lights the table is asked about: those the new area
+  // would dispel, or be dispelled by, where they overlap.
+  readonly spellCreatedDarknessOverlapChoices?: ReadonlyNonEmptyArray<{
+    readonly effectRef: BattleEffectExecutionRef;
+    readonly areaId: BattleAreaId;
+  }>;
+  readonly spellCreatedLightOverlapChoices?: ReadonlyNonEmptyArray<{
+    readonly effectRef: BattleEffectExecutionRef;
+    readonly attachment: BattleLightEmitterAttachment;
+  }>;
 };
 export type BattleTeleportDestinationHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;

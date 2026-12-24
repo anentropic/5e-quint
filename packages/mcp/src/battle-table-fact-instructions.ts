@@ -29,3 +29,11 @@ export const IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION =
 /** A readied spell whose target the table places at its release (SRD 5.2.1 "Ready [Action]"). */
 export const IMPOSSIBLE_READIED_SPELL_INSTRUCTION =
   "When endsReactionIfImpossible is true in hole.spellTargetSpatialFactRequest or hole.spellObjectTargetSpatialFactRequest, a readied spell is being released: report the chosen target's distanceFeet and cover as they are now. A distance beyond rangeFeet, or cover total, is a valid answer: it ends the release with no effect, the Reaction stays unspent, the spell stays readied with its Concentration, and the battle goes on. If the caster chooses another target instead, name that one.";
+
+/** SRD 5.2.1 "Daylight" (ASSUMPTIONS A168). */
+export const SUNLIGHT_AREA_INSTRUCTION =
+  "When hole.area.kind is pointOrObjectOriginSphere, the spell sheds sunlight: set value.kind to sunlightArea, and origin to {kind: point, areaId} with a new id for that place, or to {kind: object, objectId, wornOrCarried: false} for an object that nobody wears or carries. For each area of Darkness in hole.spellCreatedDarknessOverlapChoices that is partly within radiusFeet of the origin, add {kind: spellCreatedDarknessOverlapsArea, effectRef} to spellCreatedDarknessOverlaps: the sunlight dispels it. Without any, send [].";
+
+/** SRD 5.2.1 "Darkness" and "Daylight" (ASSUMPTIONS A168). */
+export const SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION =
+  "When hole.spellCreatedLightOverlapChoices is present, each entry is a spell's light, and its attachment says where it is. For each one whose Bright or Dim Light shares any of the new Darkness's area (for sunlight, only its Bright Light), add {kind: spellCreatedLightOverlapsArea, effectRef} to value.spellCreatedLightOverlaps: the Darkness dispels a light of level 2 or lower, and Daylight's sunlight dispels a Darkness of level 3 or lower.";

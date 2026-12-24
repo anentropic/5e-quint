@@ -4443,6 +4443,22 @@ const BattleHolePayloadMembers = [
         radiusFeet: MovementFeet,
       }),
     ]),
+    spellCreatedDarknessOverlapChoices: Schema.optionalKey(
+      Schema.NonEmptyArray(
+        Schema.Struct({
+          effectRef: BattleEffectExecutionRef,
+          areaId: BattleAreaId,
+        }),
+      ),
+    ),
+    spellCreatedLightOverlapChoices: Schema.optionalKey(
+      Schema.NonEmptyArray(
+        Schema.Struct({
+          effectRef: BattleEffectExecutionRef,
+          attachment: BattleLightEmitterAttachmentSchema,
+        }),
+      ),
+    ),
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
@@ -11292,7 +11308,22 @@ function serializedBattleHoleExecutionReferences(
         source(value.sourceProcedureRef),
       ],
       movableLightPlacement: (value) => [source(value.sourceProcedureRef)],
-      spellAreaChoice: (value) => [source(value.sourceProcedureRef)],
+      spellAreaChoice: (value) => [
+        source(value.sourceProcedureRef),
+        ...(value.spellCreatedDarknessOverlapChoices ?? []).map(
+          ({ effectRef, areaId }) =>
+            boundOccurrence(
+              effectRef,
+              activeEffect("magicalDarknessPointOrigin", {
+                kind: "area",
+                areaId,
+              }),
+            ),
+        ),
+        ...(value.spellCreatedLightOverlapChoices ?? []).map(({ effectRef }) =>
+          boundOccurrence(effectRef, { kind: "storedLightEmitter" }),
+        ),
+      ],
       teleportDestination: (value) => [
         source(value.sourceProcedureRef, value.actorId),
       ],
