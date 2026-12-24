@@ -33,6 +33,12 @@ const ActSchema = Schema.Struct({
   label: Schema.String,
   summary: Schema.String,
   subject: Schema.optionalKey(JsonSchema),
+  // How a regular host tells a casting from a Spell Slot from one from an item.
+  presentation: Schema.optionalKey(
+    Schema.Struct({
+      invocation: Schema.optionalKey(Schema.Struct({ tag: Schema.String })),
+    }),
+  ),
   initialHoles: Schema.optionalKey(Schema.Array(JsonSchema)),
   readyCalls: Schema.optionalKey(Schema.Array(ReadyCallSchema)),
 });

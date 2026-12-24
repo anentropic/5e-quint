@@ -98,13 +98,20 @@ export function chargedItemBattle(
     initiative: 20,
     ...holderSheet,
   });
-  const other = characterSheet({
+  const healthyEnemy = characterSheet({
     characterIdText: "character:wand-enemy",
     combatantId: enemyId,
     build: enemy,
     initiative: 10,
     ...(enemyHp === undefined ? {} : { currentHp: enemyHp }),
   });
+  const other =
+    enemyConditions === undefined
+      ? healthyEnemy
+      : {
+          ...healthyEnemy,
+          sheet: { ...healthyEnemy.sheet, conditions: enemyConditions },
+        };
   const session = battleSessionFromSheets({
     battleIdText: "battle:charged-wand",
     characters: [
@@ -119,13 +126,11 @@ export function chargedItemBattle(
             }),
           ]),
       opening,
-      enemyConditions === undefined
-        ? other
-        : { ...other, sheet: { ...other.sheet, conditions: enemyConditions } },
+      other,
     ],
     monsters: [],
   });
-  return { sheet: opening.sheet, session };
+  return { sheet: opening.sheet, enemySheet: other.sheet, session };
 }
 
 /** A spell cast at once, rather than Readied. */
