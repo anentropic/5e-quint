@@ -7625,22 +7625,24 @@ function hasStrictlyIncreasingProcedureOrdinals(
 }
 
 /**
- * Dispatches with no attack in common are in ordinal order, and one that offers
- * all the attacks of another, and more, comes after it.
+ * Dispatches are in the order of their last ordinals, and of their lengths where
+ * those are equal. So one that offers all the attacks of another, and more,
+ * always comes after it.
  */
 function hasOrderedMultiattackChoices(
   choices: ReadonlyArray<ReadonlyNonEmptyArray<StatBlockProcedureOrdinal>>,
 ): boolean {
   return choices.every((later, index) =>
-    choices
-      .slice(0, index)
-      .every(
-        (earlier) =>
-          multiattackChoiceCanFollow(earlier, later) &&
-          (later.includes(earlier[0])
-            ? later.length > earlier.length
-            : later[0] > earlier[0]),
-      ),
+    choices.slice(0, index).every((earlier) => {
+      const earlierLast = earlier[earlier.length - 1]!;
+      const laterLast = later[later.length - 1]!;
+      return (
+        multiattackChoiceCanFollow(earlier, later) &&
+        (laterLast === earlierLast
+          ? later.length > earlier.length
+          : laterLast > earlierLast)
+      );
+    }),
   );
 }
 
@@ -7737,7 +7739,7 @@ function strictlyIncreasingProcedureOrdinalsMessage(): string {
 }
 
 function executableMultiattackDispatchesMessage(): string {
-  return "Stat Block Multiattack dispatches must reference executable authored procedure ordinals in the same section, in increasing order. Two dispatches can share an ordinal only if the later one has every ordinal of the earlier one, and more.";
+  return "Stat Block Multiattack dispatches must reference executable authored procedure ordinals in the same section, in increasing order of their last ordinals. Two dispatches can share an ordinal only if the later one has every ordinal of the earlier one, and more.";
 }
 
 /* v8 ignore next -- @preserve -- full-suite collection initializes this declarative binding before V8 attributes its outer statement; stat-block-procedure-schema.test.ts decodes it directly */

@@ -295,8 +295,9 @@ function pendingOccurrenceKeys(
 }
 
 /**
- * Pending dispatches are at most the occurrences of one option. Before the
- * first attack they are all the occurrences of every option.
+ * Pending dispatches are at most the occurrences of one option, in its order: an
+ * attack uses up the first dispatch that offers it. Before the first attack they
+ * are all the occurrences of every option.
  */
 function pendingDispatchesAreValid(
   resources: readonly StatBlockMultiattackActionResource[],
@@ -306,25 +307,25 @@ function pendingDispatchesAreValid(
     return false;
   }
   const pending = resources.map(({ dispatch }) => pendingDispatchKey(dispatch));
-  const isWithin = (keys: readonly string[]) =>
-    withoutKeys(pending, keys).length === 0;
   const optionKeys = options.map(pendingOccurrenceKeys);
   const allKeys = optionKeys.flat();
   return (
-    optionKeys.some(isWithin) ||
-    (isWithin(allKeys) && pending.length === allKeys.length)
+    optionKeys.some((keys) => keysAreInOrderWithin(pending, keys)) ||
+    (pending.length === allKeys.length &&
+      keysAreInOrderWithin(pending, allKeys))
   );
 }
 
-/** The keys left when each of `removed` takes away one equal key. */
-function withoutKeys(
+/** Whether removing some of `all` leaves exactly `keys`, in the same order. */
+function keysAreInOrderWithin(
   keys: readonly string[],
-  removed: readonly string[],
-): readonly string[] {
-  return removed.reduce<readonly string[]>((left, key) => {
-    const removedIndex = left.indexOf(key);
-    return left.filter((_, index) => index !== removedIndex);
-  }, keys);
+  all: readonly string[],
+): boolean {
+  const matched = all.reduce(
+    (count, key) => (key === keys[count] ? count + 1 : count),
+    0,
+  );
+  return matched === keys.length;
 }
 
 function procedureRefListsAreEqual(
