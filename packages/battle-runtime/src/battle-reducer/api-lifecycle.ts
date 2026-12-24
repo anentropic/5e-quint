@@ -9,6 +9,7 @@ import {
 // RAW-COVERAGE: runtime-owner RAW-QCORE7-MOVEMENT-GRAPPLE-001 RAW-PTG-REACTIONS-002 RAW-PTG-REACTIONS-004 RAW-PTG-REACTIONS-005 RAW-PTG-REACTIONS-006 RAW-QCORE9-UNIT-FEATURE-PROFILES-001 RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.action-surge-resource unit-feature.attack-action-attack-count-scaling unit-feature.attack-damage-reduction-zero-damage-redirect unit-feature.attack-damage-rider unit-feature.attack-roll-miss-to-hit-replacement unit-feature.bonus-action-dash-temporary-hit-points unit-feature.bonus-action-ongoing-rage unit-feature.d20-test-feature-die unit-feature.first-attack-roll-reckless-advantage unit-feature.initiative-proficiency-and-swap unit-feature.passive-ranged-attack-roll-bonus unit-feature.passive-speed-bonus unit-feature.passive-speed-kind-grants unit-feature.reaction-roll-or-damage-reduction unit-feature.remarkable-athlete unit-feature.save-damage-replacement unit-feature.self-bonus-action-healing unit-feature.weapon-damage-dice-roll-choice unit-feature.zero-hit-point-replacement spell.creature-type-protection-and-charm spell.invocation-attack-roll-advantage-save spell.invocation-chained-attack-damage spell.invocation-damage-reduction spell.invocation-damage-save-or-attack spell.invocation-condition-save spell.hit-point-restoration spell.invocation-marked-damage-rider spell.invocation-roll-modifier spell.invocation-weapon-damage-rider spell.reaction-shield spell.readied-action-time-spell spell.scalar-buff
 
+import { combatantIdIsInUse, severableLimbIds } from "./severed-limbs.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
 import { optionalProperty } from "../optional-property.ts";
 import {
@@ -850,14 +851,14 @@ function initialBattleAdmissionAccumulator(): InitialBattleAdmissionAccumulator 
 
 function appendDuplicateCombatantIssue(
   accumulator: InitialBattleAdmissionAccumulator,
-  combatant: Pick<BattleCreatureInit, "combatantId">,
+  combatantId: CombatantId,
   ownerPath: readonly (string | number)[],
 ): boolean {
-  const duplicate = accumulator.seenCombatantIds.has(combatant.combatantId);
-  accumulator.seenCombatantIds.add(combatant.combatantId);
+  const duplicate = accumulator.seenCombatantIds.has(combatantId);
+  accumulator.seenCombatantIds.add(combatantId);
   if (!duplicate) return false;
   accumulator.initializationIssues.push(
-    duplicateCombatantIdIssue(combatant.combatantId, ownerPath),
+    duplicateCombatantIdIssue(combatantId, ownerPath),
   );
   return true;
 }
@@ -915,6 +916,9 @@ function recordValidInitialBattleCombatant(input: {
 }): void {
   const { accumulator, combatant, admission, ownerPath } = input;
   accumulator.combatants.set(combatant.combatantId, admission.creature);
+  for (const limbId of severableLimbIds(admission.creature)) {
+    appendDuplicateCombatantIssue(accumulator, limbId, ownerPath);
+  }
   if (combatant.creatureInit.kind === "statBlock") {
     accumulator.statBlockSpellAdmissionPlans.set(
       combatant.combatantId,
@@ -1047,7 +1051,7 @@ function admitInitialBattleCombatants(
       (["initialCombatants", index] as const);
     const duplicate = appendDuplicateCombatantIssue(
       accumulator,
-      combatantInput,
+      combatantInput.combatantId,
       ownerPath,
     );
     const projected = projectBattleCreatureAdmissionInit(
@@ -1871,9 +1875,6 @@ function admitBattleCombatant(
   },
   ProjectedBattleCombatantAdmissionIssue
 > {
-  if (input.state.combatants.has(input.combatant.combatantId)) {
-    return Result.fail(duplicateCombatantIdIssue(input.combatant.combatantId));
-  }
   const positiveHpUnconsciousIssue = positiveHpUnconsciousInitIssue(
     input.combatant,
   );
@@ -1891,6 +1892,12 @@ function admitBattleCombatant(
   if (admission.tag === "invalid") {
     return projectedBattleCombatantAdmissionIssueFromIssues(admission.issues);
   }
+  const idInUse = [
+    input.combatant.combatantId,
+    ...severableLimbIds(admission.creature),
+  ].find((id) => combatantIdIsInUse(input.state, id));
+  if (idInUse !== undefined)
+    return Result.fail(duplicateCombatantIdIssue(idInUse));
   const combatantsWithAdmission = new Map(input.state.combatants).set(
     input.combatant.combatantId,
     admission.creature,

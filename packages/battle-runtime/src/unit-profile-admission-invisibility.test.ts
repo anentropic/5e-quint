@@ -156,7 +156,7 @@ describe("L12G-SPELL-INVISIBILITY deterministic Invisibility admission", () => {
       target: requireCombatant(cast.state, spellCasterId),
       damageAmount: 1,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 1]]),
       deathFailuresAtZeroHp: 1,
       damageSourceId: spellTargetId,
     });

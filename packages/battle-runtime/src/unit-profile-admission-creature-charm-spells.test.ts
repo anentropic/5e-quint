@@ -303,7 +303,11 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     const damaged = applyPreparedSlotSpellDamage(
       charmed,
       beastId,
-      { damageAmount: 4, absorbedDamage: 0, damageTypes: ["slashing"] },
+      {
+        damageAmount: 4,
+        absorbedDamage: 0,
+        damageByType: new Map([["slashing", 4]]),
+      },
       {
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
         damageSourceId: allyId,
@@ -350,7 +354,11 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     const damaged = applyPreparedSlotSpellDamage(
       charmed,
       beastId,
-      { damageAmount: 4, absorbedDamage: 0, damageTypes: ["slashing"] },
+      {
+        damageAmount: 4,
+        absorbedDamage: 0,
+        damageByType: new Map([["slashing", 4]]),
+      },
       {
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
         damageSourceId: otherId,
@@ -430,7 +438,11 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
     const damaged = applyPreparedSlotSpellDamage(
       twoEffectState,
       beastId,
-      { damageAmount: 4, absorbedDamage: 0, damageTypes: ["slashing"] },
+      {
+        damageAmount: 4,
+        absorbedDamage: 0,
+        damageByType: new Map([["slashing", 4]]),
+      },
       {
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
         damageSourceId,
@@ -1007,7 +1019,11 @@ describe("SRDINV30C deterministic creature charm Spell Unit admission", () => {
       const damaged = applyPreparedSlotSpellDamage(
         charmed.state,
         dragonId,
-        { damageAmount: 4, absorbedDamage: 0, damageTypes: ["slashing"] },
+        {
+          damageAmount: 4,
+          absorbedDamage: 0,
+          damageByType: new Map([["slashing", 4]]),
+        },
         {
           saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
           damageSourceId: allyId,

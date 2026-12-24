@@ -7,6 +7,7 @@ import {
   ALIGNMENT_MORALITIES,
   ALIGNMENT_ORDERS,
   SPEED_TYPES,
+  statBlockId,
 } from "@dnd/shared/game-facts";
 import {
   AbilityScore,
@@ -3652,6 +3653,9 @@ const RAW_ZERO_HIT_POINT_SAVING_THROW_TRAIT =
 const RAW_WEAPON_CORROSION_TRAIT =
   /^(?:A creature that hits the .+ with a melee attack roll takes (\d+) \((\d+)d(\d+)\) (\w+) damage\. )?Nonmagical ammunition is destroyed immediately after hitting the .+ and dealing any damage\. Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after dealing damage to the .+ and coming into contact with it\. The weapon is destroyed if the penalty reaches −(\d+)\. The penalty can be removed by casting the Mending spell on the weapon\.\s/;
 
+const RAW_SEVERED_LIMB_TRAIT =
+  /^If the .+ ends any turn Bloodied and took (\d+)\+ (\w+) damage during that turn, one of the .+'s limbs is severed, falls into the .+'s space, and becomes a (.+)\. The limb acts immediately after the .+'s turn\. The .+ has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points\.$/;
+
 const RAW_ROLL_ADVANTAGE_EMANATION_TRAIT =
   /^While in a (\d+)-foot Emanation originating from the .+, the .+ and its allies have Advantage on attack rolls and saving throws, provided the .+ doesn't have the Incapacitated condition\.$/;
 
@@ -3909,6 +3913,31 @@ const parseRawSuccessOnFailedSavingThrow = (
     : { kind: "choose_success_on_failed_saving_throw", uses };
 };
 
+/** "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed", with the uses the trait's name prints. */
+const parseRawSeveredLimb = (
+  issueContext: ProjectionIssueContext,
+  entry: RawEntry,
+): StatBlockScopedFidelityProjection["traits"][number]["effect"] => {
+  const match = RAW_SEVERED_LIMB_TRAIT.exec(entry.description);
+  const damageType = rawDamageType(match?.[2]);
+  const limb = match?.[3];
+  if (damageType === undefined || limb === undefined) return undefined;
+  const usesPerDay = assess(issueContext, () =>
+    requireMatch(issueContext, entry.name, /\((\d+)\/Day\)$/, "traits.uses"),
+  )?.[1];
+  return usesPerDay === undefined
+    ? undefined
+    : {
+        kind: "bloodied_creature_loses_limb_at_turn_end_after_damage",
+        damageType,
+        damageInTurn: PositiveInteger(Number(match?.[1])),
+        usesPerDay: PositiveInteger(Number(usesPerDay)),
+        limbStatBlockId: statBlockId(
+          `stat_block_${limb.toLowerCase().replaceAll(" ", "_")}`,
+        ),
+      };
+};
+
 const rawEntryName = (entry: RawEntry): string =>
   Match.value(entry.section).pipe(
     Match.when("Traits", (section) => `${section}/${entry.name}`),
@@ -3939,7 +3968,8 @@ const rawTraitEvidence = (
     Match.when("Traits", () => {
       const effect =
         parseRawTraitEffect(entry.description) ??
-        parseRawSuccessOnFailedSavingThrow(issueContext, entry);
+        parseRawSuccessOnFailedSavingThrow(issueContext, entry) ??
+        parseRawSeveredLimb(issueContext, entry);
       return [
         decodeProjectionValue(
           issueContext,

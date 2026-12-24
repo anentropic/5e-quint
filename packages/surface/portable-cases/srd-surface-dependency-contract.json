@@ -2,6 +2,13 @@
   "version": 1,
   "roles": [
     {
+      "sourceKind": "statBlock",
+      "path": "statBlock.traits[].effect.limbStatBlockId",
+      "fieldName": "limbStatBlockId",
+      "targetKind": "statBlock",
+      "relation": "stat-block-reference"
+    },
+    {
       "sourceKind": "unit",
       "path": "featureGrants[].unitId",
       "fieldName": "unitId",

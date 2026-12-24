@@ -612,7 +612,7 @@ describe("battle runtime: Fog Cloud", () => {
       target: priorCaster,
       damageAmount: Number(priorCaster.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(priorCaster.hp)]]),
       deathFailuresAtZeroHp: 1,
     });
 

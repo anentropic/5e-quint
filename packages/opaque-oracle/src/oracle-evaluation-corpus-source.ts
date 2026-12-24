@@ -7,6 +7,7 @@ import {
   initiativeScore,
   ordinaryMovementPath,
   settleBattleRuntimeTransaction,
+  severedLimbStatBlock,
   startBattle,
   type BattleFill,
   type BattleAttackExecutionSelection,
@@ -486,9 +487,14 @@ export function startStatBlockBattle(
         message: `Source stat-block ${placement.statBlockId} was not found.`,
       });
     }
+    const limb = severedLimbStatBlock(
+      statBlock.value,
+      services.statBlockCatalog,
+    );
     initialized.push({
       combatantId: placement.combatantId,
       statBlock: statBlock.value,
+      ...(limb === undefined ? {} : { severedLimbStatBlock: limb }),
       unitCatalog: services.unitLibrary,
       initiative: placement.initiative,
       ammunitionStocks: [{ ammunition: "arrow", remaining: resourceCount(0) }],

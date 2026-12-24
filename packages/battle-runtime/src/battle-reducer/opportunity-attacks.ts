@@ -1805,7 +1805,7 @@ function resolveReactionAttackDamageTransaction(input: {
   };
   const {
     damageAmount: reducedDamageAmount,
-    damageTypes: reducedDamageTypes,
+    damageByType: reducedDamageByType,
     absorbedDamage,
   } = attackDamageEventTakenByTarget(
     spellReducedState,
@@ -1984,7 +1984,7 @@ function resolveReactionAttackDamageTransaction(input: {
     attackerId: subject.reactorId,
     targetId: subject.targetId,
     damageAmount: reducedDamageAmount,
-    damageTypes: reducedDamageTypes,
+    damageByType: reducedDamageByType,
     absorbedDamage,
     deathFailuresAtZeroHp: critical ? 2 : 1,
     hitPointMaximumDecrease: attackDamageEventHitPointMaximumDecrease(

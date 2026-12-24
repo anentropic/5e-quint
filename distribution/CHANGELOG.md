@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- The Troll's Loathsome Limbs run in battles. A Bloodied Troll that took 15 or
+  more Slashing damage in a turn loses a limb as the turn ends, up to four times.
+  The limb joins the battle as a Troll Limb with a turn directly after the
+  Troll's and the id `<troll's id>-severed-limb-<number>`, and the Troll has 1 Exhaustion level for each missing limb until it
+  regains Hit Points (ASSUMPTIONS.md A181).
+- Breaking: `startBattle` needs the Stat Block of the Troll Limb in the new
+  `severedLimbStatBlock` of a Troll's input. The new `severedLimbStatBlock`
+  function finds it in a Stat Block catalog, for any creature. A battle without it
+  is refused with the constraint `severedLimbStatBlockRequired`.
+- Breaking: ending a turn can add combatants to a battle. Loathsome Limbs has the
+  new effect kind `bloodied_creature_loses_limb_at_turn_end_after_damage`.
 - The Corrosive Form of the Black Pudding and the Gray Ooze runs in battles. Each
   attack with a nonmagical weapon that deals damage to one while touching it
   leaves the weapon with a further -1 to attack rolls, and at -5 the weapon is

@@ -2,6 +2,13 @@
   "version": 1,
   "dependencyContract": [
     {
+      "sourceKind": "statBlock",
+      "path": "statBlock.traits[].effect.limbStatBlockId",
+      "fieldName": "limbStatBlockId",
+      "targetKind": "statBlock",
+      "relation": "stat-block-reference"
+    },
+    {
       "sourceKind": "unit",
       "path": "featureGrants[].unitId",
       "fieldName": "unitId",
@@ -105855,7 +105862,14 @@
               "traits": [
                 {
                   "name": "Loathsome Limbs (4/Day)",
-                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
                 },
                 {
                   "name": "Regeneration",
@@ -129977,43 +129991,43 @@
         ],
         "statBlocks": [
           {
-            "id": "stat_block_allosaurus",
+            "id": "stat_block_troll",
             "kind": "statBlock",
-            "name": "Allosaurus",
-            "challengeRating": 2,
+            "name": "Troll",
+            "challengeRating": 5,
             "statBlock": {
               "size": "large",
-              "creatureType": "beast",
-              "creatureTypeTags": [
-                "dinosaur"
-              ],
-              "alignment": "unaligned",
+              "creatureType": "giant",
+              "alignment": {
+                "order": "chaotic",
+                "morality": "evil"
+              },
               "ac": {
                 "value": {
                   "kind": "literal",
-                  "value": 13
+                  "value": 15
                 }
               },
               "hp": {
                 "kind": "literal",
-                "value": 51
+                "value": 94
               },
               "speeds": [
                 {
                   "kind": "walk",
                   "feet": {
                     "kind": "literal",
-                    "value": 60
+                    "value": 30
                   }
                 }
               ],
               "abilityScores": {
-                "str": 19,
+                "str": 18,
                 "dex": 13,
-                "con": 17,
-                "int": 2,
-                "wis": 12,
-                "cha": 5
+                "con": 20,
+                "int": 7,
+                "wis": 9,
+                "cha": 7
               },
               "initiative": {
                 "modifier": 1,
@@ -130021,28 +130035,28 @@
               },
               "savingThrowModifiers": [
                 {
-                  "ability": "str",
-                  "modifier": 4
+                  "ability": "cha",
+                  "modifier": -2
+                },
+                {
+                  "ability": "con",
+                  "modifier": 5
                 },
                 {
                   "ability": "dex",
                   "modifier": 1
                 },
                 {
-                  "ability": "con",
-                  "modifier": 3
+                  "ability": "int",
+                  "modifier": -2
                 },
                 {
-                  "ability": "int",
-                  "modifier": -4
+                  "ability": "str",
+                  "modifier": 4
                 },
                 {
                   "ability": "wis",
-                  "modifier": 1
-                },
-                {
-                  "ability": "cha",
-                  "modifier": -3
+                  "modifier": -1
                 }
               ],
               "skillModifiers": [
@@ -130051,39 +130065,38 @@
                   "modifier": 5
                 }
               ],
+              "senses": [
+                {
+                  "kind": "darkvision",
+                  "rangeFeet": 60
+                }
+              ],
               "passivePerception": 15,
               "communication": {
-                "kind": "none"
+                "kind": "spoken_and_understood",
+                "languages": {
+                  "kind": "named",
+                  "languages": [
+                    "Giant"
+                  ]
+                }
               },
               "actions": [
                 {
                   "kind": "executable",
                   "procedureOrdinal": 1,
                   "procedure": {
-                    "kind": "attack_roll",
-                    "attackAbility": "str",
-                    "attackBonus": {
-                      "kind": "literal",
-                      "value": 6
-                    },
-                    "reachFeet": 5,
-                    "onHit": [
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
                       {
-                        "kind": "damage",
-                        "damageType": "piercing",
-                        "amount": {
-                          "kind": "fixed",
-                          "expr": {
-                            "dice": 2,
-                            "dieSize": 10,
-                            "flat": 4
-                          },
-                          "static": 15
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
                         }
                       }
-                    ],
-                    "attackType": "melee",
-                    "name": "Bite"
+                    ]
                   },
                   "resourceRefs": {
                     "kind": "none"
@@ -130097,9 +130110,9 @@
                     "attackAbility": "str",
                     "attackBonus": {
                       "kind": "literal",
-                      "value": 6
+                      "value": 7
                     },
-                    "reachFeet": 5,
+                    "reachFeet": 10,
                     "onHit": [
                       {
                         "kind": "damage",
@@ -130107,35 +130120,65 @@
                         "amount": {
                           "kind": "fixed",
                           "expr": {
-                            "dice": 1,
-                            "dieSize": 8,
+                            "dice": 2,
+                            "dieSize": 6,
                             "flat": 4
                           },
-                          "static": 8
+                          "static": 11
                         }
-                      },
-                      {
-                        "kind": "straight_movement_rider",
-                        "condition": "prone",
-                        "maxCreatureSize": "large",
-                        "minimumMovementFeet": 30,
-                        "grantedAttackProcedureOrdinal": 1
                       }
                     ],
                     "attackType": "melee",
-                    "name": "Claws"
+                    "name": "Rend"
                   },
                   "resourceRefs": {
                     "kind": "none"
+                  }
+                }
+              ],
+              "bonusActions": [
+                {
+                  "kind": "textOnly",
+                  "procedureOrdinal": 1,
+                  "name": "Charge",
+                  "description": "The troll moves up to half its Speed straight toward an enemy it can see.",
+                  "reason": "unsupported_action_shape",
+                  "resourceRefs": {
+                    "kind": "none"
+                  }
+                }
+              ],
+              "traits": [
+                {
+                  "name": "Loathsome Limbs (4/Day)",
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
+                },
+                {
+                  "name": "Regeneration",
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
                   }
                 }
               ]
             },
             "provenance": {
               "kind": "srd-5.2.1",
-              "section": "animals.md:3-71"
+              "section": "monsters-A-Z.md:17182-17264"
             },
-            "rulesExcerpt": "## Allosaurus\n\n_Large Beast (Dinosaur), Unaligned_\n\n**AC** 13 **Initiative** +1 (11) <br>\n**HP** 51 (6d10 + 18) <br>\n**Speed** 60 ft. <br>\n\n<table>\n  <thead>\n    <tr>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td><strong>STR</strong></td>\n      <td>19</td>\n      <td>+4</td>\n      <td>+4</td>\n      <td><strong>DEX</strong></td>\n      <td>13</td>\n      <td>+1</td>\n      <td>+1</td>\n      <td><strong>CON</strong></td>\n      <td>17</td>\n      <td>+3</td>\n      <td>+3</td>\n    </tr>\n    <tr>\n      <td><strong>INT</strong></td>\n      <td>2</td>\n      <td>−4</td>\n      <td>−4</td>\n      <td><strong>WIS</strong></td>\n      <td>12</td>\n      <td>+1</td>\n      <td>+1</td>\n      <td><strong>CHA</strong></td>\n      <td>5</td>\n      <td>−3</td>\n      <td>−3</td>\n    </tr>\n  </tbody>\n</table>\n\n**Skills** Perception +5<br>\n**Senses** Passive Perception 15<br>\n**Languages** None<br>\n**CR** 2 (XP 450; PB +2)\n\n### Actions\n\n<hr>\n\n**_Bite._** _Melee Attack Roll:_ +6, reach 5 ft. _Hit:_ 15 (2d10 + 4) Piercing damage.\n\n**_Claws._** _Melee Attack Roll:_ +6, reach 5 ft. _Hit:_ 8 (1d8 + 4) Slashing damage. If the target is a Large or smaller creature and the allosaurus moved 30+ feet straight toward it immediately before the hit, the target has the Prone condition, and the allosaurus can make one Bite attack against it."
+            "rulesExcerpt": "### Troll\n\n_Large Giant, Chaotic Evil_\n\n**AC** 15 **Initiative** +1 (11) <br>\n**HP** 94 (9d10 + 45) <br>\n**Speed** 30 ft. <br>\n\n<table>\n  <thead>\n    <tr>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td><strong>STR</strong></td>\n      <td>18</td>\n      <td>+4</td>\n      <td>+4</td>\n      <td><strong>DEX</strong></td>\n      <td>13</td>\n      <td>+1</td>\n      <td>+1</td>\n      <td><strong>CON</strong></td>\n      <td>20</td>\n      <td>+5</td>\n      <td>+5</td>\n    </tr>\n    <tr>\n      <td><strong>INT</strong></td>\n      <td>7</td>\n      <td>−2</td>\n      <td>−2</td>\n      <td><strong>WIS</strong></td>\n      <td>9</td>\n      <td>−1</td>\n      <td>−1</td>\n      <td><strong>CHA</strong></td>\n      <td>7</td>\n      <td>−2</td>\n      <td>−2</td>\n    </tr>\n  </tbody>\n</table>\n\n**Skills** Perception +5<br>\n**Senses** Darkvision 60 ft.; Passive Perception 15<br>\n**Languages** Giant<br>\n**CR** 5 (XP 1,800; PB +3)\n\n#### Traits\n\n<hr>\n\n**_Loathsome Limbs (4/Day)._** If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a **Troll Limb**. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.\n\n**_Regeneration._** The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.\n\n#### Actions\n\n<hr>\n\n**_Multiattack._** The troll makes three Rend attacks.\n\n**_Rend._** _Melee Attack Roll:_ +7, reach 10 ft. _Hit:_ 11 (2d6 + 4) Slashing damage.\n\n#### Bonus Actions\n\n<hr>\n\n**_Charge._** The troll moves up to half its Speed straight toward an enemy it can see."
           }
         ]
       },
@@ -132054,12 +132097,26 @@
               "targetKind": "unit",
               "targetId": "mass_cure_wounds",
               "relation": "spell-reference"
+            },
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.statBlocks[0].statBlock.traits[0].effect.limbStatBlockId",
+              "targetKind": "statBlock",
+              "targetId": "stat_block_troll_limb",
+              "relation": "stat-block-reference"
             }
           ]
         },
         "independent": {
           "tag": "rejected",
           "issues": [
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.statBlocks[0].statBlock.traits[0].effect.limbStatBlockId",
+              "targetKind": "statBlock",
+              "targetId": "stat_block_troll_limb",
+              "relation": "stat-block-reference"
+            },
             {
               "code": "dangling-authored-dependency",
               "path": "$.units[0].featureGrants[0].unitId",
@@ -134858,6 +134915,316 @@
         },
         "independent": {
           "tag": "accepted"
+        }
+      }
+    },
+    {
+      "input": {
+        "kind": "srd-5.2.1-surface-catalog",
+        "units": [
+          {
+            "id": "species_dragonborn",
+            "name": "Dragonborn",
+            "kind": "species",
+            "creatureType": "humanoid",
+            "species": "dragonborn",
+            "size": {
+              "kind": "fixed",
+              "size": "medium"
+            },
+            "speed": {
+              "walkFeet": 30
+            },
+            "traits": {
+              "breathWeapon": "species_dragonborn_breath_weapon",
+              "damageResistance": "species_dragonborn_damage_resistance",
+              "darkvision": "species_dragonborn_darkvision",
+              "draconicFlight": "species_dragonborn_draconic_flight"
+            },
+            "draconicAncestry": {
+              "damageType": {
+                "kind": "choice_table",
+                "holeId": "species_dragonborn_draconic_ancestry_damage_type",
+                "label": "draconic ancestry",
+                "options": [
+                  {
+                    "id": "black",
+                    "displayName": "Black",
+                    "damageType": "acid"
+                  },
+                  {
+                    "id": "blue",
+                    "displayName": "Blue",
+                    "damageType": "lightning"
+                  },
+                  {
+                    "id": "brass",
+                    "displayName": "Brass",
+                    "damageType": "fire"
+                  },
+                  {
+                    "id": "bronze",
+                    "displayName": "Bronze",
+                    "damageType": "lightning"
+                  },
+                  {
+                    "id": "copper",
+                    "displayName": "Copper",
+                    "damageType": "acid"
+                  },
+                  {
+                    "id": "gold",
+                    "displayName": "Gold",
+                    "damageType": "fire"
+                  },
+                  {
+                    "id": "green",
+                    "displayName": "Green",
+                    "damageType": "poison"
+                  },
+                  {
+                    "id": "red",
+                    "displayName": "Red",
+                    "damageType": "fire"
+                  },
+                  {
+                    "id": "silver",
+                    "displayName": "Silver",
+                    "damageType": "cold"
+                  },
+                  {
+                    "id": "white",
+                    "displayName": "White",
+                    "damageType": "cold"
+                  }
+                ]
+              }
+            },
+            "provenance": {
+              "kind": "srd-5.2.1",
+              "section": "character-creation.md:183-187; character-origins.md:97-160"
+            },
+            "rulesExcerpt": "#### Choose a Species\n\nChoose a species for your character. The following species options are detailed in \"Character Origins\": Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, and Tiefling. Once you've chosen a species, write it on your character sheet. Then record your species' traits.\n\nYour character's size and Speed are determined by the character's species; record these in the appropriate places on your character sheet as well (you may write just the first letter of your size).\n\n#### Dragonborn\n\n**Creature Type:** Humanoid\n**Size:** Medium (about 5–7 feet tall)\n**Speed:** 30 feet\n\nAs a Dragonborn, you have these special traits.\n\n_Draconic Ancestry._ Your lineage stems from a dragon progenitor. Choose the kind of dragon from the Draconic Ancestors table. Your choice affects your Breath Weapon and Damage Resistance traits as well as your appearance.\n\n**Draconic Ancestors**\n\n<table>\n  <thead>\n    <tr>\n      <th>Dragon</th>\n      <th>Damage Type</th>\n      <th>Dragon</th>\n      <th>Damage Type</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>Black</td>\n      <td>Acid</td>\n      <td>Gold</td>\n      <td>Fire</td>\n    </tr>\n    <tr>\n      <td>Blue</td>\n      <td>Lightning</td>\n      <td>Green</td>\n      <td>Poison</td>\n    </tr>\n    <tr>\n      <td>Brass</td>\n      <td>Fire</td>\n      <td>Red</td>\n      <td>Fire</td>\n    </tr>\n    <tr>\n      <td>Bronze</td>\n      <td>Lightning</td>\n      <td>Silver</td>\n      <td>Cold</td>\n    </tr>\n    <tr>\n      <td>Copper</td>\n      <td>Acid</td>\n      <td>White</td>\n      <td>Cold</td>\n    </tr>\n  </tbody>\n</table>\n\n_Breath Weapon._ When you take the Attack action on your turn, you can replace one of your attacks with an exhalation of magical energy in either a 15-foot Cone or a 30-foot Line that is 5 feet wide (choose the shape each time). Each creature in that area must make a Dexterity saving throw (DC 8 plus your Constitution modifier and Proficiency Bonus). On a failed save, a creature takes 1d10 damage of the type determined by your Draconic Ancestry trait. On a successful save, a creature takes half as much damage. This damage increases by 1d10 when you reach character levels 5 (2d10), 11 (3d10), and 17 (4d10).\n\nYou can use this Breath Weapon a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.\n\n_Damage Resistance._ You have Resistance to the damage type determined by your Draconic Ancestry trait.\n\n_Darkvision._ You have Darkvision with a range of 60 feet.\n\n_Draconic Flight._ When you reach character level 5, you can channel draconic magic to give yourself temporary flight. As a Bonus Action, you sprout spectral wings on your back that last for 10 minutes or until you retract the wings (no action required) or have the Incapacitated condition. During that time, you have a Fly Speed equal to your Speed. Your wings appear to be made of the same energy as your Breath Weapon. Once you use this trait, you can't use it again until you finish a Long Rest."
+          }
+        ],
+        "statBlocks": [
+          {
+            "id": "stat_block_troll",
+            "kind": "statBlock",
+            "name": "Troll",
+            "challengeRating": 5,
+            "statBlock": {
+              "size": "large",
+              "creatureType": "giant",
+              "alignment": {
+                "order": "chaotic",
+                "morality": "evil"
+              },
+              "ac": {
+                "value": {
+                  "kind": "literal",
+                  "value": 15
+                }
+              },
+              "hp": {
+                "kind": "literal",
+                "value": 94
+              },
+              "speeds": [
+                {
+                  "kind": "walk",
+                  "feet": {
+                    "kind": "literal",
+                    "value": 30
+                  }
+                }
+              ],
+              "abilityScores": {
+                "str": 18,
+                "dex": 13,
+                "con": 20,
+                "int": 7,
+                "wis": 9,
+                "cha": 7
+              },
+              "initiative": {
+                "modifier": 1,
+                "score": 11
+              },
+              "savingThrowModifiers": [
+                {
+                  "ability": "cha",
+                  "modifier": -2
+                },
+                {
+                  "ability": "con",
+                  "modifier": 5
+                },
+                {
+                  "ability": "dex",
+                  "modifier": 1
+                },
+                {
+                  "ability": "int",
+                  "modifier": -2
+                },
+                {
+                  "ability": "str",
+                  "modifier": 4
+                },
+                {
+                  "ability": "wis",
+                  "modifier": -1
+                }
+              ],
+              "skillModifiers": [
+                {
+                  "skill": "perception",
+                  "modifier": 5
+                }
+              ],
+              "senses": [
+                {
+                  "kind": "darkvision",
+                  "rangeFeet": 60
+                }
+              ],
+              "passivePerception": 15,
+              "communication": {
+                "kind": "spoken_and_understood",
+                "languages": {
+                  "kind": "named",
+                  "languages": [
+                    "Giant"
+                  ]
+                }
+              },
+              "actions": [
+                {
+                  "kind": "executable",
+                  "procedureOrdinal": 1,
+                  "procedure": {
+                    "kind": "multiattack",
+                    "name": "Multiattack",
+                    "dispatches": [
+                      {
+                        "procedureOrdinal": 2,
+                        "count": {
+                          "kind": "literal",
+                          "value": 3
+                        }
+                      }
+                    ]
+                  },
+                  "resourceRefs": {
+                    "kind": "none"
+                  }
+                },
+                {
+                  "kind": "executable",
+                  "procedureOrdinal": 2,
+                  "procedure": {
+                    "kind": "attack_roll",
+                    "attackAbility": "str",
+                    "attackBonus": {
+                      "kind": "literal",
+                      "value": 7
+                    },
+                    "reachFeet": 10,
+                    "onHit": [
+                      {
+                        "kind": "damage",
+                        "damageType": "slashing",
+                        "amount": {
+                          "kind": "fixed",
+                          "expr": {
+                            "dice": 2,
+                            "dieSize": 6,
+                            "flat": 4
+                          },
+                          "static": 11
+                        }
+                      }
+                    ],
+                    "attackType": "melee",
+                    "name": "Rend"
+                  },
+                  "resourceRefs": {
+                    "kind": "none"
+                  }
+                }
+              ],
+              "bonusActions": [
+                {
+                  "kind": "textOnly",
+                  "procedureOrdinal": 1,
+                  "name": "Charge",
+                  "description": "The troll moves up to half its Speed straight toward an enemy it can see.",
+                  "reason": "unsupported_action_shape",
+                  "resourceRefs": {
+                    "kind": "none"
+                  }
+                }
+              ],
+              "traits": [
+                {
+                  "name": "Loathsome Limbs (4/Day)",
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
+                },
+                {
+                  "name": "Regeneration",
+                  "description": "The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
+                  "effect": {
+                    "kind": "regain_hit_points_at_turn_start_and_die_only_without_it",
+                    "hitPoints": 15,
+                    "preventedByDamageTypes": [
+                      "acid",
+                      "fire"
+                    ]
+                  }
+                }
+              ]
+            },
+            "provenance": {
+              "kind": "srd-5.2.1",
+              "section": "monsters-A-Z.md:17182-17264"
+            },
+            "rulesExcerpt": "### Troll\n\n_Large Giant, Chaotic Evil_\n\n**AC** 15 **Initiative** +1 (11) <br>\n**HP** 94 (9d10 + 45) <br>\n**Speed** 30 ft. <br>\n\n<table>\n  <thead>\n    <tr>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n      <th></th>\n      <th></th>\n      <th>MOD</th>\n      <th>SAVE</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td><strong>STR</strong></td>\n      <td>18</td>\n      <td>+4</td>\n      <td>+4</td>\n      <td><strong>DEX</strong></td>\n      <td>13</td>\n      <td>+1</td>\n      <td>+1</td>\n      <td><strong>CON</strong></td>\n      <td>20</td>\n      <td>+5</td>\n      <td>+5</td>\n    </tr>\n    <tr>\n      <td><strong>INT</strong></td>\n      <td>7</td>\n      <td>−2</td>\n      <td>−2</td>\n      <td><strong>WIS</strong></td>\n      <td>9</td>\n      <td>−1</td>\n      <td>−1</td>\n      <td><strong>CHA</strong></td>\n      <td>7</td>\n      <td>−2</td>\n      <td>−2</td>\n    </tr>\n  </tbody>\n</table>\n\n**Skills** Perception +5<br>\n**Senses** Darkvision 60 ft.; Passive Perception 15<br>\n**Languages** Giant<br>\n**CR** 5 (XP 1,800; PB +3)\n\n#### Traits\n\n<hr>\n\n**_Loathsome Limbs (4/Day)._** If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a **Troll Limb**. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.\n\n**_Regeneration._** The troll regains 15 Hit Points at the start of each of its turns. If the troll takes Acid or Fire damage, this trait doesn't function on the troll's next turn. The troll dies only if it starts its turn with 0 Hit Points and doesn't regenerate.\n\n#### Actions\n\n<hr>\n\n**_Multiattack._** The troll makes three Rend attacks.\n\n**_Rend._** _Melee Attack Roll:_ +7, reach 10 ft. _Hit:_ 11 (2d6 + 4) Slashing damage.\n\n#### Bonus Actions\n\n<hr>\n\n**_Charge._** The troll moves up to half its Speed straight toward an enemy it can see."
+          }
+        ]
+      },
+      "name": "canonical dependency role: statBlock.statBlock.traits[].effect.limbStatBlockId",
+      "expected": {
+        "production": {
+          "tag": "rejected",
+          "issues": [
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.statBlocks[0].statBlock.traits[0].effect.limbStatBlockId",
+              "targetKind": "statBlock",
+              "targetId": "stat_block_troll_limb",
+              "relation": "stat-block-reference"
+            }
+          ]
+        },
+        "independent": {
+          "tag": "rejected",
+          "issues": [
+            {
+              "code": "dangling-authored-dependency",
+              "path": "$.statBlocks[0].statBlock.traits[0].effect.limbStatBlockId",
+              "targetKind": "statBlock",
+              "targetId": "stat_block_troll_limb",
+              "relation": "stat-block-reference"
+            }
+          ]
         }
       }
     },
@@ -198079,7 +198446,14 @@
               "traits": [
                 {
                   "name": "Loathsome Limbs (4/Day)",
-                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
                 },
                 {
                   "name": "Regeneration",
@@ -267418,7 +267792,14 @@
               "traits": [
                 {
                   "name": "Loathsome Limbs (4/Day)",
-                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
                 },
                 {
                   "name": "Regeneration",
@@ -337819,7 +338200,14 @@
               "traits": [
                 {
                   "name": "Loathsome Limbs (4/Day)",
-                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
+                  "description": "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
+                  "effect": {
+                    "kind": "bloodied_creature_loses_limb_at_turn_end_after_damage",
+                    "damageType": "slashing",
+                    "damageInTurn": 15,
+                    "usesPerDay": 4,
+                    "limbStatBlockId": "stat_block_troll_limb"
+                  }
                 },
                 {
                   "name": "Regeneration",

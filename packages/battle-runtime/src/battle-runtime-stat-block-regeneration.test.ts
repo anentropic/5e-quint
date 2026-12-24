@@ -87,7 +87,8 @@ const isUnconscious = (state: BattleState) =>
 function takeDamage(
   state: BattleState,
   damageAmount: number,
-  damageType: DamageType = "slashing",
+  // Not Slashing, which severs a troll's limbs.
+  damageType: DamageType = "bludgeoning",
   extra: Pick<
     Parameters<typeof applyBattleHitPointDamage>[0],
     "hitPointMaximumDecrease"
@@ -226,7 +227,7 @@ describe("Acid or Fire damage", () => {
 });
 
 describe("a troll at 0 Hit Points", () => {
-  const down = (damageAmount = 50, damageType: DamageType = "slashing") =>
+  const down = (damageAmount = 50, damageType: DamageType = "bludgeoning") =>
     takeDamage(battle("troll", { currentHp: 50 }), damageAmount, damageType);
 
   test.each([50, 1000])(
@@ -463,7 +464,7 @@ describe("returned to life", () => {
         target,
         damageAmount: Number(target.hp),
         absorbedDamage: 0,
-        damageTypes: ["fire"],
+        damageByType: new Map([["fire", Number(target.hp)]]),
         deathFailuresAtZeroHp: 1,
         saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
       }),

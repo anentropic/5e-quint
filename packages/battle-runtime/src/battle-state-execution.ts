@@ -6152,7 +6152,9 @@ export type BattleStateInitIssueFacts =
       readonly combatantId: CombatantId;
       readonly constraint:
         | "concreteCreatureTypeRequired"
-        | "resolvedResistanceChoiceRequired";
+        | "resolvedResistanceChoiceRequired"
+        | "severedLimbStatBlockRequired"
+        | "severedLimbStatBlockSupported";
     }
   | {
       readonly kind: "characterClassLevelsInvalid";

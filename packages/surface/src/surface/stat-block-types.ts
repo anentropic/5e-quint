@@ -1295,6 +1295,19 @@ type CreatureTrait = {
         readonly meleeHitDamage?: TraitRolledDamage;
       }
     | {
+        /**
+         * Each missing limb is 1 Exhaustion level, and they grow back when the
+         * creature next regains Hit Points.
+         */
+        readonly kind: "bloodied_creature_loses_limb_at_turn_end_after_damage";
+        readonly damageType: DamageType;
+        /** The damage of that type in a turn that severs a limb as it ends. */
+        readonly damageInTurn: PositiveInteger;
+        readonly usesPerDay: PositiveInteger;
+        /** What the severed limb becomes. */
+        readonly limbStatBlockId: StatBlockId;
+      }
+    | {
         readonly kind: "emanation_attack_roll_and_saving_throw_advantage";
         readonly radiusFeet: PositiveInteger;
       }

@@ -23,6 +23,7 @@ import type {
   StatBlockTraitMultipleHeads,
   StatBlockTraitPenaltyAfterDamage,
   StatBlockTraitRegeneration,
+  StatBlockTraitSeverableLimbs,
   StatBlockTraitTurnDamage,
   StatBlockTraitUnprovokingMovement,
   StatBlockTraitWeaponCorrosion,
@@ -142,6 +143,10 @@ export type StatBlockTraitSupport =
   | {
       readonly kind: "weaponCorrosion";
       readonly corrosion: StatBlockTraitWeaponCorrosion;
+    }
+  | {
+      readonly kind: "severableLimbs";
+      readonly limbs: StatBlockTraitSeverableLimbs;
     }
   | {
       readonly kind: "failedSavingThrowSuccess";
@@ -386,6 +391,15 @@ export function statBlockTraitSupport(
                 }),
           },
         }),
+      bloodied_creature_loses_limb_at_turn_end_after_damage: ({
+        damageType,
+        damageInTurn,
+        usesPerDay,
+        limbStatBlockId,
+      }) => ({
+        kind: "severableLimbs" as const,
+        limbs: { damageType, damageInTurn, usesPerDay, limbStatBlockId },
+      }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -590,6 +604,16 @@ export function statBlockTraitWeaponCorrosion(
   for (const trait of traits ?? []) {
     const support = statBlockTraitSupport(trait);
     if (support.kind === "weaponCorrosion") return support.corrosion;
+  }
+  return undefined;
+}
+
+export function statBlockTraitSeverableLimbs(
+  traits: StandaloneStatBlock["traits"],
+): StatBlockTraitSeverableLimbs | undefined {
+  for (const trait of traits ?? []) {
+    const support = statBlockTraitSupport(trait);
+    if (support.kind === "severableLimbs") return support.limbs;
   }
   return undefined;
 }

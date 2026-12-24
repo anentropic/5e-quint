@@ -156,7 +156,7 @@ describe("QMBT25 deterministic Spell Unit admission re-triage", () => {
       target,
       damageAmount: Number(target.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(target.hp)]]),
       deathFailuresAtZeroHp: 1,
       damageDisposition: { kind: "knockOut" },
     });

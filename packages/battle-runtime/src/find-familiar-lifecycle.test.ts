@@ -3072,7 +3072,7 @@ describe("Find Familiar lifecycle", () => {
       target: familiar,
       damageAmount: Number(familiar.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(familiar.hp)]]),
       deathFailuresAtZeroHp: 1,
     });
 
@@ -3493,7 +3493,7 @@ describe("Find Familiar lifecycle", () => {
       target: familiar,
       damageAmount: Number(familiar.hp) + 1,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(familiar.hp) + 1]]),
       deathFailuresAtZeroHp: 1,
     });
     expect(spawnedCompanionForOwner(disappeared, casterId)).toMatchObject({
@@ -4850,7 +4850,7 @@ describe("Find Familiar lifecycle", () => {
       target: owner,
       damageAmount: Number(owner.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(owner.hp)]]),
       deathFailuresAtZeroHp: 1,
     });
 

@@ -1858,7 +1858,9 @@ describe("SRDINV30A deterministic scalar buff Spell Unit admission", () => {
           target,
           damageAmount: Number(target.hp) + Number(target.maxHp),
           absorbedDamage: 0,
-          damageTypes: ["slashing"],
+          damageByType: new Map([
+            ["slashing", Number(target.hp) + Number(target.maxHp)],
+          ]),
           deathFailuresAtZeroHp: 1,
           saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },
         });
@@ -2192,7 +2194,7 @@ describe("SRDINV30A deterministic scalar buff Spell Unit admission", () => {
       target,
       damageAmount: Number(target.hp),
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", Number(target.hp)]]),
       deathFailuresAtZeroHp: 1,
       damageDisposition: { kind: "knockOut" },
     });

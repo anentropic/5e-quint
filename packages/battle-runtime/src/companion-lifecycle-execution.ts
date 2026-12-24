@@ -16,6 +16,7 @@ import type { AdmittedSpawnedCompanionReappearance } from "./companion-admission
 import { currentActorId } from "./battle-reducer/creature-state-leaves.ts";
 import { snapshotBattle } from "./battle-reducer/battle-snapshot.ts";
 import { removeCombatantsFromBattle } from "./battle-reducer/combatant-removal.ts";
+import { combatantIdIsInUse } from "./battle-reducer/severed-limbs.ts";
 import { addBattleStatBlockCombatant } from "./battle-reducer/stat-block-combatant-execution.ts";
 import type { CombatantId, InitiativeScore } from "./identity.ts";
 import { findPresentFamiliarById } from "./spawned-companion-state.ts";
@@ -670,7 +671,7 @@ export function spawnedCompanionIdentityIssueFacts(
       existingOwnerId: existing.ownerId,
     };
   }
-  if (state.combatants.has(familiarId) && existing === null) {
+  if (combatantIdIsInUse(state, familiarId) && existing === null) {
     return { tag: "ordinaryCombatantCollision", familiarId };
   }
   return null;

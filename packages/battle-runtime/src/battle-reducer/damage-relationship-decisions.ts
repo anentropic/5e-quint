@@ -243,7 +243,7 @@ export function damageRelationshipDecisionHole(input: {
       target: priorTarget,
       damageAmount: application.damageAmount,
       // No type of damage changes whether the creature drops to 0 Hit Points.
-      damageTypes: [],
+      damageByType: new Map(),
       absorbedDamage: application.absorbedDamage,
       deathFailuresAtZeroHp: 1,
       ...optionalProperty("damageDisposition", application.damageDisposition),

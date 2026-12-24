@@ -106,7 +106,7 @@ function damageState(dead: boolean): BattleState {
     target: caster,
     damageAmount,
     absorbedDamage: 0,
-    damageTypes: ["slashing"],
+    damageByType: new Map([["slashing", damageAmount]]),
     deathFailuresAtZeroHp: 1,
     concentrationSavingThrow: fill,
     saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },

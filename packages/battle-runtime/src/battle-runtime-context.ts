@@ -133,6 +133,8 @@ export type BattleStatBlockPresentationSource = {
   readonly traits: readonly BattleStatBlockAuthoredTraitPresentation[];
   readonly orderedProcedures: readonly BattleStatBlockAuthoredProcedurePresentation[];
   readonly spellPresentationSources: readonly SpellPresentationSource[];
+  /** What the creature's severed limbs show, for one that has such limbs. */
+  readonly severedLimb?: Omit<BattleStatBlockPresentationSource, "severedLimb">;
 };
 
 export function characterWeaponPresentationSource(
@@ -280,6 +282,26 @@ export function battleRuntimeSessionFromAdmittedContext(
   return RuntimeSession.fromAdmittedContext(state, context);
 }
 
+/**
+ * What each severed limb in the battle shows that the context doesn't have yet:
+ * the reducer adds the limb, and the creature it came from has what it shows.
+ */
+function newSeveredLimbPresentations(
+  context: BattleRuntimeContext,
+  state: import("./battle-state-execution.ts").BattleState,
+): readonly (readonly [CombatantId, BattleStatBlockPresentationSource])[] {
+  return [...context.statBlocks].flatMap(([combatantId, { severedLimb }]) => {
+    const origin = state.combatants.get(combatantId)?.origin;
+    if (severedLimb === undefined || origin?.kind !== "statBlock") return [];
+    return (origin.execution.severedLimbs?.severedLimbIds ?? []).flatMap(
+      (limbId) =>
+        state.combatants.has(limbId) && !context.statBlocks.has(limbId)
+          ? [[limbId, severedLimb] as const]
+          : [],
+    );
+  });
+}
+
 /** Preserve the admitted context while advancing only the reducer state. */
 export function battleRuntimeSessionWithState(
   session: BattleRuntimeSession,
@@ -294,8 +316,8 @@ export function battleRuntimeSessionWithState(
 
 /**
  * Keep authored presentation context aligned with the source-free combatant
- * roster. Reducer transitions may remove a combatant (for example when a
- * familiar dies); retaining its presentation would leave a stale authored
+ * roster, which severed limbs join. Reducer transitions may remove a combatant
+ * (for example when a familiar dies); retaining its presentation would leave a stale authored
  * lookup reachable from a later session.
  */
 function battleRuntimeContextForState(
@@ -318,19 +340,21 @@ function battleRuntimeContextForState(
         state.combatants.has(combatantId) ||
         retainedTemporarilyDismissedStatBlockIds.has(combatantId),
     );
-  if (rosterStillOwnsContext) return context;
+  const severedLimbs = newSeveredLimbPresentations(context, state);
+  if (rosterStillOwnsContext && severedLimbs.length === 0) return context;
   const characters = new Map(
     [...context.characters].filter(([combatantId]) =>
       state.combatants.has(combatantId),
     ),
   );
-  const statBlocks = new Map(
-    [...context.statBlocks].filter(
+  const statBlocks = new Map([
+    ...[...context.statBlocks].filter(
       ([combatantId]) =>
         state.combatants.has(combatantId) ||
         retainedTemporarilyDismissedStatBlockIds.has(combatantId),
     ),
-  );
+    ...severedLimbs,
+  ]);
   return new RuntimeContext(characters, statBlocks);
 }
 

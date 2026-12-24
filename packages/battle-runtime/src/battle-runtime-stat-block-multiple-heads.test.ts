@@ -280,7 +280,7 @@ describe("a head dies", () => {
       target,
       damageAmount: 25,
       absorbedDamage: 0,
-      damageTypes: ["slashing"],
+      damageByType: new Map([["slashing", 25]]),
       deathFailuresAtZeroHp: 1,
     });
     expect(last.targetReducedToZeroHitPoints).toBe(true);

@@ -58,6 +58,7 @@ import type {
   StatBlockTraitTurnDamage,
   SaveDamageReplacement,
   StatBlockTraitConstantCondition,
+  StatBlockTraitSeverableLimbs,
   StatBlockTraitUnprovokingMovement,
   StatBlockTraitWeaponCorrosion,
   StatBlockTraitZeroHitPointSavingThrow,
@@ -73,6 +74,7 @@ import type {
   BattleResourcePoolExecutionRef,
   BattleStatBlockExecutionScopeRef,
   BattleStatBlockProcedureExecutionRef,
+  CombatantId,
 } from "./identity.ts";
 import type { StatBlockSpellInvocationUnsupportedReason } from "./stat-block-spell-invocation-dispatch.ts";
 import type { EffectOccurrenceSourceProcedure } from "./effect-occurrence-source-vocabulary.ts";
@@ -522,6 +524,8 @@ export type BattleStatBlockRuntimeFacts = {
   readonly zeroHitPointSavingThrow?: StatBlockTraitZeroHitPointSavingThrow;
   /** What its trait does to a nonmagical weapon that damages it. */
   readonly weaponCorrosion?: StatBlockTraitWeaponCorrosion;
+  /** How it loses limbs that become creatures. */
+  readonly severableLimbs?: StatBlockTraitSeverableLimbs;
 };
 
 export type BattleStatBlockCombatantFacts = Omit<
@@ -710,6 +714,16 @@ export type StatBlockPenaltyAfterDamageState = {
   readonly lastsThroughThisTurn: boolean;
   /** Until its next turn ends. */
   readonly lastsThroughNextTurn: boolean;
+};
+
+/** The limbs of a creature whose trait has them severed and grow back. */
+export type StatBlockSeveredLimbsState = {
+  /** The damage of the trait's type it took on the turn being taken. */
+  readonly damageTakenThisTurn: NonNegativeIntegerType;
+  /** The limbs that haven't grown back, each 1 Exhaustion level. */
+  readonly missingLimbs: NonNegativeIntegerType;
+  /** The creatures its limbs became, the first one first: one use each. */
+  readonly severedLimbIds: readonly CombatantId[];
 };
 
 /**
@@ -991,6 +1005,7 @@ export type StatBlockExecutionSnapshot = {
   readonly multipleHeads?: StatBlockMultipleHeadsState;
   readonly regeneration?: StatBlockRegenerationState;
   readonly penaltyAfterDamage?: StatBlockPenaltyAfterDamageState;
+  readonly severedLimbs?: StatBlockSeveredLimbsState;
 };
 
 type StatBlockExecutionStateData = {
@@ -1000,6 +1015,7 @@ type StatBlockExecutionStateData = {
   readonly multipleHeads?: StatBlockMultipleHeadsState;
   readonly regeneration?: StatBlockRegenerationState;
   readonly penaltyAfterDamage?: StatBlockPenaltyAfterDamageState;
+  readonly severedLimbs?: StatBlockSeveredLimbsState;
 };
 export type StatBlockExecutionState = StatBlockExecutionStateData &
   Brand.Brand<"AdmittedStatBlockExecutionState">;
@@ -1032,6 +1048,13 @@ export function statBlockExecutionWithPenaltyAfterDamage(
   penaltyAfterDamage: StatBlockPenaltyAfterDamageState,
 ): StatBlockExecutionState {
   return admittedStatBlockExecutionState({ ...execution, penaltyAfterDamage });
+}
+
+export function statBlockExecutionWithSeveredLimbs(
+  execution: StatBlockExecutionState,
+  severedLimbs: StatBlockSeveredLimbsState,
+): StatBlockExecutionState {
+  return admittedStatBlockExecutionState({ ...execution, severedLimbs });
 }
 
 export type StatBlockExecutionAdmission<
@@ -1090,6 +1113,7 @@ export function statBlockExecutionSnapshot(
     ...optionalProperty("multipleHeads", execution.multipleHeads),
     ...optionalProperty("regeneration", execution.regeneration),
     ...optionalProperty("penaltyAfterDamage", execution.penaltyAfterDamage),
+    ...optionalProperty("severedLimbs", execution.severedLimbs),
   };
 }
 

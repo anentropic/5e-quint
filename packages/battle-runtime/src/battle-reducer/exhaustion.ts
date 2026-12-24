@@ -8,7 +8,8 @@
 //
 // Battle initialization supports levels 0 to 5. In a battle only suffocation
 // under a monster that covers the creature (suffocation.ts), returning to life
-// and an item change the level.
+// and an item change the level. Limbs a creature misses add to it
+// (`creatureExhaustionLevel` in severed-limbs.ts).
 import {
   EXHAUSTION_LEVELS,
   type NonNegativeInteger,

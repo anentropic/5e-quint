@@ -77,13 +77,13 @@ export function creaturePenaltyAfterDamage(
   creature: BattleCreatureState,
   damage: {
     readonly damageAmount: number;
-    readonly damageTypes: readonly DamageType[];
+    readonly damageByType: ReadonlyMap<DamageType, number>;
   },
 ): BattleCreatureState {
   const penalized = creatureWithPenaltyAfterDamage(creature);
   return penalized !== null &&
     damage.damageAmount >= 1 &&
-    damage.damageTypes.includes(penalized.trait.damageType)
+    damage.damageByType.has(penalized.trait.damageType)
     ? withPenaltyAfterDamage(penalized.creature, {
         ...penalized.penalty,
         lastsThroughNextTurn: true,

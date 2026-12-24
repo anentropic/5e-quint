@@ -60,7 +60,7 @@ export function creatureHeadsAfterDamage(
   creature: BattleCreatureState,
   damage: {
     readonly damageAmount: number;
-    readonly damageTypes: readonly DamageType[];
+    readonly damageByType: ReadonlyMap<DamageType, number>;
   },
 ): {
   readonly creature: BattleCreatureState;
@@ -88,7 +88,7 @@ export function creatureHeadsAfterDamage(
       damageTakenThisTurn: NonNegativeInteger(damageTakenThisTurn),
       growthPrevented:
         heads.growthPrevented ||
-        damage.damageTypes.includes(trait.growthPreventedByDamageType),
+        damage.damageByType.has(trait.growthPreventedByDamageType),
     }),
     allHeadsDied: livingHeads === 0,
   };

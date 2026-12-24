@@ -16,7 +16,10 @@ import type {
   PositiveInteger,
   ReadonlyNonEmptyArray,
 } from "@dnd/shared/types";
-import type { StatBlockProcedureOrdinal } from "@dnd/surface/surface/stat-block-types";
+import type {
+  StatBlockId,
+  StatBlockProcedureOrdinal,
+} from "@dnd/surface/surface/stat-block-types";
 import type {
   Ability,
   CreatureAttackRollMechanics,
@@ -1013,6 +1016,18 @@ export type StatBlockTraitWeaponCorrosion = {
   readonly weaponDestroyedAtPenalty: PositiveInteger;
   /** The damage the creature deals to one that hits it with a melee attack roll. */
   readonly meleeHitDamage?: TraitDamageRoll;
+};
+
+/**
+ * How a creature loses limbs that become creatures: one at the end of a turn on
+ * which it is Bloodied and took this much damage (Loathsome Limbs).
+ */
+export type StatBlockTraitSeverableLimbs = {
+  readonly damageType: DamageType;
+  readonly damageInTurn: PositiveInteger;
+  readonly usesPerDay: PositiveInteger;
+  /** What a severed limb becomes. */
+  readonly limbStatBlockId: StatBlockId;
 };
 
 export const STAT_BLOCK_ATTACK_SECTIONS = [

@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 296,
-    "covered": 280,
+    "total": 297,
+    "covered": 281,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 248,
+      "battle": 249,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 280,
+      "covered": 281,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6870,6 +6870,33 @@
         "ASSUMPTIONS.md#A180"
       ],
       "title": "A nonmagical weapon that damages the creature takes a cumulative penalty to attack rolls until it is destroyed, and a melee hit on the creature can be dealt damage back"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.SEVERED_LIMBS",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-severed-limbs.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs.qnt"
+      ],
+      "reason": "The QNT owner covers the damage a turn needs, the creature that isn't Bloodied or is dead, one limb a turn and four a day, the Exhaustion level of each missing limb and the level that kills, and the limbs that grow back. severed-limbs owns the creature's side of it: damage-apply counts the damage and grows limbs back, and the D20 Test, Speed and suffocation rules read the Exhaustion. severed-limb-combatants has turn-boundary-lifecycle sever limbs as each turn ends, before the next creature's turn starts, and adds each limb to the battle. The runtime contract covers turns of the troll and of others, the limb's place in the order and its turn, damage types, Temporary Hit Points, Resistance, regrowth, death and Death Ward, and a saved battle; it does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/severed-limbs.ts",
+        "packages/battle-runtime/src/battle-reducer/severed-limb-combatants.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Troll",
+        ".references/srd-5.2.1/rules-glossary.md#Exhaustion [Condition]",
+        "ASSUMPTIONS.md#A181"
+      ],
+      "title": "A Bloodied creature that takes enough damage of one type in a turn loses a limb, which becomes a creature of its own, and has Exhaustion for each missing limb until it regains Hit Points"
     },
     {
       "bridgeOwners": [
@@ -16794,6 +16821,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns when a turn severs a limb of a creature, how many it can lose, the Exhaustion that missing limbs bring, and when they grow back.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.SEVERED_LIMBS"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for the damage a turn needs, one limb a turn and four a day, creatures that aren't Bloodied or alive, Exhaustion with and without other levels, and limbs that grow back.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused Bonus Action lifecycle run-block evidence.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-bonus-action-lifecycle-examples.qnt",
@@ -22894,6 +22933,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-short-lived-effect-on-hit.qnt",
       "role": "semantic-core"
     },
@@ -28832,6 +28876,31 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "record",
+        "record-update",
+        "pure-def",
+        "constant-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.SEVERED_LIMBS",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-severed-limbs.qnt"
       ],
       "status": "generation-subset-clean"
     },

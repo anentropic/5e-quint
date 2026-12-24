@@ -502,7 +502,11 @@ describe("battle runtime: a cloaker on its target", () => {
       ),
     ).toEqual({
       damageAmount: 6,
-      damageTypes: ["slashing", "radiant"],
+      // Each type is rounded down, the whole only once.
+      damageByType: new Map([
+        ["slashing", 3],
+        ["radiant", 2],
+      ]),
       absorbedDamage: 0,
     });
   });

@@ -99,11 +99,14 @@ in  { challengeRating = 5
   , skillModifiers = [ { modifier = 5, skill = "perception" } ]
   , speeds = [ { feet = { kind = "literal", value = 30 }, kind = "walk" } ]
   , traits =
-    [ T.trait
+    [ T.severedLimbTrait
         { name = "Loathsome Limbs (4/Day)"
         , description =
             "If the troll ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the troll's limbs is severed, falls into the troll's space, and becomes a Troll Limb. The limb acts immediately after the troll's turn. The troll has 1 Exhaustion level for each missing limb, and it grows replacement limbs the next time it regains Hit Points."
-        , effectKind = None Text
+        , damageType = "slashing"
+        , damageInTurn = 15
+        , usesPerDay = 4
+        , limbStatBlockId = "stat_block_troll_limb"
         }
     , T.regenerationDiesOnlyWithoutIt
         { name = "Regeneration"

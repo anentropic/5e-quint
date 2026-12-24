@@ -59,6 +59,7 @@ export {
   BattleEffectExecutionRef,
   BattleEffectExecutionOrdinal,
   BattleExecutionScopeCursor,
+  BattleExecutionScopeOrdinal,
   BattleProcedureExecutionCursor,
   BattleStartTurnOccurrenceId,
   BattleStatBlockExecutionScopeRef,
@@ -137,6 +138,7 @@ export {
 
 export {
   projectAuthoredStatBlock,
+  severedLimbStatBlock,
   statBlockUsesDependOnLair,
   type AuthoredStatBlockProjection,
 } from "./stat-block-authored-projection.ts";

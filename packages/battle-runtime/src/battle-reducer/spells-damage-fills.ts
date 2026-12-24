@@ -2325,7 +2325,7 @@ export function resolvedSpellDamageApplication(
     state,
     target,
     damageAmount: resolved.damageAmount,
-    damageTypes: resolved.damageTypes,
+    damageByType: resolved.damageByType,
     absorbedDamage: resolved.absorbedDamage,
     ...optionalProperty(
       "hitPointMaximumDecrease",

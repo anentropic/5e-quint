@@ -1,3 +1,4 @@
+import { severedLimbStatBlock } from "@dnd/battle-runtime";
 import {
   composeBattleRoster,
   type BattleRosterAdmission,
@@ -169,6 +170,9 @@ export function rosterEntryForToolCombatant(input: {
       const statBlock = input.root.statBlockCatalog.getStatBlock(
         combatant.statBlockId,
       );
+      const limb = Option.flatMapNullishOr(statBlock, (record) =>
+        severedLimbStatBlock(record, input.root.statBlockCatalog),
+      );
       return Result.succeed({
         tag: "other" as const,
         rosterEntry: {
@@ -185,6 +189,9 @@ export function rosterEntryForToolCombatant(input: {
                   combatantId: combatant.combatantId,
                   statBlock: statBlock.value,
                   unitCatalog: input.root.unitLibrary,
+                  ...(Option.isNone(limb)
+                    ? {}
+                    : { severedLimbStatBlock: limb.value }),
                   initiative: combatant.initiative,
                   ammunitionStocks: combatant.ammunitionStocks,
                   conditions: [],

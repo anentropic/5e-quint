@@ -706,7 +706,7 @@ function applyAcceptedAttackDamageReductionRedirect(input: {
     attackerId: input.damageSourceId,
     targetId: input.targetId,
     damageAmount: toDamageAmount(input.damage.damageAmount),
-    damageTypes: input.damage.damageTypes,
+    damageByType: input.damage.damageByType,
     absorbedDamage: input.damage.absorbedDamage,
     deathFailuresAtZeroHp: 1,
     damageDisposition: { kind: "ordinaryDamage" },

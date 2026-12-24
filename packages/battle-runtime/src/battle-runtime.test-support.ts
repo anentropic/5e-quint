@@ -81,6 +81,7 @@ import {
 } from "./stat-block-presentation.ts";
 import {
   projectAuthoredStatBlock,
+  severedLimbStatBlock,
   resolveAuthoredStatBlockLairPresence,
 } from "./stat-block-authored-projection.ts";
 import { admitSpawnedCompanionReappearance } from "./companion-admission.ts";
@@ -5280,6 +5281,7 @@ export function statBlockCreatureInit(input: {
   readonly ammunitionStocks?: AuthoredStatBlockBattleInitInput["ammunitionStocks"];
 }): AuthoredStatBlockBattleInitInput {
   const statBlock = input.statBlock ?? statBlockRecord();
+  const limb = severedLimbStatBlock(statBlock, statBlockCatalog);
   const namedStatBlock =
     input.statBlockName === undefined
       ? statBlock
@@ -5312,6 +5314,7 @@ export function statBlockCreatureInit(input: {
     ammunitionStocks,
     conditions: [],
     ...(input.inLair === undefined ? {} : { inLair: input.inLair }),
+    ...(limb === undefined ? {} : { severedLimbStatBlock: limb }),
   };
 }
 
@@ -7655,7 +7658,7 @@ export function applyIsolatedHpDamageForTest(
     target,
     damageAmount,
     absorbedDamage: 0,
-    damageTypes: ["slashing"],
+    damageByType: new Map([["slashing", damageAmount]]),
     ...context,
   }).damaged;
 }

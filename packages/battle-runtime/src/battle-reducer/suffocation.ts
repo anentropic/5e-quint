@@ -16,6 +16,7 @@ import { battleWithCreature } from "./battle-with-creature.ts";
 import { battleAfterCreatureDies } from "./damage-apply.ts";
 import { exhaustionLevelAfterOneMore } from "./exhaustion.ts";
 import { creatureIsImmuneToExhaustion } from "./staged-save-condition-target-facts.ts";
+import { creatureExhaustionLevel } from "./severed-limbs.ts";
 
 /**
  * The battle once a creature that suffocates has ended its turn: it gains one
@@ -37,7 +38,8 @@ export function battleAfterTurnSuffocating(
     return state;
   }
   const exhaustionLevel = exhaustionLevelAfterOneMore(creature.exhaustionLevel);
-  return exhaustionLevel === undefined
+  return exhaustionLevel === undefined ||
+    exhaustionLevelAfterOneMore(creatureExhaustionLevel(creature)) === undefined
     ? battleAfterCreatureDies(state, creature)
     : battleWithCreature(state, {
         ...creature,

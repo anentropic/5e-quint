@@ -1127,8 +1127,12 @@ export function damageByTypeWithCurseDamage(
 /** The damage a creature takes, after its Immunities and Resistances. */
 export type DamageTaken = {
   readonly damageAmount: number;
-  /** The types some of the damage is of. */
-  readonly damageTypes: readonly DamageType[];
+  /**
+   * The damage of each type some of it is of. The types can add up to less than
+   * `damageAmount`: a creature that halves its damage halves the whole once,
+   * and each type here is rounded down.
+   */
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   /**
    * The damage a trait of the creature turns into Hit Points it regains, which
    * is no part of `damageAmount`.
@@ -1138,7 +1142,7 @@ export type DamageTaken = {
 
 export const NO_DAMAGE_TAKEN: DamageTaken = {
   damageAmount: 0,
-  damageTypes: [],
+  damageByType: new Map(),
   absorbedDamage: 0,
 };
 
@@ -1225,7 +1229,7 @@ function damageTaken(
   const taken = [...adjustedByType].filter(([, amount]) => amount > 0);
   return {
     damageAmount: taken.reduce((total, [, amount]) => total + amount, 0),
-    damageTypes: taken.map(([damageType]) => damageType),
+    damageByType: new Map(taken),
     absorbedDamage,
   };
 }
@@ -1244,7 +1248,17 @@ function damageSharedWithHeldCreature(
   return {
     ...taken,
     damageAmount,
-    damageTypes: damageAmount === 0 ? [] : taken.damageTypes,
+    damageByType: new Map(
+      [...taken.damageByType]
+        .map(
+          ([damageType, amount]) =>
+            [
+              damageType,
+              damageAmountSharedWithHeldCreature(state, target, amount),
+            ] as const,
+        )
+        .filter(([, amount]) => amount > 0),
+    ),
   };
 }
 

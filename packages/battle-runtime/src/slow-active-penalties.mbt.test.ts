@@ -1454,7 +1454,7 @@ function endSlowConcentrationAfterAction(
     target: caster,
     damageAmount: 1,
     absorbedDamage: 0,
-    damageTypes: ["slashing"],
+    damageByType: new Map([["slashing", 1]]),
     deathFailuresAtZeroHp: 1,
     concentrationSavingThrow: concentrationFill,
     saveGatedConditionDamageRepeatSave: { kind: "noRepeatSave" },

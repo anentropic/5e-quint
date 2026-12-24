@@ -75,6 +75,10 @@ import {
   creatureHeadsAfterRevival,
 } from "./multiple-heads.ts";
 import {
+  creatureLimbsAfterDamage,
+  creatureWithLimbsRegrown,
+} from "./severed-limbs.ts";
+import {
   creatureRegenerationAfterDamage,
   turnStartRegenerationHitPoints,
 } from "./regeneration.ts";
@@ -586,8 +590,8 @@ export type BattleHitPointDamageApplication = {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
-  /** The types of the damage the target takes (`damageTakenByTarget`). */
-  readonly damageTypes: readonly DamageType[];
+  /** The damage the target takes of each type (`damageTakenByTarget`). */
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   /** What the target regains instead of taking (`damageTakenByTarget`). */
   readonly absorbedDamage: number;
   /** The damage also reduces the target's Hit Point maximum (a drain). */
@@ -760,7 +764,7 @@ function damagedAndDrainedCreature(
     state: input.state,
     target: input.target,
     damageAmount: input.damageAmount,
-    damageTypes: input.damageTypes,
+    damageByType: input.damageByType,
     absorbedDamage: input.absorbedDamage,
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
     ...optionalProperty("damageDisposition", targetDamageDisposition(input)),
@@ -894,7 +898,7 @@ export function finishBattleHitPointDamage(
           state,
           target: input.target,
           damageAmount: input.damageAmount,
-          damageTypes: input.damageTypes,
+          damageByType: input.damageByType,
           concentrationSavingThrows:
             input.linkedDefenseResistanceDamageShareConcentrationSavingThrows ??
             [],
@@ -1189,7 +1193,7 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
   readonly state: BattleState;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly concentrationSavingThrows: readonly ConcentrationSavingThrowFill[];
   readonly dispositions: SharedDamageDispositions | undefined;
   readonly saveGatedConditionDamageRepeatSave: SaveGatedConditionDamageRepeatSaveContext;
@@ -1214,7 +1218,7 @@ function applyLinkedDefenseResistanceDamageShareDamageShare(input: {
         state,
         target: sharer,
         damageAmount: input.damageAmount,
-        damageTypes: input.damageTypes,
+        damageByType: input.damageByType,
         // The caster takes the amount the target took, whatever its own traits.
         absorbedDamage: 0,
         deathFailuresAtZeroHp: 1,
@@ -1417,7 +1421,7 @@ export type AttackDamageApplication = {
   readonly attackerId: CombatantId;
   readonly targetId: CombatantId;
   readonly damageAmount: DamageAmount;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly absorbedDamage: number;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition: BattleAttackDamageDisposition;
@@ -1453,7 +1457,7 @@ export function attackHitPointDamageApplication(
     state: input.state,
     target,
     damageAmount: Number(input.damageAmount),
-    damageTypes: input.damageTypes,
+    damageByType: input.damageByType,
     absorbedDamage: input.absorbedDamage,
     ...optionalProperty(
       "hitPointMaximumDecrease",
@@ -1749,7 +1753,7 @@ type ResolveHpDamageInput = {
   readonly state: CombatantConditionsBattle;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
-  readonly damageTypes: readonly DamageType[];
+  readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly absorbedDamage: number;
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition?: BattleAttackDamageDisposition;
@@ -1776,7 +1780,7 @@ export function absorbedDamageOrderMatters(
   // Neither the types nor the failed Death Saving Throws depend on the order.
   const damage = {
     ...input,
-    damageTypes: [],
+    damageByType: new Map(),
     deathFailuresAtZeroHp: 1,
   } as const;
   return (
@@ -1812,8 +1816,11 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     return { damaged: resolved, targetReducedToZeroHitPoints: false };
   }
   const { creature: damaged, allHeadsDied } = creatureHeadsAfterDamage(
-    creaturePenaltyAfterDamage(
-      creatureRegenerationAfterDamage(resolved, input),
+    creatureLimbsAfterDamage(
+      creaturePenaltyAfterDamage(
+        creatureRegenerationAfterDamage(resolved, input),
+        input,
+      ),
       input,
     ),
     input,
@@ -2235,7 +2242,10 @@ export function applyHpHealing(
   );
   const regainedHitPoints = Number(nextHp) > currentHp;
   return regainedHitPoints
-    ? battleCreatureStateAfterHitPointIncrease(combatant, nextHp)
+    ? battleCreatureStateAfterHitPointIncrease(
+        creatureWithLimbsRegrown(combatant),
+        nextHp,
+      )
     : combatant;
 }
 
