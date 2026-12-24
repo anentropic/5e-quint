@@ -28610,6 +28610,7 @@
       "generatorSubset": [
         "variant",
         "record",
+        "record-update",
         "pure-def",
         "constant-def",
         "int",
@@ -28667,6 +28668,7 @@
         "import",
         "variant",
         "record",
+        "record-update",
         "pure-def",
         "constant-def",
         "int",
