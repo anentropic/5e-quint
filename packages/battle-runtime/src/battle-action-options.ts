@@ -105,6 +105,11 @@ export type CharacterWeaponAttackActionOption = {
    * nonmagical piece, or a weapon that fires none.
    */
   readonly ammunitionMagic?: WeaponBonusTemplateMagic;
+  /**
+   * The penalty the weapon has to attack rolls, already taken off the attack
+   * bonuses here (Corrosive Form). Omission means the weapon has none.
+   */
+  readonly attackPenalty?: PositiveInteger;
   readonly ability: Ability;
   readonly abilityModifier: AbilityModifier;
   readonly attackBonus?: AttackBonus;
@@ -935,7 +940,7 @@ export type StatBlockTraitRegeneration =
       readonly preventedByDamageTypes: ReadonlyNonEmptyArray<DamageType>;
     };
 
-type TraitTurnDamageRoll = {
+type TraitDamageRoll = {
   readonly expr: DiceExpr;
   readonly damageType: DamageType;
 };
@@ -957,12 +962,12 @@ export type StatBlockTraitTurnDamage =
       readonly radiusFeet: MovementFeet;
       readonly affects: "eachCreature" | "creaturesOfItsChoice";
       readonly inactiveWhileOriginHas?: "incapacitated";
-      readonly damage: TraitTurnDamageRoll;
+      readonly damage: TraitDamageRoll;
     }
   | {
       /** Barbed Hide: "any creature it is grappling or any creature grappling it". */
       readonly kind: "grapplesAtTurnStart";
-      readonly damage: TraitTurnDamageRoll;
+      readonly damage: TraitDamageRoll;
     }
   | {
       /** The vampire's Running Water. */
@@ -998,6 +1003,16 @@ export type StatBlockTraitZeroHitPointSavingThrow = {
   /** The DC before the damage taken is added. */
   readonly dcBase: PositiveInteger;
   readonly preventedByDamageType: DamageType;
+};
+
+/**
+ * What a creature's body does to a nonmagical weapon that damages it: 1 more
+ * penalty to its attack rolls each time, until it is destroyed (Corrosive Form).
+ */
+export type StatBlockTraitWeaponCorrosion = {
+  readonly weaponDestroyedAtPenalty: PositiveInteger;
+  /** The damage the creature deals to one that hits it with a melee attack roll. */
+  readonly meleeHitDamage?: TraitDamageRoll;
 };
 
 export const STAT_BLOCK_ATTACK_SECTIONS = [

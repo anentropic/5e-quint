@@ -53,6 +53,9 @@ export type BattleStatBlockCombatantMechanics = {
   readonly zeroHitPointSavingThrow?: NonNullable<
     BattleStatBlockRuntimeFacts["zeroHitPointSavingThrow"]
   >;
+  readonly weaponCorrosion?: NonNullable<
+    BattleStatBlockRuntimeFacts["weaponCorrosion"]
+  >;
   readonly skillModifiers: readonly CreatureSkillModifier[];
   readonly vulnerabilities: readonly DamageType[];
   readonly resistances: readonly DamageType[];

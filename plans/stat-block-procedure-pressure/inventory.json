@@ -3976,8 +3976,8 @@
     "procedureReference": 156
   },
   "dispositionCounts": {
-    "executable": 1828,
-    "textOnly": 560,
+    "executable": 1830,
+    "textOnly": 558,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -16399,8 +16399,12 @@
     {
       "rowId": "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\",\"meleeHitDamage\":{\"damageType\":\"acid\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"weaponDestroyedAtPenalty\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait weapon corrosion",
+        "runtimeShape": "weaponCorrosion"
+      },
       "witness": {
         "recordOrdinal": 119,
         "statBlockId": "stat_block_black_pudding",
@@ -37263,8 +37267,12 @@
     {
       "rowId": "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}",
       "kind": "trait",
-      "structuralShape": "{}",
-      "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
+      "structuralShape": "{\"effect\":{\"kind\":\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\",\"weaponDestroyedAtPenalty\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait weapon corrosion",
+        "runtimeShape": "weaponCorrosion"
+      },
       "witness": {
         "recordOrdinal": 192,
         "statBlockId": "stat_block_gray_ooze",
@@ -88083,6 +88091,64 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait weapon corrosion\",\"runtimeShape\":\"weaponCorrosion\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\\\",\\\"meleeHitDamage\\\":{\\\"damageType\\\":\\\"acid\\\",\\\"expr\\\":{\\\"dice\\\":\\\"number\\\",\\\"dieSize\\\":\\\"number\\\"},\\\"static\\\":\\\"number\\\"},\\\"weaponDestroyedAtPenalty\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\",\"meleeHitDamage\":{\"damageType\":\"acid\",\"expr\":{\"dice\":\"number\",\"dieSize\":\"number\"},\"static\":\"number\"},\"weaponDestroyedAtPenalty\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait weapon corrosion",
+        "runtimeShape": "weaponCorrosion"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 119,
+          "statBlockId": "stat_block_black_pudding",
+          "statBlockName": "Black Pudding",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 1853,
+            "lastLine": 1936
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        }
+      ]
+    },
+    {
+      "structuralKey": "{\"disposition\":{\"kind\":\"executable\",\"owner\":\"battle-runtime Stat Block trait weapon corrosion\",\"runtimeShape\":\"weaponCorrosion\"},\"kind\":\"trait\",\"structuralShape\":\"{\\\"effect\\\":{\\\"kind\\\":\\\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\\\",\\\"weaponDestroyedAtPenalty\\\":\\\"number\\\"}}\"}",
+      "kind": "trait",
+      "structuralShape": "{\"effect\":{\"kind\":\"nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage\",\"weaponDestroyedAtPenalty\":\"number\"}}",
+      "disposition": {
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block trait weapon corrosion",
+        "runtimeShape": "weaponCorrosion"
+      },
+      "occurrenceCount": 1,
+      "statBlockCount": 1,
+      "memberRowIds": [
+        "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 192,
+          "statBlockId": "stat_block_gray_ooze",
+          "statBlockName": "Gray Ooze",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 7932,
+            "lastLine": 8009
+          },
+          "location": { "kind": "trait", "traitOrdinal": 2 }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"kind\":\"textOnly\",\"reason\":\"unsupported_action_shape\"},\"kind\":\"procedure\",\"structuralShape\":\"{\\\"kind\\\":\\\"textOnly\\\",\\\"procedureOrdinal\\\":\\\"number\\\",\\\"reason\\\":\\\"unsupported_action_shape\\\",\\\"resourceRefs\\\":{\\\"kind\\\":\\\"none\\\"}}\"}",
       "kind": "procedure",
       "structuralShape": "{\"kind\":\"textOnly\",\"procedureOrdinal\":\"number\",\"reason\":\"unsupported_action_shape\",\"resourceRefs\":{\"kind\":\"none\"}}",
@@ -88702,7 +88768,7 @@
       "kind": "trait",
       "structuralShape": "{}",
       "disposition": { "kind": "textOnly", "reason": "untypedTrait" },
-      "occurrenceCount": 197,
+      "occurrenceCount": 195,
       "statBlockCount": 143,
       "memberRowIds": [
         "stat-block-4:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -88757,7 +88823,6 @@
         "stat-block-117:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-118:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-130:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -88807,7 +88872,6 @@
         "stat-block-189:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-190:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-193:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-194:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-195:{\"kind\":\"trait\",\"traitOrdinal\":1}",

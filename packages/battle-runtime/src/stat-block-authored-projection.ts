@@ -57,6 +57,7 @@ import {
   statBlockTraitAbsorbedDamageTypes,
   statBlockTraitPenaltyAfterDamage,
   statBlockTraitPreventsGainingHitPoints,
+  statBlockTraitWeaponCorrosion,
   statBlockTraitZeroHitPointSavingThrow,
   statBlockTraitGivesReactionOnEveryTurn,
   statBlockTraitSaveDamageReplacements,
@@ -377,6 +378,10 @@ function runtimeStatBlockProjection(
     ...optionalProperty(
       "zeroHitPointSavingThrow",
       statBlockTraitZeroHitPointSavingThrow(source.traits),
+    ),
+    ...optionalProperty(
+      "weaponCorrosion",
+      statBlockTraitWeaponCorrosion(source.traits),
     ),
     ...(source.savingThrowModifiers === undefined
       ? {}

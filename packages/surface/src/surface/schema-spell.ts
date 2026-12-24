@@ -7833,6 +7833,13 @@ export const CreatureTraitEffectSchema = Schema.Union([
     preventedByDamageType: DamageTypeSchema,
   }),
   Schema.Struct({
+    kind: Schema.Literal(
+      "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage",
+    ),
+    weaponDestroyedAtPenalty: BrandedPositiveIntegerSchema,
+    meleeHitDamage: optionalExact(TraitRolledDamageSchema),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("emanation_attack_roll_and_saving_throw_advantage"),
     radiusFeet: BrandedPositiveIntegerSchema,
   }),

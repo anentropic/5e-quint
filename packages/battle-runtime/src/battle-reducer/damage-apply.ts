@@ -53,6 +53,7 @@ import type {
 import { battleWithCreature } from "./battle-with-creature.ts";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
 import { battleWithStatBlockAttackLimit } from "./stat-block-attack-limit.ts";
+import { stateAfterWeaponCorrosion } from "./weapon-corrosion.ts";
 import { battleWithStatBlockAttackTimedConditions } from "./stat-block-timed-condition.ts";
 import {
   combatantConditions,
@@ -150,6 +151,7 @@ import {
 } from "../character-battle-resource-execution.ts";
 import type {
   BattleEffectExecutionRef,
+  BattleObjectId,
   BattleProcedureExecutionRef,
   CombatantId,
 } from "../identity.ts";
@@ -1420,6 +1422,8 @@ export type AttackDamageApplication = {
   readonly deathFailuresAtZeroHp: 1 | 2;
   readonly damageDisposition: BattleAttackDamageDisposition;
   readonly attackDamageRiders: readonly AttackDamageRider[];
+  /** The attacker's weapon that touches the target, if one does. */
+  readonly contactWeaponObjectId: BattleObjectId | null;
   /** The hit's damage also drains the target's maximum (Life Drain). */
   readonly hitPointMaximumDecrease?: SettledHitPointMaximumDecrease | undefined;
   /** The conditions the hit gives until a turn, once its damage is dealt. */
@@ -1483,7 +1487,15 @@ export function finishAttackDamageApplication(
 ): BattleState {
   return normalizeBattleGrapples(
     recordAttackDamageUnitsUsed(
-      battleAfterHitRidersWithDamage(input, afterDamage),
+      stateAfterWeaponCorrosion(
+        battleAfterHitRidersWithDamage(input, afterDamage),
+        {
+          wielderId: input.attackerId,
+          target: input.state.combatants.get(input.targetId),
+          damageAmount: Number(input.damageAmount),
+          contactWeaponObjectId: input.contactWeaponObjectId,
+        },
+      ),
       input.attackDamageRiders.map((rider) => ({
         ...rider,
         attackerId: input.attackerId,

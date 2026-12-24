@@ -2,6 +2,22 @@
 
 ## 0.2.0 — unreleased
 
+- The Corrosive Form of the Black Pudding and the Gray Ooze runs in battles. Each
+  attack with a nonmagical weapon that deals damage to one while touching it
+  leaves the weapon with a further -1 to attack rolls, and at -5 the weapon is
+  destroyed. A creature that hits the Black Pudding with a melee attack roll also
+  takes 1d8 Acid damage (ASSUMPTIONS.md A180).
+- An offered weapon attack's new `attackPenalty` says what a corroded weapon has
+  already taken off its `attackBonus`. A destroyed weapon has the new object
+  custody `{ kind: "destroyed" }`: its attacks are no longer offered, it can't be
+  equipped, and changing it is refused with the new reason `weaponDestroyed`. A
+  battle doesn't write either to the character sheet, so the table keeps them.
+- Breaking: Corrosive Form has the new effect kind
+  `nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage`.
+  The damage roll it deals back is the `meleeHitRetaliatoryDamage` hole that Fire
+  Shield has, now without a `sourceProcedureRef` when a trait deals the damage.
+  Play Session continuations saved while such damage, or an extra attack's damage,
+  waits no longer decode.
 - The Undead Fortitude of the Zombie and the Ogre Zombie runs in battles. When
   damage would reduce one to 0 Hit Points, it makes a Constitution saving throw
   against DC 5 plus the damage, and drops to 1 Hit Point instead if it succeeds.

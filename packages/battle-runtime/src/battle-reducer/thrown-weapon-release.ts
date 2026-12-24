@@ -25,6 +25,7 @@ import {
 import { loadoutWeaponIsStowed } from "./character-effective-loadout.ts";
 import {
   battleGroundObjectState,
+  battleObjectIsDestroyed,
   battleObjectIsOnGround,
 } from "./object-custody-queries.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
@@ -70,7 +71,17 @@ export function stateWithThrownWeaponReleased(input: {
   readonly facts: readonly BattleTargetSpatialFact[];
 }): BattleState {
   const { attack } = input;
-  if (!isThrownWeaponAttack(attack)) return input.state;
+  if (
+    !isThrownWeaponAttack(attack) ||
+    // The damage of an attack resolved in one step can have destroyed it.
+    battleObjectIsDestroyed(
+      input.state,
+      input.attackerId,
+      attack.weaponObjectId,
+    )
+  ) {
+    return input.state;
+  }
   const landing = thrownWeaponLanding(input.attackerId, attack, input.facts);
   /* v8 ignore start -- @preserve -- The target fill was refused without one scoped landing fact. */
   if (landing === undefined) {

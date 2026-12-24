@@ -268,11 +268,20 @@ type ExpectedTraits = Readonly<
   >
 >;
 
+/** Text without the emphasis and line breaks that a description leaves out. */
+const unformatted = (text: string) =>
+  text
+    .replaceAll(/<br>|&emsp;/g, " ")
+    .replaceAll(/[*_]/g, "")
+    .replaceAll(/\s+/g, " ");
+
 /** The creatures with a trait of these effects, and what the SRD prints for each. */
 function expectPrintedTraits(expected: ExpectedTraits): void {
-  const printed = SOURCE_PATHS.map((sourcePath) =>
-    readFileSync(join(repositoryRoot, sourcePath), "utf8"),
-  ).join("\n");
+  const printed = unformatted(
+    SOURCE_PATHS.map((sourcePath) =>
+      readFileSync(join(repositoryRoot, sourcePath), "utf8"),
+    ).join("\n"),
+  );
   const effectKinds: ReadonlySet<string> = new Set(
     Object.values(expected).flatMap((traits) =>
       traits.map(({ effect }) => effect.kind),
@@ -298,7 +307,7 @@ function expectPrintedTraits(expected: ExpectedTraits): void {
   for (const { name, description } of authored.flatMap(
     ([, traits]) => traits,
   )) {
-    expect(printed).toContain(`**_${name}._** ${description}`);
+    expect(printed).toContain(unformatted(`${name}. ${description}`));
   }
 }
 
@@ -461,6 +470,29 @@ describe("traits that respond to damage or healing", () => {
     expectPrintedTraits({
       "Ogre Zombie": undeadFortitude,
       Zombie: undeadFortitude,
+    });
+  });
+
+  test("Corrosive Form says what the SRD prints", () => {
+    const corrosion = {
+      kind: "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage",
+      weaponDestroyedAtPenalty: 5,
+    } as const;
+    expectPrintedTraits({
+      "Black Pudding": [
+        {
+          name: "Corrosive Form",
+          effect: {
+            ...corrosion,
+            meleeHitDamage: {
+              damageType: "acid",
+              expr: { dice: 1, dieSize: 8 },
+              static: 4,
+            },
+          },
+        },
+      ],
+      "Gray Ooze": [{ name: "Corrosive Form", effect: corrosion }],
     });
   });
 });

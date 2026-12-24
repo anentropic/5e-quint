@@ -958,6 +958,8 @@ export type BattleAttackDamageInterruptionContinuation =
       readonly hordeBreakerHit?: BattleHordeBreakerHit;
       readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
       readonly vexProcedureRef?: BattleProcedureExecutionRef;
+      /** The weapon that touches the target as it deals the damage, if one does. */
+      readonly contactWeaponObjectId: BattleObjectId | null;
       /**
        * The hit's work still to come after this damage, when it is a
        * follow-up attack's damage: the things ordered after the follow-up
@@ -1802,9 +1804,9 @@ export type BattleFallDamageLandingMitigationFrame = {
   readonly reductionAmount: DamageAmount;
 };
 /**
- * The damage a spell deals back to a creature whose melee attack roll hit the
- * spell's caster. The hit triggered it, so it keeps what it needs from the
- * spell, which can end before it is dealt (ASSUMPTIONS.md A112).
+ * The damage a creature's spell or Stat Block trait deals back to one whose
+ * melee attack roll hit it. The hit triggered it, so it keeps what it needs
+ * from the spell, which can end before it is dealt (ASSUMPTIONS.md A112).
  */
 export type BattleMeleeHitRetaliatoryDamageFrame = {
   readonly kind: "meleeHitRetaliatoryDamage";
@@ -1812,11 +1814,14 @@ export type BattleMeleeHitRetaliatoryDamageFrame = {
   readonly attackerId: CombatantId;
   /** The attack roll that hit. */
   readonly attackRollHoleId: BattleHoleId;
-  /** The spell's caster, which was hit. */
+  /** The spell's caster or the creature with the trait, which was hit. */
   readonly sourceCombatantId: CombatantId;
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  /** The turn the spell was cast on: with its procedure, its casting. */
-  readonly castOn: BattleTurnAnchor;
+  /** The spell that deals the damage, or null when a Stat Block trait does. */
+  readonly spell: {
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    /** The turn the spell was cast on: with its procedure, its casting. */
+    readonly castOn: BattleTurnAnchor;
+  } | null;
   readonly damage: SpellMeleeHitRetaliatoryDamage;
   /** The distance the attacker must be within, when the hit's facts leave it open. */
   readonly unreportedAttackerWithinFeet: MovementFeet | null;
@@ -5831,6 +5836,11 @@ type BattleCreatureStateCommon = {
          * `offHandAttack`, and the slot's previous weapon here.
          */
         readonly otherOwnedWeaponAttacks: readonly BoundCharacterWeaponAttackActionOption[];
+        /**
+         * The owned weapons with a penalty to their attack rolls, wherever each
+         * one is. A weapon that isn't listed has none.
+         */
+        readonly weaponAttackPenalties?: ReadonlyNonEmptyArray<BattleWeaponAttackPenalty>;
         readonly resources: readonly CharacterBattleResourceState[];
         readonly heroicInspiration: HeroicInspiration;
         readonly metamagic?: CharacterBattleMetamagicState;
@@ -5847,6 +5857,12 @@ type BattleCreatureStateCommon = {
     // restoration. Mechanics are taken from StatBlockBattleOrigin.mechanics;
     // the reducer never dispatches on statBlockId.
     | ({ readonly kind: "statBlock" } & StatBlockBattleOrigin);
+};
+
+/** The penalty a corroded weapon has to attack rolls (Corrosive Form). */
+export type BattleWeaponAttackPenalty = {
+  readonly weaponObjectId: BattleObjectId;
+  readonly penalty: PositiveIntegerType;
 };
 
 export type BattleAmmunitionKind =
@@ -6043,9 +6059,9 @@ export type BattleState = {
   readonly companions: BattleCompanions;
   /**
    * Each creature's objects that aren't where its loadout puts them: on the
-   * ground, or, for a selected-loadout weapon, sheathed or stowed. One entry
-   * per object, so no object is in two places at once. A loadout weapon with
-   * no entry is in hand.
+   * ground, destroyed, or, for a selected-loadout weapon, sheathed or stowed.
+   * One entry per object, so no object is in two places at once. A loadout
+   * weapon with no entry is in hand.
    */
   readonly objectCustody: ReadonlyMap<CombatantId, BattleActorObjectCustody>;
   readonly objectOutlines: readonly BattleObjectOutline[];
@@ -6067,7 +6083,7 @@ export type BattleState = {
   readonly emanationAuraMembers: readonly BattleEmanationAuraMembers[];
   readonly interruptStack: readonly BattleInterruptFrame[];
   /**
-   * The damage spells deal back for hits of an attack that isn't over yet.
+   * The damage spells and traits deal back for hits of an attack that isn't over yet.
    * Once it is, each becomes a frame of `interruptStack`.
    */
   readonly pendingMeleeHitRetaliatoryDamage: readonly BattleMeleeHitRetaliatoryDamageFrame[];
@@ -7091,11 +7107,12 @@ export type BattleGroundObjectState = {
 };
 /**
  * Where one of a creature's objects is instead of where its loadout puts it:
- * lying on the ground, or sheathed or stowed.
+ * lying on the ground, or sheathed or stowed. A destroyed one is nowhere.
  */
 export type BattleObjectCustody =
   | ({ readonly kind: "onGround" } & BattleGroundObjectState)
-  | { readonly kind: "stowed" };
+  | { readonly kind: "stowed" }
+  | { readonly kind: "destroyed" };
 declare const battleActorObjectCustodyNonEmpty: unique symbol;
 export type BattleActorObjectCustody = ReadonlyMap<
   BattleObjectId,
@@ -7852,7 +7869,8 @@ export type BattleMeleeHitRetaliatoryDamageRollHole = Extract<
   readonly meleeHitRetaliatoryDamage: {
     /** The creature that hit, which takes the damage. */
     readonly targetId: CombatantId;
-    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    /** The spell that deals the damage. Omission means a Stat Block trait does. */
+    readonly sourceProcedureRef?: BattleProcedureExecutionRef;
     readonly sourceCombatantId: CombatantId;
     readonly damage: SpellMeleeHitRetaliatoryDamage;
   };

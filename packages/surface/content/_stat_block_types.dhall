@@ -1850,11 +1850,13 @@ let TraitEffect : Type =
       , hitPoints : Optional Natural
       , hitPointsRegainedOnGrowth : Optional Natural
       , inactiveWhileOriginHas : Optional Text
+      , meleeHitDamage : Optional TraitDamage
       , preventedByDamageType : Optional Text
       , preventedByDamageTypes : Optional (List Text)
       , radiusFeet : Optional Natural
       , reductionFeet : Optional Natural
       , uses : Optional TraitUses
+      , weaponDestroyedAtPenalty : Optional Natural
       }
 
 let traitEffect : Text -> TraitEffect =
@@ -1871,11 +1873,13 @@ let traitEffect : Text -> TraitEffect =
         , hitPoints = None Natural
         , hitPointsRegainedOnGrowth = None Natural
         , inactiveWhileOriginHas = None Text
+        , meleeHitDamage = None TraitDamage
         , preventedByDamageType = None Text
         , preventedByDamageTypes = None (List Text)
         , radiusFeet = None Natural
         , reductionFeet = None Natural
         , uses = None TraitUses
+        , weaponDestroyedAtPenalty = None Natural
         }
 
 let Trait : Type =
@@ -2133,6 +2137,33 @@ let zeroHitPointSavingThrowTrait : ZeroHitPointSavingThrowTraitInput -> Trait =
             )
         }
 
+let WeaponCorrosionTraitInput : Type =
+      { name : Text
+      , description : Text
+      , weaponDestroyedAtPenalty : Natural
+      , meleeHitDamage : Optional RolledTraitDamage
+      }
+
+let weaponCorrosionTrait : WeaponCorrosionTraitInput -> Trait =
+      λ(input : WeaponCorrosionTraitInput) ->
+        { name = input.name
+        , description = input.description
+        , effect = Some
+            (   traitEffect
+                  "nonmagical_weapon_attack_penalty_and_ammunition_destruction_after_dealing_damage"
+             // { weaponDestroyedAtPenalty = Some input.weaponDestroyedAtPenalty
+                , meleeHitDamage =
+                    merge
+                      { None = None TraitDamage
+                      , Some =
+                          λ(damage : RolledTraitDamage) ->
+                            Some (rolledTraitDamage damage)
+                      }
+                      input.meleeHitDamage
+                }
+            )
+        }
+
 in  { Effect
     , Trait
     , Dispatch
@@ -2249,6 +2280,8 @@ in  { Effect
     , rollDisadvantageAfterDamageTrait
     , speedReductionAfterDamageTrait
     , zeroHitPointSavingThrowTrait
+    , weaponCorrosionTrait
+    , RolledTraitDamage
     , fixedUses
     , lairBonusUses
     , succeedOnFailedSave

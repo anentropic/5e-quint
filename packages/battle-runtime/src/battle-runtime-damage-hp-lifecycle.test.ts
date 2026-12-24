@@ -698,6 +698,7 @@ describe("damage and hit point lifecycle helpers", () => {
         deathFailuresAtZeroHp: 1,
         damageDisposition: { kind: "ordinaryDamage" },
         attackDamageRiders: [],
+        contactWeaponObjectId: null,
       }),
     ).toBe(state);
     expect(

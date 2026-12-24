@@ -810,6 +810,7 @@ describe("L12G-FOLLOWUP-WARDING-BOND-LINKED-EFFECT-RUNTIME deterministic Warding
       critical: false,
       continuation: {
         kind: "damageOnly",
+        contactWeaponObjectId: null,
         concentrationSavingThrows: [],
         saveGatedConditionWithRepeatDamageRepeatSaves: [],
         damageDisposition: { kind: "ordinaryDamage" },

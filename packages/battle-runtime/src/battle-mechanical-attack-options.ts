@@ -55,6 +55,7 @@ function projectMechanicalWeaponAttackActionOption(
     ...optionalProperty("weaponDelivery", attack.weaponDelivery),
     ...optionalProperty("meleeGripDamage", attack.meleeGripDamage),
     ...optionalProperty("ammunitionMagic", attack.ammunitionMagic),
+    ...optionalProperty("attackPenalty", attack.attackPenalty),
     ability: attack.ability,
     abilityModifier: attack.abilityModifier,
     ...optionalProperty("attackBonus", attack.attackBonus),

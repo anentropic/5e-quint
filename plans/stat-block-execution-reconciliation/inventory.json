@@ -7,9 +7,9 @@
     "occurrenceCount": 2712
   },
   "stateCounts": {
-    "executable": 1828,
+    "executable": 1830,
     "missingOwner": 267,
-    "textOnly": 560,
+    "textOnly": 558,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
@@ -2102,7 +2102,7 @@
     },
     {
       "rowId": "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.weapon-corrosion"
     },
     {
       "rowId": "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":3}",
@@ -5402,7 +5402,7 @@
     },
     {
       "rowId": "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}",
-      "familyId": "stat-block.text-only.trait"
+      "familyId": "stat-block.trait.weapon-corrosion"
     },
     {
       "rowId": "stat-block-192:{\"kind\":\"section\",\"section\":\"actions\"}",
@@ -12923,6 +12923,28 @@
       ]
     },
     {
+      "id": "stat-block.trait.weapon-corrosion",
+      "title": "Stat Block trait that corrodes the weapons that damage it",
+      "state": "executable",
+      "formalEvidenceState": "covered",
+      "obligationId": "BATTLE.STAT_BLOCK.WEAPON_CORROSION",
+      "occurrenceCount": 2,
+      "dispositionCounts": {
+        "executable": 2,
+        "missingOwner": 0,
+        "textOnly": 0,
+        "tableOwned": 0,
+        "initializationOwned": 0,
+        "tableWorldContinuation": 0,
+        "malformed": 0
+      },
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
+        "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}"
+      ]
+    },
+    {
       "id": "stat-block.trait.failed-saving-throw-success",
       "title": "Stat Block trait choice to succeed on a failed saving throw",
       "state": "executable",
@@ -14073,11 +14095,11 @@
       "id": "stat-block.text-only.trait",
       "title": "Text-only Stat Block trait presentation",
       "state": "textOnly",
-      "occurrenceCount": 197,
+      "occurrenceCount": 195,
       "dispositionCounts": {
         "executable": 0,
         "missingOwner": 0,
-        "textOnly": 197,
+        "textOnly": 195,
         "tableOwned": 0,
         "initializationOwned": 0,
         "tableWorldContinuation": 0,
@@ -14137,7 +14159,6 @@
         "stat-block-117:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-118:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-119:{\"kind\":\"trait\",\"traitOrdinal\":3}",
         "stat-block-125:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-130:{\"kind\":\"trait\",\"traitOrdinal\":1}",
@@ -14187,7 +14208,6 @@
         "stat-block-189:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-190:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":1}",
-        "stat-block-192:{\"kind\":\"trait\",\"traitOrdinal\":2}",
         "stat-block-193:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-194:{\"kind\":\"trait\",\"traitOrdinal\":1}",
         "stat-block-195:{\"kind\":\"trait\",\"traitOrdinal\":1}",

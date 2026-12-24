@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 295,
-    "covered": 279,
+    "total": 296,
+    "covered": 280,
     "open": 9,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 247,
+      "battle": 248,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 279,
+      "covered": 280,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 4,
       "needs-surface-evidence": 0,
@@ -6842,6 +6842,34 @@
         "ASSUMPTIONS.md#A176"
       ],
       "title": "A creature that damage reduces to 0 Hit Points makes a saving throw to drop to 1 Hit Point instead, unless the damage is Radiant or from a Critical Hit"
+    },
+    {
+      "id": "BATTLE.STAT_BLOCK.WEAPON_CORROSION",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/battle-runtime-stat-block-weapon-corrosion.test.ts"
+        }
+      ],
+      "profiles": [],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion.qnt"
+      ],
+      "reason": "The QNT owner covers the penalty that each attack that deals damage adds, the weapon it destroys, the magic weapon and the weapon that never touches the creature, which stay as they were, and the melee hit that gets damage back whatever it deals. weapon-corrosion decides whether a weapon corrodes and destroys it, weapon-attack-penalty keeps each weapon's penalty and takes it off the attack rolls, and melee-hit-retaliatory-damage deals the damage back. damage-apply asks weapon-corrosion for every attack's damage, and the weapon custody, thrown weapon, Wild Shape and follow-up attack rules leave a destroyed weapon out. The runtime contract covers both creatures, five hits in a row, Immunity, magic weapons and Magic Weapon, thrown weapons, ammunition, two weapons, Unarmed Strikes, monsters and spells, Cleave before and after the weapon is destroyed, attacks by Reaction, Graze, True Strike, a Reaction that lowers the damage, and a battle saved at each question. It does not claim model-based sequencing parity.",
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/weapon-corrosion.ts",
+        "packages/battle-runtime/src/battle-reducer/weapon-attack-penalty.ts",
+        "packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/monsters-A-Z.md#Black Pudding",
+        ".references/srd-5.2.1/monsters-A-Z.md#Gray Ooze",
+        "ASSUMPTIONS.md#A180"
+      ],
+      "title": "A nonmagical weapon that damages the creature takes a cumulative penalty to attack rolls until it is destroyed, and a melee hit on the creature can be dealt damage back"
     },
     {
       "bridgeOwners": [
@@ -16754,6 +16782,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Owns when a weapon that attacks a corrosive creature takes a penalty, when that destroys it, and which hits the creature deals damage back for.",
+      "obligationIds": ["BATTLE.STAT_BLOCK.WEAPON_CORROSION"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Focused run-block evidence for the penalty that grows with each damaging attack, the weapon destroyed at the fifth, attacks that leave a weapon as it was, and which hits get damage back.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion-tests.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Focused Bonus Action lifecycle run-block evidence.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-bonus-action-lifecycle-examples.qnt",
@@ -22909,6 +22949,11 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/stat-block-wound-on-hit.qnt",
       "role": "semantic-core"
     },
@@ -28761,6 +28806,32 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/stat-block-zero-hit-point-saving-throw.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "variant",
+        "record",
+        "record-update",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "let-binding",
+        "arithmetic",
+        "comparison",
+        "boolean-connective",
+        "all-block",
+        "pattern-match"
+      ],
+      "obligationId": "BATTLE.STAT_BLOCK.WEAPON_CORROSION",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion-tests.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/stat-block-weapon-corrosion.qnt"
       ],
       "status": "generation-subset-clean"
     },
