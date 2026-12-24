@@ -847,6 +847,8 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
     "spellMovableLightPlacementHoleId",
     "characterExecutionWithMovableLightReposition",
     "characterExecutionWithHeldLightHurl",
+    "castDarknessAndLightAffectEachOther",
+    "spellCreatedLightOverlapChoices",
   ].flatMap((identifier) =>
     exactCollision(
       "light",
@@ -887,12 +889,14 @@ const EXECUTION_IDENTITY_COLLISION_EXEMPTIONS = [
   ...[
     "applyMagicalDarknessPointOriginCastEffect",
     "BattleSpellCreatedDarknessAreaOverlap",
+    "castDarknessAndLightAffectEachOther",
     "SpellCreatedDarknessEffect",
     "dispelledSpellCreatedDarknessMaxSpellLevel",
     "endsSpellCreatedDarkness",
     "isSupportedEndOfDarkness",
     "spellCreatedDarknessEffects",
     "spellCreatedDarknessIsDispelledAt",
+    "spellCreatedDarknessOverlapChoices",
     "spellCreatedDarknessOverlaps",
     "stateAfterMagicalDarknessDispelsLight",
     "sunlightDispelledDarknessMaxSpellLevel",
@@ -2999,9 +3003,9 @@ EXECUTION_IDENTITY_COLLISION_EXEMPTIONS.push(
 );
 
 const EXECUTION_IDENTITY_COLLISION_SITE_EVIDENCE = {
-  sha256: "4c0a8a0852aefdece561110b73e12008ea081a8177afc29efca992783d21f856",
-  siteCount: 1959,
-  violationCount: 2122,
+  sha256: "cfc524e40da5ca58d7a61c3d228ee20528b7eac68889e2461f8b89ac65860212",
+  siteCount: 1967,
+  violationCount: 2130,
 };
 
 function escapeForRegExp(text) {
