@@ -6,10 +6,7 @@ import {
   combatantConditions,
   type CombatantConditionsBattle,
 } from "./combatant-conditions.ts";
-import {
-  combatantIdsOnBattlefield,
-  combatantsOnBattlefield,
-} from "./away-from-battlefield.ts";
+import {} from "./away-from-battlefield.ts";
 import { Match } from "effect";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
 import {
@@ -106,6 +103,10 @@ import {
   creatureChoiceSight,
   targetSightRequest,
 } from "./visible-creature-choice.ts";
+import {
+  combatantIdsReachableBy,
+  combatantsReachableBy,
+} from "./enclosing-barrier.ts";
 
 const WILD_SHAPE_EQUIPMENT_DISPOSITION_PROTOCOL =
   "druid-wild-shape-equipment-disposition";
@@ -316,7 +317,10 @@ function magicActionHealingPoolActs(
           candidate.resourcePoolRef ===
           unitFeature.healingPool.spends.resourcePoolRef,
       );
-      const choices = magicActionHealingPoolTargetChoices(state);
+      const choices = magicActionHealingPoolTargetChoices(
+        state,
+        actor.combatantId,
+      );
       return procedureRef !== undefined &&
         resource !== undefined &&
         resourceHasUsesRemaining(resource) &&
@@ -730,7 +734,7 @@ export function bardicInspirationGrantTargetChoices(
   state: BattleState,
   actorId: CombatantId,
 ): readonly CombatantId[] {
-  return combatantsOnBattlefield(state)
+  return combatantsReachableBy(state, actorId)
     .filter(
       (combatant) =>
         combatant.combatantId !== actorId &&
@@ -817,7 +821,7 @@ export function magicActionHealingPoolDistributionHole(
       poolHitPoints: Hp(magicActionHealingPoolSize(actor, unitFeature)),
       perTargetCap: unitFeature.healingPool.perTargetCap,
     },
-    choices: magicActionHealingPoolTargetChoices(state),
+    choices: magicActionHealingPoolTargetChoices(state, actor.combatantId),
   };
 }
 
@@ -843,8 +847,9 @@ function magicActionHealingPoolDistributionProtocolId(
 
 function magicActionHealingPoolTargetChoices(
   state: BattleState,
+  actorId: CombatantId,
 ): readonly CombatantId[] {
-  return combatantsOnBattlefield(state)
+  return combatantsReachableBy(state, actorId)
     .filter(combatantIsBloodied)
     .filter(
       (combatant) =>
@@ -935,7 +940,7 @@ export function attackActionAreaSaveDamageReplacementSavingThrowHole(
       kind: "fixed",
       dc: attackActionAreaSaveDamageReplacementDc(actor, unitFeature),
     },
-    targetIds: combatantIdsOnBattlefield(state).filter(
+    targetIds: combatantIdsReachableBy(state, actor.combatantId).filter(
       (targetId) =>
         magicalEffectTargetsInterdictionMessage({
           state,
@@ -1108,7 +1113,7 @@ export function magicActionSaveGatedConditionTargetChoices(
   battleObserverSenses: BattleObserverSenses | undefined,
 ): readonly CombatantId[] {
   const selection = unitFeature.condition.targetSelection;
-  return combatantsOnBattlefield(state).flatMap((target) =>
+  return combatantsReachableBy(state, actorId).flatMap((target) =>
     !zeroHpLifecycleIsTerminal(target) &&
     magicActionSaveGatedConditionTargetQualifies(
       state,
@@ -1203,7 +1208,11 @@ function magicActionAreaSaveDamageHealingHoles(
       unitFeature,
     ),
     magicActionAreaSaveDamageHealingDamageRollHole(procedureRef, unitFeature),
-    magicActionAreaSaveDamageHealingHealingTargetHole(state, procedureRef),
+    magicActionAreaSaveDamageHealingHealingTargetHole(
+      state,
+      actorId,
+      procedureRef,
+    ),
     magicActionAreaSaveDamageHealingHealingRollHole(procedureRef, unitFeature),
   ];
 }
@@ -1235,7 +1244,7 @@ export function magicActionAreaSaveDamageHealingSavingThrowHole(
       : {}),
     ability: unitFeature.damageHealing.save.ability,
     dc: { kind: "fixed", dc: spellSaveDc },
-    targetIds: combatantIdsOnBattlefield(state).filter(
+    targetIds: combatantIdsReachableBy(state, actorId).filter(
       (targetId) =>
         magicalEffectTargetsInterdictionMessage({
           state,
@@ -1256,6 +1265,7 @@ export function magicActionAreaSaveDamageHealingSavingThrowHole(
 
 export function magicActionAreaSaveDamageHealingHealingTargetHole(
   state: BattleState,
+  actorId: CombatantId,
   procedureRef: BattleProcedureExecutionRef,
 ): BattleTargetChoiceHole {
   return {
@@ -1266,7 +1276,7 @@ export function magicActionAreaSaveDamageHealingHealingTargetHole(
         procedureRef,
       ),
     label: "Magic Action damage and healing target",
-    choices: combatantIdsOnBattlefield(state).filter(
+    choices: combatantIdsReachableBy(state, actorId).filter(
       (targetId) =>
         magicalEffectTargetsInterdictionMessage({
           state,

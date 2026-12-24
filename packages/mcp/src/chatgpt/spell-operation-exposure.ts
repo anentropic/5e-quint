@@ -72,6 +72,7 @@ export const SPELL_PROCEDURE_EXPOSURE = {
     "spellOperations",
     "controlledVerticalSuspension",
   ),
+  enclosingBarrier: refineOperations("spellOperations", "enclosingBarrier"),
   creatureSizeDecrease: refineOperations(
     "spellOperations",
     "creatureSizeDecrease",
@@ -309,6 +310,7 @@ export const SPELL_OPERATION_EXPOSURE = {
   unhinderedMovement: tool("cast_spell"),
   savingThrowAdvantageAndMaximizedHealing: tool("cast_spell"),
   controlledVerticalSuspension: tool("cast_spell"),
+  enclosingBarrier: tool("cast_spell"),
   creatureSizeDecrease: tool("cast_spell"),
   creatureSizeIncrease: tool("cast_spell"),
   creatureTypeProtection: tool("cast_spell"),

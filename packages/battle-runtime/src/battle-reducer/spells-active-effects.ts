@@ -3,6 +3,7 @@ import {
   emanationAuraMembersWithout,
 } from "./emanation-aura.ts";
 import { normalizeBattleGrapples } from "./creature-state-leaves.ts";
+import { barrierSeparates } from "./enclosing-barrier.ts";
 import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import { optionalProperty } from "../optional-property.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
@@ -2015,7 +2016,7 @@ export function applyFailedSaveSpellConditionEffects(
   const targetConcentrationReconciled = targetIds.reduce(
     (nextState, targetId) =>
       breakConcentrationIfCombatantIsIncapacitated(nextState, targetId),
-    stateWithoutTiesOffBattlefield(nextState),
+    stateWithoutTiesCut(nextState),
   );
   return clearSourceConcentrationIfConditionSpellHasNoEffects(
     targetConcentrationReconciled,
@@ -2026,10 +2027,11 @@ export function applyFailedSaveSpellConditionEffects(
 }
 
 /**
- * A creature that leaves the battlefield leaves its grapples and the Emanations
- * it is in, and its own Emanations lose the members they had there.
+ * A creature that leaves the battlefield, or that a barrier encloses, leaves
+ * its grapples and the Emanations it is in, and its own Emanations lose the
+ * members they had there.
  */
-function stateWithoutTiesOffBattlefield(state: BattleState): BattleState {
+export function stateWithoutTiesCut(state: BattleState): BattleState {
   const isAway = (id: CombatantId) =>
     combatantIsAwayFromBattlefield(state.combatants.get(id));
   return normalizeBattleGrapples({
@@ -2039,7 +2041,10 @@ function stateWithoutTiesOffBattlefield(state: BattleState): BattleState {
         ? []
         : emanationAuraMembersEntry(
             entry,
-            entry.memberIds.filter((id) => !isAway(id)),
+            entry.memberIds.filter(
+              (id) =>
+                !isAway(id) && !barrierSeparates(state, entry.originId, id),
+            ),
           ),
     ),
   });

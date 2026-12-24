@@ -10,6 +10,7 @@ import {
 } from "./spell-turn-resources.ts";
 import { supportedSpellActs } from "./supported-spell-acts.ts";
 import { spellComponents } from "./spell-cast-interrupt-frame.ts";
+import { barrierSeparates } from "./enclosing-barrier.ts";
 
 type SpellCastInterruptionInvocation = Extract<
   BattleExecutableSpellInvocation,
@@ -57,6 +58,7 @@ export function spellCastInterruptionReactionCapableReactors(
 }
 
 export function spellCastCanTriggerSpellCastInterruption(input: {
+  readonly state: BattleState;
   readonly casterId: CombatantId;
   readonly invocation: BattleExecutableSpellInvocation;
   readonly reactors: readonly SpellCastInterruptionCapableReactor[];
@@ -67,6 +69,7 @@ export function spellCastCanTriggerSpellCastInterruption(input: {
     input.reactors.some(
       (reactor) =>
         reactor.combatantId !== input.casterId &&
+        !barrierSeparates(input.state, reactor.combatantId, input.casterId) &&
         reactor.invocations.some((spellCastInterruptionReaction) => {
           return triggeringComponents.some((component) =>
             spellCastInterruptionReaction.triggerComponents.includes(component),

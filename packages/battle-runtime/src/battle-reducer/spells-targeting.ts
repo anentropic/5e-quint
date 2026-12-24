@@ -14,7 +14,6 @@ import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import {
   directTargetCover,
   type DirectTargetCover,
@@ -81,6 +80,7 @@ import {
   SPELL_MAGICAL_EFFECT_SOURCE,
   magicalEffectTargetsInterdictionMessage,
 } from "./magic-suppression-magical-effect-interdiction.ts";
+import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
 
 type RuntimeSpellProcedure = RuntimeSpellProcedureExecution;
 
@@ -175,7 +175,7 @@ export function spellTargetHole(
   actorId: CombatantId,
   invocation: BattleExecutableSpellInvocation,
 ): BattleTargetChoiceHole {
-  const choices = combatantIdsOnBattlefield(state).filter(
+  const choices = combatantIdsReachableBy(state, actorId).filter(
     (id) =>
       spellTargetHasNonSpatialPrerequisites(state, actorId, id, invocation) &&
       spatialMeleeSpellAttackProxyRepeatTargetingAllows(invocation, id),
@@ -335,7 +335,7 @@ export function spellAttackSequencePartTargetHole(
 ): BattleTargetChoiceHole {
   const holeKey = spellAttackSequencePartTargetHoleKey(invocation, partIndex);
   const partName = spellAttackSequencePartName();
-  const choices = combatantIdsOnBattlefield(state).filter((id) =>
+  const choices = combatantIdsReachableBy(state, actorId).filter((id) =>
     spellTargetHasNonSpatialPrerequisites(state, actorId, id, invocation),
   );
   return {
@@ -547,7 +547,10 @@ export function spellObjectContactTargetsHole(input: {
           : input.invocation.rangeFeet,
       requiresObjectWithinRange: input.requiresObjectWithinRange,
     },
-    choices: combatantIdsOnBattlefield(input.state).filter(
+    choices: combatantIdsReachableBy(
+      input.state,
+      input.sourceCombatantId,
+    ).filter(
       (targetId) =>
         magicalEffectTargetsInterdictionMessage({
           state: input.state,
@@ -643,7 +646,7 @@ export function spellTargetAllocationHole(
   >,
 ): BattleSpellTargetAllocationHole {
   const holeKey = `battle:spell:target-allocation:${invocation.procedure}`;
-  const choices = combatantIdsOnBattlefield(state).filter((id) =>
+  const choices = combatantIdsReachableBy(state, actorId).filter((id) =>
     spellTargetHasNonSpatialPrerequisites(state, actorId, id, invocation),
   );
   return {
@@ -684,7 +687,7 @@ export function spellTargetListHole(
   invocation: BattleExecutableSpellInvocation<MechanicalTargetListSpellInvocation>,
 ): BattleSpellTargetListHole {
   const holeKey = `battle:spell:target-list:${invocation.procedure}`;
-  const choices = combatantIdsOnBattlefield(state).filter((id) =>
+  const choices = combatantIdsReachableBy(state, actorId).filter((id) =>
     spellTargetHasNonSpatialPrerequisites(state, actorId, id, invocation),
   );
   return {

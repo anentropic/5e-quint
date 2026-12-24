@@ -2,6 +2,15 @@
 
 ## 0.2.0 — unreleased
 
+- Resilient Sphere joins the SRD unit catalog and the Wizard's spell list, and
+  runs in battle (new spell procedure and active effect `enclosingBarrier`). A
+  Large or smaller creature that is willing or fails a Dexterity save is enclosed
+  for up to a minute of Concentration. No attack, spell, area, aura, hold or
+  Reaction gets from it to another creature or back. It isn't offered movement,
+  but the new action `rollEnclosingBarrier` (MCP tool `roll_enclosing_barrier`)
+  rolls the sphere up to half its Speed. The spell ends when the creature teleports
+  out, and Dispel Magic can target the sphere from outside. The readings are in
+  ASSUMPTIONS A175.
 - Fixed: a Reaction attack on the Barbarian's own turn, such as Retaliation after
   an Opportunity Attack hit it on the move, can use Reckless Attack if it is the
   first attack roll of the turn, and Brutal Strike. The attack asks for both as
@@ -144,8 +153,7 @@
   Ranger's Locate Creature, so creation and level-ups offer them. Conjure
   Minor Elementals, Conjure Woodland Beings, Arcane Eye and Fabricate join the
   SRD unit catalog. Still missing, with no record yet: Faithful Hound, Giant
-  Insect, Hallucinatory Terrain, Private Sanctum, Resilient Sphere and Secret
-  Chest.
+  Insect, Hallucinatory Terrain, Private Sanctum and Secret Chest.
 - A character with Contact Other Plane, Daylight, Dimension Door, Dominate
   Person, Geas, Greater Restoration, Remove Curse, Silence, Suggestion or
   Telepathic Bond prepared can enter battle. None of these spells has a battle

@@ -66,6 +66,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
     "spend_spell_slot_for_feature_use",
   ),
   extinguish_fire: defineChatGptBattleTool("extinguish_fire"),
+  roll_enclosing_barrier: defineChatGptBattleTool("roll_enclosing_barrier"),
   detach_monster: defineChatGptBattleTool("detach_monster"),
   detach_self: defineChatGptBattleTool("detach_self"),
   stanch_wound: defineChatGptBattleTool("stanch_wound"),

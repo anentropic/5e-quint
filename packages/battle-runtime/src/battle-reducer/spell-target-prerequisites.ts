@@ -11,9 +11,12 @@ import type {
 import type { RuntimeSpellProcedureExecution } from "../character-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import type { SpellRevival } from "../procedure-execution/spell-execution-vocabulary.ts";
+import { creatureSizeIsAtMost } from "../statblock-attack-hit-condition-support.ts";
 import { creatureDiedWithin } from "./creature-death.ts";
 import { combatantWearingArmor } from "./creature-state-leaves.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
+import { combatantEffectiveSize } from "./druid-wild-shape.ts";
+import { barrierSeparates } from "./enclosing-barrier.ts";
 import { effectiveHitPointMaximum } from "./hit-point-maximum.ts";
 import {
   SPELL_MAGICAL_EFFECT_SOURCE,
@@ -28,7 +31,7 @@ export function spellTargetHasNonSpatialPrerequisites(
   targetId: CombatantId,
   invocation: RuntimeSpellProcedure,
 ): boolean {
-  const target = combatantOnBattlefield(state, targetId);
+  const target = targetNoBarrierKeeps(state, actorId, targetId, invocation);
   if (target === undefined) return false;
   if (
     magicalEffectTargetsInterdictionMessage({
@@ -74,6 +77,25 @@ export function spellTargetHasNonSpatialPrerequisites(
     return false;
   }
   return true;
+}
+
+/** The target, unless a barrier is in the way or the spell's own is too small. */
+function targetNoBarrierKeeps(
+  state: BattleState,
+  actorId: CombatantId,
+  targetId: CombatantId,
+  invocation: RuntimeSpellProcedure,
+): BattleCreatureState | undefined {
+  const target = combatantOnBattlefield(state, targetId);
+  return target === undefined ||
+    barrierSeparates(state, actorId, targetId) ||
+    (invocation.procedure === "enclosingBarrier" &&
+      !creatureSizeIsAtMost(
+        combatantEffectiveSize(state, target),
+        invocation.maxTargetSize,
+      ))
+    ? undefined
+    : target;
 }
 
 function combatantCanBeRevived(

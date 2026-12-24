@@ -237,6 +237,7 @@ export function attackHitSpellCastReactionFactsAsked(
   casting: AttackHitSpellCasting,
 ): BattleSpellCastReactionFactsHole | null {
   const castingCanBeInterrupted = spellCastCanTriggerSpellCastInterruption({
+    state,
     casterId: casting.casterId,
     invocation: casting.invocation,
     reactors: spellCastInterruptionReactionCapableReactors(state),

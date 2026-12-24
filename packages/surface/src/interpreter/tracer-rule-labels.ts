@@ -405,6 +405,12 @@ export function describeDamageTypeRef(d: DamageTypeRef): string {
 }
 /* v8 ignore stop -- @preserve */
 
+function describeMaxCreatureSize(s: TargetSelection): string {
+  return "maxCreatureSize" in s && s.maxCreatureSize !== undefined
+    ? `\ncreature size: ${s.maxCreatureSize} or smaller`
+    : "";
+}
+
 export function describeTargetSelection(s: TargetSelection): string {
   const targetKinds =
     "targetKinds" in s &&
@@ -420,6 +426,7 @@ export function describeTargetSelection(s: TargetSelection): string {
     "creatureSizeFilter" in s
       ? `\ncreature size: ${s.creatureSizeFilter.kind} ${s.creatureSizeFilter.creatureSize}`
       : "";
+  const maxCreatureSize = describeMaxCreatureSize(s);
   const objectFilter =
     "objectFilter" in s ? describeObjectFilter(s.objectFilter) : "";
   const stateFilter =
@@ -451,12 +458,12 @@ export function describeTargetSelection(s: TargetSelection): string {
       ? `\nvisibility: ${s.visibility}`
       : "";
   if (s.mode === "one") {
-    return `one${targetKinds}${typeFilter}${creatureSizeFilter}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
+    return `one${targetKinds}${typeFilter}${creatureSizeFilter}${maxCreatureSize}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
   }
   if (s.mode === "any_number")
-    return `any_number${targetKinds}${typeFilter}${creatureSizeFilter}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
+    return `any_number${targetKinds}${typeFilter}${creatureSizeFilter}${maxCreatureSize}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
   const repeats = s.repeatsAllowed === true ? " (repeats allowed)" : "";
-  return `choose_up_to: ${describeScaling(s.count)}${repeats}${targetKinds}${typeFilter}${creatureSizeFilter}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
+  return `choose_up_to: ${describeScaling(s.count)}${repeats}${targetKinds}${typeFilter}${creatureSizeFilter}${maxCreatureSize}${objectFilter}${stateFilter}${disposition}${creatureDisposition}${objectOrLocationMaxDimension}${castingRequirement}${relativePosition}${visibility}`;
 }
 
 function describeTargetRelativePosition(r: TargetRelativePosition): string {

@@ -47,6 +47,7 @@ import type {
   BattleState,
   BattleTargetSpatialFact,
 } from "../battle-state-execution.ts";
+import { barrierSeparates } from "./enclosing-barrier.ts";
 
 export { triggeredArmorDefenseSpellMatchesTrigger } from "./triggered-armor-defense-reaction.ts";
 
@@ -89,6 +90,7 @@ export function triggeredReactionSpellChoices(
       if (
         !isCharacterBattleCreatureState(reactor) ||
         !combatantCanTakeReactions(state, reactor) ||
+        barrierSeparates(state, reactorId, triggerSourceId(frame)) ||
         combatantInsideActiveMagicSuppressionEmanation(state, reactorId)
       ) {
         return [];
@@ -114,6 +116,7 @@ export function triggeredReactionSpellChoices(
           }
           const spellCastReactionFactsHoles =
             spellCastCanTriggerSpellCastInterruption({
+              state,
               casterId: reactorId,
               invocation: executableInvocation,
               reactors: spellCastInterruptionReactionReactors,
@@ -180,6 +183,29 @@ export function triggeredReactionSpellChoices(
         },
       );
     },
+  );
+}
+
+/** The creature whose attack, spell, damage or fall a Reaction spell answers. */
+function triggerSourceId(
+  frame: Extract<
+    BattleInterruptCheckpointInput,
+    {
+      readonly trigger:
+        | "attackHit"
+        | "spellCast"
+        | "afterDamage"
+        | "creatureFalls";
+    }
+  >,
+): CombatantId {
+  return Match.value(frame).pipe(
+    Match.discriminatorsExhaustive("trigger")({
+      attackHit: ({ attackerId }) => attackerId,
+      spellCast: ({ casterId }) => casterId,
+      afterDamage: ({ damageSourceId }) => damageSourceId,
+      creatureFalls: ({ fallingCreatureId }) => fallingCreatureId,
+    }),
   );
 }
 

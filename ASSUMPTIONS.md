@@ -3292,3 +3292,46 @@ one. The limit is on what a creature does on its turn, so the model counts it.
 
 [Limit](packages/battle-runtime/src/battle-reducer/turn-action-bar.ts) ·
 [Conditions](packages/battle-runtime/src/battle-reducer/combatant-conditions.ts).
+
+## A175: What a Resilient Sphere stops, and what it leaves alone
+
+**Assumption:** While Resilient Sphere encloses a creature, nothing gets from it
+to another creature, or from another creature to it:
+
+- That covers attacks, spells, features (Help, Bardic Inspiration, orders to a
+  companion), areas, auras, holds and Reactions such as an Opportunity Attack,
+  Counterspell or Hellish Rebuke. Warding Bond's damage isn't shared through it.
+  A grapple or an attachment across it ends when it appears.
+- The sphere doesn't block sight. What the creature does to itself works, and so
+  do effects that were already on it.
+- An area the enclosed creature had left outside goes on, but the creature can't
+  move it or turn it. An Emanation stays inside with it.
+- The sphere fits the one creature, which doesn't move in it. It can stand up, and
+  it can take an action to roll the sphere up to half its Speed. The roll spends
+  no movement and provokes no Opportunity Attacks.
+- Teleporting takes the creature out. The sphere then holds nobody, so the spell
+  and its Concentration end. A second sphere on the same creature, which only the
+  creature itself can cast, takes the place of the first.
+- Dispel Magic from outside can target the sphere, but not the creature or
+  another effect on it.
+- A willing creature needs no save, and the caster can enclose itself.
+
+The table decides what happens with objects, whether enclosed, attacked in the
+sphere or outside it, and with anybody who picks the sphere up and moves it.
+
+**Rules basis / gap:** `.references/srd-5.2.1/spells.md`, "Resilient Sphere":
+"Nothing—not physical objects, energy, or other spell effects—can pass through
+the barrier, in or out, though a creature in the sphere can breathe there. The
+sphere is immune to all damage, and a creature or object inside can't be damaged
+by attacks or effects originating from outside, nor can a creature inside the
+sphere damage anything outside it." "An enclosed creature can take an action to
+push against the sphere's walls and thus roll the sphere at up to half the
+creature's Speed." The text doesn't say what becomes of a hold across the
+barrier, of the spell once the creature is gone, or whether features without
+damage pass. The model reads "nothing" broadly. Teleportation doesn't pass
+through the space between, so the barrier doesn't stop it.
+
+[Barrier](packages/battle-runtime/src/battle-reducer/enclosing-barrier.ts) ·
+[Acts](packages/battle-runtime/src/battle-reducer/enclosing-barrier-acts.ts) ·
+[Roll](packages/battle-runtime/src/battle-reducer/enclosing-barrier-roll.ts) ·
+[Cast](packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/enclosing-barrier.ts).

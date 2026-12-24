@@ -1,5 +1,4 @@
 import { continueWithObjectOutcomes } from "./retained-object-outcomes.ts";
-import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { appendObjectOutcomeAccumulation } from "./object-outcome-accumulation.ts";
 import {
   settleDeferredMarkedSecondaryDamage,
@@ -110,6 +109,10 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import type { BattleAttackExecution } from "./attack-resolvers.ts";
+import {
+  barrierSeparates,
+  combatantIdsReachableBy,
+} from "./enclosing-barrier.ts";
 
 export function openBattleInterruptWindow(input: {
   readonly state: BattleState;
@@ -1175,7 +1178,7 @@ export function readiedAttackReactionChoices(
     return [];
   }
   const procedureRef = readied.response.selection.procedureRef;
-  return combatantIdsOnBattlefield(state).flatMap((targetId) =>
+  return combatantIdsReachableBy(state, reactorId).flatMap((targetId) =>
     readiedAttackReleaseChoices(state, { reactorId, targetId, procedureRef }),
   );
 }
@@ -1275,7 +1278,10 @@ export function opportunityAttackReactionChoices(
   return threats.flatMap((threat) => {
     const reactorId = threat.reactorId;
     const reactor = state.combatants.get(reactorId);
-    if (!combatantCanTakeOpportunityAttackReaction(state, reactor)) {
+    if (
+      !combatantCanTakeOpportunityAttackReaction(state, reactor) ||
+      barrierSeparates(state, reactorId, moverId)
+    ) {
       return [];
     }
     const selection = opportunityAttackSelectionForReactor(
@@ -1316,6 +1322,7 @@ export function retaliationReactionAttackChoices(
   if (
     reactor?.origin.kind !== "character" ||
     !combatantCanTakeReactions(state, reactor) ||
+    barrierSeparates(state, reactorId, frame.damageSourceId) ||
     !reactor.origin.execution.procedureBindings.some((binding) =>
       retaliationBindingTriggered(binding, reactorId, frame),
     )

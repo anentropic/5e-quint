@@ -163,6 +163,8 @@ function discoverRegisteredSpellProcedureCastAct(
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       controlledVerticalSuspension: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      enclosingBarrier: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
       scalarBuff: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       directHitPointRestoration: (value) =>
@@ -721,6 +723,7 @@ function spellCastInitialHoles(
     metamagicApplications,
   });
   const interruptionHole = spellCastCanTriggerSpellCastInterruption({
+    state,
     casterId: actorId,
     invocation,
     reactors: interruptionReactors,

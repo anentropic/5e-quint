@@ -1360,6 +1360,17 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      enclosingBarrier: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       scalarBuff: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -2160,6 +2171,7 @@ const UNREADYABLE_SPELL_PROCEDURES: ReadonlySet<
   "creatureSizeIncrease",
   "creatureSizeDecrease",
   "controlledVerticalSuspension",
+  "enclosingBarrier",
   "linkedDefenseResistanceDamageShare",
   "temporaryAbilityCheckRollMode",
   "creatureTypeProtection",
@@ -4291,6 +4303,7 @@ function spendSpellActResolutionResources(
       creatureSizeIncrease: spendSpellCast,
       creatureSizeDecrease: spendSpellCast,
       controlledVerticalSuspension: spendSpellCast,
+      enclosingBarrier: spendSpellCast,
       scalarBuff: spendSpellCast,
       directHitPointRestoration: spendSpellCast,
       grantedAlternateActionCost: spendSpellCast,

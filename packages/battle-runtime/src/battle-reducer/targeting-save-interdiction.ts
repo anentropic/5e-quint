@@ -3,7 +3,6 @@ import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import type {
   BattleExecutableSpellInvocation,
   BattleAttackTargetRequest,
@@ -40,6 +39,7 @@ import {
   boundTargetingSaveInterdictionEffect,
   type BoundTargetingSaveInterdictionEffect,
 } from "./spell-modifier-binding.ts";
+import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
 
 /** Why a ward's save that stands failed is refused without what it does. */
 export const TARGETING_SAVE_INTERDICTION_FAILED_OUTCOME_REQUIRED_MESSAGE =
@@ -516,9 +516,10 @@ function targetingSaveInterdictionOutcomeHole(
     triggeringTargetEventId: input.triggeringTargetEventId,
     ability: input.effect.save.ability,
     dc: input.effect.save.dc,
-    choices: combatantIdsOnBattlefield(input.state).filter(
-      (id) => id !== input.wardedCombatantId,
-    ),
+    choices: combatantIdsReachableBy(
+      input.state,
+      input.triggeringCombatantId,
+    ).filter((id) => id !== input.wardedCombatantId),
     ...interdictionSaveRollFields(
       input.state,
       roller,

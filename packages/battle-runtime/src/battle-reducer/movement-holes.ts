@@ -7,6 +7,7 @@ import type {
 import type { CombatantId } from "../identity.ts";
 import { frightenedSourceIdsField } from "./frightened-approach.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
+import { creatureIsEnclosed } from "./enclosing-barrier.ts";
 import {
   MOVEMENT_HOLE_ID,
   MOVEMENT_HOLE_INSTANCE,
@@ -14,6 +15,7 @@ import {
 import {
   battleMovementBudgetForActor,
   effectiveMovementSpeed,
+  effectiveWalkSpeed,
   representedMovementSpeedKinds,
 } from "./movement-speed.ts";
 
@@ -76,7 +78,11 @@ export function readiedMovementHole(
       ? []
       : representedMovementSpeedKinds(state, actor).map((kind) => ({
           kind,
-          movementBudgetFeet: effectiveMovementSpeed(state, actor, kind),
+          movementBudgetFeet: readiedMovementBudgetForActor(
+            state,
+            actorId,
+            kind,
+          ),
         }));
   return {
     ...movementHoleWithBudget(
@@ -113,7 +119,26 @@ export function readiedMovementBudgetForActor(
   speedKind: BattleMovementSpeedKind = "walk",
 ): MovementFeet {
   const actor = state.combatants.get(actorId);
-  return actor === undefined
+  return actor === undefined || creatureIsEnclosed(actor)
     ? movementFeet(0)
     : effectiveMovementSpeed(state, actor, speedKind);
+}
+
+/** The roll an enclosed creature can give its barrier now, or null if it can't. */
+export function rollEnclosingBarrierMovementHole(
+  state: BattleState,
+  actorId: CombatantId,
+): BattleMovementHole | null {
+  const actor = state.combatants.get(actorId);
+  if (actor === undefined || !creatureIsEnclosed(actor)) return null;
+  const budgetFeet = movementFeet(
+    Math.floor(Number(effectiveWalkSpeed(state, actor)) / 2),
+  );
+  return Number(budgetFeet) === 0
+    ? null
+    : {
+        ...movementHoleWithBudget(actorId, budgetFeet),
+        label: "Roll of the barrier",
+        ...frightenedSourceIdsField(state, actorId),
+      };
 }
