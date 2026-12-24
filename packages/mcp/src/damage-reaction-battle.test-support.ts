@@ -124,6 +124,20 @@ export const berserkerAndSatyr = () =>
     monsters: [satyr(20)],
   });
 
+/** A Berserker 10 beside a monster, whose turn comes first. */
+export const berserkerAnd = (monster: string, combatantIdText: string) =>
+  battleOf({
+    battleIdText: "battle:monster-trait",
+    characters: [barbarian(1)],
+    monsters: [
+      monsterBattleInput(
+        combatantId(combatantIdText),
+        20,
+        srdStatBlock(statBlockId(`stat_block_${monster}`)),
+      ),
+    ],
+  });
+
 const satyr = (initiative: number) =>
   monsterBattleInput(
     combatantId(SATYR),
