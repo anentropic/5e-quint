@@ -4,6 +4,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-grease-ground-hazard spell.invocation-web-restraint-hazard spell.invocation-sleet-storm-area-hazard spell.invocation-insect-plague-area-hazard spell.invocation-cloudkill-area-hazard spell.invocation-gust-of-wind-line spell.invocation-flaming-sphere-hazard-ram spell.invocation-moonbeam-movable-zone
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.GREASE_GROUND_HAZARD_LIFECYCLE BATTLE.SPELL.WEB_RESTRAINT_HAZARD_LIFECYCLE BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.INSECT_PLAGUE_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.GUST_OF_WIND_LINE_LIFECYCLE BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE BATTLE.SPELL.MOONBEAM_MOVABLE_ZONE_LIFECYCLE
 
+import { isReadonlyArrayNonEmpty } from "effect/Array";
 import type { DamageTaken } from "./damage-helpers.ts";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import {
@@ -105,6 +106,8 @@ import {
 } from "./damage-lifecycle-answers.ts";
 import { saveGatedConditionDamageOccurrenceKeyForHoleTarget } from "./staged-condition-repeat-save.ts";
 import { damageAfterHalfDamageSave } from "./save-damage-result.ts";
+import { damageDispositionFillsValidation } from "./attack-damage-apply.ts";
+import { damageDispositionQuestions } from "./shared-damage-disposition.ts";
 import { applyPreparedSlotSpellDamage } from "./spells-damage-fills.ts";
 import {
   applyPersistentAreaSaveConditionProneToTarget,
@@ -1771,6 +1774,7 @@ function applyRamMovablePersistentAreaDamage(input: {
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveSucceeded: boolean;
   readonly concentration: DamageConcentrationAnswers;
+  readonly dispositions: DamageDispositionAnswers;
   readonly damageRepeatSave: Extract<
     SaveGatedConditionDamageRepeatSaveContext,
     { readonly kind: "repeatSave" }
@@ -1790,6 +1794,7 @@ function applyRamMovablePersistentAreaDamage(input: {
       saveGatedConditionDamageRepeatSave: input.damageRepeatSave,
       damageSourceId: input.effect.sourceCombatantId,
       ...input.concentration,
+      ...input.dispositions,
       spatialFacts: [],
     },
   );
@@ -1854,6 +1859,62 @@ function resolvePersistentAreaConcentration(input: {
   };
 }
 
+type DamageDispositionAnswers = ReturnType<
+  typeof damageDispositionQuestions
+>["answers"];
+
+type PersistentAreaDispositionResolution =
+  | {
+      readonly tag: "ok";
+      readonly answers: DamageDispositionAnswers;
+      readonly holeIds: ReadonlySet<BattleHole["holeId"]>;
+    }
+  | { readonly tag: "resolution"; readonly result: BattleResolutionResult };
+
+/** What the zone's damage asks about a drop to 0 Hit Points, or its answers. */
+function resolvePersistentAreaDispositions(input: {
+  readonly resolution: BattleResolutionInput;
+  readonly target: BattleCreatureState;
+  readonly damage: DamageTaken;
+  readonly effect: RamMovablePersistentAreaEffect | MovablePersistentAreaEffect;
+  readonly damageHole: Pick<BattleHole, "holeId">;
+  /** Whether the End Turn that follows may take a fill that isn't for this. */
+  readonly endTurnFollows: boolean;
+}): PersistentAreaDispositionResolution {
+  const { state, subject } = input.resolution;
+  const received = input.resolution.fills.filter(
+    (fill) => fill.kind === "attackDamageDisposition",
+  );
+  const questions = damageDispositionQuestions({
+    ...input.damage,
+    state,
+    target: input.target,
+    deathFailuresAtZeroHp: 1,
+    damageSourceId: input.effect.sourceCombatantId,
+    damageEventHoleId: input.damageHole.holeId,
+    fills: received,
+  });
+  const holeIds = new Set(questions.holes.map(({ holeId }) => holeId));
+  const issue = damageDispositionFillsValidation({
+    holes: questions.holes,
+    fills: input.endTurnFollows
+      ? received.filter(({ holeId }) => holeIds.has(holeId))
+      : received,
+  });
+  if (issue !== null) {
+    return {
+      tag: "resolution",
+      result: invalidResult(state, "invalidFill", issue),
+    };
+  }
+  return isReadonlyArrayNonEmpty(questions.missing)
+    ? {
+        tag: "resolution",
+        result: needsHolesResult(state, subject, questions.missing),
+      }
+    : { tag: "ok", answers: questions.answers, holeIds };
+}
+
 /** The holes that damage to this creature could ask Concentration saves with. */
 function persistentAreaConcentrationHoleIds(
   state: BattleState,
@@ -1900,14 +1961,14 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
       damageValidation,
     );
   }
-  const { damageAmount: adjustedDamage } =
-    ramMovablePersistentAreaAdjustedDamage({
-      state: input.resolution.state,
-      target: input.target,
-      effect: input.effect,
-      damageFill,
-      saveSucceeded: input.saveOutcome.succeeded,
-    });
+  const damage = ramMovablePersistentAreaAdjustedDamage({
+    state: input.resolution.state,
+    target: input.target,
+    effect: input.effect,
+    damageFill,
+    saveSucceeded: input.saveOutcome.succeeded,
+  });
+  const { damageAmount: adjustedDamage } = damage;
   const concentration = resolvePersistentAreaConcentration({
     resolution: input.resolution,
     target: input.target,
@@ -1948,6 +2009,12 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
   const repeatSaveHoleIds = new Set(
     damageRepeatSave.holes.map((hole) => hole.holeId),
   );
+  const dispositions = resolvePersistentAreaDispositions({
+    ...input,
+    damage,
+    endTurnFollows: true,
+  });
+  if (dispositions.tag === "resolution") return dispositions.result;
   const damaged = applyRamMovablePersistentAreaDamage({
     state: input.resolution.state,
     target: input.target,
@@ -1955,6 +2022,7 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
     damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
     concentration: concentration.answers,
+    dispositions: dispositions.answers,
     damageRepeatSave: damageRepeatSave.context,
   });
   return resolveStagedDelegatedEndTurnCommand(input.resolution, {
@@ -1965,7 +2033,8 @@ function resolveRamMovablePersistentAreaSaveDamage(input: {
       command: "endTurn",
     },
     fills: input.candidateEndTurnFills.filter(
-      (fill) => !repeatSaveHoleIds.has(fill.holeId),
+      ({ holeId }) =>
+        !repeatSaveHoleIds.has(holeId) && !dispositions.holeIds.has(holeId),
     ),
   });
 }
@@ -2212,6 +2281,7 @@ function ramMovablePersistentAreaRamFillKindsAreValid(
       fill.kind === "savingThrowOutcome" ||
       fill.kind === "rolledDice" ||
       fill.kind === "movableZoneRamMovement" ||
+      fill.kind === "attackDamageDisposition" ||
       fill.kind === "concentrationSavingThrow",
   );
 }
@@ -2352,14 +2422,14 @@ function resolvePreparedRamMovablePersistentAreaDamage(input: {
   readonly concentration: DamageConcentrationAnswers;
   readonly saveOutcome: BattleSavingThrowOutcome;
 }): BattleResolutionResult {
-  const { damageAmount: adjustedDamage } =
-    ramMovablePersistentAreaAdjustedDamage({
-      state: input.resolution.state,
-      target: input.target,
-      effect: input.effect,
-      damageFill: input.damageFill,
-      saveSucceeded: input.saveOutcome.succeeded,
-    });
+  const damage = ramMovablePersistentAreaAdjustedDamage({
+    state: input.resolution.state,
+    target: input.target,
+    effect: input.effect,
+    damageFill: input.damageFill,
+    saveSucceeded: input.saveOutcome.succeeded,
+  });
+  const { damageAmount: adjustedDamage } = damage;
   const damageRepeatSave = resolveSaveGatedConditionDamageRepeatSave({
     state: input.resolution.state,
     target: input.target,
@@ -2406,6 +2476,12 @@ function resolvePreparedRamMovablePersistentAreaDamage(input: {
       "Movable zone ram received a repeat save fill for an unrelated damage occurrence.",
     );
   }
+  const dispositions = resolvePersistentAreaDispositions({
+    ...input,
+    damage,
+    endTurnFollows: false,
+  });
+  if (dispositions.tag === "resolution") return dispositions.result;
   const damaged = applyRamMovablePersistentAreaDamage({
     state: input.resolution.state,
     target: input.target,
@@ -2413,6 +2489,7 @@ function resolvePreparedRamMovablePersistentAreaDamage(input: {
     damageFill: input.damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
     concentration: input.concentration,
+    dispositions: dispositions.answers,
     damageRepeatSave: damageRepeatSave.context,
   });
   const spent = spendActivationResource(damaged.currentTurnResources, {
@@ -2599,7 +2676,7 @@ function resolveRamMovablePersistentAreaRamCommand(
     return invalidResult(
       input.state,
       "invalidFill",
-      "Movable zone ram accepts only movement, save, damage, and Concentration fills.",
+      "Movable zone ram accepts only movement, save, damage, damage disposition, and Concentration fills.",
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -2780,6 +2857,7 @@ function applyMovablePersistentAreaDamage(input: {
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveSucceeded: boolean;
   readonly concentration: DamageConcentrationAnswers;
+  readonly dispositions: DamageDispositionAnswers;
   readonly damageRepeatSave: Extract<
     SaveGatedConditionDamageRepeatSaveContext,
     { readonly kind: "repeatSave" }
@@ -2799,6 +2877,7 @@ function applyMovablePersistentAreaDamage(input: {
       saveGatedConditionDamageRepeatSave: input.damageRepeatSave,
       damageSourceId: input.effect.sourceCombatantId,
       ...input.concentration,
+      ...input.dispositions,
       spatialFacts: [],
     },
   );
@@ -2859,6 +2938,7 @@ function movablePersistentAreaSaveFillKindsAreValid(
     (fill) =>
       fill.kind === "savingThrowOutcome" ||
       fill.kind === "rolledDice" ||
+      fill.kind === "attackDamageDisposition" ||
       fill.kind === "concentrationSavingThrow" ||
       (isEndTurn && isEndTurnFillKind(fill.kind)),
   );
@@ -2928,6 +3008,7 @@ function finishMovablePersistentAreaSave(input: {
   readonly damageFill: Extract<BattleFill, { readonly kind: "rolledDice" }>;
   readonly saveOutcome: BattleSavingThrowOutcome;
   readonly concentration: DamageConcentrationAnswers;
+  readonly dispositions: DamageDispositionAnswers;
   readonly damageRepeatSave: Extract<
     ReturnType<typeof resolveSaveGatedConditionDamageRepeatSave>,
     { readonly tag: "ok" }
@@ -2942,6 +3023,7 @@ function finishMovablePersistentAreaSave(input: {
     damageFill: input.damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
     concentration: input.concentration,
+    dispositions: input.dispositions,
     damageRepeatSave: input.damageRepeatSave.context,
   });
   const afterShapeShiftRider = applyMovablePersistentAreaShapeShiftRider({
@@ -3007,13 +3089,14 @@ function resolveMovablePersistentAreaSaveDamage(input: {
       damageValidation,
     );
   }
-  const { damageAmount: adjustedDamage } = movablePersistentAreaAdjustedDamage({
+  const damage = movablePersistentAreaAdjustedDamage({
     state: input.resolution.state,
     target: input.target,
     effect: input.effect,
     damageFill,
     saveSucceeded: input.saveOutcome.succeeded,
   });
+  const { damageAmount: adjustedDamage } = damage;
   const concentration = resolvePersistentAreaConcentration({
     resolution: input.resolution,
     target: input.target,
@@ -3068,13 +3151,21 @@ function resolveMovablePersistentAreaSaveDamage(input: {
       "Movable zone save received a repeat save fill for an unrelated damage occurrence.",
     );
   }
+  const dispositions = resolvePersistentAreaDispositions({
+    ...input,
+    damage,
+    endTurnFollows: input.isEndTurn,
+  });
+  if (dispositions.tag === "resolution") return dispositions.result;
   return finishMovablePersistentAreaSave({
     ...input,
     damageFill,
     concentration: concentration.answers,
+    dispositions: dispositions.answers,
     damageRepeatSave,
     endTurnFills: input.candidateEndTurnFills.filter(
-      (fill) => !repeatSaveHoleIds.has(fill.holeId),
+      ({ holeId }) =>
+        !repeatSaveHoleIds.has(holeId) && !dispositions.holeIds.has(holeId),
     ),
   });
 }
@@ -3116,7 +3207,7 @@ function resolveMovablePersistentAreaSaveCommand(
     return invalidResult(
       input.state,
       "invalidFill",
-      "Movable zone save accepts only its save, damage, Concentration, and applicable delegated End Turn fills.",
+      "Movable zone save accepts only its save, damage, damage disposition, Concentration, and applicable delegated End Turn fills.",
     );
   }
   /* v8 ignore stop -- @preserve */

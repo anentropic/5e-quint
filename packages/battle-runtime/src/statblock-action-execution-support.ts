@@ -25,6 +25,7 @@ import type {
   StatBlockTraitRegeneration,
   StatBlockTraitTurnDamage,
   StatBlockTraitUnprovokingMovement,
+  StatBlockTraitZeroHitPointSavingThrow,
   SupportedCreatureAttackRollMechanics,
 } from "./battle-action-options.ts";
 import type { EmanationAura } from "./battle-reducer/procedure-execution-codecs.ts";
@@ -133,6 +134,10 @@ export type StatBlockTraitSupport =
       readonly penalty: StatBlockTraitPenaltyAfterDamage;
     }
   | { readonly kind: "cannotGainHitPoints" }
+  | {
+      readonly kind: "zeroHitPointSavingThrow";
+      readonly savingThrow: StatBlockTraitZeroHitPointSavingThrow;
+    }
   | {
       readonly kind: "failedSavingThrowSuccess";
       readonly uses: StatBlockUses;
@@ -356,6 +361,11 @@ export function statBlockTraitSupport(
       cannot_regain_hit_points_or_gain_temporary_hit_points: () => ({
         kind: "cannotGainHitPoints" as const,
       }),
+      constitution_save_to_drop_to_1_hit_point_instead_of_0_unless_critical_hit:
+        ({ dcBase, preventedByDamageType }) => ({
+          kind: "zeroHitPointSavingThrow" as const,
+          savingThrow: { dcBase, preventedByDamageType },
+        }),
       choose_success_on_failed_saving_throw: ({ uses }) => ({
         kind: "failedSavingThrowSuccess" as const,
         uses,
@@ -542,6 +552,16 @@ export function statBlockTraitPreventsGainingHitPoints(
   return (traits ?? []).some(
     (trait) => statBlockTraitSupport(trait).kind === "cannotGainHitPoints",
   );
+}
+
+export function statBlockTraitZeroHitPointSavingThrow(
+  traits: StandaloneStatBlock["traits"],
+): StatBlockTraitZeroHitPointSavingThrow | undefined {
+  for (const trait of traits ?? []) {
+    const support = statBlockTraitSupport(trait);
+    if (support.kind === "zeroHitPointSavingThrow") return support.savingThrow;
+  }
+  return undefined;
 }
 
 /** How often its traits let a creature succeed on a saving throw it failed. */

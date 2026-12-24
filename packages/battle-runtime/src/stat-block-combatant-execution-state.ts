@@ -50,6 +50,9 @@ export type BattleStatBlockCombatantMechanics = {
     BattleStatBlockRuntimeFacts["penaltyAfterDamage"]
   >;
   readonly cannotGainHitPoints: BattleStatBlockRuntimeFacts["cannotGainHitPoints"];
+  readonly zeroHitPointSavingThrow?: NonNullable<
+    BattleStatBlockRuntimeFacts["zeroHitPointSavingThrow"]
+  >;
   readonly skillModifiers: readonly CreatureSkillModifier[];
   readonly vulnerabilities: readonly DamageType[];
   readonly resistances: readonly DamageType[];

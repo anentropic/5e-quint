@@ -10,7 +10,9 @@ import type {
   BattleHole,
   BattleOrdinaryHole,
   BattleSavingThrowChoice,
+  BattleZeroHitPointSavingThrowHole,
 } from "./battle-state-execution.ts";
+import type { AttackRollMode } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { Boolean, Brand, Result, Struct } from "effect";
 import { PRONE_ATTACK_ADVANTAGE_DISTANCE_FEET } from "./battle-reducer/domain-constants.ts";
 import {
@@ -585,23 +587,60 @@ function strengthOrDexteritySaveRequests(
   ];
 }
 
+function isZeroHitPointSavingThrowHole(
+  hole: BattleHole,
+): hole is BattleZeroHitPointSavingThrowHole {
+  return (
+    hole.kind === "attackDamageDisposition" &&
+    hole.zeroHitPointSavingThrow !== undefined
+  );
+}
+
+/** Who makes the saving throw that a hole asks one creature for, and how. */
+function singleSavingThrowRoll(
+  hole:
+    | BattleZeroHitPointSavingThrowHole
+    | Extract<
+        BattleHole,
+        {
+          readonly kind:
+            | "concentrationSavingThrow"
+            | "deathSavingThrow"
+            | "targetingSaveInterdictionOutcome";
+        }
+      >,
+): {
+  readonly rollMode: AttackRollMode | undefined;
+  readonly targetId: CombatantId;
+} {
+  if (hole.kind === "attackDamageDisposition")
+    return {
+      rollMode: hole.zeroHitPointSavingThrow.rollMode,
+      targetId: hole.targetId,
+    };
+  return {
+    rollMode: hole.rollMode,
+    targetId:
+      hole.kind === "targetingSaveInterdictionOutcome"
+        ? hole.triggeringCombatantId
+        : hole.combatantId,
+  };
+}
+
 function singleSavingThrowRequests(
   input: D20TestRequestProjectionInput,
 ): readonly BattleD20TestCircumstanceRequest[] {
   if (
     input.hole.kind !== "deathSavingThrow" &&
     input.hole.kind !== "concentrationSavingThrow" &&
-    input.hole.kind !== "targetingSaveInterdictionOutcome"
+    input.hole.kind !== "targetingSaveInterdictionOutcome" &&
+    !isZeroHitPointSavingThrowHole(input.hole)
   ) {
     return [];
   }
   const testKind = "savingThrow" as const;
   const testOrdinal = testOrdinalForHole(input.hole, input.resolvedFills);
-  const rollMode = "rollMode" in input.hole ? input.hole.rollMode : undefined;
-  const targetId =
-    input.hole.kind === "targetingSaveInterdictionOutcome"
-      ? input.hole.triggeringCombatantId
-      : input.hole.combatantId;
+  const { rollMode, targetId } = singleSavingThrowRoll(input.hole);
   return [
     {
       requestRef: requestRef({

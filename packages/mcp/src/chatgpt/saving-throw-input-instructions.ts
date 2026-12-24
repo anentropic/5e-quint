@@ -17,6 +17,7 @@ export function savingThrowInputInstructions(
     ...savingThrowAutomaticFailureInstructions(hole),
     ...savingThrowAutomaticSuccessInstructions(hole),
     ...wardSaveRollInstructions(hole),
+    ...zeroHitPointSaveInstructions(hole),
     ...unaffectedElfInstructions(hole),
     ...failureByFiveOrMoreInstructions(hole),
     ...failedSavingThrowSuccessInstructions(hole),
@@ -29,6 +30,8 @@ function savingThrowRollInstructions(hole: BattleHole): readonly string[] {
   return hole.kind === "savingThrowOutcome" ||
     hole.kind === "shoveOutcome" ||
     hole.kind === "targetingSaveInterdictionOutcome" ||
+    (hole.kind === "attackDamageDisposition" &&
+      hole.zeroHitPointSavingThrow !== undefined) ||
     (hole.kind === "grappleOutcome" && hole.mode === "grappleSave")
     ? [
         "For every rolled Saving Throw, include d20TestRoll with the actual natural d20 result and succeeded after the target's modifiers. withoutRoll: true is only for a rules-supported outcome that required no roll; it is not a replacement for missing roll data.",
@@ -83,6 +86,21 @@ function wardSaveRollInstructions(hole: BattleHole): readonly string[] {
     : [
         `The creature in triggeringCombatantId makes this saving throw with the ${hole.rollMode} roll mode.`,
       ];
+}
+
+// SRD 5.2.1 Undead Fortitude: "On a successful save, the zombie drops to 1 Hit
+// Point instead."
+function zeroHitPointSaveInstructions(hole: BattleHole): readonly string[] {
+  if (
+    hole.kind !== "attackDamageDisposition" ||
+    hole.zeroHitPointSavingThrow === undefined
+  ) {
+    return [];
+  }
+  const { dc, rollMode } = hole.zeroHitPointSavingThrow;
+  return [
+    `The damage would reduce the creature in targetId to 0 Hit Points, so it makes a DC ${dc} Constitution saving throw${rollMode === undefined ? "" : ` with the ${rollMode} roll mode`}. Give kind zeroHitPointSavingThrow with its outcome. When the creature succeeds, it drops to 1 Hit Point instead.`,
+  ];
 }
 
 function savingThrowCoverInstructions(hole: BattleHole): readonly string[] {

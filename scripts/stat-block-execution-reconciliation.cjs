@@ -176,6 +176,10 @@ const semanticFamiliesByPressureOwner = new Map([
     "stat-block.trait.no-hit-points-gained",
   ],
   [
+    "battle-runtime Stat Block trait saving throw at 0 Hit Points",
+    "stat-block.trait.zero-hit-point-saving-throw",
+  ],
+  [
     "battle-runtime Stat Block trait failed-saving-throw success",
     "stat-block.trait.failed-saving-throw-success",
   ],
@@ -373,6 +377,14 @@ const semanticFamilyDefinitions = [
     state: "executable",
     formalEvidenceState: "covered",
     obligationId: "BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN",
+  },
+  {
+    id: "stat-block.trait.zero-hit-point-saving-throw",
+    title:
+      "Stat Block trait with a saving throw against dropping to 0 Hit Points",
+    state: "executable",
+    formalEvidenceState: "covered",
+    obligationId: "BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW",
   },
   // The trait is a choice on the creature's own saving throws, which every
   // saving throw asks for, so no Stat Block profile owns it.

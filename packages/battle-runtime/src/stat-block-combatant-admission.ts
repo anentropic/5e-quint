@@ -237,6 +237,10 @@ function statBlockCombatantMechanics(
     absorbedDamageTypes: statBlock.absorbedDamageTypes,
     ...optionalProperty("penaltyAfterDamage", statBlock.penaltyAfterDamage),
     cannotGainHitPoints: statBlock.cannotGainHitPoints,
+    ...optionalProperty(
+      "zeroHitPointSavingThrow",
+      statBlock.zeroHitPointSavingThrow,
+    ),
     skillModifiers: statBlock.skillModifiers ?? [],
     vulnerabilities: statBlock.vulnerabilities?.damageTypes ?? [],
     resistances,

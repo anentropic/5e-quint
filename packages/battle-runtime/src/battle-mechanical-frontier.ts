@@ -22,6 +22,7 @@ import type {
   BattleFill,
   BattleOrdinaryHole,
   BattleSimultaneousEffectOrderOption,
+  BattleZeroHitPointSavingThrow,
 } from "./battle-state-execution.ts";
 import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
 import { BattleSubjectSchema, type BattleSubject } from "./battle-subjects.ts";
@@ -197,7 +198,9 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
       abilityChoice: (value) => projectHoleWithoutPresentationLabel(value),
       areaWindStrength: (value) => projectHoleWithoutPresentationLabel(value),
       attackDamageDisposition: (value) =>
-        projectHoleWithoutPresentationLabel(value),
+        value.zeroHitPointSavingThrow === undefined
+          ? projectHoleWithoutPresentationLabel(value)
+          : projectMechanicalD20Hole(value),
       attackRoll: (value) => projectMechanicalAttackRollHole(value),
       companionReappearanceInitiative: (value) =>
         projectHoleWithoutPresentationLabel(value),
@@ -358,6 +361,10 @@ type D20HoleDiscriminator =
         | "shoveOutcome"
         | "spellcastingAbilityCheck"
         | "targetingSaveInterdictionOutcome";
+    }
+  | {
+      readonly kind: "attackDamageDisposition";
+      readonly zeroHitPointSavingThrow: BattleZeroHitPointSavingThrow;
     }
   | { readonly kind: "grappleOutcome"; readonly mode: "grappleSave" };
 

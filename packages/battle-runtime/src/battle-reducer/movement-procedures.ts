@@ -24,7 +24,7 @@ import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import { MovementFeet, movementFeet } from "@dnd/shared/types";
+import { MovementFeet, movementFeet, type DamageType } from "@dnd/shared/types";
 import { Match } from "effect";
 import {
   attackExecutionSelectionForOption,
@@ -1238,6 +1238,7 @@ type MovementDamage = {
   readonly subject: BattleSubject;
   readonly target: BattleCreatureState;
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
   readonly absorbedDamage: number;
   /** The fills that this move's damage has used, which each damage adds to. */
   readonly consumedFills: Set<BattleFill>;
@@ -1290,6 +1291,7 @@ function movementDamageDispositions(
     subject,
     target,
     damageAmount,
+    damageTypes,
     absorbedDamage,
     consumedFills,
   }: MovementDamage,
@@ -1333,6 +1335,8 @@ function movementDamageDispositions(
     state: damagedState,
     target,
     damageAmount,
+    damageTypes,
+    deathFailuresAtZeroHp: 1,
     damageEventHoleId: source.damageEventHoleId,
     fills: dispositionFills,
   });
@@ -1494,6 +1498,7 @@ export function resolveMovementEffectsAfterMovement(input: {
       subject: input.subject,
       target,
       damageAmount,
+      damageTypes: damage.damageTypes,
       absorbedDamage: damage.absorbedDamage,
       consumedFills,
     };

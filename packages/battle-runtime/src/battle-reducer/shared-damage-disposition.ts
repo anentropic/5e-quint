@@ -1,10 +1,16 @@
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW
+//
 // A creature that takes the same damage as another (Warding Bond, a Cloaker,
 // an Animated Rug) has its own say in what a drop to 0 Hit Points does to it.
 //
 // RAW: .references/srd-5.2.1/character-origins.md, "Relentless Endurance":
 // "When you are reduced to 0 Hit Points but not killed outright, you can drop
 // to 1 Hit Point instead."
-import type { ReadonlyNonEmptyArray } from "@dnd/shared/types";
+//
+// Every way of dealing damage asks these questions once the damage is final, so
+// the saving throw that the target itself makes against the drop (Undead
+// Fortitude) is asked with them.
+import type { DamageType, ReadonlyNonEmptyArray } from "@dnd/shared/types";
 import {
   holeId,
   holeInstanceKey,
@@ -12,11 +18,13 @@ import {
 import { isReadonlyArrayNonEmpty } from "effect/Array";
 
 import type {
+  BattleAttackDamageDisposition,
   BattleAttackDamageDispositionHole,
   BattleCreatureState,
   BattleFill,
   BattleHoleId,
   BattleState,
+  BattleZeroHitPointSavingThrowHole,
 } from "../battle-state-execution.ts";
 import type { CombatantId } from "../identity.ts";
 import {
@@ -30,6 +38,7 @@ import {
   type BattleHitPointDamageApplication,
   type SharedDamageDispositions,
 } from "./damage-apply.ts";
+import { zeroHitPointSavingThrow } from "./zero-hit-point-saving-throw.ts";
 
 type SharedDamage = {
   readonly state: BattleState;
@@ -37,6 +46,11 @@ type SharedDamage = {
   readonly target: BattleCreatureState;
   /** What it takes, and so what each creature that shares it takes. */
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
+  /** Two for a Critical Hit against the target. */
+  readonly deathFailuresAtZeroHp: BattleHitPointDamageApplication["deathFailuresAtZeroHp"];
+  /** What was already chosen for the target's own drop to 0 Hit Points. */
+  readonly damageDisposition?: BattleAttackDamageDisposition | undefined;
   /** The hole that tells this damage from any other, its roll's for example. */
   readonly damageEventHoleId: BattleHoleId;
 };
@@ -67,37 +81,90 @@ export function answersSharedDamageDisposition({
   return String(holeId).startsWith(HOLE_PREFIX);
 }
 
-/** One question for each creature sharing the damage that has a choice. */
-export function sharedDamageDispositionHoles({
-  state,
-  target,
-  damageAmount,
-  damageEventHoleId,
-}: SharedDamage): readonly BattleAttackDamageDispositionHole[] {
+/**
+ * The target's saving throw, if it makes one, and a question for each creature
+ * sharing the damage that makes a saving throw or has a choice.
+ */
+export function sharedDamageDispositionHoles(
+  damage: SharedDamage,
+): readonly BattleAttackDamageDispositionHole[] {
+  const { state, target, damageAmount } = damage;
   if (damageAmount <= 0) return [];
-  return creaturesTakingTheSameDamage(state, target).flatMap((sharer) => {
-    const key =
-      sharedDamageDispositionTargetPrefix(
-        damageEventHoleId,
-        target.combatantId,
-      ) + JSON.stringify(sharer.combatantId);
-    const hole = zeroHitPointReplacementDispositionHole({
-      state,
-      target: sharer,
-      damageAmount,
-      // It takes the amount the target took, whatever its own traits.
-      absorbedDamage: 0,
-      holeKey: {
-        holeId: holeId(key),
-        holeInstanceKey: holeInstanceKey(key),
-        label: "Shared damage disposition",
-      },
-    });
-    return hole === null ? [] : [hole];
+  const targetHole = zeroHitPointSavingThrowHole(damage, target, {
+    fromCriticalHit: damage.deathFailuresAtZeroHp === 2,
+    damageDisposition: damage.damageDisposition,
   });
+  const sharerHoles = creaturesTakingTheSameDamage(state, target).map(
+    (sharer) =>
+      zeroHitPointReplacementDispositionHole({
+        state,
+        target: sharer,
+        damageAmount,
+        // It takes the amount the target took, whatever its own traits.
+        absorbedDamage: 0,
+        holeKey: dispositionHoleKey(
+          damage,
+          sharer,
+          "Shared damage disposition",
+        ),
+      }) ??
+      // The Critical Hit was against the target, not against who shares it.
+      zeroHitPointSavingThrowHole(damage, sharer, {
+        fromCriticalHit: false,
+        damageDisposition: undefined,
+      }),
+  );
+  return [targetHole, ...sharerHoles].filter((hole) => hole !== null);
 }
 
-/** What each creature sharing the damage has answered. */
+function dispositionHoleKey(
+  { target, damageEventHoleId }: SharedDamage,
+  damaged: BattleCreatureState,
+  label: string,
+) {
+  const key =
+    sharedDamageDispositionTargetPrefix(damageEventHoleId, target.combatantId) +
+    JSON.stringify(damaged.combatantId);
+  return {
+    holeId: holeId(key),
+    holeInstanceKey: holeInstanceKey(key),
+    label,
+  };
+}
+
+/** Asks for the save a creature makes against its drop to 0 Hit Points, if any. */
+function zeroHitPointSavingThrowHole(
+  damage: SharedDamage,
+  damaged: BattleCreatureState,
+  hit: Pick<
+    Parameters<typeof zeroHitPointSavingThrow>[0],
+    "fromCriticalHit" | "damageDisposition"
+  >,
+): BattleZeroHitPointSavingThrowHole | null {
+  const savingThrow = zeroHitPointSavingThrow({
+    state: damage.state,
+    target: damaged,
+    damageAmount: damage.damageAmount,
+    damageTypes: damage.damageTypes,
+    ...hit,
+  });
+  return savingThrow === null
+    ? null
+    : {
+        kind: "attackDamageDisposition",
+        damageOccurrence: { kind: "untrackedDamage" },
+        ...dispositionHoleKey(
+          damage,
+          damaged,
+          "Constitution Saving Throw against dropping to 0 Hit Points",
+        ),
+        targetId: damaged.combatantId,
+        choices: [],
+        zeroHitPointSavingThrow: savingThrow,
+      };
+}
+
+/** What each creature asked about the damage has answered. */
 export function sharedDamageDispositions(
   input: SharedDamage & { readonly fills: readonly DispositionFill[] },
 ): SharedDamageDispositions {

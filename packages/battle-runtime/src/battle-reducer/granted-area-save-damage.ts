@@ -696,6 +696,8 @@ function applyGrantedAreaSaveDamageEntries(stage: {
       state: damaged,
       target: spellReduction.target,
       damageAmount,
+      damageTypes: damage.damageTypes,
+      deathFailuresAtZeroHp: 1,
       absorbedDamage: damage.absorbedDamage,
       damageSourceId: input.actorId,
       damageEventHoleId: damageFill.holeId,

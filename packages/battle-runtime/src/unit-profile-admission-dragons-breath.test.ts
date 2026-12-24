@@ -13,12 +13,14 @@ import { supportedSpellActs } from "./battle-reducer/spells-profiles.ts";
 import { Schema } from "effect";
 import * as Result from "effect/Result";
 import { describe, expect, test } from "vitest";
+import { statBlockId } from "@dnd/shared/game-facts";
 import { Hp } from "@dnd/shared/types";
 import {
   holeId,
   holeInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import grantedAreaSaveDamageActionInput from "../../surface/content/dragons_breath.json";
+import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import { decodeCreatureImmunityDeclarationSync } from "@dnd/surface/surface/schema";
 import {
   dragonsBreathUnitId,
@@ -35,7 +37,10 @@ import {
   attackDamageDispositionFill,
   statBlockWithCreatureType,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
-import { battleStateWithDamageAbsorptionForTest } from "./magic-resistance.test-support.ts";
+import {
+  battleStateWithDamageAbsorptionForTest,
+  battleStateWithHitPointsForTest,
+} from "./magic-resistance.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 import {
@@ -72,6 +77,8 @@ import {
   assertBattleCheckpointFrontierEnvelopeCodecAcceptsHolesForSubjectForTest,
   requireCharacterUnitProcedureRefForTest,
   requireCharacterSpellProcedureRefForTest,
+  requireResolved,
+  statBlockCatalog,
   testCharacterD20Statistics,
   unitLibrary,
   wizardSpellcasting,
@@ -1007,6 +1014,73 @@ describe("Dragon's Breath initial cast admission", () => {
     expect(Number(requireCombatant(resolved.state, immuneTargetId).hp)).toBe(
       Number(beforeHp) + (absorbs ? 6 : 0),
     );
+  });
+
+  test("asks for a zombie's save against dropping to 0 Hit Points", () => {
+    const zombieId = combatantId("dragons-breath-zombie");
+    const session = spellBattle({
+      preparedSpells: [grantedAreaSaveDamageActionSpell()],
+      spellSlots: [{ spellLevel: 2, count: 1 }],
+      statBlockTargets: [
+        {
+          combatantId: zombieId,
+          statBlock: assertStatBlockForTest(
+            statBlockCatalog,
+            statBlockId("stat_block_zombie"),
+          ),
+          initiative: 5,
+        },
+      ],
+    });
+    const { state: afterCaster } = requireResolved(
+      endTurn({
+        state: castDragonsBreath(session, "fire"),
+        actorId: spellCasterId,
+      }),
+    );
+    const state = battleStateWithHitPointsForTest(afterCaster, zombieId, 6);
+    const { subject, initialHoles } = grantedAreaSaveDamageActionAct(state);
+    const saveFill = grantedAreaSaveDamageActionSavingThrowOutcomeFill(
+      requireHole(initialHoles, "savingThrowOutcome"),
+      {
+        originAnchorId: spellTargetId,
+        affectedTargetIds: [zombieId],
+        outcomes: [
+          { targetId: zombieId, succeeded: false, withoutRoll: true as const },
+        ],
+      },
+    );
+    const damageFill = damageRollFillWithGroups(
+      requireResultHole(
+        resolveBattleSubject({ state, subject, fills: [saveFill] }),
+        "rolledDice",
+      ),
+      [[2, 2, 2]],
+    );
+    const disposition = requireResultHole(
+      resolveBattleSubject({ state, subject, fills: [saveFill, damageFill] }),
+      "attackDamageDisposition",
+    );
+    expect(disposition).toMatchObject({
+      targetId: zombieId,
+      zeroHitPointSavingThrow: { dc: 5 + 6 },
+    });
+
+    const { state: after } = requireResolved(
+      resolveBattleSubject({
+        state,
+        subject,
+        fills: [
+          saveFill,
+          damageFill,
+          attackDamageDispositionFill(disposition, {
+            kind: "zeroHitPointSavingThrow",
+            outcome: { succeeded: true, withoutRoll: true },
+          }),
+        ],
+      }),
+    );
+    expect(requireCombatant(after, zombieId).hp).toBe(Hp(1));
   });
 
   test("offers and applies zero-Hit-Point replacement for exhale damage", () => {

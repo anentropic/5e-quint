@@ -106,7 +106,12 @@ import {
   holeInstanceKey,
   type HoleInstanceKey,
 } from "@dnd/shared-algebras/runtime-hole-algebra";
-import { Hp, movementFeet, type Round as RoundType } from "@dnd/shared/types";
+import {
+  Hp,
+  movementFeet,
+  type DamageType,
+  type Round as RoundType,
+} from "@dnd/shared/types";
 import { isReadonlyArrayNonEmpty } from "effect/Array";
 import { Match } from "effect";
 import * as Result from "effect/Result";
@@ -3636,6 +3641,7 @@ function resolveStartTurnDamageRoll(input: {
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
 }> {
   const rollHole = spellTurnStartDamageRollHole(
     input.input.state,
@@ -3683,18 +3689,15 @@ function resolveStartTurnDamageRoll(input: {
       result: invalidResult(input.input.resultState, "invalidFill", issue),
     };
   }
+  const { damageAmount, damageTypes } = spellTurnStartDamage(
+    input.input.state,
+    input.target,
+    input.effect,
+    roll,
+  );
   return {
     tag: "resolved",
-    value: {
-      rollHole,
-      roll,
-      damageAmount: spellTurnStartDamage(
-        input.input.state,
-        input.target,
-        input.effect,
-        roll,
-      ).damageAmount,
-    },
+    value: { rollHole, roll, damageAmount, damageTypes },
   };
 }
 
@@ -3980,6 +3983,7 @@ function applyResolvedStartTurnDamageOccurrence(input: {
   readonly rollHole: BattleSpellTurnStartDamageRollHole;
   readonly roll: StartTurnDamageRollFill;
   readonly damageAmount: number;
+  readonly damageTypes: readonly DamageType[];
   readonly concentrationHoles: readonly BattleConcentrationSavingThrowHole[];
   readonly exactConcentrationFills: readonly StartTurnDamageConcentrationFill[];
   readonly dispositionHoles: readonly BattleAttackDamageDispositionHole[];
@@ -4031,6 +4035,8 @@ function applyResolvedStartTurnDamageOccurrence(input: {
       state: input.input.state,
       target: input.target,
       damageAmount: input.damageAmount,
+      damageTypes: input.damageTypes,
+      deathFailuresAtZeroHp: 1,
       damageEventHoleId: input.roll.holeId,
       fills: input.exactDispositionFills,
     }),
@@ -4157,6 +4163,8 @@ function projectEndTurnSpellDamageOccurrence(
         state,
         target,
         damageAmount,
+        damageTypes: damage.damageTypes,
+        deathFailuresAtZeroHp: 1,
         damageEventHoleId: roll.holeId,
       }),
     ],
@@ -4224,6 +4232,8 @@ function applyEndTurnSpellDamageOccurrence(
       state,
       target: occurrence.target,
       damageAmount: damage.damageAmount,
+      damageTypes: damage.damageTypes,
+      deathFailuresAtZeroHp: 1,
       damageEventHoleId: occurrence.roll.holeId,
       fills: rawDispositionFills,
     }),
@@ -5471,7 +5481,7 @@ function startTurnDamageDispositionHoles(
   const occurrenceId =
     spellTurnStartDamageOccurrenceOption(effect).occurrenceId;
   const key = `battle:spell-turn-start-damage-disposition:${sourceTurn.actorId}:${Number(sourceTurn.round)}:${occurrenceId}`;
-  const { damageAmount, absorbedDamage } = spellTurnStartDamage(
+  const { damageAmount, damageTypes, absorbedDamage } = spellTurnStartDamage(
     state,
     target,
     effect,
@@ -5495,6 +5505,8 @@ function startTurnDamageDispositionHoles(
       state,
       target,
       damageAmount,
+      damageTypes,
+      deathFailuresAtZeroHp: 1,
       damageEventHoleId: roll.holeId,
     }),
   ];

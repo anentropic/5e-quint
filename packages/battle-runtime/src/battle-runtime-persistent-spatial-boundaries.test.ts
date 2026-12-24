@@ -854,7 +854,7 @@ describe("persistent spatial spell boundary procedures", () => {
       tag: "invalid",
       reason: "invalidFill",
       message:
-        "Movable zone save accepts only its save, damage, Concentration, and applicable delegated End Turn fills.",
+        "Movable zone save accepts only its save, damage, damage disposition, Concentration, and applicable delegated End Turn fills.",
     });
     const entered = requireResolved(
       resolveBattleSubject({

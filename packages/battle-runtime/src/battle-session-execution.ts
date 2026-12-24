@@ -6,7 +6,10 @@ import type { BattleObserverSenses } from "./battle-reducer/observer-sight.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.COMPOSITION.SHARED_TURN_START
 import { resolveMoveAfterMovement } from "./battle-reducer/movement-procedures.ts";
 import { resolveD20TestRerollFills } from "./battle-reducer/d20-test-reroll-fills.ts";
-import { isD20TestOutcome } from "./battle-reducer/d20-test-rolls-that-stand.ts";
+import {
+  isOneRollerSavingThrowFill,
+  oneRollerSavingThrowOutcome,
+} from "./battle-reducer/d20-test-rolls-that-stand.ts";
 import { retainAcceptedHeroicInspirationDamageReroll } from "./battle-reducer/heroic-inspiration-weapon-damage.ts";
 import { needsHolesResultCommitsState } from "./battle-reducer/needs-holes-result.ts";
 import { continueWithPhaseObjectOutcomes } from "./battle-reducer/retained-object-outcomes.ts";
@@ -447,11 +450,8 @@ function rolledSavingThrowTargetIds(
       ),
     );
   }
-  return (fill.kind === "concentrationSavingThrow" ||
-    fill.kind === "grappleOutcome" ||
-    fill.kind === "shoveOutcome" ||
-    fill.kind === "targetingSaveInterdictionOutcome") &&
-    fill.value.withoutRoll === true
+  return isOneRollerSavingThrowFill(fill) &&
+    oneRollerSavingThrowOutcome(fill)?.withoutRoll === true
     ? new Set()
     : undefined;
 }
@@ -610,13 +610,11 @@ function savingThrowOutcomeOfTarget(
 ): BattleD20TestOutcome | undefined {
   if (fill.kind === "savingThrowOutcome")
     return fill.value.outcomes.find((outcome) => outcome.targetId === targetId);
-  if (
+  return fill.kind === "attackDamageDisposition" ||
+    fill.kind === "grappleOutcome" ||
     fill.kind === "shoveOutcome" ||
     fill.kind === "targetingSaveInterdictionOutcome"
-  )
-    return fill.value;
-  return fill.kind === "grappleOutcome" && isD20TestOutcome(fill.value)
-    ? fill.value
+    ? oneRollerSavingThrowOutcome(fill)
     : undefined;
 }
 
@@ -632,6 +630,14 @@ function fillWithOwnRolls(fill: BattleFill): BattleFill {
         ...fill.value,
         outcomes: fill.value.outcomes.map((outcome) => ({ ...outcome })),
       },
+    };
+  if (
+    fill.kind === "attackDamageDisposition" &&
+    fill.value.kind === "zeroHitPointSavingThrow"
+  )
+    return {
+      ...fill,
+      value: { ...fill.value, outcome: { ...fill.value.outcome } },
     };
   if (fill.kind === "attackRoll") return { ...fill, value: { ...fill.value } };
   if (fill.kind === "shoveOutcome")

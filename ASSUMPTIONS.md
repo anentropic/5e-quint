@@ -3412,3 +3412,35 @@ same way). "Combining Game Effects" keeps an effect from adding to itself.
 [Traits](packages/battle-runtime/src/battle-reducer/damage-response-traits.ts) ·
 [Damage taken](packages/battle-runtime/src/battle-reducer/damage-helpers.ts) ·
 [Damage applied](packages/battle-runtime/src/battle-reducer/damage-apply.ts).
+
+## A176: What Undead Fortitude counts
+
+**Assumption:** For the Zombie's and the Ogre Zombie's Undead Fortitude:
+
+- The DC counts all the damage the zombie takes after Resistance and the like,
+  also what Temporary Hit Points take in its place and what goes beyond its last
+  Hit Point.
+- Damage that is partly Radiant is Radiant, so it allows no save.
+- An attacker that knocks the zombie out, and a spell that already holds it at 1
+  Hit Point, such as Death Ward, come first. It makes no save then.
+- The zombie never reaches 0 Hit Points when it succeeds, so nothing that follows
+  from reducing it to 0 happens.
+- Losing Hit Points in another way than from damage allows no save, and neither
+  does a Hit Point maximum of 0, which kills it.
+- A zombie that takes the damage of another creature, through Warding Bond for
+  example, makes its own save. A Critical Hit against that other creature isn't
+  one against the zombie, but the damage keeps its types.
+
+**Rules basis / gap:** `.references/srd-5.2.1/monsters-A-Z.md`, "Zombie": "If
+damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw
+(DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit.
+On a successful save, the zombie drops to 1 Hit Point instead." It doesn't say
+what a hit with some Radiant damage is, or what else can replace the drop.
+`playing-the-game.md`, "Temporary Hit Points" and "Dropping to 0 Hit Points",
+don't say whether the damage taken stops at the creature's last Hit Point (A172
+counts what Temporary Hit Points take in the same way). `rules-glossary.md`,
+"Knocking Out a Creature", replaces the drop as the attacker chooses.
+
+[Saving throw](packages/battle-runtime/src/battle-reducer/zero-hit-point-saving-throw.ts) ·
+[When it is asked](packages/battle-runtime/src/battle-reducer/shared-damage-disposition.ts) ·
+[Damage applied](packages/battle-runtime/src/battle-reducer/damage-apply.ts).

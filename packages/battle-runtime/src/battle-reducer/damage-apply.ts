@@ -2,6 +2,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.HIT_POINTS.MAXIMUM_DECREASE
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.DAMAGE_ABSORPTION BATTLE.STAT_BLOCK.NO_HIT_POINT_REGAIN
+// KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.ZERO_HIT_POINT_SAVING_THROW
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.TIMED_CONDITION_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.SHORT_LIVED_EFFECT_ON_HIT
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-holy-aura-emanation-aura
@@ -113,6 +114,7 @@ import {
   type AttackDamageRider,
   type BattleActiveEffect,
   type BattleAttackDamageDisposition,
+  type BattleAttackDamageDispositionChoice,
   type BattleConcentration,
   type BattleConcentrationSavingThrowHole,
   type BattleCreatureState,
@@ -215,6 +217,7 @@ import { battleStateWithReconciledCurrentActorTurnConstraint } from "./save-gate
 import { enemyZeroHitPointTemporaryHitPointsAwards } from "./enemy-zero-hit-point-temporary-hit-points.ts";
 import {
   concentrationSavingThrowFillThatStands,
+  d20TestOutcomeThatStands,
   savingThrowOutcomesThatStand,
 } from "./d20-test-rolls-that-stand.ts";
 import {
@@ -568,7 +571,10 @@ function zeroHpLifecycleAboveZero(lifecycle: ZeroHpLifecycle): ZeroHpLifecycle {
   );
 }
 
-/** What a creature sharing the damage chose for its drop to 0 Hit Points. */
+/**
+ * What answers a creature's drop to 0 Hit Points: what each one sharing the
+ * damage chose, and the saving throw of each that makes one, the target too.
+ */
 export type SharedDamageDispositions = ReadonlyMap<
   CombatantId,
   BattleAttackDamageDisposition
@@ -722,6 +728,22 @@ function battleAfterZeroHitPointConsequences(input: {
 }
 
 /**
+ * What answers the target's drop to 0 Hit Points: the saving throw it makes
+ * against it, or else what was chosen.
+ */
+export function targetDamageDisposition(
+  input: Pick<
+    BattleHitPointDamageApplication,
+    "target" | "damageDisposition" | "sharedDamageDispositions"
+  >,
+): BattleAttackDamageDisposition | undefined {
+  return (
+    input.sharedDamageDispositions?.get(input.target.combatantId) ??
+    input.damageDisposition
+  );
+}
+
+/**
  * The target after the damage and then its drain, if the application carries
  * one. A drain that lowers the maximum to the creature's Hit Points' floor of
  * 0 also counts as reducing it to 0 Hit Points.
@@ -739,7 +761,7 @@ function damagedAndDrainedCreature(
     damageTypes: input.damageTypes,
     absorbedDamage: input.absorbedDamage,
     deathFailuresAtZeroHp: input.deathFailuresAtZeroHp,
-    ...optionalProperty("damageDisposition", input.damageDisposition),
+    ...optionalProperty("damageDisposition", targetDamageDisposition(input)),
   });
   if (input.hitPointMaximumDecrease === undefined) {
     return { drained: damaged, targetReducedToZeroHitPoints };
@@ -1651,6 +1673,8 @@ type PositiveHpDamageOutcome =
   | { readonly kind: "ordinaryDamage" }
   | { readonly kind: "ordinaryDropToZero" }
   | { readonly kind: "knockOut" }
+  /** Its own save kept it at 1 Hit Point (Undead Fortitude). */
+  | { readonly kind: "savingThrowSuccess" }
   | {
       readonly kind: "spellProtection";
       readonly effectRef: BattleEffectExecutionRef;
@@ -1670,9 +1694,19 @@ export function projectPositiveHpDamageOutcome(input: {
     return { kind: "ordinaryDamage" };
   if (damageDisposition?.kind === "knockOut") return { kind: "knockOut" };
   const effectRef = zeroHitPointProtectionRef(state, target);
-  return effectRef === undefined
-    ? { kind: "ordinaryDropToZero" }
-    : { kind: "spellProtection", effectRef };
+  if (effectRef !== undefined) return { kind: "spellProtection", effectRef };
+  return zeroHitPointSavingThrowSucceeded(damageDisposition)
+    ? { kind: "savingThrowSuccess" }
+    : { kind: "ordinaryDropToZero" };
+}
+
+function zeroHitPointSavingThrowSucceeded(
+  disposition: BattleAttackDamageDisposition | undefined,
+): boolean {
+  return (
+    disposition?.kind === "zeroHitPointSavingThrow" &&
+    d20TestOutcomeThatStands(disposition.outcome).succeeded
+  );
 }
 
 /** The spell (Death Ward) that now keeps the creature from dying, if any. */
@@ -1724,7 +1758,7 @@ export function absorbedDamageOrderMatters(
   input: Pick<
     ResolveHpDamageInput,
     "state" | "target" | "damageAmount" | "absorbedDamage"
-  > & { readonly damageDisposition: BattleAttackDamageDisposition },
+  > & { readonly damageDisposition: BattleAttackDamageDispositionChoice },
 ): boolean {
   if (!(input.damageAmount > 0 && input.absorbedDamage > 0)) return false;
   // Neither the types nor the failed Death Saving Throws depend on the order.
@@ -1783,7 +1817,8 @@ export function resolveHpDamage(input: ResolveHpDamageInput): {
     // follows the rest of the damage: a creature that dies of it regains none.
     damaged: applyHpHealing(input.state, damaged, input.absorbedDamage),
     // #739 retains the original reduction for optional Relentless Endurance.
-    // A mandatory spell replacement or a chosen Knock Out prevents the drop.
+    // A mandatory replacement, by a spell or a saving throw, or a chosen Knock
+    // Out prevents the drop.
     targetReducedToZeroHitPoints: outcome.kind === "ordinaryDropToZero",
   };
 }
@@ -1830,6 +1865,12 @@ function creatureAfterLosingHitPoints(
       ),
     };
   }
+
+  if (outcome.kind === "savingThrowSuccess")
+    return battleCreatureStateWithDamageProjection(combatant, {
+      ...projection,
+      nextHp: Hp(1),
+    });
 
   const damaged = battleCreatureStateWithDamageProjection(
     combatant,

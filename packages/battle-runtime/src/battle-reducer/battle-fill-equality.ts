@@ -1,5 +1,6 @@
 import type {
   BattleAbilityCheckAddedDieDecision,
+  BattleAttackDamageDisposition,
   BattleAttackRollResult,
   BattleCunningStrikeOptionChoice,
   BattleD20RollModifierDiceRoll,
@@ -75,6 +76,24 @@ export function isBattleContinuationComparableFill(
   );
 }
 
+export function attackDamageDispositionsEqual(
+  left: BattleAttackDamageDisposition,
+  right: BattleAttackDamageDisposition,
+): boolean {
+  if (left.absorbedDamageFirst !== right.absorbedDamageFirst) return false;
+  if (left.kind === "zeroHitPointReplacement")
+    return (
+      right.kind === "zeroHitPointReplacement" &&
+      left.procedureRef === right.procedureRef
+    );
+  if (left.kind === "zeroHitPointSavingThrow")
+    return (
+      right.kind === "zeroHitPointSavingThrow" &&
+      savingThrowRollsAndDecisionsEqual(left.outcome, right.outcome)
+    );
+  return left.kind === right.kind;
+}
+
 export function battleContinuationFillEquals(
   a: BattleContinuationComparableFill,
   b: BattleContinuationComparableFill,
@@ -132,11 +151,7 @@ export function battleContinuationFillEquals(
       attackDamageDisposition: (left) =>
         b.kind === "attackDamageDisposition" &&
         left.holeId === b.holeId &&
-        left.value.kind === b.value.kind &&
-        left.value.absorbedDamageFirst === b.value.absorbedDamageFirst &&
-        (left.value.kind !== "zeroHitPointReplacement" ||
-          (b.value.kind === "zeroHitPointReplacement" &&
-            left.value.procedureRef === b.value.procedureRef)),
+        attackDamageDispositionsEqual(left.value, b.value),
       concentrationSavingThrow: (left) =>
         b.kind === "concentrationSavingThrow" &&
         left.holeId === b.holeId &&
@@ -298,6 +313,7 @@ export function battleFillPrefixAccumulated(
  * check's or a saving throw's ordered added dice.
  */
 const BATTLE_REROLL_DECISION_FILL_KINDS = [
+  "attackDamageDisposition",
   "attackRoll",
   "abilityCheck",
   "concentrationSavingThrow",
@@ -313,7 +329,7 @@ export type BattleRerollDecisionFill = Extract<
   { readonly kind: (typeof BATTLE_REROLL_DECISION_FILL_KINDS)[number] }
 >;
 
-/** Whether the fill is a D20 Test roll, which may carry after-roll decisions. */
+/** Whether the fill can be a D20 Test roll, which may carry after-roll decisions. */
 export function isBattleRerollDecisionFill(
   fill: BattleFill,
 ): fill is BattleRerollDecisionFill {
@@ -359,6 +375,20 @@ function resubmittedFillAtAcceptedDecisions(
 ): object | null {
   return Match.value(resubmitted).pipe(
     Match.discriminatorsExhaustive("kind")({
+      attackDamageDisposition: (fill) => {
+        // Only the save against dropping to 0 Hit Points brings decisions.
+        if (fill.value.kind !== "zeroHitPointSavingThrow") return fill;
+        const outcome = savingThrowOutcomeAtAcceptedDecisions(
+          fill.value.outcome,
+          accepted.kind === "attackDamageDisposition" &&
+            accepted.value.kind === "zeroHitPointSavingThrow"
+            ? accepted.value.outcome
+            : undefined,
+        );
+        return outcome === null
+          ? null
+          : { ...fill, value: { ...fill.value, outcome } };
+      },
       attackRoll: (fill) => {
         const value = valueAtAcceptedAddedDice(
           valueAtAcceptedRerolls(
