@@ -182,14 +182,18 @@ export function selectedAttackFillSet(
   } = context;
 
   if (objectTarget !== undefined) {
+    const objectDamageFills = new Set<BattleFill | undefined>([
+      frenzyDamageTypeChoice,
+      damageRoll,
+      ...sourceDamageRollPenaltyRolls,
+    ]);
     const incompatibleFills = fills.filter(
       (fill) =>
         !(
           (fill.kind === "objectTargetChoice" &&
             fill.holeId === ATTACK_TARGET_HOLE_ID) ||
           (fill.kind === "attackRoll" && fill.holeId === ATTACK_ROLL_HOLE_ID) ||
-          fill === frenzyDamageTypeChoice ||
-          fill === damageRoll ||
+          objectDamageFills.has(fill) ||
           objectAttackHitUseDecision(fill)
         ),
     );
@@ -208,6 +212,7 @@ export function selectedAttackFillSet(
       attackRoll,
       frenzyDamageTypeChoice,
       damageRoll,
+      sourceDamageRollPenaltyRolls,
       triggeredUseFills,
     };
   }

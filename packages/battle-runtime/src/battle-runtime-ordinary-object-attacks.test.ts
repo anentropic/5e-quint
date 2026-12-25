@@ -15,6 +15,7 @@ import {
   attackRollHoleAfterTarget,
   battleId,
   battleResolutionHolesForTest,
+  battleStateWithAllocatedEffectForTest,
   battleProcedureExecutionRefForTest,
   characterBattleFeatureInitForTest,
   characterSeed,
@@ -1374,6 +1375,111 @@ describe("battle runtime: ordinary object attacks", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  // .references/srd-5.2.1/spells.md:4499 (Ray of Enfeeblement): the target
+  // "subtracts 1d8 from all its damage rolls", whatever they damage.
+  describe("an attacker weakened by Ray of Enfeeblement", () => {
+    const weakened = () =>
+      battleStateWithAllocatedEffectForTest({
+        state: fighterVsGoblinBattle(),
+        ownerId: fighterId,
+        effect: {
+          kind: "sourceDamageRollPenalty",
+          sourceProcedureRef: battleProcedureExecutionRefForTest(
+            "ray_of_enfeeblement",
+          ),
+          sourceCombatantId: goblinId,
+          amount: { dice: 1, dieSize: 8 },
+          expiresAt: { kind: "concentration", combatantId: goblinId },
+        },
+      });
+    const weakenedHit = () => {
+      const state = weakened();
+      const attack = objectAttack(
+        state,
+        fighterAttackSubject(state, "Longsword"),
+      );
+      const rolled = [attack.target, attack.hit];
+      const damage = damageRollFill(
+        requireHole(attack.resolve(rolled), "rolledDice"),
+        4,
+      );
+      const penalty = requireHole(
+        attack.resolve([...rolled, damage]),
+        "rolledDice",
+      );
+      return { state, attack, rolled, damage, penalty };
+    };
+
+    test.each([
+      { rolled: 3, taken: 4 },
+      { rolled: 8, taken: 0 },
+    ])(
+      "takes $rolled off a hit on an object for 7",
+      ({ rolled: penaltyRolled, taken }) => {
+        const { attack, rolled, damage, penalty } = weakenedHit();
+        expect(penalty).toHaveProperty("sourceDamageRollPenalty");
+        const resolved = requireResolved(
+          attack.resolve([
+            ...rolled,
+            damage,
+            damageRollFillWithGroups(penalty, [[penaltyRolled]]),
+          ]),
+        );
+        expect(resolved.objectDamages).toMatchObject([
+          {
+            rolledDamage: taken,
+            effectiveDamage: taken,
+            nextHitPoints: 30 - taken,
+          },
+        ]);
+      },
+    );
+
+    test("rolls the penalty only for a rolled hit, once, and with its own die", () => {
+      const { state, attack, rolled, damage, penalty } = weakenedHit();
+      const penaltyFill = damageRollFillWithGroups(penalty, [[3]]);
+      const invalid = { tag: "invalid", reason: "invalidFill" };
+      expect(attack.resolve([attack.target, penaltyFill])).toMatchObject(
+        invalid,
+      );
+      expect(
+        attack.resolve([attack.target, attack.miss, penaltyFill]),
+      ).toMatchObject(invalid);
+      expect(attack.resolve([...rolled, penaltyFill])).toMatchObject(invalid);
+      expect(
+        attack.resolve([...rolled, damage, penaltyFill, penaltyFill]),
+      ).toMatchObject(invalid);
+      expect(
+        attack.resolve([
+          ...rolled,
+          damage,
+          damageRollFillWithGroups(penalty, [[9]]),
+        ]),
+      ).toMatchObject(invalid);
+      // Fixed damage isn't rolled, so nothing comes off it.
+      const strike = objectAttack(
+        state,
+        fighterAttackSubject(state, "Unarmed Strike"),
+      );
+      expect(
+        requireResolved(strike.resolve([strike.target, strike.hit]))
+          .objectDamages,
+      ).toMatchObject([{ effectiveDamage: 4 }]);
+      expect(
+        strike.resolve([strike.target, strike.hit, penaltyFill]),
+      ).toMatchObject(invalid);
+      // Without the spell, the same roll answers nothing.
+      const strong = fighterVsGoblinBattle();
+      expect(
+        resolveBattleSubject({
+          state: strong,
+          subject: fighterAttackSubject(strong, "Longsword"),
+          fills: [...rolled, damage, penaltyFill],
+        }),
+      ).toMatchObject(invalid);
+    });
   });
 
   test("an Unarmed Strike's fixed damage hits an object", () => {

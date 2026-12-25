@@ -45,6 +45,7 @@ import {
 } from "../../../battle-runtime/src/wind-wall.test-support.ts";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { weaponMasteryCleaveTargetHole } from "../../../battle-runtime/src/battle-reducer/attack-roll.ts";
+import { attackObjectTargetFill } from "../../../battle-runtime/src/object-attack.test-support.ts";
 import { attackActionOptionsForActor } from "../../../battle-runtime/src/battle-reducer/attack-damage-apply.ts";
 import { unitId as parseSharedUnitId } from "@dnd/shared/game-facts";
 import { createMcpPlaySessionRoot } from "../composition-root.ts";
@@ -54,6 +55,7 @@ import { CHATGPT_EXECUTION_TOOLS } from "./tool-surface.ts";
 import {
   FORCED_MOVEMENT_INSTRUCTION,
   NO_TARGET_INSTRUCTION,
+  OBJECT_TARGET_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
@@ -156,7 +158,8 @@ for (const actor of ["character", "statBlock"] as const) {
       );
       expect(proximity).toHaveLength(range === "ranged" ? 1 : 0);
       expect(Array.isArray(input.fillSchema.oneOf)).toBe(true);
-      expect(input.fillSchema.oneOf).toHaveLength(hole.choices.length);
+      // One answer for each creature, and one for an object.
+      expect(input.fillSchema.oneOf).toHaveLength(hole.choices.length + 1);
       if (range === "melee") {
         // A melee target counts no supplemental fact: it needs no proximity
         // fact and refuses any thrown weapon landing.
@@ -443,6 +446,98 @@ test("a melee weapon target refuses a thrown weapon landing fact", () => {
   ).toBe(false);
 });
 
+test.each(["thrown", "melee"] as const)(
+  "a %s Dagger's target question takes an object, stated as the attack needs",
+  (delivery) => {
+    const { hole, fill: creature, validate } = daggerTargetContract(delivery);
+    const fill = attackObjectTargetFill(hole);
+    const [object, ...landing] = fill.spatialFacts;
+    const takes = (spatialFacts: readonly unknown[]) =>
+      validate({ ...fill, spatialFacts }).valid;
+    expect(object?.kind).toBe("attackObjectTarget");
+    expect(landing).toHaveLength(delivery === "thrown" ? 1 : 0);
+
+    expect(takes(fill.spatialFacts)).toBe(true);
+    expect(takes([...landing, object])).toBe(true);
+    // What the runtime refuses, the schema refuses.
+    expect(takes(landing)).toBe(false);
+    expect(takes([...fill.spatialFacts, object])).toBe(false);
+    expect(takes(creature.spatialFacts ?? [])).toBe(false);
+    expect(takes([{ ...object, actorId: goblinId }, ...landing])).toBe(false);
+    expect(
+      takes([
+        {
+          ...object,
+          range:
+            delivery === "thrown"
+              ? { kind: "meleeReach" }
+              : {
+                  kind: "rangedRange",
+                  band: "normal",
+                  enemyWithin5FeetCanSeeAttacker: false,
+                },
+        },
+        ...landing,
+      ]),
+    ).toBe(false);
+    const [, thrownLanding] = attackObjectTargetFill(
+      daggerTargetContract("thrown").hole,
+    ).spatialFacts;
+    expect(
+      takes(delivery === "thrown" ? [object] : [object, thrownLanding]),
+    ).toBe(false);
+    // No wall stands that could deflect the attack.
+    expect(
+      takes([
+        { ...object, projectileDeflectedBy: "synthetic-wall" },
+        ...landing,
+      ]),
+    ).toBe(false);
+  },
+);
+
+test("a question that no object can answer takes none", () => {
+  const { hole } = daggerTargetContract("melee");
+  if (hole.attack === undefined) throw new Error("Expected an attack.");
+  const { acceptsObjectTarget: _taken, ...attack } = hole.attack;
+  const validateWith = (
+    request: typeof hole,
+    fields: Readonly<Record<string, unknown>> = {},
+  ) => {
+    const { spatialFacts, ...fill } = attackObjectTargetFill(hole);
+    const [input] = battleInputGuidance(request);
+    if (input === undefined) throw new Error("Expected target input.");
+    return {
+      ...input,
+      takesObject: createDraft2020JsonSchemaValidator().getValidator(
+        requireJsonSchema(input.fillSchema, "attack target"),
+      )({
+        ...fill,
+        spatialFacts: spatialFacts.map((fact) => ({ ...fact, ...fields })),
+      }).valid,
+    };
+  };
+
+  const open = validateWith(hole);
+  expect(open.takesObject).toBe(true);
+  expect(open.instructions).toContain(OBJECT_TARGET_INSTRUCTION);
+  const closed = validateWith({ ...hole, attack });
+  expect(closed.takesObject).toBe(false);
+  expect(closed.instructions).not.toContain(OBJECT_TARGET_INSTRUCTION);
+  // An attack that starts fires needs to know whether the object burns.
+  const burning = {
+    ...hole,
+    attack: { ...hole.attack, requiresObjectFlammability: true as const },
+  };
+  expect(validateWith(burning).takesObject).toBe(false);
+  expect(
+    validateWith(burning, { flammability: { kind: "flammableUnattended" } })
+      .takesObject,
+  ).toBe(true);
+  // With no creature to attack, an object is the only answer.
+  expect(validateWith({ ...hole, choices: [] }).takesObject).toBe(true);
+});
+
 const movedStraight = {
   kind: "attackerMovedStraightTowardTarget",
   attackerId: goblinId,
@@ -640,6 +735,15 @@ test.each([
       weapon === "Shortbow" ? [effectRef] : undefined,
     );
     expect(tableFactInstructions(instructions)).toEqual(told);
+    const { spatialFacts, ...object } = attackObjectTargetFill(hole);
+    const deflectedFromObject = {
+      ...object,
+      spatialFacts: spatialFacts.map((fact) => ({
+        ...fact,
+        projectileDeflectedBy: effectRef,
+      })),
+    };
+    expect(validate(deflectedFromObject).valid).toBe(weapon === "Shortbow");
     if (weapon === "Shortbow") expect(validate(deflected).valid).toBe(true);
     expect(asksForTheRoll(provide(root, deflected))).toBe(
       weapon === "Shortbow",

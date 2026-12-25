@@ -233,6 +233,8 @@ export type OrdinaryObjectAttackFillSet = {
     | undefined;
   readonly attackRoll: BattleAttackRollResult | undefined;
   readonly damageRoll: BattleRolledDiceFill | undefined;
+  /** What an effect on the attacker takes off the damage roll (Ray of Enfeeblement). */
+  readonly sourceDamageRollPenaltyRolls: readonly BattleRolledDiceFill[];
 };
 export type AttackFillSet =
   | {

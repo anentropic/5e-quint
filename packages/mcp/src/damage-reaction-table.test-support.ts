@@ -9,6 +9,10 @@ import { type BattleRuntimeSession } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { Result, Schema } from "effect";
 import { expect } from "vitest";
+import {
+  createDraft2020JsonSchemaValidator,
+  requireJsonSchema,
+} from "../test-support/json-schema.ts";
 import { createMcpApplicationServices } from "./composition-root.ts";
 import {
   ActSchema,
@@ -267,10 +271,9 @@ export class Table {
       const { frontier } = envelope;
       if (result?.tag === "invalid") throw new Error(JSON.stringify(result));
       if (frontier.kind !== "holes") return played;
-      played = await this.answer(
-        frontier.replaySubject,
-        answered(frontier.holes ?? [], answers),
-      );
+      const fill = answered(frontier.holes ?? [], answers);
+      expectAsked(played, fill);
+      played = await this.answer(frontier.replaySubject, fill);
     }
   }
 
@@ -402,16 +405,35 @@ export class Table {
     return this.passes(await this.settle(declined, answers), answers);
   }
 
-  async endTurn(): Promise<void> {
-    await this.act(({ label }) => label === "End Turn", []);
+  async endTurn(answers: readonly Answer[] = []): Promise<void> {
+    await this.act(({ label }) => label === "End Turn", answers);
   }
 
   /** The table can go on: this turn ends, and then the battle does. */
-  async goesOn(): Promise<void> {
-    await this.endTurn();
+  async goesOn(answers: readonly Answer[] = []): Promise<void> {
+    await this.endTurn(answers);
     const { refused, text } = await this.call("end_battle", {});
     if (refused) throw new Error(`end_battle: ${text}`);
   }
+}
+
+/** The ChatGPT surface shows a question with a schema that takes an attacked object. */
+function expectAsked(played: Played, fill: Json): void {
+  if (
+    played.chatGptBattleOperations === undefined ||
+    fill.kind !== "objectTargetChoice"
+  )
+    return;
+  const input = played.chatGptBattleOperations.inputs?.find(
+    ({ holeId }) => holeId === fill.holeId,
+  );
+  if (input === undefined) {
+    throw new Error(`No input for ${JSON.stringify(fill)}`);
+  }
+  const { errorMessage } = createDraft2020JsonSchemaValidator().getValidator(
+    requireJsonSchema(input.fillSchema, "the question's answer"),
+  )(fill);
+  expect(errorMessage).toBeUndefined();
 }
 
 function answered(holes: readonly Json[], answers: readonly Answer[]): Json {
@@ -442,6 +464,10 @@ export const hitPointsOf = (played: Played, id: string) =>
   played.operation.result.envelope.checkpoint.combatants.find(
     ({ combatantId: candidate }) => candidate === id,
   )?.hp;
+
+/** What the act did to objects. */
+export const objectDamagesOf = (played: Played): readonly Json[] =>
+  played.operation.result.result?.objectDamages ?? [];
 
 export const offeredCommands = (played: Played): readonly unknown[] =>
   (played.operation.result.envelope.frontier.choices ?? []).map(

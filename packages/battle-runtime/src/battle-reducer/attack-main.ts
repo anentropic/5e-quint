@@ -707,9 +707,19 @@ function objectAttackHitFillsGiven(
   fillSet: OrdinaryObjectAttackFillSet,
 ): boolean {
   return (
-    fillSet.damageRoll !== undefined ||
+    objectAttackDamageRollsGiven(fillSet) ||
     fillSet.frenzyDamageTypeChoice !== undefined ||
     fillSet.triggeredUseFills.decisions.length > 0
+  );
+}
+
+/** Whether a damage roll, or what comes off one, is already filled. */
+function objectAttackDamageRollsGiven(
+  fillSet: OrdinaryObjectAttackFillSet,
+): boolean {
+  return (
+    fillSet.damageRoll !== undefined ||
+    fillSet.sourceDamageRollPenaltyRolls.length > 0
   );
 }
 
@@ -1268,7 +1278,7 @@ function ordinaryObjectAttackDamage<
     input.attackDamageRiders.length === 0 &&
     input.spellWeaponDamageRiders.length === 0
   ) {
-    return input.fillSet.damageRoll === undefined
+    return !objectAttackDamageRollsGiven(input.fillSet)
       ? {
           tag: "entries",
           state: input.attackRolledState,
@@ -1302,38 +1312,21 @@ function ordinaryObjectAttackDamage<
     input.attack.procedureRef,
   );
   if (input.fillSet.damageRoll === undefined) {
-    return {
-      tag: "resolution",
-      result: needsHolesResult(
-        stateWithThrownWeaponReleasedPendingContinuation({
-          state: spendAmmunitionForAcceptedAttackPendingContinuation({
-            state: input.attackRolledState,
-            actorId: input.attackerId,
-            attack: input.attack,
-            subject: input.input.subject,
-          }),
-          attackerId: input.attackerId,
-          attack: input.attack,
-          facts: input.fillSet.target.thrownWeaponLandings,
-          subject: input.input.subject,
-        }),
-        input.input.subject,
-        [
-          attackDamageHole(
-            input.attack,
-            critical,
-            input.effectiveAttackRoll,
-            input.attackDamageRiders,
-            input.spellWeaponDamageRiders,
-            [],
-            ongoingDamageModifier,
-            input.weaponDamageDiceRollChoices,
-            damageDieFloorChoices,
-            { tag: "offered", state: input.attackRolledState },
-          ),
-        ],
+    return objectAttackDamageRollRequest(
+      input,
+      attackDamageHole(
+        input.attack,
+        critical,
+        input.effectiveAttackRoll,
+        input.attackDamageRiders,
+        input.spellWeaponDamageRiders,
+        [],
+        ongoingDamageModifier,
+        input.weaponDamageDiceRollChoices,
+        damageDieFloorChoices,
+        { tag: "offered", state: input.attackRolledState },
       ),
-    };
+    );
   }
   const damageIssue = validateAttackDamageFill(
     input.fillSet.damageRoll,
@@ -1358,8 +1351,9 @@ function ordinaryObjectAttackDamage<
       ),
     };
   }
-  return {
-    tag: "entries",
+  return objectAttackDamageAfterSourcePenalty({
+    ...input,
+    damageRoll: input.fillSet.damageRoll,
     // The casting of each spell roll the damage took a modifier on uses it.
     state: stateWithAttackSpellDamageRollAbilityModifierUses(
       input.attackRolledState,
@@ -1378,6 +1372,114 @@ function ordinaryObjectAttackDamage<
       input.attackDamageRiders,
       input.spellWeaponDamageRiders,
     ),
+  });
+}
+
+/** The battle while a hit on an object waits for a roll of its damage. */
+function objectAttackStateAwaitingDamage(
+  input: {
+    readonly input: AttackProcedureResolutionInput;
+    readonly attack: BoundSupportedAttackActionOption;
+    readonly attackerId: CombatantId;
+    readonly fillSet: OrdinaryObjectAttackFillSet;
+  },
+  state: BattleState,
+): BattleState {
+  const { attack, attackerId } = input;
+  const { subject } = input.input;
+  return stateWithThrownWeaponReleasedPendingContinuation({
+    state: spendAmmunitionForAcceptedAttackPendingContinuation({
+      state,
+      actorId: attackerId,
+      attack,
+      subject,
+    }),
+    attackerId,
+    attack,
+    facts: input.fillSet.target.thrownWeaponLandings,
+    subject,
+  });
+}
+
+/** The ask for a hit's damage roll, before which nothing can come off it. */
+function objectAttackDamageRollRequest(
+  input: Parameters<typeof objectAttackStateAwaitingDamage>[0] & {
+    readonly attackRolledState: BattleState;
+  },
+  hole: ReturnType<typeof attackDamageHole>,
+): OrdinaryObjectAttackDamage {
+  return {
+    tag: "resolution",
+    result:
+      input.fillSet.sourceDamageRollPenaltyRolls.length > 0
+        ? invalidResult(
+            input.input.state,
+            "invalidFill",
+            "A source damage roll penalty follows the attack's damage roll.",
+          )
+        : needsHolesResult(
+            objectAttackStateAwaitingDamage(input, input.attackRolledState),
+            input.input.subject,
+            [hole],
+          ),
+  };
+}
+
+/**
+ * The rolled damage less what an effect on the attacker takes off it. SRD 5.2.1
+ * Ray of Enfeeblement: the target "subtracts 1d8 from all its damage rolls",
+ * whatever the roll damages.
+ */
+function objectAttackDamageAfterSourcePenalty(input: {
+  readonly input: AttackProcedureResolutionInput;
+  readonly attack: BoundSupportedAttackActionOption;
+  readonly attackerId: CombatantId;
+  readonly fillSet: OrdinaryObjectAttackFillSet;
+  readonly attackRolledState: BattleState;
+  readonly damageRoll: BattleRolledDiceFill;
+  readonly state: BattleState;
+  readonly entries: Extract<
+    OrdinaryObjectAttackDamage,
+    { readonly tag: "entries" }
+  >["entries"];
+}): OrdinaryObjectAttackDamage {
+  const { damageRoll, entries, state } = input;
+  const attacker = input.attackRolledState.combatants.get(input.attackerId);
+  const damageByType = damageAmountByTypeEntriesToMap(entries);
+  const { sourceDamageRollPenaltyRolls } = input.fillSet;
+  const penalized = attackSourceDamageRollPenalty({
+    damageSource: attacker,
+    damageByType,
+    damageRoll,
+    sourceDamageRollPenaltyRolls,
+  });
+  if (penalized.tag === "invalid") {
+    return {
+      tag: "resolution",
+      result: invalidResult(
+        input.input.state,
+        "invalidFill",
+        "Source damage roll penalty does not match an active source-side damage penalty.",
+      ),
+    };
+  }
+  if (penalized.tag === "needsHoles") {
+    return {
+      tag: "resolution",
+      result: needsHolesResult(
+        objectAttackStateAwaitingDamage(input, state),
+        input.input.subject,
+        [...penalized.holes],
+      ),
+    };
+  }
+  return {
+    tag: "entries",
+    state,
+    entries:
+      sourceDamageRollPenaltyRolls.length === 0
+        ? entries
+        : damageAmountByTypeMapEntries(penalized.damageByType),
   };
 }
 
@@ -7044,7 +7146,7 @@ function followUpAttackDamageEvent(
       riders.spellTarget,
     ),
   );
-  const sourcePenalty = followUpAttackSourceDamageRollPenalty({
+  const sourcePenalty = attackSourceDamageRollPenalty({
     damageSource,
     damageByType,
     damageRoll,
@@ -7091,10 +7193,11 @@ function followUpAttackDamageEvent(
 }
 
 /**
- * A source-side damage roll penalty on a follow-up attack's damage: only the
- * penalty bound to this damage event may be filled.
+ * A source-side damage roll penalty on the damage of an attack on an object or
+ * of a follow-up attack: only the penalty bound to this damage event may be
+ * filled.
  */
-function followUpAttackSourceDamageRollPenalty(input: {
+function attackSourceDamageRollPenalty(input: {
   readonly damageSource: BattleCreatureState | undefined;
   readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly damageRoll: FollowUpAttackDamageRolled["damageRoll"];
@@ -7108,7 +7211,7 @@ function followUpAttackSourceDamageRollPenalty(input: {
     input.damageByType,
     holeId,
   );
-  /* v8 ignore start -- @preserve -- Malformed fill: only the source-side penalty bound to this follow-up attack's damage event may appear in the follow-up phase. */
+  /* v8 ignore start -- @preserve -- Malformed fill: only the source-side penalty bound to this attack's damage event may appear. */
   if (
     unexpectedSourceDamageRollPenaltyRoll(
       input.sourceDamageRollPenaltyRolls,
