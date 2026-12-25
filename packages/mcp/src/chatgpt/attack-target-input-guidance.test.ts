@@ -500,14 +500,21 @@ test("a question that no object can answer takes none", () => {
   const { hole } = daggerTargetContract("melee");
   if (hole.attack === undefined) throw new Error("Expected an attack.");
   const { acceptsObjectTarget: _taken, ...attack } = hole.attack;
-  const validateWith = (request: typeof hole) => {
+  const validateWith = (
+    request: typeof hole,
+    fields: Readonly<Record<string, unknown>> = {},
+  ) => {
+    const { spatialFacts, ...fill } = attackObjectTargetFill(hole);
     const [input] = battleInputGuidance(request);
     if (input === undefined) throw new Error("Expected target input.");
     return {
       ...input,
       takesObject: createDraft2020JsonSchemaValidator().getValidator(
         requireJsonSchema(input.fillSchema, "attack target"),
-      )(attackObjectTargetFill(hole)).valid,
+      )({
+        ...fill,
+        spatialFacts: spatialFacts.map((fact) => ({ ...fact, ...fields })),
+      }).valid,
     };
   };
 
@@ -518,12 +525,15 @@ test("a question that no object can answer takes none", () => {
   expect(closed.takesObject).toBe(false);
   expect(closed.instructions).not.toContain(OBJECT_TARGET_INSTRUCTION);
   // An attack that starts fires needs to know whether the object burns.
+  const burning = {
+    ...hole,
+    attack: { ...hole.attack, requiresObjectFlammability: true as const },
+  };
+  expect(validateWith(burning).takesObject).toBe(false);
   expect(
-    validateWith({
-      ...hole,
-      attack: { ...hole.attack, requiresObjectFlammability: true },
-    }).takesObject,
-  ).toBe(false);
+    validateWith(burning, { flammability: { kind: "flammableUnattended" } })
+      .takesObject,
+  ).toBe(true);
   // With no creature to attack, an object is the only answer.
   expect(validateWith({ ...hole, choices: [] }).takesObject).toBe(true);
 });
@@ -725,6 +735,15 @@ test.each([
       weapon === "Shortbow" ? [effectRef] : undefined,
     );
     expect(tableFactInstructions(instructions)).toEqual(told);
+    const { spatialFacts, ...object } = attackObjectTargetFill(hole);
+    const deflectedFromObject = {
+      ...object,
+      spatialFacts: spatialFacts.map((fact) => ({
+        ...fact,
+        projectileDeflectedBy: effectRef,
+      })),
+    };
+    expect(validate(deflectedFromObject).valid).toBe(weapon === "Shortbow");
     if (weapon === "Shortbow") expect(validate(deflected).valid).toBe(true);
     expect(asksForTheRoll(provide(root, deflected))).toBe(
       weapon === "Shortbow",

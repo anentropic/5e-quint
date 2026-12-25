@@ -1,7 +1,7 @@
 // Battles in which a creature attacks a door, and what the table knows of it.
 import { combatantId } from "@dnd/battle-runtime";
 import { setCharacterSheetEquipmentLoadout } from "@dnd/character-sheet-runtime";
-import { statBlockId } from "@dnd/shared/game-facts";
+import { statBlockId, unitId } from "@dnd/shared/game-facts";
 import { PositiveInteger } from "@dnd/shared/types";
 import { Result, Schema } from "effect";
 import { barbarianLevelPathScenario } from "../../character-creation-runtime/src/barbarian-level-path-scenario.test-support.ts";
@@ -11,18 +11,22 @@ import { monkLevelPathScenario } from "../../character-creation-runtime/src/monk
 import { unitLibrary } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
 import { rogueLevelPathScenario } from "../../character-creation-runtime/src/rogue-level-path-scenario.test-support.ts";
 import {
-  battleSessionFromSheets,
   characterSheet,
+  levelFiveWizardBuild,
   monsterBattleInput,
   srdStatBlock,
 } from "../../character-battle-runtime/src/sdk-integration.test-support.ts";
+import { failsSave } from "./damage-reaction-answers.test-support.ts";
+import { battleOf } from "./damage-reaction-battle.test-support.ts";
 import { JsonSchema } from "./damage-reaction-played.test-support.ts";
 import {
   type Answer,
   type Battle,
   OGRE,
+  type Table,
   objectDamagesOf,
 } from "./damage-reaction-table.test-support.ts";
+import { castsSpell, WIZARD } from "./impossible-spell-battle.test-support.ts";
 
 const levelTen = {
   barbarian: () =>
@@ -60,10 +64,13 @@ const levelTen = {
 };
 export type DoorBreaker = keyof typeof levelTen;
 
-/** The character's turn, with an Ogre in the battle or with nobody else. */
+/**
+ * The character's turn, with an Ogre in the battle or with nobody else; or the
+ * turn of a Wizard that knows Ray of Enfeeblement, before the character's.
+ */
 export function doorBattle(
   breaker: DoorBreaker,
-  others: "ogre" | "nobody" = "ogre",
+  others: "ogre" | "wizard" | "nobody" = "ogre",
 ): Battle {
   const character = characterSheet({
     characterIdText: `character:${breaker}`,
@@ -72,25 +79,88 @@ export function doorBattle(
     initiative: 20,
     unitLibrary,
   });
-  return {
-    session: battleSessionFromSheets({
-      // The Ogre's attack that walksAwayFrom names is of the battle of this id.
-      battleIdText: "battle:retaliation",
-      characters: [character],
-      monsters:
-        others === "nobody"
-          ? []
-          : [
-              monsterBattleInput(
-                combatantId(OGRE),
-                10,
-                srdStatBlock(statBlockId("stat_block_ogre")),
-              ),
-            ],
+  const wizard = characterSheet({
+    characterIdText: `character:${WIZARD}`,
+    combatantId: combatantId(WIZARD),
+    build: levelFiveWizardBuild({
+      preparedSpells: [unitId("ray_of_enfeeblement")],
     }),
-    sheets: [character.sheet],
-  };
+    initiative: 25,
+    unitLibrary,
+  });
+  const characters = others === "wizard" ? [wizard, character] : [character];
+  return battleOf({
+    // The Ogre's attack that walksAwayFrom names is of the battle of this id.
+    battleIdText: "battle:retaliation",
+    characters,
+    monsters:
+      others !== "ogre"
+        ? []
+        : [
+            monsterBattleInput(
+              combatantId(OGRE),
+              10,
+              srdStatBlock(statBlockId("stat_block_ogre")),
+            ),
+          ],
+  });
 }
+
+const TargetListHoleSchema = Schema.Struct({
+  spellTargetSpatialFactRequest: Schema.Struct({
+    casterId: Schema.String,
+    sourceProcedureRef: Schema.String,
+  }),
+});
+
+const isAimedAt =
+  (targetId: string): Answer =>
+  (hole) => {
+    if (hole.kind !== "spellTargetList") return undefined;
+    const { casterId, sourceProcedureRef } =
+      Schema.decodeUnknownSync(TargetListHoleSchema)(
+        hole,
+      ).spellTargetSpatialFactRequest;
+    return {
+      value: { targetIds: [targetId] },
+      spatialFacts: [
+        { kind: "spellTarget", casterId, targetId, sourceProcedureRef },
+      ],
+    };
+  };
+
+/** The Wizard's Ray of Enfeeblement takes the Barbarian, whose turn is next. */
+export async function isEnfeebled(table: Table): Promise<void> {
+  await table.act(castsSpell("Ray of Enfeeblement"), [
+    isAimedAt("barbarian"),
+    failsSave("barbarian"),
+  ]);
+  await table.endTurn();
+}
+
+/** Rolls what Ray of Enfeeblement takes off a damage roll. */
+export const rollsPenalty =
+  (result: number): Answer =>
+  (hole) =>
+    hole.sourceDamageRollPenalty === undefined
+      ? undefined
+      : { value: [{ results: [result] }] };
+
+/** Saves against the ray at the end of the turn. */
+export const recovers: Answer = (hole) =>
+  hole.kind === "savingThrowOutcome"
+    ? {
+        value: {
+          outcomes: [
+            {
+              targetId: "barbarian",
+              succeeded: true,
+              d20TestRoll: { tag: "single", naturalD20: 18 },
+            },
+          ],
+        },
+      }
+    : undefined;
 
 const ObjectAttackHoleSchema = Schema.Struct({
   attack: Schema.Struct({

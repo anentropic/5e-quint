@@ -405,21 +405,25 @@ export class Table {
     return this.passes(await this.settle(declined, answers), answers);
   }
 
-  async endTurn(): Promise<void> {
-    await this.act(({ label }) => label === "End Turn", []);
+  async endTurn(answers: readonly Answer[] = []): Promise<void> {
+    await this.act(({ label }) => label === "End Turn", answers);
   }
 
   /** The table can go on: this turn ends, and then the battle does. */
-  async goesOn(): Promise<void> {
-    await this.endTurn();
+  async goesOn(answers: readonly Answer[] = []): Promise<void> {
+    await this.endTurn(answers);
     const { refused, text } = await this.call("end_battle", {});
     if (refused) throw new Error(`end_battle: ${text}`);
   }
 }
 
-/** The ChatGPT surface shows each question with a schema that takes the answer. */
+/** The ChatGPT surface shows a question with a schema that takes an attacked object. */
 function expectAsked(played: Played, fill: Json): void {
-  if (played.chatGptBattleOperations === undefined) return;
+  if (
+    played.chatGptBattleOperations === undefined ||
+    fill.kind !== "objectTargetChoice"
+  )
+    return;
   const input = played.chatGptBattleOperations.inputs?.find(
     ({ holeId }) => holeId === fill.holeId,
   );

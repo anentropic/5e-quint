@@ -1446,22 +1446,13 @@ function objectAttackDamageAfterSourcePenalty(input: {
   const { damageRoll, entries, state } = input;
   const attacker = input.attackRolledState.combatants.get(input.attackerId);
   const damageByType = damageAmountByTypeEntriesToMap(entries);
-  const rolls = input.fillSet.sourceDamageRollPenaltyRolls;
-  const penaltyHole = sourceDamageRollPenaltyRollHoleForDamageRoll(
-    attacker,
+  const { sourceDamageRollPenaltyRolls } = input.fillSet;
+  const penalized = attackSourceDamageRollPenalty({
+    damageSource: attacker,
     damageByType,
-    damageRoll.holeId,
-  );
-  const penalized =
-    unexpectedPrimaryAttackSourceDamageRollPenalty(rolls, penaltyHole) ===
-    undefined
-      ? applyAvailableSourceDamageRollPenalty(
-          attacker,
-          damageByType,
-          damageRoll.holeId,
-          rolls[0],
-        )
-      : { tag: "invalid" as const };
+    damageRoll,
+    sourceDamageRollPenaltyRolls,
+  });
   if (penalized.tag === "invalid") {
     return {
       tag: "resolution",
@@ -1486,7 +1477,7 @@ function objectAttackDamageAfterSourcePenalty(input: {
     tag: "entries",
     state,
     entries:
-      penaltyHole === null
+      sourceDamageRollPenaltyRolls.length === 0
         ? entries
         : damageAmountByTypeMapEntries(penalized.damageByType),
   };
@@ -7155,7 +7146,7 @@ function followUpAttackDamageEvent(
       riders.spellTarget,
     ),
   );
-  const sourcePenalty = followUpAttackSourceDamageRollPenalty({
+  const sourcePenalty = attackSourceDamageRollPenalty({
     damageSource,
     damageByType,
     damageRoll,
@@ -7202,10 +7193,11 @@ function followUpAttackDamageEvent(
 }
 
 /**
- * A source-side damage roll penalty on a follow-up attack's damage: only the
- * penalty bound to this damage event may be filled.
+ * A source-side damage roll penalty on the damage of an attack on an object or
+ * of a follow-up attack: only the penalty bound to this damage event may be
+ * filled.
  */
-function followUpAttackSourceDamageRollPenalty(input: {
+function attackSourceDamageRollPenalty(input: {
   readonly damageSource: BattleCreatureState | undefined;
   readonly damageByType: ReadonlyMap<DamageType, number>;
   readonly damageRoll: FollowUpAttackDamageRolled["damageRoll"];
@@ -7219,7 +7211,7 @@ function followUpAttackSourceDamageRollPenalty(input: {
     input.damageByType,
     holeId,
   );
-  /* v8 ignore start -- @preserve -- Malformed fill: only the source-side penalty bound to this follow-up attack's damage event may appear in the follow-up phase. */
+  /* v8 ignore start -- @preserve -- Malformed fill: only the source-side penalty bound to this attack's damage event may appear. */
   if (
     unexpectedSourceDamageRollPenaltyRoll(
       input.sourceDamageRollPenaltyRolls,

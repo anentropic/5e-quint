@@ -2,7 +2,7 @@
 
 ## 0.2.0 — unreleased
 
-- Every weapon attack and Unarmed Strike can target an object. The target holes
+- Every weapon attack and Unarmed Strike of a character can target an object. The target holes
   of weapons with a mastery, thrown weapons and Unarmed Strikes now carry
   `acceptsObjectTarget`, also on the Light property's extra attack (Nick's
   included), the Martial Arts Bonus Unarmed Strike and Flurry of Blows, which

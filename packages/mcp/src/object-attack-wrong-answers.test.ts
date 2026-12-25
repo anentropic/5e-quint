@@ -14,9 +14,20 @@ import {
   Table,
   casts,
 } from "./damage-reaction-table.test-support.ts";
-import { Door, doorBattle } from "./object-attack-battle.test-support.ts";
+import {
+  Door,
+  doorBattle,
+  isEnfeebled,
+  recovers,
+  rollsPenalty,
+} from "./object-attack-battle.test-support.ts";
 
 const FillSchema = Schema.Struct({ spatialFacts: Schema.Array(JsonSchema) });
+const SelectionHoleSchema = Schema.Struct({
+  attack: Schema.Struct({
+    selection: Schema.Struct({ procedureRef: Schema.String }),
+  }),
+});
 const CancellationSchema = Schema.Struct({
   operation: Schema.Struct({
     result: Schema.Struct({
@@ -29,7 +40,10 @@ const CancellationSchema = Schema.Struct({
 });
 
 type Facts = readonly Json[];
-type Wrong = readonly [what: string, change: (facts: Facts) => Facts];
+type Wrong = readonly [
+  what: string,
+  change: (facts: Facts, hole: Json) => Facts,
+];
 
 /** The facts with these fields in place of the door's, or of the landing's. */
 const door =
@@ -54,6 +68,19 @@ const twice =
     ...facts,
     ...facts.filter((fact) => fact.kind === kind),
   ];
+
+/** A melee attack's own weapon lands somewhere, as a thrown one would. */
+const landsToo = (facts: Facts, hole: Json): Facts => [
+  ...facts,
+  {
+    kind: "thrownWeaponLanding",
+    attackerId: "barbarian",
+    procedureRef:
+      Schema.decodeUnknownSync(SelectionHoleSchema)(hole).attack.selection
+        .procedureRef,
+    positionId: "under-the-door",
+  },
+];
 
 const RANGED = {
   kind: "rangedRange",
@@ -86,17 +113,7 @@ const ATTACKS = [
     wrong: [
       ...WRONG_DOORS,
       ["the door in range", door({ range: RANGED })],
-      [
-        "a landing",
-        (facts) => [
-          ...facts,
-          {
-            kind: "thrownWeaponLanding",
-            attackerId: "barbarian",
-            positionId: "under-the-door",
-          },
-        ],
-      ],
+      ["a landing", landsToo],
     ],
   },
 ] as const satisfies readonly {
@@ -156,7 +173,7 @@ describe.each(SURFACES)(
           const { spatialFacts } = Schema.decodeUnknownSync(FillSchema)(right);
           const accepted: string[] = [];
           for (const [what, change] of wrong) {
-            const fill = { ...right, spatialFacts: change(spatialFacts) };
+            const fill = { ...right, spatialFacts: change(spatialFacts, hole) };
             if (!(await refuses(table, subject, fill))) accepted.push(what);
           }
           expect(accepted).toEqual([]);
@@ -189,6 +206,66 @@ describe.each(SURFACES)(
           await table.goesOn();
         }),
     );
+
+    it("is refused for Ray of Enfeeblement's 1d8, and the next attack can be cancelled", () =>
+      Table.play(surface, doorBattle("barbarian", "wizard"), async (table) => {
+        await isEnfeebled(table);
+        const door = new Door();
+        const penalties: Json[] = [];
+        await expect(
+          table.act(casts("Attack action with Longsword"), [
+            door.isAttacked,
+            hits,
+            declines,
+            // The damage dice, which come before the penalty.
+            (hole) => {
+              if (hole.sourceDamageRollPenalty === undefined)
+                return rollsTwos(hole);
+              penalties.push(hole);
+              return undefined;
+            },
+          ]),
+        ).rejects.toThrow("Nobody answers");
+        const [penalty] = penalties;
+        if (penalty === undefined) throw new Error("No penalty is asked.");
+        const { replaySubject } = (await battleAt(table)).frontier;
+        const accepted: unknown[] = [];
+        for (const value of [
+          [{ results: [9] }],
+          [{ results: [0] }],
+          [{ results: [3, 3] }],
+          [],
+        ]) {
+          const fill = answerTo(penalty, { value });
+          if (!(await refuses(table, replaySubject, fill)))
+            accepted.push(value);
+        }
+        expect(accepted).toEqual([]);
+
+        // The dice are rolled, so the attack goes on with the right answer.
+        const right = answerTo(penalty, rollsPenalty(3)(penalty));
+        expect(door.takes(await table.answer(replaySubject, right))).toBe(3);
+
+        // The next attack doesn't take it before its own damage roll.
+        const { subject, hole } = await asks(
+          table,
+          "Attack action with Longsword",
+        );
+        expect(await refuses(table, subject, right)).toBe(true);
+        const rolls = await table.answer(
+          subject,
+          answerTo(hole, door.isAttacked(hole)),
+        );
+        expect(
+          await refuses(
+            table,
+            rolls.operation.result.envelope.frontier.replaySubject,
+            right,
+          ),
+        ).toBe(true);
+        expect(await cancels(table)).toBe(true);
+        await table.goesOn([recovers]);
+      }));
 
     // .references/srd-5.2.1/rules-glossary.md:836 (Grappling): "A creature can
     // grapple another creature". Shove names only "the target", and an object

@@ -20,6 +20,9 @@ import {
   Door,
   type DoorBreaker,
   doorBattle,
+  isEnfeebled,
+  recovers,
+  rollsPenalty,
 } from "./object-attack-battle.test-support.ts";
 
 /** An act by its summary, and the damage it does to the door. */
@@ -107,6 +110,21 @@ describe.each(SURFACES)("an attack on a door on the %s surface", (surface) => {
       await breaks(table, door, [["Attack action with Unarmed Strike", 5]]);
       expect(door.hitPoints).toBe(49);
       await table.goesOn();
+    }));
+
+  // .references/srd-5.2.1/spells.md:4499 (Ray of Enfeeblement): the target
+  // "subtracts 1d8 from all its damage rolls". An Unarmed Strike rolls none.
+  it("a creature under Ray of Enfeeblement does 1d8 less to it", () =>
+    Table.play(surface, doorBattle("barbarian", "wizard"), async (table) => {
+      await isEnfeebled(table);
+      const door = new Door();
+      const played = await table.act(casts("Attack action with Longsword"), [
+        rollsPenalty(3),
+        ...strikes(door),
+      ]);
+      expect(door.takes(played)).toBe(3);
+      await breaks(table, door, [["Attack action with Unarmed Strike", 5]]);
+      await table.goesOn([recovers]);
     }));
 
   it("each strike of a Flurry of Blows can hit it", () =>
