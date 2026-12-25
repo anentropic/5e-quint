@@ -1449,6 +1449,9 @@ describe("battle runtime: ordinary object attacks", () => {
       ).toMatchObject(invalid);
       expect(attack.resolve([...rolled, penaltyFill])).toMatchObject(invalid);
       expect(
+        attack.resolve([...rolled, damage, penaltyFill, penaltyFill]),
+      ).toMatchObject(invalid);
+      expect(
         attack.resolve([
           ...rolled,
           damage,
