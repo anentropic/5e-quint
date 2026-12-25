@@ -417,11 +417,14 @@ export class Table {
   }
 }
 
-/** The ChatGPT surface shows a question with a schema that takes an attacked object. */
+/**
+ * The ChatGPT surface shows a question with a schema that takes an attacked
+ * object, or dice. Other answers can be wrong on purpose.
+ */
 function expectAsked(played: Played, fill: Json): void {
   if (
     played.chatGptBattleOperations === undefined ||
-    fill.kind !== "objectTargetChoice"
+    (fill.kind !== "objectTargetChoice" && fill.kind !== "rolledDice")
   )
     return;
   const input = played.chatGptBattleOperations.inputs?.find(
