@@ -2,7 +2,8 @@
 import { battleId, combatantId } from "@dnd/battle-runtime";
 import type { CharacterSheet } from "@dnd/character-sheet-runtime";
 import { statBlockId, unitId } from "@dnd/shared/game-facts";
-import { classLevel } from "@dnd/shared/types";
+import { Hp, classLevel } from "@dnd/shared/types";
+import { battleRuntimeSessionForTest } from "../../battle-runtime/src/battle-runtime-session.test-support.ts";
 import { spellBattle } from "../../battle-runtime/src/unit-profile-admission-spell-battle.test-support.ts";
 import { spellRecord } from "../../battle-runtime/src/unit-profile-admission-spell-record.test-support.ts";
 import { bardLevelPathScenario } from "../../character-creation-runtime/src/bard-level-path-scenario.test-support.ts";
@@ -12,14 +13,11 @@ import { barbarianLevelPathScenario } from "../../character-creation-runtime/src
 import {
   CLASS_CANTRIP_CHOICE_KEY,
   EQUIPMENT_PURCHASE_CHOICE_KEY,
-  WIZARD_PREPARED_SPELL_CHOICE_KEY,
-  WIZARD_SPELLBOOK_CHOICE_KEY,
 } from "../../character-creation-runtime/src/phase1-manifest.ts";
 import {
   classUnitId,
   creationChoiceOptionId,
   finalizeCharacterDraft,
-  type UnitChoiceKey,
 } from "../../character-creation-runtime/src/index.ts";
 import {
   completeSupportedProgressionDraft,
@@ -34,7 +32,6 @@ import {
 } from "../../character-creation-runtime/src/class-level-path-comparison.test-support.ts";
 import { unitLibrary } from "../../character-creation-runtime/src/repeated-feat-grants.test-support.ts";
 import {
-  attackExecutionSelectionForSubjectForTest,
   characterBattleFeatureInitForTest,
   characterSeed,
   startBattleSessionRight,
@@ -43,7 +40,6 @@ import {
   testCharacterWeaponAttackForUnit,
 } from "../../battle-runtime/src/battle-runtime.test-support.ts";
 import {
-  attackSubject,
   battleSessionFromSheets,
   characterSheet,
   monsterBattleInput,
@@ -75,6 +71,29 @@ export const battleOf = (
     hasCreationHistory(sheet) ? [sheet] : [],
   ),
 });
+
+/** The battle with this creature down to so many Hit Points. */
+export function withHitPoints(
+  { session, sheets }: Battle,
+  id: string,
+  hitPoints: number,
+): Battle {
+  const creature = session.state.combatants.get(combatantId(id));
+  if (creature === undefined) throw new Error(`${id} isn't in the battle.`);
+  return {
+    session: battleRuntimeSessionForTest({
+      ...session,
+      state: {
+        ...session.state,
+        combatants: new Map(session.state.combatants).set(
+          combatantId(id),
+          Object.assign({ ...creature }, { hp: Hp(hitPoints) }),
+        ),
+      },
+    }),
+    sheets,
+  };
+}
 
 /** The path of a character who bought a Longsword. */
 export const buyingLongsword = (scenario: ClassLevelPathScenario) => ({
@@ -133,46 +152,6 @@ const satyr = (initiative: number) =>
     initiative,
     srdStatBlock(statBlockId("stat_block_satyr")),
   );
-
-const wizardChoice = (choiceKey: UnitChoiceKey) =>
-  classChoice(unitId("class_wizard"), choiceKey);
-
-/** A Wizard 9 with Magic Circle, Dispel Magic and Shield, on its turn before a Satyr's. */
-export const magicCircleWizardAndSatyr = () =>
-  battleOf({
-    battleIdText: "battle:magic-circle",
-    characters: [
-      characterSheet({
-        characterIdText: "character:caster",
-        combatantId: combatantId(CASTER),
-        build: createClassLevelPathBuild(
-          {
-            ...wizardLevelPathScenario,
-            levels: {
-              ...wizardLevelPathScenario.levels,
-              9: {
-                choices: [
-                  wizardChoice(WIZARD_SPELLBOOK_CHOICE_KEY)([
-                    "magic_circle",
-                    "cone_of_cold",
-                  ]),
-                  wizardChoice(WIZARD_PREPARED_SPELL_CHOICE_KEY)([
-                    "magic_circle",
-                    "dispel_magic",
-                  ]),
-                ],
-              },
-            },
-          },
-          unitLibrary,
-          9,
-        ),
-        initiative: 20,
-        unitLibrary,
-      }),
-    ],
-    monsters: [satyr(1)],
-  });
 
 /** A Fighter 10 with a Longsword and Tactical Master beside a Berserker 10. */
 export const tacticalMasterAndBerserker = () =>
@@ -346,16 +325,6 @@ export function berserkerAndCaster(
   });
 }
 
-/** How the ogre attacks with its Greatclub, on its own turn or as a Reaction. */
-const greatclubSelection = () =>
-  attackExecutionSelectionForSubjectForTest(
-    attackSubject(
-      berserkerAndOgre("ogre").session,
-      combatantId(OGRE),
-      "Greatclub",
-    ),
-  );
-
 export const tenFeet = (
   speedKind: "walk" | "fly",
   threats: readonly Json[],
@@ -373,14 +342,12 @@ export const tenFeet = (
   provokedOpportunityAttacks: threats,
 });
 
-/** Walks 10 feet out of the creature's reach, which its Greatclub can answer. */
+/** Walks 10 feet out of the creature's reach, behind this cover from it, if any. */
 export const walksAwayFrom =
-  (reactorId: string): Answer =>
+  (reactorId: string, place: { readonly cover?: string } = {}): Answer =>
   (hole) =>
     hole.kind === "movement"
       ? {
-          value: tenFeet("walk", [
-            { reactorId, distanceFeet: 5, ...greatclubSelection() },
-          ]),
+          value: tenFeet("walk", [{ reactorId, distanceFeet: 5, ...place }]),
         }
       : undefined;

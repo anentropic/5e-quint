@@ -17,6 +17,7 @@ import {
   requireResolved,
 } from "./battle-runtime.test-support.ts";
 import { resolveBattleConcentrationDamage } from "./battle-reducer/damage-apply.ts";
+import { snapshotBattle } from "./battle-reducer/battle-snapshot.ts";
 import { creatureTypeWardedAreas } from "./battle-reducer/creature-type-warded-area.ts";
 import { creatureTypeWardedAreaProfile } from "./battle-reducer/spell-procedure-profiles/creature-type-warded-area.ts";
 import { projectSpellDefinitionRuleFacts } from "./procedure-admission/spell-definition-rule-facts.ts";
@@ -29,6 +30,7 @@ import {
   fiendId,
   onlyWard,
   readyToComplete,
+  settled,
   WARD_POINT,
   wardAreaId,
   wardBattle,
@@ -58,7 +60,6 @@ import {
   teleportDestinationFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import {
-  discoverBattleActCandidates,
   elapsedTimeTicks,
   movementFeet,
   requireCombatant,
@@ -215,7 +216,7 @@ describe("a character casting a spell that takes a minute", () => {
   });
 
   test("takes ten turns' Magic actions and Concentration, then the slot", () => {
-    const first = requireResolved(
+    const first = settled(
       castingAction(wardBattle(), "startSpellCasting"),
     ).state;
     expect(concentration(first)).toMatchObject({
@@ -227,12 +228,9 @@ describe("a character casting a spell that takes a minute", () => {
     const ready = readyToComplete(wardBattle());
     expect(spentSlots(ready.state, 3)).toBe(0);
     expect(creatureTypeWardedAreas(ready.state)).toEqual([]);
-    assertBattleSnapshotCodecRoundTripForTest(
-      requireResolved(castingAction(wardBattle(), "startSpellCasting"))
-        .snapshot,
-    );
+    assertBattleSnapshotCodecRoundTripForTest(snapshotBattle(first));
 
-    const { state } = requireResolved(completeWard(ready));
+    const { state } = settled(completeWard(ready));
     expect(spentSlots(state, 3)).toBe(1);
     expect(concentration(state)).toBeNull();
     expect(creatureTypeWardedAreas(state)).toHaveLength(1);
@@ -308,17 +306,16 @@ describe("a character casting a spell that takes a minute", () => {
     const cast = castingAction(session, "startSpellCasting", 3, [facts]);
     expect(cast).toMatchObject({
       tag: "needsHoles",
-      frontier: { trigger: "spellCast" },
+      envelope: { frontier: { trigger: "spellCast" } },
       // The slot is spent when the casting ends, so none is pending.
-      state: { currentTurnResources: { spellSlotUsesThisTurn: [] } },
+      session: {
+        state: { currentTurnResources: { spellSlotUsesThisTurn: [] } },
+      },
     });
   });
 
   test("fails without spending the slot when a turn is skipped", () => {
-    const started = requireResolved(
-      castingAction(wardBattle(), "startSpellCasting"),
-    ).state;
-    const session = withState(wardBattle(), started);
+    const session = settled(castingAction(wardBattle(), "startSpellCasting"));
     const skipped = atNextTurnOf(
       atNextTurnOf(session, spellCasterId),
       spellCasterId,
@@ -389,11 +386,10 @@ describe("casting the warded area", () => {
   );
 
   test("shows the ward in the snapshot", () => {
-    const { snapshot, state } = requireResolved(
-      completeWard(readyToComplete(wardBattle()), {
-        insideIds: [spellCasterId, spellTargetId],
-      }),
-    );
+    const { state } = withWard(wardBattle(), {
+      insideIds: [spellCasterId, spellTargetId],
+    });
+    const snapshot = snapshotBattle(state);
     expect(snapshot.creatureTypeWardedAreas).toEqual([
       {
         sourceCombatantId: spellCasterId,
