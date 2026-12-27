@@ -1477,7 +1477,10 @@ function ongoingSpellTargetChoices(
     combatantId,
   }));
   for (const emitter of state.lightEmitters) {
-    if (!isTrackedOngoingSpellLightEmitter(emitter)) {
+    if (
+      !isTrackedOngoingSpellLightEmitter(emitter) ||
+      emitterIsAwayWithItsBearer(state, emitter)
+    ) {
       continue;
     }
     if (emitter.attachment.kind === "object") {
@@ -1505,6 +1508,32 @@ function ongoingSpellTargetChoices(
   return choices;
 }
 
+/**
+ * Dispel Magic can't reach a spell on a creature that isn't on the battlefield,
+ * as it can't reach the creature (ASSUMPTIONS.md A119 and A173). What a
+ * creature's spell left on an object or as a weapon stays in reach.
+ */
+function spellIsAwayWithItsTarget(
+  state: BattleState,
+  targetId: CombatantId,
+  effect: BattleActiveEffect,
+): boolean {
+  return (
+    (effect.kind === "spellEndTargetState" || isSpellOnItsTarget(effect)) &&
+    combatantOnBattlefield(state, targetId) === undefined
+  );
+}
+
+function emitterIsAwayWithItsBearer(
+  state: BattleState,
+  { attachment }: BattleTrackedOngoingSpellLightEmitter,
+): boolean {
+  return (
+    attachment.kind === "combatant" &&
+    combatantOnBattlefield(state, attachment.combatantId) === undefined
+  );
+}
+
 function activeEffectOngoingSpellTargets(
   state: BattleState,
   ownerId: CombatantId,
@@ -1518,6 +1547,7 @@ function activeEffectOngoingSpellTargets(
       },
     ];
   }
+  if (spellIsAwayWithItsTarget(state, ownerId, effect)) return [];
   if (effect.kind === "spellEndTargetState") {
     return concentratedTargetBuffWithAftermathSource(state, effect) ===
       undefined
@@ -1537,11 +1567,7 @@ function activeEffectOngoingSpellTargets(
   if (effect.kind === "spellObjectContactDamage")
     return [{ kind: "object", objectId: effect.objectId }, targetedEffect];
   if (isSpellOnItsTarget(effect))
-    // A spell on a creature that isn't on the battlefield is as far out of
-    // reach as the creature (ASSUMPTIONS.md A119 and A173).
-    return combatantOnBattlefield(state, ownerId) === undefined
-      ? []
-      : [{ kind: "combatant", combatantId: ownerId }, targetedEffect];
+    return [{ kind: "combatant", combatantId: ownerId }, targetedEffect];
   return [targetedEffect];
 }
 
