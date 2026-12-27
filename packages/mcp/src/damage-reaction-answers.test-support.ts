@@ -289,6 +289,24 @@ export const keepsConcentration: Answer = (hole) =>
       }
     : undefined;
 
+export const losesConcentration: Answer = (hole) =>
+  hole.kind === "concentrationSavingThrow"
+    ? {
+        value: {
+          succeeded: false,
+          d20TestRoll: { tag: "single", naturalD20: 2 },
+        },
+      }
+    : undefined;
+
+/** The creature that fell lands, and the fall deals it this much. */
+export const landsFor =
+  (amount: number): Answer =>
+  (hole) =>
+    hole.kind === "fallDamageLanding"
+      ? { value: { kind: "rawFallDamage", amount } }
+      : undefined;
+
 const ObjectTargetHoleSchema = Schema.Struct({
   spellObjectTargetSpatialFactRequest: Schema.Struct({
     casterId: Schema.String,

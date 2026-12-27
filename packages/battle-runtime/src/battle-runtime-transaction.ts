@@ -3287,7 +3287,7 @@ const INTERRUPT_FRAME_ANSWER_KEEPERS = {
   interruptCheckpoint: "transaction",
   replayContinuation: "transaction",
   grantedFlightEndFallCleanup: "transaction",
-  fallDamageLandingMitigation: "transaction",
+  fallDamageLanding: "transaction",
   meleeHitRetaliatoryDamage: "transaction",
   attackDamageContinuationConcentration: "frame",
   attackDamageContinuationRepeatSave: "frame",

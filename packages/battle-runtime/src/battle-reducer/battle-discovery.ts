@@ -355,7 +355,7 @@ function discoverStandaloneFrameAct(
   actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] | null {
   const frame = currentInterruptFrame(state);
-  if (frame?.kind === "fallDamageLandingMitigation") {
+  if (frame?.kind === "fallDamageLanding") {
     return [
       {
         subject: {
@@ -364,7 +364,7 @@ function discoverStandaloneFrameAct(
           command: "resolveFallDamageLanding",
           targetId: frame.targetId,
         },
-        initialHoles: [fallDamageLandingHole(frame)],
+        initialHoles: [fallDamageLandingHole(frame.targetId)],
       },
     ];
   }
