@@ -26,7 +26,6 @@ import type {
   BattleActiveInterruptProcedure,
   BattleInterruptCheckpoint,
   BattleInterruptDecision,
-  BattleInterruptFrame,
   BattleInterruptProcedureChoice,
   BattleInterruptProcedureModifierChoice,
   BattleInterruptProcedureSelection,
@@ -76,6 +75,7 @@ import { appendObjectOutcomeAccumulation } from "./object-outcome-accumulation.t
 import { readiedReleaseWeaponChangeEnd } from "./readied-attack-weapon-change.ts";
 import { handledInterruptRouteProjection } from "./replay-continuation.ts";
 import { battleContinuationFillEquals } from "./battle-fill-equality.ts";
+import { withoutCurrentFrame } from "./without-current-frame.ts";
 
 const admittedActiveInterruptProcedure = Symbol(
   "AdmittedActiveInterruptProcedure",
@@ -1187,10 +1187,7 @@ function stateAfterInterruptCheckpointClosure(
   state: BattleState,
   frame: BattleInterruptCheckpoint,
 ): BattleState {
-  const closed = {
-    ...state,
-    interruptStack: state.interruptStack.slice(0, -1),
-  };
+  const closed = withoutCurrentFrame(state);
   return frame.trigger === "creatureFalls"
     ? battleStateAwaitingFallLanding(
         closed,

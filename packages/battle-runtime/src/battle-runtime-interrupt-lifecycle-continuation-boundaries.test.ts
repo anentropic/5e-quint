@@ -491,7 +491,7 @@ describe("battle runtime: interrupt lifecycle and continuation boundaries", () =
     expect(objectOutcomes.result.tag).toBe("resolved");
   });
 
-  test("reports stale subjects for pending Fly cleanup and landing mitigation continuations", () => {
+  test("reports stale subjects for pending Fly cleanup and fall landing continuations", () => {
     const state = fighterTurnWithReadiedRay("afterDamage");
     const subject = fighterAttackSubject(state);
     const flySession = spellBattle({

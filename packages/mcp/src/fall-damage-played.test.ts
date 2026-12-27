@@ -2,7 +2,12 @@
 // the regular surface takes the report: the ChatGPT surface needs an Act for it,
 // and none is offered. flight-ended-by-reaction.test.ts plays a landing on both.
 import { describe, expect, it } from "vitest";
-import { castsAt, noting } from "./damage-reaction-answers.test-support.ts";
+import {
+  castsAt,
+  landsFor,
+  losesConcentration,
+  noting,
+} from "./damage-reaction-answers.test-support.ts";
 import { flyCasterAndTwoOgres } from "./attack-sequence-battle.test-support.ts";
 import { berserkerAndOgre } from "./damage-reaction-battle.test-support.ts";
 import {
@@ -27,23 +32,6 @@ const reportsFall = (table: Table, fallingCreatureId: string) =>
     },
     reactionSpellTargetFacts: [],
   });
-
-const landsFor =
-  (amount: number): Answer =>
-  (hole) =>
-    hole.kind === "fallDamageLanding"
-      ? { value: { kind: "rawFallDamage", amount } }
-      : undefined;
-
-const losesConcentration: Answer = (hole) =>
-  hole.kind === "concentrationSavingThrow"
-    ? {
-        value: {
-          succeeded: false,
-          d20TestRoll: { tag: "single", naturalD20: 2 },
-        },
-      }
-    : undefined;
 
 const isOnTheGround: Answer = (hole) =>
   hole.kind === "grantedFlightEndDisposition"
@@ -89,19 +77,28 @@ describe("a fall the table reports", () => {
       berserkerAndOgre("barbarian"),
       async (table) => {
         const falling = await reportsFall(table, BARBARIAN);
-        for (const wrong of [
-          { value: { kind: "rawFallDamage", amount: -1 } },
-          { value: { kind: "rawFallDamage", amount: 2.5 } },
-          { value: { kind: "rawFallDamage" } },
-          { value: 7 },
-          { holeId: "battle:fall-damage-landing:ogre" },
-        ]) {
+        for (const [wrong, refusal] of [
+          [
+            { value: { kind: "rawFallDamage", amount: -1 } },
+            /greater than or equal to 0/,
+          ],
+          [
+            { value: { kind: "rawFallDamage", amount: 2.5 } },
+            /Expected an integer/,
+          ],
+          [{ value: { kind: "rawFallDamage" } }, /Missing key/],
+          [{ value: 7 }, /Expected object/],
+          [
+            { holeId: "battle:fall-damage-landing:ogre" },
+            /BATTLE_FILL_HOLE_MISMATCH/,
+          ],
+        ] as const) {
           await expect(
             table.act(
               () => true,
               [(hole) => ({ ...landsFor(7)(hole), ...wrong })],
             ),
-          ).rejects.toThrow();
+          ).rejects.toThrow(refusal);
         }
         // The first fall has to land before the table can report another.
         expect(await reportsFall(table, OGRE)).toMatchObject({

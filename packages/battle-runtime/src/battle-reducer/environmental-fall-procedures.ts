@@ -30,6 +30,7 @@ import type {
 } from "../battle-state-execution.ts";
 import { flySpeedGrantSourceStillActive } from "./granted-flight-end-fall-cleanup.ts";
 import type { CombatantId } from "../identity.ts";
+import { appliedDamage } from "./applied-damage.ts";
 import { battleWithCreature } from "./battle-with-creature.ts";
 import {
   applyAvailableSpellDamageReduction,
@@ -39,11 +40,10 @@ import {
   spellDamageReductionRollForTarget,
 } from "./damage-helpers.ts";
 import {
-  damageLifecycleAnswers,
   fillsAnswerDistinctHoles,
   fillsOfKind,
 } from "./damage-lifecycle-answers.ts";
-import { resolveDamageRelationshipApplication } from "./damage-relationship-decisions.ts";
+import { withoutCurrentFrame } from "./without-current-frame.ts";
 import { conditionApplicationPreventedByConditionImmunity } from "./spell-condition-effects-helpers.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
 import { battleCreatureStateWithKnockOutPreservedConditions } from "./creature-hit-point-state.ts";
@@ -482,45 +482,32 @@ type FallDamageTaken = DamageTaken & {
 function resolveFallDamage(input: FallDamageInput): BattleResolutionResult {
   const { state, subject, fills, landing } = input;
   const target = state.combatants.get(subject.targetId);
+  /* v8 ignore start -- @preserve -- the frame is only left for a creature in the battle, and holds every other act off until it lands. */
   if (target === undefined)
     return invalidResult(
       state,
       "missingCombatant",
       "The creature that landed is not in this battle.",
     );
+  /* v8 ignore stop -- @preserve */
   const taken = fallDamageTaken(input, target);
   if (taken.tag !== "ok") return taken.result;
-  const lifecycle = damageLifecycleAnswers({
+  const applied = appliedDamage({
     state,
+    damagedState: withoutCurrentFrame(state),
     subject,
     fills,
     target: taken.target,
     damageAmount: taken.damageAmount,
+    damageTypes: taken.damageTypes,
     damageRollHoleId: landing.holeId,
   });
-  if (lifecycle.tag !== "ok") return lifecycle.result;
-  const applied = resolveDamageRelationshipApplication({
-    application: {
-      state: withoutCurrentFrame(state),
-      target: taken.target,
-      damageAmount: taken.damageAmount,
-      damageTypes: taken.damageTypes,
-      deathFailuresAtZeroHp: 1,
-      ...lifecycle.answers,
-    },
-    damageEventHoleId: landing.holeId,
-    fills,
-  });
-  if (applied.tag === "needsHoles")
-    return needsHolesResult(state, subject, applied.holes);
-  if (applied.tag === "invalid")
-    return invalidResult(state, "invalidFill", applied.message);
+  if (applied.tag !== "ok") return applied.result;
   if (
     !fillsAnswerDistinctHoles(fills, [
       landing.holeId,
       ...taken.holeIds,
-      ...lifecycle.holeIds,
-      ...applied.consumedFills.map((fill) => fill.holeId),
+      ...applied.holeIds,
     ])
   )
     return unexpectedLandingFill(state);
@@ -594,10 +581,6 @@ function landedResult(
       fallingPronePrevented,
     },
   };
-}
-
-function withoutCurrentFrame(state: BattleState): BattleState {
-  return { ...state, interruptStack: state.interruptStack.slice(0, -1) };
 }
 
 function unexpectedLandingFill(state: BattleState): BattleResolutionResult {

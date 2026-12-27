@@ -6,6 +6,8 @@ import {
   castsAt,
   declines,
   hits,
+  landsFor,
+  losesConcentration,
   misses,
   noting,
   rollsTwos,
@@ -39,29 +41,12 @@ const dealsOrdinaryDamage: Answer = (hole) =>
     ? { value: { kind: "ordinaryDamage" } }
     : undefined;
 
-const losesConcentration: Answer = (hole) =>
-  hole.kind === "concentrationSavingThrow"
-    ? {
-        value: {
-          succeeded: false,
-          d20TestRoll: { tag: "single", naturalD20: 2 },
-        },
-      }
-    : undefined;
-
 const falls: Answer = (hole) =>
   hole.kind === "grantedFlightEndDisposition"
     ? { value: { kind: "cannotStopFall", reactionSpellTargetFacts: [] } }
     : undefined;
 
 const fellsIt = [hits, rollsTwos, declines, dealsOrdinaryDamage];
-
-const landsFor =
-  (amount: number): Answer =>
-  (hole) =>
-    hole.kind === "fallDamageLanding"
-      ? { value: { kind: "rawFallDamage", amount } }
-      : undefined;
 
 /** The only thing left to do, which asks this one question. */
 async function takesTheOneAct(

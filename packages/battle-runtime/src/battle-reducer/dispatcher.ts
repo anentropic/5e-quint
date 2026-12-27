@@ -941,7 +941,7 @@ function resolveFallInterruptCheckpointWork(
   return invalidResult(
     state,
     "staleSubject",
-    "Fall damage landing mitigation must be resolved before other battle subjects.",
+    "The creature that fell must land before anything else happens.",
   );
 }
 

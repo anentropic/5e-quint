@@ -11435,6 +11435,12 @@ export type BattleFallDamageLandingOutcome = {
   readonly effectiveFallDamage: DamageAmount;
   readonly fallingPronePrevented: boolean;
 };
+
+/**
+ * Durable committed mechanical checkpoint for a Battle Runtime state.
+ * Continuation frontiers, allocation/replay bookkeeping, and presentation
+ * joins are projected separately.
+ */
 export type BattleSnapshot = {
   readonly battleId: BattleId;
   readonly round: RoundType;

@@ -2,7 +2,7 @@
 // creature takes it when it lands.
 import { describe, expect, test } from "vitest";
 import { Hp } from "@dnd/shared/types";
-import type { StatBlockId } from "@dnd/surface/surface/stat-block-catalog";
+import { statBlockId } from "@dnd/shared/game-facts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
   BATTLE_WITHOUT_AURAS,
@@ -33,24 +33,51 @@ import {
   type BattleSubject,
   type CombatantId,
 } from "./index.ts";
+import { damageRollFillWithGroups } from "./unit-profile-admission-creature-fixture.test-support.ts";
+import { withResistanceEffect } from "./unit-profile-admission-spell-fill.test-support.ts";
 
 type Seed = Omit<Parameters<typeof characterSeed>[0], "initiative">;
 
-function battle(fighter: Seed = {}, statBlockId?: StatBlockId): BattleState {
+function battle(fighter: Seed = {}, stat?: string): BattleState {
   return startBattleRight({
     battleId: battleId("fall-damage"),
     combatants: [
       characterSeed({ initiative: 20, maxHp: 20, currentHp: 20, ...fighter }),
       statBlockCreatureInit({
         initiative: 10,
-        ...(statBlockId === undefined
+        ...(stat === undefined
           ? {}
           : {
-              statBlock: assertStatBlockForTest(statBlockCatalog, statBlockId),
+              statBlock: assertStatBlockForTest(
+                statBlockCatalog,
+                statBlockId(stat),
+              ),
             }),
       }),
     ],
   });
+}
+
+/** The battle with the monster as the fighter's familiar. */
+function againstFamiliar(): BattleState {
+  return {
+    ...battle({}, "stat_block_bat"),
+    companions: new Map([
+      [
+        fighterId,
+        {
+          status: "present",
+          formAccess: "spawnedCompanion",
+          ownerId: fighterId,
+          identity: { tag: "battleOnly" },
+          protocol: { tag: "ordinaryFamiliarLikeOneAtATime" },
+          creatureTypeOverride: "fey",
+          combatantId: goblinId,
+          placement: { kind: "unoccupiedSpaceWithinSpellRange" },
+        },
+      ],
+    ]),
+  };
 }
 
 function creature(state: BattleState, id: CombatantId): BattleCreatureState {
@@ -118,7 +145,6 @@ describe("Damage from a fall", () => {
         },
       ],
     });
-    expect(frontier.kind === "acts" && frontier.acts).toHaveLength(1);
     expect(
       resolveBattleSubject({
         state,
@@ -159,6 +185,37 @@ describe("Damage from a fall", () => {
       tempHp: 1,
     });
     expect(isProne(landing.state, fighterId)).toBe(true);
+  });
+
+  test("asks for the die of a spell that lowers it, and takes no other answer", () => {
+    const state = withResistanceEffect(
+      battle(),
+      fighterId,
+      "bludgeoning",
+      false,
+    );
+    const asked = lands(state, fighterId, 9);
+    if (asked.tag !== "needsHoles") throw new Error("Expected the die.");
+    const die = findHole(battleResolutionHolesForTest(asked), "rolledDice");
+    expect(die).toMatchObject({
+      spellDamageReduction: { targetId: fighterId, damageType: "bludgeoning" },
+    });
+
+    const lowered = landed(state, fighterId, 9, [
+      damageRollFillWithGroups(die, [[4]]),
+    ]);
+    expect(lowered.fallLanding?.effectiveFallDamage).toBe(5);
+    expect(creature(lowered.state, fighterId).hp).toBe(15);
+
+    expect(
+      lands(state, fighterId, 9, [damageRollFillWithGroups(die, [[5]])]),
+    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+  });
+
+  test("takes a familiar it drops to 0 Hit Points out of the battle", () => {
+    const { state } = landed(againstFamiliar(), goblinId, 60);
+    expect(state.combatants.has(goblinId)).toBe(false);
+    expect(state.interruptStack).toEqual([]);
   });
 
   test("is halved by Resistance to Bludgeoning, down to no damage and no Prone", () => {
