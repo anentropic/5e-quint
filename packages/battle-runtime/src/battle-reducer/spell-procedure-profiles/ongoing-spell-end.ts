@@ -1,6 +1,11 @@
 import { frightenedRollHasDisadvantage } from "../frightened-source-sight.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
-import { combatantIdsOnBattlefield } from "../away-from-battlefield.ts";
+import { DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET } from "../../active-effect/execution-vocabulary.ts";
+import {
+  combatantIdsOnBattlefield,
+  combatantOnBattlefield,
+} from "../away-from-battlefield.ts";
+import { factAnswersRequest } from "../chosen-target-fact.ts";
 import { abilityCheckD20RollModifierHoleField } from "../d20-roll-modifier-terms.ts";
 import { spellAdmissionActionCost } from "./profile.ts";
 import { maybeOpenSpellCastReactionWindow } from "../spell-cast-reaction-window.ts";
@@ -144,7 +149,7 @@ const ONGOING_SPELL_END_TARGET_KINDS = [
   "object",
   "magical_effect",
 ] as const;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Canonical source for OngoingSpellEndFailedFact.
+// oxlint-disable-next-line dnd/type-only-unused -- Canonical source for OngoingSpellEndFailedFact.
 const ONGOING_SPELL_END_FAILED_FACTS = [
   "mechanics",
   "level",
@@ -952,9 +957,23 @@ type TrackedDispellableOngoingSpellActiveEffect = Extract<
     readonly kind:
       | "spellObjectContactDamage"
       | "spatialMeleeSpellAttackProxy"
-      | "spellDamageZeroHitPointProtection";
+      | SpellOnItsTargetEffect["kind"];
   }
 >;
+
+/** A spell effect on its target, which Dispel Magic ends there. */
+type SpellOnItsTargetEffect = Extract<
+  BattleActiveEffect,
+  { readonly kind: (typeof DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET)[number] }
+>;
+
+function isSpellOnItsTarget(
+  effect: BattleActiveEffect,
+): effect is SpellOnItsTargetEffect {
+  return DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET.some(
+    (kind) => kind === effect.kind,
+  );
+}
 
 type SpellEndTargetStateEffect = Extract<
   BattleActiveEffect,
@@ -991,10 +1010,6 @@ type OngoingSpellEndDispelException =
     }
   | {
       readonly kind: "notException";
-    }
-  | {
-      readonly kind: "invalid";
-      readonly message: string;
     };
 
 function ongoingSpellTargetChoiceHole(
@@ -1011,7 +1026,24 @@ function ongoingSpellTargetChoiceHole(
     casterId,
     procedureRef: invocation.sourceProcedureRef,
     rangeFeet: invocation.rangeFeet,
+    targetSpatialFactRequest: ongoingSpellTargetFactRequest(
+      casterId,
+      invocation,
+    ),
     choices: ongoingSpellTargetChoices(state),
+  };
+}
+
+/** What the table has to confirm of the target, besides which one it is. */
+function ongoingSpellTargetFactRequest(
+  casterId: CombatantId,
+  invocation: BattleExecutableSpellInvocation<OngoingSpellEndInvocation>,
+): BattleOngoingSpellTargetChoiceHole["targetSpatialFactRequest"] {
+  return {
+    kind: "ongoingSpellTargetWithinRange",
+    casterId,
+    sourceProcedureRef: invocation.sourceProcedureRef,
+    rangeFeet: invocation.rangeFeet,
   };
 }
 
@@ -1040,11 +1072,10 @@ function ongoingSpellTargetMatchesFact(input: {
   readonly target: BattleOngoingSpellTarget;
 }): boolean {
   return (
-    input.fact.kind === "ongoingSpellTargetWithinRange" &&
-    input.fact.casterId === input.casterId &&
-    input.fact.sourceProcedureRef === input.invocation.sourceProcedureRef &&
-    Number(input.fact.rangeFeet) <= Number(input.invocation.rangeFeet) &&
-    ongoingSpellTargetEquals(input.fact.target, input.target)
+    factAnswersRequest(
+      input.fact,
+      ongoingSpellTargetFactRequest(input.casterId, input.invocation),
+    ) && ongoingSpellTargetEquals(input.fact.target, input.target)
   );
 }
 
@@ -1082,6 +1113,17 @@ function resolveOngoingSpellEndSpellAct(input: {
   }
   /* v8 ignore stop -- @preserve */
   const selectedTarget = input.fillSet.ongoingSpellTarget.target;
+  if (
+    !ongoingSpellTargetChoices(input.input.state).some((choice) =>
+      ongoingSpellTargetEquals(choice, selectedTarget),
+    )
+  ) {
+    return invalidResult(
+      input.input.state,
+      "invalidFill",
+      "Ongoing spell target must be one of the offered targets.",
+    );
+  }
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (
     !input.fillSet.ongoingSpellTarget.spatialFacts.some((fact) =>
@@ -1111,19 +1153,7 @@ function resolveOngoingSpellEndSpellAct(input: {
     return spellCastReactionWindow;
   }
 
-  const dispelException = ongoingSpellEndDispelException(
-    input.input.state,
-    selectedTarget,
-  );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (dispelException.kind === "invalid") {
-    return invalidResult(
-      input.input.state,
-      "invalidFill",
-      dispelException.message,
-    );
-  }
-  /* v8 ignore stop -- @preserve */
+  const dispelException = ongoingSpellEndDispelException(selectedTarget);
   if (dispelException.kind === "magicSuppressionAuraNoEffect") {
     return resolveOngoingSpellEndDispelException({
       state: input.input.state,
@@ -1340,7 +1370,6 @@ function battleWithoutDispelledEffects(
 }
 
 function ongoingSpellEndDispelException(
-  state: BattleState,
   target: BattleOngoingSpellTarget,
 ): OngoingSpellEndDispelException {
   if (target.kind !== "magicalEffect") {
@@ -1349,31 +1378,7 @@ function ongoingSpellEndDispelException(
   if (target.effect.kind !== "magicSuppressionEmanation") {
     return { kind: "notException" };
   }
-  return activeMagicSuppressionAuraMatchesTarget(state, target.effect)
-    ? {
-        kind: "magicSuppressionAuraNoEffect",
-        effect: target.effect,
-      }
-    : {
-        kind: "invalid",
-        message:
-          "Ongoing-spell ending suppression target must reference an active aura.",
-      };
-}
-
-function activeMagicSuppressionAuraMatchesTarget(
-  state: BattleState,
-  target: MagicSuppressionEmanationOngoingSpellEffectRef,
-): boolean {
-  const source = state.combatants.get(target.sourceCombatantId);
-  const effect = source?.activeEffects.find(
-    (candidate) => candidate.effectRef === target.effectRef,
-  );
-  return (
-    effect?.kind === "magicSuppressionEmanation" &&
-    effect.areaId === target.areaId &&
-    effect.sourceCombatantId === target.sourceCombatantId
-  );
+  return { kind: "magicSuppressionAuraNoEffect", effect: target.effect };
 }
 
 function resolveOngoingSpellEndDispelException(input: {
@@ -1531,8 +1536,12 @@ function activeEffectOngoingSpellTargets(
   } satisfies BattleOngoingSpellTarget;
   if (effect.kind === "spellObjectContactDamage")
     return [{ kind: "object", objectId: effect.objectId }, targetedEffect];
-  if (effect.kind === "spellDamageZeroHitPointProtection")
-    return [{ kind: "combatant", combatantId: ownerId }, targetedEffect];
+  if (isSpellOnItsTarget(effect))
+    // A spell on a creature that isn't on the battlefield is as far out of
+    // reach as the creature (ASSUMPTIONS.md A119 and A173).
+    return combatantOnBattlefield(state, ownerId) === undefined
+      ? []
+      : [{ kind: "combatant", combatantId: ownerId }, targetedEffect];
   return [targetedEffect];
 }
 
@@ -1684,8 +1693,7 @@ function trackedActiveEffectSourceSpellLevel(
   combatant: BattleCreatureState,
   effect: TrackedDispellableOngoingSpellActiveEffect,
 ): BattleSpellEffectLevel | undefined {
-  if (effect.kind === "spellDamageZeroHitPointProtection")
-    return effect.sourceSpellLevel;
+  if (isSpellOnItsTarget(effect)) return effect.sourceSpellLevel;
   if (combatant.origin.kind !== "character") return undefined;
   if (effect.sourceCombatantId !== combatant.combatantId) return undefined;
   const source = characterRetainedSpellProcedureExecution(
@@ -1748,10 +1756,7 @@ function dispellableActiveEffectMatchesOngoingTarget(
     );
   }
   if (target.kind === "combatant") {
-    return (
-      effect.kind === "spellDamageZeroHitPointProtection" &&
-      target.combatantId === ownerId
-    );
+    return isSpellOnItsTarget(effect) && target.combatantId === ownerId;
   }
   return effect.kind === "spellObjectContactDamage"
     ? effect.objectId === target.objectId
@@ -1819,7 +1824,7 @@ function isTrackedDispellableOngoingSpellActiveEffect(
   return (
     effect.kind === "spellObjectContactDamage" ||
     effect.kind === "spatialMeleeSpellAttackProxy" ||
-    effect.kind === "spellDamageZeroHitPointProtection"
+    isSpellOnItsTarget(effect)
   );
 }
 
