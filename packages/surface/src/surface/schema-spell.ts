@@ -9000,6 +9000,7 @@ export const CreatureDismissalSchema = Schema.Struct({
     }),
   ]),
   caster0Hp: optionalExact(Schema.Literal("disappears")),
+  casterDies: optionalExact(Schema.Literal("disappears")),
   manualDismiss: optionalExact(
     Schema.Literals(["magic_action", "bonus_action", "never"]),
   ),

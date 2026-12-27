@@ -239,6 +239,7 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
   },
   seeInvisibleObserverSight: { executionClass: "actionCast" },
   selfTeleport: { executionClass: "bonusActionCast" },
+  creatureSummoning: { executionClass: "actionCast" },
   selfTransformationMode: { executionClass: "actionCast" },
   triggeredArmorDefense: { executionClass: "triggeredReactionOrActionCast" },
   saveGatedTurnConstraintBundle: { executionClass: "actionCast" },
