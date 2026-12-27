@@ -1,5 +1,6 @@
 import { frightenedRollHasDisadvantage } from "../frightened-source-sight.ts";
 import { leveledSpellInvocationOptions } from "./profile.ts";
+import { DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET } from "../../active-effect/execution-vocabulary.ts";
 import { combatantIdsOnBattlefield } from "../away-from-battlefield.ts";
 import { factAnswersRequest } from "../chosen-target-fact.ts";
 import { abilityCheckD20RollModifierHoleField } from "../d20-roll-modifier-terms.ts";
@@ -953,9 +954,23 @@ type TrackedDispellableOngoingSpellActiveEffect = Extract<
     readonly kind:
       | "spellObjectContactDamage"
       | "spatialMeleeSpellAttackProxy"
-      | "spellDamageZeroHitPointProtection";
+      | SpellOnItsTargetEffect["kind"];
   }
 >;
+
+/** A spell effect on its target, which Dispel Magic ends there. */
+type SpellOnItsTargetEffect = Extract<
+  BattleActiveEffect,
+  { readonly kind: (typeof DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET)[number] }
+>;
+
+function isSpellOnItsTarget(
+  effect: BattleActiveEffect,
+): effect is SpellOnItsTargetEffect {
+  return DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET.some(
+    (kind) => kind === effect.kind,
+  );
+}
 
 type SpellEndTargetStateEffect = Extract<
   BattleActiveEffect,
@@ -1548,7 +1563,7 @@ function activeEffectOngoingSpellTargets(
   } satisfies BattleOngoingSpellTarget;
   if (effect.kind === "spellObjectContactDamage")
     return [{ kind: "object", objectId: effect.objectId }, targetedEffect];
-  if (effect.kind === "spellDamageZeroHitPointProtection")
+  if (isSpellOnItsTarget(effect))
     return [{ kind: "combatant", combatantId: ownerId }, targetedEffect];
   return [targetedEffect];
 }
@@ -1701,8 +1716,7 @@ function trackedActiveEffectSourceSpellLevel(
   combatant: BattleCreatureState,
   effect: TrackedDispellableOngoingSpellActiveEffect,
 ): BattleSpellEffectLevel | undefined {
-  if (effect.kind === "spellDamageZeroHitPointProtection")
-    return effect.sourceSpellLevel;
+  if (isSpellOnItsTarget(effect)) return effect.sourceSpellLevel;
   if (combatant.origin.kind !== "character") return undefined;
   if (effect.sourceCombatantId !== combatant.combatantId) return undefined;
   const source = characterRetainedSpellProcedureExecution(
@@ -1765,10 +1779,7 @@ function dispellableActiveEffectMatchesOngoingTarget(
     );
   }
   if (target.kind === "combatant") {
-    return (
-      effect.kind === "spellDamageZeroHitPointProtection" &&
-      target.combatantId === ownerId
-    );
+    return isSpellOnItsTarget(effect) && target.combatantId === ownerId;
   }
   return effect.kind === "spellObjectContactDamage"
     ? effect.objectId === target.objectId
@@ -1836,7 +1847,7 @@ function isTrackedDispellableOngoingSpellActiveEffect(
   return (
     effect.kind === "spellObjectContactDamage" ||
     effect.kind === "spatialMeleeSpellAttackProxy" ||
-    effect.kind === "spellDamageZeroHitPointProtection"
+    isSpellOnItsTarget(effect)
   );
 }
 

@@ -2,6 +2,16 @@
 
 ## 0.2.0 — unreleased
 
+- Added: Phantasmal Force runs in battle (new spell procedure `saveGatedPhantasm`, new
+  active effect `phantasm`). A target that fails its Intelligence save perceives
+  a phantasm while the caster concentrates. It can take the new action
+  `studyPhantasm` (MCP tool `study_phantasm`), whose Intelligence (Investigation)
+  check ends the spell. Once on each of its turns the caster can use the new
+  command `dealPhantasmDamage` (MCP tool `deal_phantasm_damage`) for 2d8 Psychic
+  damage, and the table says whether the phantasm is dangerous and how far the
+  target is from it. Dispel Magic can end it. The readings are in ASSUMPTIONS A207.
+- Fixed: a battle with Dispel Magic's ability check open on a creature with Death
+  Ward couldn't be saved and opened again.
 - Changed: a `triggeredUseDecision` after a hit names its spell or feature in
   `label`, and what a casting of the spell costs: "Use Sneak Attack with this
   hit's damage roll", "Use Divine Smite (Level 2 Spell Slot) with this hit's

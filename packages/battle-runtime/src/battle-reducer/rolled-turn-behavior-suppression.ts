@@ -135,6 +135,7 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   linkedDefenseResistanceDamageShareSeparation: "neither",
   fixedCostMovementReplacement: "move",
   grantedAreaSaveDamageAction: "action",
+  dealPhantasmDamage: "neither",
   replaceSelfTransformationMode: "action",
   executeCompelledGrovel: "neither",
   executeCompelledDrop: "neither",
