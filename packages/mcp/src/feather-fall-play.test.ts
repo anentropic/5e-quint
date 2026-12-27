@@ -16,7 +16,10 @@ import {
   flyingWarlockSorcererAndOgre,
   slowsTheFaller,
 } from "./caster-battles.test-support.ts";
-import { castsAtWilling } from "./damage-reaction-answers.test-support.ts";
+import {
+  castsAtWilling,
+  landsFor,
+} from "./damage-reaction-answers.test-support.ts";
 import {
   CASTER,
   casts,
@@ -71,7 +74,8 @@ describe.each(SURFACES)(
         expect(offeredCommands(fell)).toEqual([]);
         expect(reactionIsAvailable(fell, first)).toBe(true);
         expect(reactionIsAvailable(fell, other)).toBe(true);
-        await expect(lands(table)).rejects.toThrow("Not among");
+        // The fall was not slowed, so it lands and deals its damage.
+        await table.act(casts("Resolve the fall landing"), [landsFor(3)]);
         await table.goesOn();
       });
     });
