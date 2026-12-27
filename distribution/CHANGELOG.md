@@ -2,6 +2,23 @@
 
 ## 0.2.0 — unreleased
 
+- Daylight runs in battle, through a new spell procedure, `sunlightEmission`.
+  Its area fill, `sunlightArea`, names the point or the object that the sunlight
+  comes from and the magical Darkness of level 3 or lower that it reaches, which
+  the cast ends. The light is a `spellLightEmitter` for an hour, without
+  Concentration. Its `emission` has `sunlight: true`; its `attachment` can be the
+  new kind `area`, a point, which opaque cover doesn't block. Dispel Magic and
+  Antimagic Field work on it. Darkness of level 3 or lower cast into it names the
+  sunlight in `spellCreatedLightOverlaps` and is dispelled at once. The area
+  question lists what the answer can name: `spellCreatedDarknessOverlapChoices`
+  for Daylight, each with its `areaId`, and `spellCreatedLightOverlapChoices` for
+  Darkness, each with its light's `attachment`. When the two come to overlap
+  later, `endPersistentAreaTraitForEnvironment` ends the Darkness (ASSUMPTIONS
+  A168). A Glyph of Warding can't store Daylight yet.
+- An act that disperses a spell's area names the area in its summary, so two areas
+  of one spell can be told apart.
+- Fixed: `endPersistentAreaTraitForEnvironment` ended its caster's Concentration
+  on another spell when the area came from a Glyph of Warding.
 - Changed: a `triggeredUseDecision` after a hit names its spell or feature in
   `label`, and what a casting of the spell costs: "Use Sneak Attack with this
   hit's damage roll", "Use Divine Smite (Level 2 Spell Slot) with this hit's

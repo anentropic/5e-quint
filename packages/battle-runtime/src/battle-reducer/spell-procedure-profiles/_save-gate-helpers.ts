@@ -6118,7 +6118,12 @@ export function areaSaveGateSpellRangeFeet(
   range: BattleSpellAdmissionSource["mechanics"]["range"],
   targeting: Exclude<
     SpellTargeting,
-    { readonly kind: "singleCombatant" | "singleCreatureOrObject" }
+    {
+      readonly kind:
+        | "singleCombatant"
+        | "singleCreatureOrObject"
+        | "pointOrObjectOriginSphere";
+    }
   >,
 ): MovementFeet | null {
   return Match.value(targeting).pipe(
