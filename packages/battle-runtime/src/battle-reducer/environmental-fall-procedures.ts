@@ -1,3 +1,4 @@
+import { fallingCreatureReactionRequestsField } from "./falling-creature-reaction-requests.ts";
 import {
   holeId,
   holeInstanceKey,
@@ -175,6 +176,7 @@ type ResolveGrantedFlightEndSubject = Extract<
 >;
 
 export function grantedFlightEndDispositionHole(
+  state: BattleState,
   frame: BattleFlySpeedGrantEndFallCleanupFrame,
 ): BattleGrantedFlightEndDispositionHole {
   const sourceKey =
@@ -188,6 +190,7 @@ export function grantedFlightEndDispositionHole(
     targetId: frame.targetId,
     holeId: holeId(protocolId),
     holeInstanceKey: holeInstanceKey(protocolId),
+    ...fallingCreatureReactionRequestsField(state),
   };
 }
 
@@ -205,7 +208,7 @@ export function resolveGrantedFlightEndSubject(input: {
       "Resolve the current granted flight end.",
     );
   }
-  const hole = grantedFlightEndDispositionHole(frame);
+  const hole = grantedFlightEndDispositionHole(state, frame);
   const [fill] = fills;
   if (fill === undefined) return needsHolesResult(state, subject, [hole]);
   if (
