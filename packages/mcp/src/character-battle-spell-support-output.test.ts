@@ -118,9 +118,9 @@ function rootWithRefusedCureWounds(): {
   };
 }
 
-test("a Cleric with Silence, Daylight and Remove Curse prepared starts a battle, which runs none of them", () => {
+test("a Cleric with Daylight and Remove Curse prepared starts a battle, which runs neither", () => {
   const root = createMcpPlaySessionRoot();
-  const spellIds = ["silence", "daylight", "remove_curse"];
+  const spellIds = ["daylight", "remove_curse"];
   const draft = clericFiveDraft(root, spellIds);
   handleToolCall(root, "finalize_character", { draftId: draft.draftId });
   const detail = Schema.decodeUnknownSync(CharacterSessionDetailOutputSchema)(

@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 289,
-    "covered": 272,
+    "total": 290,
+    "covered": 273,
     "open": 10,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 241,
+      "battle": 242,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 272,
+      "covered": 273,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 5,
       "needs-surface-evidence": 0,
@@ -10332,6 +10332,41 @@
         ".references/srd-5.2.1/rules-glossary.md#Attack Roll"
       ],
       "title": "An ordinary projectile launched at a target behind a standing wall of wind misses, whatever its attack roll shows"
+    },
+    {
+      "id": "BATTLE.SPELL.SOUNDLESS_AREA",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/soundless-area.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-soundless-area.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/soundless-area.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-silence.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-soundless-area"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/soundless-area.ts",
+        "packages/battle-runtime/src/battle-reducer/soundless-area.ts",
+        "packages/battle-runtime/src/battle-reducer/soundless-area-report.ts",
+        "packages/battle-runtime/src/battle-reducer/soundless-area-spellcasting.ts",
+        "packages/battle-runtime/src/battle-reducer/soundless-area-cast-discovery.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [".references/srd-5.2.1/spells.md#Silence"],
+      "title": "Battle spell's soundless area gives the creatures entirely inside it Immunity to Thunder damage and the Deafened condition, and no spell with a Verbal component can be cast there"
     }
   ],
   "battleHoleFrontier": [
@@ -14497,6 +14532,10 @@
     {
       "obligationIds": ["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"],
       "profileId": "unit-feature.giant-ancestry-damage-taken"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.SOUNDLESS_AREA"],
+      "profileId": "spell.invocation-soundless-area"
     }
   ],
   "qntOwnerRoles": [
@@ -19914,6 +19953,18 @@
       "obligationIds": ["BATTLE.SPELL.WEB_RESTRAINT_HAZARD_LIFECYCLE"],
       "ownerPath": "packages/battle-runtime/battle-runtime-web-battle.qnt",
       "role": "semantic-core"
+    },
+    {
+      "evidence": "Pure rules for which creatures an area silences, the Thunder damage they take, their Deafened condition, the casts they can't make, a casting, a report of who is inside, and how the area ends.",
+      "obligationIds": ["BATTLE.SPELL.SOUNDLESS_AREA"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for creatures inside and outside, Thunder and other damage, every cast with and without a Verbal component and Subtle Spell, a suppressed area, a report about one of two areas, two areas around the same creature, one area for each caster, and the last round.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core-examples.qnt",
+      "role": "proof-only"
     }
   ],
   "qntRegistry": [
@@ -22391,6 +22442,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-slow-stat-block-multiattack-core.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core.qnt",
       "role": "semantic-core"
     },
     {
@@ -31576,6 +31637,34 @@
         "packages/shared-algebras/proofs/rule-core/class-feature-prepared-spells.qnt"
       ],
       "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "membership",
+        "exists",
+        "map",
+        "filter",
+        "pure-def",
+        "constant-val",
+        "int",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.SPELL.SOUNDLESS_AREA",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-soundless-area-core.qnt"
+      ],
+      "status": "generation-subset-clean"
     }
   ],
   "generatorReadinessBacklog": [],
@@ -31927,6 +32016,7 @@
     "spell.invocation-sleep-target-admission",
     "spell.invocation-sleet-storm-area-hazard",
     "spell.invocation-slow-active-penalties",
+    "spell.invocation-soundless-area",
     "spell.invocation-spatial-manifestation-save-damage",
     "spell.invocation-spell-created-held-object",
     "spell.invocation-spell-hosted-weapon-attack",

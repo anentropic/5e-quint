@@ -1108,6 +1108,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.reportSoundlessAreaOccupants": account(
+      "operation",
+      "runtimeCommand.reportSoundlessAreaOccupants",
+      at(
+        "packages/battle-runtime/src/battle-reducer/soundless-area-report.ts",
+        "resolveSoundlessAreaOccupantsReport",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.reportEmanationAuraMembers": account(
       "operation",
       "runtimeCommand.reportEmanationAuraMembers",
@@ -3045,6 +3054,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    soundlessArea: account(
+      "dispatch",
+      "soundlessArea",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     makeStable: account(
       "dispatch",
       "makeStable",
@@ -3788,6 +3806,15 @@ export const OPERATION_ACCOUNTING = {
     magicalDarknessPointOrigin: account(
       "operation",
       "cast:magicalDarknessPointOrigin",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    soundlessArea: account(
+      "operation",
+      "cast:soundlessArea",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

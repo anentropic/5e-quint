@@ -210,7 +210,6 @@ describe("character spell procedure admission result", () => {
         ["suggestion", "wizard"],
         ["greater_restoration", "cleric"],
         ["telepathic_bond", "wizard"],
-        ["silence", "cleric"],
         ["daylight", "cleric"],
         ["remove_curse", "cleric"],
       ] as const
