@@ -1,5 +1,5 @@
 // A Reaction's damage ends a flight: the Reaction and the move it interrupted
-// finish, and then the table says how the creature falls.
+// finish, and then the table says how the creature falls and what it takes.
 import { describe, expect, it } from "vitest";
 import {
   attacksFrom,
@@ -29,6 +29,7 @@ import {
   hitPointsOf,
   offeredCommands,
 } from "./damage-reaction-table.test-support.ts";
+import type { Played } from "./damage-reaction-played.test-support.ts";
 
 const takesFlight = (table: Table) =>
   table.act(({ label }) => label.includes("Draconic Flight"), []);
@@ -55,15 +56,33 @@ const falls: Answer = (hole) =>
 
 const fellsIt = [hits, rollsTwos, declines, dealsOrdinaryDamage];
 
-/** The only thing left to do is to say how the creature falls. */
-async function onlyTheFallIsLeft(table: Table): Promise<void> {
-  const acts = await table.acts();
-  expect(acts).toHaveLength(1);
+const landsFor =
+  (amount: number): Answer =>
+  (hole) =>
+    hole.kind === "fallDamageLanding"
+      ? { value: { kind: "rawFallDamage", amount } }
+      : undefined;
+
+/** The only thing left to do, which asks this one question. */
+async function takesTheOneAct(
+  table: Table,
+  question: string,
+  answer: Answer,
+): Promise<Played> {
+  expect(await table.acts()).toHaveLength(1);
   const questions: Json[] = [];
-  await table.act(() => true, [noting(questions), falls]);
-  expect(questions.map(({ kind }) => kind)).toEqual([
-    "grantedFlightEndDisposition",
-  ]);
+  const played = await table.act(() => true, [noting(questions), answer]);
+  expect(questions.map(({ kind }) => kind)).toEqual([question]);
+  return played;
+}
+
+/**
+ * All that is left to do is to say that the creature falls, and then what the
+ * fall deals to it.
+ */
+async function fallsAndLands(table: Table, damage: number): Promise<Played> {
+  await takesTheOneAct(table, "grantedFlightEndDisposition", falls);
+  return takesTheOneAct(table, "fallDamageLanding", landsFor(damage));
 }
 
 // rules-glossary.md, Flying: "While flying, you fall if you have the
@@ -81,7 +100,7 @@ describe.each(SURFACES)("a flight on the %s surface", (surface) => {
       );
       const felled = await table.react(provoked, "opportunityAttack", fellsIt);
       expect(hitPointsOf(felled, DRAGONBORN)).toBe(0);
-      await onlyTheFallIsLeft(table);
+      expect(hitPointsOf(await fallsAndLands(table, 7), DRAGONBORN)).toBe(0);
       await table.goesOn();
     });
   });
@@ -96,7 +115,7 @@ describe.each(SURFACES)("a flight on the %s surface", (surface) => {
       );
       const felled = await table.react(provoked, "opportunityAttack", fellsIt);
       expect(offeredCommands(felled)).toEqual([]);
-      await onlyTheFallIsLeft(table);
+      expect(hitPointsOf(await fallsAndLands(table, 7), DRAGONBORN)).toBe(0);
       await table.goesOn();
     });
   });
@@ -118,7 +137,11 @@ describe.each(SURFACES)("a flight on the %s surface", (surface) => {
       ]);
       expect(offeredCommands(struck)).toEqual(["opportunityAttack"]);
       await table.react(struck, "opportunityAttack", [misses]);
-      await onlyTheFallIsLeft(table);
+      const landed = await fallsAndLands(table, 7);
+      // rules-glossary.md, "Falling [Hazard]": the damage comes at the end of the fall.
+      expect(hitPointsOf(landed, CASTER)).toBe(
+        Number(hitPointsOf(struck, CASTER)) - 7,
+      );
       await table.goesOn();
     });
   });
@@ -135,7 +158,7 @@ describe.each(SURFACES)("a flight on the %s surface", (surface) => {
         ...fellsIt,
       ]);
       expect(hitPointsOf(felled, DRAGONBORN)).toBe(0);
-      await onlyTheFallIsLeft(table);
+      expect(hitPointsOf(await fallsAndLands(table, 7), DRAGONBORN)).toBe(0);
       await table.goesOn();
     });
   });

@@ -896,7 +896,7 @@ function resolveFallInterruptCheckpoint(
   input: AdmittedBattleResolutionInput,
   frame: Extract<
     NonNullable<ReturnType<typeof currentInterruptFrame>>,
-    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLanding" }
   >,
 ): BattleResolutionResult {
   if (frame.objectOutcomes === undefined) {
@@ -916,7 +916,7 @@ function resolveFallInterruptCheckpointWork(
   { state, subject, fills }: AdmittedBattleResolutionInput,
   frame: Extract<
     NonNullable<ReturnType<typeof currentInterruptFrame>>,
-    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLanding" }
   >,
 ): BattleResolutionResult {
   if (frame.kind === "grantedFlightEndFallCleanup") {

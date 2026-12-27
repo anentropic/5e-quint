@@ -12,15 +12,15 @@ import {
   type BattleState,
   type CombatantId,
   openCreatureFallsInterruptWindow,
-  resolveFallDamageLanding,
+  resolveBattleSubject,
 } from "./index.ts";
+import { rawFallDamageFill } from "./fall-damage.test-support.ts";
 import {
   characterBattleFeatureInitForTest,
   battleFrontierInterruptDecisionForState,
   battleId,
   characterSeed,
   combatantId,
-  damageAmount,
   findHole,
   hasCondition,
   interruptDecisionFill,
@@ -109,20 +109,22 @@ function resolveSlowFallScenario(input: {
   const reactionState = resolveSlowFallReaction(
     battleWithSlowFallMonk({ level: input.level }),
   );
-  const landing = resolveFallDamageLanding({
+  const landing = resolveBattleSubject({
     state: reactionState,
-    targetId: monkId,
-    fallDamage: {
-      kind: "rawFallDamage",
-      amount: damageAmount(input.rawFallDamage),
+    subject: {
+      tag: "runtimeCommand",
+      command: "resolveFallDamageLanding",
+      actorId: monkId,
+      targetId: monkId,
     },
+    fills: [rawFallDamageFill(monkId, input.rawFallDamage)],
   });
-  if (landing.tag !== "landed") {
+  if (landing.tag !== "resolved" || landing.fallLanding === undefined) {
     throw new Error("Expected Slow Fall landing resolution.");
   }
   return projectBattleState(
     landing.state,
-    Number(landing.effectiveFallDamage),
+    Number(landing.fallLanding.effectiveFallDamage),
     input.lastResult,
   );
 }

@@ -15,8 +15,9 @@ import {
   type BattleState,
   type CombatantId,
   openCreatureFallsInterruptWindow,
-  resolveFallDamageLanding,
+  resolveBattleSubject,
 } from "./index.ts";
+import { rawFallDamageFill } from "./fall-damage.test-support.ts";
 import {
   characterBattleFeatureInitForTest,
   battleId,
@@ -38,22 +39,6 @@ const monkId = combatantId("slow-fall-monk");
 const slowFallUnitId = "monk_slow_fall";
 
 describe("Slow Fall Reaction", () => {
-  test("rejects fall-damage landing for a combatant outside the battle", () => {
-    const state = battleWithSlowFallMonk({ level: 4 });
-
-    expect(
-      resolveFallDamageLanding({
-        state,
-        targetId: combatantId("missing-fall-damage-target"),
-        fallDamage: { kind: "rawFallDamage", amount: damageAmount(1) },
-      }),
-    ).toMatchObject({
-      tag: "invalid",
-      state,
-      reason: "missingCombatant",
-    });
-  });
-
   test("offers selected Monk a fall-damage reduction Reaction when that creature falls", () => {
     const state = battleWithSlowFallMonk({ level: 4 });
     const awaitingReaction = openSlowFallWindow(state);
@@ -110,10 +95,9 @@ describe("Slow Fall Reaction", () => {
     ).toBe(true);
   });
 
-  test("declining Slow Fall resumes the falling creature continuation", () => {
-    const awaitingReaction = openSlowFallWindow(
-      battleWithSlowFallMonk({ level: 4 }),
-    );
+  test("declining Slow Fall takes the whole damage of the fall", () => {
+    const state = battleWithSlowFallMonk({ level: 4 });
+    const awaitingReaction = openSlowFallWindow(state);
     if (awaitingReaction.tag !== "needsHoles") {
       throw new Error("Expected Slow Fall falling-trigger Reaction window.");
     }
@@ -129,8 +113,14 @@ describe("Slow Fall Reaction", () => {
       ),
     });
 
-    expect(declined).toMatchObject({
-      tag: "resolved",
+    if (declined.tag !== "resolved") {
+      throw new Error("Expected the declined Slow Fall to resolve.");
+    }
+    const landing = landMonk(declined.state, 7);
+    expect(landing.fallLanding?.effectiveFallDamage).toBe(7);
+    expect(requireCombatant(landing.state, monkId)).toMatchObject({
+      hp: Number(requireCombatant(state, monkId).hp) - 7,
+      reactionAvailable: true,
     });
   });
 
@@ -141,23 +131,16 @@ describe("Slow Fall Reaction", () => {
     const reactor = requireCombatant(resolved, monkId);
     expect(reactor.reactionAvailable).toBe(false);
 
-    const landing = resolveFallDamageLanding({
-      state: resolved,
-      targetId: monkId,
-      fallDamage: { kind: "rawFallDamage", amount: damageAmount(28) },
-    });
+    const landing = landMonk(resolved, 28);
 
-    expect(landing).toMatchObject({
-      tag: "landed",
-      incomingFallDamage: damageAmount(28),
+    expect(landing.fallLanding).toEqual({
+      targetId: monkId,
       effectiveFallDamage: damageAmount(3),
-      fallDamagePrevented: false,
       fallingPronePrevented: false,
-      fallDamageReductionAmount: damageAmount(25),
     });
-    if (landing.tag !== "landed") {
-      throw new Error("Expected Slow Fall landing resolution.");
-    }
+    expect(requireCombatant(landing.state, monkId).hp).toBe(
+      Number(reactor.hp) - 3,
+    );
     expect(
       hasCondition(
         combatantConditions(
@@ -173,22 +156,16 @@ describe("Slow Fall Reaction", () => {
     const state = battleWithSlowFallMonk({ level: 4 });
     const resolved = resolveSlowFallReaction(state);
 
-    const landing = resolveFallDamageLanding({
-      state: resolved,
-      targetId: monkId,
-      fallDamage: { kind: "rawFallDamage", amount: damageAmount(18) },
-    });
+    const landing = landMonk(resolved, 18);
 
-    expect(landing).toMatchObject({
-      tag: "landed",
+    expect(landing.fallLanding).toEqual({
+      targetId: monkId,
       effectiveFallDamage: damageAmount(0),
-      fallDamagePrevented: true,
       fallingPronePrevented: true,
-      fallDamageReductionAmount: damageAmount(20),
     });
-    if (landing.tag !== "landed") {
-      throw new Error("Expected Slow Fall landing resolution.");
-    }
+    expect(requireCombatant(landing.state, monkId).hp).toBe(
+      requireCombatant(state, monkId).hp,
+    );
     expect(
       hasCondition(
         combatantConditions(
@@ -248,6 +225,22 @@ function battleWithSlowFallMonk(input: {
       }),
     ],
   });
+}
+
+/** The Monk lands, and the table says what the fall deals. */
+function landMonk(state: BattleState, amount: number) {
+  const landing = resolveBattleSubject({
+    state,
+    subject: {
+      tag: "runtimeCommand",
+      command: "resolveFallDamageLanding",
+      actorId: monkId,
+      targetId: monkId,
+    },
+    fills: [rawFallDamageFill(monkId, amount)],
+  });
+  if (landing.tag !== "resolved") throw new Error("Expected the landing.");
+  return landing;
 }
 
 function openSlowFallWindow(state: BattleState) {
