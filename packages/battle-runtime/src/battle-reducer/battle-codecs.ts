@@ -1498,6 +1498,11 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     targetId: CombatantId,
   }),
   Schema.Struct({
+    kind: Schema.Literal("mountWithin5Feet"),
+    actorId: CombatantId,
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("woundStancherWithin5Feet"),
     actorId: CombatantId,
     targetId: CombatantId,
@@ -3963,6 +3968,16 @@ const BattleHolePayloadMembers = [
     kind: Schema.Literal("targetSpatialFacts"),
     attachedMonsterReachRequest: Schema.Struct({
       kind: Schema.Literal("monsterDetacherWithin5Feet"),
+      actorId: CombatantId,
+      targetId: CombatantId,
+    }),
+    requiresTableSpatialFact: Schema.Literal(true),
+  }),
+  pairedBattleHoleMember({
+    ...BattleHoleBaseFieldsSchema,
+    kind: Schema.Literal("targetSpatialFacts"),
+    mountReachRequest: Schema.Struct({
+      kind: Schema.Literal("mountWithin5Feet"),
       actorId: CombatantId,
       targetId: CombatantId,
     }),
@@ -8928,6 +8943,7 @@ const BattleActiveEffectOccurrenceLocationSchema = Schema.Union([
 const BattleCreatureSnapshotCommonFields = {
   combatantId: CombatantId,
   summonerId: Schema.optionalKey(CombatantId),
+  mountId: Schema.optionalKey(CombatantId),
   initiative: InitiativeScoreSchema,
   hp: HpSchema,
   maxHp: HpSchema,
@@ -10629,6 +10645,7 @@ function serializedBattleHoleExecutionReferences(
             ),
           ]),
           Match.when({ attachedMonsterReachRequest: Match.any }, () => []),
+          Match.when({ mountReachRequest: Match.any }, () => []),
           Match.when({ noLeapTargetRequest: Match.any }, (hole) => [
             source(
               hole.noLeapTargetRequest.sourceProcedureRef,
@@ -11218,6 +11235,12 @@ function serializedRuntimeCommandReferencePolicy(
       persistentAreaSaveCompositeSave: actorOwned,
       standFromProne: actorOwned,
       dropProne: actorOwned,
+      mountCreature: actorOwned,
+      dismount: actorOwned,
+      moveMount: actorOwned,
+      directMount: actorOwned,
+      standMountFromProne: actorOwned,
+      saveToStayMounted: actorOwned,
       escapeGrappleWithMovement: actorOwned,
       interactWithObject: actorOwned,
       pickUpHeldWeapon: actorOwned,

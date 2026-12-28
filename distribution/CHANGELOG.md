@@ -2,6 +2,17 @@
 
 ## 0.2.0 — unreleased
 
+- Added: mounted combat with the steed of Find Steed (ASSUMPTIONS A213). Six new
+  runtime commands: `mountCreature` (with `mountId`), `dismount`, `moveMount`,
+  `directMount` (with `mountAction`: `dash`, `disengage` or `dodge`),
+  `standMountFromProne` and `saveToStayMounted`. Mounting asks a
+  `targetSpatialFacts` hole for the fact in its `mountReachRequest`, a new fact
+  kind `mountWithin5Feet`. A mounted creature's snapshot has `mountId`, and
+  `move` isn't offered to it. When a rider owes the saving throw against falling
+  off, `saveToStayMounted` is the only act offered, whoever's turn it is. A
+  rider's Readied movement, and movement that a feature gives it, are shorter by
+  half its Speed, which it pays to get off. Other
+  mounts can't be ridden yet, and a Lance is still Two-Handed for a rider.
 - Magic Circle runs in battle, through a new spell procedure,
   `creatureTypeWardedArea`. Its area fill, `creatureTypeWardedArea`, names the
   ward, the caster's view of its point, the creature types, the direction
