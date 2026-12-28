@@ -1210,7 +1210,10 @@ export type ControlledVerticalSuspensionSpellProcedureExecution =
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
     readonly activeEffect: Omit<
-      Omit<ControlledVerticalSuspensionActiveEffect, "altitudeFeet">,
+      Omit<
+        ControlledVerticalSuspensionActiveEffect,
+        "altitudeFeet" | "targetIsWilling"
+      >,
       "sourceProcedureRef" | "effectRef"
     >;
     readonly dc: DcSource;

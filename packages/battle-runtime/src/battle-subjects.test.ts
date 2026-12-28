@@ -346,6 +346,12 @@ describe("BattleSubject identity", () => {
       resolveMeleeHitRetaliatoryDamage: { targetId, retaliatorId: targetId },
       creatureFalls: { fallingCreatureId: targetId },
       detachFromCreature: { effectRef, targetId },
+      mountCreature: { mountId: targetId },
+      dismount: {},
+      moveMount: {},
+      directMount: { mountAction: "dash" },
+      standMountFromProne: {},
+      saveToStayMounted: {},
       endAttachment: { effectRef, targetId },
     } as const satisfies Record<
       BattleRuntimeCommand,

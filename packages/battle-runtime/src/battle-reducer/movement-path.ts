@@ -242,6 +242,15 @@ export function battleMovementPathDragsGrappledCreature(
   );
 }
 
+/** Each creature the mover's grapples drag along some segment, once. */
+export function battleMovementPathDraggedCreatureIds(
+  path: BattleMovementPath,
+): readonly CombatantId[] {
+  return [
+    ...new Set(path.flatMap((segment) => segment.draggedGrappledTargetIds)),
+  ];
+}
+
 /** Whether every segment of the path is climbing. */
 export function battleMovementPathIsClimbing(
   path: BattleMovementPath,

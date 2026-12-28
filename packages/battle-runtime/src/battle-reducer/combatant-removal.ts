@@ -1,4 +1,5 @@
 import { battleWithoutMonsterHoldsWhere } from "./monster-holds.ts";
+import { creatureOnFoot } from "./mounted-combat.ts";
 import { removeFromInitiative } from "@dnd/shared-algebras/initiative-algebra";
 import * as Option from "effect/Option";
 import { Result } from "effect";
@@ -131,7 +132,10 @@ export function removeCombatantsFromBattle(input: {
       .map(([id, combatant]) => [
         id,
         {
-          ...combatant,
+          ...(combatant.riding !== undefined &&
+          removeIds.has(combatant.riding.mountId)
+            ? creatureOnFoot(combatant)
+            : combatant),
           deathTime: deathTimeAfterRemoval(
             combatant.deathTime,
             settled,
