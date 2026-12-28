@@ -13,10 +13,7 @@ import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
 import { projectileDeflectionRequest } from "./projectile-deflection.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
-import {
-  combatantIdsOnBattlefield,
-  combatantsOnBattlefield,
-} from "./away-from-battlefield.ts";
+import { combatantsOnBattlefield } from "./away-from-battlefield.ts";
 import type { EscapableConditionEffect } from "./spell-condition-effects-helpers.ts";
 import type {
   SpellBonusActionStandardAction,
@@ -163,6 +160,7 @@ import { conditionShakeTargetChoices } from "./spell-condition-effects-helpers.t
 import { abilityCheckAbilitySubstitutionsField } from "./ability-check-ability-substitution.ts";
 import { strengthOrDexteritySavingThrowChoices } from "./saving-throw-modifier-collector.ts";
 import { rolledTurnBehaviorAllowsOnlyOneMeleeAttack } from "./rolled-turn-behavior.ts";
+import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
 
 export type BattleHoleFamilyKind = BattleHole["kind"];
 
@@ -884,7 +882,7 @@ export function attackTargetChoices(
   actorId: CombatantId,
   attack: SupportedAttackActionOption,
 ): readonly CombatantId[] {
-  return combatantIdsOnBattlefield(state).filter(
+  return combatantIdsReachableBy(state, actorId).filter(
     (id) =>
       id !== actorId &&
       attackerHoldsLetAttackTarget({
@@ -1236,7 +1234,7 @@ export function grappleTargetChoices(
   ) {
     return [];
   }
-  return combatantIdsOnBattlefield(state).filter((targetId) => {
+  return combatantIdsReachableBy(state, actorId).filter((targetId) => {
     const link = grappleLinkForTarget(state, actorId, targetId, [
       {
         kind: "grappleTargetWithinReach",
@@ -1259,7 +1257,7 @@ export function shoveTargetChoices(
   ) {
     return [];
   }
-  return combatantIdsOnBattlefield(state).filter((targetId) => {
+  return combatantIdsReachableBy(state, actorId).filter((targetId) => {
     const shove = shoveForTarget(state, actorId, targetId, [
       {
         kind: "shoveTargetWithinReach",

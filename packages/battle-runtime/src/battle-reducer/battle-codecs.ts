@@ -1919,6 +1919,7 @@ const BattleOngoingSpellActiveEffectRefSchema = Schema.Struct({
   activeEffectKind: Schema.Literals([
     ...BattleMagicSuppressionActiveEffectKinds,
     "spellEndTargetState",
+    "enclosingBarrier",
     "condition",
   ]),
 });
@@ -11395,7 +11396,8 @@ function serializedSpellcastingAbilityCheckTargetMatchesOccurrence(
               Match.discriminatorsExhaustive("kind")({
                 combatant: ({ combatantId }) =>
                   (activeEffectKind === "spellEndTargetState" ||
-                    activeEffectKind === "condition") &&
+                    activeEffectKind === "condition" ||
+                    activeEffectKind === "enclosingBarrier") &&
                   owner.combatantId === combatantId,
                 object: ({ objectId }) =>
                   activeEffectKind === "spellObjectContactDamage" &&

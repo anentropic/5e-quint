@@ -1316,7 +1316,8 @@ function linkedDefenseResistanceDamageShareCaster(
   if (
     caster === undefined ||
     caster.combatantId === target.combatantId ||
-    Number(caster.hp) === 0
+    Number(caster.hp) === 0 ||
+    barrierSeparates(state, target.combatantId, casterId)
   ) {
     return null;
   }
@@ -2014,6 +2015,7 @@ function applyDamageToZeroHitPointCreature(
 }
 
 import type { HpDamageProjection } from "./battle-runtime-protocol.ts";
+import { barrierSeparates } from "./enclosing-barrier.ts";
 import {
   stateAfterFrostsChill,
   stateWithGiantAncestryDamageUsesSpent,

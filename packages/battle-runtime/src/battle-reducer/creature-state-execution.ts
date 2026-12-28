@@ -376,6 +376,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   spellEndTargetState: nonSpatialActiveEffectOccurrence,
   spellGrantedActionResource: nonSpatialActiveEffectOccurrence,
   controlledVerticalSuspension: nonSpatialActiveEffectOccurrence,
+  enclosingBarrier: nonSpatialActiveEffectOccurrence,
   weaponAttackDamageEnhancement: nonSpatialActiveEffectOccurrence,
   spellMarkedDamageRider: nonSpatialActiveEffectOccurrence,
   spellShapeShiftedForm: nonSpatialActiveEffectOccurrence,

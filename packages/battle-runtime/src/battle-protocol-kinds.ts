@@ -353,7 +353,11 @@ function actionSubjectKind(
     ),
     byAction("stanchWound", () => "actionConditionIntervention" as const),
     byAction("detachCreature", () => "actionConditionIntervention" as const),
-    byAction("extinguishFire", () => "actionConditionIntervention" as const),
+    byAction(
+      "extinguishFire",
+      "rollEnclosingBarrier",
+      () => "actionConditionIntervention" as const,
+    ),
     Match.exhaustive,
   );
 }

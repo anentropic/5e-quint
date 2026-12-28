@@ -170,6 +170,7 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A114](docs/assumptions/spells-items-weapons-and-classes.md#a114-phantasmal-killers-psychic-damage-again-is-a-new-full-roll-of-the-castings-dice): Phantasmal Killer's "Psychic damage again" is a new full roll of the casting's dice
 - [A130](docs/assumptions/spells-items-weapons-and-classes.md#a130-when-bestow-curse-adds-its-1d8-necrotic-damage-and-what-changes-it): When Bestow Curse adds its 1d8 Necrotic damage, and what changes it
 - [A132](docs/assumptions/spells-items-weapons-and-classes.md#a132-a-chromatic-orb-that-hits-a-mirror-image-duplicate-doesnt-leap): A Chromatic Orb that hits a Mirror Image duplicate doesn't leap
+- [A175](docs/assumptions/spells-items-weapons-and-classes.md#a175-what-a-resilient-sphere-stops-and-what-it-leaves-alone): What a Resilient Sphere stops, and what it leaves alone
 - [A179](docs/assumptions/spells-items-weapons-and-classes.md#a179-a-chromatic-orb-doesnt-have-to-leap-to-its-caster): A Chromatic Orb doesn't have to leap to its caster
 - [A180](docs/assumptions/spells-items-weapons-and-classes.md#a180-a-ray-aimed-at-a-familiar-that-is-gone-is-lost): A ray aimed at a familiar that is gone is lost
 
