@@ -246,6 +246,7 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
         projectHoleWithoutPresentationLabel(value),
       hitPointHealingDistribution: (value) =>
         projectHoleWithoutPresentationLabel(value),
+      healingPoolTouch: (value) => projectHoleWithoutPresentationLabel(value),
       interruptDecision: (value) => projectHoleWithoutPresentationLabel(value),
       movement: (value) => projectHoleWithoutPresentationLabel(value),
       movableLightPlacement: (value) =>
@@ -294,8 +295,6 @@ function projectMechanicalHole(hole: BattleHole): BattleMechanicalHole {
       targetingSaveInterdictionOutcome: (value) =>
         projectMechanicalD20Hole(value),
       teleportDestination: (value) =>
-        projectHoleWithoutPresentationLabel(value),
-      accompaniedTeleportation: (value) =>
         projectHoleWithoutPresentationLabel(value),
       temporaryAbilityCheckRollModeActiveEffectCount: (value) =>
         projectHoleWithoutPresentationLabel(value),
@@ -436,6 +435,20 @@ function mechanicalFailedSavingThrowRerollOptions(
           projectNestedPresentationLabel(options.failedSavingThrowRerolls[0]),
         ] as const,
       };
+}
+
+/** A saving throw hole's Reaction reroll options, without their labels. */
+function mechanicalFailedSavingThrowReactionRerollOptions(
+  options: BattleSavingThrowRerollHoleOptions,
+) {
+  if (options.failedSavingThrowReactionRerolls === undefined) return {};
+  const [first, ...rest] = options.failedSavingThrowReactionRerolls;
+  return {
+    failedSavingThrowReactionRerolls: [
+      projectNestedPresentationLabel(first),
+      ...rest.map(projectNestedPresentationLabel),
+    ] as const,
+  };
 }
 
 /** A saving throw hole's choice to succeed on a failure, without its label. */
@@ -609,6 +622,7 @@ function projectMechanicalSavingThrowHole(
   const mechanical = {
     ...withoutLabel,
     ...mechanicalFailedSavingThrowRerollOptions(hole),
+    ...mechanicalFailedSavingThrowReactionRerollOptions(hole),
     ...mechanicalFailedSavingThrowSuccessOptions(hole),
     ...mechanicalBardicInspirationDieOptions(hole),
     ...mechanicalD20TestFeatureDieOptions(hole),

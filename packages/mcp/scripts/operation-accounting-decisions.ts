@@ -1836,6 +1836,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    healingPoolTouch: account(
+      "continuation",
+      "healingPoolTouch",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     interruptDecision: account(
       "continuation",
       "interruptDecision",
@@ -2133,15 +2142,6 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
-    accompaniedTeleportation: account(
-      "continuation",
-      "accompaniedTeleportation",
-      at(
-        "packages/battle-runtime/src/battle-runtime-transaction.ts",
-        "settleBattleRuntimeTransaction",
-      ),
-      REASONS.battleContinuation,
-    ),
     teleportDestination: account(
       "continuation",
       "teleportDestination",
@@ -2315,12 +2315,39 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitDecision,
     ),
+    necroticDamage: account(
+      "continuation",
+      "necroticDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/restore-or-save-damage.ts",
+        "chosenEffectAndTarget",
+      ),
+      REASONS.unitDecision,
+    ),
     push: account(
       "continuation",
       "push",
       at(
         "packages/battle-runtime/src/battle-reducer/attack-roll.ts",
         "selectedWeaponMasteryProperty",
+      ),
+      REASONS.unitDecision,
+    ),
+    radiantDamage: account(
+      "continuation",
+      "radiantDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/restore-or-save-damage.ts",
+        "chosenEffectAndTarget",
+      ),
+      REASONS.unitDecision,
+    ),
+    restoreHitPoints: account(
+      "continuation",
+      "restoreHitPoints",
+      at(
+        "packages/battle-runtime/src/battle-reducer/restore-or-save-damage.ts",
+        "chosenEffectAndTarget",
       ),
       REASONS.unitDecision,
     ),
@@ -3261,15 +3288,6 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
-    accompaniedTeleportation: account(
-      "dispatch",
-      "accompaniedTeleportation",
-      at(
-        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
-        "registeredSpellProcedureExecutions",
-      ),
-      REASONS.spellLookup,
-    ),
     selfTeleport: account(
       "dispatch",
       "selfTeleport",
@@ -4046,15 +4064,6 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellExecution,
     ),
-    accompaniedTeleportation: account(
-      "operation",
-      "cast:accompaniedTeleportation",
-      at(
-        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
-        "registeredSpellProcedureExecutions",
-      ),
-      REASONS.spellExecution,
-    ),
     selfTeleport: account(
       "operation",
       "cast:selfTeleport",
@@ -4317,7 +4326,7 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "acrobaticMovement",
       at(
-        "packages/battle-runtime/src/battle-reducer/movement-procedures.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-fact-requests.ts",
         "acrobaticMovementProfileForCombatant",
       ),
       REASONS.unitFact,
@@ -4407,7 +4416,7 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "creatureSpaceMovementPermission",
       at(
-        "packages/battle-runtime/src/battle-reducer/movement-procedures.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-fact-requests.ts",
         "creatureSpaceMovementPermissionProfileForCombatant",
       ),
       REASONS.unitFact,
@@ -4538,6 +4547,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
+    magicActionRestoreOrSaveDamage: account(
+      "operation",
+      "magicActionRestoreOrSaveDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/restore-or-save-damage.ts",
+        "resolveMagicActionRestoreOrSaveDamageUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     martialArtsAttackProjection: account(
       "internal",
       "martialArtsAttackProjection",
@@ -4574,6 +4592,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitContinuation,
     ),
+    paladinDivineSense: account(
+      "operation",
+      "paladinDivineSense",
+      at(
+        "packages/battle-runtime/src/battle-reducer/paladin-divine-sense.ts",
+        "resolvePaladinDivineSenseUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     paladinSacredWeapon: account(
       "operation",
       "paladinSacredWeapon",
@@ -4600,8 +4627,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "passiveArmorClassBonus",
       at(
-        "packages/character-battle-runtime/src/battle-character-build-projection.ts",
-        "armorDefenseBonus",
+        "packages/character-sheet-runtime/src/armor-class.ts",
+        "selectedFeatBonuses",
       ),
       REASONS.unitFact,
     ),
@@ -4704,6 +4731,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
+    touchHealingPool: account(
+      "operation",
+      "touchHealingPool",
+      at(
+        "packages/battle-runtime/src/battle-reducer/touch-healing-pool.ts",
+        "resolveTouchHealingPoolUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     spellSlotHealingModifier: account(
       "internal",
       "spellSlotHealingModifier",
@@ -4755,7 +4791,7 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "acrobaticMovement",
       at(
-        "packages/battle-runtime/src/battle-reducer/movement-procedures.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-fact-requests.ts",
         "acrobaticMovementProfileForCombatant",
       ),
       REASONS.unitFact,
@@ -4962,7 +4998,7 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "creatureSpaceMovementPermission",
       at(
-        "packages/battle-runtime/src/battle-reducer/movement-procedures.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-fact-requests.ts",
         "creatureSpaceMovementPermissionProfileForCombatant",
       ),
       REASONS.unitFact,
@@ -5057,6 +5093,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitContinuation,
     ),
+    failedSavingThrowReactionReroll: account(
+      "continuation",
+      "failedSavingThrowReactionReroll",
+      at(
+        "packages/battle-runtime/src/battle-reducer/failed-saving-throw-reaction-reroll.ts",
+        "failedSavingThrowReactionRerollIssue",
+      ),
+      REASONS.unitContinuation,
+    ),
     grappler: account(
       "internal",
       "grappler",
@@ -5083,6 +5128,32 @@ export const OPERATION_ACCOUNTING = {
         "resolveSeededSelfRestorationEndTurn",
       ),
       REASONS.unitContinuation,
+    ),
+    giantAncestryAfterHit: account(
+      "continuation",
+      "giantAncestryAfterHit",
+      at(
+        "packages/battle-runtime/src/battle-reducer/giant-ancestry-after-hit.ts",
+        "giantAncestryDamageRiders",
+      ),
+      REASONS.unitContinuation,
+      at(
+        "packages/battle-runtime/src/battle-reducer/hills-tumble.ts",
+        "hillsTumbleDamageDealtEntry",
+      ),
+    ),
+    giantAncestryDamageTaken: account(
+      "continuation",
+      "giantAncestryDamageTaken",
+      at(
+        "packages/battle-runtime/src/battle-reducer/stones-endurance.ts",
+        "stonesEnduranceChoices",
+      ),
+      REASONS.unitContinuation,
+      at(
+        "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
+        "resolveReactionRollOrDamageReduction",
+      ),
     ),
     huntersPrey: account(
       "continuation",
@@ -5142,6 +5213,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
+    magicActionRestoreOrSaveDamage: account(
+      "operation",
+      "magicActionRestoreOrSaveDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/restore-or-save-damage.ts",
+        "resolveMagicActionRestoreOrSaveDamageUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     markedCreatureDefensesDisclosure: account(
       "internal",
       "markedCreatureDefensesDisclosure",
@@ -5182,6 +5262,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitContinuation,
     ),
+    paladinDivineSense: account(
+      "operation",
+      "paladinDivineSense",
+      at(
+        "packages/battle-runtime/src/battle-reducer/paladin-divine-sense.ts",
+        "resolvePaladinDivineSenseUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     paladinSacredWeapon: account(
       "operation",
       "paladinSacredWeapon",
@@ -5208,8 +5297,8 @@ export const OPERATION_ACCOUNTING = {
       "internal",
       "passiveArmorClassBonus",
       at(
-        "packages/character-battle-runtime/src/battle-character-build-projection.ts",
-        "armorDefenseBonus",
+        "packages/character-sheet-runtime/src/armor-class.ts",
+        "selectedFeatBonuses",
       ),
       REASONS.unitFact,
     ),
@@ -5222,12 +5311,30 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitFact,
     ),
+    passiveConditionImmunity: account(
+      "internal",
+      "passiveConditionImmunity",
+      at(
+        "packages/battle-runtime/src/battle-reducer/combatant-conditions.ts",
+        "characterFeatureConditionImmunities",
+      ),
+      REASONS.unitFact,
+    ),
     spellDamageRollAbilityModifier: account(
       "internal",
       "spellDamageRollAbilityModifier",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-damage-roll-ability-modifier.ts",
         "spellDamageRollAbilityModifierOptions",
+      ),
+      REASONS.unitFact,
+    ),
+    abilityCheckAbilitySubstitution: account(
+      "internal",
+      "abilityCheckAbilitySubstitution",
+      at(
+        "packages/battle-runtime/src/battle-reducer/ability-check-ability-substitution.ts",
+        "abilityCheckAbilitySubstitutionsField",
       ),
       REASONS.unitFact,
     ),
@@ -5415,8 +5522,8 @@ export const OPERATION_ACCOUNTING = {
       "continuation",
       "weaponMasteryPush",
       at(
-        "packages/battle-runtime/src/battle-reducer/attack-roll.ts",
-        "applyWeaponMasteryPushOnHit",
+        "packages/battle-runtime/src/battle-reducer/weapon-mastery-uses.ts",
+        "pushUseEntry",
       ),
       REASONS.unitContinuation,
     ),

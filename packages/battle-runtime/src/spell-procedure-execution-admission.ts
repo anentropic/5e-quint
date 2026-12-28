@@ -843,11 +843,6 @@ export function spellProcedureExecution(
         procedure: value.procedure,
         ...projectCastingFacts(value),
       }),
-      accompaniedTeleportation: (value) => ({
-        procedure: value.procedure,
-        teleportation: value.teleportation,
-        ...projectCastingFacts(value),
-      }),
       selfTransformationMode: (value) => ({
         expiresAt: value.expiresAt,
         modeChoices: value.modeChoices,
@@ -939,6 +934,7 @@ export function spellProcedureExecution(
             rangeFeet: value.rangeFeet,
             spellCombiningKey: value.spell.spellCombiningKey,
             targeting: value.targeting,
+            ...optionalProperty("hitPush", value.hitPush),
             ...projectCastingFacts(value),
           })),
           Match.when({ access: isLeveledSpellAccess }, (value) => ({
@@ -969,6 +965,7 @@ export function spellProcedureExecution(
             procedure: value.procedure,
             rangeFeet: value.rangeFeet,
             targeting: value.targeting,
+            ...optionalProperty("hitPush", value.hitPush),
             ...projectCastingFacts(value),
           })),
           Match.when({ access: isLeveledSpellAccess }, (value) => ({

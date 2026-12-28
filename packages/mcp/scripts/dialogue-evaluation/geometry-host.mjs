@@ -231,9 +231,7 @@ function positionChanged(call) {
     (fill?.kind === "movement" &&
       Array.isArray(fill.value?.path) &&
       fill.value.path.length > 0) ||
-    fill?.kind === "teleportDestination" ||
-    (fill?.kind === "accompaniedTeleportation" &&
-      fill.value?.arrival === "clear")
+    fill?.kind === "teleportDestination"
   )
     return true;
   let changed = false;
