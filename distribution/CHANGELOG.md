@@ -2,6 +2,10 @@
 
 ## 0.2.0 — unreleased
 
+- Fixed: a Tiefling's Hellish Rebuke without a spell slot (Fiendish Legacy, the
+  Infernal legacy) was offered after damage and then refused with "Triggered
+  Reaction spell command requires a prepared slotted Reaction spell". It now
+  resolves at level 1 and spends the use, and no spell slot.
 - Fixed: a creature that fell took no damage. The battle only reported the damage
   after Slow Fall. The landing now takes it off the creature's Hit Points as
   Bludgeoning damage: Temporary Hit Points, Resistance, Immunity, the saving
