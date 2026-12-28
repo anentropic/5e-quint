@@ -118,10 +118,10 @@ function rootWithRefusedCureWounds(): {
   };
 }
 
-test("a Cleric with Daylight and Remove Curse prepared starts a battle, which runs neither", () => {
+test("a Cleric with Daylight and Remove Curse prepared starts a battle, which runs only Daylight", () => {
   const root = createMcpPlaySessionRoot();
-  const spellIds = ["daylight", "remove_curse"];
-  const draft = clericFiveDraft(root, spellIds);
+  const unrunSpellIds = ["remove_curse"];
+  const draft = clericFiveDraft(root, [...unrunSpellIds, "daylight"]);
   handleToolCall(root, "finalize_character", { draftId: draft.draftId });
   const detail = Schema.decodeUnknownSync(CharacterSessionDetailOutputSchema)(
     jsonContentPayload(
@@ -132,14 +132,19 @@ test("a Cleric with Daylight and Remove Curse prepared starts a battle, which ru
   );
   assert(detail.detail.tag === "available");
   expect(detail.detail.sheetProjection.classSpellBattleSupport).toEqual(
-    expect.arrayContaining(
-      spellIds.map((spellId) => ({
+    expect.arrayContaining([
+      ...unrunSpellIds.map((spellId) => ({
         spellId,
         tag: "notBattleOwned",
         reason: { kind: "noMatchingBattleProcedure" },
         nextStep: "planWithoutBattleCasting",
       })),
-    ),
+      {
+        spellId: "daylight",
+        tag: "admitted",
+        nextStep: "discoverBattleActs",
+      },
+    ]),
   );
 
   expect(startClericBattle(root, draft)).not.toHaveProperty("isError", true);

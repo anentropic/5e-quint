@@ -125,6 +125,7 @@ type BattleSuppressionActiveEffectKind =
  */
 type BattleOnlyDispelledActiveEffectKind =
   | "spellEndTargetState"
+  | "condition"
   | "soundlessArea";
 
 type BattleSpellIlluminationEmitterRef = {

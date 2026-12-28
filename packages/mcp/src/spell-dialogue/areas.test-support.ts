@@ -64,6 +64,13 @@ const spheres = (): readonly BattleSpellAreaIdentityChoice[] => [
   { kind: "anchoredPointOriginSphereArea", ...placed },
   { kind: "soundlessArea", areaId: AREA_ID, insideIds: [PICKED] },
 ];
+const sunlight = (): readonly BattleSpellAreaIdentityChoice[] => [
+  {
+    kind: "sunlightArea",
+    origin: { kind: "point", areaId: AREA_ID },
+    spellCreatedDarknessOverlaps: [],
+  },
+];
 const selfEmanations = (): readonly BattleSpellAreaIdentityChoice[] => [
   {
     kind: "casterDesignatedSelfEmanationArea",
@@ -90,6 +97,7 @@ const areasOf = (
   Match.value(area).pipe(
     Match.discriminatorsExhaustive("kind")({
       pointOriginSphere: spheres,
+      pointOrObjectOriginSphere: sunlight,
       pointOriginSphereDiameter: () => [
         { kind: "pointOriginSphereDiameterArea" as const, ...placed },
       ],

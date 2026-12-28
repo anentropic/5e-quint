@@ -77,6 +77,7 @@ import type {
   SpellObjectHitEffect,
   SpellPostDamageRider,
   SpellPostSaveAreaEffect,
+  SpellAddresseeRequirement,
   SpellSavingThrowRollModeRule,
   SpellRevival,
   SavingThrowAdvantageAndMaximizedHealingEffectTemplates,
@@ -1201,6 +1202,21 @@ export type SoundlessAreaSpellProcedureExecution =
     };
   };
 
+export type SunlightEmissionSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly dimAdditionalFeet: MovementFeet;
+    readonly dispelledSpellCreatedDarknessMaxSpellLevel: BattleSpellEffectLevel;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "sunlightEmission";
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: {
+      readonly kind: "pointOrObjectOriginSphere";
+      readonly radiusFeet: MovementFeet;
+    };
+  };
+
 export type MagicalDarknessPointOriginSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
@@ -1479,6 +1495,7 @@ export type SaveGatedConditionSpellProcedureExecution =
     readonly dc: DcSource;
     readonly effect: SaveGatedConditionSpellEffect;
     readonly procedure: "saveGatedCondition";
+    readonly addressee?: SpellAddresseeRequirement;
     readonly rangeFeet: MovementFeet;
     readonly resource: LeveledSpellInvocationResource;
     readonly saveRollModeRule: SpellSavingThrowRollModeRule | null;
@@ -2215,6 +2232,7 @@ export interface SpellProcedureExecutionByProcedure {
   readonly controlledVerticalSuspension: ControlledVerticalSuspensionSpellProcedureExecution;
   readonly magicalDarknessPointOrigin: MagicalDarknessPointOriginSpellProcedureExecution;
   readonly soundlessArea: SoundlessAreaSpellProcedureExecution;
+  readonly sunlightEmission: SunlightEmissionSpellProcedureExecution;
   readonly weaponAttackDamageEnhancement: WeaponAttackDamageEnhancementSpellProcedureExecution;
   readonly makeStable: MakeStableSpellProcedureExecution;
   readonly reviveDeadCreature: ReviveDeadCreatureSpellProcedureExecution;
