@@ -1,14 +1,18 @@
 // The table's answers about creatures that move.
-import type {
-  BattleFill,
-  BattleMovementFillValue,
-  BattleTargetSpatialFact,
+import {
+  battleTablePositionId,
+  type BattleFill,
+  type BattleMovementFillValue,
+  type BattleTargetSpatialFact,
 } from "@dnd/battle-runtime";
 import { movementFeet, type MovementFeet } from "@dnd/shared/types";
 import { Match } from "effect";
 import {
   beyond,
+  eitherPlay,
+  inPreference,
   NEAR_FEET,
+  NEARBY_FEET,
   POSITION_ID,
   world,
   type Asked,
@@ -166,6 +170,40 @@ export function teleportDestination(
   return world(
     [to(movementFeet(Math.min(10, question.maxDistanceFeet)))],
     [to(movementFeet(0)), to(beyond(question.maxDistanceFeet))],
+  );
+}
+
+/** The caster arrives alone or with a companion, or somebody is in the way. */
+export function accompaniedTeleportation({
+  holeId,
+  actorId,
+  sourceProcedureRef,
+  companion,
+}: Asked<"accompaniedTeleportation">): Handling {
+  const companions = inPreference(companion.choices).map((combatantId) => ({
+    combatantId,
+    disposition: "willing" as const,
+    distanceFromCasterFeet: companion.withinFeet,
+    destinationId: battleTablePositionId("beside-table-position"),
+    distanceFromDestinationFeet: companion.arrivesWithinFeet,
+    magicSuppressionTransit: [],
+  }));
+  return eitherPlay(
+    [null, ...companions].flatMap((brought) =>
+      (["clear", "blocked"] as const).map((arrival) => ({
+        kind: "accompaniedTeleportation" as const,
+        holeId,
+        value: {
+          actorId,
+          sourceProcedureRef,
+          destinationId: POSITION_ID,
+          distanceFeet: NEARBY_FEET,
+          companion: brought,
+          arrival,
+          magicSuppressionTransit: [],
+        },
+      })),
+    ),
   );
 }
 

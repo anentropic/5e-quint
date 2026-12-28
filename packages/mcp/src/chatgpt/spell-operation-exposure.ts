@@ -226,6 +226,10 @@ export const SPELL_PROCEDURE_EXPOSURE = {
     "spellOperations",
     "seeInvisibleObserverSight",
   ),
+  accompaniedTeleportation: refineOperations(
+    "spellOperations",
+    "accompaniedTeleportation",
+  ),
   selfTeleport: refineOperations("spellOperations", "selfTeleport"),
   selfTransformationMode: refineOperations(
     "spellOperations",
@@ -358,6 +362,7 @@ export const SPELL_OPERATION_EXPOSURE = {
   saveGatedTurnConstraintBundle: tool("cast_spell"),
   scalarBuff: tool("cast_spell"),
   seeInvisibleObserverSight: tool("cast_spell"),
+  accompaniedTeleportation: tool("cast_spell"),
   selfTeleport: tool("cast_spell"),
   selfTransformationMode: tool("cast_spell"),
   "spatialMeleeSpellAttackProxy.createAndAttack": tool("cast_spell"),

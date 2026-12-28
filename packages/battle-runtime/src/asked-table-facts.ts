@@ -291,6 +291,7 @@ const FACTS_BY_FIELD: FactsByField<BattleHole> = {
     "responseChoices",
     "directions",
     "directionRequirement",
+    "companion",
     "minTargets",
     "maxTargets",
     "allocationCount",

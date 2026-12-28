@@ -248,6 +248,11 @@ function isSpellAttackSequenceObjectTargetSpatialFact(
 
 export type SpellCastReactionFact = BattleSpellCastReactionFact;
 
+type TeleportationFill = Extract<
+  BattleFill,
+  { readonly kind: "teleportDestination" | "accompaniedTeleportation" }
+>;
+
 export type SpellFillSet =
   | {
       readonly tag: "ok";
@@ -340,9 +345,6 @@ export type SpellFillSet =
         | MovementFeet
         | undefined;
       readonly areaChoice: BattleSpellAreaIdentityChoice | undefined;
-      readonly teleportDestination:
-        | Extract<BattleFill, { readonly kind: "teleportDestination" }>
-        | undefined;
       readonly spatialMeleeSpellAttackProxyPosition:
         | BattleSpatialMeleeSpellAttackProxyPosition
         | undefined;
@@ -509,6 +511,23 @@ function spellActChoiceFillIssue(
   return earlierChoice === undefined ? undefined : `${label} was filled twice.`;
 }
 
+/** Why the fill can't be the teleport the spell act asks for. */
+function teleportationFillIssue(
+  invocation: RuntimeSpellProcedure,
+  fill: TeleportationFill,
+  earlierFill: TeleportationFill | undefined,
+): string | undefined {
+  const procedure =
+    fill.kind === "teleportDestination" ? "selfTeleport" : fill.kind;
+  /* v8 ignore start -- @preserve -- Malformed fill set: discovery is the canonical hole contract; these reject a wrong-kind or duplicate fill. */
+  if (invocation.procedure !== procedure)
+    return "Teleport destination does not match this spell act.";
+  if (earlierFill !== undefined)
+    return "Teleport destination was filled twice.";
+  /* v8 ignore stop -- @preserve */
+  return undefined;
+}
+
 /** Whether a fill names the creatures this spell's caster protects from its save. */
 function fillsSaveProtectedTargets(
   fill: BattleFill,
@@ -655,9 +674,7 @@ export function spellFillSet(
   let conditionChoice: Condition | undefined;
   let controlledVerticalSuspensionInitialRiseFeet: MovementFeet | undefined;
   let areaChoice: BattleSpellAreaIdentityChoice | undefined;
-  let teleportDestination:
-    | Extract<BattleFill, { readonly kind: "teleportDestination" }>
-    | undefined;
+  let teleportationFill: TeleportationFill | undefined;
   let spatialMeleeSpellAttackProxyPosition:
     | BattleSpatialMeleeSpellAttackProxyPosition
     | undefined;
@@ -1115,26 +1132,13 @@ export function spellFillSet(
       continue;
     }
 
-    if (fill.kind === "teleportDestination") {
-      /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (invocation.procedure !== "selfTeleport") {
-        /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */
-        return {
-          tag: "invalid",
-          message: "Teleport destination does not match this spell act.",
-        };
-      }
-      /* v8 ignore stop -- @preserve */
-      /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-      if (teleportDestination !== undefined) {
-        /* v8 ignore next -- @preserve -- Malformed fill set: discovery is the canonical hole contract; this return rejects a duplicate, wrong-kind, wrong-hole, or contradictory spell fill. */
-        return {
-          tag: "invalid",
-          message: "Teleport destination was filled twice.",
-        };
-      }
-      /* v8 ignore stop -- @preserve */
-      teleportDestination = fill;
+    if (
+      fill.kind === "teleportDestination" ||
+      fill.kind === "accompaniedTeleportation"
+    ) {
+      const issue = teleportationFillIssue(invocation, fill, teleportationFill);
+      if (issue !== undefined) return { tag: "invalid", message: issue };
+      teleportationFill = fill;
       continue;
     }
 
@@ -2314,7 +2318,6 @@ export function spellFillSet(
     conditionChoice,
     controlledVerticalSuspensionInitialRiseFeet,
     areaChoice,
-    teleportDestination,
     spatialMeleeSpellAttackProxyPosition,
     movableLightPlacement,
     damageTypeChoice,

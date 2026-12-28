@@ -5,6 +5,7 @@ import {
 import { Match } from "effect";
 import { touchDeliveryAnswerKinds } from "./target-answer-kinds.ts";
 import {
+  ACCOMPANIED_TELEPORTATION_INSTRUCTION,
   ALLY_BESIDE_TARGET_INSTRUCTION,
   ATTACK_COVER_INSTRUCTION,
   ATTACK_SIGHT_INSTRUCTION,
@@ -60,6 +61,10 @@ const FACT_INSTRUCTIONS: readonly {
   readonly applies: (hole: BattleHole) => boolean;
   readonly instruction: string;
 }[] = [
+  {
+    applies: ({ kind }) => kind === "accompaniedTeleportation",
+    instruction: ACCOMPANIED_TELEPORTATION_INSTRUCTION,
+  },
   {
     applies: (hole) =>
       "damageTakenReactionRequests" in hole &&

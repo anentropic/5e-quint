@@ -111,6 +111,7 @@ function classifyWeaponAttackOverrideFill(
       simultaneousEffectOrder: ordinaryFillIsInvalid,
       cunningStrikeOption: ordinaryFillIsInvalid,
       teleportDestination: ordinaryFillIsInvalid,
+      accompaniedTeleportation: ordinaryFillIsInvalid,
       spatialMeleeSpellAttackProxyPosition: ordinaryFillIsInvalid,
       spellTargetAllocation: ordinaryFillIsInvalid,
       spellTargetList: ordinaryFillIsInvalid,
