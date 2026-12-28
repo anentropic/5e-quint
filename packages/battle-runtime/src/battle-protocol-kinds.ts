@@ -171,6 +171,7 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         "turnConstraintSomaticSpellFailureOutcome",
         () => "turnConstraintSomaticSpellFailureOutcome" as const,
       ),
+      byBattleFillKind("healingPoolTouch", () => "healingPoolTouch" as const),
     )
     .pipe(
       byBattleFillKind(
@@ -532,6 +533,10 @@ function runtimeCommandSubjectKind(
       ),
       byCommand(
         "linkedDefenseResistanceDamageShareSeparation",
+        () => "runtimeEffectCleanup" as const,
+      ),
+      byCommand(
+        "completeSuggestedActivity",
         () => "runtimeEffectCleanup" as const,
       ),
       byCommand(

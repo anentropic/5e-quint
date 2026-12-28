@@ -112,6 +112,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   endPersistentAreaSaveConditionEscapeForAreaRemoval: true,
   endPersistentAreaTraitForEnvironment: true,
   linkedDefenseResistanceDamageShareSeparation: true,
+  completeSuggestedActivity: true,
   resolveFallDamageLanding: true,
   resolveMeleeHitRetaliatoryDamage: true,
   resolveGrantedFlightEnd: true,
@@ -231,12 +232,17 @@ export function fillCreatureIds(
         value.allocations.map(({ targetId }) => targetId),
       hitPointHealingDistribution: ({ value }) =>
         value.allocations.map(({ targetId }) => targetId),
+      healingPoolTouch: ({ value }) => [value.targetId],
       ongoingSpellTargetChoice: ({ value }) =>
         value.kind === "combatant" ? [value.combatantId] : [],
       targetingSaveInterdictionOutcome: ({ value }) => {
         const newTarget = targetingSaveInterdictionNewTarget(value);
         return newTarget === undefined ? [] : [newTarget.targetId];
       },
+      spellAreaChoice: ({ value }) =>
+        value.kind === "magicSuppressionSelfEmanation"
+          ? value.auraMembership.nonOriginCombatantIds
+          : [],
       persistentAreaSourceTurnTranslation: ({ value }) =>
         value.affectedCombatantIdsInResolutionOrder,
       savingThrowOutcome: (save) =>

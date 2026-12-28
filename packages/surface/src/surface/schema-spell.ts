@@ -1125,6 +1125,9 @@ type AreaAttachment = Schema.Schema.Type<typeof AreaAttachmentSchema>;
 type CreatureTargetAttachment = Schema.Schema.Type<
   typeof CreatureTargetAttachmentSchema
 >;
+type OngoingAttackTargetAttachment = Schema.Schema.Type<
+  typeof OngoingAttackTargetAttachmentSchema
+>;
 type Attachment = Schema.Schema.Type<typeof AttachmentSchema>;
 type DcSource = Schema.Schema.Type<typeof DcSourceSchema>;
 type CastTimeEffectModeChoice = Schema.Schema.Type<
@@ -1328,7 +1331,9 @@ type EffectAtom =
         | "end_of_next_turn"
         | "end_of_caster_next_turn"
         | "spell_duration"
-        | "until_long_rest_or_greater_restoration";
+        | "until_long_rest_or_greater_restoration"
+        | "start_of_caster_next_turn"
+        | Pick<DurationValue, "unit" | "amount">;
     }
   | {
       readonly kind: "apply_condition_while_in_area_or_until_escape";
@@ -1366,6 +1371,11 @@ type EffectAtom =
             readonly kind: "choose";
             readonly from: ReadonlyNonEmptyArray<Condition>;
           };
+      /**
+       * The points the removal spends from the feature's pool of healing, in
+       * place of restoring Hit Points (Lay On Hands).
+       */
+      readonly poolCost?: number;
     }
   | {
       readonly kind: "grant_resistance";
@@ -1523,6 +1533,13 @@ type EffectAtom =
       readonly kind: "modify_speed";
       readonly delta: number;
       readonly unit: "feet";
+      readonly scaling?: {
+        readonly axis: "class";
+        readonly tiers: ReadonlyNonEmptyArray<{
+          readonly atLevel: number;
+          readonly delta: number;
+        }>;
+      };
     }
   | { readonly kind: "set_speed"; readonly feet: number }
   | {
@@ -1658,8 +1675,15 @@ type EffectAtom =
   | { readonly kind: "see_invisible_and_ethereal" }
   | {
       readonly kind: "grant_sense";
-      readonly sense: "darkvision" | "blindsight" | "tremorsense" | "truesight";
+      readonly sense: "darkvision" | "blindsight" | "truesight";
       readonly rangeFeet: number;
+    }
+  | {
+      readonly kind: "grant_sense";
+      readonly sense: "tremorsense";
+      readonly rangeFeet: number;
+      /** The sense works only while the bearer is on or touching this. */
+      readonly requiresContactWith?: "stone";
     }
   | {
       readonly kind: "modify_sense_range";
@@ -1699,7 +1723,8 @@ type EffectAtom =
       };
       readonly hitPoints: number;
       readonly spiritConsent: "can_refuse";
-      readonly excludedDeathCauses: readonly ["old_age"];
+      readonly excludedDeathCauses?: readonly ["old_age"];
+      readonly excludedCreatureTypes?: readonly ["undead"];
       readonly missingBodyParts: "not_restored";
       readonly returningOngoingEffects: {
         readonly conditions: "preserve_if_duration_ongoing";
@@ -1856,6 +1881,8 @@ type EffectAtom =
       readonly kind: "emit_bright_and_dim_illumination";
       readonly brightRadiusFeet: number;
       readonly dimAdditionalFeet: number;
+      /** The Bright Light is sunlight. */
+      readonly sunlight?: true;
     }
   | {
       readonly kind: "emit_bright_illumination";
@@ -2126,7 +2153,7 @@ type EffectAtom =
       readonly kind: "reposition_attachment";
       readonly maxMoveFeet?: number;
       readonly destination?: {
-        readonly kind: "visible_unoccupied_space";
+        readonly kind: "visible_unoccupied_space" | "visible_space";
         readonly chooser: "caster";
       };
     }
@@ -2153,7 +2180,9 @@ type EffectAtom =
     }
   | { readonly kind: "reveal_save_outcome_to_caster" }
   | {
-      readonly kind: "end_overlapping_spell_created_bright_or_dim_light";
+      readonly kind:
+        | "end_overlapping_spell_created_bright_or_dim_light"
+        | "end_overlapping_spell_created_darkness";
       readonly maxSpellLevel: typeof SpellLevelSchema.Type;
     }
   | {
@@ -2397,7 +2426,7 @@ type OngoingEffect =
     }
   | {
       readonly kind: "attack_roll";
-      readonly attachment?: CreatureTargetAttachment;
+      readonly attachment?: OngoingAttackTargetAttachment;
       readonly attackKind: "ranged_spell_attack" | "melee_spell_attack";
       readonly onHit: ReadonlyNonEmptyArray<EffectAtom>;
       readonly onMiss: ReadonlyNonEmptyArray<EffectAtom>;
@@ -2596,6 +2625,11 @@ export const DurationEndTriggerSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("target_dons_armor") }),
   Schema.Struct({ kind: Schema.Literal("target_damaged_by_caster_or_ally") }),
   Schema.Struct({ kind: Schema.Literal("target_takes_damage") }),
+  // "if the suggested activity can be completed in a shorter time, the spell
+  // ends for the target upon completing it."
+  Schema.Struct({
+    kind: Schema.Literal("target_completes_suggested_activity"),
+  }),
   Schema.Struct({ kind: Schema.Literal("caster_recasts_spell") }),
   Schema.Struct({ kind: Schema.Literal("caster_drops_to_0_hp") }),
   Schema.Struct({ kind: Schema.Literal("attached_bond_exceeds_range") }),
@@ -2747,6 +2781,10 @@ export const TargetKindSchema = Schema.Literals(TARGET_KINDS);
 export const TargetDispositionSchema = Schema.Literal("willing");
 export const TargetVisibilityRequirementSchema =
   Schema.Literal("caster_can_see");
+// "one creature ... that can hear and understand you"
+export const TargetComprehensionRequirementSchema = Schema.Literal(
+  "hears_and_understands_caster",
+);
 export const TargetStateFilterSchema = Schema.Union([
   Schema.Tuple([Schema.Literal("falling")]),
   Schema.Tuple([Schema.Literal("zero_hp_not_dead")]),
@@ -2817,6 +2855,7 @@ export const CreatureTargetSelectionSchema = Schema.Struct({
     ),
   ),
   visibility: optionalExact(TargetVisibilityRequirementSchema),
+  comprehension: optionalExact(TargetComprehensionRequirementSchema),
   relativePosition: optionalExact(TargetRelativePositionSchema),
 });
 
@@ -2824,7 +2863,14 @@ export const TargetCastingRequirementSchema = Schema.Struct({
   kind: Schema.Literal("remain_within_spell_range_for_entire_casting"),
 });
 
+const RelativeCreatureOrObjectTargetSelectionSchema = Schema.Struct({
+  mode: Schema.Literal("one"),
+  targetKinds: CreatureOrObjectTargetKindsSchema,
+  relativePosition: TargetRelativePositionSchema,
+});
+
 export const TargetSelectionSchema = Schema.Union([
+  RelativeCreatureOrObjectTargetSelectionSchema,
   Schema.Struct({
     mode: Schema.Literal("one"),
     targetKinds: Schema.Tuple([
@@ -2931,6 +2977,13 @@ export const TargetSelectionSchema = Schema.Union([
 
 export const AreaOriginSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("point_within_range") }),
+  // "a point within range ... Alternatively, you cast the spell on an object
+  // that isn't being worn or carried" (Daylight): on the object, the area is an
+  // Emanation that moves with it.
+  Schema.Struct({
+    kind: Schema.Literal("point_or_object_within_range"),
+    objectTargetRelation: Schema.Literal("not_worn_or_carried"),
+  }),
   Schema.Struct({ kind: Schema.Literal("on_primary_target") }),
   Schema.Struct({ kind: Schema.Literal("on_attached_creature") }),
   Schema.Struct({ kind: Schema.Literal("self") }),
@@ -3091,6 +3144,17 @@ export const CreatureTargetAttachmentSchema = Schema.Union([
 export const TargetAttachmentSchema = Schema.Union([
   TargetAttachmentBaseSchema,
   makeHoleSchema(TargetAttachmentBaseSchema),
+]);
+
+const RelativeCreatureOrObjectTargetAttachmentSchema = Schema.Struct({
+  ...TargetAttachmentBaseSchema.fields,
+  selection: RelativeCreatureOrObjectTargetSelectionSchema,
+});
+
+const OngoingAttackTargetAttachmentSchema = Schema.Union([
+  CreatureTargetAttachmentSchema,
+  RelativeCreatureOrObjectTargetAttachmentSchema,
+  makeHoleSchema(RelativeCreatureOrObjectTargetAttachmentSchema),
 ]);
 
 export const CreatureSizeFilterSchema = Schema.Struct({
@@ -3747,6 +3811,14 @@ export const ObjectContactDamageEffectSchema = Schema.Struct({
   }),
 });
 
+const RelativeConditionDurationSchema = Schema.Literals([
+  "current_turn",
+  "end_of_next_turn",
+  "end_of_caster_next_turn",
+  "spell_duration",
+  "until_long_rest_or_greater_restoration",
+]);
+
 const ApplyConditionEffectSchema = Schema.Struct({
   kind: Schema.Literal("apply_condition"),
   condition: Schema.Union([
@@ -3757,13 +3829,19 @@ const ApplyConditionEffectSchema = Schema.Struct({
       from: nonEmpty(ConditionSchema),
     }),
   ]),
+  duration: optionalExact(RelativeConditionDurationSchema),
+});
+
+const SpellApplyConditionEffectSchema = Schema.Struct({
+  ...ApplyConditionEffectSchema.fields,
   duration: optionalExact(
-    Schema.Literals([
-      "current_turn",
-      "end_of_next_turn",
-      "end_of_caster_next_turn",
-      "spell_duration",
-      "until_long_rest_or_greater_restoration",
+    Schema.Union([
+      RelativeConditionDurationSchema,
+      Schema.Literal("start_of_caster_next_turn"),
+      Schema.Struct({
+        unit: DurationValueSchema.fields.unit,
+        amount: DurationValueSchema.fields.amount,
+      }),
     ]),
   ),
 });
@@ -3917,7 +3995,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
             Schema.Struct({ className: ClassNameSchema }),
           ),
         }),
-        ApplyConditionEffectSchema,
+        SpellApplyConditionEffectSchema,
         Schema.Struct({
           kind: Schema.Literal("apply_condition_while_in_area_or_until_escape"),
           condition: Schema.Literal("restrained"),
@@ -3974,6 +4052,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
               from: nonEmpty(ConditionSchema),
             }),
           ]),
+          poolCost: optionalExact(PositiveIntegerSchema),
         }),
         Schema.Struct({
           kind: Schema.Literal("grant_resistance"),
@@ -4153,6 +4232,17 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("modify_speed"),
           delta: Schema.Finite,
           unit: Schema.Literal("feet"),
+          scaling: optionalExact(
+            Schema.Struct({
+              axis: Schema.Literal("class"),
+              tiers: nonEmpty(
+                Schema.Struct({
+                  atLevel: PositiveIntegerSchema,
+                  delta: Schema.Finite,
+                }),
+              ),
+            }),
+          ),
         }),
         Schema.Struct({
           kind: Schema.Literal("set_speed"),
@@ -4296,7 +4386,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
         }),
         Schema.Struct({
           kind: Schema.Literal("negate_named_effect"),
-          spellId: surfaceReference(Schema.String, "spell-reference"),
+          spellId: surfaceDependency(Schema.String, "spell-reference"),
           scope: Schema.Literals(["damage_only", "all_effects"]),
         }),
         Schema.Struct({
@@ -4319,13 +4409,14 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
         Schema.Struct({ kind: Schema.Literal("see_invisible_and_ethereal") }),
         Schema.Struct({
           kind: Schema.Literal("grant_sense"),
-          sense: Schema.Literals([
-            "darkvision",
-            "blindsight",
-            "tremorsense",
-            "truesight",
-          ]),
+          sense: Schema.Literals(["darkvision", "blindsight", "truesight"]),
           rangeFeet: Schema.Finite,
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("grant_sense"),
+          sense: Schema.Literal("tremorsense"),
+          rangeFeet: Schema.Finite,
+          requiresContactWith: optionalExact(Schema.Literal("stone")),
         }),
         Schema.Struct({
           kind: Schema.Literal("modify_sense_range"),
@@ -4376,7 +4467,12 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           }),
           hitPoints: PositiveIntegerSchema,
           spiritConsent: Schema.Literal("can_refuse"),
-          excludedDeathCauses: Schema.Tuple([Schema.Literal("old_age")]),
+          excludedDeathCauses: optionalExact(
+            Schema.Tuple([Schema.Literal("old_age")]),
+          ),
+          excludedCreatureTypes: optionalExact(
+            Schema.Tuple([Schema.Literal("undead")]),
+          ),
           missingBodyParts: Schema.Literal("not_restored"),
           returningOngoingEffects: Schema.Struct({
             conditions: Schema.Literal("preserve_if_duration_ongoing"),
@@ -4846,6 +4942,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("emit_bright_and_dim_illumination"),
           brightRadiusFeet: PositiveIntegerSchema,
           dimAdditionalFeet: PositiveIntegerSchema,
+          sunlight: optionalExact(Schema.Literal(true)),
         }),
         Schema.Struct({
           kind: Schema.Literal("emit_bright_illumination"),
@@ -4969,7 +5066,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           maxMoveFeet: optionalExact(Schema.Finite),
           destination: optionalExact(
             Schema.Struct({
-              kind: Schema.Literal("visible_unoccupied_space"),
+              kind: Schema.Literals([
+                "visible_unoccupied_space",
+                "visible_space",
+              ]),
               chooser: Schema.Literal("caster"),
             }),
           ),
@@ -4999,9 +5099,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("reveal_save_outcome_to_caster"),
         }),
         Schema.Struct({
-          kind: Schema.Literal(
+          kind: Schema.Literals([
             "end_overlapping_spell_created_bright_or_dim_light",
-          ),
+            "end_overlapping_spell_created_darkness",
+          ]),
           maxSpellLevel: SpellLevelSchema,
         }),
         Schema.Struct({
@@ -5356,7 +5457,7 @@ function ongoingEffectSchema(): Schema.Codec<
     }),
     Schema.Struct({
       kind: Schema.Literal("attack_roll"),
-      attachment: optionalExact(CreatureTargetAttachmentSchema),
+      attachment: optionalExact(OngoingAttackTargetAttachmentSchema),
       attackKind: Schema.Literals([
         "ranged_spell_attack",
         "melee_spell_attack",
@@ -8980,7 +9081,7 @@ export const SpawnedCreatureMountSchema = Schema.Struct({
 
 export const TemplatedCapacitySchema = Schema.Struct({
   kind: Schema.Literal("caster_ability_modifier"),
-  ability: AbilitySchema,
+  ability: SpellcastingAbilityCheckAbilitySchema,
 });
 
 export const TemplatedSizeTierSchema = Schema.Struct({
@@ -9027,12 +9128,14 @@ export const ReanimationSlotEntrySchema = Schema.Struct({
 export const ReanimationMenuSchema = nonEmpty(ReanimationSlotEntrySchema);
 
 export const ReanimationReassertWindowSchema = Schema.Struct({
-  hours: Schema.Number.pipe(
-    Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  ),
-  maxReassertPerCast: Schema.Number.pipe(
-    Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  ),
+  hours: PositiveIntegerSchema,
+  // The current cast's slot selects the sibling mechanics.menu row. At the
+  // base slot only its count applies to reassertion; higher slots retain the
+  // named creature/count alternatives (SRD spells.md:1540–1542).
+  maxReassertPerCast: Schema.Union([
+    PositiveIntegerSchema,
+    Schema.Struct({ kind: Schema.Literal("creation_menu") }),
+  ]),
 });
 
 export const ReanimatedCreatureMechanicsSchema =

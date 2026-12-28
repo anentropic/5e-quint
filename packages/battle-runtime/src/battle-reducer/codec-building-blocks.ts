@@ -168,6 +168,7 @@ export const IlluminationEmissionSchema = Schema.Union([
     kind: Schema.Literal("brightAndDim"),
     brightRadiusFeet: MovementFeet,
     dimAdditionalFeet: MovementFeet,
+    sunlight: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 
@@ -444,6 +445,12 @@ const SelectedStatBlockAttackDamageSchema = Schema.Struct({
     Schema.brand("SelectedStatBlockAttackDamage"),
   )
   .annotate({ identifier: "SelectedStatBlockAttackDamage" });
+
+/** The push a hit of the cast cantrip offers (Repelling Blast). */
+export const CantripHitPushSchema = Schema.Struct({
+  largestTargetSize: SizeSchema,
+  upToFeet: PositiveIntegerSchema,
+});
 
 const StatBlockAttackHitTargetSizePredicateSchema = Schema.Struct({
   kind: Schema.Literal("targetCreatureSizeAtMost"),
@@ -1064,6 +1071,9 @@ export const SpellConditionEscapeSchema = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("targetDamagedByCasterOrAlly"),
+    alsoEndsWhen: Schema.optionalKey(
+      Schema.Literal("suggestedActivityCompleted"),
+    ),
   }),
 ]);
 

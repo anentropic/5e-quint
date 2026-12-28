@@ -605,6 +605,16 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      sunlightEmission: (value) => ({
+        dimAdditionalFeet: value.dimAdditionalFeet,
+        dispelledSpellCreatedDarknessMaxSpellLevel:
+          value.dispelledSpellCreatedDarknessMaxSpellLevel,
+        durationTicks: value.durationTicks,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       magicalDarknessPointOrigin: (value) => ({
         dispelledSpellCreatedLightMaxSpellLevel:
           value.dispelledSpellCreatedLightMaxSpellLevel,
@@ -767,6 +777,7 @@ export function spellProcedureExecution(
         saveRollModeRule: value.saveRollModeRule,
         targetCreatureTypes: value.targetCreatureTypes,
         targeting: value.targeting,
+        ...optionalProperty("addressee", value.addressee),
         ...projectCastingFacts(value),
       }),
       saveGatedCurse: (value) => ({
@@ -944,6 +955,7 @@ export function spellProcedureExecution(
             rangeFeet: value.rangeFeet,
             spellCombiningKey: value.spell.spellCombiningKey,
             targeting: value.targeting,
+            ...optionalProperty("hitPush", value.hitPush),
             ...projectCastingFacts(value),
           })),
           Match.when({ access: isLeveledSpellAccess }, (value) => ({
@@ -974,6 +986,7 @@ export function spellProcedureExecution(
             procedure: value.procedure,
             rangeFeet: value.rangeFeet,
             targeting: value.targeting,
+            ...optionalProperty("hitPush", value.hitPush),
             ...projectCastingFacts(value),
           })),
           Match.when({ access: isLeveledSpellAccess }, (value) => ({

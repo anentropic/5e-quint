@@ -1033,6 +1033,11 @@ function lightEmitterAttachmentMatchesTarget(
         lightAttachment.positionId === target.positionId &&
         lightAttachment.form === target.form,
     ),
+    Match.when(
+      { kind: "area" },
+      (areaAttachment) =>
+        target.kind === "area" && areaAttachment.areaId === target.areaId,
+    ),
     Match.exhaustive,
   );
 }
@@ -1089,12 +1094,12 @@ function boundCombatantIlluminationLightEmitter(
   const procedure = spellProcedureBoundToOccurrenceSource(state, effect);
   const illumination = Match.value(effect).pipe(
     Match.when({ kind: "saveGatedTargetProjection" }, () =>
-      procedure?.procedure === "saveGatedAttackRollAdvantage"
+      procedure.procedure === "saveGatedAttackRollAdvantage"
         ? procedure.illumination
         : null,
     ),
     Match.when({ kind: "afterHitDamageAndIllumination" }, () =>
-      procedure?.procedure === "afterHitDamageAndIllumination"
+      procedure.procedure === "afterHitDamageAndIllumination"
         ? procedure.illumination
         : null,
     ),
@@ -1157,7 +1162,7 @@ function boundObjectIlluminationLightEmitter(
   outline: BattleObjectOutline,
 ): readonly BattleLightEmitter[] {
   const procedure = spellProcedureBoundToOccurrenceSource(state, outline);
-  return procedure?.procedure !== "saveGatedAttackRollAdvantage"
+  return procedure.procedure !== "saveGatedAttackRollAdvantage"
     ? []
     : [
         projectBoundIlluminationLightEmitter({
@@ -1322,7 +1327,7 @@ function persistentAreaSaveDamageObscurementZone(
   effect: PersistentAreaSaveDamageEffect,
 ): readonly BattleObscurementZone[] {
   const procedure = spellProcedureBoundToActiveEffect(state, effect);
-  if (procedure?.procedure !== "persistentAreaSaveDamage") {
+  if (procedure.procedure !== "persistentAreaSaveDamage") {
     return [];
   }
   const obscuredArea =
@@ -1481,7 +1486,7 @@ export function applyMovableLightSpellEffect(
   plan: MovableLightCastPlan,
 ): BattleState {
   const caster = state.combatants.get(actorId);
-  /* v8 ignore start -- @preserve -- Defensive internal guard: action-spell admission preserves the character caster through movable-light manifestation cast application. */
+  /* v8 ignore start -- @preserve -- Defensive internal guard: action-spell admission preserves its caster through movable-light manifestation cast application. */
   if (caster === undefined) {
     return state;
   }
@@ -1497,10 +1502,26 @@ export function applyMovableLightSpellEffect(
     },
   });
   const owner = allocation.owner;
-  /* v8 ignore start -- @preserve -- Defensive internal guard: the movable-light manifestation invocation is admitted only for a character spellcaster, and active-effect allocation preserves origin kind. */
-  if (owner.origin.kind !== "character") return state;
-  /* v8 ignore stop -- @preserve */
   const activeEffect = allocation.effect;
+  const effectOwner = {
+    ...owner,
+    activeEffects: [
+      ...owner.activeEffects.filter(
+        (effect) =>
+          effect.kind !== "movableLightManifestation" ||
+          !activeEffectSourceMatches(effect, activeEffect),
+      ),
+      activeEffect,
+    ],
+  };
+  // Stat Block continuations derive from the owned live effect and retained
+  // casting procedure, rather than adding Character execution bindings.
+  if (owner.origin.kind === "statBlock") {
+    return {
+      ...state,
+      combatants: new Map(state.combatants).set(actorId, effectOwner),
+    };
+  }
   const castingFacts = Match.value(invocation).pipe(
     Match.when({ access: { tag: "classCantrip" } }, (selected) => ({
       spellRuleFacts: selected.spellRuleFacts,
@@ -1531,15 +1552,7 @@ export function applyMovableLightSpellEffect(
   return {
     ...state,
     combatants: new Map(state.combatants).set(actorId, {
-      ...owner,
-      activeEffects: [
-        ...owner.activeEffects.filter(
-          (effect) =>
-            effect.kind !== "movableLightManifestation" ||
-            !activeEffectSourceMatches(effect, activeEffect),
-        ),
-        activeEffect,
-      ],
+      ...effectOwner,
       origin: {
         ...owner.origin,
         execution: characterExecutionWithMovableLightReposition(
@@ -2143,12 +2156,14 @@ function clearSourceConcentrationIfConditionSpellHasNoEffects(
   };
 }
 
-// A creature's own save ends the condition, or a transport took nobody.
+// A creature's own save ends the condition, a transport took nobody, or the
+// charm that damage from the caster's side ends holds nobody.
 function spellConditionEndsWithItsLastTarget(
   appliedEffect: SpellSelectedFailedSaveConditionEffect,
 ): boolean {
   return appliedEffect.repeatSave === null
-    ? appliedEffect.transport !== undefined
+    ? appliedEffect.transport !== undefined ||
+        appliedEffect.escape?.kind === "targetDamagedByCasterOrAlly"
     : !isCountedSpellConditionRepeatSave(appliedEffect.repeatSave);
 }
 
@@ -2470,10 +2485,7 @@ export function applyMagicalDarknessPointOriginCastEffect(input: {
     { readonly procedure: "magicalDarknessPointOrigin" }
   >;
 }): BattleState {
-  if (!input.state.combatants.has(input.actorId)) {
-    return input.state;
-  }
-  const stateWithActiveEffect = battleStateAfterReplacingCasterActiveEffect({
+  return battleStateAfterReplacingCasterActiveEffect({
     state: input.state,
     actorId: input.actorId,
     activeEffect: {
@@ -2488,13 +2500,24 @@ export function applyMagicalDarknessPointOriginCastEffect(input: {
       },
     },
   });
+}
+
+/** The light spells whose light the new magical Darkness dispels are gone. */
+export function stateAfterMagicalDarknessDispelsLight(input: {
+  readonly state: BattleState;
+  readonly areaChoice: BattleMagicalDarknessAreaChoice;
+  readonly invocation: Extract<
+    BattleExecutableSpellInvocation,
+    { readonly procedure: "magicalDarknessPointOrigin" }
+  >;
+}): BattleState {
   const dispelledLightEffectRefs = new Set(
     input.areaChoice.spellCreatedLightOverlaps.map(
       (overlap) => overlap.effectRef,
     ),
   );
   return {
-    ...stateWithActiveEffect,
+    ...input.state,
     lightEmitters: input.state.lightEmitters.filter(
       (emitter) =>
         !(
@@ -2730,6 +2753,7 @@ export function applyPersistentAreaSaveConditionEscapeCastEffect(input: {
     actorId: input.actorId,
     activeEffect: {
       kind: "persistentAreaSaveConditionEscape" as const,
+      castOn: currentTurnAnchor(input.state),
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
       areaId: input.areaId,
@@ -2757,6 +2781,7 @@ export function applyPersistentAreaSaveCompositeCastEffect(input: {
     actorId: input.actorId,
     activeEffect: {
       kind: "persistentAreaSaveComposite" as const,
+      castOn: currentTurnAnchor(input.state),
       sourceProcedureRef: input.invocation.sourceProcedureRef,
       sourceCombatantId: input.actorId,
       areaId: input.areaId,
@@ -4170,36 +4195,6 @@ export function activeEffectExpirationForPostDamageRider(
     targetId,
     expiresAt,
   );
-}
-
-export function endHeldLightSpellEffect(
-  state: BattleState,
-  actorId: CombatantId,
-  invocation: Extract<
-    BattleExecutableSpellInvocation,
-    { readonly procedure: "heldLightHurl" }
-  >,
-): BattleState {
-  const caster = state.combatants.get(actorId);
-  /* v8 ignore start -- @preserve -- Defensive internal guard: the admitted held-light hurl subject retains its caster through effect teardown. */
-  if (caster === undefined) {
-    return state;
-  }
-  /* v8 ignore stop -- @preserve */
-  return {
-    ...state,
-    combatants: new Map(state.combatants).set(actorId, {
-      ...caster,
-      activeEffects: caster.activeEffects.filter(
-        (effect) =>
-          !(
-            effect.kind === "heldLight" &&
-            effect.effectRef === invocation.sourceEffectRef &&
-            activeEffectHasSourceCombatant(effect, actorId)
-          ),
-      ),
-    }),
-  };
 }
 
 export function applyGrantedAreaSaveDamageActionSpellEffect(

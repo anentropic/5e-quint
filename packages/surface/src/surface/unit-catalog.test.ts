@@ -1174,7 +1174,10 @@ describe("SRD Unit catalog boundary", () => {
         duration: {
           kind: "concentration",
           upTo: { unit: "hour", amount: 8 },
-          earlyEnd: [{ kind: "target_damaged_by_caster_or_ally" }],
+          earlyEnd: [
+            { kind: "target_damaged_by_caster_or_ally" },
+            { kind: "target_completes_suggested_activity" },
+          ],
         },
         phases: [
           {
@@ -1187,6 +1190,8 @@ describe("SRD Unit catalog boundary", () => {
                 selection: {
                   mode: "one",
                   targetKinds: ["creature"],
+                  visibility: "caster_can_see",
+                  comprehension: "hears_and_understands_caster",
                 },
               },
             },
@@ -3532,6 +3537,53 @@ describe("SRD Unit catalog boundary", () => {
         },
       ]);
     }
+  });
+
+  test("decodes Daylight as sunlight from a point or an object", () => {
+    const result = buildUnitCatalog({ collections: [srdUnitCollection] });
+
+    expect(result.tag).toBe("ok");
+    if (result.tag !== "ok") return;
+    expect(result.catalog.requireUnit("daylight")).toMatchObject({
+      kind: "spell",
+      mechanics: {
+        family: "ongoing_effect",
+        level: 3,
+        castingTime: { kind: "action" },
+        range: { kind: "point", feet: 60 },
+        duration: { kind: "timed", value: { unit: "hour", amount: 1 } },
+        components: { v: true, s: true, m: false },
+        attachment: {
+          kind: "hole",
+          value: {
+            kind: "area",
+            shape: { kind: "sphere", radiusFeet: 60 },
+            origin: {
+              kind: "point_or_object_within_range",
+              objectTargetRelation: "not_worn_or_carried",
+            },
+          },
+        },
+        operations: [
+          {
+            trigger: { kind: "passive" },
+            effect: {
+              kind: "emit_bright_and_dim_illumination",
+              brightRadiusFeet: 60,
+              dimAdditionalFeet: 60,
+              sunlight: true,
+            },
+          },
+          {
+            trigger: { kind: "passive" },
+            effect: {
+              kind: "end_overlapping_spell_created_darkness",
+              maxSpellLevel: 3,
+            },
+          },
+        ],
+      },
+    });
   });
 
   test("decodes Moonbeam with lossless Dim Light source fact, shared per-turn save limiter, and conditional shape-shift rider", () => {
@@ -8409,8 +8461,7 @@ describe("SRD Unit catalog boundary", () => {
       },
       provenance: {
         kind: "srd-5.2.1",
-        section:
-          "classes.md#Sorcerer Class Features; classes.md#Level 2: Font of Magic",
+        section: "classes.md:7224-7603; classes.md#Level 2: Font of Magic",
       },
     });
   });
@@ -8708,7 +8759,7 @@ describe("SRD Unit catalog boundary", () => {
     ).toBe(true);
   });
 
-  test("keeps Monk Unarmored Movement as catalog Speed metadata", () => {
+  test("keeps Monk Unarmored Movement as catalog Speed metadata with its Monk level tiers", () => {
     const result = buildUnitCatalog({ collections: [srdUnitCollection] });
 
     expect(result.tag).toBe("ok");
@@ -8731,7 +8782,22 @@ describe("SRD Unit catalog boundary", () => {
             ],
           },
           family: "passive",
-          grants: [{ delta: 10, kind: "modify_speed", unit: "feet" }],
+          grants: [
+            {
+              delta: 10,
+              kind: "modify_speed",
+              scaling: {
+                axis: "class",
+                tiers: [
+                  { atLevel: 6, delta: 15 },
+                  { atLevel: 10, delta: 20 },
+                  { atLevel: 14, delta: 25 },
+                  { atLevel: 18, delta: 30 },
+                ],
+              },
+              unit: "feet",
+            },
+          ],
         },
         provenance: {
           kind: "srd-5.2.1",
@@ -9003,8 +9069,10 @@ describe("SRD Unit catalog boundary", () => {
         },
         resource: {
           cap: {
-            kind: "fixed",
-            uses: 2,
+            kind: "threshold_tiers",
+            axis: "class",
+            base: 2,
+            tiers: [{ atLevel: 11, value: 3 }],
           },
           kind: "use_count",
         },

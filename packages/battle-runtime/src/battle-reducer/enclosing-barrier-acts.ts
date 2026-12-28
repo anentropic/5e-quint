@@ -5,7 +5,12 @@
 // target choices already leave out the creatures it keeps apart; this decides
 // the acts whose subject names the creature, and checks what the fills reach.
 import { Match, Struct } from "effect";
-import type { BattleFill, BattleState } from "../battle-state-execution.ts";
+import type {
+  BattleCreatureState,
+  BattleExecutableSpellInvocation,
+  BattleFill,
+  BattleState,
+} from "../battle-state-execution.ts";
 import type {
   BattleRuntimeCommand,
   BattleSubject,
@@ -15,7 +20,12 @@ import {
   fillCreatureIds,
   subjectOwnTurnActorId,
 } from "./away-from-battlefield.ts";
-import { barrierSeparates, combatantIsEnclosed } from "./enclosing-barrier.ts";
+import {
+  barrierSeparates,
+  combatantIsEnclosed,
+  creatureIsEnclosed,
+} from "./enclosing-barrier.ts";
+import type { spellAreaChoiceHole } from "./spells-targeting.ts";
 
 /**
  * What an act needs that a barrier can keep it from: to pass the barrier around
@@ -62,7 +72,6 @@ const RUNTIME_NEEDS = {
   persistentAreaSaveConditionEscapeSave: "crossing",
   persistentAreaSaveCompositeSave: "crossing",
   persistentAreaSaveDamageSave: "crossing",
-  persistentAreaSaveDamageExit: "crossing",
   directionalPersistentAreaSave: "crossing",
   movableZoneSave: "crossing",
   // An enclosed creature can't steer what its spell left outside.
@@ -70,6 +79,7 @@ const RUNTIME_NEEDS = {
   movableZoneReposition: "crossing",
   movableZoneRam: "crossing",
   designateDirectedMove: "crossing",
+  persistentAreaSaveDamageExit: null,
   endPersistentAreaSaveDamageForEnvironment: null,
   endPersistentAreaSaveConditionEscapeForDeparture: null,
   endPersistentAreaSaveConditionEscapeForAreaRemoval: null,
@@ -92,6 +102,8 @@ const RUNTIME_NEEDS = {
   controlledVerticalSuspensionAltitudeControl: "contact",
   resolveFallDamageLanding: null,
   resolveGrantedFlightEnd: null,
+  // The table's report of what the creature did, not the caster's act on it.
+  completeSuggestedActivity: null,
   // The damage follows from a hit that reached the creature.
   resolveMeleeHitRetaliatoryDamage: null,
   creatureFalls: null,
@@ -168,6 +180,51 @@ function subjectCreatureIds(
 
 function subjectDoerId(subject: BattleSubject): CombatantId {
   return subjectCreatureIds(subject, "doer")[0] ?? subject.actorId;
+}
+
+/**
+ * The spells that leave an area behind, which affects creatures later. Light
+ * passes a barrier, so Daylight isn't one of them.
+ */
+const LASTING_AREA_PROCEDURES: Readonly<
+  Record<
+    | Exclude<
+        Parameters<typeof spellAreaChoiceHole>[0]["procedure"],
+        "sunlightEmission"
+      >
+    | "directionalPersistentArea"
+    | "persistentAreaSaveCondition",
+    true
+  >
+> = {
+  areaMovementDistanceDamage: true,
+  directionalPersistentArea: true,
+  magicalDarknessPointOrigin: true,
+  magicSuppressionEmanation: true,
+  persistentAreaSaveComposite: true,
+  persistentAreaSaveCondition: true,
+  persistentAreaSaveConditionEscape: true,
+  persistentAreaSaveDamage: true,
+  persistentAreaTrait: true,
+  repeatableAreaSaveDamage: true,
+};
+
+/**
+ * Whether a barrier around the caster keeps it from putting the spell's area
+ * down outside. An Emanation from the caster stays in the barrier with it.
+ */
+export function enclosedCasterCannotPlaceArea(
+  caster: BattleCreatureState,
+  invocation: BattleExecutableSpellInvocation,
+): boolean {
+  return (
+    creatureIsEnclosed(caster) &&
+    invocation.procedure in LASTING_AREA_PROCEDURES &&
+    !(
+      "targeting" in invocation &&
+      invocation.targeting.kind === "selfOriginEmanation"
+    )
+  );
 }
 
 /** Why the fills reach a creature through a barrier, or null. */

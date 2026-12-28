@@ -7,7 +7,20 @@ import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 
+import {
+  answered,
+  askedHole,
+  begun,
+  openedPlay,
+  submitToBattle,
+  tryAnswer,
+  type BattlePlay,
+} from "./battle-play.test-support.ts";
+import { battleTable } from "./battle-table.test-support.ts";
+import { antimagicFieldAreaFill } from "./antimagic-field-ongoing-suppression.test-support.ts";
+import { sameBattleSubject } from "./battle-subjects.ts";
 import { battleActSpellPresentation } from "./battle-act-composition.ts";
+import { MOVEMENT_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
 import { combatantConditions } from "./battle-reducer/combatant-conditions.ts";
 import {
   applyBattleHitPointDamage,
@@ -19,41 +32,57 @@ import { tickBattleStateDurationEffects } from "./battle-reducer/turn-boundary-l
 import type { BattleRuntimeSession } from "./battle-runtime-context.ts";
 import {
   attackExecutionSelectionForSubjectForTest,
+  attackInitialTargetHole,
+  attackRollFill,
+  attackTargetFill,
   characterAttackSubjectForTest,
+  cuttingWordsResource,
+  cuttingWordsUnit,
+  damageRollFillWithGroups,
+  interruptDecisionFill,
   movementFeet,
   movementFill,
-  requireResolved,
+  reactionModifierUnitRef,
+  readyDeclarationFillForTest,
+  rolledDiceGroup,
   supportedBattleUnitRef,
   unitLibrary,
   wizardSpellcasting,
 } from "./battle-runtime.test-support.ts";
 import { withGrapple } from "./freedom-of-movement.test-support.ts";
 import {
+  battleAreaId,
   discoverBattleActCandidates,
-  endTurn,
-  resolveBattleSubject,
   restoreBattleRuntimeContinuation,
   retainBattleRuntimeContinuation,
   snapshotBattle,
   type BattleFill,
-  type BattleResolutionResult,
   type BattleState,
   type BattleSubject,
   type CombatantId,
 } from "./index.ts";
 import {
+  acted,
   castResilientSphere,
+  enclosing,
   resilientSphereCast,
   resilientSphereUnitId,
   sessionWithState,
+  settledSession,
   sphereAllyId as allyId,
   sphereBattle,
+  spiritGuardiansAreaFill,
+  takes,
+  turnEnded,
   withEnclosingBarrier,
   withFreshTurn,
 } from "./resilient-sphere.test-support.ts";
 import { monster } from "./stat-block-attack-rider.test-support.ts";
 import {
+  antimagicFieldUnitId,
   dispelMagicUnitId,
+  greaseUnitId,
+  gustOfWindUnitId,
   hellishRebukeUnitId,
   linkedDefenseResistanceDamageShareUnitId,
   magicMissileUnitId,
@@ -61,18 +90,24 @@ import {
   moonbeamUnitId,
   spellCasterId,
   spellTargetId,
+  webUnitId,
 } from "./unit-profile-admission-catalog.test-support.ts";
 import {
   requireCombatant,
   requireHole,
-  requireResultHole,
   zeroAbilityWeaponAttack,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import {
   bonusSpellAct,
+  damageTypeChoiceFill,
+  directionalPersistentAreaSavingThrowOutcomeFill,
   linkedDefenseResistanceDamageShareSpellTargetFill,
+  knownWillingSpellTargetFill,
+  maybeSpellAct,
   moonbeamAreaFill,
+  savingThrowOutcomeFill,
   spellAct,
+  spellTargetFill,
   teleportDestinationFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
@@ -88,6 +123,11 @@ const roll = (actorId: CombatantId) =>
     actorId,
     action: "rollEnclosingBarrier",
   }) as const satisfies BattleSubject;
+
+const isAction = (action: string) => (subject: BattleSubject) =>
+  "action" in subject && subject.action === action;
+const isCommand = (command: string) => (subject: BattleSubject) =>
+  "command" in subject && subject.command === command;
 
 function isEnclosed(state: BattleState, id: CombatantId) {
   return requireCombatant(state, id).activeEffects.some(
@@ -105,11 +145,13 @@ function subjectNames(state: BattleState): readonly string[] {
   );
 }
 
-function turnOfTarget(session: BattleRuntimeSession): BattleState {
-  return requireResolved(
-    endTurn({ state: session.state, actorId: spellCasterId }),
-  ).state;
-}
+/** What the battle says to an act that it may not offer. */
+const submits = (session: BattleRuntimeSession, subject: BattleSubject) =>
+  submitToBattle(session, null, {
+    kind: "ordinarySubject",
+    subject,
+    fills: [],
+  });
 
 /** Longsword attacks for the caster and the target. */
 const armed = {
@@ -151,8 +193,10 @@ describe("casting Resilient Sphere", () => {
   });
 
   test("doesn't enclose a creature that succeeds, but takes the action", () => {
-    const { state } = requireResolved(
-      resilientSphereCast(sphereBattle(), spellTargetId, "succeeded"),
+    const { state } = resilientSphereCast(
+      sphereBattle(),
+      spellTargetId,
+      "succeeded",
     );
     expect(isEnclosed(state, spellTargetId)).toBe(false);
     expect(requireCombatant(state, spellCasterId).concentration).toBeNull();
@@ -161,9 +205,70 @@ describe("casting Resilient Sphere", () => {
 
   test("asks a willing creature, the caster included, for no save", () => {
     for (const id of [spellTargetId, spellCasterId]) {
-      const result = resilientSphereCast(sphereBattle(), id, "willing");
-      expect(isEnclosed(requireResolved(result).state, id)).toBe(true);
+      const { state } = resilientSphereCast(sphereBattle(), id, "willing");
+      expect(isEnclosed(state, id)).toBe(true);
     }
+  });
+
+  test("refuses a save for a willing creature, and any other answer", () => {
+    const session = sphereBattle();
+    const asked = begun(
+      openedPlay(session),
+      spellAct({ session, spellId: resilientSphereUnitId, slotLevel: 4 }),
+    );
+    const target = askedHole(asked, "targetChoice");
+    const unwilling = answered(
+      asked,
+      spellTargetFill(
+        target,
+        resilientSphereUnitId,
+        spellCasterId,
+        spellTargetId,
+      ),
+    );
+    const save = savingThrowOutcomeFill(
+      askedHole(unwilling, "savingThrowOutcome"),
+      [{ targetId: spellTargetId, succeeded: true }],
+    );
+    const casts = (fills: readonly BattleFill[]) =>
+      submitToBattle(session, null, {
+        kind: "ordinarySubject",
+        subject: spellAct({
+          session,
+          spellId: resilientSphereUnitId,
+          slotLevel: 4,
+        }).subject,
+        fills,
+      });
+    const willing = knownWillingSpellTargetFill(
+      target,
+      resilientSphereUnitId,
+      spellCasterId,
+      spellTargetId,
+    );
+    expect(casts([willing, save])).toMatchObject({
+      tag: "invalid",
+      resolution: {
+        message:
+          "A creature that is willing to be enclosed makes no Saving Throw.",
+      },
+    });
+    expect(
+      casts([
+        willing,
+        {
+          kind: "rolledDice",
+          holeId: MOVEMENT_HOLE_ID,
+          value: [rolledDiceGroup([1])],
+        },
+      ]),
+    ).toMatchObject({
+      tag: "invalid",
+      resolution: {
+        message:
+          "An enclosing barrier spell uses one target and, if it is unwilling, its Saving Throw.",
+      },
+    });
   });
 
   test("encloses a Large creature but not a Huge one", () => {
@@ -191,14 +296,11 @@ describe("casting Resilient Sphere", () => {
         spellSlots: [{ spellLevel: 4, count: 1 }],
       }),
     });
-    const first = turnOfTarget(castResilientSphere(session));
-    const { state } = requireResolved(
-      resilientSphereCast(
-        sessionWithState(session, first),
-        spellTargetId,
-        "willing",
-        spellTargetId,
-      ),
+    const { state } = resilientSphereCast(
+      turnEnded(castResilientSphere(session)),
+      spellTargetId,
+      "willing",
+      spellTargetId,
     );
     expect(requireCombatant(state, spellTargetId).activeEffects).toEqual([
       expect.objectContaining({ sourceCombatantId: spellTargetId }),
@@ -220,31 +322,30 @@ describe("casting Resilient Sphere", () => {
 });
 
 describe("nothing passes the barrier", () => {
-  const { state: open } = sphereBattle(armed);
-  const targetEnclosed = withEnclosingBarrier(open, spellTargetId);
-  const casterEnclosed = withEnclosingBarrier(open, spellCasterId);
-
-  function attack(state: BattleState, fills: readonly BattleFill[] = []) {
-    return resolveBattleSubject({
-      state,
-      subject: characterAttackSubjectForTest(open, spellCasterId, "Longsword"),
-      fills,
-    });
-  }
+  const open = sphereBattle(armed);
+  const targetEnclosed = enclosing(open, spellTargetId);
+  const casterEnclosed = enclosing(open, spellCasterId);
+  const longsword = characterAttackSubjectForTest(
+    open.state,
+    spellCasterId,
+    "Longsword",
+  );
+  const attacks = (session: BattleRuntimeSession) =>
+    takes(session, (subject) => sameBattleSubject(subject, longsword));
 
   test("an attack can't be made at the enclosed creature", () => {
-    const targets = requireResultHole(attack(open), "targetChoice");
+    const targets = askedHole(attacks(open), "targetChoice");
     expect(targets.choices).toEqual([spellTargetId, allyId]);
+    const asked = attacks(targetEnclosed);
+    expect(askedHole(asked, "targetChoice").choices).toEqual([allyId]);
     expect(
-      requireResultHole(attack(targetEnclosed), "targetChoice").choices,
-    ).toEqual([allyId]);
-    const atTarget: BattleFill = {
-      kind: "targetChoice",
-      holeId: targets.holeId,
-      value: spellTargetId,
-    };
-    expect(attack(targetEnclosed, [atTarget])).toMatchObject({
-      tag: "invalid",
+      tryAnswer(asked, {
+        kind: "targetChoice",
+        holeId: targets.holeId,
+        value: spellTargetId,
+      }),
+    ).toMatchObject({
+      tag: "refused",
       reason: "invalidFill",
       message: NOTHING_REACHES,
     });
@@ -252,12 +353,12 @@ describe("nothing passes the barrier", () => {
 
   test("the enclosed creature can't attack, Grapple, Shove or Help anyone", () => {
     // An attack on an object in the sphere with it is still possible.
-    expect(
-      requireResultHole(attack(casterEnclosed), "targetChoice").choices,
-    ).toEqual([]);
+    expect(askedHole(attacks(casterEnclosed), "targetChoice").choices).toEqual(
+      [],
+    );
     for (const act of ["grapple", "shove", "helpAttack"]) {
-      expect(subjectNames(open)).toContain(act);
-      expect(subjectNames(casterEnclosed)).not.toContain(act);
+      expect(subjectNames(open.state)).toContain(act);
+      expect(subjectNames(casterEnclosed.state)).not.toContain(act);
     }
   });
 
@@ -265,10 +366,7 @@ describe("nothing passes the barrier", () => {
     const targets = (enclosedId: CombatantId) =>
       requireHole(
         spellAct({
-          session: sessionWithState(
-            sphereBattle(),
-            withEnclosingBarrier(sphereBattle().state, enclosedId),
-          ),
+          session: enclosing(sphereBattle(), enclosedId),
           spellId: resilientSphereUnitId,
           slotLevel: 4,
         }).initialHoles,
@@ -279,41 +377,15 @@ describe("nothing passes the barrier", () => {
   });
 
   test("an Opportunity Attack can't be made through it", () => {
-    const walkAway = (state: BattleState) => {
-      const subject: BattleSubject = {
-        tag: "runtimeCommand",
-        actorId: spellCasterId,
-        command: "move",
-      };
-      const hole = requireResultHole(
-        resolveBattleSubject({ state, subject, fills: [] }),
+    const reactorsTo = (session: BattleRuntimeSession) =>
+      askedHole(
+        takes(session, isCommand("move")),
         "movement",
-      );
-      return resolveBattleSubject({
-        state,
-        subject,
-        fills: [
-          movementFill(hole, {
-            distanceFeet: 10,
-            provokedOpportunityAttacks: [
-              {
-                reactorId: spellTargetId,
-                distanceFeet: movementFeet(5),
-                ...attackExecutionSelectionForSubjectForTest(
-                  characterAttackSubjectForTest(
-                    open,
-                    spellTargetId,
-                    "Longsword",
-                  ),
-                ),
-              },
-            ],
-          }),
-        ],
-      });
-    };
-    expect(walkAway(open).tag).toBe("needsHoles");
-    expect(walkAway(targetEnclosed).tag).toBe("resolved");
+      ).opportunityAttackReactors.map(({ reactorId }) => reactorId);
+    expect(reactorsTo(sphereBattle(armed))).toEqual([spellTargetId, allyId]);
+    expect(reactorsTo(enclosing(sphereBattle(armed), spellTargetId))).toEqual([
+      allyId,
+    ]);
   });
 
   test("a Reaction to damage asks nothing about an attacker outside", () => {
@@ -333,6 +405,35 @@ describe("nothing passes the barrier", () => {
     expect(requests(withEnclosingBarrier(state, spellTargetId))).toEqual([]);
   });
 
+  test("a Bard behind it can't use Cutting Words on an attack outside", () => {
+    const session = sphereBattle({
+      ...armed,
+      targetClassLevels: [{ className: "bard", level: 3 }],
+      targetResources: [cuttingWordsResource()],
+      targetUnitRefs: [reactionModifierUnitRef(cuttingWordsUnit().id)],
+    });
+    const windowAfterHit = (battle: BattleRuntimeSession) => {
+      const table = battleTable(battle);
+      const asked = table.answer(
+        longsword,
+        attackTargetFill(
+          attackInitialTargetHole(battle.state, longsword),
+          spellCasterId,
+          allyId,
+        ),
+      );
+      return table.answer(
+        longsword,
+        attackRollFill(table.hole(asked, "attackRoll"), {
+          total: 20,
+          naturalD20: 15,
+        }),
+      ).kind;
+    };
+    expect(windowAfterHit(session)).toBe("interruptDecision");
+    expect(windowAfterHit(enclosing(session, spellTargetId))).toBe("holes");
+  });
+
   test("the damage that Warding Bond shares stays with the target", () => {
     const session = sphereBattle({
       preparedSpells: [spellRecord(linkedDefenseResistanceDamageShareUnitId)],
@@ -342,19 +443,17 @@ describe("nothing passes the barrier", () => {
       spellId: linkedDefenseResistanceDamageShareUnitId,
       slotLevel: 2,
     });
-    const { state } = requireResolved(
-      resolveBattleSubject({
-        state: session.state,
-        subject: bond.subject,
-        fills: [
-          linkedDefenseResistanceDamageShareSpellTargetFill(
-            requireHole(bond.initialHoles, "targetChoice"),
-            linkedDefenseResistanceDamageShareUnitId,
-            spellCasterId,
-            spellTargetId,
-          ),
-        ],
-      }),
+    const asked = begun(openedPlay(session), bond);
+    const { state } = settledSession(
+      answered(
+        asked,
+        linkedDefenseResistanceDamageShareSpellTargetFill(
+          askedHole(asked, "targetChoice"),
+          linkedDefenseResistanceDamageShareUnitId,
+          spellCasterId,
+          spellTargetId,
+        ),
+      ),
     );
     const damageToCaster = (battle: BattleState) => {
       const hp = (at: BattleState) =>
@@ -396,38 +495,174 @@ describe("nothing passes the barrier", () => {
       ],
     });
     const report = (
-      state: BattleState,
+      battle: BattleRuntimeSession,
       memberIds: readonly CombatantId[],
-    ): BattleResolutionResult => {
-      const [aura] = snapshotBattle(state).emanationAuras;
+    ) => {
+      const [aura] = snapshotBattle(battle.state).emanationAuras;
       if (aura === undefined) throw new Error("Expected the Paladin's aura.");
-      return resolveBattleSubject({
-        state,
-        subject: {
-          tag: "runtimeCommand",
-          actorId: spellCasterId,
-          command: "reportEmanationAuraMembers",
-          originId: spellTargetId,
-          auraRef: aura.auraRef,
-          memberIds,
-        },
-        fills: [],
+      return submits(battle, {
+        tag: "runtimeCommand",
+        actorId: spellCasterId,
+        command: "reportEmanationAuraMembers",
+        originId: spellTargetId,
+        auraRef: aura.auraRef,
+        memberIds,
       });
     };
-    const inAura = requireResolved(
-      report(session.state, [spellCasterId, allyId]),
-    ).state;
-    const { state } = castResilientSphere(
-      sessionWithState(session, inAura),
-      allyId,
-    );
-    expect(state.emanationAuraMembers).toEqual([
+    const inAura = report(session, [spellCasterId, allyId]);
+    if (inAura.tag !== "settled") throw new Error("Expected the report.");
+    const enclosed = castResilientSphere(inAura.session, allyId);
+    expect(enclosed.state.emanationAuraMembers).toEqual([
       expect.objectContaining({ memberIds: [spellCasterId] }),
     ]);
-    expect(report(state, [allyId])).toMatchObject({
+    expect(report(enclosed, [allyId])).toMatchObject({
       tag: "invalid",
-      reason: "unsupportedActOption",
+      resolution: { reason: "unsupportedActOption" },
     });
+  });
+});
+
+describe("a spell that leaves an area behind", () => {
+  const casting = (spellId: string, slotLevel: 1 | 2 | 3 | 4 | 5 | 8) => {
+    const session = sphereBattle({
+      preparedSpells: [spellRecord(spellId)],
+      spellSlots: [{ spellLevel: slotLevel, count: 2 }],
+    });
+    return {
+      session,
+      act: spellAct({ session, spellId, slotLevel }),
+      enclosedSession: enclosing(session, spellCasterId),
+    };
+  };
+
+  test.each([
+    ["black_tentacles", 4],
+    ["call_lightning", 3],
+    ["darkness", 2],
+    ["fog_cloud", 1],
+    [greaseUnitId, 1],
+    [gustOfWindUnitId, 2],
+    [moonbeamUnitId, 2],
+    ["sleet_storm", 3],
+    ["spike_growth", 2],
+    ["wall_of_fire", 4],
+    [webUnitId, 2],
+  ] as const)("%s can't be cast out of the barrier", (spellId, slotLevel) => {
+    const { act, enclosedSession } = casting(spellId, slotLevel);
+    expect(
+      maybeSpellAct({ session: enclosedSession, spellId, slotLevel }),
+    ).toBeUndefined();
+    expect(submits(enclosedSession, act.subject)).toMatchObject({
+      tag: "invalid",
+      resolution: {
+        reason: "staleSubject",
+        message: "The spell's area can't pass the barrier around its caster.",
+      },
+    });
+  });
+
+  test("Daylight can, since light passes the barrier as sight does", () => {
+    const { enclosedSession } = casting("daylight", 3);
+    const asked = begun(
+      openedPlay(enclosedSession),
+      spellAct({ session: enclosedSession, spellId: "daylight", slotLevel: 3 }),
+    );
+    const { state } = settledSession(
+      answered(asked, {
+        kind: "spellAreaChoice",
+        holeId: askedHole(asked, "spellAreaChoice").holeId,
+        value: {
+          kind: "sunlightArea",
+          origin: { kind: "point", areaId: battleAreaId("daylight-area") },
+          spellCreatedDarknessOverlaps: [],
+        },
+      }),
+    );
+    expect(state.lightEmitters).toHaveLength(1);
+  });
+
+  test("an Emanation can, and stays in the barrier with its caster", () => {
+    const { session, enclosedSession } = casting("spirit_guardians", 3);
+    const cast = (battle: BattleRuntimeSession) => {
+      const asked = begun(
+        openedPlay(battle),
+        spellAct({
+          session: battle,
+          spellId: "spirit_guardians",
+          slotLevel: 3,
+        }),
+      );
+      const placed = answered(
+        asked,
+        spiritGuardiansAreaFill(askedHole(asked, "spellAreaChoice")),
+      );
+      return turnEnded(
+        settledSession(
+          answered(
+            placed,
+            damageTypeChoiceFill(
+              askedHole(placed, "damageTypeChoice"),
+              "radiant",
+            ),
+          ),
+        ),
+      );
+    };
+    const saves = (battle: BattleRuntimeSession) =>
+      subjectNames(battle.state).includes("persistentAreaSaveDamageSave");
+    expect(saves(cast(session))).toBe(true);
+    expect(saves(cast(enclosedSession))).toBe(false);
+  });
+
+  test("Gust of Wind stays in it too, since the Line comes from its caster", () => {
+    const { session, act } = casting(gustOfWindUnitId, 2);
+    const asked = begun(openedPlay(session), act);
+    const itsTurn = turnEnded(
+      settledSession(
+        answered(
+          asked,
+          directionalPersistentAreaSavingThrowOutcomeFill(
+            askedHole(asked, "savingThrowOutcome"),
+            [],
+          ),
+        ),
+      ),
+    );
+    const names = (enclosedId: CombatantId) =>
+      subjectNames(enclosing(itsTurn, enclosedId).state);
+    expect(subjectNames(itsTurn.state)).toContain(
+      "directionalPersistentAreaSave",
+    );
+    expect(names(allyId)).toContain("directionalPersistentAreaSave");
+    expect(names(spellCasterId)).not.toContain("directionalPersistentAreaSave");
+  });
+
+  test("Antimagic Field doesn't reach through the barrier either way", () => {
+    const { session } = casting(antimagicFieldUnitId, 8);
+    const naming = (battle: BattleRuntimeSession) => {
+      const asked = begun(
+        openedPlay(battle),
+        spellAct({
+          session: battle,
+          spellId: antimagicFieldUnitId,
+          slotLevel: 8,
+        }),
+      );
+      return tryAnswer(
+        asked,
+        antimagicFieldAreaFill({
+          hole: askedHole(asked, "spellAreaChoice"),
+          affectedOngoingSpellEffects: [],
+          otherMemberIds: [allyId],
+        }),
+      );
+    };
+    const refused = { tag: "refused", message: NOTHING_REACHES };
+    expect(naming(enclosing(session, spellTargetId))).toMatchObject({
+      tag: "accepted",
+    });
+    expect(naming(enclosing(session, allyId))).toMatchObject(refused);
+    expect(naming(enclosing(session, spellCasterId))).toMatchObject(refused);
   });
 });
 
@@ -435,41 +670,71 @@ describe("an area that its caster left outside the barrier", () => {
   const session = sphereBattle({
     preparedSpells: [spellRecord(moonbeamUnitId)],
   });
-  const beam = spellAct({ session, spellId: moonbeamUnitId, slotLevel: 2 });
-  const { state: lit } = requireResolved(
-    resolveBattleSubject({
-      state: session.state,
-      subject: beam.subject,
-      fills: [
-        moonbeamAreaFill(requireHole(beam.initialHoles, "spellAreaChoice")),
-      ],
-    }),
+  const asked = begun(
+    openedPlay(session),
+    spellAct({ session, spellId: moonbeamUnitId, slotLevel: 2 }),
+  );
+  const lit = settledSession(
+    answered(asked, moonbeamAreaFill(askedHole(asked, "spellAreaChoice"))),
   );
 
   test("doesn't affect an enclosed creature", () => {
-    const itsTurn = turnOfTarget(sessionWithState(session, lit));
-    const save = discoverBattleActCandidates(itsTurn).find(
+    const itsTurn = turnEnded(lit);
+    const save = discoverBattleActCandidates(itsTurn.state).find(
       ({ subject }) =>
         "command" in subject && subject.command === "movableZoneSave",
     );
     if (save === undefined) throw new Error("Expected Moonbeam's save.");
-    const enclosed = withEnclosingBarrier(itsTurn, spellTargetId);
-    expect(subjectNames(enclosed)).not.toContain("movableZoneSave");
-    expect(
-      resolveBattleSubject({
-        state: enclosed,
-        subject: save.subject,
-        fills: [],
-      }),
-    ).toMatchObject({ tag: "invalid", message: NOTHING_PASSES });
+    const enclosed = enclosing(itsTurn, spellTargetId);
+    expect(subjectNames(enclosed.state)).not.toContain("movableZoneSave");
+    expect(submits(enclosed, save.subject)).toMatchObject({
+      tag: "invalid",
+      resolution: { message: NOTHING_PASSES },
+    });
     // It goes on for the others while its caster is enclosed.
-    expect(
-      subjectNames(withEnclosingBarrier(itsTurn, spellCasterId)),
-    ).toContain("movableZoneSave");
+    expect(subjectNames(enclosing(itsTurn, spellCasterId).state)).toContain(
+      "movableZoneSave",
+    );
+  });
+
+  test("damages a creature that can't answer its enclosed caster", () => {
+    const session = sphereBattle({
+      preparedSpells: [spellRecord(moonbeamUnitId)],
+      targetSpellcasting: wizardSpellcasting({
+        preparedSpells: [spellRecord(hellishRebukeUnitId)],
+        spellSlots: [{ spellLevel: 1, count: 1 }],
+      }),
+    });
+    const cast = begun(
+      openedPlay(session),
+      spellAct({ session, spellId: moonbeamUnitId, slotLevel: 2 }),
+    );
+    const itsTurn = turnEnded(
+      settledSession(
+        answered(cast, moonbeamAreaFill(askedHole(cast, "spellAreaChoice"))),
+      ),
+    );
+    const saves = takes(
+      enclosing(itsTurn, spellCasterId),
+      isCommand("movableZoneSave"),
+    );
+    const damaged = answered(
+      saves,
+      savingThrowOutcomeFill(askedHole(saves, "savingThrowOutcome"), [
+        { targetId: spellTargetId, succeeded: false },
+      ]),
+    );
+    const dice = askedHole(damaged, "rolledDice");
+    const { state } = settledSession(
+      answered(damaged, damageRollFillWithGroups(dice, [[1, 1]])),
+    );
+    expect(Number(requireCombatant(state, spellTargetId).hp)).toBe(
+      Number(requireCombatant(session.state, spellTargetId).hp) - 2,
+    );
   });
 
   test("can't be moved by its enclosed caster", () => {
-    const { state } = withFreshTurn(sessionWithState(session, lit));
+    const { state } = withFreshTurn(lit);
     expect(subjectNames(state)).toContain("movableZoneReposition");
     expect(
       subjectNames(withEnclosingBarrier(state, spellCasterId)),
@@ -478,63 +743,48 @@ describe("an area that its caster left outside the barrier", () => {
 });
 
 describe("how an enclosed creature moves", () => {
-  const { state: open } = sphereBattle();
-  const enclosed = withEnclosingBarrier(open, spellCasterId);
-  type RollFill = {
+  const open = sphereBattle();
+  const enclosed = enclosing(open, spellCasterId);
+  const names = (session: BattleRuntimeSession) => subjectNames(session.state);
+  type Roll = {
     readonly distanceFeet?: number;
     readonly speedKind?: "walk" | "fly";
     readonly provokedOpportunityAttacks?: Parameters<
       typeof movementFill
     >[1]["provokedOpportunityAttacks"];
   };
-  const rolls = (state: BattleState, fill: RollFill) =>
-    resolveBattleSubject({
-      state,
-      subject: roll(spellCasterId),
-      fills: [
-        movementFill(
-          requireResultHole(
-            resolveBattleSubject({
-              state,
-              subject: roll(spellCasterId),
-              fills: [],
-            }),
-            "movement",
-          ),
-          {
-            distanceFeet: 15,
-            speedKind: "walk",
-            provokedOpportunityAttacks: [],
-            ...fill,
-          },
-        ),
-      ],
-    });
+  const rolls = (session: BattleRuntimeSession, how: Roll) => {
+    const asked = takes(
+      sessionWithState(session, session.state),
+      isAction("rollEnclosingBarrier"),
+    );
+    return tryAnswer(
+      asked,
+      movementFill(askedHole(asked, "movement"), {
+        distanceFeet: 15,
+        speedKind: "walk",
+        provokedOpportunityAttacks: [],
+        ...how,
+      }),
+    );
+  };
 
   test("not on its own, not even with a Dash", () => {
-    expect(subjectNames(open)).toContain("move");
-    expect(subjectNames(enclosed)).not.toContain("move");
-    const dashed = requireResolved(
-      resolveBattleSubject({
-        state: enclosed,
-        subject: {
-          tag: "action",
-          actorId: spellCasterId,
-          action: "dash",
-          speedKind: "walk",
-        },
-        fills: [],
-      }),
-    ).state;
+    expect(names(open)).toContain("move");
+    expect(names(enclosed)).not.toContain("move");
+    const dashed = acted(enclosed, isAction("dash"));
     expect(
-      Number(battleMovementBudgetForActor(dashed, spellCasterId).remainingFeet),
+      Number(
+        battleMovementBudgetForActor(dashed.state, spellCasterId).remainingFeet,
+      ),
     ).toBe(0);
+    expect(names(dashed)).not.toContain("move");
   });
 
   test("by rolling the sphere up to half its Speed with an action", () => {
-    expect(subjectNames(open)).not.toContain("rollEnclosingBarrier");
-    expect(subjectNames(enclosed)).toContain("rollEnclosingBarrier");
-    const { state } = requireResolved(rolls(enclosed, {}));
+    expect(names(open)).not.toContain("rollEnclosingBarrier");
+    expect(names(enclosed)).toContain("rollEnclosingBarrier");
+    const { state } = settledSession(rolls(enclosed, {}).play);
     expect(state.currentTurnResources.actionResources).toEqual([]);
     expect(subjectNames(state)).not.toContain("rollEnclosingBarrier");
     // The roll isn't the creature's own movement.
@@ -544,35 +794,94 @@ describe("how an enclosed creature moves", () => {
   });
 
   test("no farther, no other way, and past no Opportunity Attack", () => {
-    expect(rolls(enclosed, { distanceFeet: 20 }).tag).toBe("invalid");
-    expect(rolls(enclosed, { speedKind: "fly" }).tag).toBe("invalid");
-    const { state } = sphereBattle(armed);
+    expect(rolls(enclosed, { distanceFeet: 20 })).toMatchObject({
+      tag: "refused",
+      message: "Movement cost exceeds the combatant's remaining Movement.",
+    });
+    const session = enclosing(sphereBattle(armed), spellCasterId);
     const threat = {
       reactorId: spellTargetId,
       distanceFeet: movementFeet(5),
       ...attackExecutionSelectionForSubjectForTest(
-        characterAttackSubjectForTest(state, spellTargetId, "Longsword"),
+        characterAttackSubjectForTest(
+          session.state,
+          spellTargetId,
+          "Longsword",
+        ),
       ),
     };
+    for (const how of [
+      { speedKind: "fly" },
+      { provokedOpportunityAttacks: [threat] },
+    ] as const)
+      expect(rolls(session, how)).toMatchObject({
+        tag: "refused",
+        message:
+          "Rolling the barrier takes one movement with the creature's Speed, which provokes no Opportunity Attacks, drags nobody and changes no altitude.",
+      });
+  });
+
+  test("once for its action", () => {
+    const rolled = settledSession(rolls(enclosed, {}).play);
+    expect(submits(rolled, roll(spellCasterId))).toMatchObject({
+      tag: "invalid",
+      resolution: { message: "Rolling the barrier is no longer available." },
+    });
+  });
+
+  test("the full distance while Prone", () => {
+    const prone = enclosing(
+      sphereBattle({ casterConditions: ["prone"] }),
+      spellCasterId,
+    );
+    const { state } = settledSession(rolls(prone, {}).play);
+    expect(subjectNames(state)).not.toContain("rollEnclosingBarrier");
+  });
+
+  test("not at Speed 0", () => {
+    const restrained = enclosing(
+      sphereBattle({ casterConditions: ["restrained"] }),
+      spellCasterId,
+    );
+    expect(names(restrained)).not.toContain("rollEnclosingBarrier");
+  });
+
+  test("the roll asks about no space or surface that a barrier can't cross", () => {
+    // A Monk 9 runs along walls, and the target's space can be crossed.
+    const session = sphereBattle({
+      casterClassLevels: [{ className: "monk", level: 9 }],
+      casterUnitRefs: [
+        supportedBattleUnitRef(
+          unitLibrary.requireUnit("monk_acrobatic_movement"),
+        ),
+      ],
+      targetConditions: ["incapacitated"],
+    });
+    const asks = (play: BattlePlay) =>
+      askedHole(play, "movement").factRequests.map(({ kind }) => kind);
+    expect(asks(takes(session, isCommand("move")))).toEqual([
+      "creatureSpaceTraversal",
+      "acrobaticMovement",
+    ]);
     expect(
-      rolls(withEnclosingBarrier(state, spellCasterId), {
-        provokedOpportunityAttacks: [threat],
-      }).tag,
-    ).toBe("invalid");
+      asks(
+        takes(
+          enclosing(session, spellCasterId),
+          isAction("rollEnclosingBarrier"),
+        ),
+      ),
+    ).toEqual([]);
   });
 
   test("only a creature in a barrier can roll one", () => {
-    expect(
-      resolveBattleSubject({
-        state: open,
-        subject: roll(spellCasterId),
-        fills: [],
-      }),
-    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
+    expect(submits(open, roll(spellCasterId))).toMatchObject({
+      tag: "invalid",
+      resolution: { reason: "staleSubject" },
+    });
   });
 
   test("it can Ready the roll, but no movement", () => {
-    const ready = discoverBattleActCandidates(enclosed).find(
+    const ready = discoverBattleActCandidates(enclosed.state).find(
       ({ subject }) => "action" in subject && subject.action === "ready",
     );
     const { responseChoices } = requireHole(
@@ -586,19 +895,61 @@ describe("how an enclosed creature moves", () => {
     expect(responseChoices).not.toContainEqual({ kind: "movement" });
   });
 
-  test("it can still stand up", () => {
-    const { state } = sphereBattle({ casterConditions: ["prone"] });
-    const up = requireResolved(
-      resolveBattleSubject({
-        state: withEnclosingBarrier(state, spellCasterId),
-        subject: {
-          tag: "runtimeCommand",
-          actorId: spellCasterId,
-          command: "standFromProne",
-        },
-        fills: [],
+  test("and rolls it on another creature's turn, when its trigger occurs", () => {
+    const session = enclosing(sphereBattle(), spellCasterId);
+    const asked = takes(session, isAction("ready"));
+    const itsTurn = turnEnded(
+      settledSession(
+        answered(
+          asked,
+          readyDeclarationFillForTest(
+            askedHole(asked, "readyDeclaration"),
+            "somebody comes close",
+            { kind: "action", subject: roll(spellCasterId) },
+          ),
+        ),
+      ),
+    );
+    const table = battleTable(itsTurn);
+    const reported = table.answer({
+      tag: "runtimeCommand",
+      actorId: spellTargetId,
+      command: "reportReadyTrigger",
+      readiedActorId: spellCasterId,
+    });
+    if (reported.kind !== "interruptDecision")
+      throw new Error("Expected the readied creature's window.");
+    const released = table.decide(
+      interruptDecisionFill(reported.decisionHole, {
+        kind: "resolve",
+        responderId: spellCasterId,
+        choice: { kind: "releaseReadiedAction", fills: [] },
       }),
-    ).state;
+    );
+    if (released.kind !== "holes") throw new Error("Expected the roll.");
+    const hole = table.hole(released, "movement");
+    expect(Number(hole.movementBudgetFeet)).toBe(15);
+    const settled = table.tryAnswer(
+      released.replaySubject,
+      movementFill(hole, {
+        distanceFeet: 15,
+        speedKind: "walk",
+        provokedOpportunityAttacks: [],
+      }),
+    );
+    if (settled.tag !== "settled") throw new Error("Expected the roll to end.");
+    const { state } = settled.session;
+    expect(state.readiedResponses.has(spellCasterId)).toBe(false);
+    expect(requireCombatant(state, spellCasterId).reactionAvailable).toBe(
+      false,
+    );
+  });
+
+  test("it can still stand up", () => {
+    const { state: up } = acted(
+      enclosing(sphereBattle({ casterConditions: ["prone"] }), spellCasterId),
+      isCommand("standFromProne"),
+    );
     const caster = requireCombatant(up, spellCasterId);
     expect(hasCondition(combatantConditions(up, caster), "prone")).toBe(false);
     expect(Number(caster.movementSpentFeet)).toBe(15);
@@ -629,21 +980,18 @@ describe("how the enclosure ends", () => {
         spellSlots: [{ spellLevel: 2, count: 1 }],
       }),
     });
-    const enclosed = turnOfTarget(castResilientSphere(session));
-    const step = bonusSpellAct({
-      session: sessionWithState(session, enclosed),
-      spellId: mistyStepUnitId,
-    });
-    const { state } = requireResolved(
-      resolveBattleSubject({
-        state: enclosed,
-        subject: step.subject,
-        fills: [
-          teleportDestinationFill({
-            hole: requireHole(step.initialHoles, "teleportDestination"),
-          }),
-        ],
-      }),
+    const enclosed = turnEnded(castResilientSphere(session));
+    const asked = begun(
+      openedPlay(enclosed),
+      bonusSpellAct({ session: enclosed, spellId: mistyStepUnitId }),
+    );
+    const { state } = settledSession(
+      answered(
+        asked,
+        teleportDestinationFill({
+          hole: askedHole(asked, "teleportDestination"),
+        }),
+      ),
     );
     expect(isEnclosed(state, spellTargetId)).toBe(false);
     expect(requireCombatant(state, spellCasterId).concentration).toBeNull();
@@ -653,46 +1001,63 @@ describe("how the enclosure ends", () => {
     const session = sphereBattle({
       preparedSpells: [spellRecord(dispelMagicUnitId)],
     });
-    const cast = withFreshTurn(castResilientSphere(session));
+    const enclosed = castResilientSphere(session);
     const dispel = (slotLevel: 3 | 4) => {
-      const act = spellAct({
-        session: cast,
-        spellId: dispelMagicUnitId,
-        slotLevel,
-      });
-      const hole = requireHole(act.initialHoles, "ongoingSpellTargetChoice");
+      const cast = withFreshTurn(enclosed);
+      const asked = begun(
+        openedPlay(cast),
+        spellAct({ session: cast, spellId: dispelMagicUnitId, slotLevel }),
+      );
+      const hole = askedHole(asked, "ongoingSpellTargetChoice");
       const sphere = hole.choices.find(({ kind }) => kind === "magicalEffect");
       if (sphere === undefined) throw new Error("Expected the sphere.");
       expect(hole.choices).not.toContainEqual({
         kind: "combatant",
         combatantId: spellTargetId,
       });
-      return resolveBattleSubject({
-        state: cast.state,
-        subject: act.subject,
-        fills: [
-          {
-            kind: "ongoingSpellTargetChoice",
-            holeId: hole.holeId,
-            value: sphere,
-            spatialFacts: [
-              {
-                kind: "ongoingSpellTargetWithinRange",
-                casterId: spellCasterId,
-                sourceProcedureRef: hole.procedureRef,
-                target: sphere,
-                rangeFeet: movementFeet(120),
-              },
-            ],
-          },
-        ],
+      return answered(asked, {
+        kind: hole.kind,
+        holeId: hole.holeId,
+        value: sphere,
+        spatialFacts: [{ ...hole.targetSpatialFactRequest, target: sphere }],
       });
     };
-    const { state } = requireResolved(dispel(4));
+    const { state } = settledSession(dispel(4));
     expect(isEnclosed(state, spellTargetId)).toBe(false);
     expect(requireCombatant(state, spellCasterId).concentration).toBeNull();
     // The sphere is a level 4 spell, so a lower slot asks for a check.
-    requireResultHole(dispel(3), "spellcastingAbilityCheck");
+    expect(askedHole(dispel(3), "spellcastingAbilityCheck").dc).toBe(14);
+  });
+});
+
+test("Dispel Magic from inside one sphere doesn't end another", () => {
+  const session = enclosing(
+    sphereBattle({ preparedSpells: [spellRecord(dispelMagicUnitId)] }),
+    spellTargetId,
+  );
+  const dispels = (battle: BattleRuntimeSession) =>
+    begun(
+      openedPlay(battle),
+      spellAct({ session: battle, spellId: dispelMagicUnitId, slotLevel: 4 }),
+    );
+  const hole = askedHole(dispels(session), "ongoingSpellTargetChoice");
+  const sphere = hole.choices.find(({ kind }) => kind === "magicalEffect");
+  if (sphere === undefined) throw new Error("Expected the sphere.");
+  const inside = dispels(enclosing(session, spellCasterId));
+  expect(
+    askedHole(inside, "ongoingSpellTargetChoice").choices,
+  ).not.toContainEqual(sphere);
+  expect(
+    tryAnswer(inside, {
+      kind: hole.kind,
+      holeId: hole.holeId,
+      value: sphere,
+      spatialFacts: [{ ...hole.targetSpatialFactRequest, target: sphere }],
+    }),
+  ).toMatchObject({
+    tag: "refused",
+    message:
+      "Nothing passes the barrier around a creature to end a spell on it.",
   });
 });
 

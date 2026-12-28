@@ -1,3 +1,5 @@
+import { LASTING_EFFECTS_LEFT_TO_TABLE } from "../character-departure.ts";
+
 export const CHATGPT_BATTLE_TOOLS = {
   add_combatant: {
     family: "battleLifecycle",
@@ -61,7 +63,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   disperse_spell_area: {
     family: "events",
     description:
-      "Use when the table reports an environmental event that ends an existing spell area. Record the offered event and update the affected game effect.",
+      "Use when the table reports an environmental event that ends an existing spell area, such as strong wind reaching fog or Daylight's sunlight reaching Darkness. Record the offered event and update the affected game effect.",
   },
   dodge: {
     family: "battleActions",
@@ -182,8 +184,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   },
   remove_combatant: {
     family: "battleLifecycle",
-    description:
-      "Remove a selected combatant from an active Battle and return the updated roster, including any linked combatants removed with it.",
+    description: `Remove a selected combatant from an active Battle and return the updated roster, including any linked combatants removed with it. ${LASTING_EFFECTS_LEFT_TO_TABLE}`,
   },
   report_area_departure: {
     family: "events",
@@ -234,6 +235,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     family: "events",
     description:
       "Use when the table reports that linked creatures have separated enough to end their shared defensive effect. Record the offered separation event.",
+  },
+  report_suggested_activity_done: {
+    family: "events",
+    description:
+      "Use when the table rules that a creature has finished the activity a spell such as Suggestion told it to do. The spell ends for that creature. It costs no action.",
   },
   report_possession_attempt: {
     family: "events",
