@@ -838,6 +838,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.completeSuggestedActivity": account(
+      "operation",
+      "runtimeCommand.completeSuggestedActivity",
+      at(
+        "packages/battle-runtime/src/battle-reducer/suggested-activity.ts",
+        "resolveCompleteSuggestedActivity",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.endAttachment": account(
       "operation",
       "runtimeCommand.endAttachment",
@@ -3081,6 +3090,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    sunlightEmission: account(
+      "dispatch",
+      "sunlightEmission",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     makeStable: account(
       "dispatch",
       "makeStable",
@@ -3833,6 +3851,15 @@ export const OPERATION_ACCOUNTING = {
     magicalDarknessPointOrigin: account(
       "operation",
       "cast:magicalDarknessPointOrigin",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    sunlightEmission: account(
+      "operation",
+      "cast:sunlightEmission",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

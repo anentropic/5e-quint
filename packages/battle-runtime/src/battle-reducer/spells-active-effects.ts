@@ -1032,6 +1032,11 @@ function lightEmitterAttachmentMatchesTarget(
         lightAttachment.positionId === target.positionId &&
         lightAttachment.form === target.form,
     ),
+    Match.when(
+      { kind: "area" },
+      (areaAttachment) =>
+        target.kind === "area" && areaAttachment.areaId === target.areaId,
+    ),
     Match.exhaustive,
   );
 }
@@ -2146,12 +2151,14 @@ function clearSourceConcentrationIfConditionSpellHasNoEffects(
   };
 }
 
-// A creature's own save ends the condition, or a transport took nobody.
+// A creature's own save ends the condition, a transport took nobody, or the
+// charm that damage from the caster's side ends holds nobody.
 function spellConditionEndsWithItsLastTarget(
   appliedEffect: SpellSelectedFailedSaveConditionEffect,
 ): boolean {
   return appliedEffect.repeatSave === null
-    ? appliedEffect.transport !== undefined
+    ? appliedEffect.transport !== undefined ||
+        appliedEffect.escape?.kind === "targetDamagedByCasterOrAlly"
     : !isCountedSpellConditionRepeatSave(appliedEffect.repeatSave);
 }
 
@@ -2473,10 +2480,7 @@ export function applyMagicalDarknessPointOriginCastEffect(input: {
     { readonly procedure: "magicalDarknessPointOrigin" }
   >;
 }): BattleState {
-  if (!input.state.combatants.has(input.actorId)) {
-    return input.state;
-  }
-  const stateWithActiveEffect = battleStateAfterReplacingCasterActiveEffect({
+  return battleStateAfterReplacingCasterActiveEffect({
     state: input.state,
     actorId: input.actorId,
     activeEffect: {
@@ -2491,13 +2495,24 @@ export function applyMagicalDarknessPointOriginCastEffect(input: {
       },
     },
   });
+}
+
+/** The light spells whose light the new magical Darkness dispels are gone. */
+export function stateAfterMagicalDarknessDispelsLight(input: {
+  readonly state: BattleState;
+  readonly areaChoice: BattleMagicalDarknessAreaChoice;
+  readonly invocation: Extract<
+    BattleExecutableSpellInvocation,
+    { readonly procedure: "magicalDarknessPointOrigin" }
+  >;
+}): BattleState {
   const dispelledLightEffectRefs = new Set(
     input.areaChoice.spellCreatedLightOverlaps.map(
       (overlap) => overlap.effectRef,
     ),
   );
   return {
-    ...stateWithActiveEffect,
+    ...input.state,
     lightEmitters: input.state.lightEmitters.filter(
       (emitter) =>
         !(

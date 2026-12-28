@@ -1211,6 +1211,12 @@ const BattleTargetSpatialFactSchema = Schema.Union([
     sourceProcedureRef: BattleProcedureExecutionRef,
   }),
   Schema.Struct({
+    kind: Schema.Literal("spellTargetHearsAndUnderstandsCaster"),
+    casterId: CombatantId,
+    targetId: CombatantId,
+    sourceProcedureRef: BattleProcedureExecutionRef,
+  }),
+  Schema.Struct({
     kind: Schema.Literal("spellTargetSpiritDecision"),
     casterId: CombatantId,
     targetId: CombatantId,
@@ -1895,6 +1901,10 @@ const BattleLightEmitterAttachmentSchema = Schema.Union([
     positionId: BattleTablePositionId,
     form: Schema.Literals(["separateLights", "combinedMediumForm"]),
   }),
+  Schema.Struct({
+    kind: Schema.Literal("area"),
+    areaId: BattleAreaId,
+  }),
 ]);
 
 const BattleOngoingSpellIlluminationEmitterRefSchema = Schema.Struct({
@@ -1921,6 +1931,7 @@ const BattleMagicSuppressionOngoingSpellEffectRefSchema = Schema.Union([
 const EffectKindsDispelledFromTheirTarget = [
   ...DISPELLED_EFFECT_KINDS_ON_THEIR_TARGET,
   "spellEndTargetState",
+  "condition",
 ] as const;
 const BattleOngoingSpellActiveEffectRefSchema = Schema.Struct({
   ...BattleOngoingSpellActiveEffectRefFields,
@@ -4333,6 +4344,13 @@ const BattleHolePayloadMembers = [
       }),
     ),
     requiresKnownWillingTargets: Schema.optionalKey(Schema.Literal(true)),
+    targetHearingFactRequest: Schema.optionalKey(
+      Schema.Struct({
+        kind: Schema.Literal("spellTargetHearsAndUnderstandsCaster"),
+        casterId: CombatantId,
+        sourceProcedureRef: BattleProcedureExecutionRef,
+      }),
+    ),
     requiresCasterAmongTargets: Schema.optionalKey(Schema.Literal(true)),
     targetSpatialFactRequest: Schema.optionalKey(
       Schema.Struct({
@@ -4876,6 +4894,10 @@ const BattleHolePayloadMembers = [
         radiusFeet: MovementFeet,
       }),
       Schema.Struct({
+        kind: Schema.Literal("pointOrObjectOriginSphere"),
+        radiusFeet: MovementFeet,
+      }),
+      Schema.Struct({
         kind: Schema.Literal("pointOriginSphereDiameter"),
         diameterFeet: MovementFeet,
       }),
@@ -4904,6 +4926,22 @@ const BattleHolePayloadMembers = [
         radiusFeet: MovementFeet,
       }),
     ]),
+    spellCreatedDarknessOverlapChoices: Schema.optionalKey(
+      Schema.NonEmptyArray(
+        Schema.Struct({
+          effectRef: BattleEffectExecutionRef,
+          areaId: BattleAreaId,
+        }),
+      ),
+    ),
+    spellCreatedLightOverlapChoices: Schema.optionalKey(
+      Schema.NonEmptyArray(
+        Schema.Struct({
+          effectRef: BattleEffectExecutionRef,
+          attachment: BattleLightEmitterAttachmentSchema,
+        }),
+      ),
+    ),
   }),
   pairedBattleHoleMember({
     ...BattleHoleBaseFieldsSchema,
@@ -6811,6 +6849,12 @@ const battleFillUnionSchema = () =>
             sourceProcedureRef: BattleProcedureExecutionRef,
           }),
           Schema.Struct({
+            kind: Schema.Literal("spellTargetHearsAndUnderstandsCaster"),
+            casterId: CombatantId,
+            targetId: CombatantId,
+            sourceProcedureRef: BattleProcedureExecutionRef,
+          }),
+          Schema.Struct({
             kind: Schema.Literal("spellTargetsInPointOriginSphere"),
             casterId: CombatantId,
             sourceProcedureRef: BattleProcedureExecutionRef,
@@ -6865,6 +6909,26 @@ const battleFillUnionSchema = () =>
           spellCreatedLightOverlaps: Schema.Array(
             Schema.Struct({
               kind: Schema.Literal("spellCreatedLightOverlapsArea"),
+              effectRef: BattleEffectExecutionRef,
+            }),
+          ),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("sunlightArea"),
+          origin: Schema.Union([
+            Schema.Struct({
+              kind: Schema.Literal("point"),
+              areaId: BattleAreaId,
+            }),
+            Schema.Struct({
+              kind: Schema.Literal("object"),
+              objectId: BattleObjectId,
+              wornOrCarried: Schema.Literal(false),
+            }),
+          ]),
+          spellCreatedDarknessOverlaps: Schema.Array(
+            Schema.Struct({
+              kind: Schema.Literal("spellCreatedDarknessOverlapsArea"),
               effectRef: BattleEffectExecutionRef,
             }),
           ),
@@ -10564,16 +10628,18 @@ function serializedBattleHoleExecutionReferences(
       ],
       damageTypeChoice: (value) => [source(value.sourceProcedureRef)],
       spellTargetAllocation: (value) => [source(value.sourceProcedureRef)],
-      spellTargetList: ({ sourceProcedureRef, targetSpatialFactRequest }) => [
+      spellTargetList: ({
+        sourceProcedureRef,
+        targetSpatialFactRequest,
+        targetHearingFactRequest,
+      }) => [
         source(sourceProcedureRef),
-        ...(targetSpatialFactRequest === undefined
-          ? []
-          : [
-              source(
-                targetSpatialFactRequest.sourceProcedureRef,
-                targetSpatialFactRequest.casterId,
-              ),
-            ]),
+        ...[targetSpatialFactRequest, targetHearingFactRequest].flatMap(
+          (request) =>
+            request === undefined
+              ? []
+              : [source(request.sourceProcedureRef, request.casterId)],
+        ),
       ],
       attackRoll: (value) =>
         Match.value(value).pipe(
@@ -10615,7 +10681,22 @@ function serializedBattleHoleExecutionReferences(
         source(value.sourceProcedureRef),
       ],
       movableLightPlacement: (value) => [source(value.sourceProcedureRef)],
-      spellAreaChoice: (value) => [source(value.sourceProcedureRef)],
+      spellAreaChoice: (value) => [
+        source(value.sourceProcedureRef),
+        ...(value.spellCreatedDarknessOverlapChoices ?? []).map(
+          ({ effectRef, areaId }) =>
+            boundOccurrence(
+              effectRef,
+              activeEffect("magicalDarknessPointOrigin", {
+                kind: "area",
+                areaId,
+              }),
+            ),
+        ),
+        ...(value.spellCreatedLightOverlapChoices ?? []).map(({ effectRef }) =>
+          boundOccurrence(effectRef, { kind: "storedLightEmitter" }),
+        ),
+      ],
       teleportDestination: (value) => [
         source(value.sourceProcedureRef, value.actorId),
       ],
@@ -10993,6 +11074,7 @@ function serializedRuntimeCommandReferencePolicy(
       changeWeaponGrip: actorOwned,
       exchangeSpellSlotForFeatureUse: actorOwned,
       linkedDefenseResistanceDamageShareSeparation: actorOwned,
+      completeSuggestedActivity: actorOwned,
       endPersistentAreaSaveConditionEscapeForAreaRemoval: actorOwned,
       endPersistentAreaSaveConditionEscapeForDeparture: actorOwned,
       persistentAreaSaveConditionEscapeSave: actorOwned,
@@ -11871,6 +11953,7 @@ function selectedOccurrenceSubjectRequiresNoOccurrenceHole(
         ),
         Match.when("persistentAreaSaveDamageExit", () => true),
         Match.when("linkedDefenseResistanceDamageShareSeparation", () => true),
+        Match.when("completeSuggestedActivity", () => true),
         Match.when("detachFromCreature", () => true),
         Match.when("endAttachment", () => true),
         Match.orElse(() => false),

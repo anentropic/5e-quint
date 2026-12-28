@@ -1964,6 +1964,10 @@ export function spellAreaTargetingLabel(
   return Match.value(targeting).pipe(
     Match.when({ kind: "pointOriginSphere" }, () => "point-origin Sphere"),
     Match.when(
+      { kind: "pointOrObjectOriginSphere" },
+      () => "point- or object-origin Sphere",
+    ),
+    Match.when(
       { kind: "pointOriginSphereDiameter" },
       () => "point-origin Sphere",
     ),
