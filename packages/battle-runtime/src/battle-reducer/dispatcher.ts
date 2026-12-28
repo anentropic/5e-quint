@@ -9,6 +9,13 @@ import {
   awayFromBattlefieldSubjectIssue,
   combatantIsAwayFromBattlefield,
 } from "./away-from-battlefield.ts";
+import { mistCloudFormSubjectIssue } from "./mist-cloud-form.ts";
+import { resolveEndMistCloudForm } from "./mist-cloud-form-action.ts";
+import {
+  enclosingBarrierFillIssue,
+  enclosingBarrierSubjectIssue,
+} from "./enclosing-barrier-acts.ts";
+import { resolveRollEnclosingBarrier } from "./enclosing-barrier-roll.ts";
 import { castResultWithSpellDamageRollAbilityModifierUses } from "./spell-damage-roll-ability-modifier-uses.ts";
 import { answersWeaponAttackDamageRollHole } from "./attack-damage-apply.ts";
 import {
@@ -55,6 +62,12 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 
 import { Match } from "effect";
+import {
+  resolveCreatureTypeWardedAreaCrossingSave,
+  resolveCreatureTypeWardedAreaOccupantsReport,
+  isCreatureTypeWardedAreaCrossingSaveSubject,
+} from "./creature-type-warded-area-commands.ts";
+import { resolveSoundlessAreaOccupantsReport } from "./soundless-area-report.ts";
 import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
 import { resolveLightExposureReport } from "./light-exposure-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
@@ -179,6 +192,7 @@ import {
 } from "./spells-resolve.ts";
 import { resolveReleaseSpellCreatedHeldObjectCommand } from "./spells-resolve-release.ts";
 import { resolveGrantedAreaSaveDamageActionCommand } from "./granted-area-save-damage.ts";
+import { resolveCompleteSuggestedActivity } from "./suggested-activity.ts";
 import type { BattleAttackRouteResolvers } from "./attack-resolvers.ts";
 import {
   resolveBonusActionDash,
@@ -208,6 +222,8 @@ import {
   resolveDetachMonster,
   resolveEndAttachment,
 } from "./detach-monster.ts";
+import { resolveDealPhantasmDamage } from "./phantasm.ts";
+import { resolveStudyPhantasm } from "./study-phantasm.ts";
 import { resolveStanchWound } from "./stanch-wound.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {
@@ -337,6 +353,39 @@ function isOwnEffectEndingCommandSubject(
   );
 }
 
+type TableReportedEffectEndSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command:
+      | "linkedDefenseResistanceDamageShareSeparation"
+      | "completeSuggestedActivity";
+  }
+>;
+
+/** Whether the table reports what ends an effect: a distance, or a deed done. */
+function isTableReportedEffectEndSubject(
+  subject: BattleSubject,
+): subject is TableReportedEffectEndSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    (subject.command === "linkedDefenseResistanceDamageShareSeparation" ||
+      subject.command === "completeSuggestedActivity")
+  );
+}
+
+function resolveTableReportedEffectEnd(
+  input: AdmittedBattleResolutionInput,
+  subject: TableReportedEffectEndSubject,
+): BattleResolutionResult {
+  return subject.command === "completeSuggestedActivity"
+    ? resolveCompleteSuggestedActivity({ ...input, subject })
+    : resolveLinkedDefenseResistanceDamageShareSeparationCommand({
+        ...input,
+        subject,
+      });
+}
+
 function resolveOwnEffectEndingCommand(
   input: AdmittedBattleResolutionInput,
   subject: OwnEffectEndingCommandSubject,
@@ -396,8 +445,11 @@ const ACTIVE_EFFECT_ENDING_ACTIONS = [
   "shakeAwakeFromStagedCondition",
   "shakeAwakeFromAreaControl",
   "stanchWound",
+  "studyPhantasm",
   "detachCreature",
   "extinguishFire",
+  "endMistCloudForm",
+  "rollEnclosingBarrier",
 ] as const;
 
 /**
@@ -495,11 +547,20 @@ function resolveActiveEffectEndingAction(
     Match.when({ action: "stanchWound" }, (stanch) =>
       resolveStanchWound({ ...input, subject: stanch }),
     ),
+    Match.when({ action: "studyPhantasm" }, (study) =>
+      resolveStudyPhantasm({ ...input, subject: study }),
+    ),
     Match.when({ action: "detachCreature" }, (detach) =>
       resolveDetachMonster({ ...input, subject: detach }),
     ),
     Match.when({ action: "extinguishFire" }, (extinguish) =>
       resolveExtinguishFire({ ...input, subject: extinguish }),
+    ),
+    Match.when({ action: "endMistCloudForm" }, (end) =>
+      resolveEndMistCloudForm({ ...input, subject: end }),
+    ),
+    Match.when({ action: "rollEnclosingBarrier" }, (roll) =>
+      resolveRollEnclosingBarrier({ ...input, subject: roll }),
     ),
     Match.exhaustive,
   );
@@ -815,6 +876,8 @@ const TABLE_REPORT_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
   "reportLightExposure",
+  "reportCreatureTypeWardedAreaOccupants",
+  "reportSoundlessAreaOccupants",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -846,6 +909,63 @@ function resolveTableReport(
         resolveEmanationAuraMembersReport({ ...input, subject: report }),
       reportLightExposure: (report) =>
         resolveLightExposureReport({ ...input, subject: report }),
+      reportCreatureTypeWardedAreaOccupants: (report) =>
+        resolveCreatureTypeWardedAreaOccupantsReport({
+          ...input,
+          subject: report,
+        }),
+      reportSoundlessAreaOccupants: (report) =>
+        resolveSoundlessAreaOccupantsReport({ ...input, subject: report }),
+    }),
+  );
+}
+
+// What a creature tries against a target, or a boundary, that is warded
+// against its type.
+const CREATURE_TYPE_WARD_COMMANDS = [
+  "protectionRelevantEffectSave",
+  "creatureTypeProtectionConditionAttempt",
+  "creatureTypeProtectionPossessionAttempt",
+  "creatureTypeWardedAreaCrossingSave",
+] as const;
+
+type CreatureTypeWardSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command: (typeof CREATURE_TYPE_WARD_COMMANDS)[number];
+  }
+>;
+
+function isCreatureTypeWardSubject(
+  subject: BattleSubject,
+): subject is CreatureTypeWardSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    CREATURE_TYPE_WARD_COMMANDS.some((command) => command === subject.command)
+  );
+}
+
+function resolveCreatureTypeWard(
+  input: AdmittedBattleResolutionInput,
+  subject: CreatureTypeWardSubject,
+): BattleResolutionResult {
+  return Match.value(subject).pipe(
+    Match.discriminatorsExhaustive("command")({
+      protectionRelevantEffectSave: (save) =>
+        resolveProtectionRelevantEffectSaveCommand({ ...input, subject: save }),
+      creatureTypeProtectionConditionAttempt: (attempt) =>
+        resolveCreatureTypeProtectionConditionAttemptCommand({
+          ...input,
+          subject: attempt,
+        }),
+      creatureTypeProtectionPossessionAttempt: (attempt) =>
+        resolveCreatureTypeProtectionPossessionAttemptCommand({
+          ...input,
+          subject: attempt,
+        }),
+      creatureTypeWardedAreaCrossingSave: (save) =>
+        resolveCreatureTypeWardedAreaCrossingSave({ ...input, subject: save }),
     }),
   );
 }
@@ -1007,6 +1127,16 @@ function resolveFallInterruptCheckpointWork(
     subject.command === "resolveFallDamageLanding"
   ) {
     return resolveFallDamageLandingSubject({ state, subject, fills, frame });
+  }
+  if (
+    subject.tag === "runtimeCommand" &&
+    subject.command === "linkedDefenseResistanceDamageShareSeparation"
+  ) {
+    return resolveLinkedDefenseResistanceDamageShareSeparationCommand({
+      state,
+      subject,
+      fills,
+    });
   }
   return invalidResult(
     state,
@@ -1214,6 +1344,7 @@ function battleSubjectHasWrongActor(
     !isLegendaryAttackSubject(input.state, input.subject) &&
     !isReleaseGrappleSubject(input.subject) &&
     !isHeldItemDestructionRollSubject(input.subject) &&
+    !isCreatureTypeWardedAreaCrossingSaveSubject(input.subject) &&
     !isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(input.subject)
   );
 }
@@ -1242,17 +1373,17 @@ function pendingTurnStartIssue(
     : null;
 }
 
-function awayFromBattlefieldAdmissionResult(
+function reachAdmissionResult(
   input: AdmittedBattleResolutionInput,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
-  const subjectIssue = awayFromBattlefieldSubjectIssue(
-    input.state,
-    input.subject,
-  );
+  const subjectIssue =
+    awayFromBattlefieldSubjectIssue(input.state, input.subject) ??
+    enclosingBarrierSubjectIssue(input.state, input.subject);
   if (subjectIssue !== null) {
     return invalidResult(input.state, "staleSubject", subjectIssue);
   }
-  const fillIssue = awayFromBattlefieldFillIssue(input);
+  const fillIssue =
+    awayFromBattlefieldFillIssue(input) ?? enclosingBarrierFillIssue(input);
   return fillIssue === null
     ? null
     : invalidResult(input.state, "invalidFill", fillIssue);
@@ -1299,8 +1430,8 @@ function battleSubjectObligationAdmissionResult(
   if (turnIssue !== null) {
     return invalidResult(input.state, "staleSubject", turnIssue);
   }
-  const awayFromBattlefieldIssue = awayFromBattlefieldAdmissionResult(input);
-  if (awayFromBattlefieldIssue !== null) return awayFromBattlefieldIssue;
+  const reachIssue = reachAdmissionResult(input);
+  if (reachIssue !== null) return reachIssue;
   // What a creature can still do off the battlefield waits for no obligation
   // it had there.
   if (
@@ -1368,6 +1499,13 @@ function uncommittedBattleSubjectAdmissionResult(
       "staleSubject",
       magicSuppressionInterdictionMessage(input.state, input.subject),
     );
+  }
+  const mistCloudFormIssue = mistCloudFormSubjectIssue(
+    input.state,
+    input.subject,
+  );
+  if (mistCloudFormIssue !== null) {
+    return invalidResult(input.state, "staleSubject", mistCloudFormIssue);
   }
   const actionEligibilityIssue = battleSubjectActionEligibilityIssue(
     input.state,
@@ -1806,6 +1944,9 @@ function resolveBattleSubjectAfterD20TestRerolls(
     if (isFreeOwnTurnChoiceSubject(subject)) {
       return resolveFreeOwnTurnChoice(input, subject);
     }
+    if (isCreatureTypeWardSubject(subject)) {
+      return resolveCreatureTypeWard(input, subject);
+    }
     if (isPersistentSpatialSpellProcedureSubject(subject)) {
       return resolvePersistentSpatialSpellProcedureCommand({
         ...input,
@@ -1826,32 +1967,11 @@ function resolveBattleSubjectAfterD20TestRerolls(
           subject,
         });
       }
-      if (subject.command === "protectionRelevantEffectSave") {
-        return resolveProtectionRelevantEffectSaveCommand({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.command === "creatureTypeProtectionConditionAttempt") {
-        return resolveCreatureTypeProtectionConditionAttemptCommand({
-          ...input,
-          subject,
-        });
-      }
-      if (subject.command === "creatureTypeProtectionPossessionAttempt") {
-        return resolveCreatureTypeProtectionPossessionAttemptCommand({
-          ...input,
-          subject,
-        });
-      }
       if (isEndedByEnvironmentSubject(subject)) {
         return resolveEndedByEnvironment(input, subject);
       }
-      if (subject.command === "linkedDefenseResistanceDamageShareSeparation") {
-        return resolveLinkedDefenseResistanceDamageShareSeparationCommand({
-          ...input,
-          subject,
-        });
+      if (isTableReportedEffectEndSubject(subject)) {
+        return resolveTableReportedEffectEnd(input, subject);
       }
       if (subject.command === "releaseReadiedSpell") {
         return castResultWithSpellDamageRollAbilityModifierUses(
@@ -1940,12 +2060,18 @@ function resolveBattleSubjectAfterD20TestRerolls(
         };
       }
       /* v8 ignore stop -- @preserve */
-      if (subject.command === "grantedAreaSaveDamageAction") {
-        return resolveGrantedAreaSaveDamageActionCommand({
-          ...input,
-          subject,
-        });
-      }
+      return Match.value(subject).pipe(
+        Match.when({ command: "dealPhantasmDamage" }, (damage) =>
+          resolveDealPhantasmDamage({ ...input, subject: damage }),
+        ),
+        Match.when({ command: "grantedAreaSaveDamageAction" }, (areaDamage) =>
+          resolveGrantedAreaSaveDamageActionCommand({
+            ...input,
+            subject: areaDamage,
+          }),
+        ),
+        Match.exhaustive,
+      );
     }
     /* v8 ignore start -- @preserve -- The subject union is exhausted above; this emitted tail is reachable only if a new variant is added without a dispatcher arm, which fails compilation at this assignment. */
     const exhaustive: never = subject;

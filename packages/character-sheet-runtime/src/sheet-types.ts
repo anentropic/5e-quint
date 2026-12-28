@@ -993,7 +993,20 @@ export type CharacterSheetPointPoolResource = CharacterBuildResource & {
   >;
 };
 
+/** A feature's recovery that works once until a Long Rest. */
+export type CharacterSheetResourceRecoveryState = {
+  readonly tag: "resourceRecovery";
+  readonly unitId: UnitRecord["id"];
+  readonly resetCadence: Extract<
+    RestResetCadence,
+    { readonly kind: "long_rest" }
+  >;
+  readonly count: ResourceCount;
+  readonly expended: ResourceCount;
+};
+
 export type CharacterSheetResourceState =
+  | CharacterSheetResourceRecoveryState
   | (CharacterSheetLayOnHandsResource & {
       readonly tag: "layOnHandsHealingPool";
       readonly count: ResourceCount;
@@ -3159,7 +3172,6 @@ export type CharacterSheetWallOfForceInvocation = {
     readonly geometryOwner: "table";
     readonly initialCreaturePush: {
       readonly trigger: "wall_cuts_through_creature_space";
-      readonly distanceFeet: 5;
       readonly sideChoiceOwner: "caster_and_table";
     };
     readonly damageImmunity: "all_damage";

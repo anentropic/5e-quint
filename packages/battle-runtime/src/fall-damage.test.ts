@@ -1,7 +1,7 @@
 // Damage from a fall: the table reports the fall and what it deals, and the
 // creature takes it when it lands.
 import { describe, expect, test } from "vitest";
-import { Hp } from "@dnd/shared/types";
+import { Hp, damageAmount } from "@dnd/shared/types";
 import { statBlockId } from "@dnd/shared/game-facts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
 import {
@@ -11,24 +11,34 @@ import {
 import {
   battleId,
   battleProcedureExecutionRefForTest,
-  battleResolutionHolesForTest,
   characterSeed,
   concentrationSavingThrowFill,
   fighterId,
-  findHole,
   goblinId,
   hasCondition,
-  startBattleRight,
+  startBattleSessionRight,
   statBlockCreatureInit,
   statBlockCatalog,
 } from "./battle-runtime.test-support.ts";
-import { rawFallDamageFill } from "./fall-damage.test-support.ts";
+import {
+  answered,
+  askedHole,
+  openedPlay,
+  submitToBattle,
+  tryAnswer,
+} from "./battle-play.test-support.ts";
+import { battleRuntimeSessionForTest } from "./battle-runtime-session.test-support.ts";
+import {
+  fallen,
+  landed,
+  landing,
+  lands,
+  rawFallDamageFill,
+} from "./fall-damage.test-support.ts";
 import {
   battleCheckpointFrontierEnvelope,
-  openCreatureFallsInterruptWindow,
-  resolveBattleSubject,
   type BattleCreatureState,
-  type BattleFill,
+  type BattleRuntimeSession,
   type BattleState,
   type BattleSubject,
   type CombatantId,
@@ -38,8 +48,8 @@ import { withResistanceEffect } from "./unit-profile-admission-spell-fill.test-s
 
 type Seed = Omit<Parameters<typeof characterSeed>[0], "initiative">;
 
-function battle(fighter: Seed = {}, stat?: string): BattleState {
-  return startBattleRight({
+function battle(fighter: Seed = {}, stat?: string): BattleRuntimeSession {
+  return startBattleSessionRight({
     battleId: battleId("fall-damage"),
     combatants: [
       characterSeed({ initiative: 20, maxHp: 20, currentHp: 20, ...fighter }),
@@ -58,10 +68,21 @@ function battle(fighter: Seed = {}, stat?: string): BattleState {
   });
 }
 
+/** The battle in a state that no play of this file leads to. */
+function changed(
+  session: BattleRuntimeSession,
+  change: (state: BattleState) => BattleState,
+): BattleRuntimeSession {
+  return battleRuntimeSessionForTest({
+    ...session,
+    state: change(session.state),
+  });
+}
+
 /** The battle with the monster as the fighter's familiar. */
-function againstFamiliar(): BattleState {
-  return {
-    ...battle({}, "stat_block_bat"),
+function againstFamiliar(): BattleRuntimeSession {
+  return changed(battle({}, "stat_block_bat"), (state) => ({
+    ...state,
     companions: new Map([
       [
         fighterId,
@@ -77,7 +98,7 @@ function againstFamiliar(): BattleState {
         },
       ],
     ]),
-  };
+  }));
 }
 
 function creature(state: BattleState, id: CombatantId): BattleCreatureState {
@@ -93,17 +114,6 @@ function isProne(state: BattleState, id: CombatantId): boolean {
   );
 }
 
-/** The battle after a reported fall that no creature has a Reaction to. */
-function fallen(state: BattleState, fallingCreatureId: CombatantId) {
-  const reported = openCreatureFallsInterruptWindow({
-    state,
-    fallingCreatureId,
-    reactionSpellTargetFacts: [],
-  });
-  if (reported.tag !== "resolved") throw new Error("Expected no Reactions.");
-  return reported.state;
-}
-
 function landingOf(targetId: CombatantId): BattleSubject {
   return {
     tag: "runtimeCommand",
@@ -113,29 +123,21 @@ function landingOf(targetId: CombatantId): BattleSubject {
   };
 }
 
-function lands(
-  state: BattleState,
-  targetId: CombatantId,
+const loses = (
+  session: BattleRuntimeSession,
+  id: CombatantId,
   amount: number,
-  answers: readonly BattleFill[] = [],
-) {
-  return resolveBattleSubject({
-    state: fallen(state, targetId),
-    subject: landingOf(targetId),
-    fills: [rawFallDamageFill(targetId, amount), ...answers],
-  });
-}
-
-function landed(...input: Parameters<typeof lands>) {
-  const result = lands(...input);
-  if (result.tag !== "resolved") throw new Error("Expected the landing.");
-  return result;
-}
+) => {
+  const after = landed(fallen(session, id), amount);
+  return (
+    Number(creature(session.state, id).hp) - Number(creature(after, id).hp)
+  );
+};
 
 describe("Damage from a fall", () => {
   test("is the one thing a reported fall asks for, and leaves the creature Prone", () => {
-    const state = fallen(battle(), fighterId);
-    const { frontier } = battleCheckpointFrontierEnvelope(state);
+    const play = fallen(battle(), fighterId);
+    const { frontier } = battleCheckpointFrontierEnvelope(play.session.state);
     expect(frontier).toMatchObject({
       kind: "acts",
       acts: [
@@ -146,8 +148,8 @@ describe("Damage from a fall", () => {
       ],
     });
     expect(
-      resolveBattleSubject({
-        state,
+      submitToBattle(play.session, null, {
+        kind: "ordinarySubject",
         subject: {
           tag: "runtimeCommand",
           command: "endTurn",
@@ -155,95 +157,113 @@ describe("Damage from a fall", () => {
         },
         fills: [],
       }),
-    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
+    ).toMatchObject({ tag: "invalid", resolution: { reason: "staleSubject" } });
 
-    const landing = landed(battle(), fighterId, 7);
-    expect(landing.fallLanding).toEqual({
-      targetId: fighterId,
-      effectiveFallDamage: 7,
-      fallingPronePrevented: false,
+    const after = landed(play, 7);
+    expect(creature(after, fighterId).hp).toBe(13);
+    expect(isProne(after, fighterId)).toBe(true);
+    expect(after.interruptStack).toEqual([]);
+  });
+
+  test("tells the host what the creature took, and whether it stayed up", () => {
+    const { session } = fallen(battle(), fighterId);
+    const open = landing(fallen(battle(), fighterId));
+    const hole = askedHole(open, "fallDamageLanding");
+    const outcome = (amount: number) =>
+      submitToBattle(session, null, {
+        kind: "ordinarySubject",
+        subject: landingOf(fighterId),
+        fills: [rawFallDamageFill(hole, amount)],
+      });
+    expect(outcome(7)).toMatchObject({
+      tag: "settled",
+      resolution: {
+        fallLanding: {
+          targetId: fighterId,
+          effectiveFallDamage: 7,
+          fallingPronePrevented: false,
+        },
+      },
     });
-    expect(creature(landing.state, fighterId).hp).toBe(13);
-    expect(isProne(landing.state, fighterId)).toBe(true);
-    expect(landing.state.interruptStack).toEqual([]);
+    expect(outcome(0)).toMatchObject({
+      tag: "settled",
+      resolution: {
+        fallLanding: { effectiveFallDamage: 0, fallingPronePrevented: true },
+      },
+    });
   });
 
   test("doesn't make a creature Prone that a short fall leaves unhurt", () => {
-    const landing = landed(battle(), fighterId, 0);
-    expect(landing.fallLanding).toMatchObject({
-      effectiveFallDamage: 0,
-      fallingPronePrevented: true,
-    });
-    expect(creature(landing.state, fighterId).hp).toBe(20);
-    expect(isProne(landing.state, fighterId)).toBe(false);
+    const after = landed(fallen(battle(), fighterId), 0);
+    expect(creature(after, fighterId).hp).toBe(20);
+    expect(isProne(after, fighterId)).toBe(false);
   });
 
   test("comes off Temporary Hit Points first, which still counts as damage", () => {
-    const landing = landed(battle({ tempHp: 5 }), fighterId, 4);
-    expect(creature(landing.state, fighterId)).toMatchObject({
-      hp: 20,
-      tempHp: 1,
-    });
-    expect(isProne(landing.state, fighterId)).toBe(true);
+    const after = landed(fallen(battle({ tempHp: 5 }), fighterId), 4);
+    expect(creature(after, fighterId)).toMatchObject({ hp: 20, tempHp: 1 });
+    expect(isProne(after, fighterId)).toBe(true);
   });
 
   test("asks for the die of a spell that lowers it, and takes no other answer", () => {
-    const state = withResistanceEffect(
-      battle(),
-      fighterId,
-      "bludgeoning",
-      false,
+    const session = changed(battle(), (state) =>
+      withResistanceEffect(state, fighterId, "bludgeoning", false),
     );
-    const asked = lands(state, fighterId, 9);
-    if (asked.tag !== "needsHoles") throw new Error("Expected the die.");
-    const die = findHole(battleResolutionHolesForTest(asked), "rolledDice");
+    const asked = lands(fallen(session, fighterId), 9);
+    const die = askedHole(asked, "rolledDice");
     expect(die).toMatchObject({
       spellDamageReduction: { targetId: fighterId, damageType: "bludgeoning" },
     });
-
-    const lowered = landed(state, fighterId, 9, [
-      damageRollFillWithGroups(die, [[4]]),
-    ]);
-    expect(lowered.fallLanding?.effectiveFallDamage).toBe(5);
-    expect(creature(lowered.state, fighterId).hp).toBe(15);
-
     expect(
-      lands(state, fighterId, 9, [damageRollFillWithGroups(die, [[5]])]),
-    ).toMatchObject({ tag: "invalid", reason: "invalidFill" });
+      tryAnswer(asked, damageRollFillWithGroups(die, [[5]])),
+    ).toMatchObject({ tag: "refused", reason: "invalidFill" });
+
+    const lowered = answered(asked, damageRollFillWithGroups(die, [[4]]));
+    expect(lowered.pending).toBeNull();
+    expect(creature(lowered.session.state, fighterId).hp).toBe(15);
+    // The spell lowers one damage a turn, so a second fall isn't asked about.
+    expect(
+      creature(landed(fallen(lowered.session, fighterId), 9), fighterId).hp,
+    ).toBe(6);
   });
 
   test("takes a familiar it drops to 0 Hit Points out of the battle", () => {
-    const { state } = landed(againstFamiliar(), goblinId, 60);
-    expect(state.combatants.has(goblinId)).toBe(false);
-    expect(state.interruptStack).toEqual([]);
+    const after = landed(fallen(againstFamiliar(), goblinId), 60);
+    expect(after.combatants.has(goblinId)).toBe(false);
+    expect(after.interruptStack).toEqual([]);
+  });
+
+  test("still lands a creature after the familiar that fell with it is gone", () => {
+    const falling = changed(againstFamiliar(), (state) => ({
+      ...state,
+      interruptStack: [fighterId, goblinId].map((targetId) => ({
+        kind: "fallDamageLanding" as const,
+        targetId,
+        reductionAmount: damageAmount(0),
+      })),
+    }));
+    const first = lands(openedPlay(falling), 60);
+    expect(first.session.state.combatants.has(goblinId)).toBe(false);
+    expect(creature(landed(first, 7), fighterId).hp).toBe(13);
   });
 
   test("is halved by Resistance to Bludgeoning, down to no damage and no Prone", () => {
-    const state = battle({}, "stat_block_awakened_tree");
-    const before = Number(creature(state, goblinId).hp);
-    const hurt = landed(state, goblinId, 9);
-    expect(hurt.fallLanding?.effectiveFallDamage).toBe(4);
-    expect(creature(hurt.state, goblinId).hp).toBe(before - 4);
-    expect(isProne(hurt.state, goblinId)).toBe(true);
+    const session = battle({}, "stat_block_awakened_tree");
+    expect(loses(session, goblinId, 9)).toBe(4);
+    const falling = fallen(session, goblinId);
+    expect(isProne(landed(falling, 9), goblinId)).toBe(true);
 
-    const unhurt = landed(state, goblinId, 1);
-    expect(unhurt.fallLanding).toMatchObject({
-      effectiveFallDamage: 0,
-      fallingPronePrevented: true,
-    });
-    expect(isProne(unhurt.state, goblinId)).toBe(false);
+    expect(loses(session, goblinId, 1)).toBe(0);
+    expect(isProne(landed(falling, 1), goblinId)).toBe(false);
   });
 
   test("hurts a creature immune to the Prone condition without giving it", () => {
-    const state = battle({}, "stat_block_air_elemental");
-    const before = Number(creature(state, goblinId).hp);
-    const landing = landed(state, goblinId, 10);
-    expect(landing.fallLanding).toMatchObject({
-      effectiveFallDamage: 5,
-      fallingPronePrevented: true,
-    });
-    expect(creature(landing.state, goblinId).hp).toBe(before - 5);
-    expect(isProne(landing.state, goblinId)).toBe(false);
+    const session = battle({}, "stat_block_air_elemental");
+    expect(loses(session, goblinId, 10)).toBe(5);
+    const after = landed(fallen(session, goblinId), 10);
+    expect(
+      hasCondition(creature(after, goblinId).standaloneConditions, "prone"),
+    ).toBe(false);
   });
 
   test.each([
@@ -252,11 +272,10 @@ describe("Damage from a fall", () => {
   ])(
     "asks for a Concentration save, and the creature $title it",
     ({ succeeded }) => {
-      const calm = battle();
-      const state = {
-        ...calm,
-        combatants: new Map(calm.combatants).set(fighterId, {
-          ...creature(calm, fighterId),
+      const session = changed(battle(), (state) => ({
+        ...state,
+        combatants: new Map(state.combatants).set(fighterId, {
+          ...creature(state, fighterId),
           concentration: {
             sourceProcedureRef: battleProcedureExecutionRefForTest(
               "synthetic-fall-concentration",
@@ -264,78 +283,87 @@ describe("Damage from a fall", () => {
             effectKind: "spellEffect" as const,
           },
         }),
-      };
-      const asked = lands(state, fighterId, 7);
-      if (asked.tag !== "needsHoles") throw new Error("Expected the save.");
-      const hole = findHole(
-        battleResolutionHolesForTest(asked),
-        "concentrationSavingThrow",
-      );
+      }));
+      const asked = lands(fallen(session, fighterId), 7);
+      const hole = askedHole(asked, "concentrationSavingThrow");
       expect(hole).toMatchObject({ combatantId: fighterId });
-      const landing = landed(state, fighterId, 7, [
+      const saved = answered(
+        asked,
         concentrationSavingThrowFill(hole, succeeded),
-      ]);
-      const fighter = creature(landing.state, fighterId);
+      );
+      expect(saved.pending).toBeNull();
+      const fighter = creature(saved.session.state, fighterId);
       expect(fighter.hp).toBe(13);
       expect(fighter.concentration !== null).toBe(succeeded);
       // An unhurt creature isn't asked.
-      expect(lands(state, fighterId, 0).tag).toBe("resolved");
+      expect(lands(fallen(session, fighterId), 0).pending).toBeNull();
     },
   );
 
   test("knocks a character out at 0 Hit Points, and kills a monster", () => {
-    const fighter = creature(
-      landed(battle({ currentHp: 6 }), fighterId, 12).state,
-      fighterId,
-    );
-    expect(fighter).toMatchObject({
+    const hurt = landed(fallen(battle({ currentHp: 6 }), fighterId), 12);
+    expect(creature(hurt, fighterId)).toMatchObject({
       hp: Hp(0),
       zeroHpLifecycle: {
         policy: "usesDeathSavingThrows",
         deathSaves: { tag: "dying", deathSaves: { failures: 0 } },
       },
     });
-    const { state } = landed(battle(), goblinId, 60);
-    expect(creature(state, goblinId)).toMatchObject({
+    const after = landed(fallen(battle(), goblinId), 60);
+    expect(creature(after, goblinId)).toMatchObject({
       hp: Hp(0),
       zeroHpLifecycle: { policy: "diesAtZeroHp" },
     });
   });
 
   test("costs a character at 0 Hit Points a failed Death Saving Throw", () => {
-    const down = landed(battle({ currentHp: 6 }), fighterId, 6).state;
-    const again = landed(down, fighterId, 3).state;
+    const down = lands(fallen(battle({ currentHp: 6 }), fighterId), 6);
+    const again = landed(fallen(down.session, fighterId), 3);
     expect(creature(again, fighterId).zeroHpLifecycle).toMatchObject({
       deathSaves: { tag: "dying", deathSaves: { failures: 1 } },
     });
   });
 
   test("refuses a landing nobody fell to, and answers it didn't ask for", () => {
-    const fill = rawFallDamageFill(fighterId, 7);
-    expect(
-      resolveBattleSubject({
-        state: battle(),
-        subject: landingOf(fighterId),
-        fills: [],
-      }),
-    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
-    const state = fallen(battle(), fighterId);
-    const subject = landingOf(fighterId);
-    expect(
-      resolveBattleSubject({
-        state,
-        subject: landingOf(goblinId),
-        fills: [fill],
-      }),
-    ).toMatchObject({ tag: "invalid", reason: "staleSubject" });
-    for (const fills of [
-      [rawFallDamageFill(goblinId, 7)],
-      [fill, fill],
-      [fill, rawFallDamageFill(goblinId, 7)],
-    ])
-      expect(resolveBattleSubject({ state, subject, fills })).toMatchObject({
-        tag: "invalid",
-        reason: "invalidFill",
+    const { session } = fallen(battle(), fighterId);
+    const fallenGoblin = landing(fallen(battle(), goblinId));
+    const goblins = askedHole(fallenGoblin, "fallDamageLanding");
+    const open = landing(fallen(battle(), fighterId));
+    const fill = rawFallDamageFill(askedHole(open, "fallDamageLanding"), 7);
+    const wrong = rawFallDamageFill(goblins, 7);
+    const submitted = (
+      at: BattleRuntimeSession,
+      targetId: CombatantId,
+      fills: readonly (typeof fill)[],
+    ) =>
+      submitToBattle(at, null, {
+        kind: "ordinarySubject",
+        subject: landingOf(targetId),
+        fills,
       });
+    expect(submitted(battle(), fighterId, [])).toMatchObject({
+      tag: "invalid",
+      resolution: { reason: "staleSubject" },
+    });
+    expect(submitted(session, goblinId, [wrong])).toMatchObject({
+      tag: "invalid",
+      resolution: { reason: "staleSubject" },
+    });
+    for (const fills of [[wrong], [fill, fill], [fill, wrong]])
+      expect(submitted(session, fighterId, fills)).toMatchObject({
+        tag: "invalid",
+        resolution: { reason: "invalidFill" },
+      });
+    // rules-glossary.md:800: "to a maximum of 20d6".
+    const asked = askedHole(open, "fallDamageLanding");
+    expect(tryAnswer(open, rawFallDamageFill(asked, 121))).toMatchObject({
+      tag: "refused",
+      message: "A fall deals at most 20d6 damage, which is 120.",
+    });
+    expect(tryAnswer(open, rawFallDamageFill(asked, 120)).tag).toBe("accepted");
+    expect(tryAnswer(open, wrong)).toMatchObject({
+      tag: "refused",
+      reason: "invalidFill",
+    });
   });
 });

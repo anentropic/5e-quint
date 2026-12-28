@@ -1,7 +1,11 @@
 import { ordinaryMovementPath } from "./battle-reducer/movement-path.ts";
 import { armorClass } from "@dnd/shared-algebras/armor-class-algebra";
 import { Match } from "effect";
-import { movementFeet, type DamageType } from "@dnd/shared/types";
+import {
+  movementFeet,
+  PositiveInteger,
+  type DamageType,
+} from "@dnd/shared/types";
 import type { Ability, Size } from "@dnd/surface/surface/types";
 import { expect } from "vitest";
 import {
@@ -31,6 +35,7 @@ import {
   battleActSpellPresentation,
   battleObjectId,
   battleTablePositionId,
+  combatantId,
   discoverBattleActCandidates,
   discoverBattleActs,
   type AvailableBattleAct,
@@ -212,7 +217,7 @@ type TranslatingPersistentAreaSaveDamageSubject = Extract<
     readonly areaMembershipTrigger: BattleTranslatingPersistentAreaMembershipTrigger;
   }
 >;
-function spellInvocationForAvailableAct(
+export function spellInvocationForAvailableAct(
   _state: BattleState,
   act: AvailableBattleAct,
 ): SpellInvocationRef | undefined {
@@ -771,6 +776,63 @@ export function teleportDestinationFill(input: {
   };
 }
 
+type SummonedCreaturePlacementFill = Extract<
+  BattleFill,
+  { readonly kind: "summonedCreaturePlacement" }
+>;
+
+/** The spell's first form, in a space 5 feet away, unless told otherwise. */
+export function summonedCreaturePlacementFill(
+  hole: Extract<BattleHole, { readonly kind: "summonedCreaturePlacement" }>,
+  {
+    formOrdinal = 1,
+    ...value
+  }: Partial<Omit<SummonedCreaturePlacementFill["value"], "formOrdinal">> & {
+    readonly formOrdinal?: number;
+  } = {},
+): SummonedCreaturePlacementFill {
+  return {
+    kind: "summonedCreaturePlacement",
+    holeId: hole.holeId,
+    value: {
+      combatantId: combatantId("summoned-creature"),
+      formOrdinal: PositiveInteger(formOrdinal),
+      positionId: battleTablePositionId("summoned-creature-space"),
+      distanceFeet: movementFeet(5),
+      occupancy: "unoccupied",
+      ...value,
+    },
+  };
+}
+
+type AccompaniedTeleportationFill = Extract<
+  BattleFill,
+  { readonly kind: "accompaniedTeleportation" }
+>;
+
+/** A teleport with a clear arrival by the caster alone, unless told otherwise. */
+export function accompaniedTeleportationFill(
+  hole: Extract<BattleHole, { readonly kind: "accompaniedTeleportation" }>,
+  value: Partial<AccompaniedTeleportationFill["value"]> = {},
+  spatialFacts: AccompaniedTeleportationFill["spatialFacts"] = [],
+): AccompaniedTeleportationFill {
+  return {
+    kind: "accompaniedTeleportation",
+    holeId: hole.holeId,
+    value: {
+      actorId: hole.actorId,
+      sourceProcedureRef: battleProcedureExecutionRefForSpellHoleForTest(hole),
+      destinationId: battleTablePositionId("teleport-destination"),
+      distanceFeet: movementFeet(30),
+      magicSuppressionTransit: [],
+      companion: null,
+      arrival: "clear",
+      ...value,
+    },
+    spatialFacts,
+  };
+}
+
 export type ObjectTargetChoiceFill = Extract<
   BattleFill,
   { readonly kind: "objectTargetChoice" }
@@ -1088,6 +1150,7 @@ export function spellTargetListFill(
 ): Extract<BattleFill, { readonly kind: "spellTargetList" }> {
   const sourceProcedureRef =
     battleProcedureExecutionRefForSpellHoleForTest(hole);
+  const { targetHearingFactRequest } = hole;
   const relationshipFactRequest = hole.relationshipFactRequest;
   const selectedRelationshipFacts =
     relationshipFacts ??
@@ -1147,6 +1210,12 @@ export function spellTargetListFill(
           ? { distanceFeet: TEST_SPELL_TARGET_DISTANCE_FEET }
           : {}),
       })),
+      ...(targetHearingFactRequest === undefined
+        ? []
+        : targetIds.map((targetId) => ({
+            ...targetHearingFactRequest,
+            targetId,
+          }))),
     ],
   };
 }

@@ -51,6 +51,7 @@ import {
 import type { BattleInterruptTrigger } from "./battle-interrupt-triggers.ts";
 import { spellProcedureExecutionRegistry } from "./battle-reducer/spell-procedure-profiles/execution-composition.ts";
 import { discoverBattleActCandidatesWithExecutionRegistry } from "./battle-reducer/battle-discovery.ts";
+import { actsPossibleInSoundlessAreas } from "./battle-reducer/soundless-area-cast-discovery.ts";
 import { metamagicPairActCandidates } from "./battle-reducer/metamagic-pair-discovery.ts";
 import { admitBattleResolutionInput } from "./battle-reducer/resolution-admission.ts";
 import {
@@ -59,6 +60,7 @@ import {
   currentInterruptCheckpoint,
 } from "./battle-reducer/battle-snapshot.ts";
 import { interruptedProcedureSubject } from "./battle-reducer/subject-continuation-phase.ts";
+import { battleWithoutLeavingSummonedCreatures } from "./battle-reducer/summoned-creature-departure.ts";
 import type { SpawnedCompanionWithinCommunicationRangeFact } from "./companion-communication.ts";
 import { spawnedCompanionLifecycleExecutionFactsForOwner } from "./companion-reaction-feature-facts.ts";
 import type { CombatantId } from "./identity.ts";
@@ -419,14 +421,16 @@ export function discoverBattleActCandidates(
     executionRegistry,
     battleObserverSenses,
   );
-  return [
-    ...candidates,
-    ...metamagicPairActCandidates({
-      state,
-      candidates,
-      initialHoles: (subject) => initialHolesForSubject(state, subject),
-    }),
-  ];
+  const initialHoles = (subject: BattleSubject) =>
+    initialHolesForSubject(state, subject);
+  return actsPossibleInSoundlessAreas({
+    state,
+    candidates: [
+      ...candidates,
+      ...metamagicPairActCandidates({ state, candidates, initialHoles }),
+    ],
+    initialHoles,
+  });
 }
 
 // The holes resolution asks for first, or null when it doesn't admit the
@@ -557,7 +561,9 @@ function stateAfterCompletedProcedure(state: BattleState): BattleState {
       ended.interruptStack.length > 0 ||
         ended.subjectResolutionPhase.kind === "subjectContinuation"
         ? ended
-        : battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
+        : battleWithoutLeavingSummonedCreatures(
+            battleStateWithRecordedDeaths(advancePastActorWithoutTurns(ended)),
+          ),
     ),
   );
 }
