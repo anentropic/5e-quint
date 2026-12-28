@@ -57,6 +57,7 @@ import { resolveLongCastingCommand } from "./long-casting-lifecycle.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.SLOW_ACTIVE_PENALTIES_LIFECYCLE BATTLE.SPELL.SLOW_MULTIATTACK_ATTACK_CAP BATTLE.STAT_BLOCK.MULTIATTACK
 
 import { Match } from "effect";
+import { resolveSoundlessAreaOccupantsReport } from "./soundless-area-report.ts";
 import { resolveEmanationAuraMembersReport } from "./emanation-aura-report.ts";
 import { resolveLightExposureReport } from "./light-exposure-report.ts";
 import { resolveReportReadyTriggerCommand } from "./ready-trigger.ts";
@@ -861,6 +862,7 @@ const TABLE_REPORT_COMMANDS = [
   "reportReadyTrigger",
   "reportEmanationAuraMembers",
   "reportLightExposure",
+  "reportSoundlessAreaOccupants",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -892,6 +894,8 @@ function resolveTableReport(
         resolveEmanationAuraMembersReport({ ...input, subject: report }),
       reportLightExposure: (report) =>
         resolveLightExposureReport({ ...input, subject: report }),
+      reportSoundlessAreaOccupants: (report) =>
+        resolveSoundlessAreaOccupantsReport({ ...input, subject: report }),
     }),
   );
 }
@@ -1012,7 +1016,7 @@ function resolveFallInterruptCheckpoint(
   input: AdmittedBattleResolutionInput,
   frame: Extract<
     NonNullable<ReturnType<typeof currentInterruptFrame>>,
-    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLanding" }
   >,
 ): BattleResolutionResult {
   if (frame.objectOutcomes === undefined) {
@@ -1032,7 +1036,7 @@ function resolveFallInterruptCheckpointWork(
   { state, subject, fills }: AdmittedBattleResolutionInput,
   frame: Extract<
     NonNullable<ReturnType<typeof currentInterruptFrame>>,
-    { kind: "grantedFlightEndFallCleanup" | "fallDamageLandingMitigation" }
+    { kind: "grantedFlightEndFallCleanup" | "fallDamageLanding" }
   >,
 ): BattleResolutionResult {
   if (frame.kind === "grantedFlightEndFallCleanup") {
@@ -1054,10 +1058,20 @@ function resolveFallInterruptCheckpointWork(
   ) {
     return resolveFallDamageLandingSubject({ state, subject, fills, frame });
   }
+  if (
+    subject.tag === "runtimeCommand" &&
+    subject.command === "linkedDefenseResistanceDamageShareSeparation"
+  ) {
+    return resolveLinkedDefenseResistanceDamageShareSeparationCommand({
+      state,
+      subject,
+      fills,
+    });
+  }
   return invalidResult(
     state,
     "staleSubject",
-    "Fall damage landing mitigation must be resolved before other battle subjects.",
+    "The creature that fell must land before anything else happens.",
   );
 }
 

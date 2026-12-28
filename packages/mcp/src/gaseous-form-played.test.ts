@@ -11,6 +11,7 @@ import {
   castsAt,
   hits,
   keepsConcentration,
+  landsFor,
   losesConcentration,
   rolls,
   rollsTwos,
@@ -320,6 +321,13 @@ describe.each(SURFACES)("Gaseous Form played on the %s surface", (surface) => {
         kind: "cannotStopFall",
         reactionSpellTargetFacts: [],
       });
+      // It fell the 10 feet that it had flown up.
+      const landed = await table.act(casts("Resolve the fall landing"), [
+        landsFor(3),
+      ]);
+      expect(hitPointsOf(landed, OGRE)).toBe(
+        (hitPointsOf(ended, OGRE) ?? 0) - 3,
+      );
       // It used its action to end the form, and handles objects again.
       expect(await labels(table)).toContain("Interact with an Object");
       await table.goesOn();

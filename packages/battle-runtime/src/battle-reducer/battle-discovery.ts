@@ -164,7 +164,7 @@ import { discoverSupportedSpellInvocations } from "./spells-discovery.ts";
 import type { SpellProcedureExecutionRegistry } from "./spell-procedure-profiles/execution-registry.ts";
 import { spellInvocationIsSpellcasting } from "./spell-turn-resources.ts";
 import { supportedSpellActs } from "./supported-spell-acts.ts";
-import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
+import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-membership.ts";
 import {
   statBlockBonusActionOptionBindings,
   statBlockMultiattackBindings,
@@ -256,6 +256,7 @@ import { SELF_TRANSFORMATION_MODE_KINDS } from "./domain-constants.ts";
 import { areaWindStrengthHole } from "./area-wind-strength.ts";
 import { environmentEndsPersistentArea } from "./spell-effect-cleanup-procedures.ts";
 import type { EnvironmentEndedPersistentAreaEffect } from "./sunlight-and-darkness.ts";
+import { soundlessAreas } from "./soundless-area.ts";
 import { discoverLegendaryActionActs } from "./unit-feature-discovery.ts";
 import {
   activeSelfTransformationModeEffect,
@@ -367,7 +368,7 @@ function discoverStandaloneFrameAct(
   actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] | null {
   const frame = currentInterruptFrame(state);
-  if (frame?.kind === "fallDamageLandingMitigation") {
+  if (frame?.kind === "fallDamageLanding") {
     return [
       {
         subject: {
@@ -376,8 +377,11 @@ function discoverStandaloneFrameAct(
           command: "resolveFallDamageLanding",
           targetId: frame.targetId,
         },
-        initialHoles: [fallDamageLandingHole(frame)],
+        initialHoles: [fallDamageLandingHole(frame.targetId)],
       },
+      // A fall can take the two of a Warding Bond too far apart, which ends the
+      // spell before they share the damage of the landing.
+      ...linkedDefenseResistanceDamageShareSeparationActs(state, actorId),
     ];
   }
   if (frame?.kind === "grantedFlightEndFallCleanup") {
@@ -883,6 +887,7 @@ function discoverBattleActsWithoutRouteEvents(
     ...interruptTableEventActs,
     ...reportEmanationAuraMembersActs(state, actorId),
     ...reportLightExposureActs(state, actorId),
+    ...reportSoundlessAreaOccupantsActs(state, actorId),
     ...persistentAreaReportActs(state, battleObserverSenses),
   ];
   const acts: BattleActDiscoveryCandidate[] = [
@@ -1631,6 +1636,23 @@ function reportLightExposureActs(
       initialHoles: [],
     })),
   );
+}
+
+function reportSoundlessAreaOccupantsActs(
+  state: BattleState,
+  actorId: CombatantId,
+): readonly BattleActDiscoveryCandidate[] {
+  return soundlessAreas(state).map((area) => ({
+    subject: {
+      tag: "runtimeCommand" as const,
+      actorId,
+      command: "reportSoundlessAreaOccupants" as const,
+      effectOwnerId: area.sourceCombatantId,
+      effectRef: area.effectRef,
+      insideIds: area.insideIds,
+    },
+    initialHoles: [],
+  }));
 }
 
 function reportReadyTriggerActs(

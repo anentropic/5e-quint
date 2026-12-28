@@ -16,7 +16,7 @@ import {
 import { factAnswersRequest } from "./chosen-target-fact.ts";
 import { combatantCanTakeReactions } from "./creature-state-execution.ts";
 import { mistCloudFormForbidsSpellAct } from "./mist-cloud-form.ts";
-import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-action-interdiction.ts";
+import { combatantInsideActiveMagicSuppressionEmanation } from "./magic-suppression-membership.ts";
 import {
   combatantHasSpellSlotUseThisTurn,
   spellHasAvailableSpend,

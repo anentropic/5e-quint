@@ -335,6 +335,14 @@ const concentrationSave =
 export const keepsConcentration = concentrationSave(true, 15);
 export const losesConcentration = concentrationSave(false, 2);
 
+/** The creature that fell lands, and the fall deals it this much. */
+export const landsFor =
+  (amount: number): Answer =>
+  (hole) =>
+    hole.kind === "fallDamageLanding"
+      ? { value: { kind: "rawFallDamage", amount } }
+      : undefined;
+
 const LeapHoleSchema = Schema.Struct({
   spellTargetSpatialFactRequest: Schema.Struct({
     sourceProcedureRef: Schema.String,
@@ -432,25 +440,28 @@ export const noting = (questions: Json[]): Answer =>
     return undefined;
   });
 
-/** Thunderwave catches the Barbarian and pushes it 10 feet away. */
-export const THUNDERWAVE_AREA = {
+/** Thunderwave catches these creatures and pushes each 10 feet away. */
+export const thunderwaveArea = (
+  originAnchorId: string,
+  targetIds: readonly string[],
+) => ({
   kind: "selfOriginCubePushArea",
-  originAnchorId: CASTER,
-  affectedTargetIds: [BARBARIAN],
-  creaturePushes: [
-    {
-      targetId: BARBARIAN,
-      disposition: {
-        kind: "pushed",
-        distanceFeet: 10,
-        destinationId: "ten-feet-away",
-        provokesOpportunityAttacks: false,
-      },
+  originAnchorId,
+  affectedTargetIds: targetIds,
+  creaturePushes: targetIds.map((targetId) => ({
+    targetId,
+    disposition: {
+      kind: "pushed",
+      distanceFeet: 10,
+      destinationId: "ten-feet-away",
+      provokesOpportunityAttacks: false,
     },
-  ],
+  })),
   unsecuredObjectPushes: [],
   audibleBoom: { sound: "thunderous boom", audibleRadiusFeet: 300 },
-};
+});
+
+export const THUNDERWAVE_AREA = thunderwaveArea(CASTER, [BARBARIAN]);
 
 export const FIREBALL_AREA = {
   kind: "pointOriginSphereSaveDamageArea",
