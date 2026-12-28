@@ -462,6 +462,7 @@ import type { BattleActiveEffectSource } from "./active-effect/source.ts";
 import type {
   BattleActiveEffect,
   BattleActiveEffectExpiration,
+  BattleCreatureTypeWardDirection,
   BattleEffectOccurrenceIdentity,
   BattleSpellEffectBase,
   BattleSpellActiveEffectTemplate,
@@ -633,7 +634,8 @@ export type BattleConcentration = {
   | { readonly effectKind: "spellEffect" | "readiedSpell" }
   | {
       readonly effectKind: "castingSpell";
-      readonly invocationRef: StatBlockSpellInvocationRef;
+      /** The Stat Block invocation being cast; a character's casting has none. */
+      readonly invocationRef?: StatBlockSpellInvocationRef;
       readonly progress: BattleLongCastingProgress;
     }
 );
@@ -3305,6 +3307,10 @@ export type BattlePointOriginSphereAreaChoice = Extract<
       | "unanchoredPointOriginSphereArea";
   }
 >;
+export type BattleCreatureTypeWardedAreaChoice = Extract<
+  BattleSpellAreaIdentityChoice,
+  { readonly kind: "creatureTypeWardedArea" }
+>;
 export type BattleDirectionalPersistentAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "directionalPersistentAreaArea" }
@@ -3320,6 +3326,16 @@ export type BattleSpellAreaIdentityChoice =
       readonly areaId: BattleAreaId;
       readonly originAnchor: BattleSpellAreaOriginAnchor;
       readonly spellCreatedLightOverlaps: readonly BattleSpellCreatedLightAreaOverlap[];
+    }
+  | {
+      // A ward against the chosen creature types: whether it keeps them out or
+      // in, and the creatures inside its area as it appears.
+      readonly kind: "creatureTypeWardedArea";
+      readonly areaId: BattleAreaId;
+      readonly casterSightFacts: ObserverSightSpatialFacts;
+      readonly creatureTypes: ReadonlyNonEmptyArray<CreatureType>;
+      readonly direction: BattleCreatureTypeWardDirection;
+      readonly insideIds: readonly CombatantId[];
     }
   | {
       // A self-origin Emanation and the creatures its caster designated, at
@@ -5006,6 +5022,19 @@ type SupportedSpellInvocationShape =
   | {
       readonly access: LeveledSpellAccess;
       readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "creatureTypeWardedArea";
+      readonly spell: BattleSpellExecutionSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "creatureTypeWardedCylinder" }
+      >;
+      readonly durationTicks: ElapsedTimeTicks;
+      readonly rangeFeet: MovementFeet;
+      readonly magicalCrossingSave: RollModifierSpellSaveGate;
+    }
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
       readonly procedure: "magicSuppressionEmanation";
       readonly spell: BattleSpellExecutionSource;
       readonly targeting: Extract<
@@ -5382,6 +5411,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "directionalPersistentArea"
       | "persistentAreaTrait"
       | "magicalDarknessPointOrigin"
+      | "creatureTypeWardedArea"
       | "magicSuppressionEmanation"
       | "areaMovementDistanceDamage"
       | "chainedSpellAttackDamage";
@@ -7138,22 +7168,31 @@ export type BattleSpellAreaChoiceHole = {
   readonly label: string;
   /** The caster must see the point or the space: the area takes `casterSightFacts`. */
   readonly requiresCasterSight?: true;
-  readonly area: Extract<
-    SpellTargeting,
-    {
-      readonly kind:
-        | "pointOriginSphere"
-        | "pointOriginSphereDiameter"
-        | "pointOriginCylinder"
-        | "pointOriginCube"
-        | "pointOriginGroundSquare"
-        | "pointOriginWall"
-        | "pointOriginDeflectingWall"
-        | "selfOriginEmanation"
-        | "unoccupiedSpaceOriginEmanation";
-    }
-  >;
+  readonly area: BattleSpellAreaChoiceArea;
 };
+type BattleSpellAreaChoiceArea =
+  | (Extract<
+      SpellTargeting,
+      { readonly kind: "creatureTypeWardedCylinder" }
+    > & {
+      /** How far from the caster the area's point can be. */
+      readonly rangeFeet: MovementFeet;
+    })
+  | Extract<
+      SpellTargeting,
+      {
+        readonly kind:
+          | "pointOriginSphere"
+          | "pointOriginSphereDiameter"
+          | "pointOriginCylinder"
+          | "pointOriginCube"
+          | "pointOriginGroundSquare"
+          | "pointOriginWall"
+          | "pointOriginDeflectingWall"
+          | "selfOriginEmanation"
+          | "unoccupiedSpaceOriginEmanation";
+      }
+    >;
 export type BattleTeleportDestinationHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly holeInstanceKey: HoleInstanceKey;
@@ -8996,6 +9035,27 @@ export type BattleProtectionRelevantEffectSavingThrowOutcomeHole = {
   readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
   readonly targetAutomaticSuccesses?: ReadonlyNonEmptyArray<CombatantId>;
 } & BattleSavingThrowAfterRollHoleOptions;
+/** The save that lets a creature a ward bars cross its boundary by magic. */
+export type BattleCreatureTypeWardedAreaCrossingSavingThrowOutcomeHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "savingThrowOutcome";
+  readonly label: string;
+  readonly creatureTypeWardedAreaCrossing: {
+    readonly targetId: CombatantId;
+    readonly effectRef: BattleEffectExecutionRef;
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly sourceCombatantId: CombatantId;
+    readonly areaId: BattleAreaId;
+  };
+  readonly ability: Ability;
+  readonly dc: DcSource;
+  readonly areaChoices: readonly [];
+  readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
+  readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
+  readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+  readonly targetAutomaticSuccesses?: ReadonlyNonEmptyArray<CombatantId>;
+} & BattleSavingThrowAfterRollHoleOptions;
 export type BattleSpellHealingRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
@@ -10653,6 +10713,7 @@ export type BattleHole =
   | BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleSpatialManifestationPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleCasterMoveRepositionPersistentAreaSaveDamageSavingThrowOutcomeHole
+  | BattleCreatureTypeWardedAreaCrossingSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaDirectionChoiceHole
   | BattleDirectedMoveDirectionChoiceHole
@@ -11986,6 +12047,21 @@ export type BattleSnapshot = {
   readonly helpAttackMarkers: readonly BattleHelpAttackSnapshot[];
   readonly helpAbilityCheckMarkers: readonly BattleHelpAbilityCheckSnapshot[];
   readonly emanationAuras: readonly BattleEmanationAuraSnapshot[];
+  readonly creatureTypeWardedAreas: readonly BattleCreatureTypeWardedAreaSnapshot[];
+};
+
+/**
+ * One ward against creature types in the battle: whose spell it is, the types
+ * it hampers, whether it keeps them out or in, and the creatures the table last
+ * reported inside it.
+ */
+export type BattleCreatureTypeWardedAreaSnapshot = {
+  readonly sourceCombatantId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly areaId: BattleAreaId;
+  readonly creatureTypes: ReadonlyNonEmptyArray<CreatureType>;
+  readonly direction: BattleCreatureTypeWardDirection;
+  readonly insideIds: readonly CombatantId[];
 };
 
 /**

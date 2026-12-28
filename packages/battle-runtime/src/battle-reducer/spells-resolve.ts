@@ -1625,6 +1625,17 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      creatureTypeWardedArea: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       magicalDarknessPointOrigin: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -2193,6 +2204,7 @@ const UNREADYABLE_SPELL_PROCEDURES: ReadonlySet<
   "saveGatedCurse",
   "persistentAreaTrait",
   "magicalDarknessPointOrigin",
+  "creatureTypeWardedArea",
   "magicSuppressionEmanation",
   "persistentAreaSaveConditionEscape",
   "persistentAreaSaveComposite",
@@ -4385,6 +4397,7 @@ function spendSpellActResolutionResources(
       persistentAreaSaveConditionEscape: spendSpellCast,
       persistentAreaSaveComposite: spendSpellCast,
       magicalDarknessPointOrigin: spendSpellCast,
+      creatureTypeWardedArea: spendSpellCast,
       magicSuppressionEmanation: spendSpellCast,
       compelledNextTurnBehavior: spendSpellCast,
       saveGatedCurse: spendSpellCast,

@@ -2,6 +2,25 @@
 
 ## 0.2.0 — unreleased
 
+- Magic Circle runs in battle, through a new spell procedure,
+  `creatureTypeWardedArea`. Its area fill, `creatureTypeWardedArea`, names the
+  ward, the caster's view of its point, the creature types, the direction
+  (`keepsOut` or `keepsIn`) and the creatures inside. The ward gives creatures of
+  those types Disadvantage on attack rolls against the targets it protects, and
+  keeps them from possessing, charming or frightening those targets. A point
+  farther away than 10 feet, or behind Total Cover, is refused. Report who
+  is inside with `reportCreatureTypeWardedAreaOccupants` whenever it changes; a
+  creature that teleports across makes a Charisma save with
+  `creatureTypeWardedAreaCrossingSave`, offered on any turn, also between the
+  attacks of a Multiattack. Snapshots list the wards in
+  `creatureTypeWardedAreas` (ASSUMPTIONS A167).
+- Characters can cast a spell with a casting time of a minute or more in battle,
+  as Stat Blocks could. `startSpellCasting` and `continueSpellCasting` take the
+  Magic action of each turn and hold Concentration; on the last turn the spell's
+  own cast is offered, and only then is the Spell Slot spent. Magic Circle is the
+  first such spell. Both acts now name the spell and its level, and their
+  `presentation` is of kind `spell` instead of `intrinsic`, also for a Stat
+  Block's casting.
 - Breaking: `characterSheetResources` lists each recovery that works once until a Long
   Rest, such as the Wizard's Arcane Recovery, as a new `resourceRecovery`
   resource with its `count` and `expended`, which MCP's character output shows

@@ -1044,6 +1044,7 @@ export function spellAreaChoiceHole(
         readonly procedure:
           | "persistentAreaTrait"
           | "magicalDarknessPointOrigin"
+          | "creatureTypeWardedArea"
           | "magicSuppressionEmanation"
           | "magicSuppressionOngoingSpellEffect"
           | "persistentAreaSaveDamage"
@@ -1066,7 +1067,10 @@ export function spellAreaChoiceHole(
     holeInstanceKey: holeInstanceKey(holeKey),
     label: `Spell area`,
     sourceProcedureRef: invocation.sourceProcedureRef,
-    area: invocation.targeting,
+    area:
+      invocation.procedure === "creatureTypeWardedArea"
+        ? { ...invocation.targeting, rangeFeet: invocation.rangeFeet }
+        : invocation.targeting,
     ...(spellAreaNeedsCasterSight(invocation, chosenBy)
       ? { requiresCasterSight: true as const }
       : {}),
@@ -1085,6 +1089,7 @@ export function spellAreaNeedsCasterSight(
 ): boolean {
   return (
     invocation.procedure === "repeatableAreaSaveDamage" ||
+    invocation.procedure === "creatureTypeWardedArea" ||
     invocation.targeting.kind === "unoccupiedSpaceOriginEmanation" ||
     (invocation.targeting.kind === "pointOriginGroundSquare" &&
       chosenBy === "caster")
@@ -1098,6 +1103,7 @@ export function spellAreaChoiceHoleId(
       readonly procedure:
         | "persistentAreaTrait"
         | "magicalDarknessPointOrigin"
+        | "creatureTypeWardedArea"
         | "magicSuppressionEmanation"
         | "magicSuppressionOngoingSpellEffect"
         | "persistentAreaSaveDamage"

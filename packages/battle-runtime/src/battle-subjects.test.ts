@@ -226,6 +226,12 @@ describe("BattleSubject identity", () => {
         light: "sunlight",
         inLight: true,
       },
+      reportCreatureTypeWardedAreaOccupants: {
+        effectOwnerId: targetId,
+        effectRef,
+        insideIds: [actorId],
+      },
+      creatureTypeWardedAreaCrossingSave: { effectRef },
       releaseReadiedAction: { reactorId: targetId },
       releaseReadiedAttack: {
         reactorId: targetId,

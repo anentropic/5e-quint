@@ -946,6 +946,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.creatureTypeWardedAreaCrossingSave": account(
+      "operation",
+      "runtimeCommand.creatureTypeWardedAreaCrossingSave",
+      at(
+        "packages/battle-runtime/src/battle-reducer/creature-type-warded-area-commands.ts",
+        "resolveCreatureTypeWardedAreaCrossingSave",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.movableZoneSave": account(
       "operation",
       "runtimeCommand.movableZoneSave",
@@ -1105,6 +1114,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/active-spell-control-procedures.ts",
         "resolveReplaceSelfTransformationModeCommand",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.reportCreatureTypeWardedAreaOccupants": account(
+      "operation",
+      "runtimeCommand.reportCreatureTypeWardedAreaOccupants",
+      at(
+        "packages/battle-runtime/src/battle-reducer/creature-type-warded-area-commands.ts",
+        "resolveCreatureTypeWardedAreaOccupantsReport",
       ),
       REASONS.admittedSubject,
     ),
@@ -3045,6 +3063,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    creatureTypeWardedArea: account(
+      "dispatch",
+      "creatureTypeWardedArea",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     makeStable: account(
       "dispatch",
       "makeStable",
@@ -3788,6 +3815,15 @@ export const OPERATION_ACCOUNTING = {
     magicalDarknessPointOrigin: account(
       "operation",
       "cast:magicalDarknessPointOrigin",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    creatureTypeWardedArea: account(
+      "operation",
+      "cast:creatureTypeWardedArea",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",

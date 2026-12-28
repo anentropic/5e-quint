@@ -394,6 +394,7 @@ const FACTS_BY_FIELD: FactsByField<BattleHole> = {
     "persistentAreaSaveConditionEscape",
     "persistentAreaSaveComposite",
     "directionalPersistentArea",
+    "creatureTypeWardedAreaCrossing",
     "conditionDirectedMoveSave",
     "conditionEndTurnSave",
     "conditionCountedEndTurnSave",

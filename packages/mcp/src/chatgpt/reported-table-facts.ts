@@ -19,7 +19,7 @@ export const ReportedTableFactsSchema = Schema.Struct({
   memberIds: Schema.optionalKey(
     Schema.Array(CombatantId).annotate({
       description:
-        "Combatant ids of every creature besides its owner that the aura reaches now; [] when it reaches none.",
+        "Combatant ids of every creature besides its owner that the aura reaches now, or of every creature inside the warded area now, its caster included; [] when there is none.",
     }),
   ),
   inLight: Schema.optionalKey(
@@ -134,12 +134,20 @@ function commandWithReportedFacts(
     sameSpellAreaMembership !== undefined
   )
     return { ...offered, sameSpellAreaMembership };
-  if (
-    offered.command === "reportEmanationAuraMembers" &&
-    memberIds !== undefined
-  )
-    return { ...offered, memberIds };
+  if (memberIds !== undefined) return subjectWithMembers(offered, memberIds);
   return offered.command === "reportLightExposure" && inLight !== undefined
     ? { ...offered, inLight }
+    : offered;
+}
+
+/** An aura and a warded area name the creatures they report differently. */
+function subjectWithMembers(
+  offered: Extract<BattleSubject, { readonly tag: "runtimeCommand" }>,
+  memberIds: NonNullable<ReportedTableFacts["memberIds"]>,
+): BattleSubject {
+  if (offered.command === "reportEmanationAuraMembers")
+    return { ...offered, memberIds };
+  return offered.command === "reportCreatureTypeWardedAreaOccupants"
+    ? { ...offered, insideIds: memberIds }
     : offered;
 }

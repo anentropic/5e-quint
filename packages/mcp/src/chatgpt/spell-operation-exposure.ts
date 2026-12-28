@@ -84,6 +84,10 @@ export const SPELL_PROCEDURE_EXPOSURE = {
     "spellOperations",
     "creatureTypeProtection",
   ),
+  creatureTypeWardedArea: refineOperations(
+    "spellOperations",
+    "creatureTypeWardedArea",
+  ),
   damageReduction: refineOperations("spellOperations", "damageReduction"),
   directCondition: refineOperations("spellOperations", "directCondition"),
   directConditionRemoval: refineOperations(
@@ -312,6 +316,7 @@ export const SPELL_OPERATION_EXPOSURE = {
   creatureSizeDecrease: tool("cast_spell"),
   creatureSizeIncrease: tool("cast_spell"),
   creatureTypeProtection: tool("cast_spell"),
+  creatureTypeWardedArea: tool("cast_spell"),
   damageReduction: tool("cast_spell"),
   directCondition: tool("cast_spell"),
   directConditionRemoval: tool("cast_spell"),
