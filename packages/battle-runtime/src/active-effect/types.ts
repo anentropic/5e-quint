@@ -1266,6 +1266,8 @@ export type BattleActiveEffect = (
        */
       readonly kind: "turnEndEtherealPhase";
       readonly phaseRoll: TurnEndEtherealPhaseRoll;
+      /** The level it was cast at, which Dispel Magic reads. */
+      readonly sourceSpellLevel: BattleSpellEffectLevel;
       /** The spell that made it: castings of one spell don't combine. */
       readonly spellCombiningKey: SpellCombiningKey;
       readonly expiresAt: Extract<

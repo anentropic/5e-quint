@@ -53,6 +53,7 @@ export const PlayedSchema = Schema.Struct({
               conditions: Schema.Array(Schema.String),
               reactionAvailable: Schema.Boolean,
               movement: Schema.Struct({ speedFeet: Schema.Number }),
+              awayFromBattlefield: Schema.optionalKey(Schema.String),
               origin: Schema.Struct({
                 heroicInspiration: Schema.optionalKey(
                   Schema.Struct({ tag: Schema.String }),

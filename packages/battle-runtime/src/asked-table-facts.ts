@@ -384,6 +384,7 @@ const FACTS_BY_FIELD: FactsByField<BattleHole> = {
     "spellTurnStartDamage",
     "spellTurnEndDamage",
     "woundHitPointLoss",
+    "turnEndEtherealPhase",
     "meleeHitRetaliatoryDamage",
     "areaMovementDistanceDamage",
     "persistentAreaSaveDamage",
