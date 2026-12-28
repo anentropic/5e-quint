@@ -25587,6 +25587,9 @@
                   }
                 ]
               },
+              "mount": {
+                "controlledWhileRiddenBy": "caster"
+              },
               "control": {
                 "initiative": "shared_with_caster",
                 "commandCost": {

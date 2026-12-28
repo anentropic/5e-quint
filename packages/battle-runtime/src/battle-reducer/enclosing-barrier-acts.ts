@@ -46,6 +46,13 @@ const RUNTIME_NEEDS = {
   standFromProne: null,
   dropProne: null,
   detachFromCreature: null,
+  mountCreature: "contact",
+  // A barrier around the rider or its mount has ended the ride (A213).
+  dismount: null,
+  moveMount: null,
+  directMount: null,
+  standMountFromProne: null,
+  saveToStayMounted: null,
   escapeGrappleWithMovement: null,
   // The table knows which objects are in the barrier with the creature.
   interactWithObject: null,
@@ -134,6 +141,7 @@ const SUBJECT_CREATURE_ROLES = {
   targetId: "other",
   familiarId: "other",
   companionId: "other",
+  mountId: "other",
   sourceCombatantId: "other",
   effectOwnerId: null,
   originId: null,
