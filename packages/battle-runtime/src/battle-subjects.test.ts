@@ -413,7 +413,6 @@ describe("BattleSubject identity", () => {
       stanchWound: { targetId, effectRef },
       detachCreature: { targetId, effectRef },
       extinguishFire: {},
-      endMistCloudForm: {},
     } as const satisfies Record<
       BattleSubjectAction,
       Readonly<Record<string, unknown>>

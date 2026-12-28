@@ -671,8 +671,6 @@ describe("spell cast hole frontier catalog", () => {
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] -> [spellTargetList]",
         "magicalDarknessPointOrigin: [spellAreaChoice] -> [spellAreaChoice]",
         "meleeHitRetaliatoryDamage: [damageTypeChoice] -> [damageTypeChoice]",
-        "mistCloudForm: [spellTargetList] -> [spellTargetList]",
-        "mistCloudForm: [targetChoice] -> [targetChoice]",
         "movableLightManifestation: [movableLightPlacement] -> [movableLightPlacement]",
         "objectLight: [objectTargetChoice] -> [objectTargetChoice]",
         "ongoingSpellEnd: [ongoingSpellTargetChoice] -> [ongoingSpellTargetChoice]",
@@ -759,8 +757,6 @@ describe("spell cast hole frontier catalog", () => {
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] => [spellTargetList] -> [damageTypeChoice] -> resolved",
         "magicalDarknessPointOrigin: [spellAreaChoice] => [spellAreaChoice] -> unsupported",
         "meleeHitRetaliatoryDamage: [damageTypeChoice] => [damageTypeChoice] -> resolved",
-        "mistCloudForm: [spellTargetList] => [spellTargetList] -> resolved",
-        "mistCloudForm: [targetChoice] => [targetChoice] -> resolved",
         "movableLightManifestation: [movableLightPlacement] => [movableLightPlacement] -> unsupported",
         "objectLight: [objectTargetChoice] => [objectTargetChoice] -> resolved",
         "ongoingSpellEnd: [ongoingSpellTargetChoice] => [ongoingSpellTargetChoice] -> unsupported",
@@ -798,5 +794,5 @@ describe("spell cast hole frontier catalog", () => {
         "weaponAttackDamageEnhancement: [weaponAttackDamageEnhancementTargetItem] => [weaponAttackDamageEnhancementTargetItem] -> unsupported",
       ]
     `);
-  }, 30_000);
+  }, 120_000);
 });

@@ -149,21 +149,16 @@ function magicSuppressionSubjectInterdiction(
   ) {
     return { actorId: subject.reactorId, kind: "spellcasting" };
   }
-  return subjectSpendsMagicAction(state, subject)
+  if (
+    subject.tag === "runtimeCommand" &&
+    runtimeCommandSubjectSpendsMagicAction(state, subject)
+  ) {
+    return { actorId: subject.actorId, kind: "magicAction" };
+  }
+  return subject.tag === "unitFeature" &&
+    unitFeatureSubjectSpendsMagicAction(state, subject)
     ? { actorId: subject.actorId, kind: "magicAction" }
     : null;
-}
-
-/** Whether something other than a spell takes a Magic action. */
-function subjectSpendsMagicAction(
-  state: BattleState,
-  subject: BattleSubject,
-): boolean {
-  if (subject.tag === "action") return subject.action === "endMistCloudForm";
-  return subject.tag === "runtimeCommand"
-    ? runtimeCommandSubjectSpendsMagicAction(state, subject)
-    : subject.tag === "unitFeature" &&
-        unitFeatureSubjectSpendsMagicAction(state, subject);
 }
 
 function spellActSubjectInterdictionKind(

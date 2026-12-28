@@ -27,6 +27,7 @@
 {"profileId":"unit-feature.monk-focus-battle-options","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.retaliation-reaction-attack","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.paladin-sacred-weapon","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.paladin-divine-sense","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.passive-armor-class-bonus","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.passive-ranged-attack-roll-bonus","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.initiative-proficiency-and-swap","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
@@ -82,7 +83,7 @@
 {"profileId":"spell.creature-type-protection-and-charm","obligationIds":["BATTLE.SPELL.CREATURE_TYPE_PROTECTION_AND_CONDITION_PREVENTION"]}
 {"profileId":"spell.invocation-attack-roll-advantage-save","obligationIds":["BATTLE.SPELL.SAVE_GATED_ATTACK_ROLL_ADVANTAGE"]}
 {"profileId":"spell.invocation-condition-immunity-turn-start-temporary-hit-points","obligationIds":["BATTLE.SPELL.CONDITION_IMMUNITY_TURN_START_TEMPORARY_HIT_POINTS"]}
-{"profileId":"spell.invocation-save-gated-condition-immunity","obligationIds":["BATTLE.SPELL.SAVE_GATED_CONDITION_LIFECYCLE","BATTLE.SPELL.CREATURE_TYPE_PROTECTION_AND_CONDITION_PREVENTION"]}
+{"profileId":"spell.invocation-save-gated-condition-immunity","obligationIds":["BATTLE.SPELL.SAVE_GATED_CONDITION_LIFECYCLE"]}
 {"profileId":"spell.scalar-buff","obligationIds":["BATTLE.SPELL.SCALAR_BUFF_ACTIVE_EFFECTS"]}
 {"profileId":"spell.invocation-hideous-laughter-repeat-save-lifecycle","obligationIds":["BATTLE.SPELL.SAVE_GATED_CONDITION_LIFECYCLE"]}
 {"profileId":"spell.invocation-hypnotic-pattern-control","obligationIds":["BATTLE.SPELL.SAVE_GATED_CONDITION_LIFECYCLE"]}
@@ -256,7 +257,6 @@
 {"profileId":"unit-feature.spell-slot-feature-use-exchange","obligationIds":["BATTLE.FEATURE.SPELL_SLOT_FOR_FEATURE_USE_EXCHANGE"]}
 {"profileId":"spell.invocation-revive-dead-creature","obligationIds":["BATTLE.SPELL.REVIVE_DEAD_CREATURE"]}
 {"profileId":"spell.invocation-unhindered-movement","obligationIds":["BATTLE.SPELL.UNHINDERED_MOVEMENT"]}
-{"profileId":"spell.invocation-mist-cloud-form","obligationIds":["BATTLE.SPELL.MIST_CLOUD_FORM"]}
 {"profileId":"spell.invocation-end-turn-save-or-damage-again","obligationIds":["BATTLE.SPELL.END_TURN_SAVE_OR_DAMAGE_AGAIN"]}
 {"profileId":"spell.invocation-drop-held-and-dash-away","obligationIds":["BATTLE.SPELL.DROP_HELD_AND_DASH_AWAY"]}
 {"profileId":"spell.invocation-demiplane-transport","obligationIds":["BATTLE.SPELL.DEMIPLANE_TRANSPORT"]}
@@ -283,3 +283,10 @@
 {"profileId":"spell.invocation-restraining-area-save-damage","obligationIds":["BATTLE.SPELL.RESTRAINING_AREA_SAVE_DAMAGE"]}
 {"profileId":"spell.invocation-wall-area-save-damage","obligationIds":["BATTLE.SPELL.WALL_AREA_SAVE_DAMAGE"]}
 {"profileId":"spell.invocation-wind-wall","obligationIds":["BATTLE.SPELL.WIND_WALL","BATTLE.ATTACK.PROJECTILE_DEFLECTION"]}
+{"profileId":"unit-feature.ability-check-ability-substitution","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.failed-saving-throw-reaction-reroll","obligationIds":["BATTLE.FEATURE.COUNTERCHARM"]}
+{"profileId":"unit-feature.ongoing-feature-sense-grant","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.touch-healing-pool","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.magic-action-restore-or-save-damage","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.giant-ancestry-after-hit","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.giant-ancestry-damage-taken","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}

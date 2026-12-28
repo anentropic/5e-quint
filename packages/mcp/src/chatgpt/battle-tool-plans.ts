@@ -1,3 +1,5 @@
+import { LASTING_EFFECTS_LEFT_TO_TABLE } from "../character-departure.ts";
+
 export const CHATGPT_BATTLE_TOOLS = {
   add_combatant: {
     family: "battleLifecycle",
@@ -182,8 +184,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   },
   remove_combatant: {
     family: "battleLifecycle",
-    description:
-      "Remove a selected combatant from an active Battle and return the updated roster, including any linked combatants removed with it.",
+    description: `Remove a selected combatant from an active Battle and return the updated roster, including any linked combatants removed with it. ${LASTING_EFFECTS_LEFT_TO_TABLE}`,
   },
   report_area_departure: {
     family: "events",
@@ -280,11 +281,6 @@ export const CHATGPT_BATTLE_TOOLS = {
     family: "battleActions",
     description:
       "Use when a burning combatant takes an action to extinguish the fire on itself by dropping Prone and rolling on the ground.",
-  },
-  end_misty_form: {
-    family: "battleActions",
-    description:
-      "Use when a combatant that a spell turned into a misty cloud takes a Magic action to end the spell on itself and return to its own form.",
   },
   detach_monster: {
     family: "battleActions",
