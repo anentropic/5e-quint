@@ -5,6 +5,7 @@ import {
 import { Match } from "effect";
 import { touchDeliveryAnswerKinds } from "./target-answer-kinds.ts";
 import {
+  ACCOMPANIED_TELEPORTATION_INSTRUCTION,
   ALLY_BESIDE_TARGET_INSTRUCTION,
   ATTACK_COVER_INSTRUCTION,
   ATTACK_SIGHT_INSTRUCTION,
@@ -24,10 +25,14 @@ import {
   MOVEMENT_TERRAIN_INSTRUCTION,
   NOT_TAKEN_INSTRUCTION,
   NO_TARGET_INSTRUCTION,
+  PHANTASM_REACH_INSTRUCTION,
   OBJECT_CONTACT_INSTRUCTION,
   OBJECT_IGNITION_INSTRUCTION,
   OPPORTUNITY_ATTACK_REACH_INSTRUCTION,
   PROJECTILE_DEFLECTION_INSTRUCTION,
+  SIMULTANEOUS_DAMAGE_ORDER_INSTRUCTION,
+  SPELL_ADDRESSEE_INSTRUCTION,
+  SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
   SPELL_ATTACK_FACTS_INSTRUCTION,
   SPELL_CAST_REACTION_INSTRUCTION,
   SPELL_COVER_INSTRUCTION,
@@ -36,6 +41,8 @@ import {
   SPHERE_TARGETS_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
+  SUMMONED_CREATURE_INSTRUCTION,
+  SUNLIGHT_AREA_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
 import type { AttackTargetRequest } from "./battle-target-fact-schema.ts";
 
@@ -61,10 +68,22 @@ const FACT_INSTRUCTIONS: readonly {
   readonly instruction: string;
 }[] = [
   {
+    applies: ({ kind }) => kind === "accompaniedTeleportation",
+    instruction: ACCOMPANIED_TELEPORTATION_INSTRUCTION,
+  },
+  {
+    applies: ({ kind }) => kind === "simultaneousDamageOrder",
+    instruction: SIMULTANEOUS_DAMAGE_ORDER_INSTRUCTION,
+  },
+  {
     applies: (hole) =>
       "damageTakenReactionRequests" in hole &&
       hole.damageTakenReactionRequests !== undefined,
     instruction: DAMAGE_TAKEN_REACTION_INSTRUCTION,
+  },
+  {
+    applies: (hole) => "phantasmReachRequest" in hole,
+    instruction: PHANTASM_REACH_INSTRUCTION,
   },
   {
     applies: (hole) =>
@@ -147,6 +166,24 @@ const FACT_INSTRUCTIONS: readonly {
   },
   {
     applies: (hole) =>
+      hole.kind === "spellTargetList" &&
+      hole.targetHearingFactRequest !== undefined,
+    instruction: SPELL_ADDRESSEE_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      hole.kind === "spellAreaChoice" &&
+      hole.area.kind === "pointOrObjectOriginSphere",
+    instruction: SUNLIGHT_AREA_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      hole.kind === "spellAreaChoice" &&
+      hole.spellCreatedLightOverlapChoices !== undefined,
+    instruction: SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
       hole.kind === "targetChoice" && hole.pushRequest !== undefined,
     instruction: PUSH_REQUEST_INSTRUCTION,
   },
@@ -162,6 +199,10 @@ const FACT_INSTRUCTIONS: readonly {
   },
   { applies: battleHoleAcceptsNotTaken, instruction: NOT_TAKEN_INSTRUCTION },
   { applies: targetQuestionAcceptsDecline, instruction: NO_TARGET_INSTRUCTION },
+  {
+    applies: (hole) => hole.kind === "summonedCreaturePlacement",
+    instruction: SUMMONED_CREATURE_INSTRUCTION,
+  },
 ];
 
 /** Whether a use that was already chosen can still be declined here, for want of a target. */

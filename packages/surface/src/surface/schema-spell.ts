@@ -1557,6 +1557,24 @@ type EffectAtom =
       readonly impactAsNormalFall?: true;
     }
   | {
+      /**
+       * A barrier just large enough for its target, which nothing passes in or
+       * out, though the creature inside can breathe (Resilient Sphere).
+       */
+      readonly kind: "enclose_target";
+      readonly passage: "nothing_in_or_out";
+      readonly damageAcrossBarrier: "none";
+      readonly barrierDamage: "immune_to_all_damage";
+      readonly breathing: "can_breathe_inside";
+      readonly weight: "weightless";
+      readonly rolledByEnclosedCreature: {
+        readonly cost: "action";
+        readonly maxDistance: "half_speed";
+      };
+      readonly movableBy: "other_creatures";
+      readonly destroyedBySpellId: UnitId;
+    }
+  | {
       readonly kind: "levitate_target";
       readonly initialRiseMaxFeet: 20;
       readonly suspension: "spell_duration";
@@ -1822,6 +1840,29 @@ type EffectAtom =
       readonly destination: "unoccupied_visible_space";
     }
   | {
+      /**
+       * A teleport to a space its caster sees, visualizes or describes, which
+       * can bring one willing creature (Dimension Door).
+       */
+      readonly kind: "teleport";
+      readonly maxFeet: number;
+      readonly destination: "seen_visualized_or_described_space";
+      readonly companion: {
+        readonly disposition: "willing";
+        readonly withinFeet: number;
+        readonly arrivesWithinFeet: number;
+      };
+      /**
+       * Each creature teleporting takes this damage, and the teleport fails,
+       * when any of them would arrive in a space a creature occupies or
+       * objects completely fill.
+       */
+      readonly blockedArrivalDamage: {
+        readonly expr: Schema.Schema.Type<typeof DiceExprSchema>;
+        readonly damageType: Schema.Schema.Type<typeof DamageTypeSchema>;
+      };
+    }
+  | {
       readonly kind: "transport_exile";
       readonly destination: ExileDestination;
       /**
@@ -1863,6 +1904,8 @@ type EffectAtom =
       readonly kind: "emit_bright_and_dim_illumination";
       readonly brightRadiusFeet: number;
       readonly dimAdditionalFeet: number;
+      /** The Bright Light is sunlight. */
+      readonly sunlight?: true;
     }
   | {
       readonly kind: "emit_bright_illumination";
@@ -2160,7 +2203,9 @@ type EffectAtom =
     }
   | { readonly kind: "reveal_save_outcome_to_caster" }
   | {
-      readonly kind: "end_overlapping_spell_created_bright_or_dim_light";
+      readonly kind:
+        | "end_overlapping_spell_created_bright_or_dim_light"
+        | "end_overlapping_spell_created_darkness";
       readonly maxSpellLevel: typeof SpellLevelSchema.Type;
     }
   | {
@@ -2603,6 +2648,11 @@ export const DurationEndTriggerSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("target_dons_armor") }),
   Schema.Struct({ kind: Schema.Literal("target_damaged_by_caster_or_ally") }),
   Schema.Struct({ kind: Schema.Literal("target_takes_damage") }),
+  // "if the suggested activity can be completed in a shorter time, the spell
+  // ends for the target upon completing it."
+  Schema.Struct({
+    kind: Schema.Literal("target_completes_suggested_activity"),
+  }),
   Schema.Struct({ kind: Schema.Literal("caster_recasts_spell") }),
   Schema.Struct({ kind: Schema.Literal("caster_drops_to_0_hp") }),
   Schema.Struct({ kind: Schema.Literal("attached_bond_exceeds_range") }),
@@ -2754,11 +2804,24 @@ export const TargetKindSchema = Schema.Literals(TARGET_KINDS);
 export const TargetDispositionSchema = Schema.Literal("willing");
 export const TargetVisibilityRequirementSchema =
   Schema.Literal("caster_can_see");
+// "one creature ... that can hear and understand you"
+export const TargetComprehensionRequirementSchema = Schema.Literal(
+  "hears_and_understands_caster",
+);
 export const TargetStateFilterSchema = Schema.Union([
   Schema.Tuple([Schema.Literal("falling")]),
   Schema.Tuple([Schema.Literal("zero_hp_not_dead")]),
   Schema.Tuple([Schema.Literal("dead")]),
 ]);
+export const SizeSchema = Schema.Literals([
+  "tiny",
+  "small",
+  "medium",
+  "large",
+  "huge",
+  "gargantuan",
+]);
+
 const CreatureTargetKindsSchema = nonEmpty(Schema.Literal("creature"));
 const CreatureOrObjectTargetKindsSchema = Schema.Union([
   Schema.Tuple([Schema.Literal("creature"), Schema.Literal("object")]),
@@ -2815,6 +2878,7 @@ export const CreatureTargetSelectionSchema = Schema.Struct({
     ),
   ),
   visibility: optionalExact(TargetVisibilityRequirementSchema),
+  comprehension: optionalExact(TargetComprehensionRequirementSchema),
   relativePosition: optionalExact(TargetRelativePositionSchema),
 });
 
@@ -2846,6 +2910,7 @@ export const TargetSelectionSchema = Schema.Union([
       }),
     ),
     creatureDisposition: optionalExact(TargetDispositionSchema),
+    maxCreatureSize: optionalExact(SizeSchema),
   }),
   Schema.Struct({
     mode: Schema.Literal("one"),
@@ -2935,6 +3000,13 @@ export const TargetSelectionSchema = Schema.Union([
 
 export const AreaOriginSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("point_within_range") }),
+  // "a point within range ... Alternatively, you cast the spell on an object
+  // that isn't being worn or carried" (Daylight): on the object, the area is an
+  // Emanation that moves with it.
+  Schema.Struct({
+    kind: Schema.Literal("point_or_object_within_range"),
+    objectTargetRelation: Schema.Literal("not_worn_or_carried"),
+  }),
   Schema.Struct({ kind: Schema.Literal("on_primary_target") }),
   Schema.Struct({ kind: Schema.Literal("on_attached_creature") }),
   Schema.Struct({ kind: Schema.Literal("self") }),
@@ -3106,15 +3178,6 @@ const OngoingAttackTargetAttachmentSchema = Schema.Union([
   CreatureTargetAttachmentSchema,
   RelativeCreatureOrObjectTargetAttachmentSchema,
   makeHoleSchema(RelativeCreatureOrObjectTargetAttachmentSchema),
-]);
-
-export const SizeSchema = Schema.Literals([
-  "tiny",
-  "small",
-  "medium",
-  "large",
-  "huge",
-  "gargantuan",
 ]);
 
 export const CreatureSizeFilterSchema = Schema.Struct({
@@ -4228,6 +4291,23 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           impactAsNormalFall: optionalExact(Schema.Literal(true)),
         }),
         Schema.Struct({
+          kind: Schema.Literal("enclose_target"),
+          passage: Schema.Literal("nothing_in_or_out"),
+          damageAcrossBarrier: Schema.Literal("none"),
+          barrierDamage: Schema.Literal("immune_to_all_damage"),
+          breathing: Schema.Literal("can_breathe_inside"),
+          weight: Schema.Literal("weightless"),
+          rolledByEnclosedCreature: Schema.Struct({
+            cost: Schema.Literal("action"),
+            maxDistance: Schema.Literal("half_speed"),
+          }),
+          movableBy: Schema.Literal("other_creatures"),
+          destroyedBySpellId: surfaceReference(
+            Schema.String,
+            "spell-reference",
+          ),
+        }),
+        Schema.Struct({
           kind: Schema.Literal("levitate_target"),
           initialRiseMaxFeet: Schema.Literal(20),
           suspension: Schema.Literal("spell_duration"),
@@ -4800,6 +4880,20 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           destination: Schema.Literal("unoccupied_visible_space"),
         }),
         Schema.Struct({
+          kind: Schema.Literal("teleport"),
+          maxFeet: PositiveIntegerSchema,
+          destination: Schema.Literal("seen_visualized_or_described_space"),
+          companion: Schema.Struct({
+            disposition: TargetDispositionSchema,
+            withinFeet: PositiveIntegerSchema,
+            arrivesWithinFeet: PositiveIntegerSchema,
+          }),
+          blockedArrivalDamage: Schema.Struct({
+            expr: DiceExprSchema,
+            damageType: DamageTypeSchema,
+          }),
+        }),
+        Schema.Struct({
           kind: Schema.Literal("transport_exile"),
           destination: Schema.Literals([
             "demiplane",
@@ -4885,6 +4979,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("emit_bright_and_dim_illumination"),
           brightRadiusFeet: PositiveIntegerSchema,
           dimAdditionalFeet: PositiveIntegerSchema,
+          sunlight: optionalExact(Schema.Literal(true)),
         }),
         Schema.Struct({
           kind: Schema.Literal("emit_bright_illumination"),
@@ -4939,7 +5034,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           shape: optionalExact(AreaShapeSpecSchema),
           consumable: optionalExact(Schema.Literal(true)),
           durability: optionalExact(CreatedObjectDurabilitySchema),
-        }),
+          // Named, so that the published JSON schema refers to its many shapes.
+          // Ajv checks what isn't a reference in one function, which ran out of
+          // Node 24's stack.
+        }).pipe(Schema.annotate({ identifier: "CreateObjectEffect" })),
         Schema.Struct({
           kind: Schema.Literal("create_illusion"),
           maxSize: SizeSchema,
@@ -5038,9 +5136,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
           kind: Schema.Literal("reveal_save_outcome_to_caster"),
         }),
         Schema.Struct({
-          kind: Schema.Literal(
+          kind: Schema.Literals([
             "end_overlapping_spell_created_bright_or_dim_light",
-          ),
+            "end_overlapping_spell_created_darkness",
+          ]),
           maxSpellLevel: SpellLevelSchema,
         }),
         Schema.Struct({
@@ -9000,6 +9099,7 @@ export const CreatureDismissalSchema = Schema.Struct({
     }),
   ]),
   caster0Hp: optionalExact(Schema.Literal("disappears")),
+  casterDies: optionalExact(Schema.Literal("disappears")),
   manualDismiss: optionalExact(
     Schema.Literals(["magic_action", "bonus_action", "never"]),
   ),
@@ -9019,7 +9119,7 @@ export const SpawnedCreatureMountSchema = Schema.Struct({
 
 export const TemplatedCapacitySchema = Schema.Struct({
   kind: Schema.Literal("caster_ability_modifier"),
-  ability: AbilitySchema,
+  ability: SpellcastingAbilityCheckAbilitySchema,
 });
 
 export const TemplatedSizeTierSchema = Schema.Struct({
@@ -9066,12 +9166,14 @@ export const ReanimationSlotEntrySchema = Schema.Struct({
 export const ReanimationMenuSchema = nonEmpty(ReanimationSlotEntrySchema);
 
 export const ReanimationReassertWindowSchema = Schema.Struct({
-  hours: Schema.Number.pipe(
-    Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  ),
-  maxReassertPerCast: Schema.Number.pipe(
-    Schema.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
-  ),
+  hours: PositiveIntegerSchema,
+  // The current cast's slot selects the sibling mechanics.menu row. At the
+  // base slot only its count applies to reassertion; higher slots retain the
+  // named creature/count alternatives (SRD spells.md:1540–1542).
+  maxReassertPerCast: Schema.Union([
+    PositiveIntegerSchema,
+    Schema.Struct({ kind: Schema.Literal("creation_menu") }),
+  ]),
 });
 
 export const ReanimatedCreatureMechanicsSchema =

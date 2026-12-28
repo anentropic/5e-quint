@@ -14,6 +14,7 @@ import { awayFromBattlefieldPlace } from "./away-from-battlefield.ts";
 import { type Condition } from "@dnd/shared/types";
 import { combatantConditions } from "./combatant-conditions.ts";
 import { isConditionActiveEffectEndingBy } from "../active-effect/condition-ledger.ts";
+import { optionalProperty } from "../optional-property.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import { Match } from "effect";
 import { CONDITIONS as ALL_CONDITIONS } from "@dnd/shared/types";
@@ -286,6 +287,8 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   persistentAreaSaveComposite: areaActiveEffectOccurrence,
   areaMovementDistanceDamage: areaActiveEffectOccurrence,
   magicalDarknessPointOrigin: areaActiveEffectOccurrence,
+  creatureTypeWardedArea: areaActiveEffectOccurrence,
+  soundlessArea: areaActiveEffectOccurrence,
   directionalPersistentArea: spatialProjectionHandler("line", (line) => ({
     spatialClass: "line" as const,
     location: {
@@ -347,6 +350,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   duplicateHitInterception: nonSpatialActiveEffectOccurrence,
   spellDamageZeroHitPointProtection: nonSpatialActiveEffectOccurrence,
   unhinderedMovement: nonSpatialActiveEffectOccurrence,
+  mistCloudForm: nonSpatialActiveEffectOccurrence,
   nextAttackRollAgainstSelf: nonSpatialActiveEffectOccurrence,
   nextAttackRollBySelf: nonSpatialActiveEffectOccurrence,
   vexNextAttackRoll: nonSpatialActiveEffectOccurrence,
@@ -376,6 +380,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   spellEndTargetState: nonSpatialActiveEffectOccurrence,
   spellGrantedActionResource: nonSpatialActiveEffectOccurrence,
   controlledVerticalSuspension: nonSpatialActiveEffectOccurrence,
+  enclosingBarrier: nonSpatialActiveEffectOccurrence,
   weaponAttackDamageEnhancement: nonSpatialActiveEffectOccurrence,
   spellMarkedDamageRider: nonSpatialActiveEffectOccurrence,
   spellShapeShiftedForm: nonSpatialActiveEffectOccurrence,
@@ -388,6 +393,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   attachedMonster: nonSpatialActiveEffectOccurrence,
   smotheringGrapple: nonSpatialActiveEffectOccurrence,
   spellCurse: nonSpatialActiveEffectOccurrence,
+  phantasm: nonSpatialActiveEffectOccurrence,
   spellWeaponAttackOverride: nonSpatialActiveEffectOccurrence,
   spellWeaponDamageRider: nonSpatialActiveEffectOccurrence,
   spellSiphoningAttack: nonSpatialActiveEffectOccurrence,
@@ -437,6 +443,7 @@ export function combatantSnapshot(
   const awayPlace = awayFromBattlefieldPlace(combatant);
   const common: Omit<BattleCreatureSnapshot, "origin"> = {
     combatantId: combatant.combatantId,
+    ...optionalProperty("summonerId", combatant.summoning?.summonerId),
     initiative: combatant.initiative,
     hp: combatant.hp,
     maxHp: effectiveHitPointMaximum(combatant),

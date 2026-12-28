@@ -23,6 +23,7 @@ import {
 import {
   CASTER,
   casts,
+  hitPointsOf,
   offeredCommands,
   reactionIsAvailable,
   SURFACES,
@@ -74,8 +75,12 @@ describe.each(SURFACES)(
         expect(offeredCommands(fell)).toEqual([]);
         expect(reactionIsAvailable(fell, first)).toBe(true);
         expect(reactionIsAvailable(fell, other)).toBe(true);
-        // The fall was not slowed, so it lands and deals its damage.
-        await table.act(casts("Resolve the fall landing"), [landsFor(3)]);
+        const landed = await table.act(casts("Resolve the fall landing"), [
+          landsFor(9),
+        ]);
+        expect(hitPointsOf(landed, CASTER)).toBe(
+          Number(hitPointsOf(fell, CASTER)) - 9,
+        );
         await table.goesOn();
       });
     });
