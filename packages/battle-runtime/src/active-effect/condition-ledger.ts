@@ -48,6 +48,24 @@ export function isConditionActiveEffectEndingBy<
   return effect.kind === "condition" && effect.end.kind === end;
 }
 
+/** A condition that lasts "until you or your allies deal damage to the target". */
+export type ConditionEndedByCastersSide =
+  ConditionActiveEffectEndingBy<"escape"> & {
+    readonly end: {
+      readonly escape: { readonly kind: "targetDamagedByCasterOrAlly" };
+    };
+  };
+
+/** Whether damage from this condition's caster or the caster's allies ends it. */
+export function isConditionEndedByCastersSide(
+  effect: BattleActiveEffect,
+): effect is BattleActiveEffect & ConditionEndedByCastersSide {
+  return (
+    isConditionActiveEffectEndingBy(effect, "escape") &&
+    effect.end.escape.kind === "targetDamagedByCasterOrAlly"
+  );
+}
+
 /** Whether this condition effect gives this condition. */
 export function givesCondition(
   effect: ConditionActiveEffect,
@@ -244,20 +262,33 @@ function dependsOnConditionIn(
   );
 }
 
-// What a monster that holds on to the creature gives it: the Cloaker's own
-// condition, or the one a Darkmantle or an Animated Rug that covers it gives.
 function monsterHoldConditions({
   activeEffects,
 }: ConditionLedgerCreature): readonly Condition[] {
-  return activeEffects.flatMap((effect) =>
-    effect.kind === "attachedMonster"
-      ? [effect.targetCondition, effect.covering?.condition].filter(
-          (condition) => condition !== undefined,
-        )
-      : effect.kind === "smotheringGrapple"
-        ? [effect.covering.condition]
-        : [],
-  );
+  return activeEffects.flatMap(monsterHoldEffectConditions);
+}
+
+// What a monster that holds on to the creature gives it: the Cloaker's own
+// condition, or the one a Darkmantle or an Animated Rug that covers it gives.
+function monsterHoldEffectConditions(
+  effect: BattleActiveEffect,
+): readonly Condition[] {
+  return effect.kind === "attachedMonster"
+    ? [effect.targetCondition, effect.covering?.condition].filter(
+        (condition) => condition !== undefined,
+      )
+    : effect.kind === "smotheringGrapple"
+      ? [effect.covering.condition]
+      : [];
+}
+
+/** The conditions that the effect itself gives, whatever the creature is immune to. */
+export function activeEffectConditions(
+  effect: BattleActiveEffect,
+): readonly Condition[] {
+  return isConditionActiveEffect(effect)
+    ? effect.conditions
+    : monsterHoldEffectConditions(effect);
 }
 
 /**

@@ -1,5 +1,7 @@
 import { continueWithObjectOutcomes } from "./retained-object-outcomes.ts";
 import { battleStateBeforeHitStands } from "./attack-roll-defense.ts";
+import { interruptedActEvidence } from "./act-source.ts";
+import { combatantIdsOnBattlefield } from "./away-from-battlefield.ts";
 import { appendObjectOutcomeAccumulation } from "./object-outcome-accumulation.ts";
 import {
   settleDeferredMarkedSecondaryDamage,
@@ -115,10 +117,6 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import type { BattleAttackExecution } from "./attack-resolvers.ts";
-import {
-  barrierSeparates,
-  combatantIdsReachableBy,
-} from "./enclosing-barrier.ts";
 
 export function openBattleInterruptWindow(input: {
   readonly state: BattleState;
@@ -129,7 +127,16 @@ export function openBattleInterruptWindow(input: {
     interruptStack: [
       ...input.state.interruptStack,
       interruptCheckpointFrame(
-        checkpointWithAcceptedSubjectReplayEvidence(input.state, input.frame),
+        checkpointWithAcceptedSubjectReplayEvidence(
+          input.state,
+          input.frame,
+          interruptedProcedureReplaysItsAct(input.frame.continuation)
+            ? interruptedActEvidence(
+                input.state,
+                input.frame.continuation.subject,
+              )
+            : {},
+        ),
       ),
     ],
   };
@@ -690,7 +697,7 @@ export function attackDamageContinuationRepeatSaveFrame(
   };
 }
 
-export function interruptedProcedureSupportsAttackDamageChanges(
+export function interruptedProcedureReplaysItsAct(
   procedure: BattleInterruptedProcedure,
 ): procedure is Extract<
   BattleInterruptedProcedure,
@@ -730,12 +737,17 @@ export type BattleInterruptWindowProgress =
 
 /**
  * The checkpoints whose Reactions can turn on whether the responder sees the
- * creature that set them off, so opening one takes the session's senses.
+ * creature that set them off, or whose readied walk others see, so opening one
+ * takes the session's senses.
  */
 type BattleSightReactionCheckpointInput = Extract<
   BattleInterruptCheckpointInput,
   {
-    readonly trigger: "attackHit" | "attackDamage" | "abilityCheckSucceeded";
+    readonly trigger:
+      | "attackHit"
+      | "attackDamage"
+      | "abilityCheckSucceeded"
+      | "reportedReadyTrigger";
   }
 >;
 type BattleAttackHitCheckpointInput = Extract<
@@ -812,7 +824,7 @@ export function maybeOpenAttackHitReactionWindow(input: {
   return progress.tag === "windowOpened" ? progress.result : null;
 }
 
-/** Opens the Reaction window of an attack's damage or a successful ability check. */
+/** Opens the Reaction window of an attack's damage, a successful ability check or a Ready trigger. */
 export function maybeOpenSightReactionWindow(
   state: BattleState,
   frame: Exclude<
@@ -1147,6 +1159,7 @@ export function readiedSpellReactionChoices(
 export function readiedMovementReactionChoices(
   state: BattleState,
   frame: BattleInterruptCheckpointInput,
+  battleObserverSenses: BattleObserverSenses | undefined,
 ): readonly BattleInterruptProcedureChoice[] {
   if (frame.trigger !== "reportedReadyTrigger") return [];
   const readiedMovementActorId = frame.readiedActorId;
@@ -1155,6 +1168,7 @@ export function readiedMovementReactionChoices(
   const initialHoles = readiedMovementInitialHoles(
     state,
     readiedMovementActorId,
+    battleObserverSenses,
   );
   return readiedResponse?.response.kind === "movement" &&
     reactor !== undefined &&
@@ -1235,7 +1249,7 @@ export function readiedAttackReactionChoices(
     return [];
   }
   const procedureRef = readied.response.selection.procedureRef;
-  return combatantIdsReachableBy(state, reactorId).flatMap((targetId) =>
+  return combatantIdsOnBattlefield(state).flatMap((targetId) =>
     readiedAttackReleaseChoices(state, { reactorId, targetId, procedureRef }),
   );
 }
@@ -1291,7 +1305,7 @@ export function interruptChoices(
 ): readonly BattleInterruptProcedureChoice[] {
   const readiedChoices = [
     ...readiedSpellReactionChoices(state, frame.trigger),
-    ...readiedMovementReactionChoices(state, frame),
+    ...readiedMovementReactionChoices(state, frame, battleObserverSenses),
     ...readiedActionReactionChoices(state, frame),
     ...readiedAttackReactionChoices(state, frame),
   ];
@@ -1335,10 +1349,7 @@ export function opportunityAttackReactionChoices(
   return threats.flatMap((threat) => {
     const reactorId = threat.reactorId;
     const reactor = state.combatants.get(reactorId);
-    if (
-      !combatantCanTakeOpportunityAttackReaction(state, reactor) ||
-      barrierSeparates(state, reactorId, moverId)
-    ) {
+    if (!combatantCanTakeOpportunityAttackReaction(state, reactor)) {
       return [];
     }
     const selection = opportunityAttackSelectionForReactor(
@@ -1379,7 +1390,6 @@ export function retaliationReactionAttackChoices(
   if (
     reactor?.origin.kind !== "character" ||
     !combatantCanTakeReactions(state, reactor) ||
-    barrierSeparates(state, reactorId, frame.damageSourceId) ||
     !reactor.origin.execution.procedureBindings.some((binding) =>
       retaliationBindingTriggered(binding, reactorId, frame),
     )

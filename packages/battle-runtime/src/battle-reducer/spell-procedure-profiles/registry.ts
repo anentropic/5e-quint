@@ -47,7 +47,6 @@ import { saveGatedConditionWithRepeatProfile } from "./staged-save-condition.ts"
 import { saveGatedAreaControlProfile } from "./area-control-condition.ts";
 import { fixedCostMovementReplacementProfile } from "./fixed-cost-movement-replacement.ts";
 import { controlledVerticalSuspensionProfile } from "./levitated-creature.ts";
-import { enclosingBarrierProfile } from "./enclosing-barrier.ts";
 import { makeStableProfile } from "./make-stable.ts";
 import { reviveDeadCreatureProfile } from "./revive-dead-creature.ts";
 import { weaponAttackDamageEnhancementProfile } from "./weapon-attack-enhancement.ts";
@@ -64,6 +63,7 @@ import { ongoingSpellEndProfile } from "./ongoing-spell-end.ts";
 import { persistentArmorEffectProfile } from "./persistent-armor-effect.ts";
 import { repeatedDamageAllocationProfile } from "./repeated-damage-allocation.ts";
 import { rollModifierProfile } from "./roll-modifier.ts";
+import { sunlightEmissionProfile } from "./sunlight-emission.ts";
 import { targetingSaveInterdictionProfile } from "./targeting-save-interdiction.ts";
 import { saveGatedAttackRollAdvantageProfile } from "./save-gated-attack-roll-advantage.ts";
 import { saveGatedConditionImmunityProfile } from "./save-gated-condition-immunity.ts";
@@ -596,14 +596,6 @@ const controlledVerticalSuspensionRegistration: ControlledVerticalSuspensionRegi
     typeof controlledVerticalSuspensionProfile
   >(controlledVerticalSuspensionProfile);
 
-type EnclosingBarrierRegistration = RegisteredProfileDeclaration<
-  typeof enclosingBarrierProfile
->;
-const enclosingBarrierRegistration: EnclosingBarrierRegistration =
-  registeredSpellProcedureDeclaration<typeof enclosingBarrierProfile>(
-    enclosingBarrierProfile,
-  );
-
 type ScalarBuffRegistration = RegisteredProfileDeclaration<
   typeof scalarBuffProfile
 >;
@@ -882,6 +874,14 @@ const magicalDarknessPointOriginRegistration: MagicalDarknessPointOriginRegistra
     magicalDarknessPointOriginProfile,
   );
 
+type SunlightEmissionRegistration = RegisteredProfileDeclaration<
+  typeof sunlightEmissionProfile
+>;
+const sunlightEmissionRegistration: SunlightEmissionRegistration =
+  registeredSpellProcedureDeclaration<typeof sunlightEmissionProfile>(
+    sunlightEmissionProfile,
+  );
+
 type MagicSuppressionEmanationRegistration = RegisteredProfileDeclaration<
   typeof magicSuppressionEmanationProfile
 >;
@@ -1055,7 +1055,6 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
   creatureSizeIncrease: creatureSizeIncreaseRegistration,
   creatureSizeDecrease: creatureSizeDecreaseRegistration,
   controlledVerticalSuspension: controlledVerticalSuspensionRegistration,
-  enclosingBarrier: enclosingBarrierRegistration,
   scalarBuff: scalarBuffRegistration,
   directHitPointRestoration: directHitPointRestorationRegistration,
   grantedAlternateActionCost: grantedAlternateActionCostRegistration,
@@ -1096,6 +1095,7 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
     persistentAreaSaveConditionEscapeRegistration,
   persistentAreaSaveComposite: persistentAreaSaveCompositeRegistration,
   magicalDarknessPointOrigin: magicalDarknessPointOriginRegistration,
+  sunlightEmission: sunlightEmissionRegistration,
   magicSuppressionEmanation: magicSuppressionEmanationRegistration,
   compelledNextTurnBehavior: compelledNextTurnBehaviorRegistration,
   spellCastInterruptionReaction: spellCastInterruptionReactionRegistration,

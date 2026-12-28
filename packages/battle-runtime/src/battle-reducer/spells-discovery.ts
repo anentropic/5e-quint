@@ -55,14 +55,13 @@ import {
   spellInvocationHasReadiedSpellExecutionShape,
   type ReadiedSpellRuntimeLaneInvocation,
 } from "./spell-execution-facts.ts";
-import { spellCastReactionFactsHole } from "./spell-cast-interrupt-frame.ts";
 import {
   combatantInsideActiveMagicSuppressionEmanation,
   spellInvocationActInterdictedByMagicSuppressionEmanation,
 } from "./magic-suppression-action-interdiction.ts";
 import {
   spellCastInterruptionReactionCapableReactors,
-  spellCastCanTriggerSpellCastInterruption,
+  spellCastReactionFactsHole,
   type SpellCastInterruptionCapableReactor,
 } from "./spell-cast-interruption-reaction-discovery.ts";
 import { turnConstraintSomaticSpellFailureOutcomeHole } from "./save-gated-turn-constraint-facts.ts";
@@ -163,8 +162,6 @@ function discoverRegisteredSpellProcedureCastAct(
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       controlledVerticalSuspension: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
-      enclosingBarrier: (value) =>
-        executionFor(value.procedure).discoverCastAct(state, actorId, value),
       scalarBuff: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       directHitPointRestoration: (value) =>
@@ -236,6 +233,8 @@ function discoverRegisteredSpellProcedureCastAct(
       persistentAreaSaveConditionEscape: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       persistentAreaSaveComposite: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      sunlightEmission: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       magicalDarknessPointOrigin: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
@@ -722,18 +721,21 @@ function spellCastInitialHoles(
     invocation,
     metamagicApplications,
   });
-  const interruptionHole = spellCastCanTriggerSpellCastInterruption({
-    state,
-    casterId: actorId,
-    invocation,
-    reactors: interruptionReactors,
-  })
-    ? spellCastReactionFactsHole({ casterId: actorId, invocation })
-    : null;
+  // An attack with Flame Blade's blade casts nothing.
+  const interruptionHole =
+    invocation.procedure === "spellCreatedHeldObjectAttack"
+      ? null
+      : spellCastReactionFactsHole({
+          casterId: actorId,
+          invocation,
+          metamagicApplications,
+          reactors: interruptionReactors,
+        });
+  // First, because the answer to another question can already finish the cast.
   return [
+    ...(interruptionHole === null ? [] : [interruptionHole]),
     ...holes,
     ...(turnConstraintHole === null ? [] : [turnConstraintHole]),
-    ...(interruptionHole === null ? [] : [interruptionHole]),
   ];
 }
 

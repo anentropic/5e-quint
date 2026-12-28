@@ -410,7 +410,6 @@ type ScalarBuffFailedFact =
   | "stateFilter"
   | "visibility"
   | "creatureSizeFilter"
-  | "maxCreatureSize"
   | "relativePosition"
   | "objectFilter"
   | "creatureDisposition"
@@ -1025,7 +1024,6 @@ function scalarBuffAttachmentFailedFact(
       "stateFilter",
       "visibility",
       "creatureSizeFilter",
-      "maxCreatureSize",
       "relativePosition",
       "objectFilter",
       "creatureDisposition",

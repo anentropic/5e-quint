@@ -8,6 +8,7 @@ import {
 import { combatantIsInLight, combatantTraitLights } from "./light-exposure.ts";
 import {
   awayFromBattlefieldSubjectIssue,
+  combatantIdsOnBattlefield,
   combatantIsAwayFromBattlefield,
 } from "./away-from-battlefield.ts";
 import { heldPotionActs } from "./held-potion.ts";
@@ -148,7 +149,6 @@ import {
 } from "./hole-helpers.ts";
 import {
   combatantCanMoveInState,
-  movementHoleHasRemainingBudget,
   representedMovementSpeedKinds,
 } from "./movement-speed.ts";
 import {
@@ -228,9 +228,9 @@ import {
 } from "./detach-monster-policy.ts";
 import { standFromProneCostFeet } from "./stand-from-prone-policy.ts";
 import {
+  fixedCostMovementReplacementHole,
   movementHole,
-  ordinaryMoveHole,
-  rollEnclosingBarrierMovementHole,
+  withCarriedCreature,
 } from "./movement-holes.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
 import { characterSpellProcedure } from "../character-execution-queries.ts";
@@ -248,12 +248,11 @@ import {
   isLinkedDefenseResistanceDamageShareEffect,
   linkedDefenseResistanceDamageShareSeparationFactsHole,
 } from "./linked-defense-damage-share.ts";
+import { completeSuggestedActivityActs } from "./suggested-activity.ts";
 import { SELF_TRANSFORMATION_MODE_KINDS } from "./domain-constants.ts";
 import { areaWindStrengthHole } from "./area-wind-strength.ts";
-import {
-  strongWindEndsPersistentArea,
-  type StrongWindEndedPersistentAreaEffect,
-} from "./spell-effect-cleanup-procedures.ts";
+import { environmentEndsPersistentArea } from "./spell-effect-cleanup-procedures.ts";
+import type { EnvironmentEndedPersistentAreaEffect } from "./sunlight-and-darkness.ts";
 import { discoverLegendaryActionActs } from "./unit-feature-discovery.ts";
 import {
   activeSelfTransformationModeEffect,
@@ -282,8 +281,6 @@ import {
 import { stanchableWounds } from "./wounds.ts";
 import { rolledTurnBehaviorAllowsAttackOption } from "./rolled-turn-behavior.ts";
 import { rolledTurnBehaviorSuppressionIssue } from "./rolled-turn-behavior-suppression.ts";
-import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
-import { enclosingBarrierSubjectIssue } from "./enclosing-barrier-acts.ts";
 
 type EnvironmentEndedPersistentAreaSaveDamageEffect = Extract<
   BattleActiveEffect,
@@ -349,9 +346,7 @@ function discoverBattleActCandidatesInternal(
     includeReady,
     battleObserverSenses,
   ).filter(
-    ({ subject }) =>
-      awayFromBattlefieldSubjectIssue(state, subject) === null &&
-      enclosingBarrierSubjectIssue(state, subject) === null,
+    ({ subject }) => awayFromBattlefieldSubjectIssue(state, subject) === null,
   );
   return actsWithOwedDestructionRolls(state, acts);
 }
@@ -384,7 +379,7 @@ function discoverStandaloneFrameAct(
           command: "resolveGrantedFlightEnd",
           targetId: frame.targetId,
         },
-        initialHoles: [grantedFlightEndDispositionHole(frame)],
+        initialHoles: [grantedFlightEndDispositionHole(state, frame)],
       },
     ];
   }
@@ -403,6 +398,7 @@ function compelledBehaviorPendingActs(input: {
   readonly state: BattleState;
   readonly actorId: CombatantId;
   readonly tableEventActs: readonly BattleActDiscoveryCandidate[];
+  readonly battleObserverSenses: BattleObserverSenses | undefined;
 }): readonly BattleActDiscoveryCandidate[] | null {
   const pendingEffects = compelledNextTurnBehaviorEffectsForActor(
     input.state,
@@ -506,6 +502,7 @@ function compelledMovementActs(
     readonly state: BattleState;
     readonly actorId: CombatantId;
     readonly tableEventActs: readonly BattleActDiscoveryCandidate[];
+    readonly battleObserverSenses: BattleObserverSenses | undefined;
   },
   effects: readonly (BattleActiveEffect & ReplayAddressableActiveEffect)[],
   option: "approach" | "flee",
@@ -518,6 +515,7 @@ function compelledMovementActs(
         input.actorId,
         effect,
         option,
+        input.battleObserverSenses,
       );
       return {
         subject: {
@@ -554,12 +552,13 @@ function compelledHaltActs(input: {
     ...movablePersistentAreaEndTurnSaveActs(input.state, input.actorId),
   );
   input.acts.push(
-    ...strongWindEndedPersistentAreaActs(input.state, input.actorId),
+    ...environmentEndedPersistentAreaActs(input.state, input.actorId),
   );
   input.acts.push(
     ...environmentEndedPersistentAreaSaveDamageActs(input.state, input.actorId),
   );
   input.acts.push(...endBurningForEnvironmentActs(input.state, input.actorId));
+  input.acts.push(...completeSuggestedActivityActs(input.state, input.actorId));
   input.acts.push(...endAttachmentActs(input.state, input.actorId));
   input.acts.push(
     ...persistentAreaSaveConditionEscapeAreaRemovalActs(
@@ -890,6 +889,7 @@ function discoverBattleActsWithoutRouteEvents(
     actorId,
     acts,
     tableEventActs,
+    battleObserverSenses,
   });
   if (compelledActs !== null) return compelledActs;
   acts.push(...selfTransformationModeReplacementActs(state, actorId));
@@ -900,7 +900,7 @@ function discoverBattleActsWithoutRouteEvents(
   appendOrdinaryAttackActs(state, actorId, acts);
   acts.push(...companionAttackActs(state, actorId));
   if (hasOpenStatBlockMultiattackDispatch) {
-    acts.push(...movementActs(state, actorId));
+    acts.push(...movementActs(state, actorId, battleObserverSenses));
     acts.push(...escapeGrappleWithMovementActs(state, actorId));
     acts.push(...proneTransitionActs(state, actor));
     acts.push(...detachFromCreatureActs(state, actorId));
@@ -914,7 +914,12 @@ function discoverBattleActsWithoutRouteEvents(
       subject: { tag: "runtimeCommand", actorId, command: "endTurn" },
       initialHoles: [],
     });
-    return actsWithPendingDirectedMove(state, actorId, acts);
+    return actsWithPendingDirectedMove(
+      state,
+      actorId,
+      acts,
+      battleObserverSenses,
+    );
   }
   acts.push(...statBlockMultiattackActs(state, actorId));
   if (
@@ -1008,7 +1013,6 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...stanchWoundActs(state, actorId));
   acts.push(...detachMonsterActs(state, actorId));
   acts.push(...extinguishFireActs(state, actorId));
-  acts.push(...rollEnclosingBarrierActs(state, actorId));
   for (const { targetId, effect } of spellRestraintEffectEntries(state)) {
     if (
       effect.end.escape.kind === "abilityCheck" &&
@@ -1063,7 +1067,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...casterMovedPackRepositionActs(state, actorId));
   acts.push(...directionalPersistentAreaDirectionChangeActs(state, actorId));
   acts.push(...designateDirectedMoveActs(state, actorId));
-  acts.push(...movementActs(state, actorId));
+  acts.push(...movementActs(state, actorId, battleObserverSenses));
   acts.push(...persistentAreaSaveConditionEntrySaveActs(state, actorId));
   acts.push(...persistentAreaSaveConditionEscapeDepartureActs(state, actorId));
   acts.push(...movablePersistentAreaExitActs(state, actorId));
@@ -1079,7 +1083,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...directionalPersistentAreaEndTurnSaveActs(state, actorId));
   acts.push(...ramMovablePersistentAreaEndTurnSaveActs(state, actorId));
   acts.push(...movablePersistentAreaEndTurnSaveActs(state, actorId));
-  acts.push(...strongWindEndedPersistentAreaActs(state, actorId));
+  acts.push(...environmentEndedPersistentAreaActs(state, actorId));
   acts.push(...environmentEndedPersistentAreaSaveDamageActs(state, actorId));
   acts.push(...endBurningForEnvironmentActs(state, actorId));
   acts.push(...endAttachmentActs(state, actorId));
@@ -1089,6 +1093,7 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(
     ...linkedDefenseResistanceDamageShareSeparationActs(state, actorId),
   );
+  acts.push(...completeSuggestedActivityActs(state, actorId));
   acts.push(...endConcentrationActs(state, actorId));
   acts.push(...endOngoingFeatureActs(state, actorId));
   const readyResponses = readyResponseChoices(state, actorId, acts);
@@ -1107,7 +1112,12 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(...readiedSpellReleaseActs(state, actorId));
   acts.push(...discoverLegendaryActionActs(state));
 
-  return actsWithPendingDirectedMove(state, actorId, acts).filter(
+  return actsWithPendingDirectedMove(
+    state,
+    actorId,
+    acts,
+    battleObserverSenses,
+  ).filter(
     ({ subject }) =>
       rolledTurnBehaviorSuppressionIssue(state, subject) === null,
   );
@@ -1358,7 +1368,10 @@ function spawnedCompanionTouchSpellProxyAct(
           companionId: input.companionId,
           rangeFeet: input.lifecycle.touchSpellProxy.companionRangeFeet,
         }),
-        ...spawnedCompanionTouchDeliveryTargetHoles(act.initialHoles),
+        ...spawnedCompanionTouchDeliveryTargetHoles(
+          act.initialHoles,
+          input.companionId,
+        ),
       ],
     },
   ];
@@ -1409,7 +1422,7 @@ function controlledVerticalSuspensionAltitudeControlActs(
     actorId,
   ).flatMap(({ targetId, effect }) => {
     const sourceProcedure = spellProcedureBoundToActiveEffect(state, effect);
-    return sourceProcedure?.procedure === "controlledVerticalSuspension"
+    return sourceProcedure.procedure === "controlledVerticalSuspension"
       ? [
           {
             subject: {
@@ -1421,10 +1434,9 @@ function controlledVerticalSuspensionAltitudeControlActs(
             },
             initialHoles: [
               controlledVerticalSuspensionAltitudeChangeHole({
-                actorId,
                 targetId,
-                effectRef: effect.effectRef,
-                maxDistanceFeet: sourceProcedure.maxAltitudeChangeFeet,
+                effect,
+                sourceProcedure,
               }),
             ],
           },
@@ -1958,7 +1970,7 @@ function ramMovablePersistentAreaRamActs(
   }
   return activeRamMovablePersistentAreaEffects(state).flatMap((effect) =>
     effect.sourceCombatantId === actorId
-      ? combatantIdsReachableBy(state, actorId).map((targetId) =>
+      ? combatantIdsOnBattlefield(state).map((targetId) =>
           ramMovablePersistentAreaRamAct(state, actorId, targetId, effect),
         )
       : [],
@@ -2190,23 +2202,23 @@ function protectionRelevantEffectSaveActs(
   });
 }
 
-function strongWindEndedPersistentAreaActs(
+function environmentEndedPersistentAreaActs(
   state: BattleState,
   actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] {
   return [...state.combatants.values()].flatMap((combatant) =>
     combatant.activeEffects.flatMap(
       (effect): readonly BattleActDiscoveryCandidate[] =>
-        strongWindEndsPersistentArea(state, effect)
-          ? [strongWindEndedPersistentAreaAct(actorId, effect)]
+        environmentEndsPersistentArea(state, effect)
+          ? [environmentEndedPersistentAreaAct(actorId, effect)]
           : [],
     ),
   );
 }
 
-function strongWindEndedPersistentAreaAct(
+function environmentEndedPersistentAreaAct(
   actorId: CombatantId,
-  effect: StrongWindEndedPersistentAreaEffect,
+  effect: EnvironmentEndedPersistentAreaEffect,
 ): BattleActDiscoveryCandidate {
   return {
     subject: {
@@ -2316,20 +2328,24 @@ function linkedDefenseResistanceDamageShareSeparationAct(
 export function movementActs(
   state: BattleState,
   actorId: CombatantId,
+  battleObserverSenses: BattleObserverSenses | undefined,
 ): readonly BattleActDiscoveryCandidate[] {
-  const movementHoleForActor = movementHole(state, actorId);
   if (
     !combatantCanMoveInState(state, actorId) ||
-    !canSpendMovement(state.currentTurnResources) ||
-    !movementHoleHasRemainingBudget(movementHoleForActor)
+    !canSpendMovement(state.currentTurnResources)
   ) {
     return [];
   }
+  const movementHoleForActor = movementHole(
+    state,
+    actorId,
+    battleObserverSenses,
+  );
 
   return [
     {
       subject: { tag: "runtimeCommand", actorId, command: "move" },
-      initialHoles: [ordinaryMoveHole(state, actorId)],
+      initialHoles: [withCarriedCreature(state, movementHoleForActor)],
     },
     ...fixedCostMovementReplacementActs(state, actorId, movementHoleForActor),
   ];
@@ -2338,7 +2354,7 @@ export function movementActs(
 function fixedCostMovementReplacementActs(
   state: BattleState,
   actorId: CombatantId,
-  movementHoleForActor: ReturnType<typeof movementHole>,
+  hole: ReturnType<typeof movementHole>,
 ): readonly BattleActDiscoveryCandidate[] {
   const actor = state.combatants.get(actorId);
   if (actor === undefined) {
@@ -2358,8 +2374,7 @@ function fixedCostMovementReplacementActs(
       );
       if (
         boundEffect === undefined ||
-        Number(movementHoleForActor.movementBudgetFeet) <
-          Number(boundEffect.movementCostFeet)
+        Number(hole.movementBudgetFeet) < Number(boundEffect.movementCostFeet)
       ) {
         return [];
       }
@@ -2371,7 +2386,9 @@ function fixedCostMovementReplacementActs(
             command: "fixedCostMovementReplacement" as const,
             effectRef: spellActiveEffectExecutionRef(effect),
           },
-          initialHoles: [movementHoleForActor],
+          initialHoles: [
+            fixedCostMovementReplacementHole(state, hole, boundEffect),
+          ],
         },
       ];
     },
@@ -2595,22 +2612,6 @@ function extinguishFireActs(
         {
           subject: { tag: "action", actorId, action: "extinguishFire" },
           initialHoles: [],
-        },
-      ]
-    : [];
-}
-
-/** The enclosed actor's action to roll the barrier around it. */
-function rollEnclosingBarrierActs(
-  state: BattleState,
-  actorId: CombatantId,
-): readonly BattleActDiscoveryCandidate[] {
-  const hole = rollEnclosingBarrierMovementHole(state, actorId);
-  return hole !== null && actorCanTakeEffectEndingAction(state, actorId)
-    ? [
-        {
-          subject: { tag: "action", actorId, action: "rollEnclosingBarrier" },
-          initialHoles: [hole],
         },
       ]
     : [];

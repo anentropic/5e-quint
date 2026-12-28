@@ -53,6 +53,9 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   report_linked_defense_separation: defineChatGptBattleTool(
     "report_linked_defense_separation",
   ),
+  report_suggested_activity_done: defineChatGptBattleTool(
+    "report_suggested_activity_done",
+  ),
   report_possession_attempt: defineChatGptBattleTool(
     "report_possession_attempt",
   ),
@@ -66,7 +69,6 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
     "spend_spell_slot_for_feature_use",
   ),
   extinguish_fire: defineChatGptBattleTool("extinguish_fire"),
-  roll_enclosing_barrier: defineChatGptBattleTool("roll_enclosing_barrier"),
   detach_monster: defineChatGptBattleTool("detach_monster"),
   detach_self: defineChatGptBattleTool("detach_self"),
   stanch_wound: defineChatGptBattleTool("stanch_wound"),
@@ -94,6 +96,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   gain_extra_action: defineChatGptBattleTool("gain_extra_action"),
   grant_inspiration_die: defineChatGptBattleTool("grant_inspiration_die"),
   heal_from_resource_pool: defineChatGptBattleTool("heal_from_resource_pool"),
+  heal_or_damage_creature: defineChatGptBattleTool("heal_or_damage_creature"),
   heal_self: defineChatGptBattleTool("heal_self"),
   hurl_spell_light: defineChatGptBattleTool("hurl_spell_light"),
   imbue_held_weapon: defineChatGptBattleTool("imbue_held_weapon"),
@@ -120,6 +123,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   resolve_spell_save: defineChatGptBattleTool("resolve_spell_save"),
   return_companion: defineChatGptBattleTool("return_companion"),
   revert_beast_form: defineChatGptBattleTool("revert_beast_form"),
+  sense_creature_types: defineChatGptBattleTool("sense_creature_types"),
   share_companion_senses: defineChatGptBattleTool("share_companion_senses"),
   steady_aim: defineChatGptBattleTool("steady_aim"),
   sustain_ongoing_feature: defineChatGptBattleTool("sustain_ongoing_feature"),

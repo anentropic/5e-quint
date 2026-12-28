@@ -34,7 +34,6 @@ import {
 } from "./emanation-aura-membership.ts";
 import { emanationAuraMembersAfterReport } from "./emanation-aura.ts";
 import { invalidResult, resolvedResult } from "./result-helpers.ts";
-import { barrierSeparates } from "./enclosing-barrier.ts";
 
 type ReportEmanationAuraMembersSubject = Extract<
   BattleSubject,
@@ -105,20 +104,12 @@ function memberIdsIssue(
       message: "An aura's members must be creatures in the battle.",
     };
   }
-  if (
-    memberIds.some((id) =>
-      combatantIsAwayFromBattlefield(input.state.combatants.get(id)),
-    )
-  ) {
-    return {
-      reason: "unsupportedActOption",
-      message: "An aura's members must be on the battlefield.",
-    };
-  }
-  return memberIds.some((id) => barrierSeparates(input.state, originId, id))
+  return memberIds.some((id) =>
+    combatantIsAwayFromBattlefield(input.state.combatants.get(id)),
+  )
     ? {
         reason: "unsupportedActOption",
-        message: "An aura doesn't pass the barrier around a creature.",
+        message: "An aura's members must be on the battlefield.",
       }
     : undefined;
 }

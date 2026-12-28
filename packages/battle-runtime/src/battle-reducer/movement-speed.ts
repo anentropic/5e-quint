@@ -14,11 +14,6 @@
 
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { attachmentsLetAttackTarget, attachmentsOf } from "./attachments.ts";
-import {
-  barrierSeparates,
-  creatureIsEnclosed,
-  isEnclosingBarrierEffect,
-} from "./enclosing-barrier.ts";
 import type { CombatantConditionsBattle } from "./combatant-conditions.ts";
 import { unarmedStrikeWithRaisedStrength } from "./character-attack-ability-scores.ts";
 import {
@@ -68,7 +63,6 @@ import {
   opportunityAttackReactorMaySee,
   opportunityAttackReactorSight,
 } from "./opportunity-attack-sight.ts";
-import { isPresentSpawnedCompanionCombatant } from "../spawned-companion-state.ts";
 import { GRAPPLE_TARGET_REACH_FEET } from "./domain-constants.ts";
 import { grappleTargetRejection } from "./stat-block-grapple.ts";
 import {
@@ -116,7 +110,7 @@ export function halfCurrentSpeedMovementBudget(
   }[];
 } {
   const actor = state.combatants.get(actorId);
-  if (actor === undefined || creatureIsEnclosed(actor)) {
+  if (actor === undefined) {
     return { movementBudgetFeet: movementFeet(0), speedKinds: [] };
   }
   const speedKinds = representedMovementSpeedKinds(state, actor).map(
@@ -182,13 +176,10 @@ export function battleMovementBudget(
     };
   }
   const speedFeet = effectiveMovementSpeed(state, combatant, speedKind);
-  // An attached monster moves only once it has detached (ASSUMPTIONS A154), and
-  // a creature in a barrier of its own size has no room to move (A175).
-  const isHeldInPlace =
-    attachmentsOf(state, combatant.combatantId).length > 0 ||
-    creatureIsEnclosed(combatant);
+  // An attached monster moves only once it has detached (ASSUMPTIONS A154).
+  const isAttached = attachmentsOf(state, combatant.combatantId).length > 0;
   const remainingFeetAtSpeed = (speed: MovementFeet) =>
-    isHeldInPlace
+    isAttached
       ? movementFeet(0)
       : remainingMovementFeet(combatant, speed, movementBonusFeet);
   const speedKinds = representedMovementSpeedKinds(state, combatant).map(
@@ -214,41 +205,16 @@ export function battleMovementBudgetForActor(
   actorId: CombatantId,
   speedKind: BattleMovementSpeedKind = "walk",
 ): ReturnType<typeof battleMovementBudget> {
+  const bonus =
+    actorId === currentActorId(state)
+      ? state.currentTurnResources.dashMovementBonusFeet
+      : movementFeet(0);
   return battleMovementBudget(
     state,
     state.combatants.get(actorId),
-    dashMovementBonusFor(state, actorId),
+    bonus,
     speedKind,
   );
-}
-
-function dashMovementBonusFor(
-  state: BattleState,
-  actorId: CombatantId,
-): MovementFeet {
-  return actorId === currentActorId(state)
-    ? state.currentTurnResources.dashMovementBonusFeet
-    : movementFeet(0);
-}
-
-/**
- * The movement the creature has left to get up with. A barrier around it leaves
- * no room to move, but room to stand (ASSUMPTIONS A175).
- */
-export function movementLeftToStandUp(
-  state: BattleState,
-  creature: BattleCreatureState,
-): MovementFeet {
-  return battleMovementBudget(
-    state,
-    {
-      ...creature,
-      activeEffects: creature.activeEffects.filter(
-        (effect) => !isEnclosingBarrierEffect(effect),
-      ),
-    },
-    dashMovementBonusFor(state, creature.combatantId),
-  ).remainingFeet;
 }
 
 export function movementHoleHasRemainingBudget(
@@ -345,7 +311,6 @@ export function opportunityAttackThreatsForMovement(
         state,
         state.combatants.get(threat.reactorId),
       ) ||
-      barrierSeparates(state, threat.reactorId, movement.moverId) ||
       opportunityAttackOptionForReactor(
         state,
         threat.reactorId,
@@ -373,38 +338,60 @@ export function opportunityAttackThreatsForMovement(
   return { tag: "ok", threats };
 }
 
-export function opportunityAttackOptionForReactor(
+/** A melee attack that a reactor could make its Opportunity Attack with. */
+export type OpportunityAttackOption = {
+  readonly attack: BoundSupportedAttackActionOption;
+  readonly selection: BattleOpportunityAttackSelection;
+  readonly reachFeet: MovementFeet;
+};
+
+/**
+ * The reactor's melee attacks that could make its Opportunity Attack against
+ * the target.
+ */
+export function opportunityAttackOptionsForReactor(
   state: BattleState,
   reactorId: CombatantId,
   targetId: CombatantId,
-  selection: BattleOpportunityAttackSelection,
-): BoundSupportedAttackActionOption | undefined {
-  if (isPresentSpawnedCompanionCombatant(state, reactorId)) {
-    return undefined;
-  }
+): readonly OpportunityAttackOption[] {
   if (
+    !state.combatants.has(targetId) ||
     state.combatants
       .get(reactorId)
-      ?.activeEffects.some(
-        (effect) => effect.kind === "opportunityAttackDenied",
-      )
+      ?.activeEffects.some(({ kind }) => kind === "opportunityAttackDenied")
   ) {
-    return undefined;
+    return [];
   }
-  return attackActionOptionsForActor(state, reactorId).find((attack) => {
+  return attackActionOptionsForActor(state, reactorId).flatMap((attack) => {
     const constraint = attackTargetConstraint(attack);
-    return (
-      interruptAttackExecutionSelectionMatchesOption(selection, attack) &&
-      constraint.kind === "meleeReach" &&
-      state.combatants.has(targetId) &&
+    return constraint.kind === "meleeReach" &&
       attackerHoldsLetAttackTarget({
         state,
         attackerId: reactorId,
         targetId,
         attack,
       })
-    );
+      ? [
+          {
+            attack,
+            selection: attackExecutionSelectionForOption(attack),
+            reachFeet: constraint.reachFeet,
+          },
+        ]
+      : [];
   });
+}
+
+export function opportunityAttackOptionForReactor(
+  state: BattleState,
+  reactorId: CombatantId,
+  targetId: CombatantId,
+  selection: BattleOpportunityAttackSelection,
+): BoundSupportedAttackActionOption | undefined {
+  return opportunityAttackOptionsForReactor(state, reactorId, targetId).find(
+    ({ attack }) =>
+      interruptAttackExecutionSelectionMatchesOption(selection, attack),
+  )?.attack;
 }
 
 export function opportunityAttackSelectionForReactor(
@@ -526,7 +513,6 @@ export function opportunityAttackExecutionCandidates(
 ): readonly BattleOpportunityAttackExecutionCandidate[] {
   if (
     reactorId === moverId ||
-    barrierSeparates(state, reactorId, moverId) ||
     !movementMayProvokeOpportunityAttacks(state, moverId, speedKind) ||
     !combatantCanTakeOpportunityAttackReaction(
       state,
@@ -541,31 +527,9 @@ export function opportunityAttackExecutionCandidates(
   ) {
     return [];
   }
-  return attackActionOptionsForActor(state, reactorId).reduce<
-    BattleOpportunityAttackExecutionCandidate[]
-  >((candidates, option) => {
-    const selection = attackExecutionSelectionForOption(option);
-    const attack = opportunityAttackOptionForReactor(
-      state,
-      reactorId,
-      moverId,
-      selection,
-    );
-    if (attack === undefined) return candidates;
-    const constraint = attackTargetConstraint(attack);
-    if (
-      constraint.kind !== "meleeReach" ||
-      candidates.some((candidate) =>
-        interruptAttackExecutionSelectionsEqual(candidate.selection, selection),
-      )
-    ) {
-      return candidates;
-    }
-    return [
-      ...candidates,
-      { reactorId, selection, reachFeet: constraint.reachFeet },
-    ];
-  }, []);
+  return opportunityAttackOptionsForReactor(state, reactorId, moverId).map(
+    ({ selection, reachFeet }) => ({ reactorId, selection, reachFeet }),
+  );
 }
 
 export function attackKindForDeflectRedirect(

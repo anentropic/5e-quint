@@ -107,7 +107,6 @@ export const BATTLE_SUBJECT_ACTIONS = [
   "stanchWound",
   "detachCreature",
   "extinguishFire",
-  "rollEnclosingBarrier",
 ] as const;
 export type BattleSubjectAction = (typeof BATTLE_SUBJECT_ACTIONS)[number];
 
@@ -257,6 +256,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "endBurningForEnvironment",
   "endAttachment",
   "linkedDefenseResistanceDamageShareSeparation",
+  "completeSuggestedActivity",
   "fixedCostMovementReplacement",
   "grantedAreaSaveDamageAction",
   "replaceSelfTransformationMode",
@@ -391,7 +391,7 @@ export type TranslatingAreaMembership =
 
 // For sight-dependent Emanations each entry describes its own caster's
 // view of the saver. Membership alone says nothing about that view.
-const SameSpellAreaMembershipSchema = Schema.Array(
+export const SameSpellAreaMembershipSchema = Schema.Array(
   Schema.Struct({
     ...AreaMembershipFields,
     casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
@@ -492,6 +492,7 @@ export const SPELL_SLOT_PROCEDURES = [
   "directionalPersistentArea",
   "persistentAreaTrait",
   "magicalDarknessPointOrigin",
+  "sunlightEmission",
   "magicSuppressionEmanation",
   "persistentAreaSaveDamage",
   "spatialMeleeSpellAttackProxy",
@@ -507,7 +508,6 @@ export const SPELL_SLOT_PROCEDURES = [
   "creatureSizeIncrease",
   "creatureSizeDecrease",
   "controlledVerticalSuspension",
-  "enclosingBarrier",
   "linkedDefenseResistanceDamageShare",
   "scalarBuff",
   "selfTransformationMode",
@@ -618,6 +618,7 @@ export const SpellInvocationRefSchema = Schema.Union([
     procedure: Schema.Literals([
       "markedDamageRiderTransfer",
       "objectContactDamageRepeat",
+      "movableLightManifestation",
       "spatialMeleeSpellAttackProxy",
       "spellCreatedHeldObjectAttack",
       "spellSiphoningAttack",
@@ -1160,11 +1161,6 @@ export const BattleReadyActionSubjectSchema = Schema.Union([
     tag: Schema.Literal("action"),
     actorId: CombatantId,
     action: Schema.Literal("extinguishFire"),
-  }),
-  Schema.Struct({
-    tag: Schema.Literal("action"),
-    actorId: CombatantId,
-    action: Schema.Literal("rollEnclosingBarrier"),
   }),
   BattleInteractWithObjectSubjectSchema,
   BattlePickUpHeldWeaponSubjectSchema,
@@ -1764,6 +1760,14 @@ export const BattleSubjectSchema = Schema.Union([
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
+    command: Schema.Literal("completeSuggestedActivity"),
+    ...RejectRedundantSpellSourceFields,
+    effectRef: BattleEffectExecutionRef,
+    targetId: CombatantId,
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
     command: Schema.Literal("fixedCostMovementReplacement"),
     ...RejectRedundantSpellSourceFields,
     effectRef: BattleEffectExecutionRef,
@@ -1939,7 +1943,6 @@ function battleActionSubjectProcedureRefs(
       stanchWound: noProcedureExecutionReferences,
       detachCreature: noProcedureExecutionReferences,
       extinguishFire: noProcedureExecutionReferences,
-      rollEnclosingBarrier: noProcedureExecutionReferences,
     }),
   );
 }
@@ -2007,6 +2010,7 @@ function battleRuntimeCommandProcedureRefs(
       endAttachment: noProcedureExecutionReferences,
       linkedDefenseResistanceDamageShareSeparation:
         noProcedureExecutionReferences,
+      completeSuggestedActivity: noProcedureExecutionReferences,
       fixedCostMovementReplacement: noProcedureExecutionReferences,
       grantedAreaSaveDamageAction: noProcedureExecutionReferences,
       replaceSelfTransformationMode: noProcedureExecutionReferences,
@@ -2115,6 +2119,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
         detachFromCreature: (v) => v.actorId,
         endAttachment: (v) => v.actorId,
         linkedDefenseResistanceDamageShareSeparation: (v) => v.actorId,
+        completeSuggestedActivity: (v) => v.actorId,
         fixedCostMovementReplacement: (v) => v.actorId,
         grantedAreaSaveDamageAction: (v) => v.actorId,
         replaceSelfTransformationMode: (v) => v.actorId,
@@ -2210,7 +2215,6 @@ function battleActionSubjectBoundExecutionReferences(
       stanchWound: targetActiveEffectReference,
       detachCreature: targetActiveEffectReference,
       extinguishFire: noBoundExecutionReferences,
-      rollEnclosingBarrier: noBoundExecutionReferences,
     }),
   );
 }
@@ -2344,6 +2348,7 @@ function battleRuntimeCommandBoundExecutionReferences(
       detachFromCreature: targetEffect,
       endAttachment: targetEffect,
       linkedDefenseResistanceDamageShareSeparation: targetEffect,
+      completeSuggestedActivity: targetEffect,
       fixedCostMovementReplacement: actorEffect,
       grantedAreaSaveDamageAction: actorEffect,
       replaceSelfTransformationMode: actorEffect,
@@ -2742,7 +2747,6 @@ function battleSubjectKey(subject: BattleSubject): string {
           Match.whenOr(
             { tag: "action", action: "search" },
             { tag: "action", action: "extinguishFire" },
-            { tag: "action", action: "rollEnclosingBarrier" },
             (action) =>
               JSON.stringify([action.tag, action.actorId, action.action]),
           ),

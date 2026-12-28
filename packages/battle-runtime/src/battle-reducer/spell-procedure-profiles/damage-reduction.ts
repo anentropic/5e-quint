@@ -433,7 +433,6 @@ function damageReductionAttachmentFailedFact(
       "mode",
       "targetKinds",
       "creatureSizeFilter",
-      "maxCreatureSize",
       "relativePosition",
       "objectFilter",
       "creatureDisposition",

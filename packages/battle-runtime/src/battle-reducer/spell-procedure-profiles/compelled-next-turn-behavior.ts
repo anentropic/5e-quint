@@ -119,7 +119,7 @@ type CompelledBehaviorMechanicsFacts = SpellProcedureMechanicsFacts & {
   readonly visibility: "caster_can_see";
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Canonical source for CompelledBehaviorFailedFact.
+// oxlint-disable-next-line dnd/type-only-unused -- Canonical source for CompelledBehaviorFailedFact.
 const COMPELLED_BEHAVIOR_FAILED_FACTS = [
   "mechanics",
   "level",
@@ -143,7 +143,6 @@ const COMPELLED_BEHAVIOR_FAILED_FACTS = [
   "visibility",
   "typeFilter",
   "creatureSizeFilter",
-  "maxCreatureSize",
   "relativePosition",
   "objectFilter",
   "creatureDisposition",
@@ -305,7 +304,6 @@ function compelledBehaviorAttachmentFailedFact(
       "visibility",
       "typeFilter",
       "creatureSizeFilter",
-      "maxCreatureSize",
       "relativePosition",
       "objectFilter",
       "creatureDisposition",

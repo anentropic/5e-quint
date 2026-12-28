@@ -316,6 +316,7 @@ describe("BattleSubject identity", () => {
       endPersistentAreaTraitForEnvironment: { areaId },
       endBurningForEnvironment: { targetId },
       linkedDefenseResistanceDamageShareSeparation: { effectRef, targetId },
+      completeSuggestedActivity: { effectRef, targetId },
       fixedCostMovementReplacement: { effectRef },
       grantedAreaSaveDamageAction: { effectRef },
       replaceSelfTransformationMode: {
@@ -413,7 +414,6 @@ describe("BattleSubject identity", () => {
       stanchWound: { targetId, effectRef },
       detachCreature: { targetId, effectRef },
       extinguishFire: {},
-      rollEnclosingBarrier: {},
     } as const satisfies Record<
       BattleSubjectAction,
       Readonly<Record<string, unknown>>

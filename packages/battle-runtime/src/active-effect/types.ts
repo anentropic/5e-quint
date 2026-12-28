@@ -48,7 +48,6 @@ import type { GlyphStoredSpellRelease } from "../procedure-execution/glyph-store
 import type { StatBlockAttachedSourceAttackLimit } from "@dnd/surface/surface/stat-block-types";
 import type {
   Ability,
-  CreatureSense,
   DamageType,
   DcSource,
   DiceExpr,
@@ -105,6 +104,7 @@ export type {
   TurnAnchoredBattleActiveEffectExpiration,
 } from "./expiration.ts";
 import type { BattleActiveEffectSource, OutlivesSource } from "./source.ts";
+import type { BattleStatBlockRuntimeSense } from "../stat-block-execution-state.ts";
 
 export type AreaSpellEffectHeightenedRepeatSaveRider = null | {
   readonly kind: "heightenedSpellTargetDisadvantage";
@@ -199,15 +199,6 @@ export type ControlledVerticalSuspensionActiveEffect = BattleSpellEffectBase &
     readonly altitudeFeet: MovementFeet;
     readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
   };
-/** A barrier around the creature that nothing passes in or out. */
-export type EnclosingBarrierActiveEffect = BattleSpellEffectBase & {
-  readonly kind: "enclosingBarrier";
-  readonly sourceSpellLevel: BattleSpellEffectLevel;
-  readonly expiresAt: Extract<
-    BattleActiveEffectExpiration,
-    { readonly kind: "concentration" }
-  >;
-};
 export type BattleUnitFeatureEffectBase = BattleActiveEffectSource;
 export type SpellConditionAbilityCheckSuccessEnd =
   (typeof SPELL_CONDITION_ABILITY_CHECK_SUCCESS_ENDS)[number];
@@ -248,6 +239,8 @@ export type SpellConditionEscape =
     }
   | {
       readonly kind: "targetDamagedByCasterOrAlly";
+      /** The table can also report that the creature did what was suggested. */
+      readonly alsoEndsWhen?: "suggestedActivityCompleted";
     };
 export type SpellTurnStartDamage = {
   readonly expr: DiceExpr;
@@ -903,6 +896,14 @@ export type BattleActiveEffect = (
         { readonly kind: "duration" }
       >;
     })
+  | (BattleUnitFeatureEffectBase & {
+      /** Divine Sense; it ends early when its owner has the Incapacitated condition. */
+      readonly kind: "paladinDivineSense";
+      readonly expiresAt: Extract<
+        BattleActiveEffectExpiration,
+        { readonly kind: "duration" }
+      >;
+    })
   | (BattleActiveEffectSource &
       BattleReplayAddressableEffect &
       SpeedModifier & {
@@ -936,7 +937,6 @@ export type BattleActiveEffect = (
   | SpellShapeShiftedFormActiveEffect
   | SpellCurseActiveEffect
   | ControlledVerticalSuspensionActiveEffect
-  | EnclosingBarrierActiveEffect
   | (BattleSpellEffectBase &
       BattleReplayAddressableEffect & {
         readonly kind: "spellArmorClassBonus";
@@ -1047,12 +1047,14 @@ export type BattleActiveEffect = (
     })
   | (BattleSpellEffectBase & {
       readonly kind: "persistentAreaSaveConditionEscape";
+      readonly castOn: BattleTurnAnchor;
       readonly areaId: BattleAreaId;
       readonly savedThisTurn: readonly CombatantId[];
       readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
     })
   | (BattleSpellEffectBase & {
       readonly kind: "persistentAreaSaveComposite";
+      readonly castOn: BattleTurnAnchor;
       readonly areaId: BattleAreaId;
       readonly savedThisTurn: readonly CombatantId[];
       readonly expiresAt: Extract<
@@ -1589,7 +1591,7 @@ export type BattleActiveEffect = (
       readonly familiarId: CombatantId;
       readonly canSeeThroughFamiliar: true;
       readonly canHearThroughFamiliar: true;
-      readonly familiarSenses: readonly CreatureSense[];
+      readonly familiarSenses: readonly BattleStatBlockRuntimeSense[];
       readonly expiresAt: Extract<
         BattleActiveEffectExpiration,
         { readonly kind: "startOfTurn" }
@@ -1644,6 +1646,7 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "opportunityAttackDenied",
   "reactionsDenied",
   "paladinSacredWeapon",
+  "paladinDivineSense",
   "possession",
   "targetingSaveInterdiction",
   "savingThrowRollMode",
@@ -1669,7 +1672,6 @@ export const BATTLE_ACTIVE_EFFECT_KINDS = [
   "spellEndTargetState",
   "spellGrantedActionResource",
   "controlledVerticalSuspension",
-  "enclosingBarrier",
   "weaponAttackDamageEnhancement",
   "spellMarkedDamageRider",
   "spellObjectContactDamage",

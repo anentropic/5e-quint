@@ -6,10 +6,8 @@ import type {
   BattleNotTakenFill,
   BattleState,
 } from "../battle-state-execution.ts";
-import type { CombatantId } from "../identity.ts";
-import { frightenedSourceIdsField } from "./frightened-approach.ts";
+import type { BattleLineDirectionId, CombatantId } from "../identity.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
-import { creatureIsEnclosed } from "./enclosing-barrier.ts";
 import {
   MOVEMENT_HOLE_ID,
   MOVEMENT_HOLE_INSTANCE,
@@ -17,9 +15,15 @@ import {
 import {
   battleMovementBudgetForActor,
   effectiveMovementSpeed,
-  effectiveWalkSpeed,
   representedMovementSpeedKinds,
 } from "./movement-speed.ts";
+import { maxFixedCostMovementReplacementDistanceFeet } from "./fixed-cost-movement-replacement.ts";
+import {
+  movementTableFacts,
+  type MovementTableFacts,
+} from "./movement-fact-requests.ts";
+import type { BattleObserverSenses } from "./observer-sight.ts";
+import type { BoundFixedCostMovementReplacementEffect } from "./spell-modifier-binding.ts";
 
 /** The table's answer that a creature that has to move has nowhere to go. */
 export function isMovementNotTaken(
@@ -28,22 +32,67 @@ export function isMovementNotTaken(
   return fill.kind === "notTaken" && fill.holeId === MOVEMENT_HOLE_ID;
 }
 
+type OrdinaryMovementHole = Extract<
+  BattleMovementHole,
+  { readonly brutalStrikeForcefulBlow?: never }
+>;
+
 export function movementHole(
   state: BattleState,
   actorId: CombatantId,
+  battleObserverSenses: BattleObserverSenses | undefined,
   fleesFromId?: CombatantId,
-): Extract<BattleMovementHole, { readonly brutalStrikeForcefulBlow?: never }> {
+): OrdinaryMovementHole {
   const budget = battleMovementBudgetForActor(state, actorId);
+  return movementHoleWithBudget(
+    actorId,
+    budget.remainingFeet,
+    movementTableFacts(state, actorId, battleObserverSenses, fleesFromId),
+    budget.speedKinds.map((speedKind) => ({
+      kind: speedKind.kind,
+      movementBudgetFeet: speedKind.remainingFeet,
+    })),
+  );
+}
+
+/** The question of the Jump spell's jump also asks how the jumper lands. */
+export function fixedCostMovementReplacementHole(
+  state: BattleState,
+  hole: OrdinaryMovementHole,
+  effect: BoundFixedCostMovementReplacementEffect,
+): OrdinaryMovementHole {
   return {
-    ...movementHoleWithBudget(
-      actorId,
-      budget.remainingFeet,
-      budget.speedKinds.map((speedKind) => ({
-        kind: speedKind.kind,
-        movementBudgetFeet: speedKind.remainingFeet,
-      })),
-    ),
-    ...frightenedSourceIdsField(state, actorId, fleesFromId),
+    ...hole,
+    factRequests: [
+      ...hole.factRequests,
+      {
+        kind: "fixedCostMovementReplacement",
+        required: true,
+        movementCostFeet: effect.movementCostFeet,
+        maxDistanceFeet: maxFixedCostMovementReplacementDistanceFeet(
+          state,
+          hole.actorId,
+          effect,
+        ),
+      },
+    ],
+  };
+}
+
+/** The question of a move that a spell's caster directs also asks for its direction. */
+export function directedMovementHole(
+  state: BattleState,
+  actorId: CombatantId,
+  directionId: BattleLineDirectionId,
+  battleObserverSenses: BattleObserverSenses | undefined,
+): OrdinaryMovementHole {
+  const hole = movementHole(state, actorId, battleObserverSenses);
+  return {
+    ...hole,
+    factRequests: [
+      ...hole.factRequests,
+      { kind: "directedMove", required: true, directionId },
+    ],
   };
 }
 
@@ -60,12 +109,12 @@ export function activeStepOfTheWindCarry(
   );
 }
 
-export function ordinaryMoveHole(
+/** The Move's question also names the creature that a Step of the Wind carries along. */
+export function withCarriedCreature(
   state: BattleState,
-  actorId: CombatantId,
-): Extract<BattleMovementHole, { readonly brutalStrikeForcefulBlow?: never }> {
-  const hole = movementHole(state, actorId);
-  const carry = activeStepOfTheWindCarry(state, actorId);
+  hole: ReturnType<typeof movementHole>,
+): ReturnType<typeof movementHole> {
+  const carry = activeStepOfTheWindCarry(state, hole.actorId);
   if (carry === undefined) return hole;
   return {
     ...hole,
@@ -79,38 +128,34 @@ export function ordinaryMoveHole(
 export function readiedMovementHole(
   state: BattleState,
   actorId: CombatantId,
+  battleObserverSenses: BattleObserverSenses | undefined,
   fleesFromId?: CombatantId,
-): Extract<BattleMovementHole, { readonly brutalStrikeForcefulBlow?: never }> {
+): OrdinaryMovementHole {
   const actor = state.combatants.get(actorId);
   const speedKinds =
     actor === undefined
       ? []
       : representedMovementSpeedKinds(state, actor).map((kind) => ({
           kind,
-          movementBudgetFeet: readiedMovementBudgetForActor(
-            state,
-            actorId,
-            kind,
-          ),
+          movementBudgetFeet: effectiveMovementSpeed(state, actor, kind),
         }));
-  return {
-    ...movementHoleWithBudget(
-      actorId,
-      readiedMovementBudgetForActor(state, actorId),
-      speedKinds,
-    ),
-    ...frightenedSourceIdsField(state, actorId, fleesFromId),
-  };
+  return movementHoleWithBudget(
+    actorId,
+    readiedMovementBudgetForActor(state, actorId),
+    movementTableFacts(state, actorId, battleObserverSenses, fleesFromId),
+    speedKinds,
+  );
 }
 
 export function movementHoleWithBudget(
   actorId: CombatantId,
   movementBudgetFeet: MovementFeet,
+  tableFacts: MovementTableFacts,
   speedKinds: readonly {
     readonly kind: BattleMovementSpeedKind;
     readonly movementBudgetFeet: MovementFeet;
   }[] = [{ kind: "walk", movementBudgetFeet }],
-): Extract<BattleMovementHole, { readonly brutalStrikeForcefulBlow?: never }> {
+): OrdinaryMovementHole {
   return {
     kind: "movement",
     holeInstanceKey: MOVEMENT_HOLE_INSTANCE,
@@ -119,6 +164,7 @@ export function movementHoleWithBudget(
     actorId,
     movementBudgetFeet,
     speedKinds,
+    ...tableFacts,
   };
 }
 
@@ -128,26 +174,7 @@ export function readiedMovementBudgetForActor(
   speedKind: BattleMovementSpeedKind = "walk",
 ): MovementFeet {
   const actor = state.combatants.get(actorId);
-  return actor === undefined || creatureIsEnclosed(actor)
+  return actor === undefined
     ? movementFeet(0)
     : effectiveMovementSpeed(state, actor, speedKind);
-}
-
-/** The roll an enclosed creature can give its barrier now, or null if it can't. */
-export function rollEnclosingBarrierMovementHole(
-  state: BattleState,
-  actorId: CombatantId,
-): BattleMovementHole | null {
-  const actor = state.combatants.get(actorId);
-  if (actor === undefined || !creatureIsEnclosed(actor)) return null;
-  const budgetFeet = movementFeet(
-    Math.floor(Number(effectiveWalkSpeed(state, actor)) / 2),
-  );
-  return Number(budgetFeet) === 0
-    ? null
-    : {
-        ...movementHoleWithBudget(actorId, budgetFeet),
-        label: "Roll of the barrier",
-        ...frightenedSourceIdsField(state, actorId),
-      };
 }

@@ -105,6 +105,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "endAttachment":
     case "endPersistentAreaSaveDamageForEnvironment":
     case "linkedDefenseResistanceDamageShareSeparation":
+    case "completeSuggestedActivity":
     case "endConcentration":
     case "endOngoingFeature":
       return "runtimeEffectCleanup";
@@ -181,7 +182,6 @@ function subjectKindFromDiscriminators(tag, discriminator, discriminatorValue) {
         case "stanchWound":
         case "detachCreature":
         case "extinguishFire":
-        case "rollEnclosingBarrier":
           return "actionConditionIntervention";
         default:
           return unknownSubjectKind(tag, discriminatorValue);

@@ -171,6 +171,7 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         "turnConstraintSomaticSpellFailureOutcome",
         () => "turnConstraintSomaticSpellFailureOutcome" as const,
       ),
+      byBattleFillKind("healingPoolTouch", () => "healingPoolTouch" as const),
     )
     .pipe(
       byBattleFillKind(
@@ -352,11 +353,7 @@ function actionSubjectKind(
     ),
     byAction("stanchWound", () => "actionConditionIntervention" as const),
     byAction("detachCreature", () => "actionConditionIntervention" as const),
-    byAction(
-      "extinguishFire",
-      "rollEnclosingBarrier",
-      () => "actionConditionIntervention" as const,
-    ),
+    byAction("extinguishFire", () => "actionConditionIntervention" as const),
     Match.exhaustive,
   );
 }
@@ -532,6 +529,10 @@ function runtimeCommandSubjectKind(
       ),
       byCommand(
         "linkedDefenseResistanceDamageShareSeparation",
+        () => "runtimeEffectCleanup" as const,
+      ),
+      byCommand(
+        "completeSuggestedActivity",
         () => "runtimeEffectCleanup" as const,
       ),
       byCommand(

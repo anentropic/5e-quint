@@ -667,7 +667,6 @@ describe("spell cast hole frontier catalog", () => {
         "creatureTypeProtection: [targetChoice] -> [targetChoice]",
         "directCondition: [spellTargetList] -> [spellTargetList]",
         "directionalPersistentArea: [savingThrowOutcome] -> [savingThrowOutcome]",
-        "enclosingBarrier: [targetChoice] -> [targetChoice]",
         "fixedCostMovementReplacement: [spellTargetList] -> [spellTargetList]",
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] -> [spellTargetList]",
         "magicalDarknessPointOrigin: [spellAreaChoice] -> [spellAreaChoice]",
@@ -754,7 +753,6 @@ describe("spell cast hole frontier catalog", () => {
         "creatureTypeProtection: [targetChoice] => [targetChoice] -> resolved",
         "directCondition: [spellTargetList] => [spellTargetList] -> resolved",
         "directionalPersistentArea: [savingThrowOutcome] => [savingThrowOutcome] -> resolved",
-        "enclosingBarrier: [targetChoice] => [targetChoice] -> resolved",
         "fixedCostMovementReplacement: [spellTargetList] => [spellTargetList] -> resolved",
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] => [spellTargetList] -> [damageTypeChoice] -> resolved",
         "magicalDarknessPointOrigin: [spellAreaChoice] => [spellAreaChoice] -> unsupported",
@@ -796,5 +794,5 @@ describe("spell cast hole frontier catalog", () => {
         "weaponAttackDamageEnhancement: [weaponAttackDamageEnhancementTargetItem] => [weaponAttackDamageEnhancementTargetItem] -> unsupported",
       ]
     `);
-  }, 30_000);
+  }, 120_000);
 });

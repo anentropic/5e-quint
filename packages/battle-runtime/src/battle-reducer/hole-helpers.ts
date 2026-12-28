@@ -7,12 +7,16 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-conjure-woodland-beings-moving-emanation
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 import { attackRequiresObjectFlammability } from "./burning.ts";
-import { damageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
+import { attackDamageTakenReactionRequestsField } from "./damage-taken-reaction-requests.ts";
+import { attackTargetFactRequests } from "./attack-target-fact-requests.ts";
 import { attackerHoldsLetAttackTarget } from "./attacker-holds.ts";
 import { hitGrantedAttackTargetLimit } from "./stat-block-hit-granted-attack.ts";
 import { projectileDeflectionRequest } from "./projectile-deflection.ts";
 import { weaponAttackIsThrown } from "./thrown-weapon-attack.ts";
-import { combatantsOnBattlefield } from "./away-from-battlefield.ts";
+import {
+  combatantIdsOnBattlefield,
+  combatantsOnBattlefield,
+} from "./away-from-battlefield.ts";
 import type { EscapableConditionEffect } from "./spell-condition-effects-helpers.ts";
 import type {
   SpellBonusActionStandardAction,
@@ -135,7 +139,7 @@ import {
 } from "./movement-speed.ts";
 import { attackTargetConstraint } from "./statblock-attacks.ts";
 import {
-  attackDamageRidersApplyOnlyToFirstTarget,
+  attackDamageRidersAllApplyToObjects,
   attackRollMissToHitReplacementHolePayloadForAttacker,
   eligibleAttackDamageDieFloorProcedureRefs,
   ATTACK_ACTION_GRANT,
@@ -156,9 +160,9 @@ import {
   isCharacterBattleCreatureState,
 } from "./creature-state-execution.ts";
 import { conditionShakeTargetChoices } from "./spell-condition-effects-helpers.ts";
+import { abilityCheckAbilitySubstitutionsField } from "./ability-check-ability-substitution.ts";
 import { strengthOrDexteritySavingThrowChoices } from "./saving-throw-modifier-collector.ts";
 import { rolledTurnBehaviorAllowsOnlyOneMeleeAttack } from "./rolled-turn-behavior.ts";
-import { combatantIdsReachableBy } from "./enclosing-barrier.ts";
 
 export type BattleHoleFamilyKind = BattleHole["kind"];
 
@@ -242,10 +246,12 @@ export function skillCheck(
     readonly helperReachRequest?: BattleAbilityCheckSpatialFact;
   },
 ): BattleSkillCheck {
-  const { rollMode, stateAfterCheck } = abilityCheckRoll(state, actorId, {
-    ...check,
-    frightenedRollHoleId: hole.holeId,
-  });
+  const rolled = { ...check, frightenedRollHoleId: hole.holeId };
+  const { rollMode, stateAfterCheck } = abilityCheckRoll(
+    state,
+    actorId,
+    rolled,
+  );
   return {
     hole: {
       holeInstanceKey: hole.holeInstanceKey,
@@ -256,6 +262,7 @@ export function skillCheck(
       skill: check.skill,
       dc: hole.dc,
       ...optionalProperty("rollMode", rollMode),
+      ...abilityCheckAbilitySubstitutionsField(state, actorId, rolled),
       ...abilityCheckD20RollModifierHoleField(
         state,
         state.combatants.get(actorId),
@@ -521,12 +528,13 @@ export function attackTargetHole(
           : undefined,
       ),
       ...projectileDeflectionRequest(state, attack),
+      ...attackTargetFactRequests(state, actorId, attack, choices),
     },
     choices,
-    ...damageTakenReactionRequestsField(state, {
-      damageSourceId: actorId,
-      damagedIds: choices,
-      distanceIsAsked: true,
+    ...attackDamageTakenReactionRequestsField(state, {
+      attackerId: actorId,
+      targetIds: choices,
+      isMelee: attackTargetConstraint(attack).kind === "meleeReach",
     }),
   };
 }
@@ -608,7 +616,7 @@ export function ordinaryObjectAttackOptionIsSupported(
           option,
           option.procedureRef,
         ).length === 0 &&
-        attackDamageRidersApplyOnlyToFirstTarget(actor.origin) &&
+        attackDamageRidersAllApplyToObjects(actor.origin) &&
         attackRollMissToHitReplacementHolePayloadForAttacker(actor)
           .missToHitReplacements === undefined
       );
@@ -685,6 +693,10 @@ export function grappleTargetHole(
     holeInstanceKey: GRAPPLE_TARGET_HOLE_INSTANCE,
     label: "Grapple target",
     requiresTableSpatialFact: true,
+    targetSpatialFactRequest: {
+      kind: "grappleTargetWithinReach",
+      grapplerId: actorId,
+    },
     choices: grappleTargetChoices(state, actorId),
   };
 }
@@ -699,6 +711,10 @@ export function shoveTargetHole(
     holeInstanceKey: SHOVE_TARGET_HOLE_INSTANCE,
     label: "Shove target",
     requiresTableSpatialFact: true,
+    targetSpatialFactRequest: {
+      kind: "shoveTargetWithinReach",
+      shoverId: actorId,
+    },
     choices: shoveTargetChoices(state, actorId),
   };
 }
@@ -714,6 +730,10 @@ export function hitPointBudgetConditionShakeAwakeTargetHole(
       HIT_POINT_BUDGET_CONDITION_SHAKE_AWAKE_TARGET_HOLE_INSTANCE,
     label: "Hit-point-budget condition target to shake awake",
     requiresTableSpatialFact: true,
+    targetSpatialFactRequest: {
+      kind: "stagedConditionShakeAwakeActorWithin5Feet",
+      actorId,
+    },
     choices: conditionShakeTargetChoices(state, actorId, "within5Feet"),
   };
 }
@@ -728,6 +748,10 @@ export function saveGatedAreaControlShakeAwakeTargetHole(
     holeInstanceKey: SAVE_GATED_AREA_CONTROL_SHAKE_AWAKE_TARGET_HOLE_INSTANCE,
     label: "Area-control condition target to shake awake",
     requiresTableSpatialFact: true,
+    targetSpatialFactRequest: {
+      kind: "areaControlShakeAwakePhysicalReachability",
+      actorId,
+    },
     choices: conditionShakeTargetChoices(state, actorId, "physicalReach"),
   };
 }
@@ -823,7 +847,7 @@ export function escapeGrappleCheck(
   readonly stateAfterCheck: BattleState;
 } {
   const ability = SKILL_ABILITIES[skill];
-  const { rollMode, stateAfterCheck } = abilityCheckRoll(state, actorId, {
+  const check: SkillAbilityCheckContext = {
     ability,
     skill,
     endingCondition: "grappled",
@@ -831,7 +855,8 @@ export function escapeGrappleCheck(
       ? optionalProperty("grappleRollMode", link.escapeCheckRollMode)
       : {}),
     frightenedRollHoleId: ESCAPE_GRAPPLE_OUTCOME_HOLE_ID,
-  });
+  };
+  const { rollMode, stateAfterCheck } = abilityCheckRoll(state, actorId, check);
   return {
     hole: {
       kind: "grappleOutcome",
@@ -843,6 +868,7 @@ export function escapeGrappleCheck(
       dc: link.escapeDc,
       mode: "escapeCheck",
       ...optionalProperty("rollMode", rollMode),
+      ...abilityCheckAbilitySubstitutionsField(state, actorId, check),
       ...abilityCheckD20RollModifierHoleField(
         state,
         state.combatants.get(actorId),
@@ -858,7 +884,7 @@ export function attackTargetChoices(
   actorId: CombatantId,
   attack: SupportedAttackActionOption,
 ): readonly CombatantId[] {
-  return combatantIdsReachableBy(state, actorId).filter(
+  return combatantIdsOnBattlefield(state).filter(
     (id) =>
       id !== actorId &&
       attackerHoldsLetAttackTarget({
@@ -1210,7 +1236,7 @@ export function grappleTargetChoices(
   ) {
     return [];
   }
-  return combatantIdsReachableBy(state, actorId).filter((targetId) => {
+  return combatantIdsOnBattlefield(state).filter((targetId) => {
     const link = grappleLinkForTarget(state, actorId, targetId, [
       {
         kind: "grappleTargetWithinReach",
@@ -1233,7 +1259,7 @@ export function shoveTargetChoices(
   ) {
     return [];
   }
-  return combatantIdsReachableBy(state, actorId).filter((targetId) => {
+  return combatantIdsOnBattlefield(state).filter((targetId) => {
     const shove = shoveForTarget(state, actorId, targetId, [
       {
         kind: "shoveTargetWithinReach",

@@ -112,6 +112,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   endPersistentAreaSaveConditionEscapeForAreaRemoval: true,
   endPersistentAreaTraitForEnvironment: true,
   linkedDefenseResistanceDamageShareSeparation: true,
+  completeSuggestedActivity: true,
   resolveFallDamageLanding: true,
   resolveMeleeHitRetaliatoryDamage: true,
   resolveGrantedFlightEnd: true,
@@ -207,18 +208,8 @@ function savingThrowFillCreatureIds(
   ];
 }
 
-/** The creature whose turn starts or ends, or null for any other subject. */
-export function subjectOwnTurnActorId(
-  subject: BattleSubject,
-): CombatantId | null {
-  return subject.tag === "runtimeCommand" &&
-    (subject.command === "startTurn" || subject.command === "endTurn")
-    ? subject.actorId
-    : null;
-}
-
-/** The creatures a fill picks to be targeted or affected. */
-export function fillCreatureIds(
+// The creatures a fill picks to be targeted or affected.
+function fillCreatureIds(
   fill: BattleFill,
   ownTurnActorId: CombatantId | null,
 ): readonly CombatantId[] {
@@ -231,6 +222,7 @@ export function fillCreatureIds(
         value.allocations.map(({ targetId }) => targetId),
       hitPointHealingDistribution: ({ value }) =>
         value.allocations.map(({ targetId }) => targetId),
+      healingPoolTouch: ({ value }) => [value.targetId],
       ongoingSpellTargetChoice: ({ value }) =>
         value.kind === "combatant" ? [value.combatantId] : [],
       targetingSaveInterdictionOutcome: ({ value }) => {
@@ -253,7 +245,11 @@ export function awayFromBattlefieldFillIssue(input: {
   readonly fills: readonly BattleFill[];
 }): string | null {
   const { state, subject, fills } = input;
-  const ownTurnActorId = subjectOwnTurnActorId(subject);
+  const ownTurnActorId =
+    subject.tag === "runtimeCommand" &&
+    (subject.command === "startTurn" || subject.command === "endTurn")
+      ? subject.actorId
+      : null;
   return fills
     .flatMap((fill) => fillCreatureIds(fill, ownTurnActorId))
     .some((id) => combatantIsAwayFromBattlefield(state.combatants.get(id)))

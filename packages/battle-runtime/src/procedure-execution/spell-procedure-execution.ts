@@ -42,7 +42,6 @@ import type {
   SpellCreatedHeldObjectActiveEffect,
   SpellCreatureSizeChangeActiveEffect,
   ControlledVerticalSuspensionActiveEffect,
-  EnclosingBarrierActiveEffect,
   SpellCurse,
   SpellCurseExpiration,
   SpellMarkedDamageRider,
@@ -78,6 +77,7 @@ import type {
   SpellObjectHitEffect,
   SpellPostDamageRider,
   SpellPostSaveAreaEffect,
+  SpellAddresseeRequirement,
   SpellSavingThrowRollModeRule,
   SpellRevival,
   SavingThrowAdvantageAndMaximizedHealingEffectTemplates,
@@ -571,17 +571,25 @@ export type CombinedMovableLightManifestationSpellProcedureExecution =
 
 type RepositionMovableLightManifestationSpellProcedureExecutionShape =
   SpellRuleExecutionFactsOwner & {
-    readonly access: CantripSpellAccess;
-    readonly actionCost: "magicAction" | "bonusAction";
     readonly activeEffectRef: BattleEffectExecutionRef;
     readonly sourceManifestationProcedureRef: BattleProcedureExecutionRef;
     readonly maxMoveFeet: MovementFeet;
     readonly procedure: "movableLightManifestation";
     readonly operation: "reposition";
     readonly rangeFeet: MovementFeet;
-    readonly resource: CantripSpellInvocationResource;
     readonly spacingFeet: MovementFeet;
-  };
+  } & (
+      | {
+          readonly access: CantripSpellAccess;
+          readonly resource: CantripSpellInvocationResource;
+          readonly actionCost: "magicAction" | "bonusAction";
+        }
+      | {
+          readonly access: SpellEffectSpellAccess;
+          readonly resource: NoSpellInvocationResource;
+          readonly actionCost: "bonusAction";
+        }
+    );
 
 export type RepositionMovableLightManifestationSpellProcedureExecution =
   CorrelatedSpellExecution<RepositionMovableLightManifestationSpellProcedureExecutionShape>;
@@ -1181,21 +1189,19 @@ export type ControlledVerticalSuspensionSpellProcedureExecution =
     readonly targeting: SpellTargetListTargeting;
   };
 
-export type EnclosingBarrierSpellProcedureExecution =
+export type SunlightEmissionSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
-    readonly ability: "dex";
     readonly access: LeveledSpellAccess;
-    readonly actionCost: "magicAction" | "bonusAction";
-    readonly activeEffect: Omit<
-      EnclosingBarrierActiveEffect,
-      "sourceProcedureRef" | "effectRef"
-    >;
-    readonly dc: DcSource;
-    readonly maxTargetSize: Size;
-    readonly procedure: "enclosingBarrier";
+    readonly dimAdditionalFeet: MovementFeet;
+    readonly dispelledSpellCreatedDarknessMaxSpellLevel: BattleSpellEffectLevel;
+    readonly durationTicks: ElapsedTimeTicks;
+    readonly procedure: "sunlightEmission";
     readonly rangeFeet: MovementFeet;
     readonly resource: LeveledSpellInvocationResource;
-    readonly targeting: SpellTargetListTargeting;
+    readonly targeting: {
+      readonly kind: "pointOrObjectOriginSphere";
+      readonly radiusFeet: MovementFeet;
+    };
   };
 
 export type MagicalDarknessPointOriginSpellProcedureExecution =
@@ -1476,6 +1482,7 @@ export type SaveGatedConditionSpellProcedureExecution =
     readonly dc: DcSource;
     readonly effect: SaveGatedConditionSpellEffect;
     readonly procedure: "saveGatedCondition";
+    readonly addressee?: SpellAddresseeRequirement;
     readonly rangeFeet: MovementFeet;
     readonly resource: LeveledSpellInvocationResource;
     readonly saveRollModeRule: SpellSavingThrowRollModeRule | null;
@@ -1758,6 +1765,15 @@ export type SaveGatedRolledTurnBehaviorSpellProcedureExecution =
     readonly turnBehavior: RolledTurnBehaviorTable;
   };
 
+/**
+ * The push a hit of the cantrip offers a creature of at most this size: up to
+ * this many feet straight away from the caster (Repelling Blast).
+ */
+export type CantripHitPush = {
+  readonly largestTargetSize: Size;
+  readonly upToFeet: PositiveInteger;
+};
+
 export type SpellAttackDamageClassCantripSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: CantripSpellAccess;
@@ -1774,6 +1790,7 @@ export type SpellAttackDamageClassCantripSpellProcedureExecution =
     readonly spellCombiningKey: SpellCombiningKey;
     readonly resource: CantripSpellInvocationResource;
     readonly targeting: SpellAttackDamageTargeting;
+    readonly hitPush?: CantripHitPush;
   };
 
 export type SpellAttackDamagePreparedSpellProcedureExecution =
@@ -1818,6 +1835,7 @@ export type SpellAttackSequenceClassCantripSpellProcedureExecution =
     readonly rangeFeet: MovementFeet;
     readonly resource: CantripSpellInvocationResource;
     readonly targeting: CantripSpellAttackSequenceTargeting;
+    readonly hitPush?: CantripHitPush;
   };
 
 export type SpellAttackSequencePreparedSpellProcedureExecution =
@@ -2199,8 +2217,8 @@ export interface SpellProcedureExecutionByProcedure {
   readonly saveGatedAreaControl: SaveGatedAreaControlSpellProcedureExecution;
   readonly fixedCostMovementReplacement: FixedCostMovementReplacementSpellProcedureExecution;
   readonly controlledVerticalSuspension: ControlledVerticalSuspensionSpellProcedureExecution;
-  readonly enclosingBarrier: EnclosingBarrierSpellProcedureExecution;
   readonly magicalDarknessPointOrigin: MagicalDarknessPointOriginSpellProcedureExecution;
+  readonly sunlightEmission: SunlightEmissionSpellProcedureExecution;
   readonly weaponAttackDamageEnhancement: WeaponAttackDamageEnhancementSpellProcedureExecution;
   readonly makeStable: MakeStableSpellProcedureExecution;
   readonly reviveDeadCreature: ReviveDeadCreatureSpellProcedureExecution;

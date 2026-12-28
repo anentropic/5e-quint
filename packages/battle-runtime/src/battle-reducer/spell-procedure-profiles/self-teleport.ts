@@ -39,7 +39,6 @@ import {
   type BattleTeleportDestinationFact,
   type SupportedSpellInvocation,
 } from "../../battle-state-execution.ts";
-import { battleWithoutEnclosingBarrier } from "../enclosing-barrier-end.ts";
 import { snapshotBattle } from "../interrupt-execution.ts";
 import { type CombatantId } from "../../identity.ts";
 
@@ -100,7 +99,7 @@ type SelfTeleportMechanicsFacts = SpellDefinitionRuleFacts & {
   readonly maxDistanceFeet: ReturnType<typeof movementFeet>;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- This module-private tuple is the canonical source for SelfTeleportFailedFact.
+// oxlint-disable-next-line dnd/type-only-unused -- This module-private tuple is the canonical source for SelfTeleportFailedFact.
 const SELF_TELEPORT_FAILED_FACTS = [
   "level",
   "school",
@@ -668,27 +667,24 @@ function resolveSelfTeleport(
     resolution,
     state: input.input.state,
   });
-  if (resourced.tag === "invalid") return resourced;
-  const arrivedState = battleWithoutEnclosingBarrier(
-    resourced.state,
-    input.actorId,
-  );
-  return {
-    tag: "resolved",
-    state: arrivedState,
-    snapshot: snapshotBattle(arrivedState),
-    teleports: [
-      {
-        kind: "selfTeleport",
-        actorId: input.actorId,
-        sourceProcedureRef: input.invocation.sourceProcedureRef,
-        destination: selfTeleportOutcomeDestination(destination),
-        spendsMovement: false,
-        provokesOpportunityAttacks: false,
-        transportsWornAndCarriedEquipment: true,
-      },
-    ],
-  };
+  return resourced.tag === "invalid"
+    ? resourced
+    : {
+        tag: "resolved",
+        state: resourced.state,
+        snapshot: snapshotBattle(resourced.state),
+        teleports: [
+          {
+            kind: "selfTeleport",
+            actorId: input.actorId,
+            sourceProcedureRef: input.invocation.sourceProcedureRef,
+            destination: selfTeleportOutcomeDestination(destination),
+            spendsMovement: false,
+            provokesOpportunityAttacks: false,
+            transportsWornAndCarriedEquipment: true,
+          },
+        ],
+      };
 }
 
 function selfTeleportOutcomeDestination(

@@ -214,7 +214,6 @@ test.each([
       "greater_invisibility",
       "ice_storm",
       "phantasmal_killer",
-      "resilient_sphere",
       "stoneskin",
       "vitriolic_sphere",
       "wall_of_fire",

@@ -46,6 +46,7 @@ import type { BattleProcedureExecutionRef } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
 
 import { signedModifier } from "./statblock-attacks.ts";
+import { stonesEnduranceChoices } from "./stones-endurance.ts";
 
 import type {
   BattleCreatureState,
@@ -63,7 +64,6 @@ import {
   REACTION_MODIFIER_ROLL_HOLE_ID,
   REACTION_MODIFIER_ROLL_HOLE_INSTANCE,
 } from "./battle-runtime-protocol.ts";
-import { barrierSeparates } from "./enclosing-barrier.ts";
 
 type ReactionRollOrDamageReductionExecution = Extract<
   UnitFeatureProcedureExecution,
@@ -103,8 +103,7 @@ function rolledReactionReductionChoice(input: {
   readonly modifier: RolledReactionReductionModifier;
   readonly battleObserverSenses: BattleObserverSenses | undefined;
 }): readonly BattleInterruptProcedureChoice[] {
-  const { state, reactorId, rollerId, procedureRef, kind, modifier } = input;
-  if (barrierSeparates(state, reactorId, rollerId)) return [];
+  const { reactorId, procedureRef, kind, modifier } = input;
   const sight = rollerSight(input);
   if (sight.tag === "cannotSee") return [];
   return [
@@ -408,7 +407,7 @@ function attackHitDamageIsEligible(
 /**
  * The reactors who could lower the successful check and their ranges, before
  * the table places them: each can take a Reaction, holds a use, and could see
- * the roller from some place, with no barrier between the two.
+ * the roller from some place.
  */
 export function abilityCheckReductionCandidates(
   state: BattleState,
@@ -423,7 +422,6 @@ export function abilityCheckReductionCandidates(
         binding.source,
         modifier,
       ) &&
-      !barrierSeparates(state, binding.reactorId, rollerId) &&
       rollerSight({
         state,
         reactorId: binding.reactorId,
@@ -456,20 +454,23 @@ export function reactionRollOrDamageReductionChoices(
   ) {
     return [];
   }
-  return reactionRollOrDamageReductionBindings(state).flatMap((binding) =>
-    binding.execution.modifiers.flatMap((modifier) =>
-      reactionRollOrDamageReductionChoiceForProfile(
-        state,
-        frame,
-        binding.reactorId,
-        binding.procedureRef,
-        binding.source,
-        binding.execution,
-        modifier,
-        battleObserverSenses,
+  return [
+    ...reactionRollOrDamageReductionBindings(state).flatMap((binding) =>
+      binding.execution.modifiers.flatMap((modifier) =>
+        reactionRollOrDamageReductionChoiceForProfile(
+          state,
+          frame,
+          binding.reactorId,
+          binding.procedureRef,
+          binding.source,
+          binding.execution,
+          modifier,
+          battleObserverSenses,
+        ),
       ),
     ),
-  );
+    ...stonesEnduranceChoices(state, frame, reactionModifierRollHole()),
+  ];
 }
 
 export function reactionRollOrDamageReductionChoiceForProfile(
