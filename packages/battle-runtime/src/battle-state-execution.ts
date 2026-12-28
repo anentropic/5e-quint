@@ -48,6 +48,7 @@ import type {
   SavingThrowAdvantageAndMaximizedHealingEffectTemplates,
   SpellAnyNumberOfTargetsTargeting,
   SpellTargetListTargeting,
+  MistCloudFormEffectTemplates,
   UnhinderedMovementEffectTemplates,
 } from "./procedure-execution/spell-execution-vocabulary.ts";
 export type {
@@ -3702,6 +3703,20 @@ type UnhinderedMovementSpellInvocationShape = {
 };
 export type UnhinderedMovementSpellInvocation =
   CanonicalAuthoredSpellInvocation<UnhinderedMovementSpellInvocationShape>;
+type MistCloudFormSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "mistCloudForm";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly targeting: SpellTargetListTargeting & {
+    readonly requiredTargetDisposition: "willing";
+  };
+  readonly activeEffects: MistCloudFormEffectTemplates;
+  readonly rangeFeet: MovementFeet;
+};
+export type MistCloudFormSpellInvocation =
+  CanonicalAuthoredSpellInvocation<MistCloudFormSpellInvocationShape>;
 type SaveGatedCurseSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -5141,6 +5156,7 @@ type SupportedSpellInvocationShape =
   | UnhinderedMovementSpellInvocation
   | SaveGatedCurseSpellInvocation
   | SavingThrowAdvantageAndMaximizedHealingSpellInvocation
+  | MistCloudFormSpellInvocation
   | DirectConditionRemovalSpellInvocation
   | ConditionImmunityAndTurnStartTemporaryHitPointsSpellInvocation
   | SelfTransformationModeSpellInvocation
@@ -5332,6 +5348,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "conditionRemovalProtection"
       | "spellDamageZeroHitPointProtection"
       | "unhinderedMovement"
+      | "mistCloudForm"
       | "savingThrowAdvantageAndMaximizedHealing"
       | "chosenDamageResistance"
       | "meleeHitRetaliatoryDamage"
@@ -11715,6 +11732,13 @@ export type ExtinguishFireBattleResolutionInput =
     Extract<
       BattleSubject,
       { readonly tag: "action"; readonly action: "extinguishFire" }
+    >
+  >;
+export type EndMistCloudFormBattleResolutionInput =
+  BattleResolutionInputForSubject<
+    Extract<
+      BattleSubject,
+      { readonly tag: "action"; readonly action: "endMistCloudForm" }
     >
   >;
 export type ActionSpellBattleResolutionInput = BattleResolutionInputForSubject<

@@ -107,6 +107,7 @@ export const BATTLE_SUBJECT_ACTIONS = [
   "stanchWound",
   "detachCreature",
   "extinguishFire",
+  "endMistCloudForm",
 ] as const;
 export type BattleSubjectAction = (typeof BATTLE_SUBJECT_ACTIONS)[number];
 
@@ -517,6 +518,7 @@ export const SPELL_SLOT_PROCEDURES = [
   "conditionRemovalProtection",
   "spellDamageZeroHitPointProtection",
   "unhinderedMovement",
+  "mistCloudForm",
   "savingThrowAdvantageAndMaximizedHealing",
   "chosenDamageResistance",
   "meleeHitRetaliatoryDamage",
@@ -1159,6 +1161,11 @@ export const BattleReadyActionSubjectSchema = Schema.Union([
     tag: Schema.Literal("action"),
     actorId: CombatantId,
     action: Schema.Literal("extinguishFire"),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("action"),
+    actorId: CombatantId,
+    action: Schema.Literal("endMistCloudForm"),
   }),
   BattleInteractWithObjectSubjectSchema,
   BattlePickUpHeldWeaponSubjectSchema,
@@ -1933,6 +1940,7 @@ function battleActionSubjectProcedureRefs(
       stanchWound: noProcedureExecutionReferences,
       detachCreature: noProcedureExecutionReferences,
       extinguishFire: noProcedureExecutionReferences,
+      endMistCloudForm: noProcedureExecutionReferences,
     }),
   );
 }
@@ -2203,6 +2211,7 @@ function battleActionSubjectBoundExecutionReferences(
       stanchWound: targetActiveEffectReference,
       detachCreature: targetActiveEffectReference,
       extinguishFire: noBoundExecutionReferences,
+      endMistCloudForm: noBoundExecutionReferences,
     }),
   );
 }
@@ -2734,6 +2743,7 @@ function battleSubjectKey(subject: BattleSubject): string {
           Match.whenOr(
             { tag: "action", action: "search" },
             { tag: "action", action: "extinguishFire" },
+            { tag: "action", action: "endMistCloudForm" },
             (action) =>
               JSON.stringify([action.tag, action.actorId, action.action]),
           ),
