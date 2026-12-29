@@ -796,7 +796,7 @@ function statBlockProcedureOrIntrinsicPresentation(
   const presentations = statBlockProcedurePresentationsForActor(
     state,
     context,
-    subject.actorId,
+    statBlockProcedureHolderId(subject),
   );
   if (presentations === null) {
     return {
@@ -1143,7 +1143,7 @@ function statBlockProcedurePresentationText(
   const presentations = statBlockProcedurePresentationsForActor(
     state,
     context,
-    subject.actorId,
+    statBlockProcedureHolderId(subject),
   );
   if (presentations === null || Result.isFailure(presentations)) {
     return undefined;
@@ -1155,13 +1155,23 @@ function statBlockProcedurePresentationText(
     ? undefined
     : {
         label: presentation.label,
-        summary: `Use ${presentation.label}.`,
+        summary:
+          subject.tag === "runtimeCommand" && subject.mountId !== undefined
+            ? `Have the mount use ${presentation.label}.`
+            : `Use ${presentation.label}.`,
       };
 }
 
-function isStatBlockProcedurePresentationSubject(
-  subject: IntrinsicBattleSubject,
-): subject is
+/** The creature whose Stat Block has the procedure. */
+function statBlockProcedureHolderId(
+  subject: StatBlockProcedurePresentationSubject,
+): CombatantId {
+  return "mountId" in subject
+    ? (subject.mountId ?? subject.actorId)
+    : subject.actorId;
+}
+
+type StatBlockProcedurePresentationSubject =
   | Extract<
       IntrinsicBattleSubject,
       { readonly tag: "action"; readonly action: "multiattack" }
@@ -1172,11 +1182,21 @@ function isStatBlockProcedurePresentationSubject(
         readonly tag: "bonusAction";
         readonly action: "statBlockActionOption";
       }
-    > {
+    >
+  | Extract<
+      IntrinsicBattleSubject,
+      { readonly command: "takeStatBlockBonusAction" }
+    >;
+
+function isStatBlockProcedurePresentationSubject(
+  subject: IntrinsicBattleSubject,
+): subject is StatBlockProcedurePresentationSubject {
   return (
     (subject.tag === "action" && subject.action === "multiattack") ||
     (subject.tag === "bonusAction" &&
-      subject.action === "statBlockActionOption")
+      subject.action === "statBlockActionOption") ||
+    (subject.tag === "runtimeCommand" &&
+      subject.command === "takeStatBlockBonusAction")
   );
 }
 
@@ -1622,6 +1642,8 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   directMount: "Direct Mount",
   standMountFromProne: "Stand Mount Up",
   saveToStayMounted: "Stay Mounted Saving Throw",
+  takeStatBlockBonusAction: "Bonus Action",
+  shareRegainedHitPoints: "Share Regained Hit Points",
   escapeGrappleWithMovement: "Escape Grapple with Movement",
   interactWithObject: "Interact with an Object",
   pickUpHeldWeapon: "Pick Up Weapon",

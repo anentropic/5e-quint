@@ -9,6 +9,7 @@ import type { CreatureType } from "@dnd/shared/game-facts";
 import type {
   AttackBonus,
   Condition,
+  DifficultyClass,
   MovementDeltaFeet,
   MovementFeet,
   PositiveInteger,
@@ -54,6 +55,7 @@ export type SummonedCreatureDeparture = {
 export type SummoningCast = {
   readonly spellLevel: SpellSlotLevel;
   readonly spellAttackBonus: AttackBonus;
+  readonly spellSaveDc: DifficultyClass;
   readonly proficiencyBonus: ProficiencyBonus;
 };
 
