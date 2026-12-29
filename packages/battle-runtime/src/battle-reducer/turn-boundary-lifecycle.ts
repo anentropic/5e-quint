@@ -318,6 +318,10 @@ import {
   turnStartDodgeCurses,
   type TurnStartDodgeCurseEffect,
 } from "./spell-curse.ts";
+import {
+  battleAfterDodgeWithoutOrders,
+  combatantsAfterOrdersForTurn,
+} from "./summoned-creature-orders.ts";
 import { battleStateAfterDodgeAction } from "./dodge-action.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
 import {
@@ -918,7 +922,7 @@ function resolveStartTurnOccurrenceSuffixAfterMovement(input: {
       "End Turn replay received a fill unrelated to its retained start-turn occurrences.",
     );
   }
-  const completedState = applyRoundDurationTickAfterStartTurnOccurrences(
+  const completedState = battleOnceTurnStarted(
     suffix.state,
     checkpoint.roundDurationCohort,
   );
@@ -1502,10 +1506,9 @@ function expireEndOfTurnTimings(
   return expireBattleLightEmitters(
     {
       ...state,
-      combatants: expireEndOfTurnEffects(
-        state.combatants,
+      combatants: combatantsAfterOrdersForTurn(
+        expireEndOfTurnEffects(state.combatants, turn.actorId, turn.round),
         turn.actorId,
-        turn.round,
       ),
     },
     (emitter) =>
@@ -1756,6 +1759,19 @@ function roundDurationCohort(
         : [],
     ),
   };
+}
+
+/**
+ * What follows once a turn's start has asked everything it asks: the round's
+ * end counts down, and a creature that waits for orders Dodges.
+ */
+function battleOnceTurnStarted(
+  state: BattleState,
+  cohort: BattleStartTurnOccurrenceSequenceCheckpoint["roundDurationCohort"],
+): BattleState {
+  return battleAfterDodgeWithoutOrders(
+    applyRoundDurationTickAfterStartTurnOccurrences(state, cohort),
+  );
 }
 
 /**
@@ -8652,7 +8668,7 @@ function resolveStartTurnAfterEndTurn(
       "End Turn received a fill unrelated to its current turn-boundary holes.",
     );
   }
-  const finalState = applyRoundDurationTickAfterStartTurnOccurrences(
+  const finalState = battleOnceTurnStarted(
     startedTurn.state,
     boundaryRoundDurationCohort,
   );
@@ -8859,10 +8875,7 @@ function resolveStartTurnCommandForParent(
       "Start Turn received a fill unrelated to its start-turn holes.",
     );
   }
-  const finalState = applyRoundDurationTickAfterStartTurnOccurrences(
-    startedTurn.state,
-    roundDuration,
-  );
+  const finalState = battleOnceTurnStarted(startedTurn.state, roundDuration);
   return {
     tag: "resolved",
     state: finalState,

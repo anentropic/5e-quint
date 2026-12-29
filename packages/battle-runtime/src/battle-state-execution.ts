@@ -46,6 +46,7 @@ import type {
   SpellAddresseeRequirement,
   SpellSavingThrowRollModeRule,
   SpellCreatureSummoning,
+  SpellCreatureReanimation,
   SpellRevival,
   SummonedCreatureDeparture,
   SummoningCast,
@@ -320,7 +321,10 @@ import type {
 } from "./character-creature-execution-facts.ts";
 import type { BattleDruidWildShapeKnownFormRuntime } from "./druid-wild-shape-known-form-runtime.ts";
 import type { BattlePositiveHpUnconscious } from "./positive-hp-unconscious.ts";
-import type { StatBlockBattleOrigin } from "./stat-block-combatant-execution-state.ts";
+import type {
+  BattleStatBlockCombatantMechanics,
+  StatBlockBattleOrigin,
+} from "./stat-block-combatant-execution-state.ts";
 import type {
   BattleStatBlockExecutionSource,
   StatBlockExecutionAdmission,
@@ -2394,6 +2398,53 @@ export type BattleSummonedCreaturePlacement = {
   readonly occupancy: "unoccupied";
 };
 
+/**
+ * The remains a creature is made from: the body of a creature that died in the
+ * battle, or a corpse or pile of bones that only the table knows of.
+ */
+export type BattleReanimatedRemains =
+  | { readonly kind: "combatantBody"; readonly combatantId: CombatantId }
+  | { readonly kind: "otherRemains" };
+/** The creatures the caster makes, with the ids the table gives them. */
+export type BattleReanimatedCreatures = {
+  readonly creatures: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly formOrdinal: PositiveIntegerType;
+    readonly remains: BattleReanimatedRemains;
+    readonly distanceFeet: MovementFeet;
+    readonly ammunitionStocks: readonly BattleAmmunitionStock[];
+  }>;
+  /** One Initiative roll for each form among them (ASSUMPTIONS.md A216). */
+  readonly initiativeRolls: ReadonlyNonEmptyArray<{
+    readonly formOrdinal: PositiveIntegerType;
+    readonly d20: D20Roll;
+  }>;
+};
+/**
+ * What a creature that its summoner can give orders has been told. An order for
+ * its next turn ends with that turn; a general one stands until another
+ * replaces it, since only the table knows when its task is complete.
+ */
+export const SUMMONED_CREATURE_GIVEN_ORDERS = [
+  "nextTurn",
+  "untilComplete",
+] as const;
+export const SUMMONED_CREATURE_ORDERS_STATUSES = [
+  "none",
+  ...SUMMONED_CREATURE_GIVEN_ORDERS,
+] as const;
+export type SummonedCreatureOrdersStatus =
+  (typeof SUMMONED_CREATURE_ORDERS_STATUSES)[number];
+
+/** The orders a summoner gives to some of its creatures, the same to each. */
+export type BattleSummonedCreatureOrders = {
+  readonly creatures: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly distanceFeet: MovementFeet;
+  }>;
+  readonly orders: (typeof SUMMONED_CREATURE_GIVEN_ORDERS)[number];
+};
+
 /** Where one of a teleport's two travellers arrives, as the table answers. */
 type BattleTravellerArrival = {
   readonly destinationId: BattleTablePositionId;
@@ -4236,6 +4287,16 @@ type CreatureSummoningSpellInvocationShape = {
 };
 export type CreatureSummoningSpellInvocation =
   CanonicalAuthoredSpellInvocation<CreatureSummoningSpellInvocationShape>;
+type CreatureReanimationSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "creatureReanimation";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly reanimation: SpellCreatureReanimation;
+};
+export type CreatureReanimationSpellInvocation =
+  CanonicalAuthoredSpellInvocation<CreatureReanimationSpellInvocationShape>;
 type AccompaniedTeleportationSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -4746,6 +4807,7 @@ type SupportedSpellInvocationShape =
   | FixedCostMovementReplacementSpellInvocation
   | SelfTeleportSpellInvocation
   | CreatureSummoningSpellInvocation
+  | CreatureReanimationSpellInvocation
   | AccompaniedTeleportationSpellInvocation
   | {
       readonly access: LeveledSpellAccess;
@@ -5632,6 +5694,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "compositeTargetBuffWithAftermath"
       | "selfTeleport"
       | "creatureSummoning"
+      | "creatureReanimation"
       | "accompaniedTeleportation"
       | "targetingSaveInterdiction"
       | "directCondition"
@@ -6064,6 +6127,11 @@ export type BattleCreatureSummoning = {
   readonly formOrdinal: PositiveIntegerType;
   readonly spellCombiningKey: SpellCombiningKey;
   readonly departure: SummonedCreatureDeparture;
+  /** Its orders, when its summoner has to give it some. */
+  readonly command?: {
+    readonly withinFeet: MovementFeet;
+    readonly orders: SummonedCreatureOrdersStatus;
+  };
 };
 
 type BattleCreatureStateCommon = {
@@ -6096,6 +6164,8 @@ type BattleCreatureStateCommon = {
   readonly onAnotherPlane?: true;
   /** The spell that brought the creature into the battle, if one did. */
   readonly summoning?: BattleCreatureSummoning;
+  /** The dead creature's body became another creature, so it isn't there. */
+  readonly bodyReanimated?: true;
   /**
    * The lights the table last reported the creature in, of those its traits
    * name (Sunlight Sensitivity). Absent while it is in none.
@@ -7505,6 +7575,41 @@ export type BattleSummonedCreaturePlacementHole = {
   readonly summonerId: CombatantId;
   readonly rangeFeet: MovementFeet;
   readonly forms: SpellCreatureSummoning["forms"];
+  readonly requiresTableSpatialFact: true;
+};
+/** Which creatures the spell makes, from what remains, and when they act. */
+export type BattleReanimatedCreaturesHole = {
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "reanimatedCreatures";
+  readonly label: string;
+  readonly summonerId: CombatantId;
+  readonly rangeFeet: MovementFeet;
+  readonly maxCreatures: PositiveIntegerType;
+  readonly forms: ReadonlyNonEmptyArray<
+    SpellCreatureReanimation["forms"][number] & {
+      readonly initiativeModifier: BattleStatBlockCombatantMechanics["initiativeModifier"];
+      /** The ammunition it needs a stock of. */
+      readonly ammunitionKinds: readonly BattleAmmunitionKind[];
+    }
+  >;
+  /** The dead creatures of the battle whose body the spell can use. */
+  readonly bodyChoices: readonly CombatantId[];
+  readonly requiresTableSpatialFact: true;
+};
+/** Which of its creatures a summoner gives orders, and for how long. */
+export type BattleSummonedCreatureOrdersHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "summonedCreatureOrders";
+  readonly label: string;
+  readonly summonerId: CombatantId;
+  readonly creatureChoices: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly withinFeet: MovementFeet;
+    readonly orders: SummonedCreatureOrdersStatus;
+  }>;
   readonly requiresTableSpatialFact: true;
 };
 export type BattleAccompaniedTeleportationHole =
@@ -11032,6 +11137,8 @@ export type BattleHole =
   | BattleSpellAreaChoiceHole
   | BattleTeleportDestinationHole
   | BattleSummonedCreaturePlacementHole
+  | BattleReanimatedCreaturesHole
+  | BattleSummonedCreatureOrdersHole
   | BattleAccompaniedTeleportationHole
   | BattleSpatialMeleeSpellAttackProxyPositionHole
   | BattleFrightenedSourceSightHole
@@ -11721,6 +11828,16 @@ export type BattleFill =
       readonly kind: "summonedCreaturePlacement";
       readonly holeId: BattleHoleId;
       readonly value: BattleSummonedCreaturePlacement;
+    }
+  | {
+      readonly kind: "reanimatedCreatures";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleReanimatedCreatures;
+    }
+  | {
+      readonly kind: "summonedCreatureOrders";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleSummonedCreatureOrders;
     }
   | {
       readonly kind: "accompaniedTeleportation";
@@ -12533,6 +12650,10 @@ type BattleCreatureSnapshotCommon = {
   readonly combatantId: CombatantId;
   /** Whose spell brought the creature into the battle, if one did. */
   readonly summonerId?: CombatantId;
+  /** What its summoner told it, for a creature that takes orders. */
+  readonly orders?: SummonedCreatureOrdersStatus;
+  /** Its body became another creature. */
+  readonly bodyReanimated?: true;
   readonly initiative: InitiativeScore;
   readonly hp: Hp;
   readonly maxHp: Hp;
