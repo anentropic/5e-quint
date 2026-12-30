@@ -592,7 +592,8 @@ export function tableFactsSaidBy(fill: BattleFill): Facts {
 function saysWhatCasterSees(fill: BattleFill): boolean {
   if (
     fill.kind === "spellAreaChoice" ||
-    fill.kind === "movableZoneRepositionMovement"
+    fill.kind === "movableZoneRepositionMovement" ||
+    fill.kind === "summonedCreaturePlacement"
   )
     return (
       "casterSightFacts" in fill.value &&

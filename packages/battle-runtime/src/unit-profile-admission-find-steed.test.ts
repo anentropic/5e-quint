@@ -36,6 +36,7 @@ import {
 } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
   maybeSpellAct,
+  POINT_IN_PLAIN_VIEW,
   spellAct,
   summonedCreaturePlacementFill,
 } from "./unit-profile-admission-spell-fill.test-support.ts";
@@ -77,9 +78,24 @@ describe("Find Steed", () => {
         summonerId: spellCasterId,
         rangeFeet: 30,
         forms: [
-          { formOrdinal: 1, creatureType: "celestial", size: "large" },
-          { formOrdinal: 2, creatureType: "fey", size: "large" },
-          { formOrdinal: 3, creatureType: "fiend", size: "large" },
+          {
+            formOrdinal: 1,
+            optionId: "celestial",
+            creatureType: "celestial",
+            size: "large",
+          },
+          {
+            formOrdinal: 2,
+            optionId: "fey",
+            creatureType: "fey",
+            size: "large",
+          },
+          {
+            formOrdinal: 3,
+            optionId: "fiend",
+            creatureType: "fiend",
+            size: "large",
+          },
         ],
         requiresTableSpatialFact: true,
       }),
@@ -164,6 +180,12 @@ describe("Find Steed", () => {
       "a space 35 feet away",
       { distanceFeet: movementFeet(35) },
       "The summoned creature must appear within 30 feet of the caster.",
+    ],
+    // "an unoccupied space of your choice within range"
+    [
+      "the caster's view of a space that it needn't see",
+      { casterSightFacts: POINT_IN_PLAIN_VIEW },
+      "Caster sight facts apply only to a creature that appears in a space its caster must see.",
     ],
     [
       "the id of another creature",
@@ -411,6 +433,7 @@ describe("creatureSummoning admission", () => {
               atZeroHitPoints: true,
               whenSummonerDies: true,
               whenSummonedAgain: true,
+              whenSpellEnds: false,
             },
           },
         },
@@ -418,7 +441,42 @@ describe("creatureSummoning admission", () => {
     });
   });
 
+  const lasting = (
+    mechanics: SummoningMechanics,
+    onSpellEnd: "disappears" | "persists",
+  ) => ({
+    ...mechanics,
+    duration: { kind: "concentration", upTo: { unit: "minute", amount: 10 } },
+    dismissal: { ...mechanics.dismissal, onSpellEnd },
+  });
+
+  test("admits a spell with Concentration whose creature disappears as it ends", () => {
+    expect(
+      admissionOf((mechanics) => lasting(mechanics, "disappears")),
+    ).toMatchObject({
+      tag: "supported",
+      admitted: {
+        facts: {
+          summoning: {
+            departure: { whenSpellEnds: true },
+            stay: { kind: "concentration", durationTicks: 100 },
+          },
+        },
+      },
+    });
+  });
+
+  test("leaves a spell that lasts without Concentration to others", () => {
+    expect(
+      admissionOf((mechanics) => ({
+        ...lasting(mechanics, "disappears"),
+        duration: { kind: "timed", value: { unit: "hour", amount: 1 } },
+      })),
+    ).toEqual({ tag: "notRepresented" });
+  });
+
   test.each<[string, (mechanics: SummoningMechanics) => unknown]>([
+    ["dismissal", (mechanics) => lasting(mechanics, "persists")],
     [
       "castingTime",
       (mechanics) => ({ ...mechanics, castingTime: { kind: "bonus_action" } }),

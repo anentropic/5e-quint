@@ -99,18 +99,15 @@ export function castSteed(
   session: BattleRuntimeSession,
   placement: Placement = {},
   slotLevel = 2,
+  spellId = findSteedUnitId,
 ): BattleRuntimeTransactionResult {
-  return answered(
-    session,
-    spellAct({ session, spellId: findSteedUnitId, slotLevel }),
-    [
-      (result) =>
-        summonedCreaturePlacementFill(
-          transactionHoleForTest(result, "summonedCreaturePlacement"),
-          { combatantId: steedId, ...placement },
-        ),
-    ],
-  );
+  return answered(session, spellAct({ session, spellId, slotLevel }), [
+    (result) =>
+      summonedCreaturePlacementFill(
+        transactionHoleForTest(result, "summonedCreaturePlacement"),
+        { combatantId: steedId, ...placement },
+      ),
+  ]);
 }
 
 /** The battle after a casting, on the caster's turn. */
@@ -141,13 +138,29 @@ export const turnEnded = (session: BattleRuntimeSession) =>
     ),
   );
 
-/** A hit of the acting creature's first attack, for its dice of `die`. */
+/** The caster's act on its own turn. */
+export const concentrationEnded = (session: BattleRuntimeSession) =>
+  settled(
+    answered(
+      session,
+      actOf(
+        session,
+        ({ subject }) =>
+          subject.tag === "runtimeCommand" &&
+          subject.command === "endConcentration",
+      ),
+      [],
+    ),
+  );
+
+/** A hit of the acting creature's first attack, with `die` for each of its dice. */
 export function attacked(
   session: BattleRuntimeSession,
   attackerId: CombatantId,
   targetId: CombatantId,
   die: number,
   disposition?: "ordinaryDamage" | "knockOut",
+  laterAnswers: Parameters<typeof answered>[2] = [],
 ): BattleRuntimeSession {
   const act = actOf(
     session,
@@ -171,10 +184,15 @@ export function attacked(
           ...optionalProperty("rollMode", roll.rollMode),
         });
       },
-      (result) =>
-        damageRollFillWithGroups(transactionHoleForTest(result, "rolledDice"), [
-          [die],
-        ]),
+      (result) => {
+        const roll = transactionHoleForTest(result, "rolledDice");
+        if (!("damageDice" in roll))
+          throw new Error("Expected an attack's damage dice.");
+        return damageRollFillWithGroups(
+          roll,
+          roll.damageDice.groups.map(({ dice }) => Array(dice).fill(die)),
+        );
+      },
       ...(disposition === undefined
         ? []
         : [
@@ -184,6 +202,7 @@ export function attacked(
                 { kind: disposition },
               ),
           ]),
+      ...laterAnswers,
     ]),
   );
 }

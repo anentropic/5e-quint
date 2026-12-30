@@ -32,17 +32,30 @@ module battleRuntimeFindSteedMbt {
 
   pure val FIND_STEED: Summoning = {
     rangeFeet: 30,
+    needsSight: false,
     forms: 3,
-    departure: { atZeroHitPoints: true, whenSummonerDies: true, whenSummonedAgain: true },
+    departure: {
+      atZeroHitPoints: true,
+      whenSummonerDies: true,
+      whenSummonedAgain: true,
+      whenSpellEnds: false,
+    },
   }
 
   pure def joined(id: str, initiative: int): Creature =
-    { id: id, initiative: initiative, dead: false, origin: JoinedByItself }
+    { id: id, initiative: initiative, dead: false, spellLasts: false, origin: JoinedByItself }
 
   pure val BATTLE: Battle = [joined("caster", 20), joined("target", 10)]
 
   pure def casting(creature: str): Casting =
-    { summoner: "caster", spell: "find steed", creature: creature, form: 1, distanceFeet: 5 }
+    {
+      summoner: "caster",
+      spell: "find steed",
+      creature: creature,
+      form: 1,
+      distanceFeet: 5,
+      seen: false,
+    }
 
   pure def castInto(battle: Battle, cast: Casting): Battle =
     if (castingIsLegal(battle, cast, FIND_STEED)) battleAfterCasting(battle, cast, FIND_STEED)

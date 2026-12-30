@@ -51,6 +51,13 @@ export type SummonedCreatureDeparture = {
   readonly whenSummonerDies: boolean;
   /** Its summoner has one at a time: another casting replaces it. */
   readonly whenSummonedAgain: boolean;
+  readonly whenSpellEnds: boolean;
+};
+
+/** The duration of a spell whose creature disappears when the spell ends. */
+export type SummonedCreatureStay = {
+  readonly kind: "concentration";
+  readonly durationTicks: ElapsedTimeTicks;
 };
 
 /**
@@ -67,13 +74,19 @@ export type SummoningCast = {
 /** A spell that brings a creature with a Stat Block into the battle. */
 export type SpellCreatureSummoning = {
   readonly rangeFeet: MovementFeet;
+  /** The caster must see the space that the creature appears in. */
+  readonly requiresCasterSight?: true;
   /** The creatures the caster chooses from, in the order the spell lists them. */
   readonly forms: ReadonlyNonEmptyArray<{
     readonly formOrdinal: PositiveInteger;
+    /** The spell's name for the choice, where it gives one. */
+    readonly optionId?: string;
     readonly creatureType: CreatureType;
     readonly size: Size;
   }>;
   readonly departure: SummonedCreatureDeparture;
+  /** How long it stays at most; absent for an Instantaneous spell. */
+  readonly stay?: SummonedCreatureStay;
   /** The creature is a controlled mount while its summoner rides it. */
   readonly mountOfSummoner: boolean;
 };

@@ -8,6 +8,9 @@
 //   within range. ... If you already have a steed from this spell, the steed is
 //   replaced by the new one. ... In combat, it shares your Initiative count
 //   ... The steed disappears if it drops to 0 Hit Points or if you die."
+// - .references/srd-5.2.1/spells.md, "Giant Insect": "The creature disappears
+//   when it drops to 0 Hit Points or when the spell ends." It appears "in an
+//   unoccupied space you can see within range".
 //
 // Scope: which creatures a summoning spell leaves in the battle, and in what
 // Initiative order. The summoned creature's turn comes directly after its
@@ -20,16 +23,20 @@ module spellCreatureSummoning {
     atZeroHitPoints: bool,
     whenSummonerDies: bool,
     whenSummonedAgain: bool,
+    whenSpellEnds: bool,
   }
 
-  type Summoning = { rangeFeet: int, forms: int, departure: Departure }
+  // `needsSight` is whether the spell says that the summoner sees the space.
+  type Summoning = { rangeFeet: int, needsSight: bool, forms: int, departure: Departure }
 
   type Origin =
     | JoinedByItself
     | SummonedBy({ summoner: str, spell: str, departure: Departure })
 
   // `dead` is what a creature is at 0 Hit Points that has no Death Saving Throws.
-  type Creature = { id: str, initiative: int, dead: bool, origin: Origin }
+  // `spellLasts` is whether the spell that brought it is still on it, which an
+  // Instantaneous spell never is.
+  type Creature = { id: str, initiative: int, dead: bool, spellLasts: bool, origin: Origin }
 
   // The creatures of the battle in Initiative order.
   type Battle = List[Creature]
@@ -40,6 +47,7 @@ module spellCreatureSummoning {
     creature: str,
     form: int,
     distanceFeet: int,
+    seen: bool,
   }
 
   pure def without(battle: Battle, leaves: (Creature) => bool): Battle =
@@ -59,6 +67,7 @@ module spellCreatureSummoning {
     casting.form >= 1,
     casting.form <= summoning.forms,
     casting.distanceFeet <= summoning.rangeFeet,
+    summoning.needsSight implies casting.seen,
     not(
       battle
         .without(creature => isReplacedBy(creature, casting))
@@ -77,6 +86,7 @@ module spellCreatureSummoning {
             id: casting.creature,
             initiative: creature.initiative,
             dead: false,
+            spellLasts: summoning.departure.whenSpellEnds,
             origin: SummonedBy({
               summoner: casting.summoner,
               spell: casting.spell,
@@ -95,8 +105,22 @@ module spellCreatureSummoning {
       | SummonedBy(summoning) => or {
           summoning.departure.atZeroHitPoints and creature.dead,
           summoning.departure.whenSummonerDies and isDead(battle, summoning.summoner),
+          summoning.departure.whenSpellEnds and not(creature.spellLasts),
         }
     }
+
+  // The summoner's spell ends on what it brought: its Concentration ended, its
+  // time ran out, or it was dispelled.
+  pure def battleAfterSpellEnds(battle: Battle, summoner: str, spell: str): Battle =
+    battle.foldl([], (order, creature) =>
+      order.append(match creature.origin {
+        | JoinedByItself => creature
+        | SummonedBy(summoning) =>
+            if (summoning.summoner == summoner and summoning.spell == spell)
+              { ...creature, spellLasts: false }
+            else creature
+      })
+    )
 
   pure def battleWithoutLeavingCreatures(battle: Battle): Battle =
     battle.without(creature => isLeaving(battle, creature))

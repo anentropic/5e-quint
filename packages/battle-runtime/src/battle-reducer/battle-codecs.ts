@@ -16,7 +16,11 @@ import {
   StatBlockSpellcastingGroupOrdinal,
   StatBlockSpellcastingInvocationOrdinal,
 } from "../identity.ts";
-import { statBlockSpellcastingGroupPoolRefs } from "../stat-block-execution-state.ts";
+import {
+  STAT_BLOCK_BONUS_ACTION_CONDITION_ENDS,
+  STAT_BLOCK_BONUS_ACTION_CONDITIONS,
+  statBlockSpellcastingGroupPoolRefs,
+} from "../stat-block-execution-state.ts";
 import {
   STAT_BLOCK_SPELL_INVOCATION_UNSUPPORTED_REASONS,
   isStatBlockSpellCastProcedureExecution,
@@ -5051,6 +5055,7 @@ const BattleHolePayloadMembers = [
     sourceProcedureRef: BattleProcedureExecutionRef,
     summonerId: CombatantId,
     rangeFeet: MovementFeet,
+    requiresCasterSight: Schema.optionalKey(Schema.Literal(true)),
     forms: SpellCreatureSummoningFormsSchema,
     requiresTableSpatialFact: Schema.Literal(true),
   }),
@@ -7404,6 +7409,7 @@ const battleFillUnionSchema = () =>
         positionId: BattleTablePositionId,
         distanceFeet: MovementFeet,
         occupancy: Schema.Literal("unoccupied"),
+        casterSightFacts: Schema.optionalKey(ObserverSightSpatialFactsSchema),
       }),
     }),
     Schema.Struct({
@@ -8353,7 +8359,8 @@ const StatBlockBonusActionEffectProcedureSchema = Schema.Struct({
       kind: Schema.Literal("savingThrowCondition"),
       ability: AbilitySchema,
       dc: DifficultyClass,
-      condition: Schema.Literal("frightened"),
+      condition: Schema.Literals(STAT_BLOCK_BONUS_ACTION_CONDITIONS),
+      until: Schema.Literals(STAT_BLOCK_BONUS_ACTION_CONDITION_ENDS),
       rangeFeet: MovementFeet,
     }),
     Schema.Struct({

@@ -7,17 +7,41 @@ module spellCreatureSummoningExamples {
   // One of three creature types, within 30 feet.
   pure val STEED: Summoning = {
     rangeFeet: 30,
+    needsSight: false,
     forms: 3,
-    departure: { atZeroHitPoints: true, whenSummonerDies: true, whenSummonedAgain: true },
+    departure: {
+      atZeroHitPoints: true,
+      whenSummonerDies: true,
+      whenSummonedAgain: true,
+      whenSpellEnds: false,
+    },
   }
   // A spell that says none of this about the creature it brings.
   pure val LASTING: Summoning = {
     ...STEED,
-    departure: { atZeroHitPoints: false, whenSummonerDies: false, whenSummonedAgain: false },
+    departure: {
+      atZeroHitPoints: false,
+      whenSummonerDies: false,
+      whenSummonedAgain: false,
+      whenSpellEnds: false,
+    },
+  }
+  // One of three creatures in a space that the caster sees within 60 feet, for
+  // as long as the spell lasts.
+  pure val INSECT: Summoning = {
+    rangeFeet: 60,
+    needsSight: true,
+    forms: 3,
+    departure: {
+      atZeroHitPoints: true,
+      whenSummonerDies: false,
+      whenSummonedAgain: false,
+      whenSpellEnds: true,
+    },
   }
 
   pure def joined(id: str, initiative: int): Creature =
-    { id: id, initiative: initiative, dead: false, origin: JoinedByItself }
+    { id: id, initiative: initiative, dead: false, spellLasts: false, origin: JoinedByItself }
 
   // An enemy on the caster's count acts after the caster.
   pure val BATTLE: Battle = [joined("ally", 20), joined("caster", 12), joined("enemy", 12)]
@@ -28,6 +52,7 @@ module spellCreatureSummoningExamples {
     creature: "first",
     form: 1,
     distanceFeet: 30,
+    seen: true,
   }
 
   pure def ids(battle: Battle): List[str] =
@@ -45,6 +70,13 @@ module spellCreatureSummoningExamples {
       assert(not(castingIsLegal(BATTLE, { ...CASTING, form: 0 }, STEED))),
       assert(not(castingIsLegal(BATTLE, { ...CASTING, distanceFeet: 31 }, STEED))),
       assert(not(castingIsLegal(BATTLE, { ...CASTING, creature: "enemy" }, STEED))),
+    }
+
+  run test_creature_summoning_needs_sight_only_where_the_spell_says_so =
+    all {
+      assert(castingIsLegal(BATTLE, { ...CASTING, seen: false }, STEED)),
+      assert(castingIsLegal(BATTLE, CASTING, INSECT)),
+      assert(not(castingIsLegal(BATTLE, { ...CASTING, seen: false }, INSECT))),
     }
 
   run test_creature_summoning_acts_directly_after_its_summoner = {
@@ -103,5 +135,28 @@ module spellCreatureSummoningExamples {
       ),
       assert(not(castingIsLegal(once, CASTING, LASTING))),
     }
+  }
+
+  run test_creature_summoning_ends_with_its_spell = {
+    val once = battleAfterCasting(BATTLE, CASTING, INSECT)
+    all {
+      assert(battleWithoutLeavingCreatures(once) == once),
+      assert(
+        ids(battleWithoutLeavingCreatures(battleAfterSpellEnds(once, "caster", "steed")))
+          == ids(BATTLE)
+      ),
+      assert(battleAfterSpellEnds(once, "caster", "beast") == once),
+      assert(battleAfterSpellEnds(once, "ally", "steed") == once),
+      // Its summoner's death takes it away only by ending the spell.
+      assert(ids(battleWithoutLeavingCreatures(killed(once, "caster"))) == ids(once)),
+      assert(ids(battleWithoutLeavingCreatures(killed(once, "first"))) == ids(BATTLE)),
+    }
+  }
+
+  run test_creature_summoning_by_an_instantaneous_spell_has_no_spell_to_end = {
+    val once = battleAfterCasting(BATTLE, CASTING, STEED)
+    assert(
+      battleWithoutLeavingCreatures(battleAfterSpellEnds(once, "caster", "steed")) == once
+    )
   }
 }
