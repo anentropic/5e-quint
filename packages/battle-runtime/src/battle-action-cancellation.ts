@@ -157,6 +157,7 @@ const CANCELLABLE_COMMANDS = {
   saveToStayMounted: false,
   endConcentration: true,
   endOngoingFeature: true,
+  endMistCloudFormWithBonusAction: true,
   escapeGrappleWithMovement: true,
   exchangeSpellSlotForFeatureUse: true,
   fixedCostMovementReplacement: true,

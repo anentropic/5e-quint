@@ -118,6 +118,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "completeSuggestedActivity":
     case "endConcentration":
     case "endOngoingFeature":
+    case "endMistCloudFormWithBonusAction":
       return "runtimeEffectCleanup";
     case "directionalPersistentAreaDirectionChange":
     case "designateDirectedMove":
