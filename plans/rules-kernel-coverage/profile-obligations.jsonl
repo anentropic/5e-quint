@@ -302,4 +302,5 @@
 {"profileId":"spell.invocation-illusory-image","obligationIds":["BATTLE.SPELL.ILLUSORY_IMAGE"]}
 {"profileId":"spell.invocation-accompanied-teleportation","obligationIds":["BATTLE.SPELL.ACCOMPANIED_TELEPORTATION"]}
 {"profileId":"spell.invocation-creature-type-warded-area","obligationIds":["BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"]}
+{"profileId":"spell.invocation-source-turn-strike-save-damage","obligationIds":["BATTLE.SPELL.SOURCE_TURN_STRIKE_SAVE_DAMAGE"]}
 {"profileId":"spell.invocation-movement-cost-area","obligationIds":["BATTLE.SPELL.MOVEMENT_COST_AREA"]}

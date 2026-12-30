@@ -2,6 +2,23 @@
 
 ## 0.2.0 — unreleased
 
+- Faithful Hound joins the SRD unit catalog and the Wizard's spell list, and runs
+  in battle, through the spell procedure `persistentAreaSaveDamage`. At the start
+  of each of its caster's turns the battle asks a new hole,
+  `persistentAreaSourceTurnStrike`: answer `strikesEnemyWithinReach` with one of
+  its `candidateTargetIds`, `noEnemyWithinReach`, or `casterTooFarAway` when the
+  caster is or was more than 300 feet away, which ends the spell. The bitten creature then makes its save. The hole
+  `startTurnOccurrenceOrder` can list the bite, with the new occurrence kind of
+  the same name, beside other effects of the turn's start. On a later turn
+  `movableZoneReposition` moves the hound with a Magic action (ASSUMPTIONS A221).
+  Its barking and its senses stay with the table.
+- A space that Guardian of Faith, Conjure Animals or Faithful Hound appears in is
+  refused when `casterSightFacts` puts it beyond the spell's range.
+- A start of a turn that goes on after a Reaction to a failed save, such as one
+  against Cloudkill's fog, no longer brings earlier effects twice when it asks
+  another question, and can open a second Reaction window.
+- The act that moves a spell's area names that area in its summary, so two
+  castings of one spell can be told apart.
 - Animate Dead runs in battle, through a new spell procedure,
   `creatureReanimation`. It is cast over ten turns. The cast then asks one hole,
   `reanimatedCreatures`: name each new creature with an id of your own, its form,
@@ -749,8 +766,8 @@
   level 4 and 5 spells, the Wizard's its missing level 4 spells and the
   Ranger's Locate Creature, so creation and level-ups offer them. Conjure
   Minor Elementals, Conjure Woodland Beings, Arcane Eye and Fabricate join the
-  SRD unit catalog. Still missing, with no record yet: Faithful Hound, Giant
-  Insect, Hallucinatory Terrain, Private Sanctum and Secret Chest.
+  SRD unit catalog. Still missing, with no record yet: Giant Insect,
+  Hallucinatory Terrain, Private Sanctum and Secret Chest.
 - A character with Contact Other Plane, Daylight, Dimension Door, Dominate
   Person, Geas, Greater Restoration, Remove Curse or
   Telepathic Bond prepared can enter battle. None of these spells has a battle
