@@ -450,6 +450,8 @@ const SPELL_AREA_CHOICE_PROCEDURES = [
   "creatureTypeWardedArea",
   "sunlightEmission",
   "soundlessArea",
+  "movementCostArea",
+  "illusoryImage",
   "magicSuppressionEmanation",
   "persistentAreaSaveDamage",
   "areaMovementDistanceDamage",
@@ -618,7 +620,7 @@ function fillsSaveProtectedTargets(
 /**
  * The answers of a spell's act that other steps of its procedure read: who is an
  * enemy, whether a warded or suppressed cast fails, that a spectral force makes
- * no attack, and which creature a summoning brings.
+ * no attack, and which creatures a spell brings.
  */
 function isReadElsewhere(
   fill: BattleFill,
@@ -627,6 +629,8 @@ function isReadElsewhere(
   return (
     (fill.kind === "summonedCreaturePlacement" &&
       procedure === "creatureSummoning") ||
+    (fill.kind === "reanimatedCreatures" &&
+      procedure === "creatureReanimation") ||
     isDamageRelationshipAnswer(fill) ||
     fill.kind === "turnConstraintSomaticSpellFailureOutcome" ||
     fill.kind === "targetingSaveInterdictionOutcome" ||

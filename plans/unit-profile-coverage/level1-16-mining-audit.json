@@ -30,8 +30,8 @@
     },
     "auditedUniqueSpellIdentitiesByFinalDisposition": {
       "catalog-authored-review-required": 22,
-      "catalog-installed-owner-evidence-present": 90,
-      "catalog-only/dead-for-now": 36,
+      "catalog-installed-owner-evidence-present": 93,
+      "catalog-only/dead-for-now": 33,
       "missing-authored-record": 29,
       "missing-authored-runtime-closed": 5
     },
@@ -50,8 +50,8 @@
       "spell-level": 833
     },
     "rowsByBattleReadinessStatus": {
-      "accepted": 787,
-      "accepted-no-battle-effect": 423,
+      "accepted": 796,
+      "accepted-no-battle-effect": 414,
       "battle-runtime-required": 60,
       "owner-evidence-required": 105
     },
@@ -72,9 +72,9 @@
     },
     "rowsByFinalDisposition": {
       "catalog-authored-review-required": 51,
-      "catalog-installed-owner-evidence-present": 791,
+      "catalog-installed-owner-evidence-present": 800,
       "catalog-installed-owner-evidence-required": 4,
-      "catalog-only/dead-for-now": 219,
+      "catalog-only/dead-for-now": 210,
       "class-progression-follow-up-required": 50,
       "missing-authored-record": 60,
       "missing-authored-runtime-closed": 8,
@@ -123,9 +123,9 @@
     },
     "rowsByUnitProfileDisposition": {
       "not-recorded": 172,
-      "profile-subset-supported": 257,
+      "profile-subset-supported": 266,
       "supported-profile": 404,
-      "unsupported-profile": 542
+      "unsupported-profile": 533
     }
   },
   "rows": [
@@ -41816,8 +41816,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future mounted combat and steed owner; future Character Sheet steed owner; future readied summoning spell owner",
-          "reason": "Battle has no rider and mount state yet. The steed takes its turn as an unridden creature.; No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
+          "owner": "future steed owner; future Character Sheet steed owner; future readied summoning spell owner",
+          "reason": "No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -47251,22 +47251,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -47412,22 +47412,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -47852,22 +47852,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -49160,22 +49160,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -50201,22 +50201,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -51234,22 +51234,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -52106,22 +52106,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -52326,22 +52326,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -53143,22 +53143,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -54407,7 +54407,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "table narration and table spatial owners; tracked ongoing spell occurrence owner for Antimagic Field; held spell, Stat Block spellcasting and held item Spell Access owners; form anatomy and earlier-spell action owners",
-          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, and an earlier spell's actions belong to the statistics that the form replaces (ASSUMPTIONS A219). The table settles both.",
+          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, or the anatomy to carry a rider, and such an action belongs to the statistics that the form replaces (ASSUMPTIONS A219). The table settles them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -55723,7 +55723,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "table narration and table spatial owners; tracked ongoing spell occurrence owner for Antimagic Field; held spell, Stat Block spellcasting and held item Spell Access owners; form anatomy and earlier-spell action owners",
-          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, and an earlier spell's actions belong to the statistics that the form replaces (ASSUMPTIONS A219). The table settles both.",
+          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, or the anatomy to carry a rider, and such an action belongs to the statistics that the form replaces (ASSUMPTIONS A219). The table settles them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -56933,7 +56933,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "table narration and table spatial owners; tracked ongoing spell occurrence owner for Antimagic Field; held spell, Stat Block spellcasting and held item Spell Access owners; form anatomy and earlier-spell action owners",
-          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, and an earlier spell's actions belong to the statistics that the form replaces (ASSUMPTIONS A219). The table settles both.",
+          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, or the anatomy to carry a rider, and such an action belongs to the statistics that the form replaces (ASSUMPTIONS A219). The table settles them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -58412,7 +58412,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "table narration and table spatial owners; tracked ongoing spell occurrence owner for Antimagic Field; held spell, Stat Block spellcasting and held item Spell Access owners; form anatomy and earlier-spell action owners",
-          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, and an earlier spell's actions belong to the statistics that the form replaces (ASSUMPTIONS A219). The table settles both.",
+          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, or the anatomy to carry a rider, and such an action belongs to the statistics that the form replaces (ASSUMPTIONS A219). The table settles them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -71853,22 +71853,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -73221,22 +73221,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -73527,22 +73527,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -76426,7 +76426,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "table narration and table spatial owners; tracked ongoing spell occurrence owner for Antimagic Field; held spell, Stat Block spellcasting and held item Spell Access owners; form anatomy and earlier-spell action owners",
-          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, and an earlier spell's actions belong to the statistics that the form replaces (ASSUMPTIONS A219). The table settles both.",
+          "reason": "No battle procedure depends on speech apart from casting spells, which the form stops. Battle holds no height for a creature with a Fly Speed of its own, so the table reports the fall.; That owner suppresses the ongoing spell occurrences it tracks. This spell's effects aren't among them yet, so the table settles it.; Those casters don't bring the Stat Blocks of the forms into battle yet, so the spell isn't offered to them.; Battle doesn't know which Beasts have a hand to grab with, as in Wild Shape, or the anatomy to carry a rider, and such an action belongs to the statistics that the form replaces (ASSUMPTIONS A219). The table settles them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },

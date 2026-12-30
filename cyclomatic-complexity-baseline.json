@@ -186,7 +186,6 @@
     "packages/battle-runtime/src/battle-reducer/movement-procedures.ts": {
       "module/binding:parseBattleMovement": 20,
       "module/binding:resolveFixedCostMovementReplacementCommand": 11,
-      "module/binding:resolveMoveCommand": 9,
       "module/binding:resolveMovementEffectsAfterMovement": 12
     },
     "packages/battle-runtime/src/battle-reducer/movement-routes.ts": {
@@ -355,7 +354,7 @@
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts": {
       "module/binding:chainedSpellFillSet": 35,
-      "module/binding:resolveChainedSpellAttackDamageAct": 59
+      "module/binding:resolveChainedSpellAttackDamageAct": 58
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-fill-set.ts": {
       "module/binding:spellAttackSequencePartIndexForHole": 12,
@@ -790,7 +789,7 @@
       "module/binding:traceObjectAndBarrierEffectAtom": 59
     },
     "packages/surface/src/interpreter/tracer-effect-outcomes.ts": {
-      "module/binding:traceOutcomeEffectAtom": 62
+      "module/binding:traceOutcomeEffectAtom": 61
     },
     "packages/surface/src/interpreter/tracer-effect-scaling.ts": {
       "module/binding:traceOngoingChoiceEffectScaling": 16
@@ -824,7 +823,7 @@
       "module/binding:traceCastingTimeQuota": 11
     },
     "packages/surface/src/interpreter/tracer-spell-ongoing.ts": {
-      "module/binding:traceOngoingTrigger": 41
+      "module/binding:traceOngoingTrigger": 40
     },
     "packages/surface/src/surface/druid-wild-shape-readers.ts": {
       "module/binding:druidWildShapeKnownFormRosterFromPhase": 14,

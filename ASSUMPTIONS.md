@@ -100,6 +100,7 @@ _Read when working on:_ Observer sight, line of sight, light exposure, cover, mo
 - [A167](docs/assumptions/space-sight-movement-and-areas.md#a167-magic-circle-hampers-each-creature-of-its-types-and-in-reverse-only-those-it-holds): Magic Circle hampers each creature of its types, and in reverse only those it holds
 - [A168](docs/assumptions/space-sight-movement-and-areas.md#a168-daylight-dispels-darkness-that-its-sunlight-reaches-and-the-table-says-when): Daylight dispels Darkness that its sunlight reaches, and the table says when
 - [A210](docs/assumptions/space-sight-movement-and-areas.md#a210-the-table-says-who-is-entirely-inside-silence-for-its-casting-rule-too): The table says who is entirely inside Silence, for its casting rule too
+- [A217](docs/assumptions/space-sight-movement-and-areas.md#a217-each-foot-through-plant-growths-plants-costs-4-feet-and-any-other-extra-feet-are-added): Each foot through Plant Growth's plants costs 4 feet, and any other extra feet are added
 
 ## [Turns, Conditions, and Life](docs/assumptions/turns-conditions-and-life.md)
 
@@ -115,7 +116,9 @@ _Read when working on:_ Turn/round boundaries, battle end/handoff, compelled tur
 - [A73](docs/assumptions/turns-conditions-and-life.md#a73-a-dead-creatures-turn-passes-without-being-taken): A dead creature's turn passes without being taken
 - [A183](docs/assumptions/turns-conditions-and-life.md#a183-the-table-can-end-a-battle-while-spells-and-features-still-last): The table can end a battle while spells and features still last
 - [A187](docs/assumptions/turns-conditions-and-life.md#a187-a-character-rights-itself-when-it-leaves-a-battle-unless-a-condition-it-keeps-holds-it): A character rights itself when it leaves a battle, unless a condition it keeps holds it
+- [A213](docs/assumptions/turns-conditions-and-life.md#a213-riding-the-steed-of-find-steed): Riding the steed of Find Steed
 - [A215](docs/assumptions/turns-conditions-and-life.md#a215-a-summoned-creature-takes-its-turn-directly-after-its-casters): A summoned creature takes its turn directly after its caster's
+- [A216](docs/assumptions/turns-conditions-and-life.md#a216-creatures-made-from-remains-wait-for-orders-and-dodge-until-they-get-them): Creatures made from remains wait for orders, and Dodge until they get them
 
 ### Compelled Turns, Restricted Actions, and Banishment
 
@@ -182,6 +185,7 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A179](docs/assumptions/spells-items-weapons-and-classes.md#a179-a-chromatic-orb-doesnt-have-to-leap-to-its-caster): A Chromatic Orb doesn't have to leap to its caster
 - [A180](docs/assumptions/spells-items-weapons-and-classes.md#a180-a-ray-aimed-at-a-familiar-that-is-gone-is-lost): A ray aimed at a familiar that is gone is lost
 - [A207](docs/assumptions/spells-items-weapons-and-classes.md#a207-when-and-how-a-phantasm-deals-its-damage): When and how a phantasm deals its damage
+- [A218](docs/assumptions/spells-items-weapons-and-classes.md#a218-the-table-shows-major-image-and-says-whom-physical-interaction-reveals-it-to): The table shows Major Image, and says whom physical interaction reveals it to
 - [A219](docs/assumptions/spells-items-weapons-and-classes.md#a219-what-a-creature-that-polymorph-turns-into-a-beast-keeps-and-what-ends): What a creature that Polymorph turns into a Beast keeps, and what ends
 
 ### Magic Items, Potions, and Wands

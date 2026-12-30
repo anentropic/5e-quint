@@ -289,6 +289,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   magicalDarknessPointOrigin: areaActiveEffectOccurrence,
   creatureTypeWardedArea: areaActiveEffectOccurrence,
   soundlessArea: areaActiveEffectOccurrence,
+  illusoryImage: areaActiveEffectOccurrence,
   directionalPersistentArea: spatialProjectionHandler("line", (line) => ({
     spatialClass: "line" as const,
     location: {
@@ -444,10 +445,11 @@ export function combatantSnapshot(
   const awayPlace = awayFromBattlefieldPlace(combatant);
   const common: Omit<BattleCreatureSnapshot, "origin"> = {
     combatantId: combatant.combatantId,
-    ...(combatant.trueForm === undefined
-      ? {}
-      : { trueFormOrigin: combatantOriginSnapshot(combatant.trueForm) }),
+    ...trueFormOriginField(combatant),
     ...optionalProperty("summonerId", combatant.summoning?.summonerId),
+    ...optionalProperty("orders", combatant.summoning?.command?.orders),
+    ...optionalProperty("bodyReanimated", combatant.bodyReanimated),
+    ...optionalProperty("mountId", combatant.riding?.mountId),
     initiative: combatant.initiative,
     hp: combatant.hp,
     maxHp: effectiveHitPointMaximum(combatant),
@@ -490,6 +492,14 @@ export function combatantSnapshot(
     })),
     Match.exhaustive,
   );
+}
+
+function trueFormOriginField({
+  trueForm,
+}: BattleCreatureState): Pick<BattleCreatureSnapshot, "trueFormOrigin"> {
+  return trueForm === undefined
+    ? {}
+    : { trueFormOrigin: combatantOriginSnapshot(trueForm) };
 }
 
 type BattleCreatureOriginProjection =

@@ -786,6 +786,12 @@ type CharacterBattleSpellcastingInitBase = {
   readonly spellSlots: readonly CharacterBattleSpellSlotInit[];
   readonly spellSlotExpenditures?: readonly CharacterBattleSpellSlotExpenditureInit[];
   /**
+   * The Stat Blocks the character's spells name for the creatures they make
+   * (Animate Dead's Skeleton and Zombie). A spell whose Stat Blocks aren't here
+   * isn't offered.
+   */
+  readonly summonableStatBlocks?: readonly StatBlockRecord[];
+  /**
    * The Stat Blocks whose forms the character's spells can give a creature
    * (Polymorph's Beasts). Without them such a spell isn't offered.
    */
@@ -2672,6 +2678,7 @@ export function characterSpellcastingState(
     classSpellcastings,
     proficiencyBonus: input.proficiencyBonus,
     canCastSpells: input.canCastSpells,
+    ...optionalProperty("summonableStatBlocks", input.summonableStatBlocks),
     ...optionalProperty("shapeShiftStatBlocks", input.shapeShiftStatBlocks),
     cantrips: classes.flatMap((source) =>
       distinctSpellsById([

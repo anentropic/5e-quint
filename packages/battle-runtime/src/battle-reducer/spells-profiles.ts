@@ -89,6 +89,12 @@ function spellcastingHasBlockedInvocation(
   return !spellcasting.canCastSpells;
 }
 
+function summonableStatBlockIdsOf({
+  summonableStatBlocks,
+}: CharacterBattleSpellcastingState): ReadonlySet<string> {
+  return new Set(summonableStatBlocks?.map(({ id }) => id));
+}
+
 export function admittedSpellActs(
   actor: BattleCreatureState,
   state: BattleState,
@@ -112,6 +118,7 @@ export function admittedSpellActs(
     return { tag: "admitted", invocations: [], staticMechanics: [] };
   }
 
+  const summonableStatBlockIds = summonableStatBlockIdsOf(spellcasting);
   const actorResources = actor.origin.resources;
   const castOptions = (
     spell: CharacterBattleAdmittedSpell,
@@ -153,6 +160,7 @@ export function admittedSpellActs(
       ...admissionContext,
       castingSource: source.castingSource,
       spellCastOptions,
+      summonableStatBlockIds,
       canGiveShapeShiftForms: givesSpellForms,
     });
     Match.value(admission).pipe(

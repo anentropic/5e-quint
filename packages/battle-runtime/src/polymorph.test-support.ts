@@ -100,6 +100,18 @@ export function formChoice(
   return { kind, holeId, value: statBlockId as StatBlockId };
 }
 
+/** The question of the form, once the creature has failed its save. */
+export function askedForm(
+  session: BattleRuntimeSession,
+  targetId: CombatantId = spellTargetId,
+) {
+  const cast = polymorphCast(session, targetId);
+  return askedHole(
+    answered(cast, polymorphSave(cast, false, targetId)),
+    "spellShapeShiftFormChoice",
+  );
+}
+
 /** The battle once the spell turned the creature into the Beast. */
 export function polymorphed(
   session: BattleRuntimeSession,

@@ -126,11 +126,6 @@ export type SpellCanonicalDurationValue = Omit<DurationValue, "amount"> & {
   readonly amount: PositiveInteger;
 };
 
-/** Whether two authored values say the same, whatever the order of their keys. */
-export function sameStructure(left: unknown, right: unknown): boolean {
-  return canonicalStructuralKey(left) === canonicalStructuralKey(right);
-}
-
 export function isSpellCanonicalDurationValue(
   value: DurationValue,
 ): value is SpellCanonicalDurationValue {
@@ -1268,6 +1263,13 @@ export function spellProcedureNonEmpty<T>(
   return first === undefined ? undefined : [first, ...rest];
 }
 
+/** A record that a procedure recognizes but can't run, and each reason why. */
+export function unsupportedSpellMechanics<Issue>(
+  ...issues: readonly [Issue, ...Issue[]]
+): { readonly tag: "unsupported"; readonly issues: typeof issues } {
+  return { tag: "unsupported", issues };
+}
+
 export type SpellProcedureValidation<Value, Issue> = Result.Result<
   Value,
   ReadonlyNonEmptyArray<Issue>
@@ -1645,6 +1647,11 @@ export function admitBattleSpellMechanicsFrom(
   return admittedProcedures === undefined
     ? { tag: "notBattleOwned", reason: { kind: "noMatchingBattleProcedure" } }
     : { tag: "admitted", procedures: admittedProcedures };
+}
+
+/** Whether two parts of a record say the same, whatever the order of their keys. */
+export function sameStructure(left: unknown, right: unknown): boolean {
+  return canonicalStructuralKey(left) === canonicalStructuralKey(right);
 }
 
 /** Reports each part of a record that this procedure can't run. */

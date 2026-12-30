@@ -82,6 +82,7 @@ import {
   spellDefinitionPointRangeFeet,
   spellMechanicsObjectHasOnlyKeys,
   spellProcedureNonEmpty,
+  unsupportedSpellMechanics,
   type SpellMechanicsAdmissionSource,
   type SpellProcedureAdmissionIssue,
   type SpellProcedureMechanicsInspection,
@@ -155,10 +156,15 @@ type Facts = SpellMechanicsAdmissionSource["spellDefinitionRuleFacts"] & {
   readonly summoning: SpellCreatureSummoning;
 };
 
+/** Only the summoner can ride a creature here, as the spell's own rider. */
+function mountIsSupported({ mount }: SpawnedCreatureMechanics): boolean {
+  return mount === undefined || "controlledWhileRiddenBy" in mount;
+}
+
 function summonableForms(
   mechanics: Parameters<typeof printedSummonableCreatures>[0],
 ): ReturnType<typeof printedSummonableCreatures> {
-  return mechanics.mount === undefined &&
+  return mountIsSupported(mechanics) &&
     mechanics.companionLifecycle === undefined
     ? printedSummonableCreatures(mechanics)
     : null;
@@ -181,13 +187,6 @@ function otherIssues(mechanics: SpawnedCreatureMechanics): readonly Issue[] {
   ];
 }
 
-const unsupportedBecause = (
-  ...issues: readonly [Issue, ...Issue[]]
-): { readonly tag: "unsupported"; readonly issues: typeof issues } => ({
-  tag: "unsupported",
-  issues,
-});
-
 function admitMechanics(
   source: SpellMechanicsAdmissionSource,
 ): SpellProcedureMechanicsInspection<
@@ -208,14 +207,16 @@ function admitMechanics(
   const forms = summonableForms(mechanics);
   const others = otherIssues(mechanics);
   if (rangeFeet === undefined)
-    return unsupportedBecause(
+    return unsupportedSpellMechanics(
       issue("range", spellMechanicsHeaderPath("range")),
       ...(forms === null ? [creatureIssue()] : []),
       ...others,
     );
-  if (forms === null) return unsupportedBecause(creatureIssue(), ...others);
+  if (forms === null)
+    return unsupportedSpellMechanics(creatureIssue(), ...others);
   const unsupported = spellProcedureNonEmpty(others);
-  if (unsupported !== undefined) return unsupportedBecause(...unsupported);
+  if (unsupported !== undefined)
+    return unsupportedSpellMechanics(...unsupported);
 
   const facts = {
     ...source.spellDefinitionRuleFacts,
@@ -230,6 +231,7 @@ function admitMechanics(
         }),
       ),
       departure: departureFacts(mechanics),
+      mountOfSummoner: mechanics.mount !== undefined,
     },
   };
   const consumed: readonly [
@@ -398,6 +400,7 @@ function resolveSummoning(
         formOrdinal,
         spellCombiningKey,
         departure: summoning.departure,
+        mountOfSummoner: summoning.mountOfSummoner,
       },
     }),
   );
@@ -425,6 +428,7 @@ export const creatureSummoningProfile: SpellProcedureDeclaration<
           whenSummonerDies: Schema.Boolean,
           whenSummonedAgain: Schema.Boolean,
         }),
+        mountOfSummoner: Schema.Boolean,
       }),
     }),
   ),

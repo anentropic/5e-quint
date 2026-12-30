@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "schemaSha256": "bcc62fe022eb96611d45cf2ae1e27e2597d4043c927d2c89de42b5a3cbdc4ad1",
+  "schemaSha256": "29aa14bef53704c640e0f851c0c02746f8e1d8d3402c95c27bdd816fbae358e5",
   "dependencyContractSha256": "221a78f1588867fa3d9978a886c235674fafb22d08a9d4556a7408ae703326ee",
   "cases": [
     {
       "name": "valid published aggregate",
-      "inputSha256": "8c5f32ff4fd0c02c27cc701762760d0b5871b2e6bea65765db2bc6f4a9932bce",
+      "inputSha256": "28db5812ac3bbcf93a6f3ea814b946823642d30b89e43b2c32d4e1c3f816959e",
       "expected": {
         "tag": "accepted"
       }
@@ -423,7 +423,7 @@
     },
     {
       "name": "all canonical dependency fields are checked",
-      "inputSha256": "859ba58aa883614bb4e4899a3bafe7c4bef394a8229c98ae11a49506f7e5431c",
+      "inputSha256": "021adb2ee78ba1354a8b881707ca9decdd9e33a58736c37299962fad21ab9916",
       "expected": {
         "tag": "rejected",
         "issues": [
@@ -2969,7 +2969,7 @@
     },
     {
       "name": "canonical dependency role: unit.mechanics.menu[].options[].monsterId",
-      "inputSha256": "ca188152fb9f89c3bd8ae148d5a3dc2a3740c9db6d86971d49d16748a510a406",
+      "inputSha256": "545aa8b39ac44c29f456b709e5c527332d5fa944e65edddbcfa89d6fd0776c61",
       "expected": {
         "tag": "rejected",
         "issues": [

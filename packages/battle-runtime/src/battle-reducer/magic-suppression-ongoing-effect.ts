@@ -36,7 +36,8 @@ type TrackedOngoingSpellActiveEffect =
           | "enclosingBarrier"
           | "spellShapeShiftedForm"
           | "creatureTypeWardedArea"
-          | "soundlessArea";
+          | "soundlessArea"
+          | "illusoryImage";
       }
     >
   | (BattleActiveEffect & { readonly kind: "condition" });

@@ -133,6 +133,7 @@ import {
 } from "@dnd/surface/surface/unit-catalog-core";
 import type { StatBlockCatalog } from "@dnd/surface/surface/stat-block-catalog-contract";
 import type { StatBlockRecord } from "@dnd/surface/surface/stat-block-types";
+import { statBlockId } from "@dnd/shared/game-facts";
 import type { UnitCatalog } from "@dnd/surface/surface/unit-catalog-core";
 import { battleFeaturePreparedSpellAccesses } from "./battle-feature-prepared-spell-accesses.ts";
 import {
@@ -2139,7 +2140,7 @@ export function characterSpellcasting(input: {
 
   return Result.succeed({
     ...classSpellcastingInitFields(classSpellcastings.success),
-    ...shapeShiftStatBlockFields(
+    ...spellStatBlockFields(
       classSpellcastings.success,
       additionalSpellAccesses.success,
       input.statBlockCatalog,
@@ -2171,28 +2172,41 @@ export function characterSpellcasting(input: {
   });
 }
 
-/** The Stat Blocks that a spell among these takes its forms from, if any does. */
-function shapeShiftStatBlockFields(
-  classes: readonly CharacterBattleClassSpellcastingInit[],
-  additional: Pick<
-    NonNullable<CharacterBattleCreatureInit["spellcasting"]>,
-    "featurePreparedSpells"
-  > & {
-    readonly circleSpellcasting: Pick<
-      NonNullable<CharacterBattleCreatureInit["spellcasting"]>,
-      "druidCircleLandSpells"
-    >;
-  },
+/**
+ * The Stat Blocks for the spells that its classes and their features prepare:
+ * those that the spells name, and those whose forms they can give a creature.
+ */
+function spellStatBlockFields(
+  classSpellcastings: Result.Result.Success<
+    ReturnType<typeof characterBattleClassSpellcastings>
+  >,
+  {
+    featurePreparedSpells,
+    circleSpellcasting,
+  }: Result.Result.Success<
+    ReturnType<typeof characterBattleAdditionalSpellAccesses>
+  >,
   statBlockCatalog: StatBlockCatalog | undefined,
-): { readonly shapeShiftStatBlocks?: readonly StatBlockRecord[] } {
-  const spells: readonly SpellRecord[] = [
-    ...classes.flatMap(({ preparedSpells }) => preparedSpells),
-    ...(additional.featurePreparedSpells ?? []).map(({ spell }) => spell),
-    ...(additional.circleSpellcasting.druidCircleLandSpells?.spells ?? []),
+): Pick<
+  NonNullable<CharacterBattleCreatureInit["spellcasting"]>,
+  "shapeShiftStatBlocks" | "summonableStatBlocks"
+> {
+  if (statBlockCatalog === undefined) return {};
+  const spells = [
+    ...classSpellcastings.flatMap(({ preparedSpells }) => preparedSpells),
+    ...featurePreparedSpells.map(({ spell }) => spell),
+    ...(circleSpellcasting.druidCircleLandSpells?.spells ?? []),
   ];
-  return statBlockCatalog !== undefined && spells.some(givesFormFromCatalog)
-    ? { shapeShiftStatBlocks: statBlockCatalog.listStatBlocks() }
-    : {};
+  const summonableStatBlocks = spellSummonableStatBlocks(
+    spells,
+    statBlockCatalog,
+  );
+  return {
+    ...(summonableStatBlocks.length === 0 ? {} : { summonableStatBlocks }),
+    ...(spells.some(givesFormFromCatalog)
+      ? { shapeShiftStatBlocks: statBlockCatalog.listStatBlocks() }
+      : {}),
+  };
 }
 
 function givesFormFromCatalog({ mechanics }: SpellRecord): boolean {
@@ -2204,6 +2218,25 @@ function givesFormFromCatalog({ mechanics }: SpellRecord): boolean {
         phase.onFail.kind === "transform_target" &&
         phase.onFail.newForm.kind === "catalog_ref",
     )
+  );
+}
+
+/** The Stat Blocks that these spells name for the creatures they make. */
+function spellSummonableStatBlocks(
+  spells: readonly SpellRecord[],
+  statBlockCatalog: StatBlockCatalog,
+): readonly StatBlockRecord[] {
+  const monsterIds = new Set(
+    spells.flatMap(({ mechanics }) =>
+      mechanics.family === "reanimated_creature"
+        ? mechanics.menu.flatMap(({ options }) =>
+            options.map(({ monsterId }) => monsterId),
+          )
+        : [],
+    ),
+  );
+  return [...monsterIds].flatMap((monsterId) =>
+    Option.toArray(statBlockCatalog.getStatBlock(statBlockId(monsterId))),
   );
 }
 

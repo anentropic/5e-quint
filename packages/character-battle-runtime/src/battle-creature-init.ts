@@ -169,8 +169,9 @@ export type CharacterBuildCreatureInput = {
   readonly exhaustionLevel?: CharacterBattleCreatureInit["exhaustionLevel"];
   readonly druidWildShapeAvailableForms?: readonly StatBlockRecord[];
   /**
-   * Where the Stat Blocks are whose forms the character's spells can give a
-   * creature. Without it such a spell isn't offered in battle.
+   * Where the Stat Blocks are that the character's spells name for the creatures
+   * they make, or whose forms they can give a creature. Without it such a spell
+   * isn't offered in battle.
    */
   readonly statBlockCatalog?: StatBlockCatalog;
   readonly ammunitionStocks: readonly CharacterBattleAmmunitionStockInput[];

@@ -1109,6 +1109,8 @@ export function spellAreaChoiceHole(
           | "creatureTypeWardedArea"
           | "sunlightEmission"
           | "soundlessArea"
+          | "movementCostArea"
+          | "illusoryImage"
           | "magicSuppressionEmanation"
           | "magicSuppressionOngoingSpellEffect"
           | "persistentAreaSaveDamage"
@@ -1132,20 +1134,25 @@ export function spellAreaChoiceHole(
     label: `Spell area`,
     sourceProcedureRef: invocation.sourceProcedureRef,
     area:
-      invocation.procedure === "creatureTypeWardedArea"
+      invocation.procedure === "creatureTypeWardedArea" ||
+      invocation.procedure === "illusoryImage"
         ? { ...invocation.targeting, rangeFeet: invocation.rangeFeet }
         : invocation.targeting,
     ...(spellAreaNeedsCasterSight(invocation, chosenBy)
       ? { requiresCasterSight: true as const }
+      : {}),
+    ...(invocation.procedure === "movementCostArea"
+      ? { casterMayExcludeAreas: true as const }
       : {}),
   };
 }
 
 /**
  * Whether the caster picks a point or a space that it must see: Call Lightning
- * "at a point you can see", Black Tentacles "on ground that you can see",
- * Guardian of Faith "in an unoccupied space that you can see". A glyph centers
- * its spell on the creature that triggered it, and nobody picks.
+ * "at a point you can see", Major Image "at a spot that you can see", Black
+ * Tentacles "on ground that you can see", Guardian of Faith "in an unoccupied
+ * space that you can see". A glyph centers its spell on the creature that
+ * triggered it, and nobody picks.
  */
 export function spellAreaNeedsCasterSight(
   invocation: Parameters<typeof spellAreaChoiceHole>[0],
@@ -1154,6 +1161,7 @@ export function spellAreaNeedsCasterSight(
   return (
     invocation.procedure === "repeatableAreaSaveDamage" ||
     invocation.procedure === "creatureTypeWardedArea" ||
+    invocation.procedure === "illusoryImage" ||
     invocation.targeting.kind === "unoccupiedSpaceOriginEmanation" ||
     (invocation.targeting.kind === "pointOriginGroundSquare" &&
       chosenBy === "caster")
@@ -1170,6 +1178,8 @@ export function spellAreaChoiceHoleId(
         | "creatureTypeWardedArea"
         | "sunlightEmission"
         | "soundlessArea"
+        | "movementCostArea"
+        | "illusoryImage"
         | "magicSuppressionEmanation"
         | "magicSuppressionOngoingSpellEffect"
         | "persistentAreaSaveDamage"
@@ -1258,17 +1268,40 @@ export function spellTargetIsLegal(
 
 /**
  * Why a target that {@link spellTargetAdmission} refuses is refused: its answer
- * doesn't say that it is willing, or else what the spell's procedure says.
+ * doesn't say that it is willing, Total Cover blocks it, or the procedure's reason.
  */
 export function spellTargetRefusal(
   otherwise: string,
   ...args: Parameters<typeof spellTargetAdmission>
 ): string {
-  const [, , , invocation] = args;
-  return spellInvocationRequiresKnownWillingTarget(invocation) &&
+  const [state, actorId, targetId, invocation, facts, options] = args;
+  if (
+    spellInvocationRequiresKnownWillingTarget(invocation) &&
     spellTargetSatisfiesNonDispositionRequirements(...args)
-    ? "Spell target must be willing: its answer needs a spellTargetKnownWilling fact."
-    : otherwise;
+  )
+    return "Spell target must be willing: its answer needs a spellTargetKnownWilling fact.";
+  if (
+    spellTargetNonDispositionAdmission(...args) === null &&
+    spellTargetNonDispositionAdmission(
+      state,
+      actorId,
+      targetId,
+      invocation,
+      facts.map((fact) => {
+        if (
+          (fact.kind !== "spellTarget" &&
+            fact.kind !== "spatialMeleeSpellAttackProxyTargetWithinReach") ||
+          fact.cover !== "total"
+        )
+          return fact;
+        const { cover: _cover, ...withoutCover } = fact;
+        return withoutCover;
+      }),
+      options,
+    ) !== null
+  )
+    return "Total Cover prevents directly targeting this spell target.";
+  return otherwise;
 }
 
 function spellTargetNonDispositionAdmission(
@@ -1732,7 +1765,14 @@ export function validateSpellTargetAllocation(
         facts,
       )
     ) {
-      return "Spell target allocation entries must be combatants within the selected spell's supported range.";
+      return spellTargetRefusal(
+        "Spell target allocation entries must be combatants within the selected spell's supported range.",
+        state,
+        actorId,
+        allocation.targetId,
+        invocation,
+        facts,
+      );
     }
     /* v8 ignore stop -- @preserve */
   }
@@ -1858,7 +1898,14 @@ function validateSpellTargetListEntry(
       facts,
     )
   ) {
-    return "Spell targets must be combatants within the selected spell's supported range.";
+    return spellTargetRefusal(
+      "Spell targets must be combatants within the selected spell's supported range.",
+      state,
+      actorId,
+      targetId,
+      invocation,
+      facts,
+    );
   }
   if (
     spellInvocationRequiresKnownWillingTarget(invocation) &&

@@ -60,7 +60,10 @@ import {
   battleWithShapeShiftForms,
   characterShapeShiftForms,
 } from "../character-shape-shift-forms.ts";
-import { characterSummonableCreatures } from "../character-summonable-creatures.ts";
+import {
+  characterSummonableCreatures,
+  spellcastingWithRunnableStatBlocks,
+} from "../character-summonable-creatures.ts";
 import {
   admitCharacterSpellInvocationBindings,
   bindSpellScopedClassFeatures,
@@ -1170,6 +1173,7 @@ function initialBattleState(
     helpAbilityChecks: [],
     grapples: [],
     emanationAuraMembers: [],
+    movementCostAreas: [],
     pendingMeleeHitRetaliatoryDamage: [],
     interruptStack: [],
     legendaryActionWindow: null,
@@ -1616,9 +1620,8 @@ function admitCharacterSpellExecution(input: {
         )[],
       ];
     } {
-  const spellcastingSource = initialAttunementSpellcastingSource(
-    input.combatant,
-    input.runtimeContext,
+  const spellcastingSource = spellcastingWithRunnableStatBlocks(
+    initialAttunementSpellcastingSource(input.combatant, input.runtimeContext),
   );
   const shapeShift = characterShapeShiftForms(spellcastingSource);
   const admitted = admittedSpellActs(

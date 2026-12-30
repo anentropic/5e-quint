@@ -84,6 +84,8 @@ export function spellBattle(input: {
       { readonly kind: "character" }
     >["spellcasting"]
   >["featurePreparedSpells"];
+  /** The Stat Blocks of the creatures the caster's spells make. */
+  readonly casterSummonableStatBlocks?: readonly StatBlockRecord[];
   readonly attack?: Extract<
     CharacterBattleCombatantInit["creatureInit"],
     { readonly kind: "character" }
@@ -233,6 +235,10 @@ export function spellBattle(input: {
           spellbookRitualSpellAccesses: [],
           invocationSpellAccesses: [],
           spellSlots: input.spellSlots ?? [{ spellLevel: 1, count: 2 }],
+          ...optionalProperty(
+            "summonableStatBlocks",
+            input.casterSummonableStatBlocks,
+          ),
           ...optionalProperty(
             "shapeShiftStatBlocks",
             input.casterShapeShiftStatBlocks,

@@ -22,10 +22,13 @@ import {
   IMPOSSIBLE_READIED_SPELL_INSTRUCTION,
   KNOWN_WILLING_INSTRUCTION,
   LINKED_EFFECT_INSTRUCTION,
+  MOVEMENT_COST_AREA_INSTRUCTION,
   MOVEMENT_FACT_INSTRUCTIONS,
   MOVEMENT_TERRAIN_INSTRUCTION,
   NOT_TAKEN_INSTRUCTION,
   NO_TARGET_INSTRUCTION,
+  ILLUSORY_IMAGE_MOVE_INSTRUCTION,
+  ILLUSORY_IMAGE_SPOT_INSTRUCTION,
   PHANTASM_REACH_INSTRUCTION,
   OBJECT_CONTACT_INSTRUCTION,
   OBJECT_IGNITION_INSTRUCTION,
@@ -42,7 +45,9 @@ import {
   SPHERE_TARGETS_INSTRUCTION,
   STOPPED_WALK_INSTRUCTION,
   STRAIGHT_MOVEMENT_INSTRUCTION,
+  REANIMATED_CREATURES_INSTRUCTION,
   SUMMONED_CREATURE_INSTRUCTION,
+  SUMMONED_CREATURE_ORDERS_INSTRUCTION,
   SUNLIGHT_AREA_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
 import type { AttackTargetRequest } from "./battle-target-fact-schema.ts";
@@ -85,6 +90,15 @@ const FACT_INSTRUCTIONS: readonly {
   {
     applies: (hole) => "phantasmReachRequest" in hole,
     instruction: PHANTASM_REACH_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
+      hole.kind === "spellAreaChoice" && hole.area.kind === "visibleSpotCube",
+    instruction: ILLUSORY_IMAGE_SPOT_INSTRUCTION,
+  },
+  {
+    applies: (hole) => "illusoryImageMoveRequest" in hole,
+    instruction: ILLUSORY_IMAGE_MOVE_INSTRUCTION,
   },
   {
     applies: (hole) =>
@@ -183,6 +197,11 @@ const FACT_INSTRUCTIONS: readonly {
   },
   {
     applies: (hole) =>
+      hole.kind === "spellAreaChoice" && hole.casterMayExcludeAreas === true,
+    instruction: MOVEMENT_COST_AREA_INSTRUCTION,
+  },
+  {
+    applies: (hole) =>
       hole.kind === "spellAreaChoice" &&
       hole.spellCreatedLightOverlapChoices !== undefined,
     instruction: SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
@@ -207,6 +226,14 @@ const FACT_INSTRUCTIONS: readonly {
   {
     applies: (hole) => hole.kind === "summonedCreaturePlacement",
     instruction: SUMMONED_CREATURE_INSTRUCTION,
+  },
+  {
+    applies: (hole) => hole.kind === "reanimatedCreatures",
+    instruction: REANIMATED_CREATURES_INSTRUCTION,
+  },
+  {
+    applies: (hole) => hole.kind === "summonedCreatureOrders",
+    instruction: SUMMONED_CREATURE_ORDERS_INSTRUCTION,
   },
 ];
 

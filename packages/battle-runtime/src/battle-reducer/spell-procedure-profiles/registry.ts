@@ -22,6 +22,8 @@ import { conditionImmunityAndTurnStartTemporaryHitPointsProfile } from "./condit
 import { savingThrowAdvantageAndMaximizedHealingProfile } from "./saving-throw-advantage-and-maximized-healing.ts";
 import { creatureTypeWardedAreaProfile } from "./creature-type-warded-area.ts";
 import { soundlessAreaProfile } from "./soundless-area.ts";
+import { movementCostAreaProfile } from "./movement-cost-area.ts";
+import { illusoryImageProfile } from "./illusory-image.ts";
 import { spellDamageZeroHitPointProtectionProfile } from "./damage-zero-hit-point-protection.ts";
 import { mistCloudFormProfile } from "./mist-cloud-form.ts";
 import { unhinderedMovementProfile } from "./unhindered-movement.ts";
@@ -80,6 +82,7 @@ import { scalarBuffProfile } from "./scalar-buff.ts";
 import { seeInvisibleObserverSightProfile } from "./see-invisible-observer-sight.ts";
 import { selfTransformationModeProfile } from "./self-transformation-mode.ts";
 import { selfTeleportProfile } from "./self-teleport.ts";
+import { creatureReanimationProfile } from "./creature-reanimation.ts";
 import { creatureSummoningProfile } from "./creature-summoning.ts";
 import { accompaniedTeleportationProfile } from "./accompanied-teleportation.ts";
 import { triggeredArmorDefenseProfile } from "./triggered-armor-defense.ts";
@@ -700,6 +703,14 @@ const creatureSummoningRegistration: CreatureSummoningRegistration =
     creatureSummoningProfile,
   );
 
+type CreatureReanimationRegistration = RegisteredProfileDeclaration<
+  typeof creatureReanimationProfile
+>;
+const creatureReanimationRegistration: CreatureReanimationRegistration =
+  registeredSpellProcedureDeclaration<typeof creatureReanimationProfile>(
+    creatureReanimationProfile,
+  );
+
 type AccompaniedTeleportationRegistration = RegisteredProfileDeclaration<
   typeof accompaniedTeleportationProfile
 >;
@@ -955,12 +966,28 @@ const sunlightEmissionRegistration: SunlightEmissionRegistration =
     sunlightEmissionProfile,
   );
 
+type MovementCostAreaRegistration = RegisteredProfileDeclaration<
+  typeof movementCostAreaProfile
+>;
+const movementCostAreaRegistration: MovementCostAreaRegistration =
+  registeredSpellProcedureDeclaration<typeof movementCostAreaProfile>(
+    movementCostAreaProfile,
+  );
+
 type SoundlessAreaRegistration = RegisteredProfileDeclaration<
   typeof soundlessAreaProfile
 >;
 const soundlessAreaRegistration: SoundlessAreaRegistration =
   registeredSpellProcedureDeclaration<typeof soundlessAreaProfile>(
     soundlessAreaProfile,
+  );
+
+type IllusoryImageRegistration = RegisteredProfileDeclaration<
+  typeof illusoryImageProfile
+>;
+const illusoryImageRegistration: IllusoryImageRegistration =
+  registeredSpellProcedureDeclaration<typeof illusoryImageProfile>(
+    illusoryImageProfile,
   );
 
 type MagicSuppressionEmanationRegistration = RegisteredProfileDeclaration<
@@ -1149,6 +1176,7 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
     fallingCreatureMitigationReactionRegistration,
   selfTeleport: selfTeleportRegistration,
   creatureSummoning: creatureSummoningRegistration,
+  creatureReanimation: creatureReanimationRegistration,
   accompaniedTeleportation: accompaniedTeleportationRegistration,
   selfTransformationMode: selfTransformationModeRegistration,
   grantedAreaSaveDamageAction: grantedAreaSaveDamageActionRegistration,
@@ -1186,6 +1214,8 @@ const REGISTERED_INVOCATION_SPELL_PROCEDURE_DECLARATIONS = {
   creatureTypeWardedArea: creatureTypeWardedAreaRegistration,
   sunlightEmission: sunlightEmissionRegistration,
   soundlessArea: soundlessAreaRegistration,
+  movementCostArea: movementCostAreaRegistration,
+  illusoryImage: illusoryImageRegistration,
   magicSuppressionEmanation: magicSuppressionEmanationRegistration,
   compelledNextTurnBehavior: compelledNextTurnBehaviorRegistration,
   spellCastInterruptionReaction: spellCastInterruptionReactionRegistration,

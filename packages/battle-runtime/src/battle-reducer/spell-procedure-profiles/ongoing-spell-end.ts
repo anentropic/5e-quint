@@ -977,7 +977,8 @@ type TrackedDispellableOngoingSpellActiveEffect = Extract<
       | "spatialMeleeSpellAttackProxy"
       | SpellOnItsTargetEffect["kind"]
       | "creatureTypeWardedArea"
-      | "soundlessArea";
+      | "soundlessArea"
+      | "illusoryImage";
   }
 >;
 
@@ -1936,7 +1937,8 @@ function trackedActiveEffectSourceSpellLevel(
   if (
     isSpellOnItsTarget(effect) ||
     effect.kind === "creatureTypeWardedArea" ||
-    effect.kind === "soundlessArea"
+    effect.kind === "soundlessArea" ||
+    effect.kind === "illusoryImage"
   ) {
     return effect.sourceSpellLevel;
   }
@@ -2080,7 +2082,8 @@ function isTrackedDispellableOngoingSpellActiveEffect(
     effect.kind === "spatialMeleeSpellAttackProxy" ||
     isSpellOnItsTarget(effect) ||
     effect.kind === "creatureTypeWardedArea" ||
-    effect.kind === "soundlessArea"
+    effect.kind === "soundlessArea" ||
+    effect.kind === "illusoryImage"
   );
 }
 

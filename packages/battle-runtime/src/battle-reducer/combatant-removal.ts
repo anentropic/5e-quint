@@ -1,5 +1,6 @@
 import { trueFormOrigin } from "../active-effect/assumed-form.ts";
 import { battleWithoutMonsterHoldsWhere } from "./monster-holds.ts";
+import { creatureOnFoot } from "./mounted-combat.ts";
 import { removeFromInitiative } from "@dnd/shared-algebras/initiative-algebra";
 import * as Option from "effect/Option";
 import { Result } from "effect";
@@ -73,6 +74,9 @@ function effectWithoutRemovedMembers(
   ) {
     return { ...effect, insideIds: remaining(effect.insideIds) };
   }
+  if (effect.kind === "illusoryImage") {
+    return { ...effect, discernedByIds: remaining(effect.discernedByIds) };
+  }
   return effect.kind === "magicSuppressionEmanation"
     ? {
         ...effect,
@@ -136,7 +140,10 @@ export function removeCombatantsFromBattle(input: {
       .map(([id, combatant]) => [
         id,
         {
-          ...combatant,
+          ...(combatant.riding !== undefined &&
+          removeIds.has(combatant.riding.mountId)
+            ? creatureOnFoot(combatant)
+            : combatant),
           deathTime: deathTimeAfterRemoval(
             combatant.deathTime,
             settled,

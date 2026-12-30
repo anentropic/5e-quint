@@ -1,4 +1,5 @@
 import { battleResolutionHolesForTest } from "./battle-runtime.test-support.ts";
+import { imageFill } from "./illusory-image.test-support.ts";
 import {
   characterLevel,
   PositiveInteger,
@@ -361,7 +362,9 @@ function catalogFrontierFills(input: {
                 : sleetStormAreaFill(hole)
               : input.procedure === "persistentAreaSaveConditionEscape"
                 ? webAreaFill(hole)
-                : undefined;
+                : input.procedure === "illusoryImage"
+                  ? imageFill(hole)
+                  : undefined;
       if (fill === undefined) return undefined;
       fills.push(fill);
       continue;
@@ -684,6 +687,7 @@ describe("spell cast hole frontier catalog", () => {
         "enclosingBarrier: [targetChoice] -> [targetChoice]",
         "fixedCostMovementReplacement: [spellTargetList] -> [spellTargetList]",
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] -> [spellTargetList]",
+        "illusoryImage: [spellAreaChoice] -> [spellAreaChoice]",
         "magicalDarknessPointOrigin: [spellAreaChoice] -> [spellAreaChoice]",
         "meleeHitRetaliatoryDamage: [damageTypeChoice] -> [damageTypeChoice]",
         "mistCloudForm: [spellTargetList] -> [spellTargetList]",
@@ -775,6 +779,7 @@ describe("spell cast hole frontier catalog", () => {
         "enclosingBarrier: [targetChoice] => [targetChoice] -> resolved",
         "fixedCostMovementReplacement: [spellTargetList] => [spellTargetList] -> resolved",
         "grantedAreaSaveDamageAction: [spellTargetList, damageTypeChoice] => [spellTargetList] -> [damageTypeChoice] -> resolved",
+        "illusoryImage: [spellAreaChoice] => [spellAreaChoice] -> resolved",
         "magicalDarknessPointOrigin: [spellAreaChoice] => [spellAreaChoice] -> unsupported",
         "meleeHitRetaliatoryDamage: [damageTypeChoice] => [damageTypeChoice] -> resolved",
         "mistCloudForm: [spellTargetList] => [spellTargetList] -> resolved",

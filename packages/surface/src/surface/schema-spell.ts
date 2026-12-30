@@ -1243,6 +1243,7 @@ type EffectAtom =
     }
   | { readonly kind: "kill_target" }
   | { readonly kind: "end_current_effect" }
+  | { readonly kind: "creature_discerns_illusion" }
   | {
       readonly kind: "repeat_save_for_condition";
       readonly condition: Condition;
@@ -2176,7 +2177,10 @@ type EffectAtom =
       readonly kind: "reposition_attachment";
       readonly maxMoveFeet?: number;
       readonly destination?: {
-        readonly kind: "visible_unoccupied_space" | "visible_space";
+        readonly kind:
+          | "visible_unoccupied_space"
+          | "visible_space"
+          | "spot_within_spell_range";
         readonly chooser: "caster";
       };
     }
@@ -3000,6 +3004,8 @@ export const TargetSelectionSchema = Schema.Union([
 
 export const AreaOriginSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("point_within_range") }),
+  // "a spot that you can see within range" (Major Image).
+  Schema.Struct({ kind: Schema.Literal("visible_point_within_range") }),
   // "a point within range ... Alternatively, you cast the spell on an object
   // that isn't being worn or carried" (Daylight): on the object, the area is an
   // Emanation that moves with it.
@@ -3569,6 +3575,9 @@ export const OngoingTriggerSchema = Schema.Union([
     cost: OngoingActionCostSchema,
   }),
   Schema.Struct({ kind: Schema.Literal("on_creature_studies") }),
+  // "Physical interaction with the image reveals it to be an illusion" (Major
+  // Image): touching it, or anything passing through it.
+  Schema.Struct({ kind: Schema.Literal("on_physical_interaction") }),
 ]);
 
 export const OngoingPredicateSchema = Schema.Union([
@@ -3938,6 +3947,9 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
         }),
         Schema.Struct({ kind: Schema.Literal("kill_target") }),
         Schema.Struct({ kind: Schema.Literal("end_current_effect") }),
+        // "If a creature discerns the illusion for what it is, the creature can
+        // see through the image" (Major Image). The spell goes on for the others.
+        Schema.Struct({ kind: Schema.Literal("creature_discerns_illusion") }),
         Schema.Struct({
           kind: Schema.Literal("repeat_save_for_condition"),
           condition: ConditionSchema,
@@ -5106,6 +5118,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
               kind: Schema.Literals([
                 "visible_unoccupied_space",
                 "visible_space",
+                "spot_within_spell_range",
               ]),
               chooser: Schema.Literal("caster"),
             }),
@@ -9106,16 +9119,20 @@ export const CreatureDismissalSchema = Schema.Struct({
   leavesBehind: optionalExact(Schema.Literals(["equipment", "nothing"])),
 });
 
-export const SpawnedCreatureMountSchema = Schema.Struct({
-  riderPermission: Schema.Literal("caster_or_chosen_creature"),
-  hourlyTravelMiles: optionalExact(PositiveIntegerSchema),
-  createdEquipment: optionalExact(
-    Schema.Struct({
-      items: nonEmpty(Schema.Literals(["saddle", "bit", "bridle"])),
-      vanishesIfCarriedMoreThanFeetFromCreature: PositiveIntegerSchema,
-    }),
-  ),
-});
+export const SpawnedCreatureMountSchema = Schema.Union([
+  Schema.Struct({
+    riderPermission: Schema.Literal("caster_or_chosen_creature"),
+    hourlyTravelMiles: optionalExact(PositiveIntegerSchema),
+    createdEquipment: optionalExact(
+      Schema.Struct({
+        items: nonEmpty(Schema.Literals(["saddle", "bit", "bridle"])),
+        vanishesIfCarriedMoreThanFeetFromCreature: PositiveIntegerSchema,
+      }),
+    ),
+  }),
+  // SRD 5.2.1 "Controlling a Mount", while this creature rides it.
+  Schema.Struct({ controlledWhileRiddenBy: Schema.Literal("caster") }),
+]);
 
 export const TemplatedCapacitySchema = Schema.Struct({
   kind: Schema.Literal("caster_ability_modifier"),
@@ -9153,9 +9170,13 @@ export const ReanimationCreatureCount = PositiveIntegerSchema.pipe(
 );
 export type ReanimationCreatureCount = typeof ReanimationCreatureCount.Type;
 
+/** What a reanimated creature is made from, of the remains the spell targets. */
+export const ReanimatedRemainsSchema = Schema.Literals(["bones", "corpse"]);
+
 export const ReanimationSlotOptionSchema = Schema.Struct({
   monsterId: surfaceStatBlockDependency(Schema.String, "monster-reference"),
   count: ReanimationCreatureCount,
+  remains: ReanimatedRemainsSchema,
 });
 
 export const ReanimationSlotEntrySchema = Schema.Struct({
