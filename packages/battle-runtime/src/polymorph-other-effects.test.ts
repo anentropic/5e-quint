@@ -77,6 +77,7 @@ import {
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 
 const DIRE_WOLF = "stat_block_dire_wolf";
+const GIANT_CRAB = "stat_block_giant_crab";
 const RAT = "stat_block_rat";
 
 const without = (session: BattleRuntimeSession, id: CombatantId) =>
@@ -120,6 +121,17 @@ describe("a creature that leaves the battle", () => {
     expect(formOf(left)).toBeNull();
     expect(creatureOf(left)).toMatchObject({ hp: 40, tempHp: 0 });
     expect(creatureOf(left).trueForm).toBeUndefined();
+    expectReopens(left);
+  });
+
+  test("takes along the grapple of a Beast's own attack", () => {
+    const battle = polymorphBattle({ extraTargetIds: [polymorphBystanderId] });
+    const crab = untilTurnOf(polymorphed(battle, GIANT_CRAB), spellTargetId);
+    const holding = settledSession(hitWith(crab, polymorphBystanderId, [[1]]));
+    expect(holding.state.grapples).toHaveLength(1);
+    const left = without(holding, spellCasterId);
+    expect(formOf(left)).toBeNull();
+    expect(left.state.grapples).toEqual([]);
     expectReopens(left);
   });
 

@@ -38,16 +38,13 @@ import {
   type CombatantId,
 } from "../identity.ts";
 import { optionalProperty } from "../optional-property.ts";
-import {
-  refreshStatBlockStartTurnExecution,
-  statBlockProcedureBinding,
-} from "../stat-block-execution-state.ts";
+import { refreshStatBlockStartTurnExecution } from "../stat-block-execution-state.ts";
 import { statBlockCombatantFromTemplate } from "../stat-block-combatant-template.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import { battleWithCreature } from "./battle-with-creature.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
-import { applyTemporaryHitPoints } from "./damage-apply.ts";
 import { battleCreatureType } from "./domain-helpers.ts";
+import { actorHasStatBlockProcedure } from "./stat-block-execution-for-actor.ts";
 import { battleWithoutMistCloudForms } from "./mist-cloud-form-end.ts";
 import { combatantsAfterConcentrationSpellEffectsEndedIfNoEffects } from "./spell-condition-effects-helpers.ts";
 
@@ -88,6 +85,7 @@ export function battleWithShapeShiftedCreature(input: {
   });
   const { initialization, origin } = admission;
   const formHitPoints = initialization.maxHp;
+  const formGaveTemporaryHitPoints = target.tempHp <= formHitPoints;
   const { inLights, ...shared } = owner;
   const shifted: BattleCreatureState = {
     ...shared,
@@ -103,14 +101,14 @@ export function battleWithShapeShiftedCreature(input: {
     size: initialization.size,
     ammunitionStocks: [],
     activeOngoingFeatureOccurrences: new Map(),
-    tempHp: applyTemporaryHitPoints(target, formHitPoints).tempHp,
+    tempHp: formGaveTemporaryHitPoints ? formHitPoints : target.tempHp,
     trueForm: {
       origin: owner.origin,
       armorClass: owner.armorClass,
       size: owner.size,
       ammunitionStocks: owner.ammunitionStocks,
       ...optionalProperty("inLights", inLights),
-      formGaveTemporaryHitPoints: target.tempHp <= formHitPoints,
+      formGaveTemporaryHitPoints,
     },
   };
   return battleWithTurnResourcesOfCurrentForm({
@@ -200,7 +198,7 @@ function battleWithHeldAttacksOfCurrentForms(state: BattleState): BattleState {
     return (
       actor === undefined ||
       response.kind !== "attack" ||
-      creatureHasAttack(actor, response.selection.procedureRef)
+      creatureHasAttack(state, actor, response.selection.procedureRef)
     );
   });
   return kept.length === state.readiedResponses.size
@@ -209,12 +207,13 @@ function battleWithHeldAttacksOfCurrentForms(state: BattleState): BattleState {
 }
 
 function creatureHasAttack(
-  { origin }: BattleCreatureState,
+  state: BattleState,
+  actor: BattleCreatureState,
   procedureRef: BattleProcedureExecutionRef,
 ): boolean {
   return isBattleStatBlockProcedureExecutionRef(procedureRef)
-    ? originHasStatBlockProcedure(origin, procedureRef)
-    : origin.kind === "character";
+    ? actorHasStatBlockProcedure(state, actor, procedureRef)
+    : actor.origin.kind === "character";
 }
 
 function battleWithSettledShapeShift(
@@ -243,7 +242,7 @@ function battleWithTurnResourcesOfCurrentForm(state: BattleState): BattleState {
   if (actor === undefined) return state;
   const { actionResources } = state.currentTurnResources;
   const remaining = actionResources.filter((resource) =>
-    resourceIsOfCurrentForm(resource, actor),
+    resourceIsOfCurrentForm(state, resource, actor),
   );
   if (remaining.length === actionResources.length) return state;
   const currentTurnResources: BattleTurnResources = {
@@ -253,31 +252,16 @@ function battleWithTurnResourcesOfCurrentForm(state: BattleState): BattleState {
   return { ...state, currentTurnResources };
 }
 
-function originHasStatBlockProcedure(
-  origin: BattleCreatureState["origin"],
-  procedureRef: BattleStatBlockProcedureExecutionRef,
-): boolean {
-  const executions =
-    origin.kind === "statBlock"
-      ? [origin.execution]
-      : (origin.druidWildShapeAvailableForms ?? []).map(
-          ({ execution }) => execution,
-        );
-  return executions.some(
-    (execution) =>
-      statBlockProcedureBinding(execution, procedureRef) !== undefined,
-  );
-}
-
 function resourceIsOfCurrentForm(
+  state: BattleState,
   resource: RuntimeActionResource,
-  { origin }: BattleCreatureState,
+  actor: BattleCreatureState,
 ): boolean {
   const statBlockGives = ({
     sourceProcedureRef,
   }: {
     readonly sourceProcedureRef: BattleStatBlockProcedureExecutionRef;
-  }) => originHasStatBlockProcedure(origin, sourceProcedureRef);
+  }) => actorHasStatBlockProcedure(state, actor, sourceProcedureRef);
   return Match.value(resource).pipe(
     Match.discriminatorsExhaustive("source")({
       turn: () => true,
@@ -285,8 +269,8 @@ function resourceIsOfCurrentForm(
       spellEffect: () => true,
       statBlockMultiattack: statBlockGives,
       statBlockHitGrantedAttack: statBlockGives,
-      classFeatureExtraAttack: () => origin.kind === "character",
-      monkFocusFlurryOfBlows: () => origin.kind === "character",
+      classFeatureExtraAttack: () => actor.origin.kind === "character",
+      monkFocusFlurryOfBlows: () => actor.origin.kind === "character",
     }),
   );
 }
