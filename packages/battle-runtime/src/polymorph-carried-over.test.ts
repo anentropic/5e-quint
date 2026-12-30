@@ -1,6 +1,6 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-save-gated-shape-shift
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.SAVE_GATED_SHAPE_SHIFT
-// What a creature had or did when Polymorph changed it. ASSUMPTIONS.md A219.
+// What a creature had or did when Polymorph changed it. ASSUMPTIONS.md A221.
 // RAW: .references/srd-5.2.1/spells.md, "Polymorph"; rules-glossary.md,
 // "Shape-Shifting" ("any ongoing effects on you—conditions, spells, curses, and
 // the like—carry over from one form to the other. You revert to your true form

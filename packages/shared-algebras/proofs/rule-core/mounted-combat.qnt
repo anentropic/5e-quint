@@ -37,7 +37,7 @@
 // (ASSUMPTIONS.md A213), and so is that a misty cloud neither carries a rider
 // nor rides, that a barrier around one of the two parts them, and that a rider
 // that vanishes leaves its mount behind. So is that a mount in a Beast's form
-// carries nobody (ASSUMPTIONS.md A219). Whether the mount is willing, has the
+// carries nobody (ASSUMPTIONS.md A221). Whether the mount is willing, has the
 // anatomy otherwise and is within 5 feet, and where a rider lands, are the
 // table's facts.
 

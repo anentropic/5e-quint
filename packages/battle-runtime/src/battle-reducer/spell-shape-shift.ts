@@ -53,7 +53,7 @@ import { combatantsAfterConcentrationSpellEffectsEndedIfNoEffects } from "./spel
 
 /**
  * The battle once the creature has taken the form. A new form replaces the one
- * it has: an earlier spell's, Wild Shape's or a cloud's (ASSUMPTIONS.md A219).
+ * it has: an earlier spell's, Wild Shape's or a cloud's (ASSUMPTIONS.md A221).
  */
 export function battleWithShapeShiftedCreature(input: {
   readonly state: BattleState;
@@ -193,7 +193,7 @@ export function battleWithoutEndedShapeShifts(state: BattleState): BattleState {
   );
 }
 
-/** A held attack goes with the form that would make it (ASSUMPTIONS.md A219). */
+/** A held attack goes with the form that would make it (ASSUMPTIONS.md A221). */
 function battleWithHeldAttacksOfCurrentForms(state: BattleState): BattleState {
   const kept = [...state.readiedResponses].filter(([actorId, { response }]) => {
     const actor = state.combatants.get(actorId);

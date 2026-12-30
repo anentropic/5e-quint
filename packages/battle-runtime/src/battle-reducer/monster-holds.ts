@@ -216,16 +216,24 @@ export function normalizeBattleMonsterHolds(state: BattleState): BattleState {
             link.targetId === hostId,
         )
       : barrierSeparates(state, hostId, effect.sourceCombatantId) ||
-        !actorHasStatBlockProcedure(
-          state,
-          state.combatants.get(effect.sourceCombatantId),
-          effect.sourceProcedureRef,
-        ) ||
+        monsterIsInFormWithoutAttack(state, effect) ||
         [hostId, effect.sourceCombatantId].some(
           (id) =>
             !isAliveInBattle(state, id) ||
             combatantIsAwayFromBattlefield(state.combatants.get(id)),
         ),
+  );
+}
+
+/** Whether a spell's form took the attack that attached the monster. */
+function monsterIsInFormWithoutAttack(
+  state: BattleState,
+  { sourceCombatantId, sourceProcedureRef }: MonsterHoldEffect,
+): boolean {
+  const monster = state.combatants.get(sourceCombatantId);
+  return (
+    monster?.trueForm !== undefined &&
+    !actorHasStatBlockProcedure(state, monster, sourceProcedureRef)
   );
 }
 

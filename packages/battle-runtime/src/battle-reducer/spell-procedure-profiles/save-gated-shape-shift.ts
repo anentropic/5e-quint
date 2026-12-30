@@ -302,7 +302,7 @@ function admitMechanics(
 /**
  * The highest Challenge Rating the target's form can have: its own, or its
  * level if it has none. A creature with neither can only become a Beast of
- * Challenge Rating 0 (ASSUMPTIONS.md A219).
+ * Challenge Rating 0 (ASSUMPTIONS.md A221).
  */
 function formChallengeRatingLimit(target: BattleCreatureState): number {
   const origin = trueFormOrigin(target);

@@ -468,7 +468,7 @@ export function normalizeBattleGrapples(state: BattleState): BattleState {
 /**
  * Whether the grappler still has what it grapples with: a form that ends or
  * changes takes its attacks with it, and a creature that a spell put in a
- * Beast's form doesn't have its own hands (ASSUMPTIONS.md A219).
+ * Beast's form doesn't have its own hands (ASSUMPTIONS.md A221).
  */
 function grapplerHasWhatItGrapplesWith(
   state: CombatantConditionsBattle,

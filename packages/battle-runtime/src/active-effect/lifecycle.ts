@@ -116,7 +116,7 @@ export function battleCreatureWithSpellActiveEffects(
 /**
  * The creature that this damage reaches. Damage that takes the last of its
  * Temporary Hit Points ends its form, so what is left of the damage falls on
- * the creature in its true form (ASSUMPTIONS.md A219). If it cast the spell on
+ * the creature in its true form (ASSUMPTIONS.md A221). If it cast the spell on
  * itself, it has nothing left to concentrate on.
  */
 export function creatureTakingDamage(

@@ -155,6 +155,7 @@ export const SPELL_PROCEDURE_EXPOSURE = {
   ),
   makeStable: refineOperations("spellOperations", "makeStable"),
   reviveDeadCreature: refineOperations("spellOperations", "reviveDeadCreature"),
+  curseRemoval: refineOperations("spellOperations", "curseRemoval"),
   markedDamageRider: refineOperations(
     "spellOperations",
     "markedDamageRider.cast",

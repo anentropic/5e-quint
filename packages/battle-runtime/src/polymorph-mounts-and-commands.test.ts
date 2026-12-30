@@ -1,7 +1,7 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-save-gated-shape-shift
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.SAVE_GATED_SHAPE_SHIFT
 // Polymorph on a rider, on its steed, and on a caster with an image or
-// reanimated creatures to command. ASSUMPTIONS.md A219.
+// reanimated creatures to command. ASSUMPTIONS.md A221.
 import { describe, expect, test } from "vitest";
 
 import {

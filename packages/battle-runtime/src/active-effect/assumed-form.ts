@@ -56,7 +56,7 @@ export function creatureReturnedToTrueForm(
 
 /**
  * The creature once other Temporary Hit Points have replaced those it had. They
- * don't vanish with its form (ASSUMPTIONS.md A219).
+ * don't vanish with its form (ASSUMPTIONS.md A221).
  */
 export function creatureWithOtherTemporaryHitPoints(
   creature: BattleCreatureState,

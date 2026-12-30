@@ -2,7 +2,7 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.SAVE_GATED_SHAPE_SHIFT
 // A creature that Polymorph changed, among the other things a battle holds:
 // other spells, holds, features, and creatures that come and go. ASSUMPTIONS.md
-// A219.
+// A221.
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { Hp } from "@dnd/shared/types";
 import { statBlockId } from "@dnd/shared/game-facts";
