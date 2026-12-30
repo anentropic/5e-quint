@@ -6,14 +6,16 @@ module battleRuntimeSaveGatedShapeShiftMbt {
 
   // RAW anchor: .references/srd-5.2.1/spells.md, Polymorph.
   //
-  // A wizard casts Polymorph on itself, a fighter or an ogre, each with a limit
+  // The caster casts Polymorph on itself, a fighter or an ogre, each with a limit
   // of its own on the Beasts it can become, and picks a Beast the limit allows
-  // or doesn't. The wizard and the fighter also hit with a sword while they
+  // or doesn't. The caster and the fighter also hit with a sword while they
   // have their own form, which takes Temporary Hit Points off a Beast and can
-  // break the wizard's Concentration. The wizard, who is a cleric too, can also
-  // cast Sacred Flame, whose Potent Spellcasting gives a creature Temporary Hit
-  // Points of its own (classes.md, "Improved Blessed Strikes"). The runtime refuses the forms that the
-  // model refuses, offers the acts that the model allows, and gives every
+  // break the caster's Concentration. The caster can also cast Sacred Flame,
+  // whose Potent Spellcasting gives a creature Temporary Hit Points of its own
+  // (classes.md, "Improved Blessed Strikes"). So the runtime plays it as a level
+  // 14 cleric with Polymorph prepared. That spell isn't on the cleric's list, but
+  // how the caster came by it isn't modelled. The runtime refuses the forms that
+  // the model refuses, offers the acts that the model allows, and gives every
   // creature the form and the Hit Points that the model does.
 
   pure val CASTER = "caster"
@@ -123,7 +125,7 @@ module battleRuntimeSaveGatedShapeShiftMbt {
     ),
   }
 
-  // A sword's hit, for the number on its die. The wizard can lose its
+  // A sword's hit, for the number on its die. The caster can lose its
   // Concentration to one.
   action doSwordHit = all {
     qState.qOffersSword,

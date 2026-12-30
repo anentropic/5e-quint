@@ -93,10 +93,13 @@ const creatureNames = ["caster", "fighter", "ogre"] as const;
 const beastNames = ["rat", "dire_wolf", "giant_scorpion", "mammoth"] as const;
 const OGRE = "stat_block_ogre";
 const RAT = "stat_block_rat";
-/** More than the wizard can cast in the steps of one trace. */
+/** More than the caster can cast in the steps of one trace. */
 const CASTS = 6;
 const HIT_POINTS = 100;
-/** The level from which Potent Spellcasting gives Temporary Hit Points. */
+/**
+ * The level from which Potent Spellcasting gives Temporary Hit Points. The
+ * caster is only a cleric: a level 7 wizard too would be past level 20.
+ */
 const CLERIC_LEVEL = 14;
 /** The caster's Wisdom modifier, which Sacred Flame's damage has added. */
 const WISDOM_MODIFIER = 3;
