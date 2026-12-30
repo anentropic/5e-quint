@@ -132,6 +132,14 @@ function shapeShiftPhase(
   );
 }
 
+/** Whether the spell gives its target a form from the Stat Block catalog. */
+export function spellGivesCatalogForm(mechanics: SpellMechanics): boolean {
+  return (
+    mechanics.family === "activation" &&
+    shapeShiftPhase(mechanics)?.onFail.newForm.kind === "catalog_ref"
+  );
+}
+
 /** The save, except for its ability, which any spell of the kind can pick. */
 function gateIsSupported({
   ability: _ability,

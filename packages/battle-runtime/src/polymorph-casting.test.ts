@@ -43,6 +43,11 @@ import {
 import { spellRecord } from "./unit-profile-admission-spell-record.test-support.ts";
 
 const DIRE_WOLF = "stat_block_dire_wolf";
+const OUT_OF_SIGHT = {
+  hasSightLine: false,
+  illumination: "darkness",
+  obscuredBy: "heavyObscurement",
+} as const;
 
 describe("Polymorph's target", () => {
   const session = polymorphBattle();
@@ -57,13 +62,14 @@ describe("Polymorph's target", () => {
     spellTargetId,
   );
 
-  test("is one the table reports within 60 feet and not behind Total Cover", () => {
+  test("is one the table reports in sight, within 60 feet and not behind Total Cover", () => {
     const [seen] = chosen.spatialFacts ?? [];
     expect(tryAnswer(asked, chosen).tag).toBe("accepted");
     for (const spatialFacts of [
       [],
       [{ ...seen, distanceFeet: movementFeet(61) }],
       [{ ...seen, cover: "total" }],
+      [{ ...seen, targetSightFacts: OUT_OF_SIGHT }],
       [{ ...seen, targetId: spellCasterId }],
     ])
       expect(

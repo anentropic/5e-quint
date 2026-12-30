@@ -17,6 +17,7 @@ import {
   begun,
   commandAct,
   openedPlay,
+  playedThrough,
   type BattlePlay,
 } from "./battle-play.test-support.ts";
 import {
@@ -37,14 +38,14 @@ import {
   acted,
   effectKinds,
   sessionWithState,
+  settledSession,
 } from "./gaseous-form.test-support.ts";
+import { offered } from "./mounted-combat.test-support.ts";
 import {
   addBattleRuntimeCombatant,
   battleAreaId,
   discoverBattleActs,
   removeBattleRuntimeCombatants,
-  restoreBattleRuntimeContinuation,
-  retainBattleRuntimeContinuation,
   type BattleRuntimeSession,
   type BattleState,
   type CombatantId,
@@ -57,7 +58,7 @@ import {
   polymorphBattle,
   polymorphBystanderId,
   polymorphed,
-  settled,
+  expectReopens,
   untilTurnOf,
 } from "./polymorph.test-support.ts";
 import {
@@ -66,6 +67,7 @@ import {
 } from "./unit-profile-admission-catalog.test-support.ts";
 import {
   characterCreature,
+  requireHole,
   zeroAbilityWeaponAttack,
 } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import {
@@ -76,15 +78,6 @@ import { spellRecord } from "./unit-profile-admission-spell-record.test-support.
 
 const DIRE_WOLF = "stat_block_dire_wolf";
 const RAT = "stat_block_rat";
-
-const reopened = (session: BattleRuntimeSession) =>
-  Result.isSuccess(
-    restoreBattleRuntimeContinuation(
-      structuredClone(
-        Result.getOrThrow(retainBattleRuntimeContinuation(session, null)),
-      ),
-    ),
-  );
 
 const without = (session: BattleRuntimeSession, id: CombatantId) =>
   Result.getOrThrow(
@@ -127,7 +120,7 @@ describe("a creature that leaves the battle", () => {
     expect(formOf(left)).toBeNull();
     expect(creatureOf(left)).toMatchObject({ hp: 40, tempHp: 0 });
     expect(creatureOf(left).trueForm).toBeUndefined();
-    expect(reopened(left)).toBe(true);
+    expectReopens(left);
   });
 
   test("takes its form along when it is the Beast", () => {
@@ -135,7 +128,7 @@ describe("a creature that leaves the battle", () => {
       polymorphBattle({ extraTargetIds: [polymorphBystanderId] }),
       DIRE_WOLF,
     );
-    expect(reopened(without(wolf, spellTargetId))).toBe(true);
+    expectReopens(without(wolf, spellTargetId));
   });
 });
 
@@ -154,7 +147,7 @@ test("another caster's form replaces the first, whose casting is over", () => {
   expect(formOf(wolf)).toBe(DIRE_WOLF);
   expect(creatureOf(wolf, spellCasterId).concentration).toBeNull();
   expect(creatureOf(wolf, polymorphBystanderId).concentration).not.toBeNull();
-  expect(reopened(wolf)).toBe(true);
+  expectReopens(wolf);
 });
 
 test("a Druid in Wild Shape becomes the Beast, and then itself, not the first form", () => {
@@ -189,7 +182,7 @@ describe("a spell from before", () => {
       openedPlay(session),
       spellAct({ session, spellId: "haste", slotLevel: 3 }),
     );
-    const hasted = settled(
+    const hasted = settledSession(
       answered(
         asked,
         knownWillingSpellTargetFill(
@@ -202,7 +195,7 @@ describe("a spell from before", () => {
     );
     const wolf = polymorphed(untilTurnOf(hasted, spellCasterId), DIRE_WOLF);
     expect(effectKinds(wolf.state, spellTargetId)).toContain("speedModifier");
-    expect(reopened(wolf)).toBe(true);
+    expectReopens(wolf);
   });
 
   test("a light that the Beast made in its true form can be dispelled", () => {
@@ -224,7 +217,7 @@ describe("a spell from before", () => {
       openedPlay(turn),
       spellAct({ session: turn, spellId: "daylight", slotLevel: 3 }),
     );
-    const lit = settled(
+    const lit = settledSession(
       answered(casting, {
         kind: "spellAreaChoice",
         holeId: askedHole(casting, "spellAreaChoice").holeId,
@@ -253,7 +246,7 @@ describe("a spell from before", () => {
       kind: "magicalEffect",
       effect: { kind: "spellLightEmitter", effectRef: light.effectRef },
     } as const;
-    const dark = settled(
+    const dark = settledSession(
       answered(dispelling, {
         kind,
         holeId,
@@ -312,7 +305,9 @@ test("a monster that becomes a Beast lets go of the creature it attached itself 
     }),
     spellTargetId,
   );
-  const attached = settled(hitWith(cloaker, polymorphBystanderId, [[1, 1, 1]]));
+  const attached = settledSession(
+    hitWith(cloaker, polymorphBystanderId, [[1, 1, 1]]),
+  );
   expect(heldCreaturesSharingDamage(attached.state, spellTargetId)).toEqual([
     polymorphBystanderId,
   ]);
@@ -332,20 +327,62 @@ test("a Beast isn't offered a grapple, as in Wild Shape", () => {
   expect(offersGrapple(wolf)).toBe(false);
 });
 
-test("Temporary Hit Points gained as a Beast stay when the spell ends", () => {
-  const wolf = polymorphed(polymorphBattle(), DIRE_WOLF);
-  const more = withCombatants(wolf, (state) => ({
-    ...state,
-    combatants: new Map(state.combatants).set(spellTargetId, {
-      ...creatureOf(wolf),
-      tempHp: Hp(30),
-    }),
-  }));
-  const later = untilTurnOf(more, spellCasterId);
-  const back = acted(later, commandAct(openedPlay(later), "endConcentration"));
-  expect(formOf(back)).toBeNull();
-  expect(creatureOf(back)).toMatchObject({ hp: 40, tempHp: 30 });
-});
+test.each([
+  ["replace", "replaceWithGranted", 3],
+  ["don't replace", "keepExisting", 0],
+] as const)(
+  "Temporary Hit Points that %s the last of the form's: what is left when the spell ends",
+  (_name, choice, left) => {
+    const battle = polymorphBattle({
+      extraTargetIds: [polymorphBystanderId],
+      extraTargetSpellcasting: wizardSpellcasting({
+        preparedSpells: [spellRecord("heroism")],
+        spellSlots: [{ spellLevel: 1, count: 1 }],
+      }),
+    });
+    const wolf = untilTurnOf(
+      polymorphed(battle, DIRE_WOLF),
+      polymorphBystanderId,
+    );
+    const heroic = settledSession(
+      playedThrough(
+        openedPlay(wolf),
+        spellAct({ session: wolf, spellId: "heroism" }),
+        (hole) =>
+          knownWillingSpellTargetFill(
+            requireHole([hole], "targetChoice"),
+            "heroism",
+            polymorphBystanderId,
+            spellTargetId,
+          ),
+      ),
+    );
+    // Damage has left the Beast 2 as its turn is about to start.
+    const hurt = withCombatants(
+      untilTurnOf(heroic, spellCasterId),
+      (state) => ({
+        ...state,
+        combatants: new Map(state.combatants).set(spellTargetId, {
+          ...creatureOf({ state }),
+          tempHp: Hp(2),
+        }),
+      }),
+    );
+    const asked = begun(openedPlay(hurt), offered(openedPlay(hurt), "endTurn"));
+    const { kind, holeId } = askedHole(asked, "temporaryHitPointChoice");
+    const chosen = settledSession(
+      answered(asked, { kind, holeId, value: choice }),
+    );
+    expect(formOf(chosen)).toBe(DIRE_WOLF);
+    const later = untilTurnOf(chosen, spellCasterId);
+    const back = acted(
+      later,
+      commandAct(openedPlay(later), "endConcentration"),
+    );
+    expect(formOf(back)).toBeNull();
+    expect(creatureOf(back)).toMatchObject({ hp: 40, tempHp: left });
+  },
+);
 
 describe("the hit that ends the form", () => {
   const armed = { attack: zeroAbilityWeaponAttack("weapon_longsword") };
@@ -364,7 +401,7 @@ describe("the hit that ends the form", () => {
     const turn = untilTurnOf(rat, spellTargetId);
     const hit = hitWith(turn, spellCasterId, [[8]]);
     expect(asksToConcentrate(hit)).toBe(false);
-    const back = settled(hit);
+    const back = settledSession(hit);
     expect(formOf(back, spellCasterId)).toBeNull();
     expect(creatureOf(back, spellCasterId)).toMatchObject({
       concentration: null,

@@ -2,7 +2,6 @@
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.SAVE_GATED_SHAPE_SHIFT
 // Polymorph on a rider, on its steed, and on a caster with an image or
 // reanimated creatures to command. ASSUMPTIONS.md A219.
-import { Result } from "effect";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -22,12 +21,7 @@ import {
   onlyImage,
   tryMove,
 } from "./illusory-image.test-support.ts";
-import {
-  discoverBattleActs,
-  restoreBattleRuntimeContinuation,
-  retainBattleRuntimeContinuation,
-  type BattleRuntimeSession,
-} from "./index.ts";
+import { discoverBattleActs, type BattleRuntimeSession } from "./index.ts";
 import { onSteed } from "./mounted-combat.test-support.ts";
 import {
   askedForm,
@@ -36,6 +30,7 @@ import {
   formOf,
   POLYMORPH,
   polymorphed,
+  expectReopens,
   untilTurnOf,
 } from "./polymorph.test-support.ts";
 import { spellCasterId } from "./unit-profile-admission-catalog.test-support.ts";
@@ -47,15 +42,6 @@ const CAN_POLYMORPH = {
   casterShapeShiftStatBlocks: catalogStatBlocks,
   casterClassLevels: [{ className: "wizard", level: 7 }],
 } as const;
-
-const reopened = (session: BattleRuntimeSession) =>
-  Result.isSuccess(
-    restoreBattleRuntimeContinuation(
-      structuredClone(
-        Result.getOrThrow(retainBattleRuntimeContinuation(session, null)),
-      ),
-    ),
-  );
 
 /** The rider's next turn, on its steed, with a slot for Polymorph. */
 const mounted = () =>
@@ -80,7 +66,7 @@ describe("mounted combat", () => {
     expect(formOf(rat, spellCasterId)).toBe(RAT);
     expect(rides(rat)).toBe(true);
     expect(offered(rat)).toContain("moveMount");
-    expect(reopened(rat)).toBe(true);
+    expectReopens(rat);
   });
 
   test("a rider that becomes a Beast as large as its steed is off it", () => {
@@ -89,7 +75,7 @@ describe("mounted combat", () => {
     expect(creatureOf(horse, spellCasterId).riding).toBeUndefined();
     expect(offered(horse)).not.toContain("saveToStayMounted");
     expect(offered(horse)).not.toContain("mountCreature");
-    expect(reopened(horse)).toBe(true);
+    expectReopens(horse);
   });
 
   test("a steed that becomes a Beast carries nobody until it is itself again", () => {
@@ -102,7 +88,7 @@ describe("mounted combat", () => {
     expect(creatureOf(rat, spellCasterId).riding).toBeUndefined();
     expect(offered(rat)).not.toContain("mountCreature");
     expect(offered(rat)).not.toContain("saveToStayMounted");
-    expect(reopened(rat)).toBe(true);
+    expectReopens(rat);
   });
 });
 
@@ -122,7 +108,7 @@ describe("commands of earlier spells that need no speech", () => {
       true,
     );
     expect(tryMove(rat).tag).toBe("accepted");
-    expect(reopened(rat)).toBe(true);
+    expectReopens(rat);
   });
 
   test("a caster that is a Beast still orders its Animate Dead creatures", () => {
@@ -143,6 +129,6 @@ describe("commands of earlier spells that need no speech", () => {
     );
     expect(formOf(rat, spellCasterId)).toBe(RAT);
     expect(ordering(rat, [skeletonId], "nextTurn").tag).toBe("settled");
-    expect(reopened(rat)).toBe(true);
+    expectReopens(rat);
   });
 });

@@ -1,5 +1,6 @@
 import type { StatBlockId } from "@dnd/shared/game-facts";
 import type { StatBlockRecord } from "@dnd/surface/surface/types";
+import { Result } from "effect";
 import {
   askedHole,
   answered,
@@ -10,10 +11,12 @@ import {
 import { currentActorId } from "./battle-reducer/creature-state-leaves.ts";
 import type { BattleRuntimeSession } from "./battle-runtime-context.ts";
 import { statBlockCatalog } from "./battle-runtime.test-support.ts";
-import { turnEnded } from "./gaseous-form.test-support.ts";
+import { settledSession, turnEnded } from "./gaseous-form.test-support.ts";
 import {
   combatantId,
   discoverBattleActs,
+  restoreBattleRuntimeContinuation,
+  retainBattleRuntimeContinuation,
   type BattleFill,
   type BattleState,
   type CombatantId,
@@ -121,12 +124,18 @@ export function polymorphed(
 ): BattleRuntimeSession {
   const cast = polymorphCast(session, targetId, casterId);
   const failed = answered(cast, polymorphSave(cast, false, targetId));
-  return settled(answered(failed, formChoice(failed, statBlockId)));
+  return settledSession(answered(failed, formChoice(failed, statBlockId)));
 }
 
-export function settled({ session, pending }: BattlePlay) {
-  if (pending !== null) throw new Error("Expected no open question.");
-  return session;
+/** Saves and restores the battle; throws the failure if it can't be. */
+export function expectReopens(session: BattleRuntimeSession): void {
+  Result.getOrThrow(
+    restoreBattleRuntimeContinuation(
+      structuredClone(
+        Result.getOrThrow(retainBattleRuntimeContinuation(session, null)),
+      ),
+    ),
+  );
 }
 
 export const creatureOf = (

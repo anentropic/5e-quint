@@ -26,7 +26,6 @@ import type {
   HeldArmorMagic,
 } from "@dnd/shared-algebras/armor-magic-algebra";
 import { currentActing } from "@dnd/shared-algebras/initiative-algebra";
-import { statBlockProcedureBinding } from "../stat-block-execution-state.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 export { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import type { ArmorCategory, HandUse, MovementFeet } from "@dnd/shared/types";
@@ -54,7 +53,7 @@ import {
 import type { CharacterBattleLoadoutRef } from "../character-creature-execution-facts.ts";
 import type { BattleObjectId, CombatantId } from "../identity.ts";
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
-import { statBlockExecutionForActor } from "./stat-block-execution-for-actor.ts";
+import { actorHasStatBlockProcedure } from "./stat-block-execution-for-actor.ts";
 export {
   combatantHasSeeInvisibleAndEtherealEffect,
   combatantInvisibleBenefitDenied,
@@ -458,7 +457,7 @@ export function normalizeBattleGrapples(state: BattleState): BattleState {
       !combatantIsAwayFromBattlefield(target) &&
       !barrierSeparates(state, grapple.grapplerId, grapple.targetId) &&
       grappleEndingCause(state, grappler, target) === null &&
-      grapplerHasGrapplingAttack(state, grappler, grapple)
+      grapplerHasWhatItGrapplesWith(state, grappler, grapple)
     );
   });
   return grapples.length === state.grapples.length
@@ -467,20 +466,18 @@ export function normalizeBattleGrapples(state: BattleState): BattleState {
 }
 
 /**
- * Whether the grappler still has the body part its stat block attack grapples
- * with: a form that ends or changes takes its attacks with it.
+ * Whether the grappler still has what it grapples with: a form that ends or
+ * changes takes its attacks with it, and a creature that a spell put in a
+ * Beast's form doesn't have its own hands (ASSUMPTIONS.md A219).
  */
-function grapplerHasGrapplingAttack(
+function grapplerHasWhatItGrapplesWith(
   state: CombatantConditionsBattle,
   grappler: BattleCreatureState,
   link: BattleGrappleLink,
 ): boolean {
-  if (!("attackProcedureRef" in link)) return true;
-  const execution = statBlockExecutionForActor(state, grappler);
-  return (
-    execution !== undefined &&
-    statBlockProcedureBinding(execution, link.attackProcedureRef) !== undefined
-  );
+  return "attackProcedureRef" in link
+    ? actorHasStatBlockProcedure(state, grappler, link.attackProcedureRef)
+    : grappler.trueForm === undefined;
 }
 
 /**

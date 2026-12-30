@@ -39,7 +39,15 @@ import {
   concentrationSavingThrowFill,
   statBlockCatalog,
 } from "./battle-runtime.test-support.ts";
-import { sessionWithState } from "./gaseous-form.test-support.ts";
+import {
+  sessionWithState,
+  settledSession,
+} from "./gaseous-form.test-support.ts";
+import {
+  isBattleAttackProcedureExecutionRef,
+  isBattleStatBlockProcedureExecutionRef,
+  type BattleProcedureExecutionRef,
+} from "./identity.ts";
 import {
   combatantId,
   discoverBattleActs,
@@ -55,7 +63,6 @@ import {
   polymorphBattle,
   polymorphCast,
   polymorphSave,
-  settled,
 } from "./polymorph.test-support.ts";
 import {
   spellCasterId,
@@ -155,7 +162,7 @@ const createShapeShiftDriver = () =>
     let play = openingPlay();
     let refused = false;
     const plays = (next: BattlePlay) => {
-      settled(next);
+      settledSession(next);
       play = next;
       refused = false;
     };
@@ -190,16 +197,16 @@ const createShapeShiftDriver = () =>
     };
   });
 
-/** Whether the battle offers an attack that is written this way. */
+/** Whether the battle offers an attack of this kind. */
 const offersAttack = (
   { session }: BattlePlay,
-  writtenAs: "attackExecution" | "statBlockExecution",
+  isOfKind: (procedureRef: BattleProcedureExecutionRef) => boolean,
 ): boolean =>
   discoverBattleActs(session).some(
     ({ subject }) =>
       subject.tag === "action" &&
       subject.action === "attack" &&
-      String(subject.procedureRef).includes(writtenAs),
+      isOfKind(subject.procedureRef),
   );
 
 const TRUE_FORM = "true form";
@@ -229,8 +236,11 @@ function projection(play: BattlePlay, refused: boolean) {
     concentrating: creatureOf(session, spellCasterId).concentration !== null,
     refused,
     offersCast: maybeSpellAct({ session, spellId: POLYMORPH }) !== undefined,
-    offersSword: offersAttack(play, "attackExecution"),
-    offersStatBlockAttack: offersAttack(play, "statBlockExecution"),
+    offersSword: offersAttack(play, isBattleAttackProcedureExecutionRef),
+    offersStatBlockAttack: offersAttack(
+      play,
+      isBattleStatBlockProcedureExecutionRef,
+    ),
   };
 }
 

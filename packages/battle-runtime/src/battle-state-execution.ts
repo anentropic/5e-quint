@@ -6266,11 +6266,8 @@ export type BattleCreatureTrueForm = Pick<
   BattleCreatureStateCommon,
   "origin" | "armorClass" | "size" | "ammunitionStocks" | "inLights"
 > & {
-  /**
-   * How many of its Temporary Hit Points came with the form and vanish with it.
-   * Null once the creature holds others instead.
-   */
-  readonly formTemporaryHitPoints: Hp | null;
+  /** Whether its Temporary Hit Points came with the form and vanish with it. */
+  readonly formGaveTemporaryHitPoints: boolean;
 };
 
 /** A Beast that a spell can turn a creature into, ready for any creature to take. */
