@@ -4,6 +4,8 @@
 
 import {
   attackBonus,
+  difficultyClass,
+  movementFeet,
   PositiveInteger,
   proficiencyBonus,
   roundDown,
@@ -14,9 +16,12 @@ import { multiattackDispatchActionNames } from "@dnd/surface/surface/schema";
 import type {
   CreatureNamedAttackRoll,
   CreatureNamedMultiattack,
+  CreatureNamedSaveGate,
+  CreatureNamedSupport,
   CreatureStatBlock,
   CreatureStatBlockOverrides,
   DiceAmount,
+  DiceExpr,
   SpawnedCreatureMechanics,
   StatBlockLiteralValue,
   StatBlockValue,
@@ -24,9 +29,11 @@ import type {
 
 import { optionalProperty } from "./optional-property.ts";
 import type { SummoningCast } from "./procedure-execution/spell-execution-vocabulary.ts";
-import type {
-  BattleStatBlockRuntimeProcedure,
-  BattleStatBlockRuntimeSpeed,
+import {
+  STAT_BLOCK_BONUS_ACTION_CONDITIONS,
+  type BattleStatBlockRuntimeProcedure,
+  type BattleStatBlockRuntimeSpeed,
+  type StatBlockBonusActionEffect,
 } from "./stat-block-execution-state.ts";
 import { creatureAttackRollMechanicsAreSupported } from "./statblock-attack-execution-mechanics.ts";
 
@@ -58,6 +65,7 @@ export type SettledCreature = Pick<
   readonly speeds: ReadonlyNonEmptyArray<BattleStatBlockRuntimeSpeed>;
   readonly multiattacks: readonly SettledMultiattack[];
   readonly attacks: readonly SettledAttack[];
+  readonly bonusActions: readonly SettledBonusAction[];
 };
 
 /**
@@ -72,6 +80,7 @@ export function printedSummonableCreatures(
   return settledSummonableCreatures(mechanics, {
     spellLevel: spellSlotLevel(mechanics.level),
     spellAttackBonus: attackBonus(0),
+    spellSaveDc: difficultyClass(8),
     proficiencyBonus: proficiencyBonus(2),
   });
 }
@@ -120,20 +129,21 @@ function settledCreature(
     abilityScores,
     traits,
     senses,
-    actions: printedActions,
+    actions,
+    bonusActions: printedBonusActions,
     ...unsupportedFacts
   } = statBlock;
   const kind = settledKind(statBlock);
   const armorClass = settledValue(ac, cast);
   const hitPoints = settledValue(hp, cast);
   const speeds = settledSpeeds(printedSpeeds, cast);
-  const actions = settledActions(printedActions, cast);
+  const acts = settledActs(actions, printedBonusActions, cast);
   return Object.keys(unsupportedFacts).length > 0 ||
     kind === null ||
     armorClass === null ||
     hitPoints === null ||
     speeds === null ||
-    actions === null
+    acts === null
     ? null
     : {
         displayName,
@@ -144,7 +154,7 @@ function settledCreature(
         abilityScores,
         ...optionalProperty("traits", traits),
         ...optionalProperty("senses", senses),
-        ...actions,
+        ...acts,
       };
 }
 
@@ -159,6 +169,18 @@ function settledKind({
     !(languages === undefined || languages === "caster_languages")
     ? null
     : { size, creatureType, ...optionalProperty("languages", languages) };
+}
+
+function settledActs(
+  printedActions: CreatureStatBlock["actions"],
+  printedBonusActions: CreatureStatBlock["bonusActions"],
+  cast: SummoningCast,
+): Pick<SettledCreature, "attacks" | "bonusActions" | "multiattacks"> | null {
+  const actions = settledActions(printedActions, cast);
+  const bonusActions = settledBonusActions(printedBonusActions, cast);
+  return actions === null || bonusActions === null
+    ? null
+    : { ...actions, bonusActions };
 }
 
 function settledSpeeds(
@@ -285,6 +307,154 @@ function settledAttack(
     : null;
 }
 
+type SettledBonusAction = {
+  readonly name: string;
+  /** Taken once, until a Long Rest, or once on each turn. */
+  readonly uses: "oncePerLongRest" | "atWill";
+  readonly effect: StatBlockBonusActionEffect;
+};
+
+/** The creature's Bonus Actions, or null when battle can't run one of them. */
+function settledBonusActions(
+  printed: CreatureStatBlock["bonusActions"],
+  cast: SummoningCast,
+): readonly SettledBonusAction[] | null {
+  const { saves = [], supports = [], ...others } = printed ?? {};
+  if (Object.keys(others).length > 0) return null;
+  const settled = [
+    ...saves.map((save) => settledBonusAction(save, saveEffect(save, cast))),
+    ...supports.map((support) =>
+      settledBonusAction(support, supportEffect(support, cast)),
+    ),
+  ];
+  return settled.every(isSettled) ? settled : null;
+}
+
+function settledBonusAction(
+  {
+    name,
+    limitedUse,
+    multiattackCount,
+  }: CreatureNamedSaveGate | CreatureNamedSupport,
+  effect: StatBlockBonusActionEffect | null,
+): SettledBonusAction | null {
+  const uses = settledUses(limitedUse);
+  return effect === null || uses === null || multiattackCount !== undefined
+    ? null
+    : { name, uses, effect };
+}
+
+function settledUses(
+  limitedUse: CreatureNamedSaveGate["limitedUse"],
+): SettledBonusAction["uses"] | null {
+  if (limitedUse === undefined) return "atWill";
+  return limitedUse.kind === "recharge_after_long_rest"
+    ? "oncePerLongRest"
+    : null;
+}
+
+/** A save or have a condition for a while. */
+function saveEffect(
+  save: CreatureNamedSaveGate,
+  cast: SummoningCast,
+): StatBlockBonusActionEffect | null {
+  if (!("target" in save)) return null;
+  const { ability, dc, target, onFail, onSuccess } = save;
+  const failure = failedSaveCondition(onFail);
+  return failure !== null &&
+    dc.kind === "caster_spell_save_dc" &&
+    target.kind === "one_creature_in_range" &&
+    target.visibility === "creature_can_see" &&
+    onSuccess.kind === "none"
+    ? {
+        kind: "savingThrowCondition",
+        ability,
+        dc: cast.spellSaveDc,
+        ...failure,
+        rangeFeet: movementFeet(target.rangeFeet),
+      }
+    : null;
+}
+
+type SavingThrowCondition = Extract<
+  StatBlockBonusActionEffect,
+  { readonly kind: "savingThrowCondition" }
+>;
+
+function failedSaveCondition(
+  effect: CreatureNamedSaveGate["onFail"],
+): Pick<SavingThrowCondition, "condition" | "until"> | null {
+  if (effect.kind !== "apply_condition") return null;
+  const condition = STAT_BLOCK_BONUS_ACTION_CONDITIONS.find(
+    (supported) => supported === effect.condition,
+  );
+  const until = conditionEnd(effect.duration);
+  return condition === undefined || until === null
+    ? null
+    : { condition, until };
+}
+
+function conditionEnd(
+  duration: Extract<
+    CreatureNamedSaveGate["onFail"],
+    { readonly kind: "apply_condition" }
+  >["duration"],
+): SavingThrowCondition["until"] | null {
+  // A spell's creature calls its caster "you".
+  if (duration === "end_of_caster_next_turn") return "summonerNextTurnEnd";
+  return duration === "start_of_source_next_turn" ? "ownNextTurnStart" : null;
+}
+
+function supportEffect(
+  support: CreatureNamedSupport,
+  cast: SummoningCast,
+): StatBlockBonusActionEffect | null {
+  return relocationEffect(support) ?? healingEffect(support, cast);
+}
+
+function relocationEffect({
+  target,
+  effect,
+}: CreatureNamedSupport): StatBlockBonusActionEffect | null {
+  return effect.kind === "teleport" &&
+    effect.destination === "unoccupied_space" &&
+    target === "self"
+    ? {
+        kind: "relocationWithRider",
+        maxDistanceFeet: movementFeet(effect.maxFeet),
+      }
+    : null;
+}
+
+function healingEffect(
+  { target, rangeFeet, effect }: CreatureNamedSupport,
+  cast: SummoningCast,
+): StatBlockBonusActionEffect | null {
+  if (
+    effect.kind !== "heal_hp" ||
+    effect.target !== "target_creature" ||
+    target !== "creature_in_range" ||
+    rangeFeet === undefined
+  )
+    return null;
+  const amount = settledHealing(effect.amount, cast);
+  return amount === null
+    ? null
+    : { kind: "healing", rangeFeet: movementFeet(rangeFeet), amount };
+}
+
+function settledHealing(
+  amount: DiceAmount,
+  cast: SummoningCast,
+):
+  | Extract<StatBlockBonusActionEffect, { readonly kind: "healing" }>["amount"]
+  | null {
+  const settled = settledDamage(amount, cast);
+  return settled === null
+    ? null
+    : { ...settled.expr, flat: settled.expr.flat ?? 0 };
+}
+
 type HitEffect = CreatureNamedAttackRoll["onHit"][number];
 
 function settledHitEffect(
@@ -303,7 +473,7 @@ function levelsAbove(startingAtLevel: number, cast: SummoningCast): number {
 function settledDamage(
   amount: DiceAmount,
   cast: SummoningCast,
-): DiceAmount | null {
+): { readonly kind: "fixed"; readonly expr: DiceExpr } | null {
   if (amount.kind !== "linear_per_level" || amount.axis !== "slot") return null;
   const levels = levelsAbove(amount.startingAtLevel, cast);
   const { dice, dieSize, flat = 0 } = amount.base;
