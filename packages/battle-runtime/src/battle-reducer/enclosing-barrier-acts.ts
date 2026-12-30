@@ -46,6 +46,17 @@ const RUNTIME_NEEDS = {
   standFromProne: null,
   dropProne: null,
   detachFromCreature: null,
+  mountCreature: "contact",
+  // A barrier around the rider or its mount has ended the ride (A213).
+  dismount: null,
+  moveMount: null,
+  directMount: null,
+  standMountFromProne: null,
+  saveToStayMounted: null,
+  // Its targets are the ones that no barrier keeps from it.
+  takeStatBlockBonusAction: null,
+  // A barrier between the two has kept the Hit Points from it already.
+  shareRegainedHitPoints: null,
   escapeGrappleWithMovement: null,
   // The table knows which objects are in the barrier with the creature.
   interactWithObject: null,
@@ -80,6 +91,7 @@ const RUNTIME_NEEDS = {
   movableZoneReposition: "crossing",
   movableZoneRam: "crossing",
   designateDirectedMove: "crossing",
+  moveIllusoryImage: "crossing",
   persistentAreaSaveDamageExit: null,
   endPersistentAreaSaveDamageForEnvironment: null,
   endPersistentAreaSaveConditionEscapeForDeparture: null,
@@ -107,11 +119,15 @@ const RUNTIME_NEEDS = {
   completeSuggestedActivity: null,
   // The report itself leaves out the creatures behind a barrier.
   reportSoundlessAreaOccupants: null,
+  // A creature learns it by sight too, as things pass through the image.
+  reportIllusoryImageDiscerners: null,
   // Physical membership reports stay possible when a creature is enclosed.
   reportCreatureTypeWardedAreaOccupants: null,
   creatureTypeWardedAreaCrossingSave: "crossing",
   // The phantasm is in the creature's mind, on its side of the barrier.
   dealPhantasmDamage: null,
+  // The question leaves out the creatures behind a barrier.
+  orderSummonedCreatures: null,
   // The damage follows from a hit that reached the creature.
   resolveMeleeHitRetaliatoryDamage: null,
   creatureFalls: null,
@@ -137,6 +153,7 @@ const SUBJECT_CREATURE_ROLES = {
   targetId: "other",
   familiarId: "other",
   companionId: "other",
+  mountId: "other",
   sourceCombatantId: "other",
   effectOwnerId: null,
   originId: null,
@@ -217,6 +234,8 @@ const LASTING_AREA_PROCEDURES: Readonly<
   persistentAreaTrait: true,
   repeatableAreaSaveDamage: true,
   soundlessArea: true,
+  movementCostArea: true,
+  illusoryImage: true,
 };
 
 /**
@@ -256,7 +275,9 @@ export function enclosingBarrierFillIssue(input: {
       : !combatantIsEnclosed(state, id);
   return fills
     .filter(({ holeId }) => holeId !== SEARCH_TARGET_HOLE_ID)
-    .flatMap((fill) => fillCreatureIds(fill, ownTurnActorId))
+    .flatMap((fill) =>
+      fillCreatureIds(fill, ownTurnActorId === null ? [] : [ownTurnActorId]),
+    )
     .every(isReached)
     ? null
     : "Nothing passes the barrier around a creature to target or affect another.";

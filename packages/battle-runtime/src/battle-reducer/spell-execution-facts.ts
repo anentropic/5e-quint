@@ -144,6 +144,10 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
+  turnEndEtherealPhase: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
   spellEmanationAura: {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
@@ -185,6 +189,10 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
   saveGatedPhantasm: {
+    executionClass: "actionCast",
+    resolution: QUICKENED_ACTION_COST_REWRITE_RESOLUTION,
+  },
+  saveGatedShapeShift: {
     executionClass: "actionCast",
     resolution: QUICKENED_ACTION_COST_REWRITE_RESOLUTION,
   },
@@ -276,6 +284,14 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
+  movementCostArea: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
+  illusoryImage: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
   creatureTypeWardedArea: {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
@@ -285,6 +301,10 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
   reviveDeadCreature: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
+  curseRemoval: {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },
@@ -349,6 +369,10 @@ const SPELL_EXECUTION_FACTS_BY_PROCEDURE = {
   },
   selfTeleport: { executionClass: "bonusActionCast" },
   creatureSummoning: {
+    executionClass: "actionCast",
+    resolution: METAMAGIC_APPLICATION_RESOLUTION,
+  },
+  creatureReanimation: {
     executionClass: "actionCast",
     resolution: METAMAGIC_APPLICATION_RESOLUTION,
   },

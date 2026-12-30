@@ -25,6 +25,7 @@ function reported(question: Spatial): readonly BattleTargetSpatialFact[] {
 function requested(question: Spatial): readonly BattleTargetSpatialFact[] {
   if ("attachedMonsterReachRequest" in question)
     return [question.attachedMonsterReachRequest];
+  if ("mountReachRequest" in question) return [question.mountReachRequest];
   if ("sphereFactRequest" in question)
     return [{ ...question.sphereFactRequest, targetIds: [] }];
   if ("sizeChangeSpaceRequest" in question)
@@ -52,5 +53,13 @@ export function targetSpatialFacts(question: Spatial): Handling {
       [phantasm(false, NEAR_FEET), phantasm(true, beyond(NEAR_FEET))],
     );
   }
+  if ("illusoryImageMoveRequest" in question)
+    return anything([
+      report({
+        ...question.illusoryImageMoveRequest,
+        imageDistanceFeet: NEAR_FEET,
+        newSpotDistanceFeet: NEAR_FEET,
+      }),
+    ]);
   return anything([report(...reported(question))]);
 }

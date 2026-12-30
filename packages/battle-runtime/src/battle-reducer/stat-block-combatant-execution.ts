@@ -3,6 +3,7 @@ import { EMPTY_CONDITION_STATE } from "@dnd/shared-algebras/conditions-algebra";
 import {
   initiativeEntries,
   insertAtOrderIndex,
+  insertDirectlyAfter,
 } from "@dnd/shared-algebras/initiative-algebra";
 import { Hp, movementFeet } from "@dnd/shared/types";
 import { Match, Result } from "effect";
@@ -33,8 +34,8 @@ import {
   battleStateInitIssue,
   duplicateCombatantIdIssue,
 } from "./domain-helpers.ts";
-import { carriedAmmunitionStockIssues } from "../ammunition-stock.ts";
-import { missingRequiredAmmunitionKinds } from "../battle-ammunition.ts";
+import { requiredAmmunitionKinds } from "../battle-ammunition.ts";
+import { statBlockAmmunitionStocksIssue } from "../ammunition-stock.ts";
 import type { BattleAmmunitionStock } from "../battle-state-execution.ts";
 import { deathTimeOnEntry } from "./creature-death.ts";
 import { NO_EXHAUSTION_LEVEL } from "./exhaustion.ts";
@@ -126,14 +127,7 @@ export function addBattleStatBlockCombatant(input: {
   });
   return Result.succeed({
     ...input.state,
-    initiative: insertAtOrderIndex(
-      input.state.initiative,
-      initiativeInsertionIndex(input.state, combatant),
-      {
-        creature: combatant.combatantId,
-        initiative: combatant.initiative,
-      },
-    ),
+    initiative: initiativeWithCombatant(input.state, combatant),
     combatants: new Map(input.state.combatants).set(
       combatant.combatantId,
       creature,
@@ -142,21 +136,32 @@ export function addBattleStatBlockCombatant(input: {
   });
 }
 
-function initiativeInsertionIndex(
-  state: BattleState,
+function initiativeWithCombatant(
+  { initiative }: BattleState,
   combatant: {
+    readonly combatantId: CombatantId;
     readonly initiative: InitiativeScore;
     readonly directlyAfter?: CombatantId;
   },
+): BattleState["initiative"] {
+  const entry = {
+    creature: combatant.combatantId,
+    initiative: combatant.initiative,
+  };
+  return combatant.directlyAfter === undefined
+    ? insertAtOrderIndex(
+        initiative,
+        initiativeInsertionIndex(initiative, combatant),
+        entry,
+      )
+    : insertDirectlyAfter(initiative, combatant.directlyAfter, entry);
+}
+
+function initiativeInsertionIndex(
+  initiative: BattleState["initiative"],
+  combatant: { readonly initiative: InitiativeScore },
 ): number {
-  const entries = initiativeEntries(state.initiative);
-  if (combatant.directlyAfter !== undefined) {
-    return (
-      entries.findIndex(
-        ({ creature }) => creature === combatant.directlyAfter,
-      ) + 1
-    );
-  }
+  const entries = initiativeEntries(initiative);
   const firstLower = entries.findIndex(
     (entry) => entry.initiative < combatant.initiative,
   );
@@ -267,21 +272,12 @@ function statBlockCombatantAmmunitionIssue(
   origin: AdmittedBattleStatBlockCombatant["origin"],
   ammunitionStocks: readonly BattleAmmunitionStock[],
 ): string | null {
-  const ammunitionIssues = carriedAmmunitionStockIssues(
-    "statBlock",
-    ammunitionStocks,
-  );
-  const missingKinds = missingRequiredAmmunitionKinds(
-    statBlockAttackActionOptions(origin.execution).map(
-      (option) => option.attack,
+  return statBlockAmmunitionStocksIssue(
+    requiredAmmunitionKinds(
+      statBlockAttackActionOptions(origin.execution).map(
+        (option) => option.attack,
+      ),
     ),
     ammunitionStocks,
   );
-  if (ammunitionIssues.length > 0 || missingKinds.length > 0) {
-    return (
-      ammunitionIssues[0]?.message ??
-      `Stat Block battle initialization requires an explicit ${missingKinds[0]} ammunition stock.`
-    );
-  }
-  return null;
 }

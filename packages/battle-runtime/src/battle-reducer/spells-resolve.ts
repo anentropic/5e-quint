@@ -175,6 +175,7 @@ import {
   isDamageRelationshipAnswer,
 } from "./damage-relationship-decisions.ts";
 import {
+  damageRollAdjustmentRefusal,
   applyAvailableSpellDamageReduction,
   applyAvailableSourceDamageRollPenalty,
   damageAmountByTypeAfterTargetAdjustments,
@@ -256,6 +257,7 @@ import {
   selectedAttackRollMissToHitReplacement,
 } from "./statblock-attacks.ts";
 import {
+  spellTargetRefusal,
   isTargetNotTaken,
   spatialMeleeSpellAttackProxyPositionHole,
   spatialMeleeSpellAttackProxyPositionInvalidReason,
@@ -1009,6 +1011,18 @@ function commonSpellProcedureResolveDispatchInput(
             resolutionOptions.actionCostOverride,
           ),
         }),
+      creatureReanimation: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          metamagicApplications: resolutionOptions.metamagicApplications,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
       selfTeleport: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: { ...input, state: castingState },
@@ -1123,6 +1137,18 @@ function commonSpellProcedureResolveDispatchInput(
           ),
         }),
       reviveDeadCreature: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          metamagicApplications: resolutionOptions.metamagicApplications,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
+      curseRemoval: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
           actorId,
@@ -1314,6 +1340,18 @@ function commonSpellProcedureResolveDispatchInput(
           ),
           metamagicApplications: resolutionOptions.metamagicApplications,
         }),
+      saveGatedShapeShift: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+          metamagicApplications: resolutionOptions.metamagicApplications,
+        }),
       spellDamageZeroHitPointProtection: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
@@ -1339,6 +1377,18 @@ function commonSpellProcedureResolveDispatchInput(
           ),
         }),
       meleeHitRetaliatoryDamage: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          metamagicApplications: resolutionOptions.metamagicApplications,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
+      turnEndEtherealPhase: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
           actorId,
@@ -1719,6 +1769,30 @@ function commonSpellProcedureResolveDispatchInput(
           ),
         }),
       soundlessArea: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          metamagicApplications: resolutionOptions.metamagicApplications,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
+      movementCostArea: (value) =>
+        spellProcedureResolveDispatchInput(value.procedure, {
+          input: commonSpellProfileResolutionInput(input, castingState, value),
+          actorId,
+          invocation: value,
+          fillSet,
+          metamagicApplications: resolutionOptions.metamagicApplications,
+          ...spellProcedureActionCostResolutionOption(
+            value.procedure,
+            resolutionOptions.actionCostOverride,
+          ),
+        }),
+      illusoryImage: (value) =>
         spellProcedureResolveDispatchInput(value.procedure, {
           input: commonSpellProfileResolutionInput(input, castingState, value),
           actorId,
@@ -2299,6 +2373,7 @@ const UNREADYABLE_SPELL_PROCEDURES: ReadonlySet<
   "heldLightHurl",
   "objectLight",
   "ongoingSpellEnd",
+  "curseRemoval",
   "spellHostedWeaponAttack",
   "weaponAttackOverride",
   "damageReduction",
@@ -2329,11 +2404,14 @@ const UNREADYABLE_SPELL_PROCEDURES: ReadonlySet<
   "compelledNextTurnBehavior",
   "saveGatedCurse",
   "saveGatedPhantasm",
+  "saveGatedShapeShift",
   "persistentAreaTrait",
   "magicalDarknessPointOrigin",
   "creatureTypeWardedArea",
   "sunlightEmission",
   "soundlessArea",
+  "movementCostArea",
+  "illusoryImage",
   "magicSuppressionEmanation",
   "persistentAreaSaveConditionEscape",
   "persistentAreaSaveComposite",
@@ -3079,7 +3157,15 @@ function resolveSpellActInternal(
     return invalidResult(
       input.state,
       "invalidFill",
-      "Spell target must be a combatant within the selected spell's supported range.",
+      spellTargetRefusal(
+        "Spell target must be a combatant within the selected spell's supported range.",
+        input.state,
+        subject.actorId,
+        target.combatantId,
+        invocationForResolution,
+        fillSet.targetSpatialFacts,
+        spellTargetLegalityOptions,
+      ),
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -3179,7 +3265,15 @@ function resolveSpellActInternal(
         return invalidResult(
           input.state,
           "invalidFill",
-          "attack-redirection ward replacement spell target must be legal for the selected spell.",
+          spellTargetRefusal(
+            "attack-redirection ward replacement spell target must be legal for the selected spell.",
+            input.state,
+            subject.actorId,
+            interdictionCheck.targetId,
+            invocationForResolution,
+            interdictionCheck.spatialFacts,
+            spellTargetLegalityOptions,
+          ),
         );
       }
       /* v8 ignore stop -- @preserve */
@@ -3975,7 +4069,10 @@ function resolveSpellActInternal(
     return invalidResult(
       input.state,
       "invalidFill",
-      "Source damage roll penalty does not match an active source-side damage penalty.",
+      damageRollAdjustmentRefusal(
+        sourcePenalty,
+        "Source damage roll penalty does not match an active source-side damage penalty.",
+      ),
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -3995,7 +4092,10 @@ function resolveSpellActInternal(
     return invalidResult(
       input.state,
       "invalidFill",
-      "Spell damage reduction roll does not match an unused matching damage-reduction spell effect.",
+      damageRollAdjustmentRefusal(
+        spellReduction,
+        "Spell damage reduction roll does not match an unused matching damage-reduction spell effect.",
+      ),
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -4471,6 +4571,7 @@ function spendSpellActResolutionResources(
       rollModifier: spendSpellCast,
       makeStable: spendSpellCast,
       reviveDeadCreature: spendSpellCast,
+      curseRemoval: spendSpellCast,
       heldLight: spendSpellCast,
       heldLightHurl: spendSpellCast,
       objectLight: spendSpellCast,
@@ -4489,6 +4590,7 @@ function spendSpellActResolutionResources(
       savingThrowAdvantageAndMaximizedHealing: spendSpellCast,
       chosenDamageResistance: spendSpellCast,
       meleeHitRetaliatoryDamage: spendSpellCast,
+      turnEndEtherealPhase: spendSpellCast,
       spellEmanationAura: spendSpellCast,
       compositeTargetBuffWithAftermath: spendSpellCast,
       directCondition: spendSpellCast,
@@ -4505,6 +4607,7 @@ function spendSpellActResolutionResources(
       fallingCreatureMitigationReaction: spendSpellCast,
       selfTeleport: spendSpellCast,
       creatureSummoning: spendSpellCast,
+      creatureReanimation: spendSpellCast,
       accompaniedTeleportation: spendSpellCast,
       selfTransformationMode: spendSpellCast,
       grantedAreaSaveDamageAction: spendSpellCast,
@@ -4539,10 +4642,13 @@ function spendSpellActResolutionResources(
       creatureTypeWardedArea: spendSpellCast,
       sunlightEmission: spendSpellCast,
       soundlessArea: spendSpellCast,
+      movementCostArea: spendSpellCast,
+      illusoryImage: spendSpellCast,
       magicSuppressionEmanation: spendSpellCast,
       compelledNextTurnBehavior: spendSpellCast,
       saveGatedCurse: spendSpellCast,
       saveGatedPhantasm: spendSpellCast,
+      saveGatedShapeShift: spendSpellCast,
       spellCastInterruptionReaction: spendSpellCast,
       triggeredArmorDefense: spendSpellCast,
       spellAttackDamage: (invocation) =>

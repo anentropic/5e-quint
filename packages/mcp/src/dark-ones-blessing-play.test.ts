@@ -28,10 +28,11 @@ import {
   offeredCommands,
 } from "./damage-reaction-table.test-support.ts";
 import {
-  choosesMetalObject,
+  choosesObject,
   touchesObject,
 } from "./heated-object-answers.test-support.ts";
 import { castsSpell, refuses } from "./impossible-spell-battle.test-support.ts";
+import { temporaryHitPointsOf } from "./temporary-hit-points.test-support.ts";
 
 /** Charisma modifier 1 (a score of 12) and Warlock level 5. */
 const BLESSING = 6;
@@ -70,31 +71,11 @@ const answersTwice: Answer = (hole) => {
   return answered && { answers: [...answered.answers, ...answered.answers] };
 };
 
-const CheckpointSchema = Schema.Struct({
-  operation: Schema.Struct({
-    result: Schema.Struct({
-      envelope: Schema.Struct({
-        checkpoint: Schema.Struct({
-          combatants: Schema.Array(
-            Schema.Struct({
-              combatantId: Schema.String,
-              tempHp: Schema.Number,
-            }),
-          ),
-        }),
-      }),
-    }),
-  }),
-});
-const temporaryHitPointsOfWarlock = async (table: Table) =>
-  Schema.decodeUnknownSync(CheckpointSchema)(
-    (await table.call("read_battle_state", {})).json,
-  ).operation.result.envelope.checkpoint.combatants.find(
-    ({ combatantId: id }) => id === SECOND_CASTER,
-  )?.tempHp;
+const temporaryHitPointsOfWarlock = (table: Table) =>
+  temporaryHitPointsOf(table, SECOND_CASTER);
 
 const heatsRat: readonly Answer[] = [
-  choosesMetalObject("collar"),
+  choosesObject("collar"),
   touchesObject(RAT, "only touching"),
   rollsSpellDamage(4, 4),
 ];

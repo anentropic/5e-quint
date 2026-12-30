@@ -1243,6 +1243,7 @@ type EffectAtom =
     }
   | { readonly kind: "kill_target" }
   | { readonly kind: "end_current_effect" }
+  | { readonly kind: "creature_discerns_illusion" }
   | {
       readonly kind: "repeat_save_for_condition";
       readonly condition: Condition;
@@ -1672,6 +1673,12 @@ type EffectAtom =
         | "caster_slot_level"
         | "contested_spell_level";
     }
+  | {
+      /** Ends every curse on the target, whichever effect laid it. */
+      readonly kind: "end_all_curses";
+      /** On a cursed magic item, only its owner's Attunement ends. */
+      readonly cursedMagicItem: "curse_remains_attunement_ends";
+    }
   | { readonly kind: "see_invisible_and_ethereal" }
   | {
       readonly kind: "grant_sense";
@@ -1838,6 +1845,18 @@ type EffectAtom =
       readonly kind: "teleport";
       readonly maxFeet: number;
       readonly destination: "unoccupied_visible_space";
+    }
+  | {
+      /**
+       * A mount's teleport to a space it needn't see (Fey Step): "The
+       * description of a teleportation effect tells you if you must see the
+       * teleportation's destination."
+       */
+      readonly kind: "teleport";
+      readonly maxFeet: number;
+      readonly destination: "unoccupied_space";
+      /** The one the teleporting creature takes along. */
+      readonly transports: "rider";
     }
   | {
       /**
@@ -2176,7 +2195,10 @@ type EffectAtom =
       readonly kind: "reposition_attachment";
       readonly maxMoveFeet?: number;
       readonly destination?: {
-        readonly kind: "visible_unoccupied_space" | "visible_space";
+        readonly kind:
+          | "visible_unoccupied_space"
+          | "visible_space"
+          | "spot_within_spell_range";
         readonly chooser: "caster";
       };
     }
@@ -2438,6 +2460,9 @@ type OngoingEffect =
       readonly saveApplication?: {
         readonly kind: "caster_may_force_target_save";
       };
+      readonly target?: Schema.Schema.Type<
+        typeof SpatialManifestationTargetSchema
+      >;
     }
   | {
       readonly kind: "ability_check_gate";
@@ -2665,6 +2690,11 @@ export const DurationEndTriggerSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("spell_has_dealt_total_damage"),
     amount: PositiveIntegerSchema,
+  }),
+  // "until the two of you are more than 300 feet apart from each other."
+  Schema.Struct({
+    kind: Schema.Literal("caster_separated_from_spatial_manifestation"),
+    beyondFeet: PositiveIntegerSchema,
   }),
 ]);
 
@@ -3000,6 +3030,8 @@ export const TargetSelectionSchema = Schema.Union([
 
 export const AreaOriginSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("point_within_range") }),
+  // "a spot that you can see within range" (Major Image).
+  Schema.Struct({ kind: Schema.Literal("visible_point_within_range") }),
   // "a point within range ... Alternatively, you cast the spell on an object
   // that isn't being worn or carried" (Daylight): on the object, the area is an
   // Emanation that moves with it.
@@ -3252,7 +3284,32 @@ const SpellSpatialManifestationSchema = Schema.Union([
     durability: Schema.Literal("invulnerable"),
     motion: Schema.Literal("hovers"),
   }),
+  // A watchdog that only its caster sees. The rules give it no size.
+  Schema.Struct({
+    appearance: Schema.Literal("phantom_watchdog"),
+    tangibility: Schema.Literal("intangible"),
+    durability: Schema.Literal("invulnerable"),
+    visibleTo: Schema.Literal("caster_only"),
+    truesightFeet: PositiveIntegerSchema,
+    // "When a Small or larger creature comes within 30 feet of it without
+    // first speaking the password that you specify when you cast this spell,
+    // the hound starts barking loudly."
+    alarm: Schema.Struct({
+      kind: Schema.Literal("barks_loudly"),
+      creatureWithinFeet: PositiveIntegerSchema,
+      minimumCreatureSize: SizeSchema,
+      unless: Schema.Literal("creature_first_speaks_password"),
+      passwordSpecifiedBy: Schema.Literal("caster_when_casting"),
+    }),
+  }),
 ]);
+
+/** One creature near a spell's manifestation that the manifestation acts on. */
+const SpatialManifestationTargetSchema = Schema.Struct({
+  kind: Schema.Literal("one_creature_near_spatial_manifestation"),
+  distanceFeet: PositiveIntegerSchema,
+  creatureDispositionFilter: Schema.Literal("hostile_to_source"),
+});
 
 export const SpellSpatialManifestationAttachmentBaseSchema = Schema.Struct({
   kind: Schema.Literal("spell_spatial_manifestation"),
@@ -3285,6 +3342,8 @@ export const AttachmentBaseSchema = Schema.Union([
     selection: TargetSelectionSchema,
     rangeOrigin: optionalExact(AttachmentRangeOriginSchema),
     transfer: optionalExact(MarkTransferSchema),
+    /** The spell calls its mark a curse, so what ends curses ends it. */
+    isCurse: optionalExact(Schema.Literal(true)),
   }),
   Schema.Struct({
     kind: Schema.Literal("object"),
@@ -3569,6 +3628,9 @@ export const OngoingTriggerSchema = Schema.Union([
     cost: OngoingActionCostSchema,
   }),
   Schema.Struct({ kind: Schema.Literal("on_creature_studies") }),
+  // "Physical interaction with the image reveals it to be an illusion" (Major
+  // Image): touching it, or anything passing through it.
+  Schema.Struct({ kind: Schema.Literal("on_physical_interaction") }),
 ]);
 
 export const OngoingPredicateSchema = Schema.Union([
@@ -3938,6 +4000,9 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
         }),
         Schema.Struct({ kind: Schema.Literal("kill_target") }),
         Schema.Struct({ kind: Schema.Literal("end_current_effect") }),
+        // "If a creature discerns the illusion for what it is, the creature can
+        // see through the image" (Major Image). The spell goes on for the others.
+        Schema.Struct({ kind: Schema.Literal("creature_discerns_illusion") }),
         Schema.Struct({
           kind: Schema.Literal("repeat_save_for_condition"),
           condition: ConditionSchema,
@@ -4429,6 +4494,10 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
             Schema.Literals(["caster_slot_level", "contested_spell_level"]),
           ]),
         }),
+        Schema.Struct({
+          kind: Schema.Literal("end_all_curses"),
+          cursedMagicItem: Schema.Literal("curse_remains_attunement_ends"),
+        }),
         Schema.Struct({ kind: Schema.Literal("see_invisible_and_ethereal") }),
         Schema.Struct({
           kind: Schema.Literal("grant_sense"),
@@ -4881,6 +4950,12 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
         }),
         Schema.Struct({
           kind: Schema.Literal("teleport"),
+          maxFeet: Schema.Finite,
+          destination: Schema.Literal("unoccupied_space"),
+          transports: Schema.Literal("rider"),
+        }),
+        Schema.Struct({
+          kind: Schema.Literal("teleport"),
           maxFeet: PositiveIntegerSchema,
           destination: Schema.Literal("seen_visualized_or_described_space"),
           companion: Schema.Struct({
@@ -5106,6 +5181,7 @@ export const EffectAtomSchema: Schema.Codec<EffectAtom, unknown, never, never> =
               kind: Schema.Literals([
                 "visible_unoccupied_space",
                 "visible_space",
+                "spot_within_spell_range",
               ]),
               chooser: Schema.Literal("caster"),
             }),
@@ -5483,6 +5559,7 @@ function ongoingEffectSchema(): Schema.Codec<
           kind: Schema.Literal("caster_may_force_target_save"),
         }),
       ),
+      target: optionalExact(SpatialManifestationTargetSchema),
     }),
     Schema.Struct({
       kind: Schema.Literal("ability_check_gate"),
@@ -6820,13 +6897,14 @@ export const CreatureNamedSaveGateSchema = Schema.Union([
     target: Schema.Struct({
       kind: Schema.Literal("one_creature_in_range"),
       rangeFeet: Schema.Finite,
+      visibility: optionalExact(Schema.Literal("creature_can_see")),
     }),
   }),
 ]);
 
 export const CreatureNamedSupportSchema = Schema.Struct({
   name: surfaceIdentity(Schema.String, "name"),
-  target: Schema.Literals(["self", "ally_in_range"]),
+  target: Schema.Literals(["self", "ally_in_range", "creature_in_range"]),
   rangeFeet: optionalExact(Schema.Finite),
   effect: EffectAtomSchema,
   multiattackCount: optionalExact(StatBlockValueSchema),
@@ -6899,6 +6977,7 @@ export const CreatureLimitedUseSchema = Schema.Union([
     minimumRoll: CreatureRechargeMinimumRollSchema,
   }),
   Schema.Struct({ kind: Schema.Literal("recharge_after_rest") }),
+  Schema.Struct({ kind: Schema.Literal("recharge_after_long_rest") }),
 ]);
 
 export const CreatureLegendaryActionsSchema = Schema.Struct({
@@ -9106,16 +9185,20 @@ export const CreatureDismissalSchema = Schema.Struct({
   leavesBehind: optionalExact(Schema.Literals(["equipment", "nothing"])),
 });
 
-export const SpawnedCreatureMountSchema = Schema.Struct({
-  riderPermission: Schema.Literal("caster_or_chosen_creature"),
-  hourlyTravelMiles: optionalExact(PositiveIntegerSchema),
-  createdEquipment: optionalExact(
-    Schema.Struct({
-      items: nonEmpty(Schema.Literals(["saddle", "bit", "bridle"])),
-      vanishesIfCarriedMoreThanFeetFromCreature: PositiveIntegerSchema,
-    }),
-  ),
-});
+export const SpawnedCreatureMountSchema = Schema.Union([
+  Schema.Struct({
+    riderPermission: Schema.Literal("caster_or_chosen_creature"),
+    hourlyTravelMiles: optionalExact(PositiveIntegerSchema),
+    createdEquipment: optionalExact(
+      Schema.Struct({
+        items: nonEmpty(Schema.Literals(["saddle", "bit", "bridle"])),
+        vanishesIfCarriedMoreThanFeetFromCreature: PositiveIntegerSchema,
+      }),
+    ),
+  }),
+  // SRD 5.2.1 "Controlling a Mount", while this creature rides it.
+  Schema.Struct({ controlledWhileRiddenBy: Schema.Literal("caster") }),
+]);
 
 export const TemplatedCapacitySchema = Schema.Struct({
   kind: Schema.Literal("caster_ability_modifier"),
@@ -9153,9 +9236,13 @@ export const ReanimationCreatureCount = PositiveIntegerSchema.pipe(
 );
 export type ReanimationCreatureCount = typeof ReanimationCreatureCount.Type;
 
+/** What a reanimated creature is made from, of the remains the spell targets. */
+export const ReanimatedRemainsSchema = Schema.Literals(["bones", "corpse"]);
+
 export const ReanimationSlotOptionSchema = Schema.Struct({
   monsterId: surfaceStatBlockDependency(Schema.String, "monster-reference"),
   count: ReanimationCreatureCount,
+  remains: ReanimatedRemainsSchema,
 });
 
 export const ReanimationSlotEntrySchema = Schema.Struct({

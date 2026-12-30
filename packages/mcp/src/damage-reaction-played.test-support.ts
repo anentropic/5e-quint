@@ -52,17 +52,23 @@ export const PlayedSchema = Schema.Struct({
         }),
         checkpoint: Schema.Struct({
           currentActorId: Schema.String,
+          round: Schema.Number,
           combatants: Schema.Array(
             Schema.Struct({
               combatantId: Schema.String,
               summonerId: Schema.optionalKey(Schema.String),
+              mountId: Schema.optionalKey(Schema.String),
+              fadesUntilRound: Schema.optionalKey(Schema.Number),
+              initiative: Schema.Number,
               hp: Schema.Number,
               conditions: Schema.Array(Schema.String),
+              concentrating: Schema.Boolean,
               reactionAvailable: Schema.Boolean,
               movement: Schema.Struct({
                 speedFeet: Schema.Number,
                 spentFeet: Schema.Number,
               }),
+              awayFromBattlefield: Schema.optionalKey(Schema.String),
               origin: Schema.Struct({
                 heroicInspiration: Schema.optionalKey(
                   Schema.Struct({ tag: Schema.String }),

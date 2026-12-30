@@ -164,6 +164,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
     )
     .pipe(
       byBattleFillKind(
+        "persistentAreaSourceTurnStrike",
+        () => "persistentAreaSourceTurnStrike" as const,
+      ),
+      byBattleFillKind(
         "selfTransformationModeChoice",
         () => "selfTransformationModeChoice" as const,
       ),
@@ -187,6 +191,10 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
       ),
       byBattleFillKind("spellTargetList", () => "spellTargetList" as const),
       byBattleFillKind("spellCurseChoice", () => "spellCurseChoice" as const),
+      byBattleFillKind(
+        "spellShapeShiftFormChoice",
+        () => "spellShapeShiftFormChoice" as const,
+      ),
       byBattleFillKind(
         "spatialMeleeSpellAttackProxyPosition",
         () => "spatialMeleeSpellAttackProxyPosition" as const,
@@ -285,6 +293,14 @@ export function battleFillKind(fill: BattleFill): BattleFillKind {
         "wildShapeEquipmentDisposition",
         () => "wildShapeEquipmentDisposition" as const,
       ),
+      byBattleFillKind(
+        "reanimatedCreatures",
+        () => "reanimatedCreatures" as const,
+      ),
+      byBattleFillKind(
+        "summonedCreatureOrders",
+        () => "summonedCreatureOrders" as const,
+      ),
       Match.exhaustive,
     );
 }
@@ -360,6 +376,7 @@ function actionSubjectKind(
       { action: "shakeAwakeFromAreaControl" },
       { action: "stanchWound" },
       { action: "studyPhantasm" },
+      { action: "studyIllusoryImage" },
       { action: "detachCreature" },
       { action: "extinguishFire" },
       { action: "endMistCloudForm" },
@@ -556,16 +573,21 @@ function runtimeCommandSubjectKind(
         () => "runtimeMovement" as const,
       ),
       byCommand("dealPhantasmDamage", () => "runtimeEffectControl" as const),
+      byCommand("moveIllusoryImage", () => "runtimeEffectControl" as const),
+      byCommand(
+        "orderSummonedCreatures",
+        () => "runtimeEffectControl" as const,
+      ),
       byCommand(
         "grantedAreaSaveDamageAction",
         () => "runtimeAreaEffect" as const,
       ),
+    )
+    .pipe(
       byCommand(
         "replaceSelfTransformationMode",
         () => "runtimeTransformationMode" as const,
       ),
-    )
-    .pipe(
       byCommand(
         "executeCompelledGrovel",
         () => "runtimeCompelledAction" as const,
@@ -601,6 +623,10 @@ function runtimeCommandSubjectKind(
         "reportSoundlessAreaOccupants",
         () => "runtimeTableDecision" as const,
       ),
+      byCommand(
+        "reportIllusoryImageDiscerners",
+        () => "runtimeTableDecision" as const,
+      ),
       byCommand("releaseReadiedAction", () => "runtimeReaction" as const),
       byCommand("releaseReadiedAttack", () => "runtimeReaction" as const),
       byCommand(
@@ -620,7 +646,23 @@ function runtimeCommandSubjectKind(
         () => "runtimeTableDecision" as const,
       ),
     )
-    .pipe(byCommand("creatureFalls", () => "runtimeMovement" as const))
+    .pipe(
+      byCommand("creatureFalls", () => "runtimeMovement" as const),
+      byCommand("mountCreature", () => "runtimeMovement" as const),
+      byCommand("dismount", () => "runtimeMovement" as const),
+      byCommand("moveMount", () => "runtimeMovement" as const),
+      byCommand("directMount", () => "runtimeMovement" as const),
+      byCommand("standMountFromProne", () => "runtimeMovement" as const),
+      byCommand("saveToStayMounted", () => "runtimeSavingThrow" as const),
+      byCommand(
+        "takeStatBlockBonusAction",
+        () => "runtimeStatBlockBonusAction" as const,
+      ),
+      byCommand(
+        "shareRegainedHitPoints",
+        () => "runtimeTableDecision" as const,
+      ),
+    )
     .pipe(
       byCommand("detachFromCreature", () => "runtimeMovement" as const),
       byCommand("endAttachment", () => "runtimeEffectCleanup" as const),

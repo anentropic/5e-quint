@@ -18,6 +18,7 @@ import {
   effectiveMovementSpeed,
   effectiveWalkSpeed,
   halfSpeedRoundedDown,
+  movementAfterDismounting,
   representedMovementSpeedKinds,
 } from "./movement-speed.ts";
 import { maxFixedCostMovementReplacementDistanceFeet } from "./fixed-cost-movement-replacement.ts";
@@ -46,12 +47,19 @@ export function movementHole(
   actorId: CombatantId,
   battleObserverSenses: BattleObserverSenses | undefined,
   fleesFromId?: CombatantId,
+  ordinaryTurnMovement = true,
 ): OrdinaryMovementHole {
   const budget = battleMovementBudgetForActor(state, actorId);
   return movementHoleWithBudget(
     actorId,
     budget.remainingFeet,
-    movementTableFacts(state, actorId, battleObserverSenses, fleesFromId),
+    movementTableFacts(
+      state,
+      actorId,
+      battleObserverSenses,
+      fleesFromId,
+      ordinaryTurnMovement,
+    ),
     budget.speedKinds.map((speedKind) => ({
       kind: speedKind.kind,
       movementBudgetFeet: speedKind.remainingFeet,
@@ -59,7 +67,21 @@ export function movementHole(
   );
 }
 
-/** The question of the Jump spell's jump also asks how the jumper lands. */
+function withoutSelfAltitude(
+  requests: BattleMovementHole["factRequests"],
+): BattleMovementHole["factRequests"] {
+  return requests.map((request) => {
+    if (request.kind !== "controlledVerticalSuspensionMovement") return request;
+    const { selfAltitude: _selfAltitude, ...surface } = request;
+    return surface;
+  });
+}
+
+/**
+ * The question of the Jump spell's jump also asks how the jumper lands. It asks
+ * for no area that prices each foot, since the jump has a price of its own
+ * (ASSUMPTIONS A62).
+ */
 export function fixedCostMovementReplacementHole(
   state: BattleState,
   hole: OrdinaryMovementHole,
@@ -68,7 +90,9 @@ export function fixedCostMovementReplacementHole(
   return {
     ...hole,
     factRequests: [
-      ...hole.factRequests,
+      ...withoutSelfAltitude(hole.factRequests).filter(
+        ({ kind }) => kind !== "movementCostArea",
+      ),
       {
         kind: "fixedCostMovementReplacement",
         required: true,
@@ -94,7 +118,7 @@ export function directedMovementHole(
   return {
     ...hole,
     factRequests: [
-      ...hole.factRequests,
+      ...withoutSelfAltitude(hole.factRequests),
       { kind: "directedMove", required: true, directionId },
     ],
   };
@@ -136,20 +160,21 @@ export function readiedMovementHole(
   fleesFromId?: CombatantId,
 ): OrdinaryMovementHole {
   const actor = state.combatants.get(actorId);
+  // What a spell sends away doesn't dismount for it.
+  const budgetForActor =
+    fleesFromId === undefined
+      ? releasedMovementBudgetForActor
+      : readiedMovementBudgetForActor;
   const speedKinds =
     actor === undefined
       ? []
       : representedMovementSpeedKinds(state, actor).map((kind) => ({
           kind,
-          movementBudgetFeet: readiedMovementBudgetForActor(
-            state,
-            actorId,
-            kind,
-          ),
+          movementBudgetFeet: budgetForActor(state, actorId, kind),
         }));
   return movementHoleWithBudget(
     actorId,
-    readiedMovementBudgetForActor(state, actorId),
+    budgetForActor(state, actorId),
     movementTableFacts(state, actorId, battleObserverSenses, fleesFromId),
     speedKinds,
   );
@@ -185,6 +210,19 @@ export function readiedMovementBudgetForActor(
   return actor === undefined || creatureIsEnclosed(actor)
     ? movementFeet(0)
     : effectiveMovementSpeed(state, actor, speedKind);
+}
+
+/** What a creature can move when it releases its Readied movement. */
+export function releasedMovementBudgetForActor(
+  state: BattleState,
+  actorId: CombatantId,
+  speedKind: BattleMovementSpeedKind = "walk",
+): MovementFeet {
+  const actor = state.combatants.get(actorId);
+  const budgetFeet = readiedMovementBudgetForActor(state, actorId, speedKind);
+  return actor === undefined
+    ? budgetFeet
+    : movementAfterDismounting(state, actor, budgetFeet);
 }
 
 /** The roll an enclosed creature can give its barrier now, or null if it can't. */

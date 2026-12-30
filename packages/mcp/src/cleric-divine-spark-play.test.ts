@@ -1,3 +1,4 @@
+import { ordinaryFixtureChoiceOptions } from "../test-support/creation-fixture-options.ts";
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test unit-feature.magic-action-restore-or-save-damage
 // SRD 5.2.1 classes.md, Divine Spark: "As a Magic action, you point your Holy
 // Symbol at another creature you can see within 30 feet of yourself and focus
@@ -34,6 +35,7 @@ import {
   reactionIsAvailable,
 } from "./damage-reaction-table.test-support.ts";
 import { playsGoOnRecord } from "./table-plays.test-support.ts";
+import { stateOf } from "./open-battle.test-support.ts";
 
 const CLERIC = "cleric";
 const WARLOCK = "warlock";
@@ -104,7 +106,12 @@ async function created(
       return {
         kind: "choice",
         holeId,
-        optionIds: pick ?? options.slice(0, optionIds.minItems),
+        optionIds:
+          pick ??
+          ordinaryFixtureChoiceOptions(holeId, options).slice(
+            0,
+            optionIds.minItems,
+          ),
       };
     });
   }
@@ -385,12 +392,6 @@ async function refusals(
   return messages;
 }
 
-/** What the host reads; the keys of the acts are new after each selection. */
-async function stateOf(table: Table): Promise<unknown> {
-  const { text } = await table.call("read_battle_state", {});
-  return JSON.parse(text.replaceAll(/"act:[0-9a-f]{32}"/gu, '"act"'));
-}
-
 /** Gives these answers, which leave the next question open. */
 async function answersUpTo(table: Table, answers: readonly Answer[]) {
   await expect(
@@ -614,11 +615,10 @@ describe.each(SURFACES)("Divine Spark on the %s surface", (surface) => {
           { value: [{ results: [5] }] },
           { value: [{ results: [1, 2] }] },
         ]),
-      ).toEqual(
-        Array<string>(2).fill(
-          "A die that lowers the damage doesn't match its question.",
-        ),
-      );
+      ).toEqual([
+        "filled die roll 5 is outside d4",
+        "filled dice count does not match current phase",
+      ]);
       const sparked = await table.settle(
         await table.played("read_battle_state", {}),
         [resists(3)],

@@ -116,6 +116,13 @@ export function spellProcedureExecution(
         spellCombiningKey: value.spellCombiningKey,
         ...projectCastingFacts(value),
       }),
+      turnEndEtherealPhase: (value) => ({
+        expiresAt: value.expiresAt,
+        phaseRoll: value.phaseRoll,
+        procedure: value.procedure,
+        spellCombiningKey: value.spellCombiningKey,
+        ...projectCastingFacts(value),
+      }),
       chosenDamageResistance: (value) => ({
         damageTypeChoices: value.damageTypeChoices,
         expiresAt: value.expiresAt,
@@ -436,6 +443,21 @@ export function spellProcedureExecution(
             }),
           ),
           Match.when(
+            { lifecycle: { kind: "sourceTurnStrike" } },
+            (striker) => ({
+              ability: striker.ability,
+              damage: striker.damage,
+              dc: striker.dc,
+              durationTicks: striker.durationTicks,
+              lifecycle: striker.lifecycle,
+              procedure: striker.procedure,
+              rangeFeet: striker.rangeFeet,
+              spellCombiningKey: striker.spell.spellCombiningKey,
+              targeting: striker.targeting,
+              ...projectCastingFacts(striker),
+            }),
+          ),
+          Match.when(
             { lifecycle: { kind: "casterMoveReposition" } },
             (pack) => ({
               ability: pack.ability,
@@ -630,8 +652,23 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      movementCostArea: (value) => ({
+        feetPerFoot: value.feetPerFoot,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       soundlessArea: (value) => ({
         durationTicks: value.durationTicks,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
+      illusoryImage: (value) => ({
+        disbeliefCheck: value.disbeliefCheck,
+        expiresAt: value.expiresAt,
         procedure: value.procedure,
         rangeFeet: value.rangeFeet,
         targeting: value.targeting,
@@ -663,6 +700,12 @@ export function spellProcedureExecution(
         revival: value.revival,
         ...projectCastingFacts(value),
       }),
+      curseRemoval: (value) => ({
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       markedDamageRider: (value) =>
         Match.value(value).pipe(
           Match.when({ action: "cast" }, (cast) => {
@@ -675,6 +718,7 @@ export function spellProcedureExecution(
               rangeFeet: cast.rangeFeet,
               retargetTiming: cast.retargetTiming,
               targeting: cast.targeting,
+              ...optionalProperty("isCurse", cast.isCurse),
               ...projectCastingFacts(cast),
             };
           }),
@@ -827,6 +871,16 @@ export function spellProcedureExecution(
         visibility: value.visibility,
         ...projectCastingFacts(value),
       }),
+      saveGatedShapeShift: (value) => ({
+        ability: value.ability,
+        dc: value.dc,
+        durationTicks: value.durationTicks,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        visibility: value.visibility,
+        ...projectCastingFacts(value),
+      }),
       saveGatedConditionImmunity: (value) => ({
         ability: value.ability,
         activeEffects: value.activeEffects,
@@ -904,6 +958,12 @@ export function spellProcedureExecution(
         procedure: value.procedure,
         spellCombiningKey: value.spell.spellCombiningKey,
         summoning: value.summoning,
+        ...projectCastingFacts(value),
+      }),
+      creatureReanimation: (value) => ({
+        procedure: value.procedure,
+        spellCombiningKey: value.spell.spellCombiningKey,
+        reanimation: value.reanimation,
         ...projectCastingFacts(value),
       }),
       accompaniedTeleportation: (value) => ({

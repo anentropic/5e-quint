@@ -2,6 +2,121 @@
 
 ## 0.2.0 — unreleased
 
+- The GM can give a character a magic item over MCP: the operation
+  `giveMagicItem` with the result `magicItemGiven`, and the ChatGPT tool
+  `give_magic_item`. It takes every published magic item except ammunition,
+  which `start_battle` already takes: a potion, wand, staff or worn item by its
+  Unit id, with fewer charges or the damage type the GM chose where the item
+  needs one, and a weapon, suit of armor or Shield with the variant of a
+  template. The returned `item` names it in later calls. `completeShortRest`
+  takes `attunementFocus`, so a character can attune to an item or end the
+  Attunement. The operation `passDawn` and the tool `pass_dawn` return charges
+  at dawn: they ask for the roll of every item that recharges, then report
+  `dawnPassed`. In the SDK: `giveCharacterSheetMagicItem` and
+  `characterSheetAtDawn`.
+- Phantom Steed runs in battle, through the `creatureSummoning` procedure of Find
+  Steed. It is cast over ten turns. The form in its `summonedCreaturePlacement`
+  hole has an `initiativeModifier`: send the bare d20 as `initiativeD20`, since
+  this steed rolls an Initiative of its own. Find Steed's hole has no such
+  modifier and refuses a roll. Creatures other than its caster are offered
+  `mountCreature` for it too. The `mountReachRequest` then has
+  `chosenBySummonerId`; confirm it only when that caster lets the creature ride.
+  A mounted steed's Initiative becomes its rider's, so `turnOrder` can change.
+  The spell ends after 1 hour, by Dispel Magic, or when the steed takes damage.
+  The steed's snapshot then has `fadesUntilRound`, the round at whose start it
+  disappears, and it takes no new rider. The readings are in ASSUMPTIONS A223.
+- A character that casts Phantom Steed needs the Riding Horse among its
+  `summonableStatBlocks`. A character built from a build or sheet has it.
+- Animate Dead runs in battle, through a new spell procedure,
+  `creatureReanimation`. It is cast over ten turns. The cast then asks one hole,
+  `reanimatedCreatures`: name each new creature with an id of your own, its form,
+  its remains (`combatantBody` for a body in the hole's `bodyChoices`, else
+  `otherRemains`), their distance and the ammunition it needs, and give one bare
+  d20 for each form in `initiativeRolls`. The creatures join on their own
+  Initiative. The new command `orderSummonedCreatures` (MCP tool
+  `order_creatures`) spends the caster's Bonus Action and asks
+  `summonedCreatureOrders`: which creatures get orders, and whether these last for
+  the `nextTurn` or `untilComplete`. A creature without orders Dodges by itself as
+  its turn starts and is offered only its movement. Snapshots show `orders`, and
+  `bodyReanimated` on a dead creature whose body was used. The readings are in
+  ASSUMPTIONS A216.
+- A character's spellcasting can carry `summonableStatBlocks`, the Stat Blocks
+  that its spells name. A character built from a build or sheet gets them from the
+  Stat Block catalog, for the spells that its classes and their features prepare. A host that builds the spellcasting itself adds the Skeleton
+  and the Zombie, or the battle doesn't offer Animate Dead.
+- The Surface records of Animate Dead and Create Undead name the `remains` that
+  each creature is made from, `bones` or `corpse`.
+- Added: mounted combat with the steed of Find Steed (ASSUMPTIONS A213). Six new
+  runtime commands: `mountCreature` (with `mountId`), `dismount`, `moveMount`,
+  `directMount` (with `mountAction`: `dash`, `disengage` or `dodge`),
+  `standMountFromProne` and `saveToStayMounted`. Mounting asks a
+  `targetSpatialFacts` hole for the fact in its `mountReachRequest`, a new fact
+  kind `mountWithin5Feet`. A mounted creature's snapshot has `mountId`, and
+  `move` isn't offered to it. When a rider owes the saving throw against falling
+  off, `saveToStayMounted` is the only act offered, whoever's turn it is. A
+  rider's Readied movement, and movement that a feature gives it, are shorter by
+  half its Speed, which it pays to get off. Other
+  mounts can't be ridden yet, and a Lance is still Two-Handed for a rider.
+- Added: Life Bond and the Bonus Actions of the steed of Find Steed (ASSUMPTIONS
+  A214). `takeStatBlockBonusAction` (with `procedureRef`, and with `mountId` when
+  a rider directs its mount) takes Healing Touch, Fey Step or Fell Glare. When the
+  caster regains Hit Points from a level 1+ spell, `shareRegainedHitPoints` is the
+  only act offered, and its `targetSpatialFacts` hole asks how far apart the two
+  are. A `teleportDestination` hole now says in `destinationKind` which `kind` its
+  answer has: Fey Step takes the new `unoccupiedDestination`, a space that the
+  steed needn't see. The teleport of a ridden steed names its rider as `riderId`.
+- Plant Growth's Overgrowth runs in battle, through a new spell procedure,
+  `movementCostArea`. Its `spellAreaChoice` hole says `casterMayExcludeAreas`;
+  answer it with a `movementCostArea` value that names the area. The area stays
+  for the rest of the battle, in the snapshot's `movementCostAreas`. While there
+  is one, the `movement` hole asks for `movementCostArea`: state the feet of the
+  path inside each area, and each of them costs 4 feet of movement, plus the
+  extra feet of Difficult Terrain, crawling and the like (ASSUMPTIONS A217). A
+  jump of the Jump spell doesn't ask for it, since it keeps its own price.
+  Enrichment takes 8 hours to cast and stays outside battle.
+- Faithful Hound joins the SRD unit catalog and the Wizard's spell list, and runs
+  in battle, through the spell procedure `persistentAreaSaveDamage`. At the start
+  of each of its caster's turns the battle asks a new hole,
+  `persistentAreaSourceTurnStrike`: answer `strikesEnemyWithinReach` with one of
+  its `candidateTargetIds`, `noEnemyWithinReach`, or `casterTooFarAway` when the
+  caster is or was more than 300 feet away, which ends the spell. The bitten creature then makes its save. The hole
+  `startTurnOccurrenceOrder` can list the bite, with the new occurrence kind of
+  the same name, beside other effects of the turn's start. On a later turn
+  `movableZoneReposition` moves the hound with a Magic action (ASSUMPTIONS A219).
+  Its barking and its senses stay with the table.
+- A space that Guardian of Faith, Conjure Animals or Faithful Hound appears in is
+  refused when `casterSightFacts` puts it beyond the spell's range.
+- A start of a turn that goes on after a Reaction to a failed save, such as one
+  against Cloudkill's fog, no longer brings earlier effects twice when it asks
+  another question, and can open a second Reaction window.
+- The act that moves a spell's area names that area in its summary, so two
+  castings of one spell can be told apart.
+- Remove Curse runs in battle, through a new spell procedure, `curseRemoval`. Its
+  act asks for a `targetChoice` or an `objectTargetChoice`; answer one of the
+  two. A touched creature is freed of every Bestow Curse and Hex on it, and their
+  caster's Concentration on them ends. Hunter's Mark isn't a curse and goes on.
+  A touched object only spends the casting: the table applies what happens to a
+  cursed magic item and its owner's Attunement (ASSUMPTIONS A220). In the Surface
+  catalog, Remove Curse's effect is now `end_all_curses` instead of `none`, and a
+  `mark` attachment whose spell calls it a curse has `isCurse`.
+- Polymorph runs in battle, through a new spell procedure,
+  `saveGatedShapeShift`. When the target fails its save, the cast asks a new
+  hole, `spellShapeShiftFormChoice`, whose `choices` are the Beasts that the
+  target can become (`statBlockId` and `challengeRating`); answer with one
+  `statBlockId`. The target then has the Beast's Stat Block as its `origin` in
+  snapshots, with its own under the new `trueFormOrigin`, and the Beast's Hit
+  Points as `tempHp`. It turns back when it has no Temporary Hit Points left,
+  when the spell ends, or when it dies. Polymorph can be cast on any creature,
+  the caster included, and Dispel Magic works on it. What carries over is in
+  ASSUMPTIONS A221. A character needs the Stat Blocks to choose from: pass
+  `statBlockCatalog` with its sheet, or `shapeShiftStatBlocks` with its battle
+  entry, or the spell isn't offered. Not covered yet: Readying it, casting it from
+  a Stat Block or a Wand of Polymorph, a grapple by the Beast, a later action of a
+  spell that the creature cast before, and Antimagic Field, which the table
+  settles.
+- Breaking: `BattleState` can hold `shapeShiftForms`, a creature can hold
+  `trueForm`, and a Stat Block creature's `mechanics` gains `challengeRating`, so
+  battles saved before this change no longer open.
 - Magic Circle runs in battle, through a new spell procedure,
   `creatureTypeWardedArea`. Its area fill, `creatureTypeWardedArea`, names the
   ward, the caster's view of its point, the creature types, the direction
@@ -66,6 +181,15 @@
   of one spell can be told apart.
 - Fixed: `endPersistentAreaTraitForEnvironment` ended its caster's Concentration
   on another spell when the area came from a Glyph of Warding.
+- Fixed: Breath Weapon, Land's Aid and Sear Undead asked what their damage to a
+  creature leads to, and then refused the answer, so the feature could never
+  finish. This happened when they dropped a creature to 0 Hit Points in a battle
+  with a Fiend Warlock (Dark One's Blessing), and when they damaged a creature
+  under Charm Person.
+- Fixed: a Monk who lowered an attack's damage to 0 with Deflect Attacks couldn't
+  redirect it when the attacker had an active Rage. Every redirect target was
+  refused, with or without the fact that it is the attacker's enemy. The redirect
+  target takes no such fact.
 - Added: Silence works in battle. Its cast asks one `spellAreaChoice` for a
   `pointOriginSphere`, answered with `kind: "soundlessArea"`, a name for the area
   (`areaId`) and the creatures entirely inside it (`insideIds`, the caster too if
@@ -117,11 +241,25 @@
 - Added: Phantasmal Force runs in battle (new spell procedure `saveGatedPhantasm`, new
   active effect `phantasm`). A target that fails its Intelligence save perceives
   a phantasm while the caster concentrates. It can take the new action
-  `studyPhantasm` (MCP tool `study_phantasm`), whose Intelligence (Investigation)
+  `studyPhantasm` (MCP tool `study_illusion`), whose Intelligence (Investigation)
   check ends the spell. Once on each of its turns the caster can use the new
   command `dealPhantasmDamage` (MCP tool `deal_phantasm_damage`) for 2d8 Psychic
   damage, and the table says whether the phantasm is dangerous and how far the
   target is from it. Dispel Magic can end it. The readings are in ASSUMPTIONS A207.
+- Added: Major Image runs in battle (new spell procedure and active effect
+  `illusoryImage`). Its cast asks one `spellAreaChoice` for a `visibleSpotCube`,
+  answered with `kind: "illusoryImage"`, a name for the image (`areaId`) and the
+  caster's view of its spot (`casterSightFacts`). From a level 3 slot the image
+  needs Concentration for up to 10 minutes. From a higher slot it lasts until
+  dispelled, without Concentration, and stands beside the caster's other images.
+  The caster moves it with the `runtimeCommand` `moveIllusoryImage`
+  (`move_spell_zone` in ChatGPT), which takes a Magic action and asks how far the
+  image and its new spot are. Another creature can take the action
+  `studyIllusoryImage` (`study_illusion`) to see through it. When physical
+  interaction reveals an image, report who sees through it with
+  `reportIllusoryImageDiscerners` (`report_revealed_illusion`). The snapshot
+  lists the images in `illusoryImages`, each with the creatures that see through
+  it. What an image shows stays with the table (ASSUMPTIONS A218).
 - Fixed: a battle with Dispel Magic's ability check open on a creature with Death
   Ward couldn't be saved and opened again.
 - Breaking: a table fact that the open question doesn't ask for is refused by its
@@ -687,8 +825,8 @@
   level 4 and 5 spells, the Wizard's its missing level 4 spells and the
   Ranger's Locate Creature, so creation and level-ups offer them. Conjure
   Minor Elementals, Conjure Woodland Beings, Arcane Eye and Fabricate join the
-  SRD unit catalog. Still missing, with no record yet: Faithful Hound, Giant
-  Insect, Hallucinatory Terrain, Private Sanctum and Secret Chest.
+  SRD unit catalog. Still missing, with no record yet: Giant Insect,
+  Hallucinatory Terrain, Private Sanctum and Secret Chest.
 - A character with Contact Other Plane, Daylight, Dimension Door, Dominate
   Person, Geas, Greater Restoration, Remove Curse or
   Telepathic Bond prepared can enter battle. None of these spells has a battle
@@ -1521,6 +1659,24 @@
   a Fiend stays away when the spell lasts its full minute: it is then marked
   `"anotherPlane"`, and End Turn passes its turns until the table removes it.
   The Surface's `transport_exile` effect has the new `afterFullDuration`.
+- Blink runs in battle, as the new spell procedure `turnEndEtherealPhase`. While
+  it lasts, End Turn on the caster's turn asks one more `rolledDice` hole, with
+  `turnEndEtherealPhase`: a d6, after everything else that ends with the turn. On
+  a 4 to 6 the caster is on the Ethereal Plane until the start of its next turn,
+  or until the spell ends if that comes first: the battle snapshot marks it with
+  `awayFromBattlefield: "etherealPlane"`, and it is out of reach there as a
+  banished creature is. A creature with See Invisibility or Truesight still sees
+  it. The table places it when it returns, within 10 feet of the space it left.
+  Dispel Magic ends it (ASSUMPTIONS A173).
+- While a creature isn't on the battlefield (Banishment, Blink), its Gust of Wind
+  doesn't blow, its Warding Bond shares no damage with it, it gives a ranged
+  attack beside it no Disadvantage, and nobody changes its altitude with
+  Levitate. A creature it frightens is no longer asked for the line of sight to
+  it: its rolls have no Disadvantage, and Fear's save at the end of the turn
+  takes the save alone. End Turn of the creature before it now takes what its own
+  next turn starts with, such as a save, which used to be refused.
+- Breaking: Dispel Magic takes only a target that its question offers. A spell or
+  a light on a creature that isn't on the battlefield is no longer one.
 
 - A creature's Stat Block condition immunities now keep every condition an
   active effect gives from affecting it. Until now only its immunity to Prone,
@@ -2097,9 +2253,7 @@
 - Stinking Cloud, Freedom of Movement and Polymorph join the SRD unit
   catalog, so temperate and tropical Circle of the Land Druids can enter
   battle at every supported level; before, their circle spells had no
-  installed Unit. Stinking Cloud and Polymorph have no battle procedure yet:
-  `spellBattleSupport` answers `notBattleOwned` for them, and battle doesn't
-  offer them.
+  installed Unit.
 
 - After a failed save against Ray of Enfeeblement, a Stat Block creature's
   Strength attacks now have Disadvantage, as a Character's already did; before,

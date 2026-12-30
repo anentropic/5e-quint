@@ -31,10 +31,14 @@ type TrackedOngoingSpellActiveEffect =
         readonly kind:
           | "spellEndTargetState"
           | "mistCloudForm"
+          | "turnEndEtherealPhase"
           | "phantasm"
           | "enclosingBarrier"
+          | "spellBroughtCreature"
+          | "spellShapeShiftedForm"
           | "creatureTypeWardedArea"
-          | "soundlessArea";
+          | "soundlessArea"
+          | "illusoryImage";
       }
     >
   | (BattleActiveEffect & { readonly kind: "condition" });

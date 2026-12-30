@@ -20,6 +20,7 @@ import {
   type BattleRuntimeSession,
   type CombatantId,
 } from "./index.ts";
+import { optionalProperty } from "./optional-property.ts";
 import { requireCombatant } from "./unit-profile-admission-creature-fixture.test-support.ts";
 import { spellBattle } from "./unit-profile-admission-spell-battle.test-support.ts";
 import {
@@ -98,18 +99,15 @@ export function castSteed(
   session: BattleRuntimeSession,
   placement: Placement = {},
   slotLevel = 2,
+  spellId = findSteedUnitId,
 ): BattleRuntimeTransactionResult {
-  return answered(
-    session,
-    spellAct({ session, spellId: findSteedUnitId, slotLevel }),
-    [
-      (result) =>
-        summonedCreaturePlacementFill(
-          transactionHoleForTest(result, "summonedCreaturePlacement"),
-          { combatantId: steedId, ...placement },
-        ),
-    ],
-  );
+  return answered(session, spellAct({ session, spellId, slotLevel }), [
+    (result) =>
+      summonedCreaturePlacementFill(
+        transactionHoleForTest(result, "summonedCreaturePlacement"),
+        { combatantId: steedId, ...placement },
+      ),
+  ]);
 }
 
 /** The battle after a casting, on the caster's turn. */
@@ -147,6 +145,7 @@ export function attacked(
   targetId: CombatantId,
   die: number,
   disposition?: "ordinaryDamage" | "knockOut",
+  laterAnswers: Parameters<typeof answered>[2] = [],
 ): BattleRuntimeSession {
   const act = actOf(
     session,
@@ -163,8 +162,13 @@ export function attacked(
           attackerId,
           targetId,
         ),
-      (result) =>
-        attackRollFill(transactionHoleForTest(result, "attackRoll"), HIT),
+      (result) => {
+        const roll = transactionHoleForTest(result, "attackRoll");
+        return attackRollFill(roll, {
+          ...HIT,
+          ...optionalProperty("rollMode", roll.rollMode),
+        });
+      },
       (result) =>
         damageRollFillWithGroups(transactionHoleForTest(result, "rolledDice"), [
           [die],
@@ -178,6 +182,7 @@ export function attacked(
                 { kind: disposition },
               ),
           ]),
+      ...laterAnswers,
     ]),
   );
 }

@@ -1,3 +1,4 @@
+import { spellTargetRefusal } from "../spells-targeting.ts";
 import type { BattleTurnAnchor } from "../../active-effect/types.ts";
 import { attackOutcomeTriggerFiresForEveryAttack } from "@dnd/shared-algebras/attack-outcome-trigger-algebra";
 import { attackOutcomeTriggerForAuthoredTrigger } from "../../procedure-admission/attack-outcome-trigger.ts";
@@ -72,6 +73,7 @@ import {
   type SpellMarkedDamageRider,
   type SupportedSpellInvocation,
 } from "../../battle-state-execution.ts";
+import { optionalProperty } from "../../optional-property.ts";
 import { snapshotBattle } from "../interrupt-execution.ts";
 import {
   BattleEffectExecutionRef,
@@ -335,6 +337,7 @@ type MarkedDamageRiderStructuralVariant =
 type MarkedDamageRiderCommonMechanicsFacts = SpellDefinitionRuleFacts & {
   readonly rangeFeet: MovementFeet;
   readonly damageAmount: MarkedDamageRiderDamageAmount;
+  readonly isCurse?: true;
 };
 type MarkedDamageRiderMechanicsFacts =
   | (MarkedDamageRiderCommonMechanicsFacts & {
@@ -400,6 +403,7 @@ const MARKED_DAMAGE_RIDER_MARK_VALUE_FIELDS = [
   "kind",
   "selection",
   "transfer",
+  "isCurse",
 ] as const satisfies ReadonlyArray<keyof MarkedDamageRiderMarkAttachmentValue>;
 const MARKED_DAMAGE_RIDER_SELECTION_FIELDS = [
   "mode",
@@ -1408,6 +1412,7 @@ function markedDamageRiderFindingFacts(
     damageType: projection.damageOperation.effect.damageType,
     abilityCheckBehavior: projection.abilityBehavior,
     retargetTiming: projection.retargetTiming,
+    ...optionalProperty("isCurse", projection.attachment.value.isCurse),
   };
 }
 
@@ -1432,6 +1437,7 @@ function markedDamageRiderChosenAbilityFacts(
     damageType: projection.damageOperation.effect.damageType,
     abilityCheckBehavior: projection.abilityBehavior,
     retargetTiming: projection.retargetTiming,
+    ...optionalProperty("isCurse", projection.attachment.value.isCurse),
   };
 }
 
@@ -1558,6 +1564,7 @@ function admitMarkedDamageRider(
               retargetTiming: facts.retargetTiming,
               rangeFeet: facts.rangeFeet,
               expiresAt,
+              ...optionalProperty("isCurse", facts.isCurse),
             },
           ];
     },
@@ -1672,7 +1679,14 @@ function resolveMarkedDamageRider(
     return invalidResult(
       input.input.state,
       "invalidFill",
-      "Marked spell target must be a combatant within the selected spell's supported range.",
+      spellTargetRefusal(
+        "Marked spell target must be a combatant within the selected spell's supported range.",
+        input.input.state,
+        input.actorId,
+        input.fillSet.targetId,
+        input.invocation,
+        input.fillSet.targetSpatialFacts,
+      ),
     );
   }
   /* v8 ignore stop -- @preserve */
@@ -1909,10 +1923,8 @@ function applyMarkedDamageRiderSpellEffect(
     return state;
   }
   /* v8 ignore stop -- @preserve */
-  const existingExpiresAt =
-    invocation.action === "transfer"
-      ? invocation.activeEffect.expiresAt
-      : invocation.expiresAt;
+  const { damage, expiresAt, isCurse } =
+    invocation.action === "transfer" ? invocation.activeEffect : invocation;
   const occurrence =
     invocation.action === "transfer"
       ? {
@@ -1941,11 +1953,9 @@ function applyMarkedDamageRiderSpellEffect(
             invocation.abilityCheckBehavior,
             selectedAbility,
           ),
-    damage:
-      invocation.action === "transfer"
-        ? invocation.activeEffect.damage
-        : invocation.damage,
-    expiresAt: existingExpiresAt,
+    damage,
+    expiresAt,
+    ...optionalProperty("isCurse", isCurse),
   } satisfies SpellMarkedDamageRider;
   const activeEffects = [
     ...caster.activeEffects.filter(
@@ -2042,6 +2052,7 @@ const MarkedDamageRiderInvocationSchema = Schema.Union([
       retargetTiming: Schema.Literals(["sameTurn", "laterTurn"]),
       rangeFeet: MovementFeetSchema,
       expiresAt: BattleActiveEffectExpirationSchema,
+      isCurse: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
   spellEffectProcedureExecutionSchema(
