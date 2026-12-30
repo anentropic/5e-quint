@@ -1,3 +1,4 @@
+import { effectiveHeldOwnedItem } from "./battle-reducer/character-effective-loadout.ts";
 import {
   monkFocusResourceForActor,
   monkFocusFlurryOfBlowsStrikeCount,
@@ -25,6 +26,7 @@ import {
 } from "./battle-subjects.ts";
 import { discoverBattleActCandidates } from "./battle-execution-composition.ts";
 import { battleObserverSensesForContext } from "./creature-perception-communication.ts";
+import { illusoryImages } from "./battle-reducer/illusory-image.ts";
 import { battleReducerRouteEventsForDiscoveredAct } from "./battle-reducer/reducer-route.ts";
 import { supportedSpellInvocationRef } from "./battle-reducer/spells-invocation-ref.ts";
 import { spellCastingCost } from "./spell-casting-cost.ts";
@@ -89,6 +91,7 @@ import {
   creatureSpellProcedure,
   spellAttackHasSiphoningRepeat,
 } from "./creature-spell-procedure.ts";
+import { creatureInTrueForm } from "./active-effect/assumed-form.ts";
 import { isCharacterBattleCreatureState } from "./battle-reducer/creature-state.ts";
 import { characterBoundWeaponAttacks } from "./battle-reducer/creature-state-queries.ts";
 import { ownedWeaponChangeAttackQuery } from "./battle-reducer/owned-weapon-custody.ts";
@@ -98,7 +101,10 @@ import type {
   OngoingFeatureLifecycleProfile,
   OngoingFeatureSenseGrant,
 } from "./unit-feature-execution-constants.ts";
-import { characterProcedureBinding } from "./character-execution-queries.ts";
+import {
+  characterHeldItemProcedureRef,
+  characterProcedureBinding,
+} from "./character-execution-queries.ts";
 import type { UnitId } from "@dnd/shared/game-facts";
 import type { BattleActiveEffect } from "./active-effect/types.ts";
 
@@ -720,27 +726,16 @@ function intrinsicSubjectPresentation(
 ): BattleActPresentation | undefined {
   if (
     subject.tag === "runtimeCommand" &&
+    subject.command === "consumeHeldPotion"
+  ) {
+    return heldPotionPresentation(state, subject);
+  }
+  if (
+    subject.tag === "runtimeCommand" &&
     (subject.command === "opportunityAttack" ||
       subject.command === "retaliationAttack")
   ) {
-    const attack = attackActionOptionsForActor(state, subject.reactorId).find(
-      (candidate) =>
-        boundAttackExecutionSelectionMatchesOption(subject, candidate),
-    );
-    if (attack === undefined) return undefined;
-    const name = attackActionOptionPresentationName(
-      state,
-      context,
-      subject.reactorId,
-      attack,
-    );
-    return Result.isFailure(name)
-      ? { kind: "presentationIssue", issue: name.failure }
-      : {
-          kind: "attack",
-          procedureRef: subject.procedureRef,
-          name: name.success,
-        };
+    return reactionAttackPresentation(state, context, subject);
   }
   const attackSubject = isWeaponAttackActSubject(subject) ? subject : undefined;
   if (attackSubject !== undefined) {
@@ -767,6 +762,60 @@ function intrinsicSubjectPresentation(
     return undefined;
   }
   return statBlockProcedureOrIntrinsicPresentation(state, context, subject);
+}
+
+function reactionAttackPresentation(
+  state: BattleState,
+  context: BattleRuntimeContext,
+  subject: Extract<
+    IntrinsicBattleSubject,
+    {
+      readonly tag: "runtimeCommand";
+      readonly command: "opportunityAttack" | "retaliationAttack";
+    }
+  >,
+): BattleActPresentation | undefined {
+  const attack = attackActionOptionsForActor(state, subject.reactorId).find(
+    (candidate) =>
+      boundAttackExecutionSelectionMatchesOption(subject, candidate),
+  );
+  if (attack === undefined) return undefined;
+  const name = attackActionOptionPresentationName(
+    state,
+    context,
+    subject.reactorId,
+    attack,
+  );
+  return Result.isFailure(name)
+    ? { kind: "presentationIssue", issue: name.failure }
+    : {
+        kind: "attack",
+        procedureRef: subject.procedureRef,
+        name: name.success,
+      };
+}
+
+function heldPotionPresentation(
+  state: BattleState,
+  subject: Extract<
+    IntrinsicBattleSubject,
+    { readonly tag: "runtimeCommand" }
+  > & { readonly command: "consumeHeldPotion" },
+): BattleActPresentation | undefined {
+  const actor = state.combatants.get(subject.actorId);
+  if (actor === undefined || !isCharacterBattleCreatureState(actor))
+    return undefined;
+  const held = effectiveHeldOwnedItem(state, actor);
+  const consumable = actor.origin.heldConsumable;
+  if (held?.instanceId !== subject.instanceId || consumable === undefined)
+    return undefined;
+  const procedureRef = characterHeldItemProcedureRef(actor.origin.execution, {
+    kind: "heldConsumable",
+    instanceId: subject.instanceId,
+  });
+  return procedureRef === undefined
+    ? undefined
+    : { kind: "unit", procedureRef, unitId: consumable.definitionId };
 }
 
 /** The attacks the act can be among: those after its weapon change, if any. */
@@ -796,7 +845,7 @@ function statBlockProcedureOrIntrinsicPresentation(
   const presentations = statBlockProcedurePresentationsForActor(
     state,
     context,
-    subject.actorId,
+    statBlockProcedureHolderId(subject),
   );
   if (presentations === null) {
     return {
@@ -899,6 +948,9 @@ function intrinsicActPresentationText(
     );
     if (presentation !== undefined) return presentation;
   }
+  if (isIllusoryImageSubject(subject)) {
+    return illusoryImagePresentationText(state, context, subject);
+  }
   if (subject.tag === "runtimeCommand") {
     const presentation = runtimeCommandPresentationText(
       state,
@@ -948,6 +1000,20 @@ const TRAIT_LIGHT_NAMES = {
   brightLight: "Bright Light",
 } as const satisfies Record<BattleTraitLight, string>;
 
+/** Which steed the act is about, and whose. */
+function steedActSummary(
+  state: BattleState,
+  subject: RuntimeCommandSubject,
+): string | undefined {
+  if (subject.command === "saveToStayMounted")
+    return `Resolve ${subject.actorId}'s Dexterity saving throw to stay mounted.`;
+  if (subject.command === "mountCreature") return `Mount ${subject.mountId}.`;
+  if (subject.command !== "shareRegainedHitPoints") return undefined;
+  const summonerId = state.combatants.get(subject.actorId)?.summoning
+    ?.summonerId;
+  return `Report how far ${subject.actorId} is from ${summonerId}, to share the Hit Points that ${summonerId} regained.`;
+}
+
 /** Which creature, aura or area the table reports on, and what it last reported. */
 function tableReportSummary(
   state: BattleState,
@@ -971,7 +1037,7 @@ function tableReportSummary(
   if (subject.command === "reportSoundlessAreaOccupants") {
     return `Report which creatures are entirely inside the soundless area of ${subject.effectOwnerId}. Last report: ${reportedCreatures(subject.insideIds)}.`;
   }
-  return undefined;
+  return steedActSummary(state, subject);
 }
 
 function reportedCreatures(ids: readonly CombatantId[]): string {
@@ -1018,10 +1084,44 @@ export function battleProcedureSourceName(
     procedureRef,
   )?.spell;
   if (spell !== undefined) return spell.name;
+  return (
+    creatureProcedureName(state, context, sourceId, procedureRef) ??
+    creatureProcedureName(
+      battleWithCreatureInTrueForm(state, sourceId),
+      context,
+      sourceId,
+      procedureRef,
+    )
+  );
+}
+
+function creatureProcedureName(
+  state: BattleState,
+  context: BattleRuntimeContext,
+  sourceId: CombatantId,
+  procedureRef: BattleProcedureExecutionRef,
+): string | undefined {
   const source = state.combatants.get(sourceId);
   return isCharacterBattleCreatureState(source)
     ? characterFeatureName(source, context, procedureRef)
     : statBlockProcedureName(state, context, sourceId, procedureRef);
+}
+
+/** What a creature started before a spell changed its form keeps its name. */
+function battleWithCreatureInTrueForm(
+  state: BattleState,
+  creatureId: CombatantId,
+): BattleState {
+  const creature = state.combatants.get(creatureId);
+  return creature?.trueForm === undefined
+    ? state
+    : {
+        ...state,
+        combatants: new Map(state.combatants).set(
+          creatureId,
+          creatureInTrueForm(creature),
+        ),
+      };
 }
 
 /**
@@ -1058,7 +1158,9 @@ export function battleHeldItemDefinitionId(
   sourceId: CombatantId,
   procedureRef: BattleProcedureExecutionRef,
 ): UnitId | undefined {
-  const source = combatants.get(sourceId);
+  const creature = combatants.get(sourceId);
+  if (creature === undefined) return undefined;
+  const source = creatureInTrueForm(creature);
   if (!isCharacterBattleCreatureState(source)) return undefined;
   const { execution, heldConsumable, heldItemChargePool } = source.origin;
   const kind = characterProcedureBinding(execution, procedureRef)?.procedure
@@ -1143,7 +1245,7 @@ function statBlockProcedurePresentationText(
   const presentations = statBlockProcedurePresentationsForActor(
     state,
     context,
-    subject.actorId,
+    statBlockProcedureHolderId(subject),
   );
   if (presentations === null || Result.isFailure(presentations)) {
     return undefined;
@@ -1155,13 +1257,23 @@ function statBlockProcedurePresentationText(
     ? undefined
     : {
         label: presentation.label,
-        summary: `Use ${presentation.label}.`,
+        summary:
+          subject.tag === "runtimeCommand" && subject.mountId !== undefined
+            ? `Have the mount use ${presentation.label}.`
+            : `Use ${presentation.label}.`,
       };
 }
 
-function isStatBlockProcedurePresentationSubject(
-  subject: IntrinsicBattleSubject,
-): subject is
+/** The creature whose Stat Block has the procedure. */
+function statBlockProcedureHolderId(
+  subject: StatBlockProcedurePresentationSubject,
+): CombatantId {
+  return "mountId" in subject
+    ? (subject.mountId ?? subject.actorId)
+    : subject.actorId;
+}
+
+type StatBlockProcedurePresentationSubject =
   | Extract<
       IntrinsicBattleSubject,
       { readonly tag: "action"; readonly action: "multiattack" }
@@ -1172,11 +1284,21 @@ function isStatBlockProcedurePresentationSubject(
         readonly tag: "bonusAction";
         readonly action: "statBlockActionOption";
       }
-    > {
+    >
+  | Extract<
+      IntrinsicBattleSubject,
+      { readonly command: "takeStatBlockBonusAction" }
+    >;
+
+function isStatBlockProcedurePresentationSubject(
+  subject: IntrinsicBattleSubject,
+): subject is StatBlockProcedurePresentationSubject {
   return (
     (subject.tag === "action" && subject.action === "multiattack") ||
     (subject.tag === "bonusAction" &&
-      subject.action === "statBlockActionOption")
+      subject.action === "statBlockActionOption") ||
+    (subject.tag === "runtimeCommand" &&
+      subject.command === "takeStatBlockBonusAction")
   );
 }
 
@@ -1270,16 +1392,18 @@ function runtimeSpellCommandPresentationText(
       suffixOperation: ({ operation }) => `${spellName}: ${operation}`,
     }),
   );
+  const areaId = runtimeCommandAreaId(subject);
   return {
     label,
-    summary:
-      presentation.kind === "disperse"
-        ? dispersalSummary(state, spellName, runtimeCommandAreaId(subject))
-        : `Use ${label}.`,
+    // The id the table gave the area tells two castings of one spell apart.
+    summary: Match.value(presentation.kind).pipe(
+      Match.when("disperse", () => dispersalSummary(state, spellName, areaId)),
+      Match.when("moveArea", () => `Use ${label} (${areaId}).`),
+      Match.orElse(() => `Use ${label}.`),
+    ),
   };
 }
 
-/** The id the table gave the area tells two castings of one spell apart. */
 function dispersalSummary(
   state: BattleState,
   spellName: string,
@@ -1537,6 +1661,71 @@ function escapeSpellRestraintPresentationText(
   };
 }
 
+type IllusoryImageSubject = Extract<
+  IntrinsicBattleSubject,
+  | { readonly tag: "action"; readonly action: "studyIllusoryImage" }
+  | {
+      readonly tag: "runtimeCommand";
+      readonly command: "moveIllusoryImage" | "reportIllusoryImageDiscerners";
+    }
+>;
+
+function isIllusoryImageSubject(
+  subject: IntrinsicBattleSubject,
+): subject is IllusoryImageSubject {
+  return subject.tag === "action"
+    ? subject.action === "studyIllusoryImage"
+    : subject.tag === "runtimeCommand" &&
+        (subject.command === "moveIllusoryImage" ||
+          subject.command === "reportIllusoryImageDiscerners");
+}
+
+function imageName(
+  state: BattleState,
+  context: BattleRuntimeContext,
+  image: ReturnType<typeof illusoryImages>[number],
+): string {
+  return (
+    spellPresentationSourceForProcedure(
+      state,
+      context,
+      image.sourceCombatantId,
+      image.sourceProcedureRef,
+    )?.invocation.spell.name ?? "Image"
+  );
+}
+
+/**
+ * The text of what a creature does with an image. A caster can keep up several,
+ * so it says which: whose it is, and the id the table gave its area.
+ */
+function illusoryImagePresentationText(
+  state: BattleState,
+  context: BattleRuntimeContext,
+  subject: IllusoryImageSubject,
+): { readonly label: string; readonly summary: string } {
+  const image = illusoryImages(state).find(
+    ({ effectRef }) => effectRef === subject.effectRef,
+  );
+  const spell =
+    image === undefined ? "Image" : imageName(state, context, image);
+  if (subject.tag === "action") {
+    return {
+      label: `See Through ${spell}`,
+      summary: `Study ${spell} (${image?.areaId}) of ${subject.effectOwnerId} to discern that it is an illusion.`,
+    };
+  }
+  return subject.command === "moveIllusoryImage"
+    ? {
+        label: `Move ${spell}`,
+        summary: `Use a Magic action to move ${spell} (${subject.areaId}) to another spot within ${image?.rangeFeet} feet of you.`,
+      }
+    : {
+        label: `Report Who Sees Through ${spell}`,
+        summary: `Report the creatures to which physical interaction reveals that ${spell} (${image?.areaId}) of ${subject.effectOwnerId} is an illusion. Last report: ${reportedCreatures(subject.discernedByIds)}.`,
+      };
+}
+
 type FixedCostMovementReplacementSubject = Extract<
   IntrinsicBattleSubject,
   {
@@ -1596,6 +1785,7 @@ const INTRINSIC_ACTION_LABELS = {
   shakeAwakeFromAreaControl: "Shake Awake",
   stanchWound: "Stanch Wound",
   studyPhantasm: "See Through Phantasm",
+  studyIllusoryImage: "See Through Image",
   detachCreature: "Detach Monster",
   extinguishFire: "Extinguish Fire",
   endMistCloudForm: "End Misty Form",
@@ -1616,6 +1806,14 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   standFromProne: "Stand",
   detachFromCreature: "Detach",
   dropProne: "Drop Prone",
+  mountCreature: "Mount",
+  dismount: "Dismount",
+  moveMount: "Move Mount",
+  directMount: "Direct Mount",
+  standMountFromProne: "Stand Mount Up",
+  saveToStayMounted: "Stay Mounted Saving Throw",
+  takeStatBlockBonusAction: "Bonus Action",
+  shareRegainedHitPoints: "Share Regained Hit Points",
   escapeGrappleWithMovement: "Escape Grapple with Movement",
   interactWithObject: "Interact with an Object",
   pickUpHeldWeapon: "Pick Up Weapon",
@@ -1634,6 +1832,7 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   reportCreatureTypeWardedAreaOccupants: "Report Creatures in Warded Area",
   creatureTypeWardedAreaCrossingSave: "Crossing Saving Throw",
   reportSoundlessAreaOccupants: "Report Creatures in the Soundless Area",
+  reportIllusoryImageDiscerners: "Report Who Sees Through an Image",
   releaseReadiedAction: "Release Readied Action",
   releaseReadiedAttack: "Release Readied Attack",
   castTriggeredReactionSpell: "Cast Reaction Spell",
@@ -1660,6 +1859,8 @@ const INTRINSIC_RUNTIME_COMMAND_LABELS = {
   endPersistentAreaTraitForEnvironment: "Disperse Area",
   endBurningForEnvironment: "Fire Goes Out",
   dealPhantasmDamage: "Phantasm Deals Damage",
+  orderSummonedCreatures: "Order Your Creatures",
+  moveIllusoryImage: "Move Image",
   endAttachment: "Attached Monster Comes Off",
   linkedDefenseResistanceDamageShareSeparation: "End Linked Effect",
   completeSuggestedActivity: "Suggested Activity Completed",
@@ -1692,9 +1893,10 @@ function intrinsicActPresentationLabel(
         ? `${INTRINSIC_ACTION_LABELS.escapeGrapple} (${ESCAPE_GRAPPLE_SKILL_NAMES[value.skill]})`
         : INTRINSIC_ACTION_LABELS[value.action],
     ),
-    byTag(
-      "runtimeCommand",
-      (value) => INTRINSIC_RUNTIME_COMMAND_LABELS[value.command],
+    byTag("runtimeCommand", (value) =>
+      value.command === "directMount"
+        ? `${INTRINSIC_RUNTIME_COMMAND_LABELS.directMount}: ${INTRINSIC_ACTION_LABELS[value.mountAction]}`
+        : INTRINSIC_RUNTIME_COMMAND_LABELS[value.command],
     ),
     byTag("bonusAction", (value) =>
       value.action === "offHandAttack"
@@ -2239,8 +2441,10 @@ function spellPresentationSourceForProcedure(
   actorId: CombatantId,
   procedureRef: BattleProcedureExecutionRef,
 ) {
-  const actor = state.combatants.get(actorId);
-  if (actor === undefined) return undefined;
+  const creature = state.combatants.get(actorId);
+  if (creature === undefined) return undefined;
+  // Only its true form casts spells, and those it cast go on.
+  const actor = creatureInTrueForm(creature);
   if (isCharacterBattleCreatureState(actor))
     return spellPresentationSourceForCharacter(actor, context, procedureRef);
   const execution = creatureSpellProcedure(actor, procedureRef);
@@ -2339,7 +2543,9 @@ function spellPresentationInvocationForProcedure(
   actorId: CombatantId,
   procedureRef: BattleProcedureExecutionRef,
 ): AuthoredSelectedSpellInvocation | undefined {
-  const actor = state.combatants.get(actorId);
+  const creature = state.combatants.get(actorId);
+  const actor =
+    creature === undefined ? undefined : creatureInTrueForm(creature);
   const direct = spellPresentationSourceForProcedure(
     state,
     context,

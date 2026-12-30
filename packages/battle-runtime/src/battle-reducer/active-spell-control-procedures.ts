@@ -2,6 +2,7 @@ import {
   canSpendAction,
   spendAction,
 } from "@dnd/shared-algebras/action-economy-algebra";
+import { battleAfterCreatureWasLifted } from "./mounted-combat.ts";
 import * as Result from "effect/Result";
 import {
   spellActiveEffectForExecutionRef,
@@ -14,6 +15,7 @@ import type {
   BattleResolutionInputForSubject,
   BattleResolutionResult,
 } from "../battle-state-execution.ts";
+import { combatantOnBattlefield } from "./away-from-battlefield.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import { combatantCanTakeActions } from "./creature-state-execution.ts";
 import {
@@ -22,7 +24,7 @@ import {
   updateControlledVerticalSuspensionAltitude,
 } from "./controlled-vertical-suspension.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
-import { invalidResult } from "./result-helpers.ts";
+import { invalidResult, resolvedResult } from "./result-helpers.ts";
 import { applySelfTransformationModeEffect } from "./spells-active-effects.ts";
 import { spellProcedureBoundToActiveEffect } from "./spell-active-effect-binding.ts";
 
@@ -76,7 +78,7 @@ function controlledVerticalSuspensionContext(
         "Magic action is no longer available for ControlledVerticalSuspension altitude control.",
     };
   }
-  const target = input.state.combatants.get(input.subject.targetId);
+  const target = combatantOnBattlefield(input.state, input.subject.targetId);
   if (target === undefined) {
     return {
       tag: "invalid",
@@ -247,11 +249,13 @@ export function resolveControlledVerticalSuspensionAltitudeControlCommand(
     sourceProcedureRef: effect.sourceProcedureRef,
     change: fill.value,
   });
-  return {
-    tag: "resolved",
-    state: nextState,
-    snapshot: snapshotBattle(nextState),
-  };
+  return resolvedResult(
+    battleAfterCreatureWasLifted(nextState, {
+      casterId: input.subject.actorId,
+      targetId: input.subject.targetId,
+      targetIsWilling: effect.targetIsWilling === true,
+    }),
+  );
 }
 
 export function resolveReplaceSelfTransformationModeCommand(

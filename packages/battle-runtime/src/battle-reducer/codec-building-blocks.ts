@@ -41,6 +41,7 @@ import {
   DamageTypeSchema,
   DcSourceSchema,
   DiceExprSchema,
+  ReanimatedRemainsSchema,
   SizeSchema,
   StatBlockProcedureOrdinalSchema,
 } from "@dnd/surface/surface/schema";
@@ -107,14 +108,24 @@ export const PositiveIntegerSchema = Schema.Number.pipe(
   Schema.brand("PositiveInteger"),
 );
 
-/** The creatures a summoning spell lets its caster choose from. */
-export const SpellCreatureSummoningFormsSchema = Schema.NonEmptyArray(
-  Schema.Struct({
-    formOrdinal: PositiveIntegerSchema,
-    creatureType: Schema.Literals(CREATURE_TYPES),
-    size: SizeSchema,
-  }),
-);
+/** One of the creatures a summoning spell lets its caster choose from. */
+export const SPELL_SUMMONING_FORM_FIELDS = {
+  formOrdinal: PositiveIntegerSchema,
+  creatureType: Schema.Literals(CREATURE_TYPES),
+  size: SizeSchema,
+};
+
+/** What a reanimating spell makes of each kind of remains. */
+export const SPELL_REANIMATION_FORM_FIELDS = {
+  formOrdinal: PositiveIntegerSchema,
+  remains: ReanimatedRemainsSchema,
+};
+
+/** The die that takes a creature to the Ethereal Plane as its turn ends. */
+export const TurnEndEtherealPhaseRollSchema = Schema.Struct({
+  expr: DiceExprSchema,
+  phasesOnAtLeast: PositiveIntegerSchema,
+});
 
 /** A roll modifier effect's number or dice, and whether it adds or subtracts. */
 export const BattleD20RollModifierDeltaSchema = Schema.Union([

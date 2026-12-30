@@ -17,6 +17,7 @@
 //   - UBIQUITOUS_LANGUAGE.md: Spell Effect, Ability Check, Saving Throw,
 //     Damage Type, Area of Effect, Concentration, and table-owned spatial facts.
 
+import { trueFormOrigin } from "../active-effect/assumed-form.ts";
 import { SPELL_MAGICAL_EFFECT_SOURCE } from "./magic-suppression-magical-effect-interdiction.ts";
 import { savingThrowTargetModifiers } from "./saving-throw-modifier-collector.ts";
 import {
@@ -539,6 +540,7 @@ export type ReleaseGlyphExplosiveRuneResult =
       readonly state: BattleState;
       readonly sourceEffectId: BattleSpellEffectOccurrenceId;
       readonly reason: GlyphExplosiveRuneReleaseWitnessValidationFailure;
+      readonly diceRefusal?: string;
     }
   | {
       readonly tag: "needsHoles";
@@ -586,6 +588,7 @@ type GlyphExplosiveRuneDamageLifecycleCheck =
   | {
       readonly tag: "invalid";
       readonly reason: GlyphExplosiveRuneReleaseWitnessValidationFailure;
+      readonly diceRefusal?: string;
     };
 type GlyphExplosiveRuneSavingThrowCheck =
   | {
@@ -994,6 +997,7 @@ export function releaseGlyphExplosiveRune(input: {
       state: input.state,
       sourceEffectId,
       reason: lifecycle.reason,
+      ...optionalProperty("diceRefusal", lifecycle.diceRefusal),
     };
   }
   if (lifecycle.tag === "needsHoles") {
@@ -1076,6 +1080,7 @@ function releasedGlyphExplosiveRune(input: {
       state: input.state,
       sourceEffectId,
       reason: applied.reason,
+      ...optionalProperty("diceRefusal", applied.diceRefusal),
     };
   }
   return {
@@ -2192,9 +2197,10 @@ function glyphStoredSpellProcedureRef(
     return undefined;
   }
   const source = state.combatants.get(effect.sourceCombatantId);
-  return source?.origin.kind === "character"
+  const origin = source === undefined ? undefined : trueFormOrigin(source);
+  return origin?.kind === "character"
     ? characterStoredExecutionProcedureRef(
-        source.origin.execution,
+        origin.execution,
         effect.release.storedProcedure,
       )
     : undefined;
@@ -2341,6 +2347,7 @@ type GlyphStoredSpellFullDurationEffect = Exclude<
         | "d20RollModifier"
         | "abilityCheckRollMode"
         | "spellCreatureSizeChange"
+        | "spellShapeShiftedForm"
         | "controlledVerticalSuspension"
         | "creatureTypeProtection"
         | "savingThrowRollMode"
@@ -2451,7 +2458,7 @@ function glyphStoredSpellFullDurationEffectSupportsExpiration(
     isGlyphStoredSpellDefenseEffect(effect) ||
     effect.kind === "d20RollModifier" ||
     isGlyphStoredSpellRollModeEffect(effect) ||
-    effect.kind === "spellCreatureSizeChange" ||
+    isGlyphStoredSpellBodyChangeEffect(effect) ||
     effect.kind === "controlledVerticalSuspension" ||
     effect.kind === "creatureTypeProtection" ||
     effect.kind === "savingThrowRollMode" ||
@@ -2476,6 +2483,18 @@ function isGlyphStoredSpellRollModeEffect(
   return (
     effect.kind === "abilityCheckRollMode" ||
     effect.kind === "attackAndAbilityCheckRollModeEndTurnSave"
+  );
+}
+
+function isGlyphStoredSpellBodyChangeEffect(
+  effect: BattleActiveEffect,
+): effect is Extract<
+  BattleActiveEffect,
+  { readonly kind: "spellCreatureSizeChange" | "spellShapeShiftedForm" }
+> {
+  return (
+    effect.kind === "spellCreatureSizeChange" ||
+    effect.kind === "spellShapeShiftedForm"
   );
 }
 
@@ -3052,7 +3071,7 @@ function glyphExplosiveRuneDamageLifecycleCheck(input: {
       spellDamageReductionRoll,
     );
     if (spellReduction.tag === "invalid") {
-      return { tag: "invalid", reason: "spellDamageReductionMismatch" };
+      return glyphDamageReductionRefusal(spellReduction);
     }
     if (spellReduction.tag === "needsHoles") {
       return { tag: "invalid", reason: "spellDamageReductionMismatch" };
@@ -3300,6 +3319,7 @@ function applyGlyphExplosiveRuneDamage(input: {
         GlyphExplosiveRuneReleaseWitnessValidationFailure,
         "damageDispositionMismatch" | "spellDamageReductionMismatch"
       >;
+      readonly diceRefusal?: string;
     } {
   const areaMembership = input.witness.areaMembership;
   if (areaMembership.kind === "noCreaturesInArea") {
@@ -3323,7 +3343,7 @@ function applyGlyphExplosiveRuneDamage(input: {
       spellDamageReductionRoll,
     );
     if (spellReduction.tag !== "ok") {
-      return { tag: "invalid", reason: "spellDamageReductionMismatch" };
+      return glyphDamageReductionRefusal(spellReduction);
     }
     const damage = damageTakenByTarget(
       state,
@@ -3481,4 +3501,26 @@ function isGlyphDurableOccurrence(
   { readonly kind: "glyphDurableOccurrence" }
 > {
   return effect.kind === "glyphDurableOccurrence";
+}
+
+function glyphDamageReductionRefusal(
+  reduction: Exclude<
+    ReturnType<typeof applyAvailableSpellDamageReduction>,
+    { readonly tag: "ok" }
+  >,
+): {
+  readonly tag: "invalid";
+  readonly reason: "spellDamageReductionMismatch";
+  readonly diceRefusal?: string;
+} {
+  return {
+    tag: "invalid",
+    reason: "spellDamageReductionMismatch",
+    ...optionalProperty(
+      "diceRefusal",
+      reduction.tag === "invalid" && reduction.reason === "invalidDice"
+        ? reduction.message
+        : undefined,
+    ),
+  };
 }

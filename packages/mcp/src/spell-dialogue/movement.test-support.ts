@@ -6,7 +6,7 @@ import {
   type BattleMovementFillValue,
   type BattleTargetSpatialFact,
 } from "@dnd/battle-runtime";
-import { movementFeet, type MovementFeet } from "@dnd/shared/types";
+import { d20Roll, movementFeet, type MovementFeet } from "@dnd/shared/types";
 import { Match } from "effect";
 import {
   beyond,
@@ -60,6 +60,7 @@ const needed = (request: FactRequest): Partial<BattleMovementFillValue> =>
       acrobaticMovement: () => NOTHING_CROSSED,
       areaDifficultTerrain: () => NOTHING_CROSSED,
       directionalPersistentAreaMovement: () => NOTHING_CROSSED,
+      movementCostArea: () => NOTHING_CROSSED,
       fixedCostMovementReplacement: ({ kind }) => ({
         [kind]: {
           kind,
@@ -160,7 +161,7 @@ export function teleportDestination(
     kind: "teleportDestination",
     holeId: question.holeId,
     value: {
-      kind: "unoccupiedVisibleDestination",
+      kind: question.destinationKind,
       actorId: question.actorId,
       sourceProcedureRef: question.sourceProcedureRef,
       destinationId: POSITION_ID,
@@ -179,7 +180,7 @@ export function summonedCreaturePlacement(
   question: Asked<"summonedCreaturePlacement">,
 ): Handling {
   const appears = (
-    formOrdinal: (typeof question.forms)[number]["formOrdinal"],
+    { formOrdinal, initiativeModifier }: (typeof question.forms)[number],
     distanceFeet: MovementFeet,
   ): BattleFill => ({
     kind: "summonedCreaturePlacement",
@@ -190,11 +191,14 @@ export function summonedCreaturePlacement(
       positionId: POSITION_ID,
       distanceFeet,
       occupancy: "unoccupied",
+      ...(initiativeModifier === undefined
+        ? {}
+        : { initiativeD20: d20Roll(10) }),
     },
   });
-  const [{ formOrdinal: first }] = question.forms;
+  const [first] = question.forms;
   return world(
-    question.forms.map(({ formOrdinal }) => appears(formOrdinal, NEAR_FEET)),
+    question.forms.map((form) => appears(form, NEAR_FEET)),
     [appears(first, beyond(question.rangeFeet))],
   );
 }

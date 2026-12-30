@@ -125,7 +125,9 @@ import {
   type ActionSearchSubject,
 } from "../battle-subjects.ts";
 import { CombatantId } from "../identity.ts";
+import { currentActing } from "@dnd/shared-algebras/initiative-algebra";
 import { currentActorId } from "./creature-state-leaves.ts";
+import { endTurnAdvance } from "./turn-order-advance.ts";
 import {
   battleSubjectActorId,
   combatantCanTakeActions,
@@ -223,7 +225,14 @@ import {
   resolveEndAttachment,
 } from "./detach-monster.ts";
 import { resolveDealPhantasmDamage } from "./phantasm.ts";
-import { resolveStudyPhantasm } from "./study-phantasm.ts";
+import {
+  resolveIllusoryImageDiscernersReport,
+  resolveMoveIllusoryImage,
+} from "./illusory-image-commands.ts";
+import {
+  resolveStudyIllusoryImage,
+  resolveStudyPhantasm,
+} from "./study-illusion.ts";
 import { resolveStanchWound } from "./stanch-wound.ts";
 import { resolveHelpAbilityCheck } from "./help-ability-check.ts";
 import {
@@ -247,7 +256,27 @@ import {
   resolveCompelledHaltEndTurn,
   resolveCompelledBehaviorFollowUp,
 } from "./compelled-behavior-procedures.ts";
-import { compelledHaltSuppressionIssue } from "./compelled-behavior-halt.ts";
+import { turnSuppressionIssue } from "./compelled-behavior-halt.ts";
+import {
+  isFallSaveSubject,
+  mountedCombatSubjectIssue,
+} from "./mounted-combat.ts";
+import {
+  isMountedCombatSubject,
+  resolveMountedCombat,
+  resolveSaveToStayMounted,
+  type MountedCombatSubject,
+} from "./mounted-combat-procedures.ts";
+import {
+  isSharedHealingSubject,
+  resolveSharedHealing,
+  sharedHealingSubjectIssue,
+} from "./shared-spell-healing.ts";
+import {
+  isStatBlockBonusActionSubject,
+  resolveStatBlockBonusActionEffect,
+  type StatBlockBonusActionSubject,
+} from "./stat-block-bonus-action-effects.ts";
 import { pendingDirectedMoveObligationIssue } from "./directed-move-discovery.ts";
 import {
   isHeldItemDestructionRollSubject,
@@ -317,6 +346,10 @@ import { bonusActionDashTemporaryHitPointsProfilesForActor } from "./hole-helper
 import { admitBattleResolutionInput } from "./resolution-admission.ts";
 import { stateWithAcceptedThrowInHand } from "./thrown-weapon-release.ts";
 import { battleSubjectActionEligibilityIssue } from "./action-eligibility.ts";
+import {
+  creatureWithoutOrdersSubjectIssue,
+  resolveOrderSummonedCreatures,
+} from "./summoned-creature-orders.ts";
 import { rolledTurnBehaviorSuppressionIssue } from "./rolled-turn-behavior-suppression.ts";
 
 type ResolveBattleSubjectInternalOptions = {
@@ -439,13 +472,14 @@ function resolveHelpAction(
   );
 }
 
-/** The actions that can end an effect on the actor or on another creature. */
+/** The actions that can end an effect, or what it does to the actor. */
 const ACTIVE_EFFECT_ENDING_ACTIONS = [
   "escapeSpellRestraint",
   "shakeAwakeFromStagedCondition",
   "shakeAwakeFromAreaControl",
   "stanchWound",
   "studyPhantasm",
+  "studyIllusoryImage",
   "detachCreature",
   "extinguishFire",
   "endMistCloudForm",
@@ -549,6 +583,9 @@ function resolveActiveEffectEndingAction(
     ),
     Match.when({ action: "studyPhantasm" }, (study) =>
       resolveStudyPhantasm({ ...input, subject: study }),
+    ),
+    Match.when({ action: "studyIllusoryImage" }, (study) =>
+      resolveStudyIllusoryImage({ ...input, subject: study }),
     ),
     Match.when({ action: "detachCreature" }, (detach) =>
       resolveDetachMonster({ ...input, subject: detach }),
@@ -878,6 +915,7 @@ const TABLE_REPORT_COMMANDS = [
   "reportLightExposure",
   "reportCreatureTypeWardedAreaOccupants",
   "reportSoundlessAreaOccupants",
+  "reportIllusoryImageDiscerners",
 ] as const;
 
 type TableReportSubject = Extract<
@@ -916,6 +954,8 @@ function resolveTableReport(
         }),
       reportSoundlessAreaOccupants: (report) =>
         resolveSoundlessAreaOccupantsReport({ ...input, subject: report }),
+      reportIllusoryImageDiscerners: (report) =>
+        resolveIllusoryImageDiscernersReport({ ...input, subject: report }),
     }),
   );
 }
@@ -1343,7 +1383,7 @@ function battleSubjectHasWrongActor(
     options.interruptRouteOptions.replayParentPosition === undefined &&
     !isLegendaryAttackSubject(input.state, input.subject) &&
     !isReleaseGrappleSubject(input.subject) &&
-    !isHeldItemDestructionRollSubject(input.subject) &&
+    !isOwedRollSubject(input.subject) &&
     !isCreatureTypeWardedAreaCrossingSaveSubject(input.subject) &&
     !isPersistentAreaSubjectAllowedOutsideCurrentActorTurn(input.subject)
   );
@@ -1373,6 +1413,20 @@ function pendingTurnStartIssue(
     : null;
 }
 
+/** The creatures whose turn the subject ends or starts: End Turn does both. */
+function turnActorIdsOf({
+  state,
+  subject,
+}: AdmittedBattleResolutionInput): readonly CombatantId[] {
+  if (isStartTurnSubject(subject)) return [subject.actorId];
+  if (subject.tag !== "runtimeCommand" || subject.command !== "endTurn")
+    return [];
+  const next = endTurnAdvance(state);
+  return next.tag === "living"
+    ? [subject.actorId, currentActing(next.initiative)]
+    : [subject.actorId];
+}
+
 function reachAdmissionResult(
   input: AdmittedBattleResolutionInput,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
@@ -1383,17 +1437,28 @@ function reachAdmissionResult(
     return invalidResult(input.state, "staleSubject", subjectIssue);
   }
   const fillIssue =
-    awayFromBattlefieldFillIssue(input) ?? enclosingBarrierFillIssue(input);
+    awayFromBattlefieldFillIssue({
+      state: input.state,
+      fills: input.fills,
+      turnActorIds: turnActorIdsOf(input),
+    }) ?? enclosingBarrierFillIssue(input);
   return fillIssue === null
     ? null
     : invalidResult(input.state, "invalidFill", fillIssue);
 }
 
 type MovementProcedureInput = Parameters<typeof resolveMovementProcedure>[0];
-type MovementSubject = DirectedMoveSubject | MovementProcedureInput["subject"];
+type MovementSubject =
+  | DirectedMoveSubject
+  | MountedCombatSubject
+  | MovementProcedureInput["subject"];
 
 function isMovementSubject(subject: BattleSubject): subject is MovementSubject {
-  return isDirectedMoveSubject(subject) || isMovementProcedureSubject(subject);
+  return (
+    isDirectedMoveSubject(subject) ||
+    isMountedCombatSubject(subject) ||
+    isMovementProcedureSubject(subject)
+  );
 }
 
 function resolveMovementSubject(
@@ -1402,6 +1467,9 @@ function resolveMovementSubject(
   },
 ): BattleResolutionResult {
   const { subject } = input;
+  if (isMountedCombatSubject(subject)) {
+    return resolveMountedCombat({ ...input, subject });
+  }
   return isDirectedMoveSubject(subject)
     ? resolveDirectedMoveSubject({ ...input, subject })
     : resolveMovementProcedure({ ...input, subject });
@@ -1414,7 +1482,7 @@ function compelledTurnSuppressionIssue({
 }: AdmittedBattleResolutionInput): string | null {
   return (
     pendingDirectedMoveObligationIssue(state, subject) ??
-    compelledHaltSuppressionIssue(state, subject)
+    turnSuppressionIssue(state, subject)
   );
 }
 
@@ -1422,9 +1490,10 @@ function battleSubjectObligationAdmissionResult(
   input: AdmittedBattleResolutionInput,
   options: ResolveBattleSubjectInternalOptions,
 ): Extract<BattleResolutionResult, { readonly tag: "invalid" }> | null {
-  // An item rolls for its last charge whatever its holder or the turn owes.
-  if (isHeldItemDestructionRollSubject(input.subject)) return null;
+  if (isOwedRollSubject(input.subject)) return null;
   const turnIssue =
+    sharedHealingSubjectIssue(input.state, input.subject) ??
+    mountedCombatSubjectIssue(input.state, input.subject) ??
     pendingTurnStartIssue(input) ??
     owedDestructionRollIssue(input.state, input.subject);
   if (turnIssue !== null) {
@@ -1487,6 +1556,13 @@ function uncommittedBattleSubjectAdmissionResult(
   );
   if (rolledTurnBehaviorIssue !== null) {
     return invalidResult(input.state, "staleSubject", rolledTurnBehaviorIssue);
+  }
+  const withoutOrdersIssue = creatureWithoutOrdersSubjectIssue(
+    input.state,
+    input.subject,
+  );
+  if (withoutOrdersIssue !== null) {
+    return invalidResult(input.state, "staleSubject", withoutOrdersIssue);
   }
   if (
     battleSubjectInterdictedByMagicSuppressionEmanation(
@@ -1638,6 +1714,44 @@ function isOrdinarySpellAttackSubject(
   return subject.tag === "actionSpell" || subject.tag === "bonusActionSpell";
 }
 
+type OwedRollSubject = Extract<
+  BattleSubject,
+  {
+    readonly command:
+      | "rollHeldItemDestruction"
+      | "saveToStayMounted"
+      | "shareRegainedHitPoints";
+  }
+>;
+
+/**
+ * An item rolls for its last charge, a rider saves to stay mounted, and a
+ * creature shares its summoner's healing, whatever its holder or the turn owes.
+ */
+function isOwedRollSubject(subject: BattleSubject): subject is OwedRollSubject {
+  return (
+    isHeldItemDestructionRollSubject(subject) ||
+    isFallSaveSubject(subject) ||
+    isSharedHealingSubject(subject)
+  );
+}
+
+function resolveOwedRoll(
+  input: Omit<
+    Parameters<typeof resolveHeldItemDestructionRoll>[0],
+    "subject"
+  > & {
+    readonly subject: OwedRollSubject;
+  },
+): BattleResolutionResult {
+  const { subject } = input;
+  if (isSharedHealingSubject(subject))
+    return resolveSharedHealing({ ...input, subject });
+  return isFallSaveSubject(subject)
+    ? resolveSaveToStayMounted({ ...input, subject })
+    : resolveHeldItemDestructionRoll({ ...input, subject });
+}
+
 function routeImmediateBattleSubject(
   input: Extract<
     AdmittedBattleResolutionInput,
@@ -1664,10 +1778,10 @@ function routeImmediateBattleSubject(
         ),
       } as const;
     }
-    if (isHeldItemDestructionRollSubject(subject)) {
+    if (isOwedRollSubject(subject)) {
       return {
         kind: "immediate",
-        result: resolveHeldItemDestructionRoll({ ...input, subject }),
+        result: resolveOwedRoll({ ...input, subject }),
       } as const;
     }
     if (subject.command === "resolveFallDamageLanding") {
@@ -1845,11 +1959,8 @@ function resolveBattleSubjectAfterD20TestRerolls(
         ...interruptConsumerOptions,
       });
     }
-    if (
-      subject.tag === "bonusAction" &&
-      subject.action === "statBlockActionOption"
-    ) {
-      return resolveStatBlockBonusActionOptionSubject(input, subject);
+    if (isBonusActionOfStatBlockSubject(subject)) {
+      return resolveBonusActionOfStatBlock(input, subject);
     }
     if (subject.tag === "companionLifecycle") {
       return resolveCompanionLifecycleSubject({ ...input, subject });
@@ -2063,6 +2174,12 @@ function resolveBattleSubjectAfterD20TestRerolls(
       return Match.value(subject).pipe(
         Match.when({ command: "dealPhantasmDamage" }, (damage) =>
           resolveDealPhantasmDamage({ ...input, subject: damage }),
+        ),
+        Match.when({ command: "orderSummonedCreatures" }, (orders) =>
+          resolveOrderSummonedCreatures({ ...input, subject: orders }),
+        ),
+        Match.when({ command: "moveIllusoryImage" }, (move) =>
+          resolveMoveIllusoryImage({ ...input, subject: move }),
         ),
         Match.when({ command: "grantedAreaSaveDamageAction" }, (areaDamage) =>
           resolveGrantedAreaSaveDamageActionCommand({
@@ -2278,15 +2395,42 @@ function resolveMultiattackSubject(
   });
 }
 
+type StatBlockBonusActionOptionSubject = Extract<
+  BattleSubject,
+  { readonly tag: "bonusAction"; readonly action: "statBlockActionOption" }
+>;
+type BonusActionOfStatBlockSubject =
+  | StatBlockBonusActionOptionSubject
+  | StatBlockBonusActionSubject;
+
+function isBonusActionOfStatBlockSubject(
+  subject: BattleSubject,
+): subject is BonusActionOfStatBlockSubject {
+  return (
+    isStatBlockBonusActionSubject(subject) ||
+    (subject.tag === "bonusAction" &&
+      subject.action === "statBlockActionOption")
+  );
+}
+
+function resolveBonusActionOfStatBlock(
+  input: Extract<
+    AdmittedBattleResolutionInput,
+    { readonly admissionKind: "general" }
+  >,
+  subject: BonusActionOfStatBlockSubject,
+): BattleResolutionResult {
+  return isStatBlockBonusActionSubject(subject)
+    ? resolveStatBlockBonusActionEffect({ ...input, subject })
+    : resolveStatBlockBonusActionOptionSubject(input, subject);
+}
+
 function resolveStatBlockBonusActionOptionSubject(
   input: Extract<
     AdmittedBattleResolutionInput,
     { readonly admissionKind: "general" }
   >,
-  subject: Extract<
-    BattleSubject,
-    { readonly tag: "bonusAction"; readonly action: "statBlockActionOption" }
-  >,
+  subject: StatBlockBonusActionOptionSubject,
 ): BattleResolutionResult {
   const actor = input.state.combatants.get(subject.actorId);
   if (

@@ -80,6 +80,7 @@ _Read when working on:_ Observer sight, line of sight, light exposure, cover, mo
 - [A160](docs/assumptions/space-sight-movement-and-areas.md#a160-a-hit-that-knocks-a-walking-creature-prone-stops-its-move): A hit that knocks a walking creature Prone stops its move
 - [A196](docs/assumptions/space-sight-movement-and-areas.md#a196-cover-that-the-table-doesnt-name-for-an-attacker-is-none): Cover that the table doesn't name for an attacker is none
 - [A194](docs/assumptions/space-sight-movement-and-areas.md#a194-the-movement-question-names-each-creature-that-could-make-an-opportunity-attack-and-the-table-names-the-reaches-the-walk-leaves): The movement question names each creature that could make an Opportunity Attack, and the table names the reaches the walk leaves
+- [A203](docs/assumptions/space-sight-movement-and-areas.md#a203-levitates-self-movement-counts-all-vertical-travel-against-20-feet-per-turn): Levitate's self-movement counts all vertical travel against 20 feet per turn
 - [A204](docs/assumptions/space-sight-movement-and-areas.md#a204-a-push-asks-whether-a-third-creatures-grapple-is-still-in-range-and-open-hand-techniques-push-counts-from-5-feet): A push asks whether a third creature's grapple is still in range, and Open Hand Technique's Push counts from 5 feet
 
 ### Auras, Emanations, and Persistent Areas
@@ -99,6 +100,8 @@ _Read when working on:_ Observer sight, line of sight, light exposure, cover, mo
 - [A167](docs/assumptions/space-sight-movement-and-areas.md#a167-magic-circle-hampers-each-creature-of-its-types-and-in-reverse-only-those-it-holds): Magic Circle hampers each creature of its types, and in reverse only those it holds
 - [A168](docs/assumptions/space-sight-movement-and-areas.md#a168-daylight-dispels-darkness-that-its-sunlight-reaches-and-the-table-says-when): Daylight dispels Darkness that its sunlight reaches, and the table says when
 - [A210](docs/assumptions/space-sight-movement-and-areas.md#a210-the-table-says-who-is-entirely-inside-silence-for-its-casting-rule-too): The table says who is entirely inside Silence, for its casting rule too
+- [A217](docs/assumptions/space-sight-movement-and-areas.md#a217-each-foot-through-plant-growths-plants-costs-4-feet-and-any-other-extra-feet-are-added): Each foot through Plant Growth's plants costs 4 feet, and any other extra feet are added
+- [A219](docs/assumptions/space-sight-movement-and-areas.md#a219-faithful-hound-bites-whenever-an-enemy-is-near-and-the-table-answers-as-its-casters-turn-starts): Faithful Hound bites whenever an enemy is near, and the table answers as its caster's turn starts
 
 ## [Turns, Conditions, and Life](docs/assumptions/turns-conditions-and-life.md)
 
@@ -114,7 +117,12 @@ _Read when working on:_ Turn/round boundaries, battle end/handoff, compelled tur
 - [A73](docs/assumptions/turns-conditions-and-life.md#a73-a-dead-creatures-turn-passes-without-being-taken): A dead creature's turn passes without being taken
 - [A183](docs/assumptions/turns-conditions-and-life.md#a183-the-table-can-end-a-battle-while-spells-and-features-still-last): The table can end a battle while spells and features still last
 - [A187](docs/assumptions/turns-conditions-and-life.md#a187-a-character-rights-itself-when-it-leaves-a-battle-unless-a-condition-it-keeps-holds-it): A character rights itself when it leaves a battle, unless a condition it keeps holds it
+- [A213](docs/assumptions/turns-conditions-and-life.md#a213-riding-the-steed-of-find-steed): Riding the steed of Find Steed
+- [A214](docs/assumptions/turns-conditions-and-life.md#a214-the-bonus-actions-and-life-bond-of-the-steed-of-find-steed): The Bonus Actions and Life Bond of the steed of Find Steed
 - [A215](docs/assumptions/turns-conditions-and-life.md#a215-a-summoned-creature-takes-its-turn-directly-after-its-casters): A summoned creature takes its turn directly after its caster's
+- [A216](docs/assumptions/turns-conditions-and-life.md#a216-creatures-made-from-remains-wait-for-orders-and-dodge-until-they-get-them): Creatures made from remains wait for orders, and Dodge until they get them
+- [A222](docs/assumptions/turns-conditions-and-life.md#a222-a-summoned-creature-whose-spell-lasts-disappears-the-moment-that-spell-ends): A summoned creature whose spell lasts disappears the moment that spell ends
+- [A223](docs/assumptions/turns-conditions-and-life.md#a223-phantom-steeds-mount-rolls-its-own-initiative-and-fades-with-its-rider-on-it): Phantom Steed's mount rolls its own Initiative, and fades with its rider on it
 
 ### Compelled Turns, Restricted Actions, and Banishment
 
@@ -126,6 +134,7 @@ _Read when working on:_ Turn/round boundaries, battle end/handoff, compelled tur
 - [A133](docs/assumptions/turns-conditions-and-life.md#a133-confusions-roll-tells-battle-what-the-turn-allows-and-the-table-picks-the-direction-and-the-random-creature): Confusion's roll tells Battle what the turn allows, and the table picks the direction and the random creature
 - [A134](docs/assumptions/turns-conditions-and-life.md#a134-compulsions-directed-move-comes-before-the-creatures-other-movement-and-the-end-of-its-turn-and-only-a-creature-that-moved-repeats-the-save): Compulsion's directed move comes before the creature's other movement and the end of its turn, and only a creature that moved repeats the save
 - [A166](docs/assumptions/turns-conditions-and-life.md#a166-what-a-creature-did-in-aura-of-courage-counts-once-abjure-foes-limits-it-again): What a creature did in Aura of Courage counts once Abjure Foes limits it again
+- [A173](docs/assumptions/turns-conditions-and-life.md#a173-blink-rolls-last-at-the-end-of-each-of-ten-turns-and-its-caster-is-out-of-reach-until-its-next-turn-or-the-spells-end): Blink rolls last at the end of each of ten turns, and its caster is out of reach until its next turn or the spell's end
 - [A181](docs/assumptions/turns-conditions-and-life.md#a181-a-creature-made-to-move-goes-as-far-as-the-table-says-it-can-or-stays-where-it-is): A creature made to move goes as far as the table says it can, or stays where it is
 
 ### Conditions, Hazards, Hit Points, Death, and Revival
@@ -180,6 +189,8 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A179](docs/assumptions/spells-items-weapons-and-classes.md#a179-a-chromatic-orb-doesnt-have-to-leap-to-its-caster): A Chromatic Orb doesn't have to leap to its caster
 - [A180](docs/assumptions/spells-items-weapons-and-classes.md#a180-a-ray-aimed-at-a-familiar-that-is-gone-is-lost): A ray aimed at a familiar that is gone is lost
 - [A207](docs/assumptions/spells-items-weapons-and-classes.md#a207-when-and-how-a-phantasm-deals-its-damage): When and how a phantasm deals its damage
+- [A218](docs/assumptions/spells-items-weapons-and-classes.md#a218-the-table-shows-major-image-and-says-whom-physical-interaction-reveals-it-to): The table shows Major Image, and says whom physical interaction reveals it to
+- [A221](docs/assumptions/spells-items-weapons-and-classes.md#a221-what-a-creature-that-polymorph-turns-into-a-beast-keeps-and-what-ends): What a creature that Polymorph turns into a Beast keeps, and what ends
 
 ### Magic Items, Potions, and Wands
 
@@ -213,3 +224,4 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A198](docs/assumptions/spells-items-weapons-and-classes.md#a198-a-monk-in-a-wild-shape-form-strikes-with-its-own-unarmed-strike): A Monk in a Wild Shape form strikes with its own Unarmed Strike
 - [A211](docs/assumptions/spells-items-weapons-and-classes.md#a211-the-table-judges-a-suggestion-and-says-when-it-is-done): The table judges a Suggestion and says when it is done
 - [A212](docs/assumptions/spells-items-weapons-and-classes.md#a212-dispel-magic-ends-a-charm-on-the-target-it-names-not-on-the-spells-other-targets): Dispel Magic ends a charm on the target it names, not on the spell's other targets
+- [A220](docs/assumptions/spells-items-weapons-and-classes.md#a220-a-curses-end-is-the-end-of-the-spell-that-laid-it): A curse's end is the end of the spell that laid it

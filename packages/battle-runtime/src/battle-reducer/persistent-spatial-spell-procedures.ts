@@ -4,6 +4,7 @@
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-grease-ground-hazard spell.invocation-web-restraint-hazard spell.invocation-sleet-storm-area-hazard spell.invocation-insect-plague-area-hazard spell.invocation-cloudkill-area-hazard spell.invocation-gust-of-wind-line spell.invocation-flaming-sphere-hazard-ram spell.invocation-moonbeam-movable-zone
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.GREASE_GROUND_HAZARD_LIFECYCLE BATTLE.SPELL.WEB_RESTRAINT_HAZARD_LIFECYCLE BATTLE.SPELL.SLEET_STORM_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.INSECT_PLAGUE_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.CLOUDKILL_AREA_HAZARD_LIFECYCLE BATTLE.SPELL.GUST_OF_WIND_LINE_LIFECYCLE BATTLE.SPELL.FLAMING_SPHERE_HAZARD_LIFECYCLE BATTLE.SPELL.MOONBEAM_MOVABLE_ZONE_LIFECYCLE
 
+import { battleAfterAreaPushes } from "./mounted-combat.ts";
 import {
   SPELL_MAGICAL_EFFECT_SOURCE,
   magicalEffectTargetsInterdictedByMagicSuppressionEmanation,
@@ -20,7 +21,6 @@ import { savingThrowOutcomesThatStand } from "./d20-test-rolls-that-stand.ts";
 import { Result, Match } from "effect";
 import {
   canSpendBonusAction,
-  spendAction,
   spendActivationResource,
 } from "@dnd/shared-algebras/action-economy-algebra";
 import {
@@ -85,9 +85,12 @@ import { snapshotBattle } from "./battle-snapshot.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
 import { combatantCanTakeActions } from "./creature-state-execution.ts";
 import { resolveCasterMovedPackReposition } from "./caster-move-reposition.ts";
+import { resolveSourceTurnStrikerReposition } from "./source-turn-strike.ts";
+import { resolveMagicActionReposition } from "./magic-action-reposition.ts";
 import {
   movableZoneDistanceIssue,
   repositionMovementFillIssue,
+  type MovableZoneRepositionSubject,
 } from "./reposition-movement-fill.ts";
 import {
   casterMovedPersistentAreaReport,
@@ -98,7 +101,10 @@ import {
   translatingPersistentAreaReport,
 } from "./persistent-area-save-damage.ts";
 import { validateDirectionalPersistentAreaAreaPushFacts } from "./directional-area-push-facts.ts";
-import { revertShapeShiftedCombatantToTrueForm } from "./shape-shifting.ts";
+import {
+  combatantIsShapeShifted,
+  revertShapeShiftedCombatantToTrueForm,
+} from "./shape-shifting.ts";
 import {
   isEndTurnFillKind,
   resolveDelegatedEndTurnCommand,
@@ -435,6 +441,9 @@ export function resolvePersistentSpatialSpellProcedureCommand(
       );
       if (bound?.kind === "casterMoveReposition") {
         return resolveCasterMovedPackReposition({ ...input, subject });
+      }
+      if (bound?.kind === "sourceTurnStrike") {
+        return resolveSourceTurnStrikerReposition({ ...input, subject });
       }
       return resolveMovablePersistentAreaRepositionCommand({
         ...input,
@@ -1197,6 +1206,7 @@ function persistentAreaSaveDamageLifecycleFor(
   | "originAttached"
   | "casterMoveReposition"
   | "spatialManifestation"
+  | "sourceTurnStrike"
   | undefined {
   const binding = boundPersistentAreaSaveDamageEffectForArea(
     state,
@@ -1370,6 +1380,11 @@ function resolvePersistentAreaSaveDamageCommand(
             ),
         ),
         Match.exhaustive,
+      ),
+    ),
+    Match.when("sourceTurnStrike", () =>
+      staleSubject(
+        "A strike at the start of its caster's turn resolves only through that turn's start.",
       ),
     ),
     Match.exhaustive,
@@ -1627,11 +1642,20 @@ function resolveDirectionalPersistentAreaSaveCommand(
   if (saveFailedReactionWindow !== null) {
     return saveFailedReactionWindow;
   }
-  return resolveDelegatedEndTurnCommand(input, {
-    state: input.state,
+  // The push comes first: it can take a rider off its mount, which then has its
+  // own turn next.
+  return resolveStagedDelegatedEndTurnCommand(input, {
+    state: battleAfterFailedSavePushes(input.state, matchingGustFill.value),
     subject: endTurnSubject,
     fills: endTurnFills,
   });
+}
+
+function battleAfterFailedSavePushes(
+  state: BattleState,
+  value: BattleSavingThrowOutcomeValue,
+): BattleState {
+  return "area" in value ? battleAfterAreaPushes(state, value.area) : state;
 }
 
 function resolveDirectionalPersistentAreaDirectionChangeCommand(
@@ -2974,19 +2998,17 @@ function applyMovablePersistentAreaShapeShiftRider(input: {
   readonly targetId: CombatantId;
   readonly effect: MovablePersistentAreaEffect;
   readonly saveSucceeded: boolean;
+  /** Whether the failed save met another form, which its damage can have ended. */
+  readonly wasShapeShifted: boolean;
 }): BattleState {
-  if (input.saveSucceeded) {
+  if (input.saveSucceeded || !input.wasShapeShifted) {
     return input.state;
   }
-  const reversion = revertShapeShiftedCombatantToTrueForm({
-    state: input.state,
-    combatantId: input.targetId,
-  });
-  if (reversion.tag !== "reverted") {
-    return reversion.state;
-  }
   return addMovablePersistentAreaShapeShiftSuppression(
-    reversion.state,
+    revertShapeShiftedCombatantToTrueForm({
+      state: input.state,
+      combatantId: input.targetId,
+    }).state,
     input.targetId,
     input.effect,
   );
@@ -3110,6 +3132,10 @@ function finishMovablePersistentAreaSave(input: {
     targetId: input.resolution.subject.actorId,
     effect: input.effect,
     saveSucceeded: input.saveOutcome.succeeded,
+    wasShapeShifted: combatantIsShapeShifted(
+      input.resolution.state,
+      input.target,
+    ),
   });
   const afterMark = markMovablePersistentAreaSavedThisTurn(
     afterShapeShiftRider,
@@ -3416,98 +3442,23 @@ function resolveMovablePersistentAreaCylinderExitCommand(
 }
 
 function resolveMovablePersistentAreaRepositionCommand(
-  input: BattleResolutionInput & {
-    readonly subject: Extract<
-      BattleSubject,
-      {
-        readonly tag: "runtimeCommand";
-        readonly command: "movableZoneReposition";
-      }
-    >;
-  },
+  input: BattleResolutionInputForSubject<MovableZoneRepositionSubject>,
 ): BattleResolutionResult {
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (
-    input.fills.some((fill) => fill.kind !== "movableZoneRepositionMovement")
-  ) {
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Movable zone reposition accepts only movement fills.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
   const effect = movablePersistentAreaEffectFor(input.state, input.subject);
-  if (
-    !movableZoneRepositionIsAvailable(
-      input.state,
-      input.subject.actorId,
-      effect,
-    )
-  ) {
-    return invalidResult(
-      input.state,
-      "staleSubject",
-      "Movable zone reposition is no longer available.",
-    );
-  }
-  const movementHole = movablePersistentAreaRepositionMovementHole(effect);
-  const movementFills = input.fills.filter(
-    (
-      fill,
-    ): fill is Extract<
-      BattleFill,
-      { readonly kind: "movableZoneRepositionMovement" }
-    > => fill.kind === "movableZoneRepositionMovement",
-  );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (!everyFillUsesHoleId(movementFills, movementHole.holeId)) {
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Movable zone reposition received a fill for an unrelated hole.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (movementFills.length > 1) {
-    return invalidResult(
-      input.state,
-      "invalidFill",
-      "Movable zone reposition received duplicate fills.",
-    );
-  }
-  /* v8 ignore stop -- @preserve */
-  const movementFill = movementFills[0];
-  if (movementFill === undefined) {
-    return needsHolesResult(input.state, input.subject, [movementHole]);
-  }
-  const movementValidation = repositionMovementFillIssue(
-    movementFill,
-    movementHole,
-  );
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (movementValidation !== null) {
-    return invalidResult(input.state, "invalidFill", movementValidation);
-  }
-  /* v8 ignore stop -- @preserve */
-  const spendResult = spendAction(input.state.currentTurnResources, "magic");
-  if (Result.isFailure(spendResult)) {
-    return invalidResult(
-      input.state,
-      "staleSubject",
-      "Movable zone reposition requires an available Magic action.",
-    );
-  }
-  const nextState = {
-    ...input.state,
-    currentTurnResources: spendResult.success,
-  };
-  return {
-    tag: "resolved",
-    state: nextState,
-    snapshot: snapshotBattle(nextState),
-  };
+  return movableZoneRepositionIsAvailable(
+    input.state,
+    input.subject.actorId,
+    effect,
+  )
+    ? resolveMagicActionReposition(
+        input,
+        movablePersistentAreaRepositionMovementHole(effect),
+      )
+    : invalidResult(
+        input.state,
+        "staleSubject",
+        "Movable zone reposition is no longer available.",
+      );
 }
 
 function needsSpatialProcedureHole<

@@ -109,6 +109,8 @@ function discoverRegisteredSpellProcedureCastAct(
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       reviveDeadCreature: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      curseRemoval: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
       heldLight: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       heldLightHurl: (value) =>
@@ -137,6 +139,8 @@ function discoverRegisteredSpellProcedureCastAct(
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       saveGatedPhantasm: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      saveGatedShapeShift: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
       spellDamageZeroHitPointProtection: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       mistCloudForm: (value) =>
@@ -146,6 +150,8 @@ function discoverRegisteredSpellProcedureCastAct(
       savingThrowAdvantageAndMaximizedHealing: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       meleeHitRetaliatoryDamage: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      turnEndEtherealPhase: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       chosenDamageResistance: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
@@ -182,6 +188,8 @@ function discoverRegisteredSpellProcedureCastAct(
       selfTeleport: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       creatureSummoning: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      creatureReanimation: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       accompaniedTeleportation: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
@@ -248,6 +256,10 @@ function discoverRegisteredSpellProcedureCastAct(
       sunlightEmission: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       soundlessArea: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      movementCostArea: (value) =>
+        executionFor(value.procedure).discoverCastAct(state, actorId, value),
+      illusoryImage: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),
       magicalDarknessPointOrigin: (value) =>
         executionFor(value.procedure).discoverCastAct(state, actorId, value),

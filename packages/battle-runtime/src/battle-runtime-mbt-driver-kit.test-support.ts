@@ -1817,11 +1817,16 @@ export function createBattleRuntimeRouteDriver() {
       damageFill: (damage: BattleHole) => BattleFill,
       taken: readonly BattleProcedureExecutionRef[] = [],
     ): void {
-      // Issue #1516: the Sneak Attack choice answer's routeEvents are dropped.
       const decided = withAttackDamageUseDecisions(
         { state, subject, fills },
         taken,
       );
+      if (decided.fills.length > fills.length) {
+        appendRequiredRouteEvents({
+          routeEvents: decided.result.routeEvents,
+          context: "weapon Attack skeleton damage use decision",
+        });
+      }
       const decidedHoles =
         decided.result.tag === "needsHoles"
           ? battleResolutionHolesForTest(decided.result)
@@ -11359,7 +11364,11 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
       "Battle runtime MBT does not model teleport destination holes.",
     );
   }
-  if (hole.kind === "summonedCreaturePlacement") {
+  if (
+    hole.kind === "summonedCreaturePlacement" ||
+    hole.kind === "reanimatedCreatures" ||
+    hole.kind === "summonedCreatureOrders"
+  ) {
     throw new Error(
       "Battle runtime MBT does not model summoned creature holes.",
     );
@@ -11548,11 +11557,15 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
         Match.when({ kind: "movement" }, () => {
           throw new Error("Battle runtime MBT does not model movement holes.");
         }),
-        Match.when({ kind: "persistentAreaSourceTurnTranslation" }, () => {
-          throw new Error(
-            "Generic battle runtime MBT leaves Cloudkill movement to its focused witness.",
-          );
-        }),
+        Match.whenOr(
+          { kind: "persistentAreaSourceTurnTranslation" },
+          { kind: "persistentAreaSourceTurnStrike" },
+          () => {
+            throw new Error(
+              "Generic battle runtime MBT leaves what a spell does at the start of its caster's turn to its focused witness.",
+            );
+          },
+        ),
         Match.whenOr(
           { kind: "endTurnOccurrenceOrder" },
           { kind: "selfRestorationChoice" },
@@ -11679,10 +11692,11 @@ function projectHole(hole: BattleHole): readonly MbtHole[] {
         Match.whenOr(
           { kind: "simultaneousEffectOrder" },
           { kind: "spellCurseChoice" },
+          { kind: "spellShapeShiftFormChoice" },
           { kind: "frightenedSourceSight" },
           () => {
             throw new Error(
-              "Generic battle runtime MBT leaves simultaneous effect order, curse choices, and Frightened source sight facts to their focused witnesses.",
+              "Generic battle runtime MBT leaves simultaneous effect order, curse and Beast form choices, and Frightened source sight facts to their focused witnesses.",
             );
           },
         ),

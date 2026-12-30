@@ -8,7 +8,10 @@ import {
   frightenedSourceApproachIssue,
   type FrightenedRouteLimit,
 } from "./frightened-approach.ts";
-import { optionalProperty } from "../optional-property.ts";
+import {
+  nonEmptyArrayProperty,
+  optionalProperty,
+} from "../optional-property.ts";
 import { spellActiveEffectExecutionRef } from "../effect-execution-ref.ts";
 import {
   canSpendMovement,
@@ -127,6 +130,7 @@ import {
 } from "./movement-fact-requests.ts";
 import {
   battleMovementPathCostFeet,
+  battleMovementPathDraggedCreatureIds,
   battleMovementPathDragsGrappledCreature,
   battleMovementPathIsCrawled,
   carriedMovementPathCost,
@@ -136,10 +140,14 @@ import {
 } from "./movement-path.ts";
 import {
   battleMovementBudgetForActor,
+  combatantCanMoveInState,
   combatantCanMoveWithBudget,
   interruptAttackExecutionSelectionMatchesOption,
   representedMovementSpeedKinds,
 } from "./movement-speed.ts";
+import { battleWithCreature } from "./battle-with-creature.ts";
+import { mountTurnHasLeft } from "./mount-turn-limits.ts";
+import { battleAfterDroppingProne, directedRide } from "./mounted-combat.ts";
 import { dropProneAvailable } from "./drop-prone-policy.ts";
 import { resolveDetachFromCreature } from "./detach-monster.ts";
 import { grappleMovementEscape } from "./grapple-movement-escape.ts";
@@ -153,6 +161,7 @@ import { attackTargetIsLegal } from "./attack-spatial.ts";
 
 const MOVEMENT_PROCEDURE_COMMANDS = [
   "move",
+  "moveMount",
   "fixedCostMovementReplacement",
   "standFromProne",
   "detachFromCreature",
@@ -188,7 +197,10 @@ export function resolveMovementProcedure(
 ): BattleResolutionResult {
   return Match.value(input.subject).pipe(
     Match.when({ command: "move" }, (subject) =>
-      resolveMoveCommand({ ...input, subject }),
+      resolveOwnMove({ ...input, subject }),
+    ),
+    Match.when({ command: "moveMount" }, (subject) =>
+      resolveMoveMount({ ...input, subject }),
     ),
     Match.when({ command: "fixedCostMovementReplacement" }, (subject) =>
       resolveFixedCostMovementReplacementCommand({ ...input, subject }),
@@ -209,34 +221,53 @@ export function resolveMovementProcedure(
   );
 }
 
-function resolveMoveCommand(
-  input: Extract<
-    AdmittedBattleResolutionInput,
-    { readonly admissionKind: "general" }
-  > & {
-    readonly subject: Extract<
-      MovementProcedureSubject,
-      { readonly command: "move" }
-    >;
-    readonly handledInterruptTrigger?: BattleInterruptTrigger;
-  },
+type MoveInput<Command extends "move" | "moveMount"> = Extract<
+  AdmittedBattleResolutionInput,
+  { readonly admissionKind: "general" }
+> & {
+  readonly subject: Extract<
+    MovementProcedureSubject,
+    { readonly command: Command }
+  >;
+  readonly handledInterruptTrigger?: BattleInterruptTrigger;
+};
+
+function resolveOwnMove(input: MoveInput<"move">): BattleResolutionResult {
+  return canSpendMovement(input.state.currentTurnResources)
+    ? resolveMoveCommand(input, input.subject.actorId)
+    : invalidResult(
+        input.state,
+        "staleSubject",
+        "Movement is no longer available for the current actor.",
+      );
+}
+
+/** The mount moves "on your turn as you direct it" (SRD 5.2.1). */
+function resolveMoveMount(
+  input: MoveInput<"moveMount">,
 ): BattleResolutionResult {
-  if (!canSpendMovement(input.state.currentTurnResources)) {
-    return invalidResult(
-      input.state,
-      "staleSubject",
-      "Movement is no longer available for the current actor.",
-    );
-  }
+  const ride = directedRide(input.state, input.subject.actorId);
+  return ride === undefined ||
+    !mountTurnHasLeft(input.state, ride, "move") ||
+    !combatantCanMoveInState(input.state, ride.mount.combatantId)
+    ? invalidResult(
+        input.state,
+        "staleSubject",
+        "The mount can't be directed to move now.",
+      )
+    : resolveMoveCommand(input, ride.mount.combatantId);
+}
+
+/** The movement of the current actor, or of the mount it directs. */
+function resolveMoveCommand(
+  input: MoveInput<"move" | "moveMount">,
+  moverId: CombatantId,
+): BattleResolutionResult {
   if (input.fills.length === 0) {
     return needsHolesResult(input.state, input.subject, [
       withCarriedCreature(
         input.state,
-        movementHole(
-          input.state,
-          input.subject.actorId,
-          input.battleObserverSenses,
-        ),
+        movementHole(input.state, moverId, input.battleObserverSenses),
       ),
     ]);
   }
@@ -271,11 +302,7 @@ function resolveMoveCommand(
     );
   }
   /* v8 ignore stop -- @preserve */
-  const movement = parseBattleMovement(
-    input.state,
-    input.subject.actorId,
-    fill,
-  );
+  const movement = parseBattleMovement(input.state, moverId, fill);
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (movement.tag === "invalid") {
     return invalidResult(input.state, "invalidFill", movement.message);
@@ -554,16 +581,16 @@ function resolveDropProneCommand(
       "Drop Prone is no longer available.",
     );
   }
-  const nextState = {
-    ...input.state,
-    combatants: new Map(input.state.combatants).set(
-      actor.combatantId,
+  const nextState = battleAfterDroppingProne(
+    battleWithCreature(
+      input.state,
       battleCreatureStateWithKnockOutPreservedConditions(
         actor,
         applyCondition(actor.standaloneConditions, "prone"),
       ),
     ),
-  };
+    actor.combatantId,
+  );
   return {
     tag: "resolved",
     state: nextState,
@@ -735,6 +762,7 @@ export function parseBattleMovement(
       fact: fill.value.controlledVerticalSuspensionMovement,
       path: fill.value.path,
       pathCost,
+      ordinaryTurnMovement: isOrdinaryTurnMovement(mode),
     });
   /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
   if (controlledVerticalSuspensionMovementValidation !== null) {
@@ -818,6 +846,10 @@ export function parseBattleMovement(
       ...(battleMovementPathIsCrawled(fill.value.path)
         ? { crawled: true as const }
         : {}),
+      ...nonEmptyArrayProperty(
+        "draggedCreatureIds",
+        battleMovementPathDraggedCreatureIds(fill.value.path),
+      ),
       provokedOpportunityAttacks: threats.threats,
       spendsTurnMovement: movementSpendsTurnMovement(mode),
       ...optionalProperty("acrobaticMovement", fill.value.acrobaticMovement),
@@ -839,6 +871,13 @@ export function parseBattleMovement(
       ),
     },
   };
+}
+
+function isOrdinaryTurnMovement(mode: BattleMovementParseMode): boolean {
+  return (
+    mode.kind === "turnMovement" ||
+    (mode.kind === "budgetedMovement" && mode.spendsTurnMovement)
+  );
 }
 
 function movementSpendsTurnMovement(mode: BattleMovementParseMode): boolean {

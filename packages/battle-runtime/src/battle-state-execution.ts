@@ -46,8 +46,10 @@ import type {
   SpellAddresseeRequirement,
   SpellSavingThrowRollModeRule,
   SpellCreatureSummoning,
+  SpellCreatureReanimation,
   SpellRevival,
   SummonedCreatureDeparture,
+  SummonedMountRiders,
   SummoningCast,
   SpellAccompaniedTeleportation,
   SpellTeleportationCompanion,
@@ -241,6 +243,7 @@ import {
 import type { Language } from "@dnd/shared/game-facts";
 import type {
   Ability,
+  ChallengeRating,
   DamageType,
   DcSource,
   DiceExpr,
@@ -320,7 +323,11 @@ import type {
 } from "./character-creature-execution-facts.ts";
 import type { BattleDruidWildShapeKnownFormRuntime } from "./druid-wild-shape-known-form-runtime.ts";
 import type { BattlePositiveHpUnconscious } from "./positive-hp-unconscious.ts";
-import type { StatBlockBattleOrigin } from "./stat-block-combatant-execution-state.ts";
+import type {
+  BattleStatBlockCombatantMechanics,
+  StatBlockBattleOrigin,
+} from "./stat-block-combatant-execution-state.ts";
+import type { StatBlockCombatantTemplate } from "./stat-block-combatant-template.ts";
 import type {
   BattleStatBlockExecutionSource,
   StatBlockExecutionAdmission,
@@ -404,6 +411,8 @@ import type {
   OriginAttachedPersistentAreaCasterBonusAction,
   OriginAttachedPersistentAreaDamage,
   OriginAttachedPersistentAreaLifecycle,
+  SourceTurnStrikePersistentAreaDamage,
+  SourceTurnStrikePersistentAreaLifecycle,
   SpatialManifestationPersistentAreaDamage,
   SpatialManifestationPersistentAreaLifecycle,
   PersistentAreaSaveCompositeHazard,
@@ -487,14 +496,16 @@ import type {
   SpellBonusActionStandardAction,
   SpellCurseDamageRider,
   SpellMeleeHitRetaliatoryDamage,
+  TurnEndEtherealPhaseRoll,
   SpellTargetDamageRider,
   SpellTurnEndDamage,
   SpellTurnStartDamage,
   SpellTurnStartDamageSave,
   SpellTurnStartDodgeSave,
   SpellCurse,
-  SpellCurseExpiration,
+  SpellSlotDurationExpiration,
   SpellPhantasmFacts,
+  SpellIllusoryImageFacts,
   SpatialMeleeSpellAttackProxyRepeatTargeting,
   TurnAnchoredBattleActiveEffectExpiration,
 } from "./active-effect/types.ts";
@@ -601,6 +612,7 @@ export type {
   ObjectContactPenaltyActiveEffect,
   CasterMoveRepositionPersistentAreaSaveDamageActiveEffect,
   OriginAttachedPersistentAreaSaveDamageActiveEffect,
+  SourceTurnStrikePersistentAreaSaveDamageActiveEffect,
   SpatialManifestationPersistentAreaSaveDamageActiveEffect,
   CreatureTypeProtectionPreventedCondition,
   SelfTransformationModeEffectPayload,
@@ -614,14 +626,16 @@ export type {
   EnclosingBarrierActiveEffect,
   SpellObjectContactDamageActiveEffect,
   SpellMeleeHitRetaliatoryDamage,
+  TurnEndEtherealPhaseRoll,
   SpellShapeShiftedFormActiveEffect,
   SpellTurnEndDamage,
   SpellTurnStartDamage,
   SpellTurnStartDamageSave,
   SpellTurnStartDodgeSave,
   SpellCurse,
-  SpellCurseExpiration,
+  SpellSlotDurationExpiration,
   SpellPhantasmFacts,
+  SpellIllusoryImageFacts,
   SpatialMeleeSpellAttackProxyRepeatTargeting,
 } from "./active-effect/types.ts";
 
@@ -1075,7 +1089,9 @@ export type BattleStartTurnOccurrenceSequenceCheckpoint = {
     readonly lightEmitterRefs: readonly BattleEffectExecutionRef[];
   };
   readonly child: {
-    readonly kind: "persistentAreaTranslationSaveDamageSequence";
+    readonly kind:
+      | "persistentAreaTranslationSaveDamageSequence"
+      | "persistentAreaStrikeSaveDamage";
     readonly effectRef: BattleEffectExecutionRef;
     readonly targetId: CombatantId;
   };
@@ -2173,6 +2189,7 @@ export type BattleMovementFillValueCommon = {
   readonly acrobaticMovement?: BattleAcrobaticMovementFact;
   readonly areaDifficultTerrain?: BattleAreaDifficultTerrainMovementFact;
   readonly directionalPersistentAreaMovement?: BattleDirectionalPersistentAreaMovementFact;
+  readonly movementCostArea?: BattleMovementCostAreaMovementFact;
   readonly creatureSpaceTraversal?: BattleCreatureSpaceTraversalMovementFact;
   /** Required for each of the movement hole's `frightenedSourceIds`. */
   readonly frightenedSourceApproaches?: readonly BattleFrightenedSourceApproachFact[];
@@ -2289,6 +2306,17 @@ export type BattleDirectionalPersistentAreaMovementFact = {
   readonly areaId: BattleAreaId;
   readonly directionId: BattleLineDirectionId;
 };
+/**
+ * How much of the route is inside areas where each foot costs more. A foot
+ * inside two of them counts in one.
+ */
+export type BattleMovementCostAreaMovementFact = {
+  readonly kind: "movementCostArea";
+  readonly crossings: ReadonlyNonEmptyArray<{
+    readonly areaId: BattleAreaId;
+    readonly distanceFeet: MovementFeet;
+  }>;
+};
 export type BattleCreatureSpaceTraversalMovementFact = {
   readonly kind: "occupiedCreatureSpaceTraversal";
   readonly occupiedSpaces: ReadonlyNonEmptyArray<{
@@ -2342,12 +2370,24 @@ export type BattleControlledVerticalSuspensionMovementFact = {
   readonly effectRef: BattleEffectExecutionRef;
   readonly sourceCombatantId: CombatantId;
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly fixedObjectOrSurfaceWithinReach: true;
-  readonly altitudeChange?: {
-    readonly direction: BattleVerticalSuspensionAltitudeDirection;
-    readonly distanceFeet: MovementFeet;
-  };
-};
+} & (
+  | {
+      readonly movementMode?: never;
+      readonly fixedObjectOrSurfaceWithinReach: true;
+      readonly altitudeChange?: {
+        readonly direction: BattleVerticalSuspensionAltitudeDirection;
+        readonly distanceFeet: MovementFeet;
+      };
+    }
+  | {
+      readonly movementMode: "selfAltitude";
+      readonly fixedObjectOrSurfaceWithinReach?: never;
+      readonly altitudeChange: {
+        readonly direction: BattleVerticalSuspensionAltitudeDirection;
+        readonly distanceFeet: MovementFeet;
+      };
+    }
+);
 export type BattleJumpLandingFact =
   | {
       readonly kind: "legalLanding";
@@ -2361,8 +2401,19 @@ export type BattleJumpLandingFact =
       readonly kind: "legalLanding";
       readonly difficultTerrainAcrobatics: "failed";
     };
+/**
+ * Whether the teleporting creature must see where it goes: "The description of
+ * a teleportation effect tells you if you must see the teleportation's
+ * destination" (SRD 5.2.1 rules-glossary.md, "Teleportation").
+ */
+export const BATTLE_ARRIVAL_SPACE_KINDS = [
+  "unoccupiedVisibleDestination",
+  "unoccupiedDestination",
+] as const;
+export type BattleArrivalSpaceKind =
+  (typeof BATTLE_ARRIVAL_SPACE_KINDS)[number];
 export type BattleTeleportDestination = {
-  readonly kind: "unoccupiedVisibleDestination";
+  readonly kind: BattleArrivalSpaceKind;
   readonly destinationId: BattleTablePositionId;
   readonly distanceFeet: MovementFeet;
 };
@@ -2378,6 +2429,55 @@ export type BattleSummonedCreaturePlacement = {
   readonly positionId: BattleTablePositionId;
   readonly distanceFeet: MovementFeet;
   readonly occupancy: "unoccupied";
+  /** Its Initiative roll, when it has a count of its own. */
+  readonly initiativeD20?: D20Roll;
+};
+
+/**
+ * The remains a creature is made from: the body of a creature that died in the
+ * battle, or a corpse or pile of bones that only the table knows of.
+ */
+export type BattleReanimatedRemains =
+  | { readonly kind: "combatantBody"; readonly combatantId: CombatantId }
+  | { readonly kind: "otherRemains" };
+/** The creatures the caster makes, with the ids the table gives them. */
+export type BattleReanimatedCreatures = {
+  readonly creatures: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly formOrdinal: PositiveIntegerType;
+    readonly remains: BattleReanimatedRemains;
+    readonly distanceFeet: MovementFeet;
+    readonly ammunitionStocks: readonly BattleAmmunitionStock[];
+  }>;
+  /** One Initiative roll for each form among them (ASSUMPTIONS.md A216). */
+  readonly initiativeRolls: ReadonlyNonEmptyArray<{
+    readonly formOrdinal: PositiveIntegerType;
+    readonly d20: D20Roll;
+  }>;
+};
+/**
+ * What a creature that its summoner can give orders has been told. An order for
+ * its next turn ends with that turn; a general one stands until another
+ * replaces it, since only the table knows when its task is complete.
+ */
+export const SUMMONED_CREATURE_GIVEN_ORDERS = [
+  "nextTurn",
+  "untilComplete",
+] as const;
+export const SUMMONED_CREATURE_ORDERS_STATUSES = [
+  "none",
+  ...SUMMONED_CREATURE_GIVEN_ORDERS,
+] as const;
+export type SummonedCreatureOrdersStatus =
+  (typeof SUMMONED_CREATURE_ORDERS_STATUSES)[number];
+
+/** The orders a summoner gives to some of its creatures, the same to each. */
+export type BattleSummonedCreatureOrders = {
+  readonly creatures: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly distanceFeet: MovementFeet;
+  }>;
+  readonly orders: (typeof SUMMONED_CREATURE_GIVEN_ORDERS)[number];
 };
 
 /** Where one of a teleport's two travellers arrives, as the table answers. */
@@ -2686,6 +2786,18 @@ export type BattleTargetSpatialFact =
       readonly distanceFeet: MovementFeet;
     }
   | {
+      /**
+       * The table's answer how far an image is from its caster, and how far the
+       * spot is that the caster moves it to.
+       */
+      readonly kind: "illusoryImageMove";
+      readonly casterId: CombatantId;
+      readonly areaId: BattleAreaId;
+      readonly sourceProcedureRef: BattleProcedureExecutionRef;
+      readonly imageDistanceFeet: MovementFeet;
+      readonly newSpotDistanceFeet: MovementFeet;
+    }
+  | {
       readonly kind: "linkedEffectCreaturesDistance";
       readonly casterId: CombatantId;
       readonly targetId: CombatantId;
@@ -2957,6 +3069,14 @@ export type BattleTargetSpatialFact =
       readonly kind: "monsterDetacherWithin5Feet";
       readonly actorId: CombatantId;
       readonly targetId: CombatantId;
+    }
+  /** The rider is within 5 feet of the creature it mounts (`targetId`). */
+  | {
+      readonly kind: "mountWithin5Feet";
+      readonly actorId: CombatantId;
+      readonly targetId: CombatantId;
+      /** Its summoner, who chose the rider, when that is somebody else. */
+      readonly chosenBySummonerId?: CombatantId;
     }
   | {
       readonly kind: "stagedConditionShakeAwakeActorWithin5Feet";
@@ -3237,6 +3357,8 @@ export type BattleTeleportOutcome = {
   | {
       readonly kind: "selfTeleport";
       readonly actorId: CombatantId;
+      /** The rider it takes along, which stays mounted. */
+      readonly riderId?: CombatantId;
       readonly destination: BattleTeleportDestination;
     }
   | {
@@ -3263,6 +3385,8 @@ export type BattleResolvedMovement = {
   readonly movementCostFeet: MovementFeet;
   /** The whole path is crawled, the only one a Prone mover can take. */
   readonly crawled?: true;
+  /** The creatures the mover's grapples drag along. */
+  readonly draggedCreatureIds?: ReadonlyNonEmptyArray<CombatantId>;
   readonly provokedOpportunityAttacks: readonly BattleOpportunityAttackThreat[];
   readonly spendsTurnMovement: boolean;
   readonly acrobaticMovement?: BattleAcrobaticMovementFact;
@@ -3412,6 +3536,10 @@ export type BattleSoundlessAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "soundlessArea" }
 >;
+export type BattleIllusoryImageChoice = Extract<
+  BattleSpellAreaIdentityChoice,
+  { readonly kind: "illusoryImage" }
+>;
 export type BattleDirectionalPersistentAreaChoice = Extract<
   BattleSpellAreaIdentityChoice,
   { readonly kind: "directionalPersistentAreaArea" }
@@ -3456,6 +3584,18 @@ export type BattleSpellAreaIdentityChoice =
       readonly kind: "soundlessArea";
       readonly areaId: BattleAreaId;
       readonly insideIds: readonly CombatantId[];
+    }
+  | {
+      // The part of the spell's area that slows movement, without the areas
+      // that the caster excluded.
+      readonly kind: "movementCostArea";
+      readonly areaId: BattleAreaId;
+    }
+  | {
+      // An illusory image, and what the caster sees of the spot it appears at.
+      readonly kind: "illusoryImage";
+      readonly areaId: BattleAreaId;
+      readonly casterSightFacts: ObserverSightSpatialFacts;
     }
   | {
       // A self-origin Emanation and the creatures its caster designated, at
@@ -3748,7 +3888,10 @@ type ControlledVerticalSuspensionSpellInvocationShape = {
   readonly dc: DcSource;
   readonly targeting: SpellTargetListTargeting;
   readonly activeEffect: BattleSpellActiveEffectTemplate<
-    Omit<ControlledVerticalSuspensionActiveEffect, "altitudeFeet">
+    Omit<
+      ControlledVerticalSuspensionActiveEffect,
+      "altitudeFeet" | "targetIsWilling"
+    >
   >;
   readonly maxAltitudeChangeFeet: MovementFeet;
   readonly maxInitialRiseFeet: MovementFeet;
@@ -3839,6 +3982,18 @@ type ReviveDeadCreatureSpellInvocationShape = {
 export type ReviveDeadCreatureSpellInvocation =
   CanonicalAuthoredSpellInvocation<ReviveDeadCreatureSpellInvocationShape>;
 
+type CurseRemovalSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "curseRemoval";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly targeting: { readonly kind: "singleCreatureOrObject" };
+  readonly rangeFeet: MovementFeet;
+};
+export type CurseRemovalSpellInvocation =
+  CanonicalAuthoredSpellInvocation<CurseRemovalSpellInvocationShape>;
+
 type UnhinderedMovementSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -3879,10 +4034,21 @@ type SaveGatedCurseSpellInvocationShape = {
   readonly rangeFeet: MovementFeet;
   /** The curses the caster chooses from when the target fails its save. */
   readonly curses: ReadonlyNonEmptyArray<SpellCurse>;
-  readonly expiresAt: SpellCurseExpiration;
+  readonly expiresAt: SpellSlotDurationExpiration;
 };
 export type SaveGatedCurseSpellInvocation =
   CanonicalAuthoredSpellInvocation<SaveGatedCurseSpellInvocationShape>;
+type IllusoryImageSpellInvocationShape = SpellIllusoryImageFacts & {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "illusoryImage";
+  readonly spell: BattleSpellExecutionSource;
+  readonly targeting: Extract<
+    SpellTargeting,
+    { readonly kind: "visibleSpotCube" }
+  >;
+  readonly expiresAt: SpellSlotDurationExpiration;
+};
 type SaveGatedPhantasmSpellInvocationShape = SpellPhantasmFacts & {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -3898,6 +4064,21 @@ type SaveGatedPhantasmSpellInvocationShape = SpellPhantasmFacts & {
 };
 export type SaveGatedPhantasmSpellInvocation =
   CanonicalAuthoredSpellInvocation<SaveGatedPhantasmSpellInvocationShape>;
+type SaveGatedShapeShiftSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "saveGatedShapeShift";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly ability: Ability;
+  readonly dc: DcSource;
+  readonly targeting: { readonly kind: "singleCombatant" };
+  readonly visibility: "caster_can_see";
+  readonly rangeFeet: MovementFeet;
+  readonly durationTicks: ElapsedTimeTicks;
+};
+export type SaveGatedShapeShiftSpellInvocation =
+  CanonicalAuthoredSpellInvocation<SaveGatedShapeShiftSpellInvocationShape>;
 type SavingThrowAdvantageAndMaximizedHealingSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -3953,6 +4134,21 @@ type MeleeHitRetaliatoryDamageSpellInvocationShape = {
 };
 export type MeleeHitRetaliatoryDamageSpellInvocation =
   CanonicalAuthoredSpellInvocation<MeleeHitRetaliatoryDamageSpellInvocationShape>;
+type TurnEndEtherealPhaseSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "turnEndEtherealPhase";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly spellCombiningKey: SpellCombiningKey;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly phaseRoll: TurnEndEtherealPhaseRoll;
+  readonly expiresAt: Extract<
+    BattleActiveEffectExpiration,
+    { readonly kind: "duration" }
+  >;
+};
+export type TurnEndEtherealPhaseSpellInvocation =
+  CanonicalAuthoredSpellInvocation<TurnEndEtherealPhaseSpellInvocationShape>;
 type ChosenDamageResistanceSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -4207,6 +4403,16 @@ type CreatureSummoningSpellInvocationShape = {
 };
 export type CreatureSummoningSpellInvocation =
   CanonicalAuthoredSpellInvocation<CreatureSummoningSpellInvocationShape>;
+type CreatureReanimationSpellInvocationShape = {
+  readonly access: LeveledSpellAccess;
+  readonly resource: LeveledSpellInvocationResource;
+  readonly procedure: "creatureReanimation";
+  readonly spell: BattleSpellAdmissionSource;
+  readonly actionCost: "magicAction" | "bonusAction";
+  readonly reanimation: SpellCreatureReanimation;
+};
+export type CreatureReanimationSpellInvocation =
+  CanonicalAuthoredSpellInvocation<CreatureReanimationSpellInvocationShape>;
 type AccompaniedTeleportationSpellInvocationShape = {
   readonly access: LeveledSpellAccess;
   readonly resource: LeveledSpellInvocationResource;
@@ -4377,6 +4583,7 @@ type MarkedDamageRiderSpellInvocationShape =
       readonly retargetTiming: MarkedDamageRiderRetargetTiming;
       readonly rangeFeet: MovementFeet;
       readonly expiresAt: BattleActiveEffectExpiration;
+      readonly isCurse?: true;
     })
   | {
       readonly access: SpellEffectSpellAccess;
@@ -4695,6 +4902,7 @@ type SupportedSpellInvocationShape =
   | WeaponAttackOverrideSpellInvocation
   | ChosenDamageResistanceSpellInvocation
   | MeleeHitRetaliatoryDamageSpellInvocation
+  | TurnEndEtherealPhaseSpellInvocation
   | SpellEmanationAuraSpellInvocation
   | DamageReductionSpellInvocation
   | LinkedDefenseResistanceDamageShareSpellInvocation
@@ -4713,9 +4921,11 @@ type SupportedSpellInvocationShape =
       readonly rangeFeet: MovementFeet;
     }
   | ReviveDeadCreatureSpellInvocation
+  | CurseRemovalSpellInvocation
   | FixedCostMovementReplacementSpellInvocation
   | SelfTeleportSpellInvocation
   | CreatureSummoningSpellInvocation
+  | CreatureReanimationSpellInvocation
   | AccompaniedTeleportationSpellInvocation
   | {
       readonly access: LeveledSpellAccess;
@@ -5166,6 +5376,22 @@ type SupportedSpellInvocationShape =
   | {
       readonly access: LeveledSpellAccess;
       readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "persistentAreaSaveDamage";
+      readonly lifecycle: SourceTurnStrikePersistentAreaLifecycle;
+      readonly spell: BattleSpellAdmissionSource;
+      readonly ability: Extract<Ability, "dex">;
+      readonly dc: DcSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "unoccupiedSpaceOriginEmanation" }
+      >;
+      readonly durationTicks: ElapsedTimeTicks;
+      readonly rangeFeet: MovementFeet;
+      readonly damage: SourceTurnStrikePersistentAreaDamage;
+    }
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
       readonly procedure: "directionalPersistentArea";
       readonly spell: BattleSpellExecutionSource;
       readonly ability: Extract<Ability, "str">;
@@ -5244,6 +5470,19 @@ type SupportedSpellInvocationShape =
         { readonly kind: "pointOriginSphere" }
       >;
       readonly durationTicks: ElapsedTimeTicks;
+      readonly rangeFeet: MovementFeet;
+    }
+  | IllusoryImageSpellInvocationShape
+  | {
+      readonly access: LeveledSpellAccess;
+      readonly resource: LeveledSpellInvocationResource;
+      readonly procedure: "movementCostArea";
+      readonly spell: BattleSpellExecutionSource;
+      readonly targeting: Extract<
+        SpellTargeting,
+        { readonly kind: "pointOriginSphere" }
+      >;
+      readonly feetPerFoot: PositiveIntegerType;
       readonly rangeFeet: MovementFeet;
     }
   | {
@@ -5385,6 +5624,7 @@ type SupportedSpellInvocationShape =
   | UnhinderedMovementSpellInvocation
   | SaveGatedCurseSpellInvocation
   | SaveGatedPhantasmSpellInvocation
+  | SaveGatedShapeShiftSpellInvocation
   | SavingThrowAdvantageAndMaximizedHealingSpellInvocation
   | MistCloudFormSpellInvocation
   | DirectConditionRemovalSpellInvocation
@@ -5543,6 +5783,15 @@ export type BattleSpatialManifestationPersistentAreaSaveDamageInvocation =
     }
   >;
 
+/** An executable cast of something that strikes at the start of its caster's turns. */
+export type BattleSourceTurnStrikePersistentAreaSaveDamageInvocation = Extract<
+  BattleExecutableSpellInvocation,
+  {
+    readonly procedure: "persistentAreaSaveDamage";
+    readonly lifecycle: { readonly kind: "sourceTurnStrike" };
+  }
+>;
+
 /** An executable cast of a pack its caster moves along with their own movement. */
 export type BattleCasterMoveRepositionPersistentAreaSaveDamageInvocation =
   Extract<
@@ -5561,6 +5810,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "directHitPointRestoration"
       | "makeStable"
       | "reviveDeadCreature"
+      | "curseRemoval"
       | "damageReduction"
       | "linkedDefenseResistanceDamageShare"
       | "spawnedCompanionLifecycle"
@@ -5583,6 +5833,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "savingThrowAdvantageAndMaximizedHealing"
       | "chosenDamageResistance"
       | "meleeHitRetaliatoryDamage"
+      | "turnEndEtherealPhase"
       | "spellEmanationAura"
       | "conditionImmunityAndTurnStartTemporaryHitPoints"
       | "selfTransformationMode"
@@ -5601,6 +5852,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "compositeTargetBuffWithAftermath"
       | "selfTeleport"
       | "creatureSummoning"
+      | "creatureReanimation"
       | "accompaniedTeleportation"
       | "targetingSaveInterdiction"
       | "directCondition"
@@ -5626,6 +5878,7 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "compelledNextTurnBehavior"
       | "saveGatedCurse"
       | "saveGatedPhantasm"
+      | "saveGatedShapeShift"
       | "persistentAreaSaveCondition"
       | "persistentAreaSaveConditionEscape"
       | "persistentAreaSaveComposite"
@@ -5636,6 +5889,8 @@ type AnySupportedDamageSpellInvocation = Exclude<
       | "creatureTypeWardedArea"
       | "sunlightEmission"
       | "soundlessArea"
+      | "movementCostArea"
+      | "illusoryImage"
       | "magicSuppressionEmanation"
       | "areaMovementDistanceDamage"
       | "chainedSpellAttackDamage";
@@ -5732,6 +5987,8 @@ export type WeaponChangeAfterAttackState =
   (typeof WEAPON_CHANGE_AFTER_ATTACK_STATES)[number];
 
 export type BattleTurnResources = ActionEconomyState & {
+  /** Absolute magical self-altitude travel this turn, across replacement casts. */
+  readonly selfAltitudeMovementSpentFeet?: MovementFeet;
   readonly actionResources: readonly RuntimeActionResource[];
   readonly currentHasBonusAction: boolean;
   readonly compelledHalt: BattleCompelledHaltTurnSuppression | null;
@@ -6031,6 +6288,63 @@ export type BattleCreatureSummoning = {
   readonly formOrdinal: PositiveIntegerType;
   readonly spellCombiningKey: SpellCombiningKey;
   readonly departure: SummonedCreatureDeparture;
+  /** Its orders, when its summoner has to give it some. */
+  readonly command?: {
+    readonly withinFeet: MovementFeet;
+    readonly orders: SummonedCreatureOrdersStatus;
+  };
+  readonly riders: SummonedMountRiders;
+  /** Its spell is over, and it fades until it is gone. */
+  readonly fading?: { readonly goneInRound: RoundType; readonly gone: boolean };
+};
+
+/**
+ * The mount a creature rides, and what the saves against falling off it have
+ * settled: a Prone condition asks for one save, not for one after another.
+ */
+export type BattleRiding = {
+  readonly mountId: CombatantId;
+  readonly riderProneSettled: boolean;
+  readonly mountProneSettled: boolean;
+  /** Something moved the mount against its will since the last save. */
+  readonly mountMoved: boolean;
+};
+
+/**
+ * What a controlled mount has of its turn, which it takes on its rider's
+ * (SRD 5.2.1 "Controlling a Mount"). It stays until the mount's own place in
+ * the Initiative order has passed, where a mount that used it does nothing
+ * more (ASSUMPTIONS.md A213).
+ */
+export type BattleTurnAsMount = {
+  readonly used: boolean;
+  /** Its place in this round had passed when it was mounted. */
+  readonly ownPlacePassed: boolean;
+  readonly actionTaken: boolean;
+  readonly bonusActionTaken: boolean;
+  readonly dashMovementBonusFeet: MovementFeet;
+  readonly disengaged: boolean;
+};
+
+/**
+ * What a creature that a spell put in another form is without it. The form
+ * replaces its game statistics, so they wait here for it to turn back.
+ */
+export type BattleCreatureTrueForm = Pick<
+  BattleCreatureStateCommon,
+  "origin" | "armorClass" | "size" | "ammunitionStocks" | "inLights"
+> & {
+  /**
+   * How many of its Temporary Hit Points came with the form and vanish with it.
+   * Null once the creature holds others instead.
+   */
+  readonly formTemporaryHitPoints: Hp | null;
+};
+
+/** A Beast that a spell can turn a creature into, ready for any creature to take. */
+export type BattleShapeShiftForm = {
+  readonly challengeRating: ChallengeRating;
+  readonly template: StatBlockCombatantTemplate;
 };
 
 type BattleCreatureStateCommon = {
@@ -6063,6 +6377,18 @@ type BattleCreatureStateCommon = {
   readonly onAnotherPlane?: true;
   /** The spell that brought the creature into the battle, if one did. */
   readonly summoning?: BattleCreatureSummoning;
+  /** The dead creature's body became another creature, so it isn't there. */
+  readonly bodyReanimated?: true;
+  /** The mount the creature is on, if any. */
+  readonly riding?: BattleRiding;
+  readonly turnAsMount?: BattleTurnAsMount;
+  /**
+   * What spells have restored to the creature that one it summoned may share,
+   * once the act that restored it is over.
+   */
+  readonly spellHitPointsToShare?: Hp;
+  /** Present while a spell keeps the creature in another form. */
+  readonly trueForm?: BattleCreatureTrueForm;
   /**
    * The lights the table last reported the creature in, of those its traits
    * name (Sunlight Sensitivity). Absent while it is in none.
@@ -6224,6 +6550,19 @@ export type BattleActSource = {
   readonly concentration: BattleConcentration | null;
 };
 
+/** The form that an act comes from, as it was when a Reaction window opened. */
+export type BattleActForm = {
+  /** The creature that the spell put in the form. */
+  readonly creatureId: CombatantId;
+  readonly statistics: Omit<BattleCreatureTrueForm, "formTemporaryHitPoints">;
+  readonly effect: Extract<
+    BattleActiveEffect,
+    { readonly kind: "spellShapeShiftedForm" }
+  >;
+  /** The attacks that the form's Stat Block still left to the turn. */
+  readonly actionResources: readonly RuntimeActionResource[];
+};
+
 /** An action that a spell effect adds to a turn, as Haste does. */
 export type BattleSpellEffectAction = Extract<
   RuntimeActionResource,
@@ -6235,6 +6574,8 @@ export type BattleAcceptedSubjectReplayEvidence = {
   readonly acceptedAttack?: BoundSupportedAttackActionOption;
   /** The effect that the interrupted act comes from, though it may have ended. */
   readonly acceptedActSource?: BattleActSource;
+  /** The form whose Stat Block gives the interrupted act, if a spell gave it. */
+  readonly acceptedActForm?: BattleActForm;
   /** The action from a spell effect that pays for the interrupted attack. */
   readonly acceptedEffectAction?: BattleSpellEffectAction;
   readonly acceptedAttackBurstAttack?: {
@@ -6372,6 +6713,11 @@ export type BattleState = {
    * per aura. An aura with no entry has only its origin in it.
    */
   readonly emanationAuraMembers: readonly BattleEmanationAuraMembers[];
+  /**
+   * The areas that each cost a creature extra feet to move through, for good:
+   * the spells that made them were instantaneous.
+   */
+  readonly movementCostAreas: readonly BattleMovementCostArea[];
   readonly interruptStack: readonly BattleInterruptFrame[];
   /**
    * The damage spells deal back for hits of an attack that isn't over yet.
@@ -6379,6 +6725,14 @@ export type BattleState = {
    */
   readonly pendingMeleeHitRetaliatoryDamage: readonly BattleMeleeHitRetaliatoryDamageFrame[];
   readonly legendaryActionWindow: LegendaryActionWindow | null;
+  /** The forms that the spells of this battle can put a creature in, if any. */
+  readonly shapeShiftForms?: ReadonlyNonEmptyArray<BattleShapeShiftForm>;
+};
+
+/** An area where each foot of any movement costs `feetPerFoot` feet. */
+export type BattleMovementCostArea = {
+  readonly areaId: BattleAreaId;
+  readonly feetPerFoot: PositiveIntegerType;
 };
 
 export type BattleStateInitIssueFacts =
@@ -7023,6 +7377,7 @@ export type BattleTargetChoiceHole = Extract<
           | "areaControlShakeAwakePhysicalReachability"
           | "heightenedStepOfTheWindCarryEligible"
           | "unitFeatureVisibleTargetWithinRange"
+          | "unitFeatureTargetWithinRange"
           | "spatialMeleeSpellAttackProxyTargetWithinReach"
           | "cleaveSecondTargetWithin5FeetOfFirstTarget"
           | "hordeBreakerSecondTargetEligible"
@@ -7096,7 +7451,7 @@ export type BattleObjectTargetChoiceHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
   readonly requiresTableSpatialFact: true;
   readonly spellObjectTargetSpatialFactRequest?: BattleSpellObjectTargetSpatialFactRequest;
-  /** Heat Metal's object, or one that a spell makes glow. */
+  /** Heat Metal's object, one that a spell makes glow, or one it touches. */
   readonly targetSpatialFactRequest?:
     | BattleChosenTargetFactRequest<"spellManufacturedMetalObjectTarget">
     | BattleObjectLightTargetFactRequest;
@@ -7353,12 +7708,27 @@ export type BattlePhantasmReachFactsHole = {
   >;
   readonly damageTakenReactionRequests?: ReadonlyNonEmptyArray<BattleDamageTakenReactionRequest>;
 };
+/** Asks the table for what lets a caster move its illusory image. */
+export type BattleIllusoryImageMoveFactsHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "targetSpatialFacts";
+  readonly label: string;
+  readonly requiresTableSpatialFact: true;
+  readonly illusoryImageMoveRequest: Omit<
+    Extract<BattleTargetSpatialFact, { readonly kind: "illusoryImageMove" }>,
+    "imageDistanceFeet" | "newSpotDistanceFeet"
+  >;
+};
 export type BattleLinkedEffectSeparationFactsHole = {
   readonly holeInstanceKey: HoleInstanceKey;
   readonly holeId: BattleHoleId;
   readonly kind: "targetSpatialFacts";
   readonly label: string;
-  /** The fact adds `distanceFeet`: more than `maxDistanceFeet` ends the bond. */
+  /**
+   * The fact adds `distanceFeet`: more than `maxDistanceFeet` ends a Warding
+   * Bond, and lets a Life Bond share nothing.
+   */
   readonly linkedEffectSeparation: Omit<
     Extract<
       BattleTargetSpatialFact,
@@ -7381,6 +7751,18 @@ export type BattleAttachedMonsterReachFactsHole = {
   readonly attachedMonsterReachRequest: Extract<
     BattleTargetSpatialFact,
     { readonly kind: "monsterDetacherWithin5Feet" }
+  >;
+};
+/** Asks the table whether a creature is close enough to its mount to mount it. */
+export type BattleMountReachFactsHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "targetSpatialFacts";
+  readonly label: string;
+  readonly requiresTableSpatialFact: true;
+  readonly mountReachRequest: Extract<
+    BattleTargetSpatialFact,
+    { readonly kind: "mountWithin5Feet" }
   >;
 };
 /**
@@ -7416,6 +7798,8 @@ export type BattleSpellAreaChoiceHole = {
   readonly label: string;
   /** The caster must see the point or the space: the area takes `casterSightFacts`. */
   readonly requiresCasterSight?: true;
+  /** The caster can leave parts of the area out: the answer is what remains. */
+  readonly casterMayExcludeAreas?: true;
   readonly area: BattleSpellAreaChoiceArea;
   // The standing areas and lights the table is asked about: those the new area
   // would dispel, or be dispelled by, where they overlap.
@@ -7431,7 +7815,7 @@ export type BattleSpellAreaChoiceHole = {
 type BattleSpellAreaChoiceArea =
   | (Extract<
       SpellTargeting,
-      { readonly kind: "creatureTypeWardedCylinder" }
+      { readonly kind: "creatureTypeWardedCylinder" | "visibleSpotCube" }
     > & {
       /** How far from the caster the area's point can be. */
       readonly rangeFeet: MovementFeet;
@@ -7459,6 +7843,7 @@ export type BattleTeleportDestinationHole = {
   readonly kind: "teleportDestination";
   readonly label: string;
   readonly actorId: CombatantId;
+  readonly destinationKind: BattleArrivalSpaceKind;
   readonly maxDistanceFeet: MovementFeet;
   readonly requiresTableSpatialFact: true;
 };
@@ -7471,7 +7856,47 @@ export type BattleSummonedCreaturePlacementHole = {
   readonly label: string;
   readonly summonerId: CombatantId;
   readonly rangeFeet: MovementFeet;
-  readonly forms: SpellCreatureSummoning["forms"];
+  readonly forms: ReadonlyNonEmptyArray<
+    SpellCreatureSummoning["forms"][number] & {
+      /** Present when the creature rolls an Initiative of its own. */
+      readonly initiativeModifier?: BattleStatBlockCombatantMechanics["initiativeModifier"];
+    }
+  >;
+  readonly requiresTableSpatialFact: true;
+};
+/** Which creatures the spell makes, from what remains, and when they act. */
+export type BattleReanimatedCreaturesHole = {
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "reanimatedCreatures";
+  readonly label: string;
+  readonly summonerId: CombatantId;
+  readonly rangeFeet: MovementFeet;
+  readonly maxCreatures: PositiveIntegerType;
+  readonly forms: ReadonlyNonEmptyArray<
+    SpellCreatureReanimation["forms"][number] & {
+      readonly initiativeModifier: BattleStatBlockCombatantMechanics["initiativeModifier"];
+      /** The ammunition it needs a stock of. */
+      readonly ammunitionKinds: readonly BattleAmmunitionKind[];
+    }
+  >;
+  /** The dead creatures of the battle whose body the spell can use. */
+  readonly bodyChoices: readonly CombatantId[];
+  readonly requiresTableSpatialFact: true;
+};
+/** Which of its creatures a summoner gives orders, and for how long. */
+export type BattleSummonedCreatureOrdersHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "summonedCreatureOrders";
+  readonly label: string;
+  readonly summonerId: CombatantId;
+  readonly creatureChoices: ReadonlyNonEmptyArray<{
+    readonly combatantId: CombatantId;
+    readonly withinFeet: MovementFeet;
+    readonly orders: SummonedCreatureOrdersStatus;
+  }>;
   readonly requiresTableSpatialFact: true;
 };
 export type BattleAccompaniedTeleportationHole =
@@ -8547,6 +8972,22 @@ export type BattleWoundHitPointLossRollHole = Extract<
     readonly expr: DiceExpr;
   };
 };
+/**
+ * The roll at the end of a creature's turn for whether its spell takes it to
+ * the Ethereal Plane.
+ */
+export type BattleTurnEndEtherealPhaseRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly turnEndEtherealPhase: {
+    readonly targetId: CombatantId;
+    readonly effectRef: BattleEffectExecutionRef;
+    readonly sourceProcedureRef: BattleProcedureExecutionRef;
+    readonly sourceCombatantId: CombatantId;
+    readonly roll: TurnEndEtherealPhaseRoll;
+  };
+};
 export type BattleMeleeHitRetaliatoryDamageRollHole = Extract<
   RuntimeHole & { readonly label: string },
   { readonly kind: "rolledDice" }
@@ -8969,6 +9410,52 @@ export type BattleSpatialManifestationPersistentAreaSaveDamageRollHole =
     readonly critical: false;
     readonly spellTargetDamageRiders: readonly SpellCurseDamageRider[];
   };
+/**
+ * One strike of something a spell put in a space, at the start of a turn of
+ * its caster. The strike asks for one creature's save, so it has no trigger to
+ * tell apart.
+ */
+type BattleSourceTurnStrikePersistentAreaSaveDamageFacts = {
+  readonly topology: "sourceTurnStrike";
+  readonly targetId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly sourceCombatantId: CombatantId;
+  readonly areaId: BattleAreaId;
+};
+export type BattleSourceTurnStrikePersistentAreaSaveDamageSavingThrowOutcomeHole =
+  {
+    readonly holeInstanceKey: HoleInstanceKey;
+    readonly holeId: BattleHoleId;
+    readonly kind: "savingThrowOutcome";
+    readonly label: string;
+    readonly persistentAreaSaveDamage: BattleSourceTurnStrikePersistentAreaSaveDamageFacts & {
+      readonly save: {
+        readonly ability: Extract<Ability, "dex">;
+        readonly dc: DcSource;
+      };
+    };
+    readonly ability: Extract<Ability, "dex">;
+    readonly dc: DcSource;
+    readonly areaChoices: readonly [];
+    readonly targetRollModes: readonly BattleSavingThrowRollModeProjection[];
+    readonly targetBonuses: readonly BattleSavingThrowBonusProjection[];
+    readonly targetAutomaticFailures: readonly BattleSavingThrowAutomaticFailureProjection[];
+    readonly targetAutomaticSuccesses?: ReadonlyNonEmptyArray<CombatantId>;
+  } & BattleSavingThrowAfterRollHoleOptions;
+export type BattleSourceTurnStrikePersistentAreaSaveDamageRollHole = Extract<
+  RuntimeHole & { readonly label: string },
+  { readonly kind: "rolledDice" }
+> & {
+  readonly persistentAreaSaveDamage: BattleSourceTurnStrikePersistentAreaSaveDamageFacts & {
+    readonly damage: SourceTurnStrikePersistentAreaDamage;
+  };
+  readonly critical: false;
+  /** The modifiers the caster's features can add to this later roll. */
+  readonly spellDamageRollAbilityModifiers?: ReadonlyNonEmptyArray<BattleSpellDamageRollAbilityModifierOption>;
+  /** The extra dice of the caster's curses on the creatures it damages. */
+  readonly spellTargetDamageRiders?: readonly SpellCurseDamageRider[];
+};
 /**
  * The occurrences that let a caster force a creature's save against the pack
  * they move: the pack coming within reach of it, entering the area around the
@@ -9426,6 +9913,20 @@ export type BattleSpellCurseChoiceHole = {
   readonly kind: "spellCurseChoice";
   readonly label: string;
   readonly choices: ReadonlyNonEmptyArray<SpellCurse>;
+};
+/** A Beast that the target can become. */
+export type BattleSpellShapeShiftFormChoice = {
+  readonly statBlockId: StatBlockId;
+  readonly challengeRating: ChallengeRating;
+};
+/** Which Beast the creature that failed its save becomes. */
+export type BattleSpellShapeShiftFormChoiceHole = {
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "spellShapeShiftFormChoice";
+  readonly label: string;
+  readonly choices: ReadonlyNonEmptyArray<BattleSpellShapeShiftFormChoice>;
 };
 export type BattleSelfTransformationModeChoiceHole = {
   readonly sourceProcedureRef: BattleProcedureExecutionRef;
@@ -10212,6 +10713,28 @@ export type BattlePersistentAreaSourceTurnTranslationHole = {
   readonly directionRequirement: "awayFromSource";
   readonly requiresTableSpatialFact: true;
 };
+/**
+ * What something a spell put in a space does at the start of its caster's
+ * turn: which enemy near it, if any, it strikes. The table owns where the
+ * creatures are and who is an enemy.
+ */
+export type BattlePersistentAreaSourceTurnStrikeHole = {
+  readonly holeInstanceKey: HoleInstanceKey;
+  readonly holeId: BattleHoleId;
+  readonly kind: "persistentAreaSourceTurnStrike";
+  readonly label: string;
+  readonly sourceCombatantId: CombatantId;
+  readonly sourceProcedureRef: BattleProcedureExecutionRef;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly areaId: BattleAreaId;
+  /** How near to it the creature it strikes must be. */
+  readonly reachFeet: MovementFeet;
+  /** The spell is over once its caster has been farther away from it than this. */
+  readonly endsBeyondCasterFeet: MovementFeet;
+  /** The creatures it can strike, wherever they are. */
+  readonly candidateTargetIds: readonly CombatantId[];
+  readonly requiresTableSpatialFact: true;
+};
 export { SELF_RESTORATION_CONDITIONS };
 export type SelfRestorationCondition =
   (typeof SELF_RESTORATION_CONDITIONS)[number];
@@ -10511,6 +11034,7 @@ export const BATTLE_START_TURN_OCCURRENCE_KINDS = [
   "attachedMonsterDamage",
   "smotheringGrappleDamage",
   "persistentAreaSourceTurnTranslation",
+  "persistentAreaSourceTurnStrike",
 ] as const;
 export type BattleStartTurnOccurrenceKind =
   (typeof BATTLE_START_TURN_OCCURRENCE_KINDS)[number];
@@ -10588,13 +11112,21 @@ export type BattleMovementFactRequest = MovementValueRequest<
       readonly areas: ReadonlyNonEmptyArray<BattleDirectionalPersistentAreaMovementFact>;
     }
   | {
-      /** The mover hangs in the air and moves only along a surface in its reach. */
+      readonly kind: "movementCostArea";
+      readonly areas: ReadonlyNonEmptyArray<BattleMovementCostArea>;
+    }
+  | {
+      /** Surface climbing, or the caster's offered own-turn vertical movement. */
       readonly kind: "controlledVerticalSuspensionMovement";
       readonly required: true;
       readonly effectRef: BattleEffectExecutionRef;
       readonly sourceCombatantId: CombatantId;
       readonly sourceProcedureRef: BattleProcedureExecutionRef;
       readonly maxAltitudeChangeFeet: MovementFeet;
+      readonly selfAltitude?: {
+        readonly remainingFeet: MovementFeet;
+        readonly altitudeFeet: MovementFeet;
+      };
     }
   | {
       readonly kind: "fixedCostMovementReplacement";
@@ -10966,11 +11498,13 @@ export type BattleHole =
   | BattleTurnConstraintSomaticSpellFailureOutcomeHole
   | BattleLinkedEffectSeparationFactsHole
   | BattleAttachedMonsterReachFactsHole
+  | BattleMountReachFactsHole
   | BattleNoSpellLeapTargetFactsHole
   | BattleUnitFeatureSphereFactsHole
   | BattleOngoingFeatureSizeChangeSpaceFactsHole
   | BattleMeleeAttackerDistanceFactsHole
   | BattlePhantasmReachFactsHole
+  | BattleIllusoryImageMoveFactsHole
   | BattleAreaWindStrengthHole
   | BattleObjectTargetChoiceHole
   | BattleObjectContactTargetsHole
@@ -10979,6 +11513,8 @@ export type BattleHole =
   | BattleSpellAreaChoiceHole
   | BattleTeleportDestinationHole
   | BattleSummonedCreaturePlacementHole
+  | BattleReanimatedCreaturesHole
+  | BattleSummonedCreatureOrdersHole
   | BattleAccompaniedTeleportationHole
   | BattleSpatialMeleeSpellAttackProxyPositionHole
   | BattleFrightenedSourceSightHole
@@ -11009,6 +11545,7 @@ export type BattleHole =
   | BattleSpellTurnStartDamageRollHole
   | BattleSpellTurnEndDamageRollHole
   | BattleWoundHitPointLossRollHole
+  | BattleTurnEndEtherealPhaseRollHole
   | BattleMeleeHitRetaliatoryDamageRollHole
   | BattlePhantasmDamageRollHole
   | BattleCollisionRepositionPersistentAreaSaveDamageRollHole
@@ -11018,6 +11555,7 @@ export type BattleHole =
   | BattleOriginAttachedPersistentAreaSaveDamageRollHole
   | BattleSpatialManifestationPersistentAreaSaveDamageRollHole
   | BattleCasterMoveRepositionPersistentAreaSaveDamageRollHole
+  | BattleSourceTurnStrikePersistentAreaSaveDamageRollHole
   | BattleSpellHealingRollHole
   | BattleSpellSkillChoiceHole
   | BattleSpellAbilityChoiceHole
@@ -11026,6 +11564,7 @@ export type BattleHole =
   | BattleTemporaryAbilityCheckRollModeActiveEffectCountHole
   | BattleCompelledBehaviorOptionChoiceHole
   | BattleSpellCurseChoiceHole
+  | BattleSpellShapeShiftFormChoiceHole
   | BattleSelfTransformationModeChoiceHole
   | BattleMovableLightPlacementHole
   | BattleSpellSavingThrowOutcomeHole
@@ -11042,6 +11581,7 @@ export type BattleHole =
   | BattleOriginAttachedPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleSpatialManifestationPersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleCasterMoveRepositionPersistentAreaSaveDamageSavingThrowOutcomeHole
+  | BattleSourceTurnStrikePersistentAreaSaveDamageSavingThrowOutcomeHole
   | BattleCreatureTypeWardedAreaCrossingSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaSavingThrowOutcomeHole
   | BattleDirectionalPersistentAreaDirectionChoiceHole
@@ -11082,6 +11622,7 @@ export type BattleHole =
   | BattleSimultaneousEffectOrderHole
   | BattleCunningStrikeOptionHole
   | BattlePersistentAreaSourceTurnTranslationHole
+  | BattlePersistentAreaSourceTurnStrikeHole
   | BattleMovementHole
   | BattleControlledVerticalSuspensionAltitudeChangeHole
   | BattleControlledVerticalSuspensionInitialRiseHole
@@ -11201,6 +11742,18 @@ export type BattlePersistentAreaSourceTurnTranslationFill = {
       readonly areas: import("./battle-subjects.ts").TranslatingAreaMembership;
     }[];
   };
+};
+export type BattlePersistentAreaSourceTurnStrikeFill = {
+  readonly kind: "persistentAreaSourceTurnStrike";
+  readonly holeId: BattleHoleId;
+  readonly value:
+    | {
+        readonly kind: "strikesEnemyWithinReach";
+        readonly targetId: CombatantId;
+      }
+    | { readonly kind: "noEnemyWithinReach" }
+    /** The two have been farther apart than the spell allows, so it is over. */
+    | { readonly kind: "casterTooFarAway" };
 };
 export type BattleSelfRestorationChoiceFill = {
   readonly kind: "selfRestorationChoice";
@@ -11424,6 +11977,11 @@ export type BattleFill =
       readonly kind: "spellCurseChoice";
       readonly holeId: BattleHoleId;
       readonly value: SpellCurse;
+    }
+  | {
+      readonly kind: "spellShapeShiftFormChoice";
+      readonly holeId: BattleHoleId;
+      readonly value: StatBlockId;
     }
   | {
       readonly kind: "selfTransformationModeChoice";
@@ -11669,6 +12227,16 @@ export type BattleFill =
       readonly value: BattleSummonedCreaturePlacement;
     }
   | {
+      readonly kind: "reanimatedCreatures";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleReanimatedCreatures;
+    }
+  | {
+      readonly kind: "summonedCreatureOrders";
+      readonly holeId: BattleHoleId;
+      readonly value: BattleSummonedCreatureOrders;
+    }
+  | {
       readonly kind: "accompaniedTeleportation";
       readonly holeId: BattleHoleId;
       readonly value: BattleAccompaniedTeleportationFact;
@@ -11732,6 +12300,7 @@ export type BattleFill =
       readonly value: BattleInterruptDecision;
     }
   | BattlePersistentAreaSourceTurnTranslationFill
+  | BattlePersistentAreaSourceTurnStrikeFill
   | BattleEndTurnOccurrenceOrderFill
   | BattleSimultaneousDamageOrderFill
   | BattleSelfRestorationChoiceFill
@@ -12114,6 +12683,13 @@ export type StudyPhantasmBattleResolutionInput =
       { readonly tag: "action"; readonly action: "studyPhantasm" }
     >
   >;
+export type StudyIllusoryImageBattleResolutionInput =
+  BattleResolutionInputForSubject<
+    Extract<
+      BattleSubject,
+      { readonly tag: "action"; readonly action: "studyIllusoryImage" }
+    >
+  >;
 export type StanchWoundBattleResolutionInput = BattleResolutionInputForSubject<
   Extract<
     BattleSubject,
@@ -12402,6 +12978,8 @@ export type BattleSnapshot = {
   readonly emanationAuras: readonly BattleEmanationAuraSnapshot[];
   readonly creatureTypeWardedAreas: readonly BattleCreatureTypeWardedAreaSnapshot[];
   readonly soundlessAreas: readonly BattleSoundlessAreaSnapshot[];
+  readonly movementCostAreas: readonly BattleMovementCostArea[];
+  readonly illusoryImages: readonly BattleIllusoryImageSnapshot[];
 };
 
 /**
@@ -12427,6 +13005,17 @@ export type BattleSoundlessAreaSnapshot = {
   readonly effectRef: BattleEffectExecutionRef;
   readonly areaId: BattleAreaId;
   readonly insideIds: readonly CombatantId[];
+};
+
+/**
+ * One illusory image in the battle: whose spell it is, and the creatures that
+ * know it for an illusion and see through it.
+ */
+export type BattleIllusoryImageSnapshot = {
+  readonly sourceCombatantId: CombatantId;
+  readonly effectRef: BattleEffectExecutionRef;
+  readonly areaId: BattleAreaId;
+  readonly discernedByIds: readonly CombatantId[];
 };
 
 /**
@@ -12464,9 +13053,11 @@ export type BattleInterruptDecisionFrontier = {
 
 /**
  * Where a creature that isn't on the battlefield is: in the demiplane a spell
- * holds it in, or on another plane for good.
+ * holds it in, on the Ethereal Plane until its next turn or the end of the
+ * spell, or on another plane for good.
  */
 export const BATTLE_CREATURE_AWAY_PLACES = [
+  "etherealPlane",
   "harmlessDemiplane",
   "anotherPlane",
 ] as const;
@@ -12475,8 +13066,21 @@ export type BattleCreatureAwayPlace =
 
 type BattleCreatureSnapshotCommon = {
   readonly combatantId: CombatantId;
+  /**
+   * What the creature is without the form a spell gave it. Present only while
+   * it has one: `origin` is then the form's Stat Block.
+   */
+  readonly trueFormOrigin?: BattleCreatureOriginSnapshot;
   /** Whose spell brought the creature into the battle, if one did. */
   readonly summonerId?: CombatantId;
+  /** What its summoner told it, for a creature that takes orders. */
+  readonly orders?: SummonedCreatureOrdersStatus;
+  /** Its spell is over, and it disappears as this round starts. */
+  readonly fadesUntilRound?: RoundType;
+  /** Its body became another creature. */
+  readonly bodyReanimated?: true;
+  /** The mount the creature rides, if any. */
+  readonly mountId?: CombatantId;
   readonly initiative: InitiativeScore;
   readonly hp: Hp;
   readonly maxHp: Hp;
@@ -12594,6 +13198,7 @@ export type BattleTurnSnapshot = {
   /** Whether a weapon change is left from the last Attack action attack. */
   readonly weaponChangeAfterAttack: WeaponChangeAfterAttackState;
   readonly brutalStrikeChosenThisTurn: boolean;
+  readonly selfAltitudeMovementSpentFeet?: MovementFeet;
   readonly attackDamageRidersUsedThisTurn: readonly AttackDamageRiderUsage[];
   readonly markedDamageSecondaryTargetUses?: ReadonlyNonEmptyArray<BattleProcedureExecutionRef>;
   readonly stunningStrikesUsedThisTurn: readonly StunningStrikeUsage[];
