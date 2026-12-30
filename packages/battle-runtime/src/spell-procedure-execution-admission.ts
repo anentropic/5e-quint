@@ -652,8 +652,23 @@ export function spellProcedureExecution(
         targeting: value.targeting,
         ...projectCastingFacts(value),
       }),
+      movementCostArea: (value) => ({
+        feetPerFoot: value.feetPerFoot,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
       soundlessArea: (value) => ({
         durationTicks: value.durationTicks,
+        procedure: value.procedure,
+        rangeFeet: value.rangeFeet,
+        targeting: value.targeting,
+        ...projectCastingFacts(value),
+      }),
+      illusoryImage: (value) => ({
+        disbeliefCheck: value.disbeliefCheck,
+        expiresAt: value.expiresAt,
         procedure: value.procedure,
         rangeFeet: value.rangeFeet,
         targeting: value.targeting,
@@ -926,6 +941,12 @@ export function spellProcedureExecution(
         procedure: value.procedure,
         spellCombiningKey: value.spell.spellCombiningKey,
         summoning: value.summoning,
+        ...projectCastingFacts(value),
+      }),
+      creatureReanimation: (value) => ({
+        procedure: value.procedure,
+        spellCombiningKey: value.spell.spellCombiningKey,
+        reanimation: value.reanimation,
         ...projectCastingFacts(value),
       }),
       accompaniedTeleportation: (value) => ({

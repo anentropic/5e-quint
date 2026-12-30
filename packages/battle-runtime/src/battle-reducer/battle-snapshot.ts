@@ -15,6 +15,7 @@ import { battleCompanionEntries } from "../spawned-companion-state.ts";
 import { CombatantId, battleReplayStackDepth } from "../identity.ts";
 import { currentActorId } from "./creature-state-leaves.ts";
 import { soundlessAreas } from "./soundless-area.ts";
+import { illusoryImages } from "./illusory-image.ts";
 import {
   creaturesSeenInsideWard,
   creatureTypeWardedAreas,
@@ -129,11 +130,18 @@ function battleSnapshotProjectionFromCommittedState(state: BattleState): {
       direction: ward.direction,
       insideIds: creaturesSeenInsideWard(state, ward),
     })),
+    movementCostAreas: state.movementCostAreas,
     soundlessAreas: soundlessAreas(state).map((area) => ({
       sourceCombatantId: area.sourceCombatantId,
       effectRef: area.effectRef,
       areaId: area.areaId,
       insideIds: area.insideIds,
+    })),
+    illusoryImages: illusoryImages(state).map((image) => ({
+      sourceCombatantId: image.sourceCombatantId,
+      effectRef: image.effectRef,
+      areaId: image.areaId,
+      discernedByIds: image.discernedByIds,
     })),
   };
   return { snapshot };

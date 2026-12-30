@@ -13,7 +13,7 @@
 //
 // The table owns positions and who is an enemy: at the start of the turn it
 // names the creature, or says there is none, or says that the caster is too far
-// away (ASSUMPTIONS A218).
+// away (ASSUMPTIONS A221).
 import {
   holeId,
   holeInstanceKey,

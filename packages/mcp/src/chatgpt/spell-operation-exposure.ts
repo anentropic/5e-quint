@@ -96,6 +96,8 @@ export const SPELL_PROCEDURE_EXPOSURE = {
     "creatureTypeWardedArea",
   ),
   soundlessArea: refineOperations("spellOperations", "soundlessArea"),
+  movementCostArea: refineOperations("spellOperations", "movementCostArea"),
+  illusoryImage: refineOperations("spellOperations", "illusoryImage"),
   damageReduction: refineOperations("spellOperations", "damageReduction"),
   directCondition: refineOperations("spellOperations", "directCondition"),
   directConditionRemoval: refineOperations(
@@ -239,6 +241,10 @@ export const SPELL_PROCEDURE_EXPOSURE = {
     "seeInvisibleObserverSight",
   ),
   creatureSummoning: refineOperations("spellOperations", "creatureSummoning"),
+  creatureReanimation: refineOperations(
+    "spellOperations",
+    "creatureReanimation",
+  ),
   accompaniedTeleportation: refineOperations(
     "spellOperations",
     "accompaniedTeleportation",
@@ -336,6 +342,8 @@ export const SPELL_OPERATION_EXPOSURE = {
   creatureTypeProtection: tool("cast_spell"),
   creatureTypeWardedArea: tool("cast_spell"),
   soundlessArea: tool("cast_spell"),
+  movementCostArea: tool("cast_spell"),
+  illusoryImage: tool("cast_spell"),
   damageReduction: tool("cast_spell"),
   directCondition: tool("cast_spell"),
   directConditionRemoval: tool("cast_spell"),
@@ -383,6 +391,7 @@ export const SPELL_OPERATION_EXPOSURE = {
   scalarBuff: tool("cast_spell"),
   seeInvisibleObserverSight: tool("cast_spell"),
   creatureSummoning: tool("cast_spell"),
+  creatureReanimation: tool("cast_spell"),
   accompaniedTeleportation: tool("cast_spell"),
   selfTeleport: tool("cast_spell"),
   selfTransformationMode: tool("cast_spell"),

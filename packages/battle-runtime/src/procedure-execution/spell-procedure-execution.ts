@@ -44,8 +44,9 @@ import type {
   ControlledVerticalSuspensionActiveEffect,
   EnclosingBarrierActiveEffect,
   SpellCurse,
-  SpellCurseExpiration,
+  SpellSlotDurationExpiration,
   SpellPhantasmFacts,
+  SpellIllusoryImageFacts,
   SpellMarkedDamageRider,
   SpellObjectContactDamageActiveEffect,
   SpellTurnEndDamage,
@@ -61,6 +62,7 @@ import type {
   CantripSpellAttackSequenceTargeting,
   ConditionImmunityActiveEffectTemplate,
   CreatureTypeProtectionSpellTargeting,
+  SpellCreatureReanimation,
   SpellCreatureSummoning,
   HealingSpellActionCost,
   HealingSpellTargeting,
@@ -475,7 +477,7 @@ export type SaveGatedCurseSpellProcedureExecution =
     readonly rangeFeet: MovementFeet;
     /** The curses the caster chooses from when the target fails its save. */
     readonly curses: ReadonlyNonEmptyArray<SpellCurse>;
-    readonly expiresAt: SpellCurseExpiration;
+    readonly expiresAt: SpellSlotDurationExpiration;
     /** The spell, since castings of one spell don't combine. */
     readonly spellCombiningKey: SpellCombiningKey;
   };
@@ -1267,7 +1269,10 @@ export type ControlledVerticalSuspensionSpellProcedureExecution =
     readonly access: LeveledSpellAccess;
     readonly actionCost: "magicAction" | "bonusAction";
     readonly activeEffect: Omit<
-      Omit<ControlledVerticalSuspensionActiveEffect, "altitudeFeet">,
+      Omit<
+        ControlledVerticalSuspensionActiveEffect,
+        "altitudeFeet" | "targetIsWilling"
+      >,
       "sourceProcedureRef" | "effectRef"
     >;
     readonly dc: DcSource;
@@ -1327,6 +1332,19 @@ export type SunlightEmissionSpellProcedureExecution =
     };
   };
 
+export type MovementCostAreaSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly feetPerFoot: PositiveInteger;
+    readonly procedure: "movementCostArea";
+    readonly rangeFeet: MovementFeet;
+    readonly resource: LeveledSpellInvocationResource;
+    readonly targeting: {
+      readonly kind: "pointOriginSphere";
+      readonly radiusFeet: MovementFeet;
+    };
+  };
+
 export type SoundlessAreaSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
     readonly access: LeveledSpellAccess;
@@ -1339,6 +1357,19 @@ export type SoundlessAreaSpellProcedureExecution =
       readonly radiusFeet: MovementFeet;
     };
   };
+
+export type IllusoryImageSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner &
+    SpellIllusoryImageFacts & {
+      readonly access: LeveledSpellAccess;
+      readonly expiresAt: SpellSlotDurationExpiration;
+      readonly procedure: "illusoryImage";
+      readonly resource: LeveledSpellInvocationResource;
+      readonly targeting: {
+        readonly kind: "visibleSpotCube";
+        readonly sideFeet: MovementFeet;
+      };
+    };
 
 export type MagicalDarknessPointOriginSpellProcedureExecution =
   SpellRuleExecutionFactsOwner & {
@@ -1746,6 +1777,16 @@ export type CreatureSummoningSpellProcedureExecution =
     readonly resource: LeveledSpellInvocationResource;
     readonly spellCombiningKey: SpellCombiningKey;
     readonly summoning: SpellCreatureSummoning;
+  };
+
+export type CreatureReanimationSpellProcedureExecution =
+  SpellRuleExecutionFactsOwner & {
+    readonly access: LeveledSpellAccess;
+    readonly actionCost: "magicAction" | "bonusAction";
+    readonly procedure: "creatureReanimation";
+    readonly resource: LeveledSpellInvocationResource;
+    readonly spellCombiningKey: SpellCombiningKey;
+    readonly reanimation: SpellCreatureReanimation;
   };
 
 export type AccompaniedTeleportationSpellProcedureExecution =
@@ -2381,6 +2422,8 @@ export interface SpellProcedureExecutionByProcedure {
   readonly creatureTypeWardedArea: CreatureTypeWardedAreaSpellProcedureExecution;
   readonly sunlightEmission: SunlightEmissionSpellProcedureExecution;
   readonly soundlessArea: SoundlessAreaSpellProcedureExecution;
+  readonly movementCostArea: MovementCostAreaSpellProcedureExecution;
+  readonly illusoryImage: IllusoryImageSpellProcedureExecution;
   readonly weaponAttackDamageEnhancement: WeaponAttackDamageEnhancementSpellProcedureExecution;
   readonly makeStable: MakeStableSpellProcedureExecution;
   readonly reviveDeadCreature: ReviveDeadCreatureSpellProcedureExecution;
@@ -2412,6 +2455,7 @@ export interface SpellProcedureExecutionByProcedure {
   readonly seeInvisibleObserverSight: SeeInvisibleObserverSightSpellProcedureExecution;
   readonly selfTeleport: SelfTeleportSpellProcedureExecution;
   readonly creatureSummoning: CreatureSummoningSpellProcedureExecution;
+  readonly creatureReanimation: CreatureReanimationSpellProcedureExecution;
   readonly accompaniedTeleportation: AccompaniedTeleportationSpellProcedureExecution;
   readonly selfTransformationMode: SelfTransformationModeSpellProcedureExecution;
   readonly triggeredArmorDefense: TriggeredArmorDefenseSpellProcedureExecution;

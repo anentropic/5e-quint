@@ -104,6 +104,8 @@ export const CHATGPT_OPERATION_EXPOSURE = {
       BATTLE_SUBJECT_EXPOSURE["action.shakeAwakeFromStagedCondition"],
     "action.shove": BATTLE_SUBJECT_EXPOSURE["action.shove"],
     "action.stanchWound": BATTLE_SUBJECT_EXPOSURE["action.stanchWound"],
+    "action.studyIllusoryImage":
+      BATTLE_SUBJECT_EXPOSURE["action.studyIllusoryImage"],
     "action.studyPhantasm": BATTLE_SUBJECT_EXPOSURE["action.studyPhantasm"],
     "action.detachCreature": BATTLE_SUBJECT_EXPOSURE["action.detachCreature"],
     "action.extinguishFire": BATTLE_SUBJECT_EXPOSURE["action.extinguishFire"],
@@ -193,6 +195,8 @@ export const CHATGPT_OPERATION_EXPOSURE = {
     targetSpatialFacts: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     targetingSaveInterdictionOutcome: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     summonedCreaturePlacement: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    reanimatedCreatures: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
+    summonedCreatureOrders: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     accompaniedTeleportation: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     teleportDestination: CHATGPT_ORDINARY_BATTLE_CONTINUATION,
     temporaryAbilityCheckRollModeActiveEffectCount:

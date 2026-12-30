@@ -5,6 +5,10 @@ import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.CONDITION_UNTIL_END_TURN_SAVE_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.WOUND_ON_HIT
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.BURNING_ON_HIT
+import {
+  battleAfterOwnPlaceOfMount,
+  battleWithMountsAtTurnStart,
+} from "./mounted-combat.ts";
 import { combinedSpellEffects } from "./combining-spell-effects.ts";
 // UNIT-PROFILE-COVERAGE: runtime-owner spell.invocation-aura-of-life-emanation-aura
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.EMANATION_AURA_MEMBER_GRANTS
@@ -329,6 +333,10 @@ import {
   turnStartDodgeCurses,
   type TurnStartDodgeCurseEffect,
 } from "./spell-curse.ts";
+import {
+  battleAfterDodgeWithoutOrders,
+  combatantsAfterOrdersForTurn,
+} from "./summoned-creature-orders.ts";
 import { battleStateAfterDodgeAction } from "./dodge-action.ts";
 import { failedSavingThrowTargetIds } from "./saving-throw-outcomes.ts";
 import {
@@ -992,7 +1000,7 @@ function resolveStartTurnOccurrenceSuffix(input: {
       "End Turn replay received a fill unrelated to its retained start-turn occurrences.",
     );
   }
-  const completedState = applyRoundDurationTickAfterStartTurnOccurrences(
+  const completedState = battleOnceTurnStarted(
     suffix.state,
     checkpoint.roundDurationCohort,
   );
@@ -1599,15 +1607,18 @@ function finishOutgoingTurn(fills: OutgoingTurnFills): BattleState {
     fills,
   ).combatants;
   return battleAfterTurnSuffocating(
-    expireEndOfTurnTimings(
-      battleAfterHeadsGrow(
-        {
-          ...stateAfterHitPointBudgetConditionRepeatSaves,
-          combatants: combatantsAfterSpellTurnEndDamage,
-        },
-        actorId,
+    battleAfterOwnPlaceOfMount(
+      expireEndOfTurnTimings(
+        battleAfterHeadsGrow(
+          {
+            ...stateAfterHitPointBudgetConditionRepeatSaves,
+            combatants: combatantsAfterSpellTurnEndDamage,
+          },
+          actorId,
+        ),
+        { actorId, round },
       ),
-      { actorId, round },
+      actorId,
     ),
     actorId,
   );
@@ -1636,10 +1647,9 @@ function expireEndOfTurnTimings(
   return expireBattleLightEmitters(
     {
       ...state,
-      combatants: expireEndOfTurnEffects(
-        state.combatants,
+      combatants: combatantsAfterOrdersForTurn(
+        expireEndOfTurnEffects(state.combatants, turn.actorId, turn.round),
         turn.actorId,
-        turn.round,
       ),
     },
     (emitter) =>
@@ -1726,8 +1736,12 @@ function expireStartOfTurnTimings(
  */
 function prepareStartingTurn(state: BattleState): BattleState {
   const actorId = currentActorId(state);
-  const stateAfterStartTimings = expireStartOfTurnTimings(
-    { ...state, combatants: resetStartingTurnCombatants(state, actorId) },
+  const stateAfterStartTimings = battleWithMountsAtTurnStart(
+    state,
+    expireStartOfTurnTimings(
+      { ...state, combatants: resetStartingTurnCombatants(state, actorId) },
+      actorId,
+    ),
     actorId,
   );
   const combatantsAfterPersistentAreaSaveResets =
@@ -1892,6 +1906,19 @@ function roundDurationCohort(
         : [],
     ),
   };
+}
+
+/**
+ * What follows once a turn's start has asked everything it asks: the round's
+ * end counts down, and a creature that waits for orders Dodges.
+ */
+function battleOnceTurnStarted(
+  state: BattleState,
+  cohort: BattleStartTurnOccurrenceSequenceCheckpoint["roundDurationCohort"],
+): BattleState {
+  return battleAfterDodgeWithoutOrders(
+    applyRoundDurationTickAfterStartTurnOccurrences(state, cohort),
+  );
 }
 
 /**
@@ -5648,7 +5675,7 @@ function resolveStartTurnSaveDamageRequests(input: {
 }
 
 // What strikes at the start of its caster's turn, once the table says which
-// enemy near it it strikes, if any (ASSUMPTIONS A218).
+// enemy near it it strikes, if any (ASSUMPTIONS A221).
 function resolveOrderedSourceTurnStrikeOccurrence(input: {
   readonly input: OrderedStartTurnOccurrenceInput;
   readonly state: BattleState;
@@ -8853,7 +8880,7 @@ function resolveStartTurnAfterEndTurn(
       "End Turn received a fill unrelated to its current turn-boundary holes.",
     );
   }
-  const finalState = applyRoundDurationTickAfterStartTurnOccurrences(
+  const finalState = battleOnceTurnStarted(
     startedTurn.state,
     boundaryRoundDurationCohort,
   );
@@ -9060,10 +9087,7 @@ function resolveStartTurnCommandForParent(
       "Start Turn received a fill unrelated to its start-turn holes.",
     );
   }
-  const finalState = applyRoundDurationTickAfterStartTurnOccurrences(
-    startedTurn.state,
-    roundDuration,
-  );
+  const finalState = battleOnceTurnStarted(startedTurn.state, roundDuration);
   return {
     tag: "resolved",
     state: finalState,

@@ -65,6 +65,7 @@ const spheres = (): readonly BattleSpellAreaIdentityChoice[] => [
   { kind: "unanchoredPointOriginSphereArea", areaId: AREA_ID },
   { kind: "anchoredPointOriginSphereArea", ...placed },
   { kind: "soundlessArea", areaId: AREA_ID, insideIds: [PICKED] },
+  { kind: "movementCostArea", areaId: AREA_ID },
 ];
 const sunlight = (): readonly BattleSpellAreaIdentityChoice[] => [
   {
@@ -139,6 +140,16 @@ const areasOf = (
         { kind: "anchoredPointOriginWallArea" as const, ...placed },
       ],
       creatureTypeWardedCylinder: (ward) => wards(ward, sight),
+      visibleSpotCube: ({ rangeFeet }) => [
+        {
+          kind: "illusoryImage" as const,
+          areaId: AREA_ID,
+          casterSightFacts: {
+            ...viewOfPoint(sight),
+            distanceFeet: nearWithin(rangeFeet),
+          },
+        },
+      ],
       selfOriginEmanation: selfEmanations,
       unoccupiedSpaceOriginEmanation: () => [
         {

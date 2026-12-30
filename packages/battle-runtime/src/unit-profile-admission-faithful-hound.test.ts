@@ -9,7 +9,7 @@
 // bite one enemy within 5 feet of it. That enemy must succeed on a Dexterity
 // saving throw or take 4d8 Force damage." "On your later turns, you can take a
 // Magic action to move the hound up to 30 feet." How the bite is read is
-// ASSUMPTIONS.md A218.
+// ASSUMPTIONS.md A221.
 import { spendAction } from "@dnd/shared-algebras/action-economy-algebra";
 import { applyCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { elapsedTimeTicks } from "@dnd/shared-algebras/elapsed-time-algebra";

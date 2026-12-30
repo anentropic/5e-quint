@@ -114,6 +114,8 @@ function classifyWeaponAttackOverrideFill(
       cunningStrikeOption: ordinaryFillIsInvalid,
       teleportDestination: ordinaryFillIsInvalid,
       summonedCreaturePlacement: ordinaryFillIsInvalid,
+      reanimatedCreatures: ordinaryFillIsInvalid,
+      summonedCreatureOrders: ordinaryFillIsInvalid,
       accompaniedTeleportation: ordinaryFillIsInvalid,
       spatialMeleeSpellAttackProxyPosition: ordinaryFillIsInvalid,
       spellTargetAllocation: ordinaryFillIsInvalid,

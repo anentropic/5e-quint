@@ -2,7 +2,7 @@
 //
 // Bites in the same start of a turn as a Reaction, another bite or another roll.
 // Each case compares the Hit Points at the end, so damage that lands twice, or
-// not at all, fails it. The rules are ASSUMPTIONS.md A218.
+// not at all, fails it. The rules are ASSUMPTIONS.md A221.
 import { describe, expect, test } from "vitest";
 import {
   answered,

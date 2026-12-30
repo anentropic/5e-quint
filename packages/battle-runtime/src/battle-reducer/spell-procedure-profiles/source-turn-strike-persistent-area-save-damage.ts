@@ -21,7 +21,7 @@
 //
 // The rest of the hound stays with the table: nobody but its caster sees it, it
 // is intangible and invulnerable, it barks at a creature that comes near
-// without the password, and it has Truesight (ASSUMPTIONS A218).
+// without the password, and it has Truesight (ASSUMPTIONS A221).
 import { ElapsedTimeTicksSchema } from "@dnd/shared/elapsed-time";
 import {
   PositiveInteger,
