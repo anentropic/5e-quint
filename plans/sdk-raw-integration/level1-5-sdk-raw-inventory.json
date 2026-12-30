@@ -1853,7 +1853,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -2151,23 +2151,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1296,
         "lineStart": 1296,
@@ -2186,22 +2176,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -2324,23 +2314,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Plant Growth",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1311,
         "lineStart": 1311,
@@ -2359,22 +2339,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -2796,23 +2776,13 @@
       "category": "spell Unit pressure",
       "className": "Cleric",
       "concept": "Cleric spell list Animate Dead",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 2519,
         "lineStart": 2519,
@@ -2831,22 +2801,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -2934,7 +2904,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -3452,13 +3422,23 @@
       "category": "spell Unit pressure",
       "className": "Cleric",
       "concept": "Cleric spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 2579,
         "lineStart": 2579,
@@ -3477,22 +3457,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -4118,23 +4098,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Plant Growth",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 3972,
         "lineStart": 3972,
@@ -4153,22 +4123,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -5212,23 +5182,13 @@
       "category": "spell Unit pressure",
       "className": "Sorcerer",
       "concept": "Sorcerer spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 8220,
         "lineStart": 8220,
@@ -5247,22 +5207,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -6088,23 +6048,13 @@
       "category": "spell Unit pressure",
       "className": "Warlock",
       "concept": "Warlock spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 9472,
         "lineStart": 9472,
@@ -6123,22 +6073,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -6149,13 +6099,23 @@
       "category": "spell Unit pressure",
       "className": "Warlock",
       "concept": "Warlock spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 9477,
         "lineStart": 9477,
@@ -6174,22 +6134,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -6312,23 +6272,13 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Animate Dead",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 10744,
         "lineStart": 10744,
@@ -6347,22 +6297,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -6403,7 +6353,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -7121,23 +7071,13 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 10819,
         "lineStart": 10819,
@@ -7156,22 +7096,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -7355,13 +7295,23 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 10839,
         "lineStart": 10839,
@@ -7380,22 +7330,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -7950,6 +7900,72 @@
         }
       ],
       "sampleConcepts": ["Cleric Sear Undead"],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
+      "candidateUnitIds": ["animate_dead"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Cleric", "Wizard"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:animate-dead",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"animate_dead\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:10744",
+        ".references/srd-5.2.1/classes.md:2519",
+        ".references/srd-5.2.1/spells.md:377"
+      ],
+      "rowCount": 2,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "animate_dead",
+          "className": "Cleric",
+          "concept": "Cleric spell list Animate Dead",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 2519,
+            "lineStart": 2519,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 377,
+            "lineStart": 377,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "animate_dead",
+          "className": "Wizard",
+          "concept": "Wizard spell list Animate Dead",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 10744,
+            "lineStart": 10744,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 377,
+            "lineStart": 377,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Cleric spell list Animate Dead",
+        "Wizard spell list Animate Dead"
+      ],
       "sdkInventoryDispositions": ["sdk-scenario-needed"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -8608,89 +8624,177 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["remove_curse"],
+      "candidateUnitIds": ["major_image"],
       "categories": ["spell Unit pressure"],
-      "classNames": ["Cleric", "Warlock", "Wizard"],
-      "groupId": "l15-sdk-raw-07:battle-spell-sdk:remove-curse",
+      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:major-image",
       "lane": "battle-spell-sdk",
       "levelBands": ["spell-level-3"],
       "ownerBoundaryStatuses": ["resolved"],
       "proposedOwnerBoundaries": ["character-battle-to-battle"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"remove_curse\"]",
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"major_image\"]",
       "rawSources": [
-        ".references/srd-5.2.1/classes.md:10839",
-        ".references/srd-5.2.1/classes.md:2579",
-        ".references/srd-5.2.1/classes.md:9477",
-        ".references/srd-5.2.1/spells.md:4594"
+        ".references/srd-5.2.1/classes.md:10819",
+        ".references/srd-5.2.1/classes.md:1296",
+        ".references/srd-5.2.1/classes.md:8220",
+        ".references/srd-5.2.1/classes.md:9472",
+        ".references/srd-5.2.1/spells.md:3706"
       ],
-      "rowCount": 3,
+      "rowCount": 4,
       "rowKinds": ["spell-unit-pressure"],
       "rows": [
         {
-          "candidateUnitId": "remove_curse",
-          "className": "Cleric",
-          "concept": "Cleric spell list Remove Curse",
+          "candidateUnitId": "major_image",
+          "className": "Bard",
+          "concept": "Bard spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 2579,
-            "lineStart": 2579,
+            "lineEnd": 1296,
+            "lineStart": 1296,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "remove_curse",
+          "candidateUnitId": "major_image",
+          "className": "Sorcerer",
+          "concept": "Sorcerer spell list Major Image",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 8220,
+            "lineStart": 8220,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 3706,
+            "lineStart": 3706,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "major_image",
           "className": "Warlock",
-          "concept": "Warlock spell list Remove Curse",
+          "concept": "Warlock spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 9477,
-            "lineStart": 9477,
+            "lineEnd": 9472,
+            "lineStart": 9472,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "remove_curse",
+          "candidateUnitId": "major_image",
           "className": "Wizard",
-          "concept": "Wizard spell list Remove Curse",
+          "concept": "Wizard spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 10839,
-            "lineStart": 10839,
+            "lineEnd": 10819,
+            "lineStart": 10819,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         }
       ],
       "sampleConcepts": [
-        "Cleric spell list Remove Curse",
-        "Warlock spell list Remove Curse",
-        "Wizard spell list Remove Curse"
+        "Bard spell list Major Image",
+        "Sorcerer spell list Major Image",
+        "Warlock spell list Major Image",
+        "Wizard spell list Major Image"
+      ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
+      "candidateUnitIds": ["plant_growth"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Bard", "Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:plant-growth",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"plant_growth\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:1311",
+        ".references/srd-5.2.1/classes.md:3972",
+        ".references/srd-5.2.1/spells.md:4124"
+      ],
+      "rowCount": 2,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "plant_growth",
+          "className": "Bard",
+          "concept": "Bard spell list Plant Growth",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 1311,
+            "lineStart": 1311,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4124,
+            "lineStart": 4124,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "plant_growth",
+          "className": "Druid",
+          "concept": "Druid spell list Plant Growth",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 3972,
+            "lineStart": 3972,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4124,
+            "lineStart": 4124,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Bard spell list Plant Growth",
+        "Druid spell list Plant Growth"
       ],
       "sdkInventoryDispositions": ["sdk-scenario-needed"],
       "taskId": "L15-SDK-RAW-07"
@@ -9532,72 +9636,6 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["animate_dead"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Cleric", "Wizard"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:animate-dead",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"animate_dead\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:10744",
-        ".references/srd-5.2.1/classes.md:2519",
-        ".references/srd-5.2.1/spells.md:377"
-      ],
-      "rowCount": 2,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "animate_dead",
-          "className": "Cleric",
-          "concept": "Cleric spell list Animate Dead",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 2519,
-            "lineStart": 2519,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 377,
-            "lineStart": 377,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "animate_dead",
-          "className": "Wizard",
-          "concept": "Wizard spell list Animate Dead",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 10744,
-            "lineStart": 10744,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 377,
-            "lineStart": 377,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Cleric spell list Animate Dead",
-        "Wizard spell list Animate Dead"
-      ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
       "candidateUnitIds": ["create_food_and_water"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric"],
@@ -9636,116 +9674,6 @@
         }
       ],
       "sampleConcepts": ["Cleric spell list Create Food and Water"],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["major_image"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:major-image",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"major_image\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:10819",
-        ".references/srd-5.2.1/classes.md:1296",
-        ".references/srd-5.2.1/classes.md:8220",
-        ".references/srd-5.2.1/classes.md:9472",
-        ".references/srd-5.2.1/spells.md:3706"
-      ],
-      "rowCount": 4,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "major_image",
-          "className": "Bard",
-          "concept": "Bard spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 1296,
-            "lineStart": 1296,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Sorcerer",
-          "concept": "Sorcerer spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 8220,
-            "lineStart": 8220,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Warlock",
-          "concept": "Warlock spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 9472,
-            "lineStart": 9472,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Wizard",
-          "concept": "Wizard spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 10819,
-            "lineStart": 10819,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Bard spell list Major Image",
-        "Sorcerer spell list Major Image",
-        "Warlock spell list Major Image",
-        "Wizard spell list Major Image"
-      ],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -9924,67 +9852,89 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["plant_growth"],
+      "candidateUnitIds": ["remove_curse"],
       "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:plant-growth",
+      "classNames": ["Cleric", "Warlock", "Wizard"],
+      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:remove-curse",
       "lane": "future-owner-before-sdk",
       "levelBands": ["spell-level-3"],
       "ownerBoundaryStatuses": ["resolved"],
       "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"plant_growth\"]",
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"remove_curse\"]",
       "rawSources": [
-        ".references/srd-5.2.1/classes.md:1311",
-        ".references/srd-5.2.1/classes.md:3972",
-        ".references/srd-5.2.1/spells.md:4124"
+        ".references/srd-5.2.1/classes.md:10839",
+        ".references/srd-5.2.1/classes.md:2579",
+        ".references/srd-5.2.1/classes.md:9477",
+        ".references/srd-5.2.1/spells.md:4594"
       ],
-      "rowCount": 2,
+      "rowCount": 3,
       "rowKinds": ["spell-unit-pressure"],
       "rows": [
         {
-          "candidateUnitId": "plant_growth",
-          "className": "Bard",
-          "concept": "Bard spell list Plant Growth",
+          "candidateUnitId": "remove_curse",
+          "className": "Cleric",
+          "concept": "Cleric spell list Remove Curse",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
           "sdkInventoryDisposition": "future-owner-before-sdk",
           "source": {
-            "lineEnd": 1311,
-            "lineStart": 1311,
+            "lineEnd": 2579,
+            "lineStart": 2579,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4124,
-            "lineStart": 4124,
+            "lineEnd": 4594,
+            "lineStart": 4594,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "plant_growth",
-          "className": "Druid",
-          "concept": "Druid spell list Plant Growth",
+          "candidateUnitId": "remove_curse",
+          "className": "Warlock",
+          "concept": "Warlock spell list Remove Curse",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
           "sdkInventoryDisposition": "future-owner-before-sdk",
           "source": {
-            "lineEnd": 3972,
-            "lineStart": 3972,
+            "lineEnd": 9477,
+            "lineStart": 9477,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4124,
-            "lineStart": 4124,
+            "lineEnd": 4594,
+            "lineStart": 4594,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "remove_curse",
+          "className": "Wizard",
+          "concept": "Wizard spell list Remove Curse",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
+          "sdkInventoryDisposition": "future-owner-before-sdk",
+          "source": {
+            "lineEnd": 10839,
+            "lineStart": 10839,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4594,
+            "lineStart": 4594,
             "path": ".references/srd-5.2.1/spells.md"
           }
         }
       ],
       "sampleConcepts": [
-        "Bard spell list Plant Growth",
-        "Druid spell list Plant Growth"
+        "Cleric spell list Remove Curse",
+        "Warlock spell list Remove Curse",
+        "Wizard spell list Remove Curse"
       ],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
@@ -41274,8 +41224,8 @@
         },
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "future mounted combat and steed owner; future Character Sheet steed owner; future readied summoning spell owner",
-          "reason": "Battle has no rider and mount state yet. The steed takes its turn as an unridden creature.; No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
+          "owner": "future steed owner; future Character Sheet steed owner; future readied summoning spell owner",
+          "reason": "No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -46214,7 +46164,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -46512,23 +46462,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1296,
         "lineStart": 1296,
@@ -46547,22 +46487,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -46685,23 +46625,13 @@
       "category": "spell Unit pressure",
       "className": "Bard",
       "concept": "Bard spell list Plant Growth",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 1311,
         "lineStart": 1311,
@@ -46720,22 +46650,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -47157,23 +47087,13 @@
       "category": "spell Unit pressure",
       "className": "Cleric",
       "concept": "Cleric spell list Animate Dead",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 2519,
         "lineStart": 2519,
@@ -47192,22 +47112,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -47295,7 +47215,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -47813,13 +47733,23 @@
       "category": "spell Unit pressure",
       "className": "Cleric",
       "concept": "Cleric spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 2579,
         "lineStart": 2579,
@@ -47838,22 +47768,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -48479,23 +48409,13 @@
       "category": "spell Unit pressure",
       "className": "Druid",
       "concept": "Druid spell list Plant Growth",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 3972,
         "lineStart": 3972,
@@ -48514,22 +48434,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "downtime agriculture owner; table spatial owner; future readied movement cost area owner; future battle setup movement cost area owner",
+          "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle.; The battle keeps no map and no plants. The table says where the plants grow before it names the area.; The Ready action offers only the spell procedures it can release, and this one isn't among them.; The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it.; The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "plant_growth"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -49573,23 +49493,13 @@
       "category": "spell Unit pressure",
       "className": "Sorcerer",
       "concept": "Sorcerer spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 8220,
         "lineStart": 8220,
@@ -49608,22 +49518,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -50449,23 +50359,13 @@
       "category": "spell Unit pressure",
       "className": "Warlock",
       "concept": "Warlock spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 9472,
         "lineStart": 9472,
@@ -50484,22 +50384,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -50510,13 +50410,23 @@
       "category": "spell Unit pressure",
       "className": "Warlock",
       "concept": "Warlock spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 9477,
         "lineStart": 9477,
@@ -50535,22 +50445,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -50673,23 +50583,13 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Animate Dead",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 10744,
         "lineStart": 10744,
@@ -50708,22 +50608,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "future owner of lasting spell-made creatures; future Character Sheet owner of spell-made creatures; future stat-block trait owner; future stat-block reanimation owner",
+          "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one.; The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster.; The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle.; Only a character's battle setup carries the Stat Blocks that the spell needs.",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "animate_dead"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -50764,7 +50664,7 @@
         "battleReadinessClosure": {
           "kind": "profile-subset-remaining-mechanics-closed",
           "owner": "future curse and spell effect removal owner",
-          "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse.",
+          "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration.",
           "source": "deferred-mechanics",
           "state": "recorded"
         },
@@ -51482,23 +51382,13 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Major Image",
-      "finalDisposition": "catalog-only/dead-for-now",
+      "finalDisposition": "catalog-installed-owner-evidence-present",
       "levelBand": "spell-level-3",
-      "ownerBoundaryEvidence": {
-        "closure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
-          "state": "recorded"
-        },
-        "source": "battle-readiness-closure"
-      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+      "proposedOwnerBoundary": "character-battle-to-battle",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "future-owner-before-sdk",
+      "sdkInventoryDisposition": "sdk-scenario-needed",
       "source": {
         "lineEnd": 10819,
         "lineStart": 10819,
@@ -51517,22 +51407,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted-no-battle-effect"
+          "status": "accepted"
         },
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers.",
-          "source": "unit-claim",
+          "kind": "profile-subset-remaining-mechanics-closed",
+          "owner": "table presentation owner; future glyph release owner; table spatial owner; future shared Metamagic and Ready owners",
+          "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides.; The glyph isn't offered Major Image to store.; The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image.; Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image.; Neither Quickened Spell nor Ready takes this spell procedure yet.; The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183).",
+          "source": "deferred-mechanics",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "major_image"
         },
-        "finalDisposition": "catalog-only/dead-for-now",
+        "finalDisposition": "catalog-installed-owner-evidence-present",
         "unitProfile": {
-          "disposition": "unsupported-profile",
+          "disposition": "profile-subset-supported",
           "state": "recorded"
         }
       }
@@ -51716,13 +51606,23 @@
       "category": "spell Unit pressure",
       "className": "Wizard",
       "concept": "Wizard spell list Remove Curse",
-      "finalDisposition": "catalog-installed-owner-evidence-present",
+      "finalDisposition": "catalog-only/dead-for-now",
       "levelBand": "spell-level-3",
+      "ownerBoundaryEvidence": {
+        "closure": {
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
+          "state": "recorded"
+        },
+        "source": "battle-readiness-closure"
+      },
       "ownerBoundaryStatus": "resolved",
-      "proposedOwnerBoundary": "character-battle-to-battle",
+      "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
       "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
       "rowKind": "spell-unit-pressure",
-      "sdkInventoryDisposition": "sdk-scenario-needed",
+      "sdkInventoryDisposition": "future-owner-before-sdk",
       "source": {
         "lineEnd": 10839,
         "lineStart": 10839,
@@ -51741,22 +51641,22 @@
         },
         "battleReadiness": {
           "state": "recorded",
-          "status": "accepted"
+          "status": "accepted-no-battle-effect"
         },
         "battleReadinessClosure": {
-          "kind": "profile-subset-remaining-mechanics-closed",
-          "owner": "character inventory magic-item Attunement owner; character sheet Geas and Modify Memory owners; future Stat Block curse owner; future familiar object touch owner; future readied curse removal owner",
-          "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does.; Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them.; The catalog keeps these curses as text and the battle records none of them, so the table ends them.; A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object.; The Ready action offers only the spell procedures it can release, and curse removal isn't among them.",
-          "source": "deferred-mechanics",
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects.",
+          "source": "unit-claim",
           "state": "recorded"
         },
         "catalogAdmission": {
           "state": "installed",
           "unitId": "remove_curse"
         },
-        "finalDisposition": "catalog-installed-owner-evidence-present",
+        "finalDisposition": "catalog-only/dead-for-now",
         "unitProfile": {
-          "disposition": "profile-subset-supported",
+          "disposition": "unsupported-profile",
           "state": "recorded"
         }
       }
@@ -56487,7 +56387,7 @@
         {
           "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Battle has no rider and mount state yet. The steed takes its turn as an unridden creature.; No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
+          "reason": "No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
           "sourceRows": [
             {
               "battleReadinessStatus": "accepted",
@@ -59551,7 +59451,7 @@
         {
           "claimTag": "profile-subset-supported",
           "kind": "spell",
-          "reason": "Battle has no rider and mount state yet. The steed takes its turn as an unridden creature.; No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
+          "reason": "No healing owner shares a spell's healing with a creature beside its target yet.; The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them.; The Character Sheet doesn't record a steed, so one that is still there when the battle ends doesn't start the next battle beside its caster.; The Ready action offers only the spell procedures it can release, and a summoning isn't among them.",
           "sourceRows": [
             {
               "battleReadinessStatus": "accepted",
@@ -61467,9 +61367,9 @@
     },
     "level5CompletionRowsByOwnerBoundary": {
       "build-progression": 12,
-      "character-battle-to-battle": 82,
+      "character-battle-to-battle": 87,
       "character-sheet": 4,
-      "future-runtime-owner-before-sdk": 24,
+      "future-runtime-owner-before-sdk": 19,
       "multi-owner-sdk-split": 1,
       "table-only-closure": 15
     },
@@ -61478,18 +61378,18 @@
     },
     "level5CompletionRowsBySdkInventoryDisposition": {
       "explicit-closure-recorded": 12,
-      "future-owner-before-sdk": 24,
-      "sdk-scenario-needed": 39,
+      "future-owner-before-sdk": 19,
+      "sdk-scenario-needed": 44,
       "seed-scenario-present": 48,
       "table-only-closure-needed": 15
     },
     "level5ScenarioGroups": 95,
     "level5ScenarioGroupsByLane": {
       "battle-feature-sdk": 1,
-      "battle-spell-sdk": 15,
+      "battle-spell-sdk": 17,
       "character-sheet-sdk": 3,
       "explicit-closure": 12,
-      "future-owner-before-sdk": 11,
+      "future-owner-before-sdk": 9,
       "multi-owner-feature-sdk": 1,
       "seed-present": 48,
       "table-only-closure": 4
@@ -61509,13 +61409,13 @@
     },
     "levelOneFiveRowsByOwnerBoundary": {
       "build-progression": 60,
-      "character-battle-to-battle": 371,
+      "character-battle-to-battle": 376,
       "character-build-to-battle": 17,
       "character-build-to-sheet": 112,
       "character-creation": 28,
       "character-sheet": 9,
       "character-sheet-spell-access": 12,
-      "future-runtime-owner-before-sdk": 27,
+      "future-runtime-owner-before-sdk": 22,
       "multi-owner-sdk-split": 12,
       "spell-effect-owner-review": 103,
       "table-only-closure": 22
@@ -61542,8 +61442,8 @@
       "closure-review-needed": 103,
       "explicit-closure-needed": 48,
       "explicit-closure-recorded": 12,
-      "future-owner-before-sdk": 27,
-      "sdk-scenario-needed": 449,
+      "future-owner-before-sdk": 22,
+      "sdk-scenario-needed": 454,
       "seed-scenario-present": 112,
       "table-only-closure-needed": 22
     },
@@ -61551,13 +61451,13 @@
     "scenarioGroups": 435,
     "scenarioGroupsByLane": {
       "battle-feature-sdk": 27,
-      "battle-spell-sdk": 90,
+      "battle-spell-sdk": 92,
       "build-battle-sdk": 12,
       "build-sheet-sdk": 24,
       "character-creation-sdk": 28,
       "character-sheet-sdk": 8,
       "explicit-closure": 60,
-      "future-owner-before-sdk": 14,
+      "future-owner-before-sdk": 12,
       "multi-owner-feature-sdk": 8,
       "seed-present": 112,
       "sheet-spell-access-sdk": 12,
@@ -80970,6 +80870,72 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
+      "candidateUnitIds": ["animate_dead"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Cleric", "Wizard"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:animate-dead",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"animate_dead\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:10744",
+        ".references/srd-5.2.1/classes.md:2519",
+        ".references/srd-5.2.1/spells.md:377"
+      ],
+      "rowCount": 2,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "animate_dead",
+          "className": "Cleric",
+          "concept": "Cleric spell list Animate Dead",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 2519,
+            "lineStart": 2519,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 377,
+            "lineStart": 377,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "animate_dead",
+          "className": "Wizard",
+          "concept": "Wizard spell list Animate Dead",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 10744,
+            "lineStart": 10744,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 377,
+            "lineStart": 377,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Cleric spell list Animate Dead",
+        "Wizard spell list Animate Dead"
+      ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
       "candidateUnitIds": ["beacon_of_hope"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric"],
@@ -81624,89 +81590,177 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["remove_curse"],
+      "candidateUnitIds": ["major_image"],
       "categories": ["spell Unit pressure"],
-      "classNames": ["Cleric", "Warlock", "Wizard"],
-      "groupId": "l15-sdk-raw-07:battle-spell-sdk:remove-curse",
+      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:major-image",
       "lane": "battle-spell-sdk",
       "levelBands": ["spell-level-3"],
       "ownerBoundaryStatuses": ["resolved"],
       "proposedOwnerBoundaries": ["character-battle-to-battle"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"remove_curse\"]",
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"major_image\"]",
       "rawSources": [
-        ".references/srd-5.2.1/classes.md:10839",
-        ".references/srd-5.2.1/classes.md:2579",
-        ".references/srd-5.2.1/classes.md:9477",
-        ".references/srd-5.2.1/spells.md:4594"
+        ".references/srd-5.2.1/classes.md:10819",
+        ".references/srd-5.2.1/classes.md:1296",
+        ".references/srd-5.2.1/classes.md:8220",
+        ".references/srd-5.2.1/classes.md:9472",
+        ".references/srd-5.2.1/spells.md:3706"
       ],
-      "rowCount": 3,
+      "rowCount": 4,
       "rowKinds": ["spell-unit-pressure"],
       "rows": [
         {
-          "candidateUnitId": "remove_curse",
-          "className": "Cleric",
-          "concept": "Cleric spell list Remove Curse",
+          "candidateUnitId": "major_image",
+          "className": "Bard",
+          "concept": "Bard spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 2579,
-            "lineStart": 2579,
+            "lineEnd": 1296,
+            "lineStart": 1296,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "remove_curse",
+          "candidateUnitId": "major_image",
+          "className": "Sorcerer",
+          "concept": "Sorcerer spell list Major Image",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 8220,
+            "lineStart": 8220,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 3706,
+            "lineStart": 3706,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "major_image",
           "className": "Warlock",
-          "concept": "Warlock spell list Remove Curse",
+          "concept": "Warlock spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 9477,
-            "lineStart": 9477,
+            "lineEnd": 9472,
+            "lineStart": 9472,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "remove_curse",
+          "candidateUnitId": "major_image",
           "className": "Wizard",
-          "concept": "Wizard spell list Remove Curse",
+          "concept": "Wizard spell list Major Image",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "character-battle-to-battle",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
           "sdkInventoryDisposition": "sdk-scenario-needed",
           "source": {
-            "lineEnd": 10839,
-            "lineStart": 10839,
+            "lineEnd": 10819,
+            "lineStart": 10819,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4594,
-            "lineStart": 4594,
+            "lineEnd": 3706,
+            "lineStart": 3706,
             "path": ".references/srd-5.2.1/spells.md"
           }
         }
       ],
       "sampleConcepts": [
-        "Cleric spell list Remove Curse",
-        "Warlock spell list Remove Curse",
-        "Wizard spell list Remove Curse"
+        "Bard spell list Major Image",
+        "Sorcerer spell list Major Image",
+        "Warlock spell list Major Image",
+        "Wizard spell list Major Image"
+      ],
+      "sdkInventoryDispositions": ["sdk-scenario-needed"],
+      "taskId": "L15-SDK-RAW-07"
+    },
+    {
+      "candidateUnitIds": ["plant_growth"],
+      "categories": ["spell Unit pressure"],
+      "classNames": ["Bard", "Druid"],
+      "groupId": "l15-sdk-raw-07:battle-spell-sdk:plant-growth",
+      "lane": "battle-spell-sdk",
+      "levelBands": ["spell-level-3"],
+      "ownerBoundaryStatuses": ["resolved"],
+      "proposedOwnerBoundaries": ["character-battle-to-battle"],
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"battle-spell-sdk\",\"plant_growth\"]",
+      "rawSources": [
+        ".references/srd-5.2.1/classes.md:1311",
+        ".references/srd-5.2.1/classes.md:3972",
+        ".references/srd-5.2.1/spells.md:4124"
+      ],
+      "rowCount": 2,
+      "rowKinds": ["spell-unit-pressure"],
+      "rows": [
+        {
+          "candidateUnitId": "plant_growth",
+          "className": "Bard",
+          "concept": "Bard spell list Plant Growth",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 1311,
+            "lineStart": 1311,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4124,
+            "lineStart": 4124,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "plant_growth",
+          "className": "Druid",
+          "concept": "Druid spell list Plant Growth",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "character-battle-to-battle",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
+          "sdkInventoryDisposition": "sdk-scenario-needed",
+          "source": {
+            "lineEnd": 3972,
+            "lineStart": 3972,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4124,
+            "lineStart": 4124,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        }
+      ],
+      "sampleConcepts": [
+        "Bard spell list Plant Growth",
+        "Druid spell list Plant Growth"
       ],
       "sdkInventoryDispositions": ["sdk-scenario-needed"],
       "taskId": "L15-SDK-RAW-07"
@@ -82548,72 +82602,6 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["animate_dead"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Cleric", "Wizard"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:animate-dead",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"animate_dead\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:10744",
-        ".references/srd-5.2.1/classes.md:2519",
-        ".references/srd-5.2.1/spells.md:377"
-      ],
-      "rowCount": 2,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "animate_dead",
-          "className": "Cleric",
-          "concept": "Cleric spell list Animate Dead",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_animate_dead",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 2519,
-            "lineStart": 2519,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 377,
-            "lineStart": 377,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "animate_dead",
-          "className": "Wizard",
-          "concept": "Wizard spell list Animate Dead",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_animate_dead",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 10744,
-            "lineStart": 10744,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 377,
-            "lineStart": 377,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Cleric spell list Animate Dead",
-        "Wizard spell list Animate Dead"
-      ],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
       "candidateUnitIds": ["create_food_and_water"],
       "categories": ["spell Unit pressure"],
       "classNames": ["Cleric"],
@@ -82652,116 +82640,6 @@
         }
       ],
       "sampleConcepts": ["Cleric spell list Create Food and Water"],
-      "sdkInventoryDispositions": ["future-owner-before-sdk"],
-      "taskId": "L15-SDK-RAW-07"
-    },
-    {
-      "candidateUnitIds": ["major_image"],
-      "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Sorcerer", "Warlock", "Wizard"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:major-image",
-      "lane": "future-owner-before-sdk",
-      "levelBands": ["spell-level-3"],
-      "ownerBoundaryStatuses": ["resolved"],
-      "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"major_image\"]",
-      "rawSources": [
-        ".references/srd-5.2.1/classes.md:10819",
-        ".references/srd-5.2.1/classes.md:1296",
-        ".references/srd-5.2.1/classes.md:8220",
-        ".references/srd-5.2.1/classes.md:9472",
-        ".references/srd-5.2.1/spells.md:3706"
-      ],
-      "rowCount": 4,
-      "rowKinds": ["spell-unit-pressure"],
-      "rows": [
-        {
-          "candidateUnitId": "major_image",
-          "className": "Bard",
-          "concept": "Bard spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 1296,
-            "lineStart": 1296,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Sorcerer",
-          "concept": "Sorcerer spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:sorcerer_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 8220,
-            "lineStart": 8220,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Warlock",
-          "concept": "Warlock spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 9472,
-            "lineStart": 9472,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        },
-        {
-          "candidateUnitId": "major_image",
-          "className": "Wizard",
-          "concept": "Wizard spell list Major Image",
-          "levelBand": "spell-level-3",
-          "ownerBoundaryStatus": "resolved",
-          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_major_image",
-          "sdkInventoryDisposition": "future-owner-before-sdk",
-          "source": {
-            "lineEnd": 10819,
-            "lineStart": 10819,
-            "path": ".references/srd-5.2.1/classes.md"
-          },
-          "spellDescriptionSource": {
-            "lineEnd": 3706,
-            "lineStart": 3706,
-            "path": ".references/srd-5.2.1/spells.md"
-          }
-        }
-      ],
-      "sampleConcepts": [
-        "Bard spell list Major Image",
-        "Sorcerer spell list Major Image",
-        "Warlock spell list Major Image",
-        "Wizard spell list Major Image"
-      ],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"
     },
@@ -82940,67 +82818,89 @@
       "taskId": "L15-SDK-RAW-07"
     },
     {
-      "candidateUnitIds": ["plant_growth"],
+      "candidateUnitIds": ["remove_curse"],
       "categories": ["spell Unit pressure"],
-      "classNames": ["Bard", "Druid"],
-      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:plant-growth",
+      "classNames": ["Cleric", "Warlock", "Wizard"],
+      "groupId": "l15-sdk-raw-07:future-owner-before-sdk:remove-curse",
       "lane": "future-owner-before-sdk",
       "levelBands": ["spell-level-3"],
       "ownerBoundaryStatuses": ["resolved"],
       "proposedOwnerBoundaries": ["future-runtime-owner-before-sdk"],
-      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"plant_growth\"]",
+      "rawGroupKey": "[\"L15-SDK-RAW-07\",\"future-owner-before-sdk\",\"remove_curse\"]",
       "rawSources": [
-        ".references/srd-5.2.1/classes.md:1311",
-        ".references/srd-5.2.1/classes.md:3972",
-        ".references/srd-5.2.1/spells.md:4124"
+        ".references/srd-5.2.1/classes.md:10839",
+        ".references/srd-5.2.1/classes.md:2579",
+        ".references/srd-5.2.1/classes.md:9477",
+        ".references/srd-5.2.1/spells.md:4594"
       ],
-      "rowCount": 2,
+      "rowCount": 3,
       "rowKinds": ["spell-unit-pressure"],
       "rows": [
         {
-          "candidateUnitId": "plant_growth",
-          "className": "Bard",
-          "concept": "Bard spell list Plant Growth",
+          "candidateUnitId": "remove_curse",
+          "className": "Cleric",
+          "concept": "Cleric spell list Remove Curse",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:bard_spell_list_plant_growth",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:cleric_spell_list_remove_curse",
           "sdkInventoryDisposition": "future-owner-before-sdk",
           "source": {
-            "lineEnd": 1311,
-            "lineStart": 1311,
+            "lineEnd": 2579,
+            "lineStart": 2579,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4124,
-            "lineStart": 4124,
+            "lineEnd": 4594,
+            "lineStart": 4594,
             "path": ".references/srd-5.2.1/spells.md"
           }
         },
         {
-          "candidateUnitId": "plant_growth",
-          "className": "Druid",
-          "concept": "Druid spell list Plant Growth",
+          "candidateUnitId": "remove_curse",
+          "className": "Warlock",
+          "concept": "Warlock spell list Remove Curse",
           "levelBand": "spell-level-3",
           "ownerBoundaryStatus": "resolved",
           "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
-          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:druid_spell_list_plant_growth",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:warlock_spell_list_remove_curse",
           "sdkInventoryDisposition": "future-owner-before-sdk",
           "source": {
-            "lineEnd": 3972,
-            "lineStart": 3972,
+            "lineEnd": 9477,
+            "lineStart": 9477,
             "path": ".references/srd-5.2.1/classes.md"
           },
           "spellDescriptionSource": {
-            "lineEnd": 4124,
-            "lineStart": 4124,
+            "lineEnd": 4594,
+            "lineStart": 4594,
+            "path": ".references/srd-5.2.1/spells.md"
+          }
+        },
+        {
+          "candidateUnitId": "remove_curse",
+          "className": "Wizard",
+          "concept": "Wizard spell list Remove Curse",
+          "levelBand": "spell-level-3",
+          "ownerBoundaryStatus": "resolved",
+          "proposedOwnerBoundary": "future-runtime-owner-before-sdk",
+          "rowId": "srd521:classes:spell-level-3:spell-unit-pressure:wizard_spell_list_remove_curse",
+          "sdkInventoryDisposition": "future-owner-before-sdk",
+          "source": {
+            "lineEnd": 10839,
+            "lineStart": 10839,
+            "path": ".references/srd-5.2.1/classes.md"
+          },
+          "spellDescriptionSource": {
+            "lineEnd": 4594,
+            "lineStart": 4594,
             "path": ".references/srd-5.2.1/spells.md"
           }
         }
       ],
       "sampleConcepts": [
-        "Bard spell list Plant Growth",
-        "Druid spell list Plant Growth"
+        "Cleric spell list Remove Curse",
+        "Warlock spell list Remove Curse",
+        "Wizard spell list Remove Curse"
       ],
       "sdkInventoryDispositions": ["future-owner-before-sdk"],
       "taskId": "L15-SDK-RAW-07"

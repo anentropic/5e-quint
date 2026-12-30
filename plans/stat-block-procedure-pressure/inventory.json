@@ -3976,12 +3976,12 @@
     "procedureReference": 156
   },
   "dispositionCounts": {
-    "executable": 1820,
+    "executable": 1824,
     "textOnly": 586,
     "tableOwned": 54,
     "initializationOwned": 2,
     "tableWorldContinuation": 1,
-    "missingOwner": 265,
+    "missingOwner": 261,
     "malformed": 0
   },
   "occurrences": [
@@ -25299,12 +25299,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 148,
@@ -25927,12 +25924,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 149,
@@ -28227,9 +28221,12 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "executable",
-        "owner": "battle-runtime Stat Block spell invocation",
-        "runtimeShape": "spellInvocation"
+        "kind": "missingOwner",
+        "surfaceShape": {
+          "kind": "spellReference",
+          "restrictionPresence": "absent"
+        },
+        "failedFacts": ["unsupportedProfile"]
       },
       "witness": {
         "recordOrdinal": 156,
@@ -28944,12 +28941,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 157,
@@ -31696,12 +31690,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 165,
@@ -43943,12 +43934,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 223,
@@ -44729,7 +44717,7 @@
           "kind": "spellReference",
           "restrictionPresence": "absent"
         },
-        "failedFacts": ["unsupportedProfile"]
+        "failedFacts": ["missingChildProcedureOwner"]
       },
       "witness": {
         "recordOrdinal": 225,
@@ -49612,7 +49600,7 @@
           "kind": "spellReference",
           "restrictionPresence": "absent"
         },
-        "failedFacts": ["unsupportedProfile"]
+        "failedFacts": ["missingChildProcedureOwner"]
       },
       "witness": {
         "recordOrdinal": 241,
@@ -55147,12 +55135,9 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "missingOwner",
-        "surfaceShape": {
-          "kind": "spellReference",
-          "restrictionPresence": "absent"
-        },
-        "failedFacts": ["unsupportedProfile"]
+        "kind": "executable",
+        "owner": "battle-runtime Stat Block spell invocation",
+        "runtimeShape": "spellInvocation"
       },
       "witness": {
         "recordOrdinal": 262,
@@ -61951,9 +61936,12 @@
       "kind": "spellReference",
       "structuralShape": "{}",
       "disposition": {
-        "kind": "executable",
-        "owner": "battle-runtime Stat Block spell invocation",
-        "runtimeShape": "spellInvocation"
+        "kind": "missingOwner",
+        "surfaceShape": {
+          "kind": "spellReference",
+          "restrictionPresence": "absent"
+        },
+        "failedFacts": ["unsupportedProfile"]
       },
       "witness": {
         "recordOrdinal": 289,
@@ -71831,6 +71819,63 @@
       ]
     },
     {
+      "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingChildProcedureOwner\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}},\"kind\":\"spellReference\",\"structuralShape\":\"{}\"}",
+      "kind": "spellReference",
+      "structuralShape": "{}",
+      "disposition": {
+        "kind": "missingOwner",
+        "surfaceShape": {
+          "kind": "spellReference",
+          "restrictionPresence": "absent"
+        },
+        "failedFacts": ["missingChildProcedureOwner"]
+      },
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "memberRowIds": [
+        "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
+        "stat-block-241:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 225,
+          "statBlockId": "stat_block_lich",
+          "statBlockName": "Lich",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 10623,
+            "lastLine": 10727
+          },
+          "location": {
+            "kind": "spellReference",
+            "section": "actions",
+            "procedureOrdinal": 4,
+            "groupOrdinal": 2,
+            "spellOrdinal": 1
+          }
+        },
+        {
+          "recordOrdinal": 241,
+          "statBlockId": "stat_block_mummy_lord",
+          "statBlockName": "Mummy Lord",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 11952,
+            "lastLine": 12058
+          },
+          "location": {
+            "kind": "spellReference",
+            "section": "actions",
+            "procedureOrdinal": 5,
+            "groupOrdinal": 2,
+            "spellOrdinal": 1
+          }
+        }
+      ]
+    },
+    {
       "structuralKey": "{\"disposition\":{\"failedFacts\":[\"missingDefinition\"],\"kind\":\"missingOwner\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}},\"kind\":\"spellReference\",\"structuralShape\":\"{}\"}",
       "kind": "spellReference",
       "structuralShape": "{}",
@@ -72512,8 +72557,8 @@
         },
         "failedFacts": ["unsupportedProfile"]
       },
-      "occurrenceCount": 167,
-      "statBlockCount": 45,
+      "occurrenceCount": 161,
+      "statBlockCount": 44,
       "memberRowIds": [
         "stat-block-41:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":2,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-41:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":2,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -72557,11 +72602,9 @@
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -72573,12 +72616,12 @@
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":1}",
-        "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":4}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":5}",
         "stat-block-158:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-162:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -72587,7 +72630,6 @@
         "stat-block-163:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
-        "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -72611,13 +72653,11 @@
         "stat-block-217:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":7}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":8}",
-        "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":3,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":3,\"spellOrdinal\":3}",
@@ -72632,7 +72672,6 @@
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":8}",
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":3,\"spellOrdinal\":3}",
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":3,\"spellOrdinal\":4}",
-        "stat-block-241:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-243:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-243:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-256:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -72644,7 +72683,6 @@
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":4}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":5}",
-        "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
         "stat-block-265:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-266:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -72667,6 +72705,7 @@
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
+        "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":6}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
@@ -86824,8 +86863,8 @@
         "owner": "battle-runtime Stat Block spell invocation",
         "runtimeShape": "spellInvocation"
       },
-      "occurrenceCount": 90,
-      "statBlockCount": 41,
+      "occurrenceCount": 94,
+      "statBlockCount": 44,
       "memberRowIds": [
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-117:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
@@ -86839,6 +86878,8 @@
         "stat-block-143:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-143:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-143:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":1}",
+        "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -86849,9 +86890,9 @@
         "stat-block-153:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":2}",
-        "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":2}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":3}",
+        "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":4}",
         "stat-block-161:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-161:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-161:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":3}",
@@ -86864,6 +86905,7 @@
         "stat-block-163:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
@@ -86872,6 +86914,7 @@
         "stat-block-197:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-201:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-217:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":5}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
@@ -86901,6 +86944,7 @@
         "stat-block-258:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-265:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-265:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-281:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -86908,7 +86952,6 @@
         "stat-block-282:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-286:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-291:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
@@ -88828,9 +88871,9 @@
         "restrictionPresence": "absent"
       },
       "failedFacts": ["unsupportedProfile"],
-      "occurrenceCount": 167,
-      "statBlockCount": 45,
-      "pressureScore": 212,
+      "occurrenceCount": 161,
+      "statBlockCount": 44,
+      "pressureScore": 205,
       "memberRowIds": [
         "stat-block-41:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":2,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-41:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":2,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -88874,11 +88917,9 @@
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-150:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -88890,12 +88931,12 @@
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":2}",
+        "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":1}",
-        "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":4}",
         "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":5}",
         "stat-block-158:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-162:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -88904,7 +88945,6 @@
         "stat-block-163:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
-        "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
         "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-181:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -88928,13 +88968,11 @@
         "stat-block-217:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
-        "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":7}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":8}",
-        "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":3,\"spellOrdinal\":1}",
         "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":3,\"spellOrdinal\":3}",
@@ -88949,7 +88987,6 @@
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":1,\"spellOrdinal\":8}",
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":3,\"spellOrdinal\":3}",
         "stat-block-227:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":3,\"groupOrdinal\":3,\"spellOrdinal\":4}",
-        "stat-block-241:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
         "stat-block-243:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-243:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-256:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -88961,7 +88998,6 @@
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":3}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":4}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":5}",
-        "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
         "stat-block-265:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
         "stat-block-266:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":2}",
@@ -88984,6 +89020,7 @@
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
+        "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
         "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":6}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":1,\"spellOrdinal\":1}",
         "stat-block-290:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
@@ -89459,6 +89496,61 @@
     },
     {
       "rank": 7,
+      "structuralKey": "{\"failedFacts\":[\"missingChildProcedureOwner\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
+      "occurrenceKind": "spellReference",
+      "surfaceShape": {
+        "kind": "spellReference",
+        "restrictionPresence": "absent"
+      },
+      "failedFacts": ["missingChildProcedureOwner"],
+      "occurrenceCount": 2,
+      "statBlockCount": 2,
+      "pressureScore": 4,
+      "memberRowIds": [
+        "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
+        "stat-block-241:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}"
+      ],
+      "exampleWitnesses": [
+        {
+          "recordOrdinal": 225,
+          "statBlockId": "stat_block_lich",
+          "statBlockName": "Lich",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 10623,
+            "lastLine": 10727
+          },
+          "location": {
+            "kind": "spellReference",
+            "section": "actions",
+            "procedureOrdinal": 4,
+            "groupOrdinal": 2,
+            "spellOrdinal": 1
+          }
+        },
+        {
+          "recordOrdinal": 241,
+          "statBlockId": "stat_block_mummy_lord",
+          "statBlockName": "Mummy Lord",
+          "source": {
+            "kind": "linked",
+            "path": ".references/srd-5.2.1/monsters-A-Z.md",
+            "firstLine": 11952,
+            "lastLine": 12058
+          },
+          "location": {
+            "kind": "spellReference",
+            "section": "actions",
+            "procedureOrdinal": 5,
+            "groupOrdinal": 2,
+            "spellOrdinal": 1
+          }
+        }
+      ]
+    },
+    {
+      "rank": 8,
       "structuralKey": "{\"failedFacts\":[\"unsupportedStandardAction\"],\"occurrenceKind\":\"procedure\",\"surfaceShape\":{\"kind\":\"procedure\",\"procedureKind\":\"action_option\"}}",
       "occurrenceKind": "procedure",
       "surfaceShape": { "kind": "procedure", "procedureKind": "action_option" },
@@ -89506,7 +89598,7 @@
       ]
     },
     {
-      "rank": 8,
+      "rank": 9,
       "structuralKey": "{\"failedFacts\":[\"missingCasterSaveDc\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89542,7 +89634,7 @@
       ]
     },
     {
-      "rank": 9,
+      "rank": 10,
       "structuralKey": "{\"failedFacts\":[\"missingDefinition\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -89578,7 +89670,7 @@
       ]
     },
     {
-      "rank": 10,
+      "rank": 11,
       "structuralKey": "{\"failedFacts\":[\"unsupportedDeathAftermath\"],\"occurrenceKind\":\"spellReference\",\"surfaceShape\":{\"kind\":\"spellReference\",\"restrictionPresence\":\"absent\"}}",
       "occurrenceKind": "spellReference",
       "surfaceShape": {
@@ -90248,12 +90340,12 @@
     {
       "rowId": "stat-block-148:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":1,\"spellOrdinal\":1}",
@@ -90298,12 +90390,12 @@
     {
       "rowId": "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":2}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-149:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":3}",
@@ -90528,7 +90620,7 @@
     {
       "rowId": "stat-block-156:{\"kind\":\"spellReference\",\"section\":\"bonusActions\",\"procedureOrdinal\":1,\"groupOrdinal\":1,\"spellOrdinal\":3}",
       "definitionStatus": "shipped",
-      "profileStatus": "profiled",
+      "profileStatus": "unprofiled",
       "groupKind": "limited",
       "section": "bonusActions",
       "hasCastAtLevel": false,
@@ -90608,12 +90700,12 @@
     {
       "rowId": "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":4}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-157:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":3,\"spellOrdinal\":5}",
@@ -90818,12 +90910,12 @@
     {
       "rowId": "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-165:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
@@ -91228,12 +91320,12 @@
     {
       "rowId": "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":2}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-223:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
@@ -91328,7 +91420,7 @@
     {
       "rowId": "stat-block-225:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":1}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
@@ -91658,7 +91750,7 @@
     {
       "rowId": "stat-block-241:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":5,\"groupOrdinal\":2,\"spellOrdinal\":1}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
@@ -91938,12 +92030,12 @@
     {
       "rowId": "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":3}",
       "definitionStatus": "shipped",
-      "profileStatus": "unprofiled",
+      "profileStatus": "profiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
       "castingTimeKind": "action",
-      "durationKind": "concentration"
+      "durationKind": "slot_tiered"
     },
     {
       "rowId": "stat-block-262:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":4}",
@@ -92308,7 +92400,7 @@
     {
       "rowId": "stat-block-289:{\"kind\":\"spellReference\",\"section\":\"actions\",\"procedureOrdinal\":4,\"groupOrdinal\":2,\"spellOrdinal\":5}",
       "definitionStatus": "shipped",
-      "profileStatus": "profiled",
+      "profileStatus": "unprofiled",
       "groupKind": "limited",
       "section": "actions",
       "hasCastAtLevel": false,
@@ -95444,13 +95536,13 @@
       "distinctDefinitionCount": 102,
       "unresolvedDefinitionCount": 0,
       "definitionStatus": { "shipped": 296, "unresolved": 0 },
-      "profileStatus": { "profiled": 127, "unprofiled": 169 },
+      "profileStatus": { "profiled": 133, "unprofiled": 163 },
       "primaryPartition": {
-        "shippedProfiled": 127,
-        "shippedUnprofiled": 169,
+        "shippedProfiled": 133,
+        "shippedUnprofiled": 163,
         "unresolved": 0
       },
-      "facets": { "longCasting": 37, "shippedConcentration": 134 }
+      "facets": { "longCasting": 37, "shippedConcentration": 128 }
     },
     "preResolution": {
       "total": 286,

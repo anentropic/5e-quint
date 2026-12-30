@@ -83,6 +83,9 @@ export const MOVEMENT_FACT_INSTRUCTIONS = {
   // SRD 5.2.1 "Gust of Wind".
   directionalPersistentAreaMovement:
     "factRequests directionalPersistentAreaMovement: if the route moves closer to the caster inside one of its areas (a Line of wind), give those feet a path segment with movesCloserThroughDirectionalArea true, and value.directionalPersistentAreaMovement is a copy of that entry of areas.",
+  // SRD 5.2.1 "Plant Growth" (ASSUMPTIONS A217).
+  movementCostArea:
+    "factRequests movementCostArea: each foot of the route inside one of its areas costs feetPerFoot feet, on foot or in the air. The battle adds that cost. If the route goes through any, value.movementCostArea is {kind: movementCostArea, crossings: one {areaId, distanceFeet} for each such area}, where distanceFeet is the feet moved inside it. Count a foot inside two areas in one of them. Undergrowth inside such an area doesn't make a segment Difficult Terrain, but anything else there, such as rubble, still does.",
   // SRD 5.2.1 "Levitate": the self-caster can move up or down as part of its move.
   controlledVerticalSuspensionMovement:
     "factRequests controlledVerticalSuspensionMovement: copy kind, effectRef, sourceCombatantId and sourceProcedureRef into value.controlledVerticalSuspensionMovement. Choose one route. When selfAltitude is offered, the caster can rise or sink without a surface as part of ordinary movement: add movementMode: selfAltitude and altitudeChange {direction: up or down, distanceFeet: positive whole feet no greater than selfAltitude.remainingFeet}; omit fixedObjectOrSurfaceWithinReach. Every segment has activity ordinary, and their total distance equals altitudeChange.distanceFeet. A descent cannot exceed selfAltitude.altitudeFeet. Both directions together spend the remaining vertical allowance this turn, as well as ordinary movement; recasting doesn't renew that allowance. This route supplies no horizontal flight. Alternatively, a fixed object or surface within reach permits climbing: omit movementMode, add fixedObjectOrSurfaceWithinReach: true, and every segment has activity climbing. When climbing changes altitude, add altitudeChange {direction: up or down, distanceFeet: at most maxAltitudeChangeFeet and no more than the feet climbed}. With no offered selfAltitude and no surface, the mover cannot move.",
@@ -158,6 +161,21 @@ export const DAMAGE_REACTION_INSTRUCTIONS = [
 export const PHANTASM_REACH_INSTRUCTION =
   "When a hole has phantasmReachRequest, copy it into spatialFacts with two more fields: dangerous, true when the phantasm is of a dangerous creature or a hazard, and distanceFeet, the target's distance from it, 0 inside its area. A phantasm that is harmless or too far away can't deal damage: the fill is refused, and cancel_battle_action drops the act.";
 
+/** The casting of SRD 5.2.1 "Major Image" (ASSUMPTIONS A218). */
+export const ILLUSORY_IMAGE_SPOT_INSTRUCTION =
+  "When a spellAreaChoice hole's area.kind is visibleSpotCube, an image appears that fits in a Cube with sides of area.sideFeet: value is {kind: illusoryImage, areaId, casterSightFacts}, with an areaId of the table's choosing that no other image has, and the caster's view of the spot, whose distanceFeet is at most area.rangeFeet.";
+
+/** The move of its image. */
+export const ILLUSORY_IMAGE_MOVE_INSTRUCTION =
+  "When a hole has illusoryImageMoveRequest, the caster moves its image: copy it into spatialFacts with two more fields, imageDistanceFeet, how far the image is from the caster now, and newSpotDistanceFeet, how far its new spot is from the caster. If either is beyond the spell's range the fill is refused, and cancel_battle_action drops the act.";
+
+/** What fill_battle_hole says about illusions. */
+export const ILLUSION_INSTRUCTIONS = [
+  PHANTASM_REACH_INSTRUCTION,
+  ILLUSORY_IMAGE_SPOT_INSTRUCTION,
+  ILLUSORY_IMAGE_MOVE_INSTRUCTION,
+] as const;
+
 /** A Reaction attack that waits while its target is pushed (SRD 5.2.1 "Retaliation"). */
 export const IMPOSSIBLE_REACTION_ATTACK_INSTRUCTION =
   "When hole.attack.endsReactionIfImpossible is true, this is a Reaction attack and its target may have moved since, for example by a push that came with the damage: report the true distance and cover as they are now. A distance out of the attack's reach or range, or cover total, is a valid answer: it ends the Reaction with no attack, the Reaction stays unspent, and the battle goes on.";
@@ -225,6 +243,14 @@ export const FORCED_MOVEMENT_INSTRUCTIONS = [
   PUSH_REQUEST_INSTRUCTION,
 ] as const;
 
+/** SRD 5.2.1 "Animate Dead" (ASSUMPTIONS A216). */
+export const REANIMATED_CREATURES_INSTRUCTION =
+  "For a reanimatedCreatures hole, a spell makes creatures out of remains. value.creatures has one entry for each creature the caster makes, at most hole.maxCreatures in all, of one form or several. Its combatantId is a new combatant id of the table's choosing, that no creature in the battle has. Its formOrdinal is that of the entry of hole.forms whose remains (bones or corpse) lie there. Its remains is {kind: combatantBody, combatantId} for a body in hole.bodyChoices, which are corpses, or {kind: otherRemains} for a pile of bones or another corpse of a Small or Medium Humanoid. Its distanceFeet is the distance of the remains from the caster, at most hole.rangeFeet. Its ammunitionStocks gives {ammunition, remaining} for each of the form's ammunitionKinds, or is []. value.initiativeRolls has {formOrdinal, d20} once for each form made: the bare d20, to which the engine adds initiativeModifier.";
+
+/** SRD 5.2.1 "Animate Dead" (ASSUMPTIONS A216). */
+export const SUMMONED_CREATURE_ORDERS_INSTRUCTION =
+  "For a summonedCreatureOrders hole, a creature gives orders to creatures that its spell made. value.creatures names each one that gets them, from hole.creatureChoices, with distanceFeet, its distance from the creature that gives them, at most the choice's withinFeet. value.orders is nextTurn for what they do on their next turn alone, or untilComplete for a general order that stands until another replaces it. They replace earlier orders. A creature without orders Dodges on its turn and moves only to avoid harm.";
+
 /** SRD 5.2.1 "Find Steed". */
 export const SUMMONED_CREATURE_INSTRUCTION =
   "For a summonedCreaturePlacement hole, a spell brings a creature into the battle. value.combatantId is a new combatant id of the table's choosing, that no creature in the battle has; only a creature that the same caster's spell replaces can pass its id on. value.formOrdinal is the formOrdinal of one of hole.forms, as the caster chooses. value.positionId names the unoccupied space it appears in, value.distanceFeet is that space's distance from the caster, at most hole.rangeFeet, and value.occupancy is unoccupied. The creature then has its own turn, directly after its caster's.";
@@ -233,12 +259,17 @@ export const SUMMONED_CREATURE_INSTRUCTION =
 export const SUNLIGHT_AREA_INSTRUCTION =
   "For hole.area.kind pointOrObjectOriginSphere, send value.kind sunlightArea with origin {kind: point, areaId} or {kind: object, objectId, wornOrCarried: false}. The sunlight reaches radiusFeet from there, except where every line to it is blocked. For each entry of hole.spellCreatedDarknessOverlapChoices whose area it shares any of, put {kind: spellCreatedDarknessOverlapsArea, effectRef} in spellCreatedDarknessOverlaps; otherwise send [].";
 
+/** SRD 5.2.1 "Plant Growth" (ASSUMPTIONS A217). */
+export const MOVEMENT_COST_AREA_INSTRUCTION =
+  "When a spellAreaChoice hole has casterMayExcludeAreas, send value.kind movementCostArea with a new areaId for the area. The caster can exclude one or more parts of any size, such as a path for its allies: those parts are not in the named area, and nor is what an Antimagic Field's aura covers.";
+
 /** SRD 5.2.1 "Darkness" and "Daylight" (ASSUMPTIONS A168). */
 export const SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION =
   "For each entry of hole.spellCreatedLightOverlapChoices whose Bright or Dim Light (for sunlight, only its Bright Light) shares any of the new Darkness's area, put {kind: spellCreatedLightOverlapsArea, effectRef} in value.spellCreatedLightOverlaps.";
 
-/** What fill_battle_hole says about a spell's sunlight and Darkness. */
-export const SUNLIGHT_AND_DARKNESS_INSTRUCTIONS = [
+/** What fill_battle_hole says about spell areas that ask for more than a place. */
+export const SPELL_AREA_INSTRUCTIONS = [
+  MOVEMENT_COST_AREA_INSTRUCTION,
   SUNLIGHT_AREA_INSTRUCTION,
   SPELL_CREATED_LIGHT_OVERLAP_INSTRUCTION,
 ] as const;
@@ -254,3 +285,10 @@ export const WALK_INSTRUCTIONS: readonly string[] = [
   GRANTED_FLIGHT_END_INSTRUCTION,
   FALL_DAMAGE_LANDING_INSTRUCTION,
 ];
+
+/** What fill_battle_hole says about the creatures that spells bring or make. */
+export const SUMMONED_CREATURES_INSTRUCTIONS = [
+  SUMMONED_CREATURE_INSTRUCTION,
+  REANIMATED_CREATURES_INSTRUCTION,
+  SUMMONED_CREATURE_ORDERS_INSTRUCTION,
+] as const;

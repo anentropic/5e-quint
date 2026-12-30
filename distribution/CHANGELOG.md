@@ -10,6 +10,45 @@
   cursed magic item and its owner's Attunement (ASSUMPTIONS A220). In the Surface
   catalog, Remove Curse's effect is now `end_all_curses` instead of `none`, and a
   `mark` attachment whose spell calls it a curse has `isCurse`.
+- Animate Dead runs in battle, through a new spell procedure,
+  `creatureReanimation`. It is cast over ten turns. The cast then asks one hole,
+  `reanimatedCreatures`: name each new creature with an id of your own, its form,
+  its remains (`combatantBody` for a body in the hole's `bodyChoices`, else
+  `otherRemains`), their distance and the ammunition it needs, and give one bare
+  d20 for each form in `initiativeRolls`. The creatures join on their own
+  Initiative. The new command `orderSummonedCreatures` (MCP tool
+  `order_creatures`) spends the caster's Bonus Action and asks
+  `summonedCreatureOrders`: which creatures get orders, and whether these last for
+  the `nextTurn` or `untilComplete`. A creature without orders Dodges by itself as
+  its turn starts and is offered only its movement. Snapshots show `orders`, and
+  `bodyReanimated` on a dead creature whose body was used. The readings are in
+  ASSUMPTIONS A216.
+- A character's spellcasting can carry `summonableStatBlocks`, the Stat Blocks
+  that its spells name. A character built from a build or sheet gets them from the
+  Stat Block catalog, for the spells that its classes and their features prepare. A host that builds the spellcasting itself adds the Skeleton
+  and the Zombie, or the battle doesn't offer Animate Dead.
+- The Surface records of Animate Dead and Create Undead name the `remains` that
+  each creature is made from, `bones` or `corpse`.
+- Added: mounted combat with the steed of Find Steed (ASSUMPTIONS A213). Six new
+  runtime commands: `mountCreature` (with `mountId`), `dismount`, `moveMount`,
+  `directMount` (with `mountAction`: `dash`, `disengage` or `dodge`),
+  `standMountFromProne` and `saveToStayMounted`. Mounting asks a
+  `targetSpatialFacts` hole for the fact in its `mountReachRequest`, a new fact
+  kind `mountWithin5Feet`. A mounted creature's snapshot has `mountId`, and
+  `move` isn't offered to it. When a rider owes the saving throw against falling
+  off, `saveToStayMounted` is the only act offered, whoever's turn it is. A
+  rider's Readied movement, and movement that a feature gives it, are shorter by
+  half its Speed, which it pays to get off. Other
+  mounts can't be ridden yet, and a Lance is still Two-Handed for a rider.
+- Plant Growth's Overgrowth runs in battle, through a new spell procedure,
+  `movementCostArea`. Its `spellAreaChoice` hole says `casterMayExcludeAreas`;
+  answer it with a `movementCostArea` value that names the area. The area stays
+  for the rest of the battle, in the snapshot's `movementCostAreas`. While there
+  is one, the `movement` hole asks for `movementCostArea`: state the feet of the
+  path inside each area, and each of them costs 4 feet of movement, plus the
+  extra feet of Difficult Terrain, crawling and the like (ASSUMPTIONS A217). A
+  jump of the Jump spell doesn't ask for it, since it keeps its own price.
+  Enrichment takes 8 hours to cast and stays outside battle.
 - Magic Circle runs in battle, through a new spell procedure,
   `creatureTypeWardedArea`. Its area fill, `creatureTypeWardedArea`, names the
   ward, the caster's view of its point, the creature types, the direction
@@ -134,11 +173,25 @@
 - Added: Phantasmal Force runs in battle (new spell procedure `saveGatedPhantasm`, new
   active effect `phantasm`). A target that fails its Intelligence save perceives
   a phantasm while the caster concentrates. It can take the new action
-  `studyPhantasm` (MCP tool `study_phantasm`), whose Intelligence (Investigation)
+  `studyPhantasm` (MCP tool `study_illusion`), whose Intelligence (Investigation)
   check ends the spell. Once on each of its turns the caster can use the new
   command `dealPhantasmDamage` (MCP tool `deal_phantasm_damage`) for 2d8 Psychic
   damage, and the table says whether the phantasm is dangerous and how far the
   target is from it. Dispel Magic can end it. The readings are in ASSUMPTIONS A207.
+- Added: Major Image runs in battle (new spell procedure and active effect
+  `illusoryImage`). Its cast asks one `spellAreaChoice` for a `visibleSpotCube`,
+  answered with `kind: "illusoryImage"`, a name for the image (`areaId`) and the
+  caster's view of its spot (`casterSightFacts`). From a level 3 slot the image
+  needs Concentration for up to 10 minutes. From a higher slot it lasts until
+  dispelled, without Concentration, and stands beside the caster's other images.
+  The caster moves it with the `runtimeCommand` `moveIllusoryImage`
+  (`move_spell_zone` in ChatGPT), which takes a Magic action and asks how far the
+  image and its new spot are. Another creature can take the action
+  `studyIllusoryImage` (`study_illusion`) to see through it. When physical
+  interaction reveals an image, report who sees through it with
+  `reportIllusoryImageDiscerners` (`report_revealed_illusion`). The snapshot
+  lists the images in `illusoryImages`, each with the creatures that see through
+  it. What an image shows stays with the table (ASSUMPTIONS A218).
 - Fixed: a battle with Dispel Magic's ability check open on a creature with Death
   Ward couldn't be saved and opened again.
 - Breaking: a table fact that the open question doesn't ask for is refused by its

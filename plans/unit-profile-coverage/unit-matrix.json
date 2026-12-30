@@ -148,23 +148,23 @@
       "percent": "100%"
     },
     "qntProfileModelingCoverage": {
-      "denominator": 259,
-      "numerator": 254,
+      "denominator": 261,
+      "numerator": 256,
       "percent": "98.1%"
     },
     "qntProofCoverage": {
-      "denominator": 259,
-      "numerator": 248,
+      "denominator": 261,
+      "numerator": 250,
       "percent": "95.8%"
     },
     "rulesKernelCoveredProfileCoverage": {
-      "denominator": 305,
-      "numerator": 291,
+      "denominator": 307,
+      "numerator": 293,
       "percent": "95.4%"
     },
     "rulesKernelProfileJoinCoverage": {
-      "denominator": 305,
-      "numerator": 303,
+      "denominator": 307,
+      "numerator": 305,
       "percent": "99.3%"
     },
     "rulesKernelSupportedUnitCoverage": {
@@ -173,13 +173,13 @@
       "percent": "98.1%"
     },
     "runtimeMappingCoverage": {
-      "denominator": 259,
-      "numerator": 254,
+      "denominator": 261,
+      "numerator": 256,
       "percent": "98.1%"
     },
     "runtimeParityCoverage": {
-      "denominator": 259,
-      "numerator": 254,
+      "denominator": 261,
+      "numerator": 256,
       "percent": "98.1%"
     },
     "selectedIdentityReplayCoverage": {
@@ -10406,7 +10406,7 @@
         "packages/battle-runtime/src/battle-reducer/spell-curse-damage.ts",
         "packages/battle-runtime/src/battle-reducer/later-spell-damage.ts"
       ],
-      "sourceBoundary": "The runtime consumes an Action spell with Touch range on one creature, a Wisdom save, a curse occurrence whose options give Disadvantage on one ability's checks and saves, Disadvantage on attack rolls against the caster, a save at the start of each turn to avoid the Dodge action, or extra damage of a fixed roll when the caster damages it with an attack roll or a spell, and a duration that changes with the slot. It owns the target, the save, the curse choice, the Magic action and Spell Slot, the slot's duration and whether it needs Concentration, the rolls each curse reaches, the turn-start save and the forced Dodge, and the extra damage in every damage roll of the caster's attacks and spells that damages the creature (ASSUMPTIONS A130). Of one spell's castings on a creature only the most recent curse applies (ASSUMPTIONS A121). Remove Curse and lost Concentration end a curse early. The table says who is within reach.",
+      "sourceBoundary": "The runtime consumes an Action spell with Touch range on one creature, a Wisdom save, a curse occurrence whose options give Disadvantage on one ability's checks and saves, Disadvantage on attack rolls against the caster, a save at the start of each turn to avoid the Dodge action, or extra damage of a fixed roll when the caster damages it with an attack roll or a spell, and a duration that changes with the slot. It owns the target, the save, the curse choice, the Magic action and Spell Slot, the slot's duration and whether it needs Concentration, the rolls each curse reaches, the turn-start save and the forced Dodge, and the extra damage in every damage roll of the caster's attacks and spells that damages the creature (ASSUMPTIONS A130). Of one spell's castings on a creature only the most recent curse applies (ASSUMPTIONS A121). Nothing in battle ends curses early other than lost Concentration. The table says who is within reach.",
       "taskRefs": [
         "SPELLS-L3-BESTOW-CURSE"
       ],
@@ -10427,37 +10427,6 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/bestow-curse-damage.test.ts"
-        }
-      ]
-    },
-    {
-      "id": "spell.invocation-curse-removal",
-      "profileKind": "spell-invocation",
-      "qntOwners": [
-        "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt"
-      ],
-      "runtimeOwners": [
-        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/curse-removal.ts",
-        "packages/battle-runtime/src/battle-reducer/spell-curse-end.ts"
-      ],
-      "sourceBoundary": "Battle runtime admits the authored activation Surface record by shape: a Magic action, touch, instantaneous spell whose one phase ends all curses on one creature or object. The runtime owns the casting and ends the curses it keeps on the touched creature, those of Bestow Curse and Hex, with the Concentration that kept them up (ASSUMPTIONS A220). It keeps no curse on an object and can't end one item's Attunement, so what the touch does to a cursed magic item stays with the table.",
-      "taskRefs": [
-        "SPELLS-L3-REMOVE-CURSE-QNT",
-        "SPELLS-L3-REMOVE-CURSE"
-      ],
-      "title": "Spell invocation ends every curse on a touched creature",
-      "verificationOwners": [
-        {
-          "kind": "focused-mbt",
-          "ownerPath": "packages/battle-runtime/src/curse-removal.mbt.test.ts"
-        },
-        {
-          "kind": "qnt-proof",
-          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal-examples.qnt"
-        },
-        {
-          "kind": "runtime-test",
-          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-remove-curse.test.ts"
         }
       ]
     },
@@ -11537,6 +11506,43 @@
       ]
     },
     {
+      "id": "spell.invocation-creature-reanimation",
+      "profileKind": "spell-invocation",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/reanimated-creature-combatants.ts",
+        "packages/battle-runtime/src/battle-reducer/reanimated-creatures.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-reanimation.ts",
+        "packages/battle-runtime/src/battle-reducer/summoned-creature-orders.ts"
+      ],
+      "sourceBoundary": "Battle runtime admits the spell by shape: an instantaneous spell with a casting time in minutes and a range in feet, whose every slot makes the same creatures, one form for each kind of remains, up to one count for the casting, and whose creatures act on their own Initiative count, Dodge without orders and take them for a Bonus Action within a distance. The Stat Block of each form comes from the caster's battle setup and is prepared before the battle; without it the spell isn't offered. The runtime owns the cast, the creatures' Stat Blocks, Initiative order, turns, Hit Points and attacks, the use of a body that died in the battle, the orders and the automatic Dodge (ASSUMPTIONS A216). The table says which other remains lie there, gives the creatures' ids, distances, ammunition and Initiative rolls, and decides what the orders say. A spell whose slots choose between creatures (Create Undead) isn't represented.",
+      "taskRefs": [
+        "SPELLS-L3-ANIMATE-DEAD-QNT",
+        "SPELLS-L3-ANIMATE-DEAD"
+      ],
+      "title": "Spell invocation makes creatures with catalog Stat Blocks out of remains, which its caster orders with a Bonus Action",
+      "verificationOwners": [
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-animate-dead.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/summoned-creature-orders.test.ts"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/reanimated-creatures.mbt.test.ts"
+        }
+      ]
+    },
+    {
       "id": "spell.invocation-enclosing-barrier",
       "profileKind": "spell-invocation",
       "qntOwners": [
@@ -11611,7 +11617,7 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
         "packages/battle-runtime/src/battle-reducer/phantasm.ts",
-        "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
+        "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
       ],
       "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A207).",
       "taskRefs": [
@@ -11665,6 +11671,43 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/battle-runtime/src/unit-profile-admission-silence.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "spell.invocation-illusory-image",
+      "profileKind": "spell-invocation",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/illusory-image.ts",
+        "packages/battle-runtime/src/battle-reducer/illusory-image.ts",
+        "packages/battle-runtime/src/battle-reducer/illusory-image-commands.ts",
+        "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
+      ],
+      "sourceBoundary": "Battle runtime admits the spell by shape: a Spell Slot spell cast with an action that puts an illusion, no larger than a Cube, at a spot the caster sees within a fixed range, for a time that the slot level decides. The range, the Cube, each slot's duration and the Study action's check come from the record. The runtime owns the casting, the stored image with its Concentration, the Magic action that moves it, the Study action, and which creatures see through it. The table says how far the image and its spots are, what the image shows, which creatures physical interaction reveals it to, and what creatures do about it (ASSUMPTIONS A218).",
+      "taskRefs": [
+        "SPELLS-L3-MAJOR-IMAGE-QNT",
+        "SPELLS-L3-MAJOR-IMAGE"
+      ],
+      "title": "Spell invocation puts an image that every creature perceives at a spot the caster sees; the caster moves it with a Magic action, and each creature can see through it on its own",
+      "verificationOwners": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/illusory-image.mbt.test.ts"
+        },
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/illusory-image.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-major-image.test.ts"
         }
       ]
     },
@@ -11734,18 +11777,50 @@
           "ownerPath": "packages/battle-runtime/src/creature-type-warded-area.mbt.test.ts"
         }
       ]
+    },
+    {
+      "id": "spell.invocation-movement-cost-area",
+      "profileKind": "spell-invocation",
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt"
+      ],
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/movement-cost-area.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-areas.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-path.ts"
+      ],
+      "sourceBoundary": "Battle runtime admits the authored modal activation Surface record by shape: an instantaneous spell with a mode cast as a Magic action, whose point-origin Sphere sets the feet of movement that each foot costs and lets the caster exclude areas. A mode that takes hours stays unowned. The runtime owns the casting, keeps the area for the rest of the battle and prices each foot the table reports inside it (ASSUMPTIONS A217). Where the plants are and what the caster excludes stay with the table.",
+      "taskRefs": [
+        "SPELLS-L3-PLANT-GROWTH-QNT",
+        "SPELLS-L3-PLANT-GROWTH"
+      ],
+      "title": "Spell invocation overgrows an area where each foot of movement costs more",
+      "verificationOwners": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/movement-cost-area.mbt.test.ts"
+        },
+        {
+          "kind": "qnt-proof",
+          "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area-examples.qnt"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-plant-growth.test.ts"
+        }
+      ]
     }
   ],
   "rulesKernelProfileJoin": {
     "metrics": {
       "rulesKernelCoveredProfileCoverage": {
-        "denominator": 305,
-        "numerator": 291,
+        "denominator": 307,
+        "numerator": 293,
         "percent": "95.4%"
       },
       "rulesKernelProfileJoinCoverage": {
-        "denominator": 305,
-        "numerator": 303,
+        "denominator": 307,
+        "numerator": 305,
         "percent": "99.3%"
       }
     },
@@ -16402,22 +16477,6 @@
         "joinStatus": "covered",
         "obligations": [
           {
-            "obligationId": "BATTLE.SPELL.CURSE_REMOVAL",
-            "runtime": "battle",
-            "status": "covered",
-            "title": "Battle spell ends every curse on the creature it touches, with the Concentration that kept the curse up, and no other spell"
-          }
-        ],
-        "profileId": "spell.invocation-curse-removal",
-        "profileKind": "spell-invocation",
-        "qntOwners": [
-          "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt"
-        ]
-      },
-      {
-        "joinStatus": "covered",
-        "obligations": [
-          {
             "obligationId": "BATTLE.SPELL.DOMINATION",
             "runtime": "battle",
             "status": "covered",
@@ -16926,6 +16985,12 @@
         "joinStatus": "covered",
         "obligations": [
           {
+            "obligationId": "BATTLE.MOVEMENT.MOUNTED_COMBAT",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "A caster rides the steed its spell summoned: mounting and dismounting for half its Speed, directing the mount's movement and its one action, whose turn the mount takes, and the saving throw against falling off"
+          },
+          {
             "obligationId": "BATTLE.SPELL.CREATURE_SUMMONING",
             "runtime": "battle",
             "status": "covered",
@@ -16936,6 +17001,22 @@
         "profileKind": "spell-invocation",
         "qntOwners": [
           "packages/shared-algebras/proofs/rule-core/spell-creature-summoning.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.SPELL.CREATURE_REANIMATION",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Battle spell makes creatures with catalog Stat Blocks out of remains, each on its own Initiative count, which Dodge on their turns until their maker orders them with a Bonus Action"
+          }
+        ],
+        "profileId": "spell.invocation-creature-reanimation",
+        "profileKind": "spell-invocation",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt"
         ]
       },
       {
@@ -17006,6 +17087,22 @@
         "joinStatus": "covered",
         "obligations": [
           {
+            "obligationId": "BATTLE.SPELL.ILLUSORY_IMAGE",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Battle spell puts an image that every creature perceives at a spot its caster sees: the caster moves it with a Magic action, and each creature sees through it on its own after a Study action or physical interaction"
+          }
+        ],
+        "profileId": "spell.invocation-illusory-image",
+        "profileKind": "spell-invocation",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
             "obligationId": "BATTLE.SPELL.ACCOMPANIED_TELEPORTATION",
             "runtime": "battle",
             "status": "covered",
@@ -17032,6 +17129,22 @@
         "profileKind": "spell-invocation",
         "qntOwners": [
           "packages/shared-algebras/proofs/rule-core/spell-creature-type-warded-area-core.qnt"
+        ]
+      },
+      {
+        "joinStatus": "covered",
+        "obligations": [
+          {
+            "obligationId": "BATTLE.SPELL.MOVEMENT_COST_AREA",
+            "runtime": "battle",
+            "status": "covered",
+            "title": "Battle spell's area sets what each foot of movement through it costs, for the rest of the battle"
+          }
+        ],
+        "profileId": "spell.invocation-movement-cost-area",
+        "profileKind": "spell-invocation",
+        "qntOwners": [
+          "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt"
         ]
       }
     ],
@@ -32915,22 +33028,6 @@
     },
     {
       "claimKind": "qnt-proof",
-      "note": "The model ends every curse on the touched creature, leaves its other spells and the curses on other creatures, and ends the Concentration of a caster whose curse it kept up.",
-      "profileIds": [
-        "spell.invocation-curse-removal"
-      ],
-      "taskId": "SPELLS-L3-REMOVE-CURSE-QNT"
-    },
-    {
-      "claimKind": "runtime-evidence",
-      "note": "Battle tests admit Remove Curse from its Surface record and end Bestow Curse, with and without Concentration, and Hex, also one waiting to move from a creature at 0 Hit Points. They keep Hunter's Mark and the curses on other creatures, cast at an object and at a creature without a curse, refuse a target that isn't touched, and open Counterspell's window before the curses end. The focused MBT replays two casters who lay and remove curses in turns.",
-      "profileIds": [
-        "spell.invocation-curse-removal"
-      ],
-      "taskId": "SPELLS-L3-REMOVE-CURSE"
-    },
-    {
-      "claimKind": "qnt-proof",
       "note": "Worn item rule-core examples cover a cloak's bonuses with and without armor and a Shield, the bracers' condition, an unattuned wearer, an item that asks for no Attunement, and an item merged with a form or on the ground.",
       "profileIds": [
         "magic-item.worn-armor-class-bonus",
@@ -33358,6 +33455,22 @@
       "taskId": "SPELLS-L3-MAGIC-CIRCLE"
     },
     {
+      "claimKind": "qnt-proof",
+      "note": "The reanimation model bounds the count, the forms and the range, takes only the unused body of a dead Humanoid as a corpse, needs a free id and one Initiative roll for each form, puts each creature after those with its count, lets only its living maker order it within the distance, ends orders for the next turn with that turn, and has a creature without orders Dodge as its turn starts.",
+      "profileIds": [
+        "spell.invocation-creature-reanimation"
+      ],
+      "taskId": "SPELLS-L3-ANIMATE-DEAD-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Battle tests admit Animate Dead from its Surface record; cast it over ten turns; make Skeletons and Zombies with their Stat Blocks, up to the slot's count, on their own Initiative; refuse each wrong form, distance, id, body, ammunition stock and roll; use a dead Humanoid's body once and keep Revivify from it; keep the creatures when their maker dies; give orders for a Bonus Action that last a turn or stand; and Dodge without them, on a save and restore too. They refuse records of another shape, and start a battle whose caster also prepared Create Undead.",
+      "profileIds": [
+        "spell.invocation-creature-reanimation"
+      ],
+      "taskId": "SPELLS-L3-ANIMATE-DEAD"
+    },
+    {
       "claimKind": "runtime-evidence",
       "note": "Character Sheet tests spend Rage, Innate Sorcery, Adrenaline Rush, Draconic Flight, Large Form and Stonecunning outside a battle, show that these are the only spendable features of the SRD collection, keep the higher Temporary Hit Points, and refuse a use beyond the maximum, Heavy armor for Rage, an Incapacitated character, one at 0 Hit Points, a feature the character lacks and a feature of another shape. MCP tests on both tool surfaces spend a Barbarian's Rages and Adrenaline Rush, start a battle with the uses that are left and end it with the counts kept.",
       "profileIds": [
@@ -33664,6 +33777,22 @@
     },
     {
       "claimKind": "qnt-proof",
+      "note": "The model puts an image at a seen spot within range, for 100 rounds of Concentration or until dispelled by its slot level, keeps an image that needs no Concentration beside the others, moves it only within range, and lets each creature but its caster discern each image on its own by a Study check that meets the save DC or by physical interaction.",
+      "profileIds": [
+        "spell.invocation-illusory-image"
+      ],
+      "taskId": "SPELLS-L3-MAJOR-IMAGE-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Battle tests admit Major Image from its Surface record, and another spell of its shape with other numbers, and refuse records of another shape. They cast it at and beyond 120 feet, at unseen and covered spots, from level 3 and higher slots, move it at and beyond its range, study it at and below the save DC, report the creatures that physical interaction reveals it to, and end it with Concentration, after 10 minutes and with Dispel Magic.",
+      "profileIds": [
+        "spell.invocation-illusory-image"
+      ],
+      "taskId": "SPELLS-L3-MAJOR-IMAGE"
+    },
+    {
+      "claimKind": "qnt-proof",
       "note": "The model rolls at the end of ten of the caster's turns, takes it to the Ethereal Plane on 4 to 6 and returns it as its next turn starts or as the minute ends after the last roll, and keeps creatures on different planes from affecting each other.",
       "profileIds": [
         "spell.invocation-turn-end-ethereal-phase"
@@ -33677,6 +33806,22 @@
         "spell.invocation-turn-end-ethereal-phase"
       ],
       "taskId": "SPELLS-L3-BLINK"
+    },
+    {
+      "claimKind": "qnt-proof",
+      "note": "The model charges 4 feet for each foot inside an area and 1 foot outside, adds Difficult Terrain's extra foot, counts a foot inside two areas once, and refuses a report that names an area that isn't there or more feet than the walk has.",
+      "profileIds": [
+        "spell.invocation-movement-cost-area"
+      ],
+      "taskId": "SPELLS-L3-PLANT-GROWTH-QNT"
+    },
+    {
+      "claimKind": "runtime-evidence",
+      "note": "Battle tests admit Plant Growth from its Surface record and refuse records of another shape. They cast it, walk through one and two areas, crawl, cross Difficult Terrain with and without Freedom of Movement, walk against a Gust of Wind and in a Spirit Guardians Emanation, jump with the Jump spell, refuse reports that don't fit and walks that cost too much, and keep the area when its caster is dead and against Dispel Magic. The focused MBT replays two casters who grow areas and walk in turns.",
+      "profileIds": [
+        "spell.invocation-movement-cost-area"
+      ],
+      "taskId": "SPELLS-L3-PLANT-GROWTH"
     }
   ],
   "unitGroupDenominatorAudit": {
@@ -33727,14 +33872,14 @@
         "installedUnitDenominator": 257,
         "kind": "spell",
         "label": "Spell Units",
-        "profileFactDenominator": 255,
-        "profileSubsetSupportedUnits": 93,
+        "profileFactDenominator": 257,
+        "profileSubsetSupportedUnits": 95,
         "selectedIdentityDeferredNonApplicableUnits": 0,
         "selectedIdentityReplayDenominator": 155,
         "selectedIdentityReplayGapUnits": 1,
         "selectedIdentityReplayWitnessUnits": 154,
         "supportedProfileUnits": 102,
-        "unsupportedOrOtherUnits": 62
+        "unsupportedOrOtherUnits": 60
       },
       {
         "executableUnitDenominator": 157,
@@ -56063,18 +56208,122 @@
       "claim": {
         "battleReadinessClosure": {
           "kind": "companion-control-boundary",
-          "owner": "future reanimated companion lifecycle/control owner",
-          "reason": "Animate Dead's represented runtime behavior is closed at the companion-control boundary: a future reanimated companion owner must model Skeleton/Zombie combatant creation from corpse-or-bones targets, control-window ownership, Bonus Action command fan-out, default Dodge-and-avoid behavior, autonomous task following, 24-hour control expiry, higher-slot reassertion, and stat-block action execution without authored-identity dispatch in generic runtime code."
+          "owner": "battle-runtime creature reanimation owner plus table and controller of the creatures",
+          "reason": "The runtime owns spell admission, resource spend, the creatures' Stat Blocks, turns and attacks, their orders and the automatic Dodge. Which remains lie there, what the orders say, when a task is complete, and whether a move avoids harm are the table's. Having the Material components is character inventory, not battle state."
         },
-        "reason": "Animate Dead is an SRD level-3 Spell Definition whose Surface record models 1-minute Spell Slot casting, 10-foot range, V/S/M blood/flesh/bone-dust components, Instantaneous duration, a Medium or Small Humanoid corpse-or-bones target, Skeleton or Zombie creation, a slot-tier Skeleton/Zombie menu, a 24-hour control window, Bonus Action mental command within 60 feet, and default Dodge-and-avoid behavior. No promoted battle-runtime profile is claimed because reanimated combatant creation, stat-block projection, caster control ownership, per-turn command assignment, task-following autonomy, control expiry, and recast reassertion belong to a companion-control lifecycle owner rather than generic Spell Invocation reducers.",
-        "tag": "unsupported-profile"
+        "deferredMechanics": [
+          {
+            "battleReadinessClosure": {
+              "kind": "companion-control-boundary",
+              "owner": "future owner of lasting spell-made creatures",
+              "reason": "Battle tracks rounds, and no creature a spell made is kept from one battle to the next, so nobody's 24 hours run out in one."
+            },
+            "mechanic": "control that ends after 24 hours, and casting the spell again to reassert it"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "companion-control-boundary",
+              "owner": "future Character Sheet owner of spell-made creatures",
+              "reason": "The Character Sheet doesn't record the creatures, so those still there when the battle ends don't start the next one beside their caster."
+            },
+            "mechanic": "keeping the creatures after the battle"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "companion-control-boundary",
+              "owner": "future stat-block trait owner",
+              "reason": "The Zombie's Stat Block runs without this trait, as it does for a Zombie that starts the battle."
+            },
+            "mechanic": "Undead Fortitude of the Zombie"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "companion-control-boundary",
+              "owner": "future stat-block reanimation owner",
+              "reason": "Only a character's battle setup carries the Stat Blocks that the spell needs."
+            },
+            "mechanic": "a Stat Block caster of the spell"
+          }
+        ],
+        "profileIds": [
+          "spell.invocation-creature-reanimation"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001"
+        ],
+        "selectedIdentityEvidenceDisposition": {
+          "owner": "battle-runtime deterministic Animate Dead admission owner",
+          "reason": "Focused runtime tests bind the authored SRD Unit identity to the supported subset; no selected-identity replay profile is claimed.",
+          "tag": "not-applicable"
+        },
+        "supportedMechanics": [
+          "casting over ten turns' Magic actions with Concentration, from the authored SRD Animate Dead Unit, spending a level-3-or-higher Spell Slot when the casting is complete",
+          "a Skeleton from bones or a Zombie from the corpse of a Medium or Small Humanoid, from remains within 10 feet, and up to two more creatures for each slot level above 3, each from remains of its own",
+          "the body of a creature that died in the battle becomes the Zombie, and can't be used or brought back to life again",
+          "each creature's Stat Block, Initiative count, turn, Hit Points and attacks",
+          "a Bonus Action gives any number of them within 60 feet the same orders, for their next turn or until complete (ASSUMPTIONS A216)",
+          "a creature without orders takes the Dodge action as its turn starts, and otherwise only moves"
+        ],
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [],
+      "evidence": [
+        {
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-animate-dead.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "SPELLS-L3-ANIMATE-DEAD"
+        }
+      ],
       "executableMechanics": true,
       "kind": "spell",
-      "profiles": [],
+      "profiles": [
+        {
+          "id": "spell.invocation-creature-reanimation",
+          "profileKind": "spell-invocation",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/reanimated-creature-combatants.ts",
+            "packages/battle-runtime/src/battle-reducer/reanimated-creatures.ts",
+            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-reanimation.ts",
+            "packages/battle-runtime/src/battle-reducer/summoned-creature-orders.ts"
+          ],
+          "sourceBoundary": "Battle runtime admits the spell by shape: an instantaneous spell with a casting time in minutes and a range in feet, whose every slot makes the same creatures, one form for each kind of remains, up to one count for the casting, and whose creatures act on their own Initiative count, Dodge without orders and take them for a Bonus Action within a distance. The Stat Block of each form comes from the caster's battle setup and is prepared before the battle; without it the spell isn't offered. The runtime owns the cast, the creatures' Stat Blocks, Initiative order, turns, Hit Points and attacks, the use of a body that died in the battle, the orders and the automatic Dodge (ASSUMPTIONS A216). The table says which other remains lie there, gives the creatures' ids, distances, ammunition and Initiative rolls, and decides what the orders say. A spell whose slots choose between creatures (Create Undead) isn't represented.",
+          "taskRefs": [
+            "SPELLS-L3-ANIMATE-DEAD-QNT",
+            "SPELLS-L3-ANIMATE-DEAD"
+          ],
+          "title": "Spell invocation makes creatures with catalog Stat Blocks out of remains, which its caster orders with a Bonus Action",
+          "verificationOwners": [
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-animate-dead.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/summoned-creature-orders.test.ts"
+            },
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/battle-runtime/src/reanimated-creatures.mbt.test.ts"
+            }
+          ]
+        }
+      ],
       "sourceRecordPath": "packages/surface/content/animate_dead.json",
+      "tablePlays": {
+        "isSubset": true,
+        "missing": [],
+        "status": "played",
+        "testPaths": [
+          "packages/mcp/src/animate-dead-played.test.ts"
+        ]
+      },
       "unitId": "animate_dead"
     },
     {
@@ -57047,19 +57296,140 @@
       },
       "claim": {
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "future illusion Spell Effect and table/presentation/perception owner",
-          "reason": "Major Image's represented runtime behavior is closed outside promoted battle runtime: a future illusion Spell Effect and table/presentation/perception owner must carry the illusion occurrence, Concentration or level-4+ until-dispelled duration, selected spot and 20-foot Cube bounds, caster Magic Action repositioning and content changes, physical-interaction reveal, Study/Investigation discovery, and per-observer see-through/faint sensory presentation without duplicating map, line-of-sight, object or creature presence, or believability state inside battle Spell Invocation reducers."
+          "kind": "table-spatial-derivation",
+          "owner": "battle-runtime illusory image owner plus table spatial owners",
+          "reason": "The runtime owns cast admission, the stored image with its duration, the Magic action that moves it, the Study action, and which creatures see through it. What the image shows, where it is, who touches it and what creatures do about it remain with the table."
         },
-        "reason": "Major Image is an SRD level-3 Spell Definition whose authored Surface record models Action Spell Slot casting, 120-foot point range, V/S/M fleece component, Concentration up to 10 minutes, a visible point-origin 20-foot Cube illusion, visual/sound/smell/temperature sensory channels, and the no-damage/no-conditions limit. RAW also requires caster Magic Action repositioning and content changes while within range, physical-interaction reveal, Study action Intelligence (Investigation) discovery against Spell Save DC, per-creature see-through and faint sensory qualities after discernment, and level-4+ Spell Slot duration until dispelled without Concentration. No promoted battle-runtime profile is claimed because full support needs an illusion Spell Effect and table/presentation/perception owner for depicted content, sensory believability, image movement and conversation, physical interaction, per-observer discerned state, and duration-kind substitution rather than generic Spell Invocation reducers or duplicated battle map/perception state.",
-        "tag": "unsupported-profile"
+        "deferredMechanics": [
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table presentation owner",
+              "reason": "The rules give the image no damage, no conditions and no numbers. A creature that takes it for real acts as its player or the Game Master decides."
+            },
+            "mechanic": "what the image shows, changes to it as it moves, its conversation, and what creatures do because of it"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "future glyph release owner",
+              "reason": "The glyph isn't offered Major Image to store."
+            },
+            "mechanic": "storing the spell in a Glyph of Warding"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table presentation owner",
+              "reason": "The runtime owns no positions, so the table shows the image or not. The runtime only stops a caster inside the aura from moving its image."
+            },
+            "mechanic": "an Antimagic Field hiding the part of an image inside its aura"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table spatial owner",
+              "reason": "Truesight has a range and the runtime owns no positions. The table reports such a creature with those that see through the image."
+            },
+            "mechanic": "Truesight seeing through an image by itself"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "future shared Metamagic and Ready owners",
+              "reason": "Neither Quickened Spell nor Ready takes this spell procedure yet."
+            },
+            "mechanic": "a Quickened casting, and Readying the casting or the move"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table presentation owner",
+              "reason": "The image is kept with its caster. A battle that removes the caster hands its effects to the table (ASSUMPTIONS A183)."
+            },
+            "mechanic": "an image without Concentration outlasting its caster's removal from the battle"
+          }
+        ],
+        "profileIds": [
+          "spell.invocation-illusory-image"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001"
+        ],
+        "selectedIdentityEvidenceDisposition": {
+          "owner": "battle-runtime deterministic Major Image admission owner",
+          "reason": "Focused runtime tests bind the authored SRD Unit identity to the supported subset; no selected-identity replay profile is claimed.",
+          "tag": "not-applicable"
+        },
+        "supportedMechanics": [
+          "Magic action casting from the authored SRD Major Image Unit, spending a level-3-or-higher Spell Slot, at a spot within 120 feet that the caster sees",
+          "Concentration for up to 10 minutes from a level 3 slot, and an image that lasts until dispelled without Concentration from a level 4 or higher slot",
+          "images that need no Concentration stand side by side, each with its own name",
+          "the caster's Magic action to move an image to another spot within 120 feet, while within 120 feet of the image",
+          "a creature's Study action with an Intelligence (Investigation) check against the spell save DC, after which that creature sees through the image",
+          "the table's report of the creatures to which physical interaction reveals the image, on any creature's turn",
+          "Dispel Magic ends an image"
+        ],
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [],
+      "evidence": [
+        {
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-major-image.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "SPELLS-L3-MAJOR-IMAGE"
+        }
+      ],
       "executableMechanics": true,
       "kind": "spell",
-      "profiles": [],
+      "profiles": [
+        {
+          "id": "spell.invocation-illusory-image",
+          "profileKind": "spell-invocation",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/illusory-image.ts",
+            "packages/battle-runtime/src/battle-reducer/illusory-image.ts",
+            "packages/battle-runtime/src/battle-reducer/illusory-image-commands.ts",
+            "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
+          ],
+          "sourceBoundary": "Battle runtime admits the spell by shape: a Spell Slot spell cast with an action that puts an illusion, no larger than a Cube, at a spot the caster sees within a fixed range, for a time that the slot level decides. The range, the Cube, each slot's duration and the Study action's check come from the record. The runtime owns the casting, the stored image with its Concentration, the Magic action that moves it, the Study action, and which creatures see through it. The table says how far the image and its spots are, what the image shows, which creatures physical interaction reveals it to, and what creatures do about it (ASSUMPTIONS A218).",
+          "taskRefs": [
+            "SPELLS-L3-MAJOR-IMAGE-QNT",
+            "SPELLS-L3-MAJOR-IMAGE"
+          ],
+          "title": "Spell invocation puts an image that every creature perceives at a spot the caster sees; the caster moves it with a Magic action, and each creature can see through it on its own",
+          "verificationOwners": [
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/battle-runtime/src/illusory-image.mbt.test.ts"
+            },
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/illusory-image.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-major-image.test.ts"
+            }
+          ]
+        }
+      ],
       "sourceRecordPath": "packages/surface/content/major_image.json",
+      "tablePlays": {
+        "isSubset": true,
+        "missing": [],
+        "status": "played",
+        "testPaths": [
+          "packages/mcp/src/major-image-played.test.ts"
+        ]
+      },
       "unitId": "major_image"
     },
     {
@@ -59453,9 +59823,9 @@
             "battleReadinessClosure": {
               "kind": "outside-battle-runtime",
               "owner": "future curse and spell effect removal owner",
-              "reason": "The runtime's Dispel Magic doesn't reach a curse yet, so a curse ends with its duration, its caster's Concentration or Remove Curse."
+              "reason": "Promoted battle runtime has no all-curses-ending or spell-ending cleanup, so a curse ends with its duration or its caster's Concentration."
             },
-            "mechanic": "ending the curse early with Dispel Magic"
+            "mechanic": "ending the curse early with Remove Curse, Dispel Magic or another effect that ends curses"
           }
         ],
         "profileIds": [
@@ -59473,8 +59843,7 @@
           "a Wisdom Saving Throw at the start of each of the target's turns, whose failure makes it take the Dodge action",
           "1d8 extra Necrotic damage when the caster damages the target with an attack roll or a spell",
           "Concentration up to 1 minute, or 10 minutes with a level 4 slot, and no Concentration for 8 hours, 24 hours or until dispelled with a level 5, 7 or 9 slot",
-          "only the most recent casting's curse applies to a creature cursed twice",
-          "Remove Curse ends the curse"
+          "only the most recent casting's curse applies to a creature cursed twice"
         ],
         "tag": "profile-subset-supported"
       },
@@ -59506,7 +59875,7 @@
             "packages/battle-runtime/src/battle-reducer/spell-curse-damage.ts",
             "packages/battle-runtime/src/battle-reducer/later-spell-damage.ts"
           ],
-          "sourceBoundary": "The runtime consumes an Action spell with Touch range on one creature, a Wisdom save, a curse occurrence whose options give Disadvantage on one ability's checks and saves, Disadvantage on attack rolls against the caster, a save at the start of each turn to avoid the Dodge action, or extra damage of a fixed roll when the caster damages it with an attack roll or a spell, and a duration that changes with the slot. It owns the target, the save, the curse choice, the Magic action and Spell Slot, the slot's duration and whether it needs Concentration, the rolls each curse reaches, the turn-start save and the forced Dodge, and the extra damage in every damage roll of the caster's attacks and spells that damages the creature (ASSUMPTIONS A130). Of one spell's castings on a creature only the most recent curse applies (ASSUMPTIONS A121). Remove Curse and lost Concentration end a curse early. The table says who is within reach.",
+          "sourceBoundary": "The runtime consumes an Action spell with Touch range on one creature, a Wisdom save, a curse occurrence whose options give Disadvantage on one ability's checks and saves, Disadvantage on attack rolls against the caster, a save at the start of each turn to avoid the Dodge action, or extra damage of a fixed roll when the caster damages it with an attack roll or a spell, and a duration that changes with the slot. It owns the target, the save, the curse choice, the Magic action and Spell Slot, the slot's duration and whether it needs Concentration, the rolls each curse reaches, the turn-start save and the forced Dodge, and the extra damage in every damage roll of the caster's attacks and spells that damages the creature (ASSUMPTIONS A130). Of one spell's castings on a creature only the most recent curse applies (ASSUMPTIONS A121). Nothing in battle ends curses early other than lost Concentration. The table says who is within reach.",
           "taskRefs": [
             "SPELLS-L3-BESTOW-CURSE"
           ],
@@ -59534,11 +59903,14 @@
       "sourceRecordPath": "packages/surface/content/bestow_curse.json",
       "tablePlays": {
         "isSubset": true,
-        "missing": [],
-        "status": "played",
-        "testPaths": [
-          "packages/mcp/src/remove-curse-played.test.ts"
-        ]
+        "missing": [
+          {
+            "place": "battle",
+            "profileId": "spell.invocation-bestow-curse"
+          }
+        ],
+        "status": "owed",
+        "testPaths": []
       },
       "unitId": "bestow_curse"
     },
@@ -62524,6 +62896,7 @@
           "packages/mcp/src/dispelled-charm-played.test.ts",
           "packages/mcp/src/gaseous-form-played.test.ts",
           "packages/mcp/src/magic-circle-play.test.ts",
+          "packages/mcp/src/major-image-played.test.ts",
           "packages/mcp/src/phantasmal-force-played.test.ts",
           "packages/mcp/src/resilient-sphere-played.test.ts",
           "packages/mcp/src/silence-play.test.ts",
@@ -64711,15 +65084,7 @@
           {
             "battleReadinessClosure": {
               "kind": "companion-control-boundary",
-              "owner": "future mounted combat and steed owner",
-              "reason": "Battle has no rider and mount state yet. The steed takes its turn as an unridden creature."
-            },
-            "mechanic": "riding the steed as a controlled mount"
-          },
-          {
-            "battleReadinessClosure": {
-              "kind": "companion-control-boundary",
-              "owner": "future mounted combat and steed owner",
+              "owner": "future steed owner",
               "reason": "No healing owner shares a spell's healing with a creature beside its target yet."
             },
             "mechanic": "Life Bond, which heals the steed when its caster regains Hit Points from a spell within 5 feet of it"
@@ -64727,7 +65092,7 @@
           {
             "battleReadinessClosure": {
               "kind": "companion-control-boundary",
-              "owner": "future mounted combat and steed owner",
+              "owner": "future steed owner",
               "reason": "The Surface record leaves these actions out, so the steed's Stat Block doesn't offer them."
             },
             "mechanic": "the Bonus Action of each creature type: Fell Glare, Fey Step and Healing Touch, which recharge after a Long Rest"
@@ -64761,7 +65126,8 @@
           "the Otherworldly Steed's Armor Class, Hit Points, Speeds and Slam for the level of the slot and the caster's spell attack modifier",
           "the steed's own turn on its caster's Initiative count, directly after the caster's (ASSUMPTIONS A215)",
           "another casting replaces the steed",
-          "the steed disappears when it drops to 0 Hit Points or its caster dies"
+          "the steed disappears when it drops to 0 Hit Points or its caster dies",
+          "its caster rides the steed as a controlled mount: mounting and dismounting, the steed's movement and its Dash, Disengage or Dodge on the caster's turn, and the saving throw against falling off (ASSUMPTIONS A213)"
         ],
         "tag": "profile-subset-supported"
       },
@@ -64825,7 +65191,8 @@
         "missing": [],
         "status": "played",
         "testPaths": [
-          "packages/mcp/src/find-steed-played.test.ts"
+          "packages/mcp/src/find-steed-played.test.ts",
+          "packages/mcp/src/mounted-combat-played.test.ts"
         ]
       },
       "unitId": "find_steed"
@@ -66189,11 +66556,14 @@
       "sourceRecordPath": "packages/surface/content/hex.json",
       "tablePlays": {
         "isSubset": false,
-        "missing": [],
-        "status": "played",
-        "testPaths": [
-          "packages/mcp/src/remove-curse-played.test.ts"
-        ]
+        "missing": [
+          {
+            "place": "battle",
+            "profileId": "spell.invocation-marked-damage-rider"
+          }
+        ],
+        "status": "owed",
+        "testPaths": []
       },
       "unitId": "hex"
     },
@@ -68478,7 +68848,7 @@
           "runtimeOwners": [
             "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
             "packages/battle-runtime/src/battle-reducer/phantasm.ts",
-            "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
+            "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
           ],
           "sourceBoundary": "Battle runtime admits the authored ongoing Surface record by shape: a Concentration spell cast with an action on one creature the caster can see, whose save, on a failure, creates a phantasmal illusion that only the target perceives, with one skill check on a Study action that ends it and fixed damage near it on the caster's turns. The range, duration, save ability, check, damage and its reach come from the record. The runtime owns the cast, the active effect, the Study action, the damage and its limit of once on each of the caster's turns. The table says what the phantasm looks like, whether it is dangerous and how far its target is from it (ASSUMPTIONS A207).",
           "taskRefs": [
@@ -68517,19 +68887,124 @@
       },
       "claim": {
         "battleReadinessClosure": {
-          "kind": "outside-runtime-presentation-exploration",
-          "owner": "runtime-detached table/spatial/exploration/economy owner",
-          "reason": "Plant Growth supplies table-facing terrain and agriculture facts, but promoted battle runtime does not own normal-plant area membership, excluded-area geometry, pathfinding or travel-pacing derivation through overgrown terrain, plant-world state, harvest timing, food yield, or settlement economy."
+          "kind": "table-spatial-derivation",
+          "owner": "battle-runtime movement cost area owner plus table spatial owner",
+          "reason": "The runtime owns spell admission, resource spend, the area's name and the price of movement. Where the area is, and how many feet of a path are inside it, are caller-supplied facts."
         },
-        "reason": "Plant Growth is authored and installed as an SRD Surface Spell Definition with a modal Action Overgrowth or 8-hour Enrichment casting, 150-foot range, V/S components, Instantaneous spell duration, Overgrowth point-origin 100-foot-radius Sphere, normal-plant overgrowth, 4-feet-per-1-foot movement cost, caster-chosen excluded areas of any size, and Enrichment half-mile-radius plant enrichment for 365 days with twice-normal harvested food yield and one Plant Growth benefit per year. Task 1 claims no promoted battle-runtime profile because normal-plant area membership, excluded-area geometry, pathfinding and movement-distance derivation through overgrown terrain, table-travel effects, plant-world state, harvest timing, food yield, and settlement economy are runtime-detached table/spatial/exploration/economy facts outside promoted battle Unit profiles.",
-        "tag": "unsupported-profile"
+        "deferredMechanics": [
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "downtime agriculture owner",
+              "reason": "Its casting time is 8 hours, and its richer harvest over 365 days changes nothing in a battle."
+            },
+            "mechanic": "Enrichment, cast over 8 hours"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table spatial owner",
+              "reason": "The battle keeps no map and no plants. The table says where the plants grow before it names the area."
+            },
+            "mechanic": "whether the area holds normal plants, and which areas the caster excludes"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "future readied movement cost area owner",
+              "reason": "The Ready action offers only the spell procedures it can release, and this one isn't among them."
+            },
+            "mechanic": "casting the spell as a Readied spell"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "table spatial owner",
+              "reason": "The question about a rolled sphere asks for no terrain, so the table rules on what the plants do to it."
+            },
+            "mechanic": "a Resilient Sphere rolled through the plants"
+          },
+          {
+            "battleReadinessClosure": {
+              "kind": "outside-battle-runtime",
+              "owner": "future battle setup movement cost area owner",
+              "reason": "The overgrown area outlasts a battle, but a battle starts without such areas and its setup has no field to name one."
+            },
+            "mechanic": "plants overgrown before the battle"
+          }
+        ],
+        "profileIds": [
+          "spell.invocation-movement-cost-area"
+        ],
+        "rawRequirementIds": [
+          "RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001"
+        ],
+        "selectedIdentityEvidenceDisposition": {
+          "owner": "battle-runtime deterministic Plant Growth admission owner",
+          "reason": "Plant Growth is a spell-slot casting with table-supplied area facts. Focused runtime tests bind the authored SRD Unit identity to the executable typed profile; no separate selected Unit identity replay was run.",
+          "tag": "not-applicable"
+        },
+        "supportedMechanics": [
+          "Magic action casting of Overgrowth from the authored SRD Plant Growth Unit, spending a level-3-or-higher Spell Slot",
+          "a 100-foot-radius Sphere on a point within 150 feet, less the areas the caster excludes, named by the table",
+          "each foot of movement inside the area costs 4 feet, with other extra feet added (ASSUMPTIONS A217)",
+          "the area stays for the rest of the battle, since the spell is Instantaneous"
+        ],
+        "tag": "profile-subset-supported"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [],
+      "evidence": [
+        {
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-plant-growth.test.ts",
+          "tag": "deterministic-admission-projection",
+          "taskId": "SPELLS-L3-PLANT-GROWTH"
+        }
+      ],
       "executableMechanics": true,
       "kind": "spell",
-      "profiles": [],
+      "profiles": [
+        {
+          "id": "spell.invocation-movement-cost-area",
+          "profileKind": "spell-invocation",
+          "qntOwners": [
+            "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt"
+          ],
+          "runtimeOwners": [
+            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/movement-cost-area.ts",
+            "packages/battle-runtime/src/battle-reducer/movement-areas.ts",
+            "packages/battle-runtime/src/battle-reducer/movement-path.ts"
+          ],
+          "sourceBoundary": "Battle runtime admits the authored modal activation Surface record by shape: an instantaneous spell with a mode cast as a Magic action, whose point-origin Sphere sets the feet of movement that each foot costs and lets the caster exclude areas. A mode that takes hours stays unowned. The runtime owns the casting, keeps the area for the rest of the battle and prices each foot the table reports inside it (ASSUMPTIONS A217). Where the plants are and what the caster excludes stay with the table.",
+          "taskRefs": [
+            "SPELLS-L3-PLANT-GROWTH-QNT",
+            "SPELLS-L3-PLANT-GROWTH"
+          ],
+          "title": "Spell invocation overgrows an area where each foot of movement costs more",
+          "verificationOwners": [
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/battle-runtime/src/movement-cost-area.mbt.test.ts"
+            },
+            {
+              "kind": "qnt-proof",
+              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area-examples.qnt"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-plant-growth.test.ts"
+            }
+          ]
+        }
+      ],
       "sourceRecordPath": "packages/surface/content/plant_growth.json",
+      "tablePlays": {
+        "isSubset": true,
+        "missing": [],
+        "status": "played",
+        "testPaths": [
+          "packages/mcp/src/plant-growth-played.test.ts"
+        ]
+      },
       "unitId": "plant_growth"
     },
     {
@@ -70145,123 +70620,19 @@
       },
       "claim": {
         "battleReadinessClosure": {
-          "kind": "table-spatial-derivation",
-          "owner": "battle-runtime curse removal owner plus table target-fact owner",
-          "reason": "The runtime owns spell admission, resource spend and the end of the curses it keeps. What the caster touches is a caller-supplied target fact."
+          "kind": "outside-battle-runtime",
+          "owner": "future all-curses-ending cleanup and magic-item Attunement owner",
+          "reason": "Remove Curse supplies table-facing all-curses-ending and cursed-item Attunement source facts. Bestow Curse supplies a shared curse-occurrence removal boundary, but promoted battle runtime does not yet own generic all-curses-ending cleanup across active curse occurrences, curse persistence on cursed magic items, or Attunement mutation for cursed objects."
         },
-        "deferredMechanics": [
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "character inventory magic-item Attunement owner",
-              "reason": "A battle keeps no curse on an object, and has no way to end a living owner's Attunement to one item. The battle spends the casting, and the table applies what the touch does."
-            },
-            "mechanic": "ending a curse on an object, and breaking the owner's Attunement to a cursed magic item"
-          },
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "character sheet Geas and Modify Memory owners",
-              "reason": "Neither spell runs in a battle. The Character Sheet's own procedures say what Remove Curse does to them."
-            },
-            "mechanic": "ending Geas and restoring the memory that Modify Memory changed"
-          },
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "future Stat Block curse owner",
-              "reason": "The catalog keeps these curses as text and the battle records none of them, so the table ends them."
-            },
-            "mechanic": "ending a curse that a Stat Block confers, such as a Mummy's Rotting Fist"
-          },
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "future familiar object touch owner",
-              "reason": "A familiar delivers the touch to a creature. No table fact says yet that a familiar touches an object."
-            },
-            "mechanic": "touching an object through a familiar"
-          },
-          {
-            "battleReadinessClosure": {
-              "kind": "outside-battle-runtime",
-              "owner": "future readied curse removal owner",
-              "reason": "The Ready action offers only the spell procedures it can release, and curse removal isn't among them."
-            },
-            "mechanic": "casting the spell as a Readied spell"
-          }
-        ],
-        "profileIds": [
-          "spell.invocation-curse-removal"
-        ],
-        "rawRequirementIds": [
-          "RAW-QCORE10-SPELL-PROCEDURE-PROFILES-001"
-        ],
-        "selectedIdentityEvidenceDisposition": {
-          "owner": "battle-runtime deterministic Remove Curse admission owner",
-          "reason": "Remove Curse is a spell-slot casting with table-supplied target facts. Focused runtime tests bind the authored SRD Unit identity to the executable typed profile; no separate selected Unit identity replay was run.",
-          "tag": "not-applicable"
-        },
-        "supportedMechanics": [
-          "Magic action casting from the authored SRD Remove Curse Unit, spending a level-3-or-higher Spell Slot",
-          "one touched creature, the caster included, or one touched object, through caller-supplied target facts",
-          "every curse of Bestow Curse and Hex on the creature ends, and its caster's Concentration with it (ASSUMPTIONS A220)",
-          "spells on the creature that aren't curses, and curses on other creatures, go on"
-        ],
-        "tag": "profile-subset-supported"
+        "reason": "Remove Curse is authored and installed as an SRD Surface Spell Definition with Magic Action Spell Slot casting, Touch range, V/S components, Instantaneous duration, one creature-or-object target, all-curse ending source facts, and cursed magic item Attunement-breaking source facts. No promoted battle-runtime profile is claimed because promoted runtime still lacks an all-curses-ending cleanup owner for shared curse occurrences, and cursed magic item Attunement mutation belongs to a future curse or magic-item owner rather than this catalog admission task.",
+        "tag": "unsupported-profile"
       },
       "collectionId": "srd-5.2.1",
-      "evidence": [
-        {
-          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-remove-curse.test.ts",
-          "tag": "deterministic-admission-projection",
-          "taskId": "SPELLS-L3-REMOVE-CURSE"
-        }
-      ],
+      "evidence": [],
       "executableMechanics": true,
       "kind": "spell",
-      "profiles": [
-        {
-          "id": "spell.invocation-curse-removal",
-          "profileKind": "spell-invocation",
-          "qntOwners": [
-            "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt"
-          ],
-          "runtimeOwners": [
-            "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/curse-removal.ts",
-            "packages/battle-runtime/src/battle-reducer/spell-curse-end.ts"
-          ],
-          "sourceBoundary": "Battle runtime admits the authored activation Surface record by shape: a Magic action, touch, instantaneous spell whose one phase ends all curses on one creature or object. The runtime owns the casting and ends the curses it keeps on the touched creature, those of Bestow Curse and Hex, with the Concentration that kept them up (ASSUMPTIONS A220). It keeps no curse on an object and can't end one item's Attunement, so what the touch does to a cursed magic item stays with the table.",
-          "taskRefs": [
-            "SPELLS-L3-REMOVE-CURSE-QNT",
-            "SPELLS-L3-REMOVE-CURSE"
-          ],
-          "title": "Spell invocation ends every curse on a touched creature",
-          "verificationOwners": [
-            {
-              "kind": "focused-mbt",
-              "ownerPath": "packages/battle-runtime/src/curse-removal.mbt.test.ts"
-            },
-            {
-              "kind": "qnt-proof",
-              "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal-examples.qnt"
-            },
-            {
-              "kind": "runtime-test",
-              "ownerPath": "packages/battle-runtime/src/unit-profile-admission-remove-curse.test.ts"
-            }
-          ]
-        }
-      ],
+      "profiles": [],
       "sourceRecordPath": "packages/surface/content/remove_curse.json",
-      "tablePlays": {
-        "isSubset": true,
-        "missing": [],
-        "status": "played",
-        "testPaths": [
-          "packages/mcp/src/remove-curse-played.test.ts"
-        ]
-      },
       "unitId": "remove_curse"
     },
     {
@@ -73566,6 +73937,7 @@
         "missing": [],
         "status": "played",
         "testPaths": [
+          "packages/mcp/src/animate-dead-played.test.ts",
           "packages/mcp/src/blink-played.test.ts",
           "packages/mcp/src/daylight-and-darkness.test.ts",
           "packages/mcp/src/fighter-two-extra-attacks-play.test.ts",
@@ -73573,13 +73945,14 @@
           "packages/mcp/src/gaseous-form-played.test.ts",
           "packages/mcp/src/limited-use-outside-battle.test.ts",
           "packages/mcp/src/magic-circle-play.test.ts",
+          "packages/mcp/src/major-image-played.test.ts",
           "packages/mcp/src/monk-unarmored-movement-speed.test.ts",
           "packages/mcp/src/named-hit-uses-play.test.ts",
           "packages/mcp/src/phantasmal-force-played.test.ts",
+          "packages/mcp/src/plant-growth-played.test.ts",
           "packages/mcp/src/primal-knowledge-battle-checks.test.ts",
           "packages/mcp/src/prone-after-battle-play.test.ts",
           "packages/mcp/src/radiant-strikes-play.test.ts",
-          "packages/mcp/src/remove-curse-played.test.ts",
           "packages/mcp/src/resilient-sphere-played.test.ts",
           "packages/mcp/src/silence-play.test.ts",
           "packages/mcp/src/suggestion-played.test.ts"
@@ -75907,11 +76280,14 @@
       "sourceRecordPath": "packages/surface/content/eldritch_blast.json",
       "tablePlays": {
         "isSubset": false,
-        "missing": [],
-        "status": "played",
-        "testPaths": [
-          "packages/mcp/src/remove-curse-played.test.ts"
-        ]
+        "missing": [
+          {
+            "place": "battle",
+            "profileId": "spell.invocation-independent-attack-sequence"
+          }
+        ],
+        "status": "owed",
+        "testPaths": []
       },
       "unitId": "eldritch_blast"
     },
@@ -78325,14 +78701,11 @@
       "sourceRecordPath": "packages/surface/content/magic_item_potions_of_healing.json",
       "tablePlays": {
         "isSubset": false,
-        "missing": [
-          {
-            "place": "battle",
-            "profileId": "magic-item.owned-consumable-healing"
-          }
-        ],
-        "status": "owed",
-        "testPaths": []
+        "missing": [],
+        "status": "played",
+        "testPaths": [
+          "packages/mcp/src/potion-of-healing-created-play.test.ts"
+        ]
       },
       "unitId": "potion_of_healing"
     },

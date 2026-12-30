@@ -256,6 +256,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Use when a creature whose trait names a light enters or leaves that light: sunlight for a trait such as Sunlight Sensitivity, Bright Light for one such as Light Sensitivity. Report whether the creature is in the light the act names. A battle starts with no creature reported in either, so report it at the start when it already is. Report between actions, before a roll the light changes.",
   },
+  report_revealed_illusion: {
+    family: "events",
+    description:
+      "Use when physical interaction reveals that an image such as Major Image's is an illusion, for things can pass through it, or when a creature with Truesight sees it. Report every creature that sees through it: those already reported, those that touched the image or saw something pass through it, and those whose Truesight reaches it. It costs no action.",
+  },
   report_ready_trigger: {
     family: "events",
     description:
@@ -307,20 +312,40 @@ export const CHATGPT_BATTLE_TOOLS = {
     description:
       "Use when a monster that is attached to a creature spends 5 feet of its movement to detach itself. It can't move in any other way before it does.",
   },
+  mount_or_dismount: {
+    family: "battleActions",
+    description:
+      "Use when the active combatant gets on a mount within 5 feet that can carry it, or off the mount it rides. Either costs movement equal to half its Speed.",
+  },
+  direct_mount: {
+    family: "battleActions",
+    description:
+      "Use when the active combatant directs the mount it rides, on its own turn: to move, to stand up from Prone, or to take its one action, which is Dash, Disengage or Dodge.",
+  },
+  stay_mounted: {
+    family: "battleActions",
+    description:
+      "Use when the battle's only act is a rider's saving throw against falling off its mount, after the mount was moved against its will or either of them was knocked Prone. Request the DC 10 Dexterity saving throw's roll.",
+  },
   stanch_wound: {
     family: "battleActions",
     description:
       "Use when a combatant takes an action to stanch a wound that keeps losing Hit Points, its own or that of a creature within 5 feet.",
   },
-  study_phantasm: {
+  study_illusion: {
     family: "battleActions",
     description:
-      "Use when a combatant takes the Study action to examine a phantasm that a spell put in its mind. The check that the hole names, against the caster's spell save DC, sees through it, which ends the spell.",
+      "Use when a combatant takes the Study action to examine an illusion that a spell made: a phantasm in its own mind, or an image that others see too. The check that the hole names, against the caster's spell save DC, sees through it. That ends a phantasm's spell; an image stays for the other creatures.",
   },
   deal_phantasm_damage: {
     family: "battleActions",
     description:
       "Use when the active combatant has the phantasm of its spell deal its damage to the creature that perceives it, once on each of the caster's turns. It takes no action. The table says whether the phantasm is a dangerous creature or a hazard, and how far the target is from it.",
+  },
+  order_creatures: {
+    family: "battleActions",
+    description:
+      "Use when the active combatant takes a Bonus Action to give orders to the creatures that its spell made (Animate Dead). The orders are for their next turn, or stand until others replace them. Without orders such a creature Dodges and moves only to avoid harm.",
   },
   stand_up: {
     family: "battleActions",

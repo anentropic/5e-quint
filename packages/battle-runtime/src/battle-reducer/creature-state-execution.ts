@@ -289,6 +289,7 @@ const activeEffectOccurrenceSpatialProjectionHandlers = {
   magicalDarknessPointOrigin: areaActiveEffectOccurrence,
   creatureTypeWardedArea: areaActiveEffectOccurrence,
   soundlessArea: areaActiveEffectOccurrence,
+  illusoryImage: areaActiveEffectOccurrence,
   directionalPersistentArea: spatialProjectionHandler("line", (line) => ({
     spatialClass: "line" as const,
     location: {
@@ -445,6 +446,9 @@ export function combatantSnapshot(
   const common: Omit<BattleCreatureSnapshot, "origin"> = {
     combatantId: combatant.combatantId,
     ...optionalProperty("summonerId", combatant.summoning?.summonerId),
+    ...optionalProperty("orders", combatant.summoning?.command?.orders),
+    ...optionalProperty("bodyReanimated", combatant.bodyReanimated),
+    ...optionalProperty("mountId", combatant.riding?.mountId),
     initiative: combatant.initiative,
     hp: combatant.hp,
     maxHp: effectiveHitPointMaximum(combatant),

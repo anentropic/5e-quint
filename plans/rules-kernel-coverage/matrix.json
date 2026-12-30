@@ -1,18 +1,18 @@
 {
   "summary": {
-    "total": 300,
-    "covered": 283,
+    "total": 303,
+    "covered": 286,
     "open": 10,
     "nonSemantic": 7,
     "byRuntime": {
       "shared-algebras": 1,
-      "battle": 252,
+      "battle": 255,
       "character-creation": 22,
       "character-sheet": 21,
       "character-battle": 4
     },
     "byStatus": {
-      "covered": 283,
+      "covered": 286,
       "needs-qnt-owner": 5,
       "needs-parity-witness": 5,
       "needs-surface-evidence": 0,
@@ -21,16 +21,16 @@
     }
   },
   "battleHoleFrontierSummary": {
-    "total": 268,
+    "total": 274,
     "bySubject": {
-      "battle-hole-family": 140,
-      "battle-fill-kind": 81,
+      "battle-hole-family": 144,
+      "battle-fill-kind": 83,
       "battle-subject-kind": 47
     },
     "byClassification": {
       "semantic-frontier": 196,
       "deterministic-boundary-projection": 0,
-      "table-owned-fact": 72,
+      "table-owned-fact": 78,
       "unsupported-dead-branch": 0
     }
   },
@@ -9873,37 +9873,6 @@
       "title": "Spell curses a creature that fails its save with the one curse the caster picks, for as long as the slot's level gives, and only the most recent casting's curse applies"
     },
     {
-      "id": "BATTLE.SPELL.CURSE_REMOVAL",
-      "kind": "active-effect-lifecycle",
-      "parityWitnesses": [
-        {
-          "kind": "focused-mbt",
-          "ownerPath": "packages/battle-runtime/src/curse-removal.mbt.test.ts",
-          "qntSpecPath": "packages/battle-runtime/battle-runtime-curse-removal.mbt.qnt",
-          "stepAction": "step"
-        },
-        {
-          "kind": "contract-test",
-          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-remove-curse.test.ts"
-        }
-      ],
-      "profiles": ["spell.invocation-curse-removal"],
-      "qntOwners": [
-        "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt"
-      ],
-      "runtime": "battle",
-      "runtimeOwners": [
-        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/curse-removal.ts",
-        "packages/battle-runtime/src/battle-reducer/spell-curse-end.ts"
-      ],
-      "status": "covered",
-      "surfaceEvidence": [
-        ".references/srd-5.2.1/spells.md#Remove Curse",
-        ".references/srd-5.2.1/rules-glossary.md#Curses"
-      ],
-      "title": "Battle spell ends every curse on the creature it touches, with the Concentration that kept the curse up, and no other spell"
-    },
-    {
       "id": "BATTLE.SPELL.DOMINATION",
       "kind": "active-effect-lifecycle",
       "parityWitnesses": [
@@ -10512,6 +10481,77 @@
       "title": "Battle spell brings a creature with a printed Stat Block into the battle on its caster's Initiative count, replaces the one an earlier casting brought, and takes it away at 0 Hit Points or when its caster dies"
     },
     {
+      "id": "BATTLE.SPELL.CREATURE_REANIMATION",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-animate-dead.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/summoned-creature-orders.test.ts"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/reanimated-creatures.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-reanimated-creatures.mbt.qnt",
+          "stepAction": "step"
+        }
+      ],
+      "profiles": ["spell.invocation-creature-reanimation"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt",
+        "packages/battle-runtime/battle-runtime-reanimated-creatures.mbt.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/reanimated-creature-combatants.ts",
+        "packages/battle-runtime/src/battle-reducer/reanimated-creatures.ts",
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/creature-reanimation.ts",
+        "packages/battle-runtime/src/battle-reducer/summoned-creature-orders.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Animate Dead",
+        ".references/srd-5.2.1/playing-the-game.md#Initiative"
+      ],
+      "title": "Battle spell makes creatures with catalog Stat Blocks out of remains, each on its own Initiative count, which Dodge on their turns until their maker orders them with a Bonus Action"
+    },
+    {
+      "id": "BATTLE.MOVEMENT.MOUNTED_COMBAT",
+      "kind": "state-transition",
+      "parityWitnesses": [
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/mounted-combat.test.ts"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/mounted-combat.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-mounted-combat.mbt.qnt",
+          "stepAction": "step"
+        }
+      ],
+      "profiles": ["spell.invocation-creature-summoning"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/mounted-combat.qnt",
+        "packages/battle-runtime/battle-runtime-mounted-combat.mbt.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/mounted-combat.ts",
+        "packages/battle-runtime/src/battle-reducer/mounted-combat-procedures.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/playing-the-game.md#Mounted Combat",
+        ".references/srd-5.2.1/spells.md#Find Steed",
+        "UBIQUITOUS_LANGUAGE.md#Mounted Combat"
+      ],
+      "title": "A caster rides the steed its spell summoned: mounting and dismounting for half its Speed, directing the mount's movement and its one action, whose turn the mount takes, and the saving throw against falling off"
+    },
+    {
       "id": "BATTLE.SPELL.ENCLOSING_BARRIER",
       "kind": "active-effect-lifecycle",
       "parityWitnesses": [
@@ -10604,7 +10644,7 @@
       "runtimeOwners": [
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/save-gated-phantasm.ts",
         "packages/battle-runtime/src/battle-reducer/phantasm.ts",
-        "packages/battle-runtime/src/battle-reducer/study-phantasm.ts"
+        "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
       ],
       "status": "covered",
       "surfaceEvidence": [
@@ -10648,6 +10688,40 @@
       "status": "covered",
       "surfaceEvidence": [".references/srd-5.2.1/spells.md#Silence"],
       "title": "Battle spell's soundless area gives the creatures entirely inside it Immunity to Thunder damage and the Deafened condition, and no spell with a Verbal component can be cast there"
+    },
+    {
+      "id": "BATTLE.SPELL.ILLUSORY_IMAGE",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/illusory-image.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-illusory-image.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/illusory-image.test.ts"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-major-image.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-illusory-image"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/illusory-image.ts",
+        "packages/battle-runtime/src/battle-reducer/illusory-image.ts",
+        "packages/battle-runtime/src/battle-reducer/illusory-image-commands.ts",
+        "packages/battle-runtime/src/battle-reducer/study-illusion.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [".references/srd-5.2.1/spells.md#Major Image"],
+      "title": "Battle spell puts an image that every creature perceives at a spot its caster sees: the caster moves it with a Magic action, and each creature sees through it on its own after a Study action or physical interaction"
     },
     {
       "id": "BATTLE.SPELL.ACCOMPANIED_TELEPORTATION",
@@ -10750,6 +10824,38 @@
         "UBIQUITOUS_LANGUAGE.md#Spellcasting"
       ],
       "title": "Battle spell rolls a die at the end of each of its caster's turns, and on a high roll takes the caster to the Ethereal Plane, out of reach, until the start of its next turn or the end of the spell"
+    },
+    {
+      "id": "BATTLE.SPELL.MOVEMENT_COST_AREA",
+      "kind": "active-effect-lifecycle",
+      "parityWitnesses": [
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/movement-cost-area.mbt.test.ts",
+          "qntSpecPath": "packages/battle-runtime/battle-runtime-movement-cost-area.mbt.qnt",
+          "stepAction": "step"
+        },
+        {
+          "kind": "contract-test",
+          "ownerPath": "packages/battle-runtime/src/unit-profile-admission-plant-growth.test.ts"
+        }
+      ],
+      "profiles": ["spell.invocation-movement-cost-area"],
+      "qntOwners": [
+        "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt"
+      ],
+      "runtime": "battle",
+      "runtimeOwners": [
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/movement-cost-area.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-areas.ts",
+        "packages/battle-runtime/src/battle-reducer/movement-path.ts"
+      ],
+      "status": "covered",
+      "surfaceEvidence": [
+        ".references/srd-5.2.1/spells.md#Plant Growth",
+        ".references/srd-5.2.1/rules-glossary.md#Difficult Terrain"
+      ],
+      "title": "Battle spell's area sets what each foot of movement through it costs, for the rest of the battle"
     }
   ],
   "battleHoleFrontier": [
@@ -11091,6 +11197,18 @@
       "holeKind": "targetSpatialFacts",
       "id": "BattleAttachedMonsterReachFactsHole",
       "reason": "Whether another creature is within 5 feet of an attached monster is table spatial evidence. The battle only checks that the fact names that creature and that monster before the creature's action detaches it.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.MOVEMENT.MOUNTED_COMBAT"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "targetSpatialFacts",
+      "id": "BattleMountReachFactsHole",
+      "reason": "Whether a rider is within 5 feet of the creature it mounts is table spatial evidence. The battle only checks that the fact names that rider and that mount before the rider gets on.",
       "subject": "battle-hole-family"
     },
     {
@@ -11796,12 +11914,13 @@
         "BATTLE.ABILITY_CHECK.CHOICE_AND_SEARCH_HOLES",
         "BATTLE.STAT_BLOCK.WOUND_ON_HIT",
         "BATTLE.STAT_BLOCK.ATTACH_ON_HIT",
-        "BATTLE.SPELL.PHANTASM"
+        "BATTLE.SPELL.PHANTASM",
+        "BATTLE.SPELL.ILLUSORY_IMAGE"
       ],
       "followUpTaskIds": [],
       "holeKind": "abilityCheck",
       "id": "BattleAbilityCheckHole",
-      "reason": "Ability Check totals are caller roll facts, but total-vs-DC success and reducer consequences are semantic ownership for Hide, Search, spell-restraint escape, stanching a wound, detaching a monster, seeing through a phantasm, and similar checks. Table prerequisites, vicinity, and spatial witnesses remain boundary facts.",
+      "reason": "Ability Check totals are caller roll facts, but total-vs-DC success and reducer consequences are semantic ownership for Hide, Search, spell-restraint escape, stanching a wound, detaching a monster, seeing through a phantasm or an image, and similar checks. Table prerequisites, vicinity, and spatial witnesses remain boundary facts.",
       "subject": "battle-hole-family"
     },
     {
@@ -13529,6 +13648,18 @@
     },
     {
       "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.ILLUSORY_IMAGE"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "targetSpatialFacts",
+      "id": "BattleIllusoryImageMoveFactsHole",
+      "reason": "The table says how far the caster is from its image and from the image's new spot. The battle keeps no positions; it checks both distances against the spell's range.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
       "coveredByObligationIds": ["BATTLE.TABLE.HOLE_FACT_BOUNDARIES"],
       "followUpTaskIds": [],
       "holeKind": "frightenedSourceSight",
@@ -13638,6 +13769,54 @@
       "followUpTaskIds": [],
       "id": "summonedCreaturePlacement",
       "reason": "The table answers with the creature's id, its form and its space; the reducer checks the form, the distance and that the id is free, and doesn't derive occupancy or coordinates.",
+      "subject": "battle-fill-kind"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.CREATURE_REANIMATION"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "reanimatedCreatures",
+      "id": "BattleReanimatedCreaturesHole",
+      "reason": "Which remains lie in range, how far off they are, the new creatures' ids and ammunition, and the bare Initiative rolls are caller/table facts. The creature reanimation obligation owns the count, the forms, which bodies of the battle can be used, and where the creatures stand in the Initiative order.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.CREATURE_REANIMATION"
+      ],
+      "fillKind": "reanimatedCreatures",
+      "followUpTaskIds": [],
+      "id": "reanimatedCreatures",
+      "reason": "The table answers with each new creature's id, form, remains, distance and ammunition, and a d20 for each form; the reducer checks them against the hole, and doesn't derive which remains lie there.",
+      "subject": "battle-fill-kind"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.CREATURE_REANIMATION"
+      ],
+      "followUpTaskIds": [],
+      "holeKind": "summonedCreatureOrders",
+      "id": "BattleSummonedCreatureOrdersHole",
+      "reason": "How far each creature is from the one who gives orders, and what the orders say, are caller/table facts. The creature reanimation obligation owns whom the caster can order, within what distance, and how long the orders last.",
+      "subject": "battle-hole-family"
+    },
+    {
+      "classification": "table-owned-fact",
+      "coveredByObligationIds": [
+        "BATTLE.TABLE.HOLE_FACT_BOUNDARIES",
+        "BATTLE.SPELL.CREATURE_REANIMATION"
+      ],
+      "fillKind": "summonedCreatureOrders",
+      "followUpTaskIds": [],
+      "id": "summonedCreatureOrders",
+      "reason": "The table answers with the creatures that get the orders, their distances and whether the orders last one turn or until complete; the reducer checks the creatures and the distances, and doesn't derive the content of the orders.",
       "subject": "battle-fill-kind"
     },
     {
@@ -14915,10 +15094,6 @@
       "profileId": "spell.invocation-bestow-curse"
     },
     {
-      "obligationIds": ["BATTLE.SPELL.CURSE_REMOVAL"],
-      "profileId": "spell.invocation-curse-removal"
-    },
-    {
       "obligationIds": ["BATTLE.SPELL.DOMINATION"],
       "profileId": "spell.invocation-domination"
     },
@@ -15049,8 +15224,15 @@
       "profileId": "unit-feature.giant-ancestry-damage-taken"
     },
     {
-      "obligationIds": ["BATTLE.SPELL.CREATURE_SUMMONING"],
+      "obligationIds": [
+        "BATTLE.SPELL.CREATURE_SUMMONING",
+        "BATTLE.MOVEMENT.MOUNTED_COMBAT"
+      ],
       "profileId": "spell.invocation-creature-summoning"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.CREATURE_REANIMATION"],
+      "profileId": "spell.invocation-creature-reanimation"
     },
     {
       "obligationIds": ["BATTLE.SPELL.ENCLOSING_BARRIER"],
@@ -15069,12 +15251,20 @@
       "profileId": "spell.invocation-soundless-area"
     },
     {
+      "obligationIds": ["BATTLE.SPELL.ILLUSORY_IMAGE"],
+      "profileId": "spell.invocation-illusory-image"
+    },
+    {
       "obligationIds": ["BATTLE.SPELL.ACCOMPANIED_TELEPORTATION"],
       "profileId": "spell.invocation-accompanied-teleportation"
     },
     {
       "obligationIds": ["BATTLE.SPELL.CREATURE_TYPE_WARDED_AREA"],
       "profileId": "spell.invocation-creature-type-warded-area"
+    },
+    {
+      "obligationIds": ["BATTLE.SPELL.MOVEMENT_COST_AREA"],
+      "profileId": "spell.invocation-movement-cost-area"
     }
   ],
   "qntOwnerRoles": [
@@ -20053,18 +20243,6 @@
       "role": "proof-only"
     },
     {
-      "evidence": "Pure rules for which spells on a creature a curse-ending touch ends, and whose Concentration ends with them.",
-      "obligationIds": ["BATTLE.SPELL.CURSE_REMOVAL"],
-      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt",
-      "role": "semantic-core"
-    },
-    {
-      "evidence": "Run-block evidence for a creature with two curses and a mark that isn't one, curses on two creatures, and a new Concentration spell.",
-      "obligationIds": [],
-      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal-examples.qnt",
-      "role": "proof-only"
-    },
-    {
       "evidence": "Models one casting on one creature: the save against the cast and its Advantage, the save each time the creature takes damage, how long each slot's Concentration can last, and how the spell ends.",
       "obligationIds": ["BATTLE.SPELL.DOMINATION"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-domination.qnt",
@@ -20569,6 +20747,12 @@
       "role": "mbt-fixture"
     },
     {
+      "evidence": "Random turns of a caster, the creatures it makes and a monster: a casting from each kind of remains and each wrong one, orders for one turn or until complete from near and too far away, hits that kill any of them, and the automatic Dodge, checked against the reanimation model through the acts that the battle offers.",
+      "obligationIds": ["BATTLE.SPELL.CREATURE_REANIMATION"],
+      "ownerPath": "packages/battle-runtime/battle-runtime-reanimated-creatures.mbt.qnt",
+      "role": "mbt-fixture"
+    },
+    {
       "evidence": "The Web rules that the focused MBT compares with the battle: casting, saves, Restrained, escape, Dodge, movement and duration.",
       "obligationIds": ["BATTLE.SPELL.WEB_RESTRAINT_HAZARD_LIFECYCLE"],
       "ownerPath": "packages/battle-runtime/battle-runtime-web-battle.qnt",
@@ -20584,6 +20768,36 @@
       "evidence": "Run-block evidence for both ends of the forms and the range, a taken id, the Initiative order after a casting, a replacement under a new and under the same id, another spell and another caster that replace nothing, and leaving at 0 Hit Points or the summoner's death only when the spell says so.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-summoning-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Models which castings of a reanimating spell are legal (the slot's count, the form for each kind of remains, the range, a usable body, a free id and one Initiative roll for each form), each new creature's place in the Initiative order, which body is used up, whom the caster can order, how long orders last, and which creature Dodges as its turn starts.",
+      "obligationIds": ["BATTLE.SPELL.CREATURE_REANIMATION"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for the range, forms and names, living, Beast, used and missing bodies, the slot's count, missing, extra and repeated Initiative rolls, a tie in the Initiative order, orders to a dead, distant or foreign creature, the automatic Dodge, and orders that end with the turn, stand or are replaced.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Random turns of a caster, its steed and a foe: mounting, dismounting, directing the steed, dropping Prone and standing up, an Incapacitated rider, Shoves that push either of them or knock it Prone, and the saves against falling off, checked against the mounted combat model through the acts that the battle offers.",
+      "obligationIds": ["BATTLE.MOVEMENT.MOUNTED_COMBAT"],
+      "ownerPath": "packages/battle-runtime/battle-runtime-mounted-combat.mbt.qnt",
+      "role": "mbt-fixture"
+    },
+    {
+      "evidence": "Models one rider and its mount: when it can mount and dismount and what that costs, the movement and the one action the mount has on its rider's turn, whether the mount still takes a turn of its own, and when a rider owes the saving throw against falling off and what it settles.",
+      "obligationIds": ["BATTLE.MOVEMENT.MOUNTED_COMBAT"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/mounted-combat.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for what mounting takes, a mount that moves and acts on the turn it is mounted, its three actions, mounting twice in a turn, which mounts have a turn of their own, an Incapacitated rider, a Prone mount, what asks for the saving throw against falling off, and both of its results.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/mounted-combat-examples.qnt",
       "role": "proof-only"
     },
     {
@@ -20647,6 +20861,18 @@
       "role": "proof-only"
     },
     {
+      "evidence": "Pure rules for how long an image lasts by its Spell Slot, the spots it can appear at and move to, the images that a new Concentration ends, and which creatures see through an image after a Study check or physical interaction.",
+      "obligationIds": ["BATTLE.SPELL.ILLUSORY_IMAGE"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for each slot level, spots at and beyond the range, two casters' Concentrations, images that stand side by side, a check at and below the save DC, touch by the caster and by others, a dispelled image, and the last round.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image-examples.qnt",
+      "role": "proof-only"
+    },
+    {
       "evidence": "Models which teleports the spell can make (its range, and a willing companion near the caster at both ends), that one blocked space fails both travellers' teleportation, and what each traveller comes out with: its destination, or its old place and the shared roll's damage, in the order the caster chooses and with a Warding Bond of the caster on its companion or without one.",
       "obligationIds": ["BATTLE.SPELL.ACCOMPANIED_TELEPORTATION"],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-accompanied-teleportation.qnt",
@@ -20674,6 +20900,18 @@
       "evidence": "Run-block evidence for every pair of source and target in both directions, creatures of other types, willing, forced and magical crossings with both outcomes of the save, and the last round of the ward for each slot level.",
       "obligationIds": [],
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-type-warded-area-core-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "evidence": "Pure rules for what a walk through areas with a price per foot costs, and which reports of such a walk are refused.",
+      "obligationIds": ["BATTLE.SPELL.MOVEMENT_COST_AREA"],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "evidence": "Run-block evidence for walks inside, partly inside and outside such areas, through two areas, on Difficult Terrain, and for reports that don't fit.",
+      "obligationIds": [],
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area-examples.qnt",
       "role": "proof-only"
     }
   ],
@@ -22540,6 +22778,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/mounted-combat-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/mounted-combat.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/movement-spatial-grapple-inductive.qnt",
       "role": "proof-only"
     },
@@ -22845,6 +23093,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-creature-summoning-examples.qnt",
       "role": "proof-only"
     },
@@ -22871,16 +23129,6 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-core.qnt",
-      "role": "semantic-core"
-    },
-    {
-      "classification": "qnt-owner-role",
-      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal-examples.qnt",
-      "role": "proof-only"
-    },
-    {
-      "classification": "qnt-owner-role",
-      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt",
       "role": "semantic-core"
     },
     {
@@ -23001,6 +23249,16 @@
     },
     {
       "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-independent-attack-sequence-core.qnt",
       "role": "semantic-core"
     },
@@ -23057,6 +23315,16 @@
     {
       "classification": "qnt-owner-role",
       "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-mist-cloud-form.qnt",
+      "role": "semantic-core"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area-examples.qnt",
+      "role": "proof-only"
+    },
+    {
+      "classification": "qnt-owner-role",
+      "ownerPath": "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt",
       "role": "semantic-core"
     },
     {
@@ -31791,28 +32059,6 @@
     {
       "blockedBy": [],
       "generatorSubset": [
-        "record",
-        "set",
-        "set-operators",
-        "exists",
-        "filter",
-        "pure-def",
-        "bool",
-        "comparison",
-        "boolean-connective"
-      ],
-      "obligationId": "BATTLE.SPELL.CURSE_REMOVAL",
-      "proofOnly": [
-        "packages/shared-algebras/proofs/rule-core/spell-curse-removal-examples.qnt"
-      ],
-      "semanticCore": [
-        "packages/shared-algebras/proofs/rule-core/spell-curse-removal.qnt"
-      ],
-      "status": "generation-subset-clean"
-    },
-    {
-      "blockedBy": [],
-      "generatorSubset": [
         "arithmetic",
         "bool",
         "boolean-connective",
@@ -32573,6 +32819,52 @@
     {
       "blockedBy": [],
       "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "int",
+        "all-block",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "variant"
+      ],
+      "obligationId": "BATTLE.SPELL.CREATURE_REANIMATION",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-creature-reanimation.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "bool",
+        "boolean-connective",
+        "comparison",
+        "if-expression",
+        "int",
+        "all-block",
+        "pattern-match",
+        "pure-def",
+        "record",
+        "variant"
+      ],
+      "obligationId": "BATTLE.MOVEMENT.MOUNTED_COMBAT",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/mounted-combat-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/mounted-combat.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
         "arithmetic",
         "bool",
         "boolean-connective",
@@ -32680,6 +32972,37 @@
     {
       "blockedBy": [],
       "generatorSubset": [
+        "variant",
+        "pattern-match",
+        "record",
+        "record-update",
+        "set",
+        "set-operators",
+        "membership",
+        "map",
+        "filter",
+        "let-binding",
+        "pure-def",
+        "constant-val",
+        "arithmetic",
+        "int",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.SPELL.ILLUSORY_IMAGE",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-illusory-image-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-illusory-image.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
         "bool",
         "boolean-connective",
         "comparison",
@@ -32726,6 +33049,30 @@
       ],
       "semanticCore": [
         "packages/shared-algebras/proofs/rule-core/spell-creature-type-warded-area-core.qnt"
+      ],
+      "status": "generation-subset-clean"
+    },
+    {
+      "blockedBy": [],
+      "generatorSubset": [
+        "record",
+        "set",
+        "set-operators",
+        "fold",
+        "forall",
+        "pure-def",
+        "int",
+        "bool",
+        "if-expression",
+        "comparison",
+        "boolean-connective"
+      ],
+      "obligationId": "BATTLE.SPELL.MOVEMENT_COST_AREA",
+      "proofOnly": [
+        "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area-examples.qnt"
+      ],
+      "semanticCore": [
+        "packages/shared-algebras/proofs/rule-core/spell-movement-cost-area.qnt"
       ],
       "status": "generation-subset-clean"
     }
@@ -33013,10 +33360,10 @@
     "spell.invocation-confusion",
     "spell.invocation-conjure-minor-elementals-emanation-aura",
     "spell.invocation-conjure-woodland-beings-moving-emanation",
+    "spell.invocation-creature-reanimation",
     "spell.invocation-creature-size-change",
     "spell.invocation-creature-summoning",
     "spell.invocation-creature-type-warded-area",
-    "spell.invocation-curse-removal",
     "spell.invocation-damage-reduction",
     "spell.invocation-damage-save-or-attack",
     "spell.invocation-damage-zero-hit-point-protection",
@@ -33049,6 +33396,7 @@
     "spell.invocation-hideous-laughter-repeat-save-lifecycle",
     "spell.invocation-holy-aura-emanation-aura",
     "spell.invocation-hypnotic-pattern-control",
+    "spell.invocation-illusory-image",
     "spell.invocation-independent-attack-sequence",
     "spell.invocation-insect-plague-area-hazard",
     "spell.invocation-jump-movement-replacement",
@@ -33064,6 +33412,7 @@
     "spell.invocation-mirror-image-hit-interception",
     "spell.invocation-mist-cloud-form",
     "spell.invocation-moonbeam-movable-zone",
+    "spell.invocation-movement-cost-area",
     "spell.invocation-object-contact-damage",
     "spell.invocation-object-light",
     "spell.invocation-ongoing-spell-ending",

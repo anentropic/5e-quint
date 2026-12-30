@@ -46,6 +46,13 @@ const RUNTIME_NEEDS = {
   standFromProne: null,
   dropProne: null,
   detachFromCreature: null,
+  mountCreature: "contact",
+  // A barrier around the rider or its mount has ended the ride (A213).
+  dismount: null,
+  moveMount: null,
+  directMount: null,
+  standMountFromProne: null,
+  saveToStayMounted: null,
   escapeGrappleWithMovement: null,
   // The table knows which objects are in the barrier with the creature.
   interactWithObject: null,
@@ -80,6 +87,7 @@ const RUNTIME_NEEDS = {
   movableZoneReposition: "crossing",
   movableZoneRam: "crossing",
   designateDirectedMove: "crossing",
+  moveIllusoryImage: "crossing",
   persistentAreaSaveDamageExit: null,
   endPersistentAreaSaveDamageForEnvironment: null,
   endPersistentAreaSaveConditionEscapeForDeparture: null,
@@ -107,11 +115,15 @@ const RUNTIME_NEEDS = {
   completeSuggestedActivity: null,
   // The report itself leaves out the creatures behind a barrier.
   reportSoundlessAreaOccupants: null,
+  // A creature learns it by sight too, as things pass through the image.
+  reportIllusoryImageDiscerners: null,
   // Physical membership reports stay possible when a creature is enclosed.
   reportCreatureTypeWardedAreaOccupants: null,
   creatureTypeWardedAreaCrossingSave: "crossing",
   // The phantasm is in the creature's mind, on its side of the barrier.
   dealPhantasmDamage: null,
+  // The question leaves out the creatures behind a barrier.
+  orderSummonedCreatures: null,
   // The damage follows from a hit that reached the creature.
   resolveMeleeHitRetaliatoryDamage: null,
   creatureFalls: null,
@@ -137,6 +149,7 @@ const SUBJECT_CREATURE_ROLES = {
   targetId: "other",
   familiarId: "other",
   companionId: "other",
+  mountId: "other",
   sourceCombatantId: "other",
   effectOwnerId: null,
   originId: null,
@@ -217,6 +230,8 @@ const LASTING_AREA_PROCEDURES: Readonly<
   persistentAreaTrait: true,
   repeatableAreaSaveDamage: true,
   soundlessArea: true,
+  movementCostArea: true,
+  illusoryImage: true,
 };
 
 /**
