@@ -20,14 +20,11 @@ import type {
   BattleState,
 } from "../battle-state-execution.ts";
 import { allocateBattleEffectOccurrenceForCreature } from "../effect-execution-ref.ts";
-import {
-  isBattleStatBlockProcedureExecutionRef,
-  type CombatantId,
-} from "../identity.ts";
-import { statBlockProcedureBinding } from "../stat-block-execution-state.ts";
+import type { CombatantId } from "../identity.ts";
 import { zeroHpLifecycleIsTerminal } from "../zero-hp-lifecycle.ts";
 import { isAttachedMonsterEffect } from "./attachments.ts";
 import { combatantIsAwayFromBattlefield } from "./away-from-battlefield.ts";
+import { actorHasStatBlockProcedure } from "./stat-block-execution-for-actor.ts";
 import { battleWithCreature } from "./battle-with-creature.ts";
 import { barrierSeparates } from "./enclosing-barrier.ts";
 import { reducedExhaustionLevel } from "./exhaustion.ts";
@@ -236,14 +233,7 @@ function monsterIsInFormWithoutAttack(
   const monster = state.combatants.get(sourceCombatantId);
   return (
     monster?.trueForm !== undefined &&
-    !(
-      monster.origin.kind === "statBlock" &&
-      isBattleStatBlockProcedureExecutionRef(sourceProcedureRef) &&
-      statBlockProcedureBinding(
-        monster.origin.execution,
-        sourceProcedureRef,
-      ) !== undefined
-    )
+    !actorHasStatBlockProcedure(state, monster, sourceProcedureRef)
   );
 }
 

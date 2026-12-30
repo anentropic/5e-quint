@@ -2169,6 +2169,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.battleContinuation,
     ),
+    persistentAreaSourceTurnStrike: account(
+      "continuation",
+      "persistentAreaSourceTurnStrike",
+      at(
+        "packages/battle-runtime/src/battle-runtime-transaction.ts",
+        "settleBattleRuntimeTransaction",
+      ),
+      REASONS.battleContinuation,
+    ),
     persistentAreaSourceTurnTranslation: account(
       "continuation",
       "persistentAreaSourceTurnTranslation",
@@ -3405,6 +3414,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.spellLookup,
     ),
+    curseRemoval: account(
+      "dispatch",
+      "curseRemoval",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellLookup,
+    ),
     markedDamageRider: account(
       "dispatch",
       "markedDamageRider",
@@ -4265,6 +4283,15 @@ export const OPERATION_ACCOUNTING = {
     reviveDeadCreature: account(
       "operation",
       "cast:reviveDeadCreature",
+      at(
+        "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
+        "registeredSpellProcedureExecutions",
+      ),
+      REASONS.spellExecution,
+    ),
+    curseRemoval: account(
+      "operation",
+      "cast:curseRemoval",
       at(
         "packages/battle-runtime/src/battle-reducer/spell-procedure-profiles/registry.ts",
         "registeredSpellProcedureExecutions",
@@ -6274,6 +6301,24 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/mcp/src/character-session-calendar-operation.ts",
         "applyPassCalendarTimeOperation",
+      ),
+      REASONS.characterMutation,
+    ),
+    giveMagicItem: account(
+      "operation",
+      "giveMagicItem",
+      at(
+        "packages/mcp/src/character-session-magic-item-operation.ts",
+        "applyGiveMagicItemOperation",
+      ),
+      REASONS.characterMutation,
+    ),
+    passDawn: account(
+      "operation",
+      "passDawn",
+      at(
+        "packages/mcp/src/character-session-magic-item-operation.ts",
+        "applyPassDawnOperation",
       ),
       REASONS.characterMutation,
     ),

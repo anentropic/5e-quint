@@ -1,6 +1,6 @@
 // UNIT-PROFILE-COVERAGE: verification-owner:runtime-test spell.invocation-save-gated-shape-shift
 // KERNEL-COVERAGE: parity-witness BATTLE.SPELL.SAVE_GATED_SHAPE_SHIFT
-// What a creature had or did when Polymorph changed it. ASSUMPTIONS.md A219.
+// What a creature had or did when Polymorph changed it. ASSUMPTIONS.md A221.
 // RAW: .references/srd-5.2.1/spells.md, "Polymorph"; rules-glossary.md,
 // "Shape-Shifting" ("any ongoing effects on you—conditions, spells, curses, and
 // the like—carry over from one form to the other. You revert to your true form
@@ -35,6 +35,7 @@ import {
   acted,
   effectKinds,
   sessionWithState,
+  settledSession,
 } from "./gaseous-form.test-support.ts";
 import {
   discoverBattleActs,
@@ -48,7 +49,6 @@ import {
   hitWith,
   polymorphBattle,
   polymorphed,
-  settled,
   untilTurnOf,
 } from "./polymorph.test-support.ts";
 import {
@@ -79,7 +79,7 @@ function attackReadied(session: BattleRuntimeSession): BattleRuntimeSession {
   const hole = askedHole(asked, "readyDeclaration");
   const response = hole.responseChoices.find(({ kind }) => kind === "attack");
   if (response === undefined) throw new Error("Expected an attack to Ready.");
-  return settled(
+  return settledSession(
     answered(
       asked,
       readyDeclarationFillForTest(hole, "it comes near", response),
@@ -322,7 +322,7 @@ describe("Dispel Magic", () => {
         value: target,
         spatialFacts: [{ ...hole.targetSpatialFactRequest, target }],
       });
-      const after = settled(
+      const after = settledSession(
         answered(
           targeted,
           abilityCheckFill(askedHole(targeted, "spellcastingAbilityCheck"), {

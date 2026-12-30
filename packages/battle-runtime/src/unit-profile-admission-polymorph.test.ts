@@ -29,6 +29,7 @@ import {
   sessionWithState,
   turnEnded,
   withMistCloudForm,
+  settledSession,
 } from "./gaseous-form.test-support.ts";
 import {
   discoverBattleActs,
@@ -47,7 +48,6 @@ import {
   polymorphCast,
   polymorphed,
   polymorphSave,
-  settled,
   untilTurnOf,
 } from "./polymorph.test-support.ts";
 import { assertStatBlockForTest } from "@dnd/surface/surface/stat-block-catalog.test-support";
@@ -155,7 +155,7 @@ describe("casting Polymorph", () => {
 
   test("a target that saves keeps its form, and the slot is spent", () => {
     const cast = polymorphCast(polymorphBattle());
-    const saved = settled(answered(cast, polymorphSave(cast, true)));
+    const saved = settledSession(answered(cast, polymorphSave(cast, true)));
     expect(formOf(saved)).toBeNull();
     expect(concentrates(saved)).toBe(false);
     expect(maybeSpellAct({ session: saved, spellId: POLYMORPH })).toBe(
@@ -234,7 +234,7 @@ describe("casting Polymorph", () => {
       openedPlay(casting),
       spellAct({ session: casting, spellId: moonbeam.id, slotLevel: 2 }),
     );
-    const lit = settled(
+    const lit = settledSession(
       answered(asked, moonbeamAreaFill(askedHole(asked, "spellAreaChoice"))),
     );
     const [area] = creatureOf(lit, owner).activeEffects;
@@ -255,7 +255,7 @@ describe("casting Polymorph", () => {
 
   test("gives no form to a creature that an effect keeps from shape-shifting, and asks for none", () => {
     const cast = polymorphCast(targetInMoonbeamOf(spellTargetId));
-    const failed = settled(answered(cast, polymorphSave(cast, false)));
+    const failed = settledSession(answered(cast, polymorphSave(cast, false)));
     expect(formOf(failed)).toBeNull();
     expect(concentrates(failed)).toBe(false);
   });
@@ -307,7 +307,7 @@ describe("a creature in the form", () => {
     ]);
     // Dire Wolf's Bite: 1d10 + 3 Piercing damage. It can also end the spell.
     const concentration = askedHole(bite, "concentrationSavingThrow");
-    const after = settled(
+    const after = settledSession(
       answered(bite, concentrationSavingThrowFill(concentration, false)),
     );
     expect(creatureOf(after, spellCasterId).hp).toBe(40 - 8 - 3);
@@ -323,7 +323,7 @@ describe("the Temporary Hit Points of the form", () => {
 
   test("absorb damage while any are left", () => {
     const wolf = polymorphed(polymorphBattle(armedCaster), DIRE_WOLF);
-    const hit = settled(
+    const hit = settledSession(
       hitWith(untilTurnOf(wolf, spellCasterId), spellTargetId, [[8]]),
     );
     expect(creatureOf(hit)).toMatchObject({ hp: 40, tempHp: 22 - 8 });
@@ -337,7 +337,7 @@ describe("the Temporary Hit Points of the form", () => {
     "once a hit of $roll takes the last of them, the spell ends and the rest falls on the target",
     ({ roll, hp }) => {
       const rat = polymorphed(polymorphBattle(armedCaster), RAT);
-      const back = settled(
+      const back = settledSession(
         hitWith(untilTurnOf(rat, spellCasterId), spellTargetId, [[roll]]),
       );
       expect(creatureOf(back)).toMatchObject({ hp, tempHp: 0, size: "medium" });

@@ -132,6 +132,14 @@ function shapeShiftPhase(
   );
 }
 
+/** Whether the spell gives its target a form from the Stat Block catalog. */
+export function spellGivesCatalogForm(mechanics: SpellMechanics): boolean {
+  return (
+    mechanics.family === "activation" &&
+    shapeShiftPhase(mechanics)?.onFail.newForm.kind === "catalog_ref"
+  );
+}
+
 /** The save, except for its ability, which any spell of the kind can pick. */
 function gateIsSupported({
   ability: _ability,
@@ -294,7 +302,7 @@ function admitMechanics(
 /**
  * The highest Challenge Rating the target's form can have: its own, or its
  * level if it has none. A creature with neither can only become a Beast of
- * Challenge Rating 0 (ASSUMPTIONS.md A219).
+ * Challenge Rating 0 (ASSUMPTIONS.md A221).
  */
 function formChallengeRatingLimit(target: BattleCreatureState): number {
   const origin = trueFormOrigin(target);

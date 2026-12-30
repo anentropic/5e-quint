@@ -51,6 +51,7 @@ export {
   isBattleRuntimeSession,
   type BattleRuntimeSession,
 } from "./battle-runtime-context.ts";
+export { spellGivesCatalogForm } from "./battle-reducer/spell-procedure-profiles/save-gated-shape-shift.ts";
 export { battleAmmunitionStock } from "./battle-ammunition.ts";
 export { scoreModifier } from "./battle-reducer/domain-helpers.ts";
 export type {

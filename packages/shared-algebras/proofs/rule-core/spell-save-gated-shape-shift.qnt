@@ -26,7 +26,7 @@
 //   your true form if you die."
 //
 // Scope: which Beasts a creature can become, its Hit Points while it is one,
-// what it can still do, and what turns it back (ASSUMPTIONS.md A219).
+// what it can still do, and what turns it back (ASSUMPTIONS.md A221).
 
 module spellSaveGatedShapeShift {
   // Challenge Ratings go down to 1/8, so the model counts them in eighths.

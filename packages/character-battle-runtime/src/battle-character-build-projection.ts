@@ -31,6 +31,7 @@ import {
   martialArtsAttackProjectionProfileForUnit,
   unarmedStrikeAlternateDamageTypeForUnit,
   spellBattleSupport,
+  spellGivesCatalogForm,
   bindCharacterWeaponExecutionWeapon,
   admitVersatileMeleeDamage,
   battleObjectId,
@@ -2203,22 +2204,10 @@ function spellStatBlockFields(
   );
   return {
     ...(summonableStatBlocks.length === 0 ? {} : { summonableStatBlocks }),
-    ...(spells.some(givesFormFromCatalog)
+    ...(spells.some(({ mechanics }) => spellGivesCatalogForm(mechanics))
       ? { shapeShiftStatBlocks: statBlockCatalog.listStatBlocks() }
       : {}),
   };
-}
-
-function givesFormFromCatalog({ mechanics }: SpellRecord): boolean {
-  return (
-    mechanics.family === "activation" &&
-    mechanics.phases.some(
-      (phase) =>
-        phase.kind === "save_gate" &&
-        phase.onFail.kind === "transform_target" &&
-        phase.onFail.newForm.kind === "catalog_ref",
-    )
-  );
 }
 
 /** The Stat Blocks that these spells name for the creatures they make. */

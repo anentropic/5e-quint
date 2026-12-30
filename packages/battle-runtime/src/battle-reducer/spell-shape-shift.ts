@@ -23,7 +23,6 @@ import type {
 } from "../active-effect/types.ts";
 import type {
   BattleCreatureState,
-  BattleCreatureTrueForm,
   BattleShapeShiftForm,
   BattleState,
   BattleTurnResources,
@@ -54,7 +53,7 @@ import { combatantsAfterConcentrationSpellEffectsEndedIfNoEffects } from "./spel
 
 /**
  * The battle once the creature has taken the form. A new form replaces the one
- * it has: an earlier spell's, Wild Shape's or a cloud's (ASSUMPTIONS.md A219).
+ * it has: an earlier spell's, Wild Shape's or a cloud's (ASSUMPTIONS.md A221).
  */
 export function battleWithShapeShiftedCreature(input: {
   readonly state: BattleState;
@@ -111,8 +110,7 @@ export function battleWithShapeShiftedCreature(input: {
       size: owner.size,
       ammunitionStocks: owner.ammunitionStocks,
       ...optionalProperty("inLights", inLights),
-      formTemporaryHitPoints:
-        target.tempHp > formHitPoints ? null : formHitPoints,
+      formGaveTemporaryHitPoints: target.tempHp <= formHitPoints,
     },
   };
   return battleWithTurnResourcesOfCurrentForm({
@@ -191,13 +189,11 @@ export function battleWithoutEndedShapeShifts(state: BattleState): BattleState {
     current = battleWithSettledShapeShift(current, combatantId);
   }
   return battleWithTurnResourcesOfCurrentForm(
-    battleWithGrapplesOfCurrentForms(
-      battleWithHeldAttacksOfCurrentForms(current),
-    ),
+    battleWithHeldAttacksOfCurrentForms(current),
   );
 }
 
-/** A held attack goes with the form that would make it (ASSUMPTIONS.md A219). */
+/** A held attack goes with the form that would make it (ASSUMPTIONS.md A221). */
 function battleWithHeldAttacksOfCurrentForms(state: BattleState): BattleState {
   const kept = [...state.readiedResponses].filter(([actorId, { response }]) => {
     const actor = state.combatants.get(actorId);
@@ -221,23 +217,6 @@ function creatureHasAttack(
     : origin.kind === "character";
 }
 
-/**
- * A grapple goes with the hand or the attack that held it: a creature that a
- * spell put in a Beast's form has neither its hands nor its own attacks.
- */
-function battleWithGrapplesOfCurrentForms(state: BattleState): BattleState {
-  const grapples = state.grapples.filter((link) => {
-    const grappler = state.combatants.get(link.grapplerId);
-    if (grappler === undefined) return true;
-    return "attackProcedureRef" in link
-      ? originHasStatBlockProcedure(grappler.origin, link.attackProcedureRef)
-      : grappler.trueForm === undefined;
-  });
-  return grapples.length === state.grapples.length
-    ? state
-    : { ...state, grapples };
-}
-
 function battleWithSettledShapeShift(
   state: BattleState,
   creatureId: CombatantId,
@@ -250,35 +229,9 @@ function battleWithSettledShapeShift(
       battleCreatureWithSpellActiveEffects(creature, creature.activeEffects),
     );
   }
-  if (creature.tempHp === 0 || zeroHpLifecycleIsTerminal(creature))
-    return battleWithoutSpellShapeShift(state, creatureId);
-  return battleWithFormTemporaryHitPointsLeft(
-    state,
-    creature,
-    creature.trueForm,
-  );
-}
-
-function battleWithFormTemporaryHitPointsLeft(
-  state: BattleState,
-  creature: BattleCreatureState,
-  trueForm: BattleCreatureTrueForm,
-): BattleState {
-  const { formTemporaryHitPoints } = trueForm;
-  if (
-    formTemporaryHitPoints === null ||
-    formTemporaryHitPoints === creature.tempHp
-  )
-    return state;
-  // Temporary Hit Points only go up when others replace them.
-  return battleWithCreature(state, {
-    ...creature,
-    trueForm: {
-      ...trueForm,
-      formTemporaryHitPoints:
-        creature.tempHp > formTemporaryHitPoints ? null : creature.tempHp,
-    },
-  });
+  return creature.tempHp === 0 || zeroHpLifecycleIsTerminal(creature)
+    ? battleWithoutSpellShapeShift(state, creatureId)
+    : state;
 }
 
 /**

@@ -73,6 +73,7 @@ export const BATTLE_TRACE_HOLE_KINDS = [
   "simultaneousEffectOrder",
   "cunningStrikeOption",
   "persistentAreaSourceTurnTranslation",
+  "persistentAreaSourceTurnStrike",
   "savingThrowOutcome",
   "turnConstraintSomaticSpellFailureOutcome",
   "deathSavingThrow",

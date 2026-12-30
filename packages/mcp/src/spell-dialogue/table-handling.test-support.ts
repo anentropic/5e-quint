@@ -62,6 +62,7 @@ export const tableHandling = (
       directionalPersistentAreaDirectionChoice:
         choices.directionalPersistentAreaDirectionChoice,
       directedMoveDirectionChoice: choices.directedMoveDirectionChoice,
+      persistentAreaSourceTurnStrike: choices.persistentAreaSourceTurnStrike,
       persistentAreaSourceTurnTranslation:
         choices.persistentAreaSourceTurnTranslation,
       controlledVerticalSuspensionInitialRise,
