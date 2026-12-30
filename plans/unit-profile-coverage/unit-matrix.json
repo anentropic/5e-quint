@@ -11013,6 +11013,7 @@
         "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
         "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
         "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
+        "packages/character-sheet-runtime/src/dawn.ts",
         "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
         "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
       ],
@@ -11025,6 +11026,14 @@
         {
           "kind": "qnt-proof",
           "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/battle-runtime/src/thrown-weapon-bolt.mbt.test.ts"
+        },
+        {
+          "kind": "focused-mbt",
+          "ownerPath": "packages/character-sheet-runtime/src/weapon-dawn-use.mbt.test.ts"
         },
         {
           "kind": "runtime-test",
@@ -11045,6 +11054,10 @@
         {
           "kind": "runtime-test",
           "ownerPath": "packages/character-battle-runtime/src/javelin-of-lightning-sdk-handoff.test.ts"
+        },
+        {
+          "kind": "runtime-test",
+          "ownerPath": "packages/character-sheet-runtime/src/dawn.test.ts"
         }
       ]
     },
@@ -77488,6 +77501,7 @@
           "packages/mcp/src/dimension-door-played.test.ts",
           "packages/mcp/src/find-steed-played.test.ts",
           "packages/mcp/src/free-rebuke-created-play.test.ts",
+          "packages/mcp/src/javelin-of-lightning-play.test.ts",
           "packages/mcp/src/mcp-rest-choice-resistances.test.ts",
           "packages/mcp/src/phantasmal-force-played.test.ts",
           "packages/mcp/src/released-spell-rebuke-play.test.ts",
@@ -83049,6 +83063,7 @@
             "packages/battle-runtime/src/battle-reducer/item-area-save-damage.ts",
             "packages/character-creation-runtime/src/character-build-weapon-dawn-use.ts",
             "packages/character-sheet-runtime/src/weapon-dawn-reset.ts",
+            "packages/character-sheet-runtime/src/dawn.ts",
             "packages/character-battle-runtime/src/weapon-dawn-use-init.ts",
             "packages/character-battle-runtime/src/weapon-dawn-use-settlement.ts"
           ],
@@ -83061,6 +83076,14 @@
             {
               "kind": "qnt-proof",
               "ownerPath": "packages/shared-algebras/proofs/rule-core/thrown-weapon-bolt-core-examples.qnt"
+            },
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/battle-runtime/src/thrown-weapon-bolt.mbt.test.ts"
+            },
+            {
+              "kind": "focused-mbt",
+              "ownerPath": "packages/character-sheet-runtime/src/weapon-dawn-use.mbt.test.ts"
             },
             {
               "kind": "runtime-test",
@@ -83081,6 +83104,10 @@
             {
               "kind": "runtime-test",
               "ownerPath": "packages/character-battle-runtime/src/javelin-of-lightning-sdk-handoff.test.ts"
+            },
+            {
+              "kind": "runtime-test",
+              "ownerPath": "packages/character-sheet-runtime/src/dawn.test.ts"
             }
           ]
         }
@@ -83088,14 +83115,11 @@
       "sourceRecordPath": "packages/surface/content/magic_item_javelin_of_lightning.json",
       "tablePlays": {
         "isSubset": false,
-        "missing": [
-          {
-            "place": "battle",
-            "profileId": "magic-item.thrown-weapon-bolt"
-          }
-        ],
-        "status": "owed",
-        "testPaths": []
+        "missing": [],
+        "status": "played",
+        "testPaths": [
+          "packages/mcp/src/javelin-of-lightning-play.test.ts"
+        ]
       },
       "unitId": "magic_item_javelin_of_lightning"
     },
