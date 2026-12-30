@@ -98,6 +98,7 @@ import { creatureWithinHitPointMaximum } from "./damage-apply.ts";
 import { battleAfterEmanationAuraSuppressionLapses } from "./emanation-aura-lapse.ts";
 import { admitInitialHandGrapples } from "./initial-grapples.ts";
 import { stateWithDueMeleeHitRetaliatoryDamage } from "./melee-hit-retaliatory-damage.ts";
+import { normalizeBattleGrapples } from "./creature-state-leaves.ts";
 import { battleWithoutEndedShapeShifts } from "./spell-shape-shift.ts";
 
 /**
@@ -114,7 +115,10 @@ export function removeBattleCombatants(
     stateWithDueMeleeHitRetaliatoryDamage(
       battleAfterEmanationAuraSuppressionLapses(
         input.state,
-        battleWithinHitPointMaximums(battleWithoutEndedShapeShifts(state)),
+        battleWithinHitPointMaximums(
+          // A form that goes with the removed caster takes its grapples along.
+          normalizeBattleGrapples(battleWithoutEndedShapeShifts(state)),
+        ),
       ),
     ),
   );

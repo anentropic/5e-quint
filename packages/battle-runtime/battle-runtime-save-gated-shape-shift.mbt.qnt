@@ -10,13 +10,17 @@ module battleRuntimeSaveGatedShapeShiftMbt {
   // of its own on the Beasts it can become, and picks a Beast the limit allows
   // or doesn't. The wizard and the fighter also hit with a sword while they
   // have their own form, which takes Temporary Hit Points off a Beast and can
-  // break the wizard's Concentration. The runtime refuses the forms that the
+  // break the wizard's Concentration. The wizard, who is a cleric too, can also
+  // cast Sacred Flame, whose Potent Spellcasting gives a creature Temporary Hit
+  // Points of its own (classes.md, "Improved Blessed Strikes"). The runtime refuses the forms that the
   // model refuses, offers the acts that the model allows, and gives every
   // creature the form and the Hit Points that the model does.
 
   pure val CASTER = "caster"
   pure val FIGHTER = "fighter"
   pure val OGRE = "ogre"
+  // Twice the caster's Wisdom modifier.
+  pure val VITALITY = 6
   pure val INITIATIVE = [CASTER, FIGHTER, OGRE]
   pure val NOBODY = "nobody"
 
@@ -27,7 +31,7 @@ module battleRuntimeSaveGatedShapeShiftMbt {
   pure val BEASTS = Set(RAT, DIRE_WOLF, GIANT_SCORPION, MAMMOTH)
 
   pure val RATINGS: str -> Rating = Map(
-    CASTER -> Level(7),
+    CASTER -> Level(14),
     FIGHTER -> Level(5),
     OGRE -> ChallengeRating(16),
   )
@@ -143,6 +147,34 @@ module battleRuntimeSaveGatedShapeShiftMbt {
     },
   }
 
+  // A creature that has Temporary Hit Points already keeps them or takes these.
+  pure def afterVitality(creature: Creature, takes: bool): Creature =
+    if (takes or creature.tempHp == 0) withTemporaryHitPoints(creature, VITALITY)
+    else creature
+
+  action doSacredFlame = all {
+    qState.qOffersCast,
+    nondet target = Set(FIGHTER, OGRE).oneOf()
+    nondet damage = Set(6, 8).oneOf()
+    nondet recipient = Set(CASTER, FIGHTER, OGRE).oneOf()
+    nondet takes = Set(true, false).oneOf()
+    all {
+      // While there is a Beast, both the blow and the vitality are for it.
+      qState.qConcentratesOn == NOBODY or and {
+        target == qState.qConcentratesOn,
+        recipient == qState.qConcentratesOn,
+      },
+      qState' = observed({
+        ...qState,
+        qActed: true,
+        qRefused: false,
+        qCreatures: qState.qCreatures
+          .setBy(target, c => afterDamage(c, damage))
+          .setBy(recipient, c => afterVitality(c, takes)),
+      }),
+    },
+  }
+
   action doEndConcentration = all {
     actor(qState) == CASTER,
     qState.qConcentratesOn != NOBODY,
@@ -164,6 +196,7 @@ module battleRuntimeSaveGatedShapeShiftMbt {
   action step = any {
     doCast,
     doSwordHit,
+    doSacredFlame,
     doEndConcentration,
     doEndTurn,
   }

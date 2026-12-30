@@ -15,9 +15,9 @@
   `statBlockCatalog` with its sheet, or `shapeShiftStatBlocks` with its battle
   entry, or the spell isn't offered. Not covered yet: Readying it, casting it from
   a Stat Block or a Wand of Polymorph, a grapple by the Beast, a later action of a
-  spell that the creature cast before (except to move a Major Image or order the
-  creatures of Animate Dead), riding a steed that is a Beast, and Antimagic
-  Field, which the table settles.
+  spell that the creature cast before (except to move a Major Image or a
+  Faithful Hound or order the creatures of Animate Dead), riding a steed that is
+  a Beast, and Antimagic Field, which the table settles.
 - Breaking: `BattleState` can hold `shapeShiftForms`, a creature can hold
   `trueForm`, and a Stat Block creature's `mechanics` gains `challengeRating`, so
   battles saved before this change no longer open.
