@@ -5648,7 +5648,7 @@ function resolveStartTurnSaveDamageRequests(input: {
 }
 
 // What strikes at the start of its caster's turn, once the table says which
-// enemy near it it strikes, if any (ASSUMPTIONS A218).
+// enemy near it it strikes, if any (ASSUMPTIONS A221).
 function resolveOrderedSourceTurnStrikeOccurrence(input: {
   readonly input: OrderedStartTurnOccurrenceInput;
   readonly state: BattleState;

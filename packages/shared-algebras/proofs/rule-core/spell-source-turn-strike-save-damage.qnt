@@ -15,7 +15,7 @@
 // Scope: the hounds of one caster, and the creatures they bite. The table says
 // who is an enemy of the caster, how far each creature is from a hound, and how
 // far the caster is from it.
-// ASSUMPTIONS.md A218: the hound bites whenever an enemy is near enough; two
+// ASSUMPTIONS.md A221: the hound bites whenever an enemy is near enough; two
 // hounds of one caster don't bite one creature on the same turn; and the table
 // says as the caster's turn starts how far apart the two have been since the
 // casting, at the most.

@@ -10,7 +10,7 @@
   caster is or was more than 300 feet away, which ends the spell. The bitten creature then makes its save. The hole
   `startTurnOccurrenceOrder` can list the bite, with the new occurrence kind of
   the same name, beside other effects of the turn's start. On a later turn
-  `movableZoneReposition` moves the hound with a Magic action (ASSUMPTIONS A218).
+  `movableZoneReposition` moves the hound with a Magic action (ASSUMPTIONS A221).
   Its barking and its senses stay with the table.
 - A space that Guardian of Faith, Conjure Animals or Faithful Hound appears in is
   refused when `casterSightFacts` puts it beyond the spell's range.
