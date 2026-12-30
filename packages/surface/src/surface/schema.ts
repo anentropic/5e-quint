@@ -388,6 +388,7 @@ export {
   ItemChargeActivationIdSchema,
   SharedChargePoolMagicItemMechanicsSchema,
   SpellcastingChargePoolMagicItemMechanicsSchema,
+  chargedItemHolderResistances,
   itemChargeSpellCastingCost,
   type ItemChargeSpellCasting,
   ThrownSpellDetonationMagicItemMechanicsSchema,
