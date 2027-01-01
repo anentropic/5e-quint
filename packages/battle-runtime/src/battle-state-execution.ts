@@ -475,7 +475,12 @@ import type {
 } from "./companion-state.ts";
 import type { BattleReducerRouteEvents } from "./battle-reducer/reducer-route-protocol.ts";
 import type { ZeroHpLifecycle } from "./zero-hp-lifecycle.ts";
-import type { BattleActiveEffectSource } from "./active-effect/source.ts";
+import type {
+  BattleActiveEffectName,
+  BattleActiveEffectSource,
+  EffectNamedByItself,
+  NoEffectSource,
+} from "./active-effect/source.ts";
 import type {
   BattleActiveEffect,
   BattleActiveEffectExpiration,
@@ -1040,7 +1045,7 @@ export type BattleAttackDamageInterruptionFrame = {
 /**
  * Which command owns a turn-start replay. The persisted `battleStart`
  * discriminator denotes explicit Start Turn, at battle opening or after a
- * death. End Turn owns a start reached as part of that command's replay.
+ * passed turn. End Turn owns a start reached as part of that command's replay.
  */
 export type BattleTurnStartEntry =
   | { readonly kind: "battleStart" }
@@ -1050,14 +1055,14 @@ export const BATTLE_TURN_START_STATUSES = ["pending", "started"] as const;
 
 /**
  * A turn's start procedure can wait at battle opening or after Initiative
- * advances from an actor who died, or who went to another plane for good.
- * After either, retain the round durations
- * that tick when the new actor's start procedure finishes.
+ * advances from an actor who died, went to another plane for good or left the
+ * battle. After any of these, retain the round durations that tick when the new
+ * actor's start procedure finishes.
  */
 export type BattleTurnStartStatus =
   | (typeof BATTLE_TURN_START_STATUSES)[number]
   | {
-      readonly kind: "pendingAfterDeath";
+      readonly kind: "pendingAfterPassedTurn";
       readonly roundDurationCohort: BattleStartTurnOccurrenceSequenceCheckpoint["roundDurationCohort"];
     };
 
@@ -1385,6 +1390,8 @@ export type BattleInterruptedProcedure = BattleAcceptedSubjectReplayEvidence &
         readonly hordeBreakerDamage?: BattleHordeBreakerDamage;
         readonly shovePushesBeforeDamage?: ReadonlyNonEmptyArray<BattleShovePushOutcome>;
         readonly hitUsesAfterDamage?: BattleAttackHitUsesAfterDamage;
+        /** How far the follow-up attack's own hit's order had gone. */
+        readonly followUpHitOrderProgress?: BattleAttackHitOrderProgress;
       }
     | {
         readonly kind: "movement";
@@ -1659,6 +1666,7 @@ export function interruptChoiceResponderId(
             castTriggeredReactionSpell: (value) => value.reactorId,
             opportunityAttack: (value) => value.reactorId,
             retaliationAttack: (value) => value.reactorId,
+            retaliationDamage: (value) => value.reactorId,
           }),
         ),
       reactionModifier: ({ responderId }) => responderId,
@@ -1701,6 +1709,10 @@ export type BattleInterruptProcedureSelection = {
   | {
       readonly kind: "retaliationAttack";
       readonly selection: BattleInterruptAttackExecutionSelection;
+    }
+  | {
+      readonly kind: "retaliationDamage";
+      readonly procedureRef: BattleProcedureExecutionRef;
     }
   | {
       readonly kind: "reactionRollOrDamageReduction";
@@ -2042,6 +2054,8 @@ export type BattleHordeBreakerHit = {
 
 export type BattleHordeBreakerDamage = Omit<BattleHordeBreakerHit, "parent"> & {
   readonly damageAmount: DamageAmount;
+  /** Where the hit's things after the damage resume; right after it when absent. */
+  readonly resumeAfter?: BattleHitOrderResumePoint;
 };
 
 /** The primary attack's work after its damage, once its damage is dealt. */
@@ -2429,6 +2443,8 @@ export type BattleSummonedCreaturePlacement = {
   readonly positionId: BattleTablePositionId;
   readonly distanceFeet: MovementFeet;
   readonly occupancy: "unoccupied";
+  /** The caster's view of the space, where the caster must see it. */
+  readonly casterSightFacts?: ObserverSightSpatialFacts;
   /** Its Initiative roll, when it has a count of its own. */
   readonly initiativeD20?: D20Roll;
 };
@@ -6102,9 +6118,7 @@ export type SpellWeaponDamageRider = Extract<
   BattleActiveEffect,
   { readonly kind: "spellWeaponDamageRider" }
 >;
-export type SpellAttackDamageComponent = {
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly sourceCombatantId: CombatantId;
+type SpellAttackDamageSource = BattleActiveEffectSource & {
   /**
    * The turn the spell was cast on, when this is the spell's own damage (a
    * smite's, Divine Favor's), so a modifier on "one damage roll of that
@@ -6112,6 +6126,8 @@ export type SpellAttackDamageComponent = {
    * damage instead (Enlarge/Reduce's 1d4).
    */
   readonly castOn: BattleTurnAnchor | null;
+};
+type SpellAttackDamageFacts = {
   readonly damage: {
     readonly expr: DiceExpr;
     readonly damageType: DamageType;
@@ -6119,6 +6135,12 @@ export type SpellAttackDamageComponent = {
   readonly operation?: "add" | "subtract";
   readonly minimumDamageTotal?: 1;
 };
+export type SpellAttackDamageComponent = SpellAttackDamageFacts &
+  (
+    | SpellAttackDamageSource
+    // A Potion of Growth's 1d4: no casting, and its giver may be gone.
+    | (EffectNamedByItself & { readonly castOn: null })
+  );
 /** The spell procedures whose damage joins the hit's damage roll. */
 export const ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES = [
   "afterHitDamage",
@@ -6126,10 +6148,11 @@ export const ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES = [
   "afterHitDamageAndIllumination",
   "spellHostedWeaponAttack",
 ] as const;
-export type AttackSpellDamageAddition = SpellAttackDamageComponent & {
-  readonly kind: "attackSpellDamageAddition";
-  readonly sourceProcedure: (typeof ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES)[number];
-};
+export type AttackSpellDamageAddition = SpellAttackDamageFacts &
+  SpellAttackDamageSource & {
+    readonly kind: "attackSpellDamageAddition";
+    readonly sourceProcedure: (typeof ATTACK_SPELL_DAMAGE_ADDITION_SOURCE_PROCEDURES)[number];
+  };
 export type {
   MarkedDamageRiderAbilityCheckBehavior,
   MarkedDamageRiderFindingAdvantage,
@@ -6334,11 +6357,8 @@ export type BattleCreatureTrueForm = Pick<
   BattleCreatureStateCommon,
   "origin" | "armorClass" | "size" | "ammunitionStocks" | "inLights"
 > & {
-  /**
-   * How many of its Temporary Hit Points came with the form and vanish with it.
-   * Null once the creature holds others instead.
-   */
-  readonly formTemporaryHitPoints: Hp | null;
+  /** Whether its Temporary Hit Points came with the form and vanish with it. */
+  readonly formGaveTemporaryHitPoints: boolean;
 };
 
 /** A Beast that a spell can turn a creature into, ready for any creature to take. */
@@ -6554,7 +6574,10 @@ export type BattleActSource = {
 export type BattleActForm = {
   /** The creature that the spell put in the form. */
   readonly creatureId: CombatantId;
-  readonly statistics: Omit<BattleCreatureTrueForm, "formTemporaryHitPoints">;
+  readonly statistics: Omit<
+    BattleCreatureTrueForm,
+    "formGaveTemporaryHitPoints"
+  >;
   readonly effect: Extract<
     BattleActiveEffect,
     { readonly kind: "spellShapeShiftedForm" }
@@ -6637,6 +6660,14 @@ export type BattleAcceptedSubjectReplayEvidence = {
   readonly acceptedOrdinaryObjectAttackRoll?: BattleAcceptedOrdinaryObjectAttackRoll;
   readonly acceptedAttackAmmunitionSpend?: BattleAcceptedAttackAmmunitionSpend;
   readonly acceptedThrownWeaponRelease?: BattleAcceptedThrownWeaponRelease;
+  /**
+   * The answer for the creature that wards turned a reaction attack to, once
+   * the attack is rolled. The ward that turned it may have ended since.
+   */
+  readonly acceptedNewTarget?: Extract<
+    BattleFill,
+    { readonly kind: "targetChoice" }
+  >;
 };
 
 export type BattleSubjectResolutionPhase =
@@ -7333,6 +7364,7 @@ export type BattleWardNewTargetFactRequest =
   | BattleChosenTargetFactRequest<
       | "cleaveSecondTargetWithin5FeetOfFirstTarget"
       | "hordeBreakerSecondTargetEligible"
+      | "spawnedCompanionTouchSpellTarget"
     >;
 export type BattleTargetChoiceHole = Extract<
   RuntimeHole & { readonly label: string },
@@ -7856,6 +7888,8 @@ export type BattleSummonedCreaturePlacementHole = {
   readonly label: string;
   readonly summonerId: CombatantId;
   readonly rangeFeet: MovementFeet;
+  /** The caster must see the space: the answer takes `casterSightFacts`. */
+  readonly requiresCasterSight?: true;
   readonly forms: ReadonlyNonEmptyArray<
     SpellCreatureSummoning["forms"][number] & {
       /** Present when the creature rolls an Initiative of its own. */
@@ -8893,11 +8927,6 @@ export type BattleDuplicateHitInterceptionRollHole = Extract<
     readonly successAtLeast: 3;
   };
 };
-/** A question about an effect that outlives its source names no source. */
-type NoEffectSource = {
-  readonly sourceProcedureRef?: never;
-  readonly sourceCombatantId?: never;
-};
 /** What sets off damage at the start of a turn, and who caused it. */
 export type SpellTurnStartDamageOrigin =
   | (BattleActiveEffectSource & {
@@ -9589,10 +9618,7 @@ export type BattleConditionEndTurnSavingThrowOutcomeHole = {
   readonly holeId: BattleHoleId;
   readonly kind: "savingThrowOutcome";
   readonly label: string;
-  readonly conditionEndTurnSave: (
-    | BattleActiveEffectSource
-    | (NoEffectSource & { readonly effectRef: BattleEffectExecutionRef })
-  ) & {
+  readonly conditionEndTurnSave: BattleActiveEffectName & {
     readonly targetId: CombatantId;
     readonly conditions: ReadonlyNonEmptyArray<Condition>;
     readonly save: SpellConditionRepeatSave;
@@ -10165,7 +10191,7 @@ export type BattleSavingThrowRollModeProjection = {
  * The table rolls any dice and includes them in the total it supplies.
  */
 export type BattleD20RollModifierTerm =
-  | (BattleActiveEffectSource & {
+  | (BattleActiveEffectName & {
       readonly source: "rollModifierEffect";
       readonly delta: BattleD20RollModifierDelta;
     })
@@ -10206,7 +10232,7 @@ export type BattleD20RollModifierEmanationAuraTerm = {
   };
 };
 
-/** A term from a roll modifier effect, which names the effect's procedure. */
+/** A term from a roll modifier effect, which names the effect. */
 export type BattleD20RollModifierEffectTerm = Extract<
   BattleD20RollModifierTerm,
   { readonly source: "rollModifierEffect" }
@@ -10215,7 +10241,7 @@ export type BattleD20RollModifierEffectTerm = Extract<
  * The dice the roller rolled for one roll modifier term whose outcome the
  * engine judges (a Death Saving Throw): the term's effect and each face.
  */
-export type BattleD20RollModifierDiceRoll = BattleActiveEffectSource & {
+export type BattleD20RollModifierDiceRoll = BattleActiveEffectName & {
   readonly results: ReadonlyNonEmptyArray<DieRollResult>;
 };
 /**
@@ -10455,6 +10481,30 @@ export type BattleUnitFeatureSavingThrowOutcomeHole = {
       };
       readonly targetSpatialFactRequest?: never;
     }
+  | ({
+      /**
+       * A Line from the actor to a target within range. The target and every
+       * other creature in the Line are its members.
+       */
+      readonly areaInput: {
+        readonly kind: "areaMembership";
+        readonly originAnchorId: CombatantId;
+        readonly lineToTarget: {
+          readonly targetRangeFeet: MovementFeet;
+          readonly widthFeet: MovementFeet;
+        };
+      };
+      readonly targetSpatialFactRequest?: never;
+    } & BattleDamageTakenReactionRequests)
+  | ({
+      /** A Sphere around a point within range that the actor chooses. */
+      readonly areaInput: {
+        readonly kind: "pointOriginSphereSaveDamageArea";
+        readonly rangeFeet: MovementFeet;
+        readonly radiusFeet: MovementFeet;
+      };
+      readonly targetSpatialFactRequest?: never;
+    } & BattleDamageTakenReactionRequests)
   | {
       readonly areaInput?: never;
       readonly targetSpatialFactRequest: BattleUnitFeatureTargetSpatialFactRequest;
@@ -11406,6 +11456,8 @@ export type BattleTargetingSaveInterdictionOutcomeHole =
       | {
           readonly replacementTargetKind: "nonAttack";
           readonly spellTargetSpatialFactRequest?: BattleSpellTargetSpatialFactRequest;
+          /** A familiar delivers the Touch spell to the new target. */
+          readonly targetSpatialFactRequest?: BattleChosenTargetFactRequest<"spawnedCompanionTouchSpellTarget">;
         }
     );
 export type BattleAttackDamageDispositionHole = {
@@ -12715,6 +12767,16 @@ export type EndMistCloudFormBattleResolutionInput =
     Extract<
       BattleSubject,
       { readonly tag: "action"; readonly action: "endMistCloudForm" }
+    >
+  >;
+export type EndMistCloudFormWithBonusActionBattleResolutionInput =
+  BattleResolutionInputForSubject<
+    Extract<
+      BattleSubject,
+      {
+        readonly tag: "runtimeCommand";
+        readonly command: "endMistCloudFormWithBonusAction";
+      }
     >
   >;
 export type RollEnclosingBarrierBattleResolutionInput =

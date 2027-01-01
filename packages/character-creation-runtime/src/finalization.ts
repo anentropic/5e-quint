@@ -87,7 +87,13 @@ import {
   speciesAncestryBenefitChoiceHoles,
   speciesLineageChoiceHoles,
   magicInitiateSpellListsForUnitIds,
+  loadoutSlotHoles,
 } from "./discovery.ts";
+import {
+  loadoutPickForOption,
+  twoHandedWeaponBesideShield,
+  type LoadoutPick,
+} from "./loadout-options.ts";
 import { characterBuildSpeciesOriginFeatUnitIds } from "./magic-initiate-spell-access.ts";
 import { type CharacterProgression } from "./character-progression-algebra.ts";
 import {
@@ -162,7 +168,6 @@ import {
 } from "./choice-option-codecs.ts";
 import {
   choiceHole,
-  loadoutSource,
   selectedChoiceOption,
   skillOption,
   unitSource,
@@ -221,8 +226,6 @@ import {
   CHARACTER_CREATION_SUPPORT_PROFILE,
   isSupportedProgression,
   supportedBackgroundUnitIds,
-  supportedLoadoutChoiceForSource,
-  supportedLoadoutChoices,
   supportedPurchasableEquipmentUnitIdsForClass,
   finalizableSpeciesUnitIds,
   speciesUnitIdsWithSupportedTraitChoices,
@@ -264,6 +267,7 @@ import {
   type MagicInitiateSpellcastingAbility,
   type CharacterBuildHitPoints,
   type CharacterBuildLoadout,
+  type LoadoutSlot,
   type CharacterBuildProficiencies,
   type CharacterBuildProficiencyChoiceSubject,
   type CharacterBuildProjectionCause,
@@ -291,7 +295,6 @@ import {
   type NonEmptyReadonlyArray,
   type ToolProficiencyId,
   type UnitCatalog,
-  type LoadoutEquipmentUnitId,
   type LoadoutSource,
   type LoadoutSourceKey,
   type UnitChoiceSourceKey,
@@ -2745,7 +2748,6 @@ function characterBuildMechanics(
     selections,
     input.supportedSelections.loadoutChoices,
     input.unitLibrary,
-    input.supportProfile,
   );
   if (Result.isFailure(buildEquipment))
     return Result.fail(buildEquipment.failure);
@@ -3945,7 +3947,13 @@ export function allFinalizedChoicesSupported(
         context.supportedLoadoutHoles,
         supportProfile,
       ),
-    )
+    ) &&
+    twoHandedWeaponBesideShield(
+      context.loadoutChoices.map(({ source, options }) => ({
+        slot: source.slot,
+        optionId: options[0].optionId,
+      })),
+    ) === undefined
   );
 }
 
@@ -4455,39 +4463,10 @@ function supportedFinalizationChoiceHoles(
         ])),
     input.classEquipmentHole,
     input.backgroundEquipmentHole,
-    ...supportedLoadoutChoices(input.supportProfile).flatMap(
-      (loadoutChoice) => {
-        const selectedInSlot = input.selections.choices.find(
-          (selection) =>
-            selection.kind === "loadout" &&
-            selection.source.slot === loadoutChoice.slot,
-        );
-        return selectedEquipment.has(loadoutChoice.unitId) &&
-          (selectedInSlot === undefined ||
-            (selectedInSlot.kind === "loadout" &&
-              String(selectedInSlot.source.equipmentUnitId) ===
-                String(loadoutChoice.unitId)))
-          ? compact([
-              requireLoadoutCreationHole(
-                choiceHole({
-                  source: loadoutSource(
-                    loadoutChoice.unitId,
-                    loadoutChoice.slot,
-                  ),
-                  cardinality: EXACTLY_ONE_CHOICE,
-                  options: [
-                    {
-                      optionId: loadoutChoice.optionId,
-                      label: loadoutChoice.label,
-                      unitRef: { unitId: loadoutChoice.unitId },
-                    },
-                  ],
-                }),
-              ),
-            ])
-          : [];
-      },
-    ),
+    ...loadoutSlotHoles({
+      ownedUnitIds: selectedEquipment,
+      unitLibrary: input.unitLibrary,
+    }).flatMap((hole) => compact([requireLoadoutCreationHole(hole)])),
   ].filter(isPresent);
 }
 
@@ -5417,7 +5396,6 @@ export function finalizedBuildEquipment(
     selections,
     loadoutChoiceSelections(selections),
     unitLibrary,
-    CHARACTER_CREATION_SUPPORT_PROFILE,
   );
 }
 
@@ -5462,66 +5440,48 @@ function purchasedEquipmentCost(unit: PurchasedEquipmentUnit) {
     : undefined;
 }
 
+function withLoadoutPick(
+  loadout: CharacterBuildLoadout,
+  slot: LoadoutSlot,
+  pick: LoadoutPick | undefined,
+): CharacterBuildLoadout {
+  /* v8 ignore next -- @preserve -- The support gate accepts only options of the slot question, and each of them reads back. */
+  if (pick === undefined) return loadout;
+  if (pick.tag === "empty") return loadout;
+  const unitId = characterEquipmentItemUnitIdFromLoadoutEquipmentUnitId(
+    pick.unitId,
+  );
+  if (pick.tag === "held")
+    return {
+      ...loadout,
+      weapon: {
+        itemId: characterEquipmentItemId({ slot: "main", unitId }),
+        grip: pick.grip,
+      },
+    };
+  return slot === "armor"
+    ? { ...loadout, armor: characterEquipmentItemId({ slot: "armor", unitId }) }
+    : {
+        ...loadout,
+        shield: characterEquipmentItemId({ slot: "shield", unitId }),
+      };
+}
+
 function finalizedBuildEquipmentForSupportedLoadoutChoices(
   selections: FinalizedCharacterSelections,
   loadoutChoices: readonly LoadoutChoiceSelection[],
   unitLibrary: UnitCatalog,
-  supportProfile: CharacterCreationSupportProfile,
 ): Result.Result<CharacterBuildEquipment, ProjectionIssues> {
   const loadout = loadoutChoices.reduce<CharacterBuildLoadout>(
-    (equipment, selection) => {
-      const loadoutChoice = supportedLoadoutChoiceForSource(
-        selection.source,
-        supportProfile,
-      );
-      const selectedUnitId = selectedUnitIdForLoadoutChoice(
-        selection,
-        loadoutChoice,
-      );
-      /* v8 ignore start -- @preserve -- Supported loadout selections retain a matched loadout choice and its selected equipment Unit id. */
-      if (loadoutChoice == null || selectedUnitId == null) {
-        return equipment;
-      }
-      /* v8 ignore stop -- @preserve */
-
-      if (loadoutChoice.buildSlot === "armor") {
-        return {
-          ...equipment,
-          armor: characterEquipmentItemId({
-            slot: "armor",
-            unitId:
-              characterEquipmentItemUnitIdFromLoadoutEquipmentUnitId(
-                selectedUnitId,
-              ),
-          }),
-        };
-      }
-
-      if (loadoutChoice.buildSlot === "shield") {
-        return {
-          ...equipment,
-          shield: characterEquipmentItemId({
-            slot: "shield",
-            unitId:
-              characterEquipmentItemUnitIdFromLoadoutEquipmentUnitId(
-                selectedUnitId,
-              ),
-          }),
-        };
-      }
-
-      const itemId = characterEquipmentItemId({
-        slot: "main",
-        unitId:
-          characterEquipmentItemUnitIdFromLoadoutEquipmentUnitId(
-            selectedUnitId,
-          ),
-      });
-      return {
-        ...equipment,
-        weapon: { itemId, grip: loadoutChoice.grip },
-      };
-    },
+    (equipment, selection) =>
+      withLoadoutPick(
+        equipment,
+        selection.source.slot,
+        loadoutPickForOption(
+          selection.source.slot,
+          selection.options[0].optionId,
+        ),
+      ),
     {},
   );
   const purchased = traverseValidation(
@@ -6185,22 +6145,6 @@ function selectedUnitRefsForChoiceSource(
         /* v8 ignore stop -- @preserve */
       ),
     );
-}
-
-function selectedUnitIdForLoadoutChoice(
-  selection: LoadoutChoiceSelection,
-  loadoutChoice: ReturnType<typeof supportedLoadoutChoiceForSource>,
-): LoadoutEquipmentUnitId | undefined {
-  /* v8 ignore start -- @preserve -- The support gate resolves this exact loadout choice and validates its sole selected option. */
-  if (loadoutChoice == null) {
-    return undefined;
-  }
-
-  const option = selection.options[0];
-  return option?.optionId === loadoutChoice.optionId
-    ? selection.source.equipmentUnitId
-    : undefined;
-  /* v8 ignore stop -- @preserve */
 }
 
 export function optionalUnitId(
@@ -6978,13 +6922,9 @@ function speciesTraitBuildResource(
   speciesChoiceFacts: CharacterBuild["speciesChoiceFacts"],
 ): CharacterBuildResource | undefined {
   if (mechanics.family === "species_ancestry_benefit_choice") {
-    // The build counts a chosen benefit's uses once a battle can spend them.
+    // The build counts the uses of the benefit the character chose.
     const benefitId = speciesChoiceFacts?.giantAncestry?.benefitId;
-    return mechanics.options.some(
-      (option) =>
-        option.id === benefitId &&
-        ("afterHit" in option || "damageTaken" in option),
-    )
+    return mechanics.options.some((option) => option.id === benefitId)
       ? { unitId, resource: mechanics.resource }
       : undefined;
   }

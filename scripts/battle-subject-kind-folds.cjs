@@ -80,6 +80,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "opportunityAttack":
     case "releaseReadiedAction":
     case "releaseReadiedAttack":
+    case "retaliationDamage":
       return "runtimeReaction";
     case "retaliationAttack":
       return "runtimeCommandRetaliationAttack";
@@ -121,6 +122,7 @@ function runtimeCommandSubjectKind(discriminatorValue) {
     case "completeSuggestedActivity":
     case "endConcentration":
     case "endOngoingFeature":
+    case "endMistCloudFormWithBonusAction":
       return "runtimeEffectCleanup";
     case "directionalPersistentAreaDirectionChange":
     case "designateDirectedMove":
@@ -144,6 +146,10 @@ function runtimeCommandSubjectKind(discriminatorValue) {
       return "runtimeSpellSlotForFeatureUseExchange";
     case "activateHeldItemCharge":
       return "runtimeHeldItemChargeActivation";
+    case "throwWornItemCharges":
+      return "runtimeWornItemChargeThrow";
+    case "throwWeaponAsBolt":
+      return "runtimeWeaponBoltThrow";
     case "rollHeldItemDestruction":
       return "runtimeHeldItemDestructionRoll";
     case "protectionRelevantEffectSave":

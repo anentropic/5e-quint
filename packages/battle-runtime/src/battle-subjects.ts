@@ -31,6 +31,7 @@ import {
   COVER_TYPES,
   RULED_COVER_TYPES,
   MovementFeet,
+  ResourceCount,
   SpellSlotLevel,
   SpellSlotPool,
   spellSlotLevel,
@@ -212,6 +213,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "endTurn",
   "endConcentration",
   "endOngoingFeature",
+  "endMistCloudFormWithBonusAction",
   "startSpellCasting",
   "continueSpellCasting",
   "move",
@@ -233,6 +235,8 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "changeWeaponAfterAttack",
   "consumeHeldPotion",
   "activateHeldItemCharge",
+  "throwWornItemCharges",
+  "throwWeaponAsBolt",
   "rollHeldItemDestruction",
   "changeWeaponGrip",
   "exchangeSpellSlotForFeatureUse",
@@ -251,6 +255,7 @@ export const BATTLE_RUNTIME_COMMANDS = [
   "releaseGrapple",
   "opportunityAttack",
   "retaliationAttack",
+  "retaliationDamage",
   "persistentAreaSaveConditionSave",
   "persistentAreaSaveConditionEscapeSave",
   "persistentAreaSaveCompositeSave",
@@ -1011,6 +1016,17 @@ const BattleInterruptRetaliationAttackSubjectSchema =
     targetId: CombatantId,
   });
 
+// A Reaction that deals damage back to the creature that damaged the reactor,
+// such as Storm's Thunder (SRD 5.2.1 character-origins.md, Goliath).
+const BattleInterruptRetaliationDamageSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("retaliationDamage"),
+  reactorId: CombatantId,
+  targetId: CombatantId,
+  procedureRef: BattleProcedureExecutionRef,
+});
+
 export const BattleInterruptSubjectSchema = Schema.Union([
   BattleInterruptReleaseReadiedSpellSubjectSchema,
   BattleInterruptReleaseReadiedMovementSubjectSchema,
@@ -1019,6 +1035,7 @@ export const BattleInterruptSubjectSchema = Schema.Union([
   BattleInterruptCastTriggeredReactionSpellSubjectSchema,
   BattleInterruptOpportunityAttackSubjectSchema,
   BattleInterruptRetaliationAttackSubjectSchema,
+  BattleInterruptRetaliationDamageSubjectSchema,
 ]);
 export type BattleInterruptSubject = typeof BattleInterruptSubjectSchema.Type;
 
@@ -1064,6 +1081,23 @@ const BattleHeldItemChargeActivationSubjectSchema = Schema.Struct({
   command: Schema.Literal("activateHeldItemCharge"),
   instanceId: OwnedItemInstanceIdSchema,
   activationId: ItemChargeActivationIdSchema,
+});
+
+/** Charges thrown together from a worn item, to detonate as one. */
+const BattleWornItemChargeThrowSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("throwWornItemCharges"),
+  instanceId: OwnedItemInstanceIdSchema,
+  charges: ResourceCount.check(Schema.isGreaterThan(0)),
+});
+
+/** A magic weapon thrown as a bolt in the place of an attack roll. */
+const BattleWeaponBoltThrowSubjectSchema = Schema.Struct({
+  tag: Schema.Literal("runtimeCommand"),
+  actorId: CombatantId,
+  command: Schema.Literal("throwWeaponAsBolt"),
+  weaponObjectId: BattleObjectId,
 });
 
 /** The roll an item makes when a spell takes its last charge. */
@@ -1540,6 +1574,11 @@ export const BattleSubjectSchema = Schema.Union([
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
+    command: Schema.Literal("endMistCloudFormWithBonusAction"),
+  }),
+  Schema.Struct({
+    tag: Schema.Literal("runtimeCommand"),
+    actorId: CombatantId,
     command: Schema.Literal("move"),
   }),
   Schema.Struct({
@@ -1608,6 +1647,8 @@ export const BattleSubjectSchema = Schema.Union([
   BattleChangeWeaponAfterAttackSubjectSchema,
   BattleHeldPotionSubjectSchema,
   BattleHeldItemChargeActivationSubjectSchema,
+  BattleWornItemChargeThrowSubjectSchema,
+  BattleWeaponBoltThrowSubjectSchema,
   BattleHeldItemDestructionRollSubjectSchema,
   BattleChangeWeaponGripSubjectSchema,
   BattleSpellSlotForFeatureUseExchangeSubjectSchema,
@@ -1684,6 +1725,7 @@ export const BattleSubjectSchema = Schema.Union([
   }),
   BattleInterruptOpportunityAttackSubjectSchema,
   BattleInterruptRetaliationAttackSubjectSchema,
+  BattleInterruptRetaliationDamageSubjectSchema,
   Schema.Struct({
     tag: Schema.Literal("runtimeCommand"),
     actorId: CombatantId,
@@ -2136,6 +2178,7 @@ function battleRuntimeCommandProcedureRefs(
       endTurn: noProcedureExecutionReferences,
       endConcentration: noProcedureExecutionReferences,
       endOngoingFeature: (value) => [value.procedureRef],
+      endMistCloudFormWithBonusAction: noProcedureExecutionReferences,
       startSpellCasting: spellCastingProgressProcedureRefs,
       continueSpellCasting: spellCastingProgressProcedureRefs,
       move: noProcedureExecutionReferences,
@@ -2156,6 +2199,8 @@ function battleRuntimeCommandProcedureRefs(
       changeWeaponAfterAttack: noProcedureExecutionReferences,
       consumeHeldPotion: noProcedureExecutionReferences,
       activateHeldItemCharge: noProcedureExecutionReferences,
+      throwWornItemCharges: noProcedureExecutionReferences,
+      throwWeaponAsBolt: noProcedureExecutionReferences,
       rollHeldItemDestruction: noProcedureExecutionReferences,
       changeWeaponGrip: noProcedureExecutionReferences,
       exchangeSpellSlotForFeatureUse: noProcedureExecutionReferences,
@@ -2174,6 +2219,7 @@ function battleRuntimeCommandProcedureRefs(
       releaseGrapple: noProcedureExecutionReferences,
       opportunityAttack: (value) => [value.procedureRef],
       retaliationAttack: (value) => [value.procedureRef],
+      retaliationDamage: (value) => [value.procedureRef],
       persistentAreaSaveConditionSave: noProcedureExecutionReferences,
       persistentAreaSaveConditionEscapeSave: noProcedureExecutionReferences,
       persistentAreaSaveCompositeSave: noProcedureExecutionReferences,
@@ -2263,6 +2309,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
         endTurn: (v) => v.actorId,
         endConcentration: (v) => v.actorId,
         endOngoingFeature: (v) => v.actorId,
+        endMistCloudFormWithBonusAction: (v) => v.actorId,
         startSpellCasting: (v) => v.actorId,
         continueSpellCasting: (v) => v.actorId,
         move: (v) => v.actorId,
@@ -2283,6 +2330,8 @@ export function battleSubjectProcedureRefsBelongToOwners(
         changeWeaponAfterAttack: (v) => v.actorId,
         consumeHeldPotion: (v) => v.actorId,
         activateHeldItemCharge: (v) => v.actorId,
+        throwWornItemCharges: (v) => v.actorId,
+        throwWeaponAsBolt: (v) => v.actorId,
         rollHeldItemDestruction: (v) => v.actorId,
         changeWeaponGrip: (v) => v.actorId,
         exchangeSpellSlotForFeatureUse: (v) => v.actorId,
@@ -2301,6 +2350,7 @@ export function battleSubjectProcedureRefsBelongToOwners(
         releaseGrapple: (v) => v.actorId,
         opportunityAttack: (v) => v.reactorId,
         retaliationAttack: (v) => v.reactorId,
+        retaliationDamage: (v) => v.reactorId,
         persistentAreaSaveConditionSave: (v) => v.actorId,
         persistentAreaSaveConditionEscapeSave: (v) => v.actorId,
         persistentAreaSaveCompositeSave: (v) => v.actorId,
@@ -2508,6 +2558,7 @@ function battleRuntimeCommandBoundExecutionReferences(
       endTurn: noBoundExecutionReferences,
       endConcentration: noBoundExecutionReferences,
       endOngoingFeature: noBoundExecutionReferences,
+      endMistCloudFormWithBonusAction: noBoundExecutionReferences,
       startSpellCasting: noBoundExecutionReferences,
       continueSpellCasting: noBoundExecutionReferences,
       move: noBoundExecutionReferences,
@@ -2528,6 +2579,8 @@ function battleRuntimeCommandBoundExecutionReferences(
       changeWeaponAfterAttack: noBoundExecutionReferences,
       consumeHeldPotion: noBoundExecutionReferences,
       activateHeldItemCharge: noBoundExecutionReferences,
+      throwWornItemCharges: noBoundExecutionReferences,
+      throwWeaponAsBolt: noBoundExecutionReferences,
       rollHeldItemDestruction: noBoundExecutionReferences,
       changeWeaponGrip: noBoundExecutionReferences,
       exchangeSpellSlotForFeatureUse: noBoundExecutionReferences,
@@ -2546,6 +2599,7 @@ function battleRuntimeCommandBoundExecutionReferences(
       releaseGrapple: noBoundExecutionReferences,
       opportunityAttack: noBoundExecutionReferences,
       retaliationAttack: noBoundExecutionReferences,
+      retaliationDamage: noBoundExecutionReferences,
       persistentAreaSaveConditionSave: activeEffectOccurrence,
       persistentAreaSaveConditionEscapeSave: activeEffectOccurrence,
       persistentAreaSaveCompositeSave: (value) =>
@@ -3082,6 +3136,27 @@ function battleSubjectKey(subject: BattleSubject): string {
                 command.command,
                 command.instanceId,
                 command.activationId,
+              ]),
+          ),
+          Match.when(
+            { tag: "runtimeCommand", command: "throwWeaponAsBolt" },
+            (command) =>
+              JSON.stringify([
+                command.tag,
+                command.actorId,
+                command.command,
+                command.weaponObjectId,
+              ]),
+          ),
+          Match.when(
+            { tag: "runtimeCommand", command: "throwWornItemCharges" },
+            (command) =>
+              JSON.stringify([
+                command.tag,
+                command.actorId,
+                command.command,
+                command.instanceId,
+                command.charges,
               ]),
           ),
           Match.when(

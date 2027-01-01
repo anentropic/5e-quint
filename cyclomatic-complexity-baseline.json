@@ -18,7 +18,7 @@
     "packages/battle-runtime/src/battle-act-composition.ts": {
       "module/binding:directSpellProcedurePresentationText": 13,
       "module/binding:intrinsicActPresentation": 11,
-      "module/binding:intrinsicSubjectPresentation": 10,
+      "module/binding:intrinsicSubjectPresentation": 9,
       "module/binding:procedurePresentationJoin": 21
     },
     "packages/battle-runtime/src/battle-reducer/action-spell-slot-expenditure.ts": {
@@ -85,7 +85,7 @@
       "module/binding:zeroHitPointConcentrationTeardown": 9
     },
     "packages/battle-runtime/src/battle-reducer/combatant-removal.ts": {
-      "module/binding:removeCombatantsFromBattle": 12
+      "module/binding:removeCombatantsFromBattle": 9
     },
     "packages/battle-runtime/src/battle-reducer/companion-lifecycle-procedures.ts": {
       "module/binding:deliverTouchSpellThroughSpawnedCompanion": 9
@@ -238,9 +238,6 @@
     "packages/battle-runtime/src/battle-reducer/reducer-route.ts": {
       "module/binding:battleReducerRouteEventsForDiscoveredAct/call:terminalRouteCandidate:argument-0": 9
     },
-    "packages/battle-runtime/src/battle-reducer/replay-continuation.ts": {
-      "module/binding:resolveReplayContinuationFromState": 9
-    },
     "packages/battle-runtime/src/battle-reducer/resolution-admission.ts": {
       "module/binding:admitUnitSubject": 12
     },
@@ -345,11 +342,11 @@
       "module/binding:resolveDirectionalPersistentAreaSpellAct": 31
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-burst.ts": {
-      "module/binding:resolveAttackBurstSaveDamageSpellAct": 78
+      "module/binding:resolveAttackBurstSaveDamageSpellAct": 74
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-attack-sequence.ts": {
       "module/binding:resolveSpellAttackSequenceAct": 20,
-      "module/binding:resolveSpellAttackSequenceCreaturePart": 55,
+      "module/binding:resolveSpellAttackSequenceCreaturePart": 54,
       "module/binding:resolveSpellAttackSequenceObjectPart": 18
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-chained.ts": {
@@ -363,8 +360,8 @@
     },
     "packages/battle-runtime/src/battle-reducer/spells-resolve-object-contact-damage.ts": {
       "module/binding:applyObjectContactPenalties": 9,
-      "module/binding:objectContactDamageUnrelatedFillsMessage": 27,
-      "module/binding:resolveObjectContactDamage": 46,
+      "module/binding:objectContactDamageUnrelatedFillsMessage": 26,
+      "module/binding:resolveObjectContactDamage": 44,
       "module/binding:resolveObjectContactDamageSpellAct": 12,
       "module/binding:validateObjectContactTargets": 15
     },
@@ -387,7 +384,7 @@
       "module/binding:resolveSaveGateAttackRollAdvantageSpellAct": 12,
       "module/binding:resolveSaveGateConditionImmunitySpellAct": 14,
       "module/binding:resolveSaveGateConditionSpellAct": 24,
-      "module/binding:resolveSaveGateDamageSpellAct": 72,
+      "module/binding:resolveSaveGateDamageSpellAct": 64,
       "module/binding:resolveSaveGatedConditionWithRepeatSpellAct": 14,
       "module/binding:resolveSavingThrowOutcomes": 47,
       "module/binding:saveMetamagicSelectionState": 30,
@@ -402,7 +399,7 @@
       "module/binding:resolveBonusActionDashSpellAct": 11,
       "module/binding:resolveBonusActionSpellAct": 25,
       "module/binding:resolveSpellActInternal": 151,
-      "module/binding:resolveSpellActInternal/call:iife:argument--1": 38
+      "module/binding:resolveSpellActInternal/call:iife:argument--1": 33
     },
     "packages/battle-runtime/src/battle-reducer/spells-targeting.ts": {
       "module/binding:spatialMeleeSpellAttackProxyPositionInvalidReason": 10,
@@ -416,7 +413,7 @@
     },
     "packages/battle-runtime/src/battle-reducer/triggered-reaction-spell-procedures.ts": {
       "module/binding:resolveCastTriggeredReactionSpellCommand": 26,
-      "module/binding:resolveTriggeredReactionSaveGatedDamage": 31
+      "module/binding:resolveTriggeredReactionSaveGatedDamage": 30
     },
     "packages/battle-runtime/src/battle-reducer/turn-boundary-lifecycle.ts": {
       "module/binding:resolveEndTurnCommandForParent": 26
@@ -527,7 +524,7 @@
       "module/binding:parseExtraActionGrantUnitFeatureProfile": 16,
       "module/binding:parseOngoingFeatureEffects": 40,
       "module/binding:parseSelfBonusActionHealingUnitFeatureProfile": 27,
-      "module/binding:parseSupportedUnitFeatureProfile": 42,
+      "module/binding:parseSupportedUnitFeatureProfile": 40,
       "module/binding:passiveAbilityCheckRollModeProfileForUnit": 25,
       "module/binding:passiveRangedAttackRollBonusProfileForUnit": 11,
       "module/binding:passiveSavingThrowRollModeProfileForUnit": 37,
@@ -596,7 +593,6 @@
       "module/binding:isMonkUncannyMetabolismFeature": 10
     },
     "packages/character-creation-runtime/src/types.ts": {
-      "module/binding:parseLoadoutSourceKey": 10,
       "module/binding:parseUnitChoiceSourceKey": 9
     },
     "packages/character-sheet-runtime/src/ability-checks.ts": {

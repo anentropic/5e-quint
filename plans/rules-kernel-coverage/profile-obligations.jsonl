@@ -228,6 +228,7 @@
 {"profileId":"magic-item.held-charge-saving-throw","obligationIds":["BATTLE.ITEM.HELD_CHARGE_SAVING_THROW"]}
 {"profileId":"magic-item.held-last-charge-destruction","obligationIds":["BATTLE.ITEM.HELD_LAST_CHARGE_DESTRUCTION"]}
 {"profileId":"magic-item.held-charge-spellcasting","obligationIds":["BATTLE.ITEM.HELD_CHARGE_SPELLCASTING"]}
+{"profileId":"magic-item.held-damage-resistance","obligationIds":["BATTLE.ITEM.HELD_ITEM_RESISTANCE"]}
 {"profileId":"character-sheet.find-familiar-ritual-progress","obligationIds":["SHEET.SPELLBOOK_RITUAL.RETAINED_CASTING_PROGRESS"]}
 {"profileId":"unit-feature.self-restoration-end-turn","obligationIds":["BATTLE.FEATURE.SELF_RESTORATION_END_TURN"]}
 {"profileId":"spell.invocation-siphoning-attack-repeat","obligationIds":["BATTLE.SPELL.SIPHONING_ATTACK_REPEAT"]}
@@ -277,6 +278,8 @@
 {"profileId":"magic-item.worn-condition-immunity","obligationIds":["BATTLE.ITEM.WORN_ITEM_BENEFITS"]}
 {"profileId":"magic-item.worn-ability-score","obligationIds":["BATTLE.ITEM.WORN_ITEM_BENEFITS"]}
 {"profileId":"magic-item.worn-ability-check-bonus","obligationIds":["BATTLE.ITEM.WORN_ITEM_BENEFITS"]}
+{"profileId":"magic-item.worn-thrown-detonation","obligationIds":["BATTLE.ITEM.WORN_THROWN_DETONATION"]}
+{"profileId":"magic-item.thrown-weapon-bolt","obligationIds":["BATTLE.ITEM.THROWN_WEAPON_BOLT","SHEET.ITEM.WEAPON_DAWN_USE"]}
 {"profileId":"magic-item.initiative-perception-advantage-template","obligationIds":["BATTLE.ITEM.ARMOR_MAGIC_TEMPLATE"]}
 {"profileId":"spell.invocation-directed-movement","obligationIds":["BATTLE.SPELL.DIRECTED_MOVEMENT"]}
 {"profileId":"spell.invocation-confusion","obligationIds":["BATTLE.SPELL.ROLLED_TURN_BEHAVIOR"]}
@@ -294,6 +297,8 @@
 {"profileId":"unit-feature.magic-action-restore-or-save-damage","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.giant-ancestry-after-hit","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"unit-feature.giant-ancestry-damage-taken","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.giant-ancestry-retaliatory-damage","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
+{"profileId":"unit-feature.giant-ancestry-teleport","obligationIds":["BATTLE.FEATURE.PROCEDURE_PROFILE_SEMANTICS"]}
 {"profileId":"spell.invocation-creature-summoning","obligationIds":["BATTLE.SPELL.CREATURE_SUMMONING","BATTLE.MOVEMENT.MOUNTED_COMBAT","BATTLE.STAT_BLOCK.BONUS_ACTION_EFFECT","BATTLE.STAT_BLOCK.SUMMONER_HEALING_LINK"]}
 {"profileId":"spell.invocation-creature-reanimation","obligationIds":["BATTLE.SPELL.CREATURE_REANIMATION"]}
 {"profileId":"spell.invocation-enclosing-barrier","obligationIds":["BATTLE.SPELL.ENCLOSING_BARRIER"]}

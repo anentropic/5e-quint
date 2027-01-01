@@ -16,8 +16,10 @@ import { battleRuntimeSessionWithState } from "../battle-runtime-context.ts";
 import {
   battleResolutionHolesForTest,
   discoverBattleActs,
+  removeBattleCombatantsRight,
   resolveBattleSubject,
   spellRecord,
+  turnStarted,
   wizardSpellcasting,
 } from "../battle-runtime.test-support.ts";
 import {
@@ -295,6 +297,64 @@ describe("Haste's minute ends with the tenth round", () => {
       12: HASTED,
       13: HASTED,
     });
+  });
+});
+
+// spells.md, "Haste": "gains an additional action on each of its turns".
+describe("the creature whose turn it is leaves the battle", () => {
+  const actorLeaves = (state: BattleState) =>
+    turnStarted(
+      removeBattleCombatantsRight({
+        state,
+        combatantIds: [currentActorId(state)],
+      }),
+    );
+
+  // ASSUMPTIONS A4: the round that its leaving ends counts like any other.
+  test.each([
+    { leaves: 1, turns: { ...throughRoundTen(2), 11: ORDINARY, 12: ORDINARY } },
+    { leaves: 10, turns: { 11: ORDINARY, 12: ORDINARY } },
+  ])(
+    "Haste's minute ends with the tenth round when the last in Initiative leaves in round $leaves",
+    ({ leaves, turns }) => {
+      const battle = battleOfTwo();
+      let state = resolved(use(battle, "drink"));
+      while (
+        currentActorId(state) !== battle.recipientId ||
+        Number(state.initiative.round) !== leaves
+      )
+        state = nextTurn(battle, state);
+
+      expect(turnsOf(battle, actorLeaves(state), battle.actorId, 12)).toEqual(
+        turns,
+      );
+    },
+  );
+
+  test("the next creature's turn has the action of a Haste that goes on", () => {
+    const battle = battleOfTwo();
+    const cast = wizardCasts(battle, nextTurn(battle, battle.state), HASTE, [
+      battle.recipientId,
+    ]);
+    const left = actorLeaves(nextTurn(battle, cast));
+
+    expect(currentActorId(left)).toBe(battle.recipientId);
+    expect(spellActions(left)).toBe(1);
+  });
+
+  test("the next creature's turn has none of a Haste that its caster took along", () => {
+    const battle = battleOfTwo();
+    const cast = wizardCasts(battle, nextTurn(battle, battle.state), HASTE, [
+      battle.actorId,
+    ]);
+    const left = actorLeaves(cast);
+
+    expect(currentActorId(left)).toBe(battle.actorId);
+    expect(spellActions(left)).toBe(0);
+  });
+
+  test("the next creature without Haste has no additional action", () => {
+    expect(spellActions(actorLeaves(battleOfTwo().state))).toBe(0);
   });
 });
 

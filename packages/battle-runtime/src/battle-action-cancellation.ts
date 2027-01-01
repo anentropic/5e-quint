@@ -160,6 +160,7 @@ const CANCELLABLE_COMMANDS = {
   shareRegainedHitPoints: false,
   endConcentration: true,
   endOngoingFeature: true,
+  endMistCloudFormWithBonusAction: true,
   escapeGrappleWithMovement: true,
   exchangeSpellSlotForFeatureUse: true,
   fixedCostMovementReplacement: true,
@@ -179,6 +180,8 @@ const CANCELLABLE_COMMANDS = {
   replaceSelfTransformationMode: true,
   standFromProne: true,
   startSpellCasting: true,
+  throwWornItemCharges: true,
+  throwWeaponAsBolt: true,
   startTurn: false,
   endTurn: false,
   reportReadyTrigger: false,
@@ -222,6 +225,7 @@ const CANCELLABLE_COMMANDS = {
   releaseReadiedMovement: false,
   releaseReadiedSpell: false,
   retaliationAttack: false,
+  retaliationDamage: false,
 } as const satisfies Record<BattleRuntimeCommand, boolean>;
 
 type CancellableCommand = {

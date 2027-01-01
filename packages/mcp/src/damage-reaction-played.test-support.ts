@@ -89,6 +89,7 @@ export const PlayedSchema = Schema.Struct({
         Schema.Struct({
           tag: Schema.String,
           message: Schema.optionalKey(Schema.String),
+          objectIgnitions: Schema.optionalKey(Schema.Array(JsonSchema)),
           shovePushes: Schema.optionalKey(Schema.Array(JsonSchema)),
         }),
       ),
@@ -107,6 +108,15 @@ export const TakesReactionSchema = Schema.Struct({
     value: Schema.Struct({ choice: Schema.Struct({ kind: Schema.String }) }),
   }),
 });
+
+/** The Reactions that name their procedure and nothing else. */
+export const isTakenByProcedure = Schema.is(
+  Schema.Literals([
+    "castTriggeredReactionSpell",
+    "releaseReadiedSpell",
+    "retaliationDamage",
+  ]),
+);
 
 export const OtherSubjectPendingSchema = Schema.Struct({
   operation: Schema.Struct({

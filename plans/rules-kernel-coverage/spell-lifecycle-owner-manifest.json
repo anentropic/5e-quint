@@ -11,11 +11,11 @@
     "inputs": [
       {
         "path": "plans/rules-kernel-coverage/obligations.jsonl",
-        "sha256": "a7035d52f2c6e5808dc4a285a73f7ee6190a3acb6b9d66302d31817fb5c75cab"
+        "sha256": "2518da87d67364c6ff0cfa3350804c168d16f60b795cbdbb28aa109e254d0e17"
       },
       {
         "path": "plans/rules-kernel-coverage/qnt-owner-roles.jsonl",
-        "sha256": "f5db0f165a8614311861417cf9fc1497a3a1baf70edecbdb70b7ea4aaf40c212"
+        "sha256": "d9f84b89650187a71576c2e155cbc6c9133539bd58c878ad7021b93ff009c5af"
       }
     ]
   },
@@ -572,6 +572,7 @@
     "packages/battle-runtime/battle-runtime-ray-of-enfeeblement-facts.qnt",
     "packages/battle-runtime/battle-runtime-ray-of-enfeeblement.qnt",
     "packages/battle-runtime/battle-runtime-reaction-window.qnt",
+    "packages/battle-runtime/battle-runtime-readied-spell-concentration.qnt",
     "packages/battle-runtime/battle-runtime-repeated-save-condition-control.qnt",
     "packages/battle-runtime/battle-runtime-replay-equivalence.qnt",
     "packages/battle-runtime/battle-runtime-restoration-and-buffs.qnt",
@@ -686,6 +687,7 @@
     "packages/battle-runtime/src/battle-reducer/magic-suppression-action-interdiction.ts",
     "packages/battle-runtime/src/battle-reducer/melee-hit-retaliatory-damage.ts",
     "packages/battle-runtime/src/battle-reducer/mist-cloud-form-action.ts",
+    "packages/battle-runtime/src/battle-reducer/mist-cloud-form-effects.ts",
     "packages/battle-runtime/src/battle-reducer/mist-cloud-form-end.ts",
     "packages/battle-runtime/src/battle-reducer/mist-cloud-form.ts",
     "packages/battle-runtime/src/battle-reducer/movement-areas.ts",
@@ -704,6 +706,7 @@
     "packages/battle-runtime/src/battle-reducer/replay-continuation.ts",
     "packages/battle-runtime/src/battle-reducer/rolled-turn-behavior-suppression.ts",
     "packages/battle-runtime/src/battle-reducer/rolled-turn-behavior.ts",
+    "packages/battle-runtime/src/battle-reducer/round-duration-cohort.ts",
     "packages/battle-runtime/src/battle-reducer/save-gated-turn-constraint-facts.ts",
     "packages/battle-runtime/src/battle-reducer/save-gated-turn-constraint-runtime.ts",
     "packages/battle-runtime/src/battle-reducer/saving-throw-modifier-collector.ts",
@@ -948,6 +951,7 @@
     "packages/battle-runtime/src/protection-from-evil-and-good-selected-identity.test.ts",
     "packages/battle-runtime/src/ray-of-enfeeblement-lifecycle.mbt.test.ts",
     "packages/battle-runtime/src/reaction-casting-time.test.ts",
+    "packages/battle-runtime/src/readied-spell-concentration.mbt.test.ts",
     "packages/battle-runtime/src/roll-modifier-active-effects.mbt.test.ts",
     "packages/battle-runtime/src/rolled-turn-behavior.test.ts",
     "packages/battle-runtime/src/rule-core-reactions.mbt.test.ts",
@@ -1073,6 +1077,7 @@
     "packages/battle-runtime/battle-runtime-movement-cost-area.mbt.qnt",
     "packages/battle-runtime/battle-runtime-phantasm.mbt.qnt",
     "packages/battle-runtime/battle-runtime-ray-of-enfeeblement-lifecycle.mbt.qnt",
+    "packages/battle-runtime/battle-runtime-readied-spell-concentration.mbt.qnt",
     "packages/battle-runtime/battle-runtime-roll-modifier-active-effects.mbt.qnt",
     "packages/battle-runtime/battle-runtime-save-gated-shape-shift.mbt.qnt",
     "packages/battle-runtime/battle-runtime-scalar-buff-active-effects.mbt.qnt",
@@ -1097,13 +1102,13 @@
   "qntOwnerAccounting": {
     "unit": "Unique qntOwners resolved through qnt-owner-roles.jsonl; semantic-core is the only QNT authority class.",
     "counts": {
-      "semanticCore": 171,
+      "semanticCore": 172,
       "bridge": 4,
       "mbtFixture": 7,
       "proofOnly": 12,
       "selectedIdentityTrace": 0,
       "unregistered": 0,
-      "totalResolvedOwnerPaths": 194
+      "totalResolvedOwnerPaths": 195
     },
     "semanticCorePaths": [
       "packages/battle-runtime/battle-runtime-acid-arrow.qnt",
@@ -1183,6 +1188,7 @@
       "packages/battle-runtime/battle-runtime-ray-of-enfeeblement-facts.qnt",
       "packages/battle-runtime/battle-runtime-ray-of-enfeeblement.qnt",
       "packages/battle-runtime/battle-runtime-reaction-window.qnt",
+      "packages/battle-runtime/battle-runtime-readied-spell-concentration.qnt",
       "packages/battle-runtime/battle-runtime-repeated-save-condition-control.qnt",
       "packages/battle-runtime/battle-runtime-replay-equivalence.qnt",
       "packages/battle-runtime/battle-runtime-restoration-and-buffs.qnt",
@@ -1356,9 +1362,9 @@
   ],
   "pathCounts": {
     "obligationCount": 91,
-    "sourceOrPure": 372,
-    "parityOrFixture": 172,
-    "qntFixtureSpec": 50,
+    "sourceOrPure": 375,
+    "parityOrFixture": 173,
+    "qntFixtureSpec": 51,
     "deferredLaterIssue": 2
   },
   "staticScopeNotes": {

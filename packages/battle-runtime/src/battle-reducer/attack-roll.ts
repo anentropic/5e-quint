@@ -26,7 +26,6 @@ import { withSpellDamageRollAbilityModifierOptions } from "./spell-damage-roll-a
 import { Match } from "effect";
 import type { AdmittedSpellObjectTargetFact } from "./spells-targeting.ts";
 import type { FollowUpAttackProcedure } from "./triggered-use-stage.ts";
-import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import { ammunitionForAttackIsReady } from "../battle-ammunition.ts";
 import { attackMovementFactIssue } from "./attack-forced-movement-fact.ts";
 import { attackFiresLoadingWeapon } from "./loading-weapon.ts";
@@ -546,13 +545,6 @@ function supportsFirstAttackRollActivation(
   );
 }
 
-export function replayingFirstAttackRollOfSequence(
-  index: number,
-  handledInterruptTrigger: BattleInterruptTrigger | undefined,
-): boolean {
-  return index === 0 && handledInterruptTrigger === "attackHit";
-}
-
 export function attackRollOngoingFeatureActivations(
   state: BattleState,
   attackerId: CombatantId,
@@ -650,11 +642,18 @@ export function attackRollOngoingFeatureActivationProfile(
   return rollMode === undefined ? null : { procedureRef, execution, rollMode };
 }
 
+/**
+ * The battle once an attack roll has used up what changes the next one: Help, Vex,
+ * Guiding Bolt's Advantage. A roll that was made before the Reactions to its hit did
+ * that then, and leaves what they gave for the next roll.
+ */
 export function consumeHelpAttackForAttackRoll(
   state: BattleState,
   attackerId: CombatantId,
   targetId: CombatantId,
+  { hitReactionsAreDone }: Pick<JudgedAttackRoll, "hitReactionsAreDone">,
 ): BattleState {
+  if (hitReactionsAreDone) return state;
   const helpIndex = state.helpAttacks.findIndex(
     (help) => help.allyId === attackerId && help.targetEnemyId === targetId,
   );
@@ -1362,15 +1361,21 @@ function followUpAttackTargetChoices(
     .map(({ combatantId }) => combatantId);
 }
 
-/** Whether an attack on the target can be followed by one on another creature. */
+/**
+ * Whether an attack on the target can be followed by one on another creature.
+ * One that has begun goes on, also when a Reaction to it killed its target
+ * (ASSUMPTIONS.md A190), so it needs no other creature left to attack.
+ */
 function followUpAttackIsAllowed(
   state: BattleState,
   attackerId: CombatantId,
   targetId: CombatantId,
+  hasBegun: boolean | undefined,
 ): boolean {
   return (
     state.combatants.has(targetId) &&
-    followUpAttackTargetChoices(state, attackerId, targetId).length > 0 &&
+    (hasBegun === true ||
+      followUpAttackTargetChoices(state, attackerId, targetId).length > 0) &&
     !rolledTurnBehaviorAllowsOnlyOneMeleeAttack(state, attackerId)
   );
 }
@@ -1385,6 +1390,7 @@ export function huntersPreyHordeBreakerSelection(
   targetId: CombatantId,
   attack: SupportedAttackActionOption,
   grantedBy: AttackGrant,
+  hasBegun?: boolean,
 ): FollowUpAttackSelection | null {
   if (
     attack.kind !== "weapon" ||
@@ -1395,7 +1401,7 @@ export function huntersPreyHordeBreakerSelection(
     // Action, and the attack Horde Breaker follows has fired it (SRD
     // "Loading").
     attackFiresLoadingWeapon(attack) ||
-    !followUpAttackIsAllowed(state, attackerId, targetId)
+    !followUpAttackIsAllowed(state, attackerId, targetId, hasBegun)
   ) {
     return null;
   }
@@ -1535,9 +1541,10 @@ export function weaponMasteryCleaveSelection(
   targetId: CombatantId,
   attack: SupportedAttackActionOption,
   grantedBy: AttackGrant,
+  hasBegun?: boolean,
 ): FollowUpAttackSelection | null {
   if (
-    !followUpAttackIsAllowed(state, attackerId, targetId) ||
+    !followUpAttackIsAllowed(state, attackerId, targetId, hasBegun) ||
     state.currentTurnResources.weaponMasteryCleaveAttackersUsedThisTurn.includes(
       attackerId,
     )
@@ -2025,8 +2032,12 @@ export function attackRollModeMatches(
   );
 }
 
-/** A roll, and what decides which mode it has to have. */
-type JudgedAttackRoll = {
+/**
+ * An attack roll, and whether it is judged now or was judged before. Once the
+ * Reactions to its hit are done, the roll is made, and nothing about making it is
+ * judged again: not its mode, nor what its roller chose for it, nor what it used up.
+ */
+export type JudgedAttackRoll = {
   readonly roll: BattleAttackRollResult;
   /** The mode that the battle as it is now gives a roll. */
   readonly requiredMode: AttackRollMode | undefined;

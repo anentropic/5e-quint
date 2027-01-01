@@ -1365,6 +1365,13 @@ export const TouchHealingPoolProcedureExecutionSchema = Schema.Struct({
   ),
 });
 
+/** Cloud's Jaunt, a Bonus Action teleport (SRD 5.2.1 character-origins.md, Goliath). */
+export const GiantAncestryTeleportProcedureExecutionSchema = Schema.Struct({
+  kind: Schema.Literal("giantAncestryTeleport"),
+  name: Schema.String,
+  maxDistanceFeet: MovementFeet,
+});
+
 /** A Giant Ancestry benefit after a hit (SRD 5.2.1 character-origins.md, Goliath). */
 export const GiantAncestryAfterHitProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("giantAncestryAfterHit"),
@@ -1396,6 +1403,19 @@ export const GiantAncestryDamageTakenProcedureExecutionSchema = Schema.Struct({
     abilityModifier: Schema.Literal("con"),
   }),
 });
+
+/** Storm's Thunder, a Reaction to damage from a creature (SRD 5.2.1 character-origins.md, Goliath). */
+export const GiantAncestryRetaliatoryDamageProcedureExecutionSchema =
+  Schema.Struct({
+    kind: Schema.Literal("giantAncestryRetaliatoryDamage"),
+    name: Schema.String,
+    trigger: DamageTakenReactionTriggerSchema,
+    damage: Schema.Struct({
+      dice: Schema.Literal(1),
+      dieSize: Schema.Literal(8),
+      damageType: Schema.Literal("thunder"),
+    }),
+  });
 
 export const ZeroHitPointReplacementProcedureExecutionSchema = Schema.Struct({
   kind: Schema.Literal("zeroHitPointReplacement"),
@@ -1856,6 +1876,7 @@ export const UnitSupportProcedureExecutionSchema = Schema.Union([
   AttackActionAreaSaveDamageReplacementProcedureExecutionSchema,
   GiantAncestryAfterHitProcedureExecutionSchema,
   GiantAncestryDamageTakenProcedureExecutionSchema,
+  GiantAncestryRetaliatoryDamageProcedureExecutionSchema,
   BonusActionDashTemporaryHitPointsProcedureExecutionSchema,
   SpellSlotHealingModifierProcedureExecutionSchema,
   SpellSlotHealingCasterRecoveryProcedureExecutionSchema,
@@ -1938,6 +1959,7 @@ export const UnitFeatureProcedureExecutionSchema = Schema.Union([
   MartialArtsAttackProjectionProcedureExecutionSchema,
   BardicInspirationGrantProcedureExecutionSchema,
   TouchHealingPoolProcedureExecutionSchema,
+  GiantAncestryTeleportProcedureExecutionSchema,
   DruidWildShapeKnownFormProcedureExecutionSchema,
   AttackActionAttackCountScalingProcedureExecutionSchema,
   ZeroHitPointReplacementProcedureExecutionSchema,

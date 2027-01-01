@@ -2,6 +2,7 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.ATTACK.OUTCOME_TRIGGER
 import { mapReadonlyNonEmptyArray } from "../readonly-non-empty-array.ts";
 import { explicitThrownWeaponDelivery } from "../weapon-attack-delivery.ts";
+import type { JudgedAttackRoll } from "./attack-roll.ts";
 // The mutual import cycle with statblock.ts is tolerated
 // because all imported bindings are function values used only at call time.
 // RAW-COVERAGE: runtime-owner RAW-STAT-BLOCK-ATTACK-PROCEDURE-001 RAW-STAT-BLOCK-DAMAGE-PROCEDURE-001
@@ -82,6 +83,7 @@ import {
 import { combatantActiveDruidWildShape } from "./druid-wild-shape-form-state.ts";
 import { spellAttackRange } from "../procedure-execution/spell-attack-kind.ts";
 import type { SpellAttackKind } from "../active-effect/execution-vocabulary.ts";
+import type { BattleActiveEffectSource } from "../active-effect/source.ts";
 import type { BattleTurnAnchor } from "../active-effect/types.ts";
 import type { LaterSpellDamageRollSource } from "./spell-damage-roll-ability-modifier-uses.ts";
 import {
@@ -699,11 +701,11 @@ export type AttackDamageComponent = {
   readonly curseDamageTo?: CombatantId;
 };
 
-function spellDamageRollSource(rider: {
-  readonly sourceCombatantId: CombatantId;
-  readonly sourceProcedureRef: BattleProcedureExecutionRef;
-  readonly castOn: BattleTurnAnchor | null;
-}): { readonly spellDamageRoll?: LaterSpellDamageRollSource } {
+function spellDamageRollSource(
+  rider:
+    | { readonly castOn: null }
+    | (BattleActiveEffectSource & { readonly castOn: BattleTurnAnchor | null }),
+): { readonly spellDamageRoll?: LaterSpellDamageRollSource } {
   return rider.castOn === null
     ? {}
     : {
@@ -1895,9 +1897,15 @@ export function selectedAttackRollMissToHitReplacement(input: {
   readonly targetId: CombatantId;
   readonly attackRoll: BattleAttackRollResult;
   readonly ordinaryHit: boolean;
+  /** The replacement was taken with the roll, whatever the Reactions changed since. */
+  readonly hitReactionsAreDone: JudgedAttackRoll["hitReactionsAreDone"];
 }): AttackRollMissToHitReplacement | null {
-  if (input.attackRoll.missToHitReplacementProcedureRef === undefined) {
+  const procedureRef = input.attackRoll.missToHitReplacementProcedureRef;
+  if (procedureRef === undefined) {
     return null;
+  }
+  if (input.hitReactionsAreDone) {
+    return { procedureRef };
   }
   if (input.ordinaryHit) {
     return null;
@@ -1905,7 +1913,7 @@ export function selectedAttackRollMissToHitReplacement(input: {
   return attackRollMissToHitReplacementForProcedure(
     input.state,
     input.attackerId,
-    input.attackRoll.missToHitReplacementProcedureRef,
+    procedureRef,
     {
       subject: input.subject,
       targetId: input.targetId,

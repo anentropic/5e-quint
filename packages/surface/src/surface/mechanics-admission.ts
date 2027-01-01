@@ -8,7 +8,12 @@ import type {
   SrdStatBlockRecord,
   StatBlockSpellInvocationDelta,
 } from "./stat-block-types.ts";
-import type { ClassFeatureRecord, SrdSurface, SrdUnitRecord } from "./types.ts";
+import type {
+  ClassFeatureRecord,
+  SpeciesAncestryBenefitChoiceMechanics,
+  SrdSurface,
+  SrdUnitRecord,
+} from "./types.ts";
 
 export const SURFACE_MECHANICS_ADMISSION_REASONS = [
   "unsupported_mechanics",
@@ -93,6 +98,19 @@ export type SurfaceMechanicsAdmission<
     readonly surface: SrdSurface;
   }) => StatBlockMechanicsAdmissionResult<StatBlockMechanicsPath>;
 };
+
+/**
+ * How a battle runs a chosen Giant Ancestry benefit: after a hit, as a Reaction
+ * that reduces damage, as a Reaction that deals damage back, or as a Bonus
+ * Action teleport.
+ */
+export function giantAncestryBenefitBattleRun(
+  option: SpeciesAncestryBenefitChoiceMechanics["options"][number],
+): "afterHit" | "damageTaken" | "retaliation" | "teleport" {
+  if ("afterHit" in option) return "afterHit";
+  if ("damageTaken" in option) return "damageTaken";
+  return "retaliation" in option ? "retaliation" : "teleport";
+}
 
 export function d20TestFeatureDieOwnUse(
   mechanics: ClassFeatureRecord["mechanics"],

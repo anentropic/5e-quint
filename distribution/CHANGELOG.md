@@ -2,6 +2,71 @@
 
 ## 0.2.0 — unreleased
 
+- A released readied Mind Spike or Phantasmal Killer keeps its caster's
+  Concentration on the spell when the target fails its save, as when it is cast
+  on the caster's turn. Damage to the caster asks for the Concentration save, and
+  a failed save ends the spell. If the caster loses Concentration or drops to 0
+  Hit Points while the spell is released, the spell deals its damage and then
+  ends (ASSUMPTIONS A230).
+- Breaking: character creation asks one loadout question for each slot, `armor`,
+  `shield` and `weapon`, for every owned item that fits it. The hole id
+  `cc:loadout-source:e:<n>:<unit>:s:<slot>` is now `cc:loadout-source:s:<slot>`,
+  and the loadout source has no `equipmentUnitId`. The option ids `worn`,
+  `wielded` and `wielded_one_handed` are gone: an armor or Shield option is its
+  Unit id, a weapon option is `<unit>:one_handed` or `<unit>:two_handed`, and
+  `none` (`LOADOUT_EMPTY_OPTION_ID` in the SDK) leaves the slot empty.
+  `CharacterCreationSupportProfile` has no `loadoutChoices`. In the SDK,
+  `LoadoutSourceKeyText` is `s:<slot>`, and `LoadoutSourceKeyIssue` has no
+  `loadoutSourceKeyPrefixMismatch`, `loadoutSourceKeyMissingLength` or
+  `loadoutSourceKeyInvalidLength` tag. A weapon held two-handed beside a Shield
+  is refused.
+- Potion of Gaseous Form runs in battle. A character that owns it can drink it or
+  administer it with a Bonus Action. The creature has the effect of the Gaseous
+  Form spell for an hour without Concentration, and ends it with a Bonus Action:
+  the new `runtimeCommand` command `endMistCloudFormWithBonusAction`, offered next
+  to the `endMistCloudForm` Magic action, which ends only a casting's form.
+  `end_misty_form` runs both. A creature kept from shape-shifting isn't among the
+  potion's recipients, and Dispel Magic doesn't end what the potion gave.
+- Fixed: what a potion gives a creature goes on for the potion's own time when
+  whoever administered it leaves the battle. It used to end at once, for every
+  potion with a lasting effect and for the Potion of Poison's condition. These
+  effects have `outlivesSource: true` (ASSUMPTIONS A123, A183).
+- Breaking: a question about an effect with `outlivesSource: true` names it by
+  `effectRef`, without `sourceCombatantId` and `sourceProcedureRef`. That holds for
+  a Potion of Heroism's d4 in `d20RollModifiers` and `targetBonuses`, and for the
+  d4 of a Potion of Growth or Diminution in `spellWeaponDamageRiders`. The
+  `d20RollModifierDice` of a Death Saving Throw then take the `effectRef` too.
+- Fixed: when the creature whose turn it is leaves, the creature that acts next
+  has the action that Haste or a Potion of Speed adds to its turn.
+- Breaking: when the creature whose turn it is leaves, the next creature's turn
+  waits for Start Turn, as after a death. Its Reaction and movement come back,
+  effects that last until the start or end of a turn end on time, and a round
+  that ended counts down. That turn used to go on without having started, so
+  Haste, for example, lasted a round too long. A Legendary Action can follow the
+  turn of a creature that dies or leaves on it, once the next turn has started. In
+  the SDK, the
+  `BattleTurnStartStatus` kind `pendingAfterDeath` is now
+  `pendingAfterPassedTurn` (ASSUMPTIONS A33).
+- An effect that nothing in the battle names any more, such as a potion's whose
+  giver left, is listed by all that it does, not by its first part alone.
+- Giant Insect runs in battle, through the `creatureSummoning` procedure of Find
+  Steed. Druids can prepare it, and it is in the SRD unit catalog
+  (`giant_insect`). The cast asks `summonedCreaturePlacement`: each of the hole's
+  `forms` has an `optionId` (`centipede`, `spider` or `wasp`), and with
+  `requiresCasterSight` the answer needs `casterSightFacts`, the caster's view of
+  the space at the same `distanceFeet`. The insect has the numbers for the slot's
+  level, a Multiattack of half that level, and for the spider a Web Bolt that
+  reduces its target's Speed to 0 until the start of the insect's next turn. The
+  centipede can take its Bonus Action Venomous Spew with
+  `takeStatBlockBonusAction` on each of its turns. The insect
+  leaves the battle when it drops to 0 Hit Points or when the spell ends, as
+  another casting, lost Concentration or Dispel Magic ends it (ASSUMPTIONS A222).
+  The table takes the Dodge action for an insect that gets no command.
+- Surface: a spawned creature's `placement` can say
+  `visible_unoccupied_space_within_range`. A Stat Block attack's hit can have the
+  effect `reduce_speed_to_zero`, a condition's `duration` can be
+  `start_of_source_next_turn`, and a named Multiattack's `count` can be
+  `half_spell_level`, with `anyOf` for a choice of attacks.
 - The GM can give a character a magic item over MCP: the operation
   `giveMagicItem` with the result `magicItemGiven`, and the ChatGPT tool
   `give_magic_item`. It takes every published magic item except ammunition,
@@ -111,9 +176,9 @@
   ASSUMPTIONS A221. A character needs the Stat Blocks to choose from: pass
   `statBlockCatalog` with its sheet, or `shapeShiftStatBlocks` with its battle
   entry, or the spell isn't offered. Not covered yet: Readying it, casting it from
-  a Stat Block or a Wand of Polymorph, a grapple by the Beast, a later action of a
-  spell that the creature cast before, and Antimagic Field, which the table
-  settles.
+  a Stat Block or a Wand of Polymorph, a grapple by the Beast, a later attack with
+  a spell that the creature cast before, riding a steed that is a Beast, and
+  Antimagic Field, which the table settles.
 - Breaking: `BattleState` can hold `shapeShiftForms`, a creature can hold
   `trueForm`, and a Stat Block creature's `mechanics` gains `challengeRating`, so
   battles saved before this change no longer open.
@@ -181,6 +246,14 @@
   of one spell can be told apart.
 - Fixed: `endPersistentAreaTraitForEnvironment` ended its caster's Concentration
   on another spell when the area came from a Glyph of Warding.
+- Breaking: Land's Aid asks one question first, who is in the Sphere. The saves,
+  the healing target and the dice are asked after it, and only creatures in the
+  Sphere can be named. The act's `initialHoles` had all five questions before.
+- Fixed: when a spell such as Fireball damages several concentrating creatures,
+  their Concentration saves are taken in the order of the listed saves, one at a
+  time where an earlier one could change a later one. A save no longer keeps the
+  help of a spell that has ended in the same damage, such as Bless's d4
+  (ASSUMPTIONS A229).
 - Fixed: Breath Weapon, Land's Aid and Sear Undead asked what their damage to a
   creature leads to, and then refused the answer, so the feature could never
   finish. This happened when they dropped a creature to 0 Hit Points in a battle
@@ -584,6 +657,23 @@
   distance went on. The true facts now end the Reaction with no attack, it stays
   unspent, and the battle goes on. The attack's target question says so with the
   new `attack.endsReactionIfImpossible`.
+- Fixed: a battle got stuck when a familiar delivered a damaging Touch spell to a
+  creature that could take a Reaction to the damage, such as Hellish Rebuke or
+  Storm's Thunder. Cutting Words also didn't lower the attack roll of a spell that
+  a familiar delivered. When Sanctuary turns such a spell to a new target, the
+  question asks for the familiar's fact (`spawnedCompanionTouchSpellTarget`) and
+  cover, not the caster's.
+- Breaking: a readied spell that hits with its one attack roll when it is released,
+  such as Guiding Bolt or Fire Bolt, now offers the Reactions to that hit, such as
+  Shield and Cutting Words. A host must answer this `attackHit` question before the
+  spell's damage is asked, as for a spell cast on the caster's own turn. A target
+  with Mirror Image has its duplicates rolled first, also when the spell is released
+  at another spell's hit; that spell goes on with the rolls it already has. A released
+  Chromatic Orb offered the Reactions to its first hit, but Cutting Words didn't lower
+  the roll; now it does, and the hit after a leap offers them too.
+- Breaking: the act that releases a readied spell outside a Reaction window, "Release
+  Fire Bolt with a Reaction.", now spends its caster's Reaction. A caster without one
+  isn't offered the act, and it is refused.
 - Fixed: a battle could get stuck when a readied spell was released and its target
   was out of range or behind Total Cover. The true facts now end the release: the
   Reaction stays unspent, the spell stays readied with its Concentration, and the
@@ -722,9 +812,8 @@
   joins the battle as a combatant with the Otherworldly Steed's numbers for that
   slot. Its turn comes directly after its caster's (ASSUMPTIONS A215), and its
   snapshot names the caster as `summonerId`. It leaves the battle when it drops
-  to 0 Hit Points, when its caster dies, or when another casting replaces it.
-  Riding it, Life Bond and its Bonus Action don't run yet, and it doesn't stay
-  with the character after the battle.
+  to 0 Hit Points, when its caster dies, or when another casting replaces it. It
+  doesn't stay with the character after the battle yet.
 - Paladins gain Faithful Steed (`paladin_faithful_steed`) at level 5: Find Steed
   is always prepared, and the Character Sheet tracks one free cast of it (a
   `spellAccessFreeCast` resource) that a Long Rest restores. Outside a battle,
@@ -825,7 +914,7 @@
   level 4 and 5 spells, the Wizard's its missing level 4 spells and the
   Ranger's Locate Creature, so creation and level-ups offer them. Conjure
   Minor Elementals, Conjure Woodland Beings, Arcane Eye and Fabricate join the
-  SRD unit catalog. Still missing, with no record yet: Giant Insect,
+  SRD unit catalog. Still missing, with no record yet:
   Hallucinatory Terrain, Private Sanctum and Secret Chest.
 - A character with Contact Other Plane, Daylight, Dimension Door, Dominate
   Person, Geas, Greater Restoration, Remove Curse or
@@ -873,11 +962,12 @@
   `attack.projectileDeflectingEffectRefs`. The table keeps the wall's shape,
   who is behind it, and the gases and flyers it stops.
 - An effect that by its own rule doesn't depend on the creature that caused it
-  stays when that creature leaves the battle: an infernal wound, Burning, and the
-  Wand of Paralysis's condition. Such an effect has `outlivesSource: true`. The
-  questions about it name no source: `woundHitPointLoss`, a `spellTurnStartDamage`
-  whose `trigger` is `burning`, and the wand's `conditionEndTurnSave`, which has
-  the `effectRef` instead. Every other effect still ends with its source.
+  stays when that creature leaves the battle: an infernal wound, Burning, the
+  Wand of Paralysis's condition, a Phantom Steed's spell, and what a potion gives.
+  Such an effect has `outlivesSource: true`. The questions about it name no
+  source: `woundHitPointLoss`, a `spellTurnStartDamage` whose `trigger` is
+  `burning`, and the wand's `conditionEndTurnSave`, which has the `effectRef`
+  instead. Every other effect still ends with its source.
 - Fixed: a push, a pull or a straight move that the attack can't make is refused
   with the target, where it can be corrected. A wrong distance used to be
   accepted there and then refused every roll that hit, and a straight move
@@ -901,6 +991,54 @@
   repeat its saving throw against Sleep or the Cockatrice's Bite repeats it at
   the end of the first turn it takes after it is revived. It used to be never
   asked for.
+- Fixed: Chromatic Orb, Ice Knife's burst and Heat Metal ask for the Resistance
+  die of the creature they damage.
+- Breaking: a die of Resistance or Ray of Enfeeblement that an SDK host sends
+  before the damage asks for it is refused at once, in every act; a die that no
+  damage asked for used to block the battle. A host that sends all answers at
+  once must now hold back Resistance's 1d4 and Ray of Enfeeblement's 1d8 until
+  they are asked, if a Reaction can come before them.
+- Breaking: End Turn refuses a wrong answer, an answer sent twice and an answer
+  that it didn't ask for when they are sent, and says why. It used to keep some of
+  them and then refuse the last right answer.
+- Fixed: when the first answer to a casting is refused, the act is offered again
+  with its first questions, so the table is still asked who could react with
+  Counterspell.
+- Fixed: a refusal shows the question that the battle asks next. After a request
+  with a right and a wrong answer it used to show a question that was already
+  answered.
+- Breaking: Horde Breaker's hit offers the spells that a weapon's hit offers, a
+  smite or Ensnaring Strike, and their casting opens its Reaction window. Cleave's
+  hit doesn't yet (ASSUMPTIONS A90).
+- Fixed: a battle could get stuck when a Reaction to Cleave's or Horde Breaker's
+  attack killed the only other creature left to attack. The attack goes on
+  (ASSUMPTIONS A190).
+- Breaking: Cleave's and Horde Breaker's hits ask for the Resistance die of the
+  second creature, and a decision to use either that an SDK host sends before the
+  attack ahead of it has all its dice is refused at once; it could block the
+  battle.
+- Fixed: a creature under Ray of Enfeeblement can go on with Cleave or Horde
+  Breaker after a Reaction, and use both on one hit. The battle asked for the 1d8 of
+  the second or third hit again after every right roll. Horde Breaker's hit also
+  takes its 1d8 when the first attack missed.
+- Fixed: a battle could get stuck when a weapon or an Unarmed Strike hit a creature
+  with Mirror Image, no duplicate took the hit, and a Reaction to it was offered,
+  such as Shield or Cutting Words, whether or not it was taken. The attack now goes
+  on.
+- Fixed: a battle could get stuck when Shield or Cutting Words turned a spell's hit
+  past Mirror Image into a miss, such as Chromatic Orb's, and the caster added a die to
+  the roll, such as Bardic Inspiration's.
+- Breaking: a roll for Mirror Image's duplicates that an SDK host sends before a hit
+  asks for it is refused at once, with what to do, also when only a Reaction window
+  comes before that hit. Sent before Cleave's or Horde Breaker's attack on a
+  creature without duplicates, it used to block the battle.
+- Fixed: what a Reaction to an attack's hit gives the next attack roll, such as a
+  readied Guiding Bolt's Advantage, stays for the next roll. The attack that was
+  reacted to used it up, although its roll was already made.
+- Fixed: a hit of Chromatic Orb uses up the Advantage that was there for the next
+  attack against its target, such as Guiding Bolt's, also when nobody can react to it.
+- Fixed: Cutting Words can be used on a hit that the Boon of Combat Prowess made of
+  a miss. It was offered and then refused.
 - Fixed: a poison that keeps its target from regaining Hit Points stops doing so
   while a worn magic item or an aura makes the target immune to Poisoned.
 - The Death Dog's and the Otyugh's Bites say which saving throw their target
@@ -1874,6 +2012,44 @@
   A failed save gives the Paralyzed condition for 1 minute, with a new save at
   the end of each of the creature's turns. The last charge asks for the wand's
   d20 next, and nothing is spent before it is answered (ASSUMPTIONS A159).
+- The Necklace of Fireballs is published. `giveMagicItem` asks how many beads it
+  has (`charges`, up to 9). List the copy in `wornItems`. While it is
+  worn, the new `throwWornItemCharges` command offers a throw of each number of
+  beads. It asks for the creatures and objects in the Sphere and the creatures'
+  saves in one `savingThrowOutcome`, then for the one damage roll, and settles
+  each creature's damage in turn. The first question also asks which creatures
+  could take a Reaction to the damage (`damageTakenReactionRequests`). The
+  Character Sheet keeps the beads that are left (ASSUMPTIONS A169).
+- Breaking: Cloud's Jaunt runs in battle. A Goliath that chose it is offered a
+  Bonus Action teleport while it has a Giant Ancestry use left
+  (ASSUMPTIONS A225). The new kind `giantAncestryTeleport` joins the battle
+  support profiles, the feature's procedure executions and the act bindings.
+  `giantAncestryBenefitBattleRun` returns `teleport` for it, and `notRunYet` is
+  gone.
+- The Javelin of Lightning is published, as a magic template variant of the
+  Javelin: own it as `main:weapon_javelin+magic_item_javelin_of_lightning`. Its
+  attacks offer Lightning beside Piercing as their `attackDamageType`. While an
+  attack of the Attack action is left, the new `throwWeaponAsBolt` command throws
+  a javelin that is in hand, or can be drawn, as a bolt in that attack's place.
+  It asks for the creatures in the Line, their saves and who could take a
+  Reaction to the damage in one `savingThrowOutcome`, then for the one damage
+  roll, and the javelin is back in hand (ASSUMPTIONS A170).
+- The Staff of Fire is published. Its 10 charges cast Burning Hands, Fireball and
+  Wall of Fire with the holder's own spell save DC, for a Druid, Sorcerer, Warlock
+  or Wizard attuned to it. While it is in hand it also gives that holder
+  Resistance to Fire damage, with or without charges left, in battle and in the
+  Character Sheet's `damageResistances`. In battle it ends when the holder falls
+  Unconscious, and it doesn't work inside an Antimagic Field.
+- Owned equipment can carry `weaponDawnUses`: how many copies of a magic weapon
+  have spent a use that returns at dawn. Settling a battle records the bolts it
+  spent, and `applyCharacterSheetWeaponDawnReset` gives them back for an
+  identified dawn, once for each dawn. So do `characterSheetAtDawn` and
+  `passDawn`, without a roll.
+- Breaking: the `recharged` list of `characterSheetAtDawn` and `passDawn` can
+  have an entry of a second shape for such a weapon, `itemId` and `readyCopies`,
+  beside the entries with `instanceId`, `definitionId` and `remaining`.
+- A character whose off hand names a copy of a weapon that is owned under its
+  main-hand id no longer brings one copy too many into battle.
 - Magic Resistance applies to a repeated save against a magical condition even
   after the creature that caused it has left the battle.
 - A repeated save against a condition from an item's spell keeps the DC that the
@@ -1927,7 +2103,26 @@
 - Breaking: a character's execution has the new procedure binding kind
   `heldChargedItem`. A battle or Play Session continuation saved while the
   character held an item with activations fails to load with "Saved Battle held
-  item has no procedure of its own." and must be started again.
+  or worn item has no procedure of its own." and must be started again.
+- Surface: a magic item can have `thrown_spell_detonation` mechanics: a worn item
+  with a pool of charges that never return, thrown to detonate together as the
+  spell it names. The record of the Necklace of Fireballs changes to it.
+- Surface: `spellcasting_charge_pool` mechanics can have a `passive`, the
+  Resistance an item gives while it is held. The record of the Staff of Fire
+  changes to this family from `composite`.
+- Surface: a magic weapon template can be for one named weapon
+  (`template: "named_weapon_magic"` with `weaponApplicability.kind:
+"named_weapon"`), and a variant can have `thrown_weapon_bolt` mechanics. The
+  record of the Javelin of Lightning changes from a `magic_item` to such a
+  `weapon_template`.
+- Breaking: a character weapon's `magic` has the new kind `thrownBoltTemplate`,
+  which says whether the bolt is `ready` or `spentUntilDawn`. The `areaInput` of
+  a feature's `savingThrowOutcome` can be an `areaMembership` with a
+  `lineToTarget`.
+- Breaking: a worn item's benefits can include `thrownDetonation`, the first that
+  counts charges, and a character's execution has the new procedure binding kind
+  `wornChargedItem` for it. The `areaInput` of a feature's `savingThrowOutcome`
+  can be a `pointOriginSphereSaveDamageArea`.
 - Breaking: a character's spell access can come from a `heldItem`, and a battle's
   `heldItemChargePool` can hold either family of charge pool.
 - Breaking: `endCharacterSheetAttunement` needs the `unitLibrary`, since ending

@@ -7,7 +7,12 @@
     "options": [
       {
         "displayName": "Cloud's Jaunt",
-        "id": "clouds_jaunt"
+        "id": "clouds_jaunt",
+        "teleport": {
+          "activation": "bonus_action",
+          "destination": "unoccupied_space_you_can_see",
+          "rangeFeet": 30
+        }
       },
       {
         "afterHit": {
@@ -71,7 +76,18 @@
       },
       {
         "displayName": "Storm's Thunder",
-        "id": "storms_thunder"
+        "id": "storms_thunder",
+        "retaliation": {
+          "damage": {
+            "damageType": "thunder",
+            "dice": {
+              "dice": 1,
+              "dieSize": 8
+            }
+          },
+          "rangeFeet": 60,
+          "trigger": "reaction_when_you_take_damage_from_a_creature"
+        }
       }
     ],
     "resetCadence": {

@@ -3,6 +3,10 @@ import type {
   BattleSpellAreaInputRequest,
 } from "@dnd/battle-runtime";
 import { Match } from "effect";
+import {
+  THROWN_BOLT_AREA_INSTRUCTION,
+  THROWN_ITEM_AREA_INSTRUCTION,
+} from "../battle-table-fact-instructions.ts";
 
 function areaInputInstructions(
   request: BattleSpellAreaInputRequest,
@@ -59,4 +63,18 @@ export function battleAreaInputInstructions(
   )
     return [];
   return areaInputInstructions(hole.areaInput);
+}
+
+/** Which area the table works out for a feature or an item, undefined for a spell. */
+export function battleFeatureAreaInstructions(
+  hole: Extract<BattleHole, { readonly kind: "savingThrowOutcome" }>,
+): readonly string[] | undefined {
+  const area = "areaInput" in hole ? hole.areaInput : undefined;
+  if (area === undefined) return undefined;
+  if ("shapeChoices" in area)
+    return [
+      "Use the acting creature as originAnchorId. The table computes one of areaInput.shapeChoices and reports every affectedTargetId; geometry is not inferred by the engine.",
+    ];
+  if ("lineToTarget" in area) return [THROWN_BOLT_AREA_INSTRUCTION];
+  return "radiusFeet" in area ? [THROWN_ITEM_AREA_INSTRUCTION] : undefined;
 }

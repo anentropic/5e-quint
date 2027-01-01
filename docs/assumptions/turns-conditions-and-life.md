@@ -30,7 +30,7 @@ Part of [Modeling Assumptions](../../ASSUMPTIONS.md). Records rules choices wher
 
 ## A33: Mid-combat roster and initiative changes are caller decisions
 
-**Assumption:** Creatures may enter or leave combat at any time, keeping their Initiative slot until removed. Arriving creatures receive caller-supplied Initiative; summoned creatures follow an explicit summoning rule when one exists, otherwise caller-supplied Initiative.
+**Assumption:** Creatures may enter or leave combat at any time, keeping their Initiative slot until removed. Arriving creatures receive caller-supplied Initiative; summoned creatures follow an explicit summoning rule when one exists, otherwise caller-supplied Initiative. When the creature whose turn it is leaves, its turn is over, as a dead creature's is (A73): what lasts until the end of that turn ends, a Legendary Action can follow it, and the next living participant's turn starts as after any other turn. What lasts until the end of a later turn of a creature that leaves ends when it leaves, since that turn never comes.
 
 **Rules basis / gap:** `playing-the-game.md`, "Combat" rolls Initiative at combat start and keeps order fixed across rounds, leaving mid-combat arrival, departure, and generic summoning Initiative undefined.
 
@@ -42,7 +42,7 @@ Part of [Modeling Assumptions](../../ASSUMPTIONS.md). Records rules choices wher
 
 ## A183: The table can end a battle while spells and features still last
 
-**Assumption:** A battle ends whenever the table says so with no open decision, and the same rules apply when a single combatant leaves an ongoing battle (covering both effects on it and effects it gave to or held on others). Ongoing effects (spells with or without Concentration, Rage, potions, readied spells, grapples, Wild Shape) stop being tracked and do not enter the next battle; each is listed by name, target, source, and remaining duration for the table to adjudicate. Single-turn action states (Dodge, Help, readied attacks) are not listed.
+**Assumption:** A battle ends whenever the table says so with no open decision, and the same rules apply when a single combatant leaves an ongoing battle (covering both effects on it and effects it gave to or held on others). Ongoing effects (spells with or without Concentration, Rage, potions, readied spells, grapples, Wild Shape) stop being tracked and do not enter the next battle; each is listed by name, target, source, and remaining duration for the table to adjudicate. Single-turn action states (Dodge, Help, readied attacks) are not listed. When a combatant leaves a battle that goes on, what it gave to others or held on them stops being tracked and is listed, a spell without Concentration such as Mage Armor included. An effect that by its own rule doesn't depend on that combatant stays on the creature and keeps running, such as what a potion gave (A123), an infernal wound, Burning, a Wand of Paralysis's condition (A159), and the spell of a Phantom Steed (A223).
 
 - **Aid and Hit Point maximum:** Hit Points above a maximum that Aid no longer raises are cut to that maximum and named; Hit Points at or below that maximum are unchanged (unlike Aid ending mid-battle, since Aid is still running and the table deducts its 5 when it ends). If a drain (such as Life Drain) reduced the creature's own maximum to 0 so only Aid keeps it alive, it keeps a maximum of 1 and the report notes it dies when Aid ends unless restored first.
 - **Conditions:** The Character Sheet keeps only conditions with no set end and no in-battle ending rule. Timed conditions (e.g., 24-hour Petrified, 1-hour Poisoned), conditions that also end by damage, repeated saves, or actions, plus Unconscious and Grappled are only listed.
@@ -82,6 +82,7 @@ Part of [Modeling Assumptions](../../ASSUMPTIONS.md). Records rules choices wher
 
 **Assumption:** The spell that keeps a creature in the battle (Giant Insect) is an effect on that creature. The creature disappears once the effect is gone: when its caster stops concentrating, when the duration is over, or when Dispel Magic ends the spell on the creature. What the creature's own attacks and Bonus Actions left on others goes with it.
 
+- **Venomous Spew:** Like Fell Glare (A214), it isn't magical, so Magic Resistance gives no Advantage on the save, and it can target the insect's own caster.
 - **At 0 Hit Points:** The creature disappears, and its caster's Concentration goes on until the caster ends it or it is broken.
 - **When its caster leaves:** A creature whose spell needs its caster's Concentration leaves the battle with a caster whom the table takes out of it.
 - **Commands:** What the creature does on its turn is what its caster commands, which takes no action. When its caster commands nothing, the table takes the Dodge action for it and moves it out of danger. Whether it hears its caster, and what danger is, are for the table to say.
@@ -100,6 +101,7 @@ Part of [Modeling Assumptions](../../ASSUMPTIONS.md). Records rules choices wher
 - **Dimension Door:** Whoever it brings, the caster or the creature with it, arrives in a space of its own. A rider or a steed that goes along is parted from the other without a saving throw, also when the rider brings its own steed.
 - **Carried by a Monk:** A creature that a Monk moves with it by Step of the Wind (Heightened Focus) is willing. A rider that is carried is off its steed without a saving throw, and a steed that is carried takes its rider along.
 - **Misty cloud:** While Gaseous Form makes the steed or the rider a misty cloud, the steed can't carry it: the rider is off without a saving throw, and can't mount.
+- **Polymorph:** A steed that Polymorph makes a Beast carries nobody, whatever its size: the rider is off without a saving throw, and can't mount (A221).
 - **Resilient Sphere:** A sphere around the steed or the rider encloses that one creature, so it parts them: the rider is off without a saving throw, and can't mount.
 - **Blink and Banishment:** A rider that vanishes from the battlefield leaves its steed behind, without a saving throw, and is on foot when it returns. The steed's place comes after the roll that Blink makes at the end of its rider's turn, so the steed then takes its ordinary turn, unless it has moved or acted on its rider's.
 - **Areas:** When the steed moves through an area that deals damage for the distance a creature travels, such as Spike Growth, the steed takes it and its rider, carried above the ground, doesn't.

@@ -7,7 +7,6 @@ import {
   optionalProperty,
 } from "../optional-property.ts";
 import { mapReadonlyNonEmptyArray } from "../readonly-non-empty-array.ts";
-import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
 import {
   battleSubjectForReplay,
   sameBattleSubject,
@@ -26,17 +25,26 @@ import {
   releasedMovementBudgetForActor,
   readiedMovementHole,
 } from "./movement-holes.ts";
-import { copyInterruptCheckpointIdentity } from "./interrupt-checkpoint-identity.ts";
-import { breakBattleConcentration } from "./damage-apply.ts";
+import {
+  breakBattleConcentration,
+  combatantIsIncapacitated,
+} from "./damage-apply.ts";
 import {
   currentInterruptCheckpoint,
   interruptCheckpointFrame,
+  spendReaction,
 } from "./interrupt-execution.ts";
+import {
+  stateWithEvidenceOwner,
+  stateWithPartsEvidence,
+  windowWithWorkOwner,
+} from "./interrupted-work-owner.ts";
 import { snapshotBattle } from "./battle-snapshot.ts";
 import type {
   BattleInterruptCheckpoint,
-  BattleInterruptedProcedure,
+  BattleInterruptConsumerOptions,
   BattleOrdinaryHole,
+  BattleReadiedSpell,
   BattleResolutionInput,
   BattleResolutionInputForSubject,
   BattleResolutionResult,
@@ -189,9 +197,7 @@ export function resolveReleaseReadiedSpellCommand(
       }
     >
   >,
-  options: {
-    readonly handledInterruptTrigger?: BattleInterruptTrigger;
-  },
+  options: BattleInterruptConsumerOptions,
 ): BattleResolutionResult {
   const subject = input.subject;
   const casterId = subject.readiedSpellCasterId;
@@ -238,15 +244,19 @@ export function resolveReleaseReadiedSpellCommand(
     procedureRef: readied.procedureRef,
     mode: { tag: "cast" },
   };
-  const released = resolveSpellRelease(
+  const spellResult = resolveSpellRelease(
     {
-      state: input.state,
+      // The release is the caster's Reaction, whatever started it. It is spent
+      // before the spell can open a window, which so can't offer it again.
+      state: stateWithEvidenceOwner(
+        spendReaction(input.state, casterId),
+        input.subject,
+        releaseSubject,
+      ),
       subject: releaseSubject,
       fills: input.fills,
-      ...optionalProperty(
-        "handledInterruptTrigger",
-        options.handledInterruptTrigger,
-      ),
+      ...optionalProperty("battleObserverSenses", input.battleObserverSenses),
+      ...options,
       reactionContinuation: {
         subject: input.subject,
         fills: input.fills,
@@ -254,8 +264,21 @@ export function resolveReleaseReadiedSpellCommand(
     },
     { kind: "readiedSpell", invocation },
   );
+  const result = releaseStillHolding(casterId, readied, spellResult);
+  const released =
+    result.tag === "invalid"
+      ? result
+      : {
+          ...result,
+          state: stateWithPartsEvidence(
+            result.state,
+            releaseSubject,
+            input.subject,
+          ),
+        };
   const releasedHoles = replayReadiedSpellHoles(
     withReleaseAsInterruptedWork(
+      input.state,
       released,
       releaseSubject,
       input.subject,
@@ -271,6 +294,7 @@ export function resolveReleaseReadiedSpellCommand(
     return released;
   }
   const withoutReadied = stateAfterReadiedSpellRelease(
+    input.state,
     released.state,
     casterId,
   );
@@ -290,6 +314,7 @@ export function resolveReleaseReadiedSpellCommand(
  * is no longer held (ASSUMPTIONS.md A190).
  */
 function withReleaseAsInterruptedWork(
+  before: BattleState,
   result: BattleResolutionResult,
   spellSubject: BattleSubject,
   release: BattleSubject,
@@ -302,6 +327,7 @@ function withReleaseAsInterruptedWork(
   const frame = releaseWindow(top.frame, spellSubject, release);
   if (frame === undefined) return result;
   const state = stateAfterReadiedSpellRelease(
+    before,
     {
       ...result.state,
       interruptStack: [...stack.slice(0, -1), interruptCheckpointFrame(frame)],
@@ -319,41 +345,57 @@ function releaseWindow(
 ): BattleInterruptCheckpoint | undefined {
   if (frame.trigger !== "afterDamage" && frame.trigger !== "opportunityAttack")
     return undefined;
-  const continuation = releaseWork(frame.continuation, spellSubject, release);
-  if (continuation === undefined) return undefined;
-  const next = { ...frame, continuation };
-  copyInterruptCheckpointIdentity(frame, next);
-  return next;
-}
-
-/** What is left of the spell once its damage is dealt, as the release's work. */
-function releaseWork(
-  continuation: BattleInterruptedProcedure,
-  spellSubject: BattleSubject,
-  release: BattleSubject,
-): BattleInterruptedProcedure | undefined {
-  if (
-    continuation.kind !== "afterDamageSequence" &&
-    continuation.kind !== "movementThenAfterDamageSequence" &&
-    continuation.kind !== "resolved"
-  )
-    return undefined;
-  return sameBattleSubject(continuation.subject, spellSubject)
-    ? { ...continuation, subject: release }
-    : undefined;
+  return windowWithWorkOwner(frame, spellSubject, release);
 }
 
 /**
  * Once released, nothing is left of the readied spell (ASSUMPTIONS.md A190):
- * the caster no longer holds it, and its Concentration on it ends.
+ * the caster no longer holds it, and the Concentration that held it ends. A
+ * spell with its own Concentration, such as Mind Spike, has started it instead.
+ * A caster that lost its Concentration in a window of the release, or can't
+ * concentrate now, doesn't get it back, and what lasts with it ends (A230).
  */
 function stateAfterReadiedSpellRelease(
-  state: BattleState,
+  before: BattleState,
+  after: BattleState,
   casterId: CombatantId,
 ): BattleState {
-  const readiedSpells = new Map(state.readiedSpells);
+  const readiedSpells = new Map(after.readiedSpells);
   readiedSpells.delete(casterId);
-  return breakBattleConcentration({ ...state, readiedSpells }, casterId);
+  const released = { ...after, readiedSpells };
+  const spellTakesOver =
+    concentratesOnReadiedSpell(before, casterId) &&
+    !concentratesOnReadiedSpell(after, casterId) &&
+    !combatantIsIncapacitated(after, casterId);
+  return spellTakesOver
+    ? released
+    : breakBattleConcentration(released, casterId);
+}
+
+const concentratesOnReadiedSpell = (
+  state: BattleState,
+  casterId: CombatantId,
+): boolean =>
+  state.combatants.get(casterId)?.concentration?.effectKind === "readiedSpell";
+
+/**
+ * The release with its spell still held while it asks something. The spell can
+ * hurt its own caster in the middle, as an orb that leaps can, and that ends the
+ * Concentration on the hold. The release goes on without it (ASSUMPTIONS.md A190),
+ * so the next answer still has to find the spell.
+ */
+function releaseStillHolding(
+  casterId: CombatantId,
+  readied: BattleReadiedSpell,
+  release: BattleResolutionResult,
+): BattleResolutionResult {
+  if (release.tag !== "needsHoles" || release.state.readiedSpells.has(casterId))
+    return release;
+  const state = {
+    ...release.state,
+    readiedSpells: new Map(release.state.readiedSpells).set(casterId, readied),
+  };
+  return { ...release, state, snapshot: snapshotBattle(state) };
 }
 
 /** What the release reports beside its state: objects hit, and pushes. */
@@ -521,7 +563,7 @@ export function resolveReleaseReadiedMovementCommand(
   };
 }
 
-function withoutReadiedResponse(
+export function withoutReadiedResponse(
   state: BattleState,
   actorId: CombatantId,
 ): BattleState {

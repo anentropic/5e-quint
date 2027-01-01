@@ -575,12 +575,16 @@
     "magic_item_potion_of_growth",
     "magic_item_potion_of_diminution",
     "magic_item_potion_of_speed",
+    "magic_item_potion_of_gaseous_form",
     "magic_item_wand_of_magic_missiles",
     "magic_item_wand_of_fireballs",
     "magic_item_wand_of_lightning_bolts",
     "magic_item_wand_of_fear",
     "magic_item_staff_of_healing",
     "magic_item_wand_of_paralysis",
+    "magic_item_necklace_of_fireballs",
+    "magic_item_javelin_of_lightning",
+    "magic_item_staff_of_fire",
     "death_ward",
     "aura_of_life",
     "holy_aura",
@@ -600,6 +604,7 @@
     "arcane_eye",
     "fabricate",
     "faithful_hound",
+    "giant_insect",
     "phantom_steed"
   ]
 }

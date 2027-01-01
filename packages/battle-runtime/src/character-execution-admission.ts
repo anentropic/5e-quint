@@ -392,7 +392,8 @@ function unitSupportProcedureIsOwnedByUnitFeature(
 ): boolean {
   if (
     typeof candidate.profile === "object" &&
-    candidate.profile.kind === "failedSavingThrowReroll"
+    (candidate.profile.kind === "failedSavingThrowReroll" ||
+      candidate.profile.kind === "giantAncestryTeleport")
   ) {
     const supportProfileKind = candidate.profile.kind;
     return unitFeatureProcedures.some(
@@ -968,16 +969,16 @@ export function characterExecutionFromUnits(input: {
   });
 }
 
-/** The execution with a procedure for the item in hand. */
-export function characterExecutionWithHeldItem(
+/** The execution with a procedure for each item that is a source of effects. */
+export function characterExecutionWithItems(
   execution: CharacterExecutionState,
-  procedure: CharacterHeldItemProcedure,
+  procedures: readonly CharacterHeldItemProcedure[],
 ): CharacterExecutionState {
   const allocated = allocateCharacterProcedureOccurrences(
     execution.scopeRef,
     execution.nextProcedureOrdinal,
-    [procedure],
-    () => ({ procedure }),
+    procedures,
+    (procedure) => ({ procedure }),
   );
   return CharacterExecutionState({
     scopeRef: execution.scopeRef,
@@ -1832,6 +1833,11 @@ export function unitFeatureProcedureExecution(
         rangeFeet: value.rangeFeet,
         conditionRemovals: value.conditionRemovals,
       }),
+      giantAncestryTeleport: (value) => ({
+        kind: value.kind,
+        name: value.name,
+        maxDistanceFeet: value.maxDistanceFeet,
+      }),
       druidWildShapeKnownForm: (value) => ({
         kind: value.kind,
         classLevel: value.classLevel,
@@ -2136,6 +2142,14 @@ export function unitSupportProcedureExecution(
         name: value.name,
         reduction: value.reduction,
       }),
+      giantAncestryRetaliatoryDamage: (value) => ({
+        kind: value.kind,
+        name: value.name,
+        trigger: value.trigger,
+        damage: value.damage,
+      }),
+      // The Unit feature of the same kind runs Cloud's Jaunt.
+      giantAncestryTeleport: () => undefined,
       d20TestNaturalOneReroll: (value) => ({
         kind: value.kind,
         reroll: value.reroll,

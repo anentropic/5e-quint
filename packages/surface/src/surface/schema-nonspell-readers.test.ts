@@ -12,14 +12,17 @@ import warlockInput from "../../content/class_warlock.json";
 import wizardInput from "../../content/class_wizard.json";
 import monkDeflectAttacksInput from "../../content/monk_deflect_attacks.json";
 import wizardArcaneRecoveryInput from "../../content/wizard_arcane_recovery.json";
+import javelinOfLightningInput from "../../content/magic_item_javelin_of_lightning.json";
 import druidWildResurgenceInput from "../../content/druid_wild_resurgence.json";
 import sorcererFontOfMagicInput from "../../content/sorcerer_font_of_magic.json";
+import { traceWeaponTemplateUnit } from "../interpreter/tracer-equipment.ts";
 import { traceMagicItemUnit } from "../interpreter/tracer-feature-sources.ts";
 import {
   BarbarianClassFeatureRecordSchema,
   BardClassFeatureRecordSchema,
   ClassContainerOnlyRecordSchema,
   ClassRecordSchema,
+  chargedItemHolderResistances,
   FeatureAugmentMechanicsSchema,
   FighterClassFeatureRecordSchema,
   ListPreparedSpellcastingClassRecordSchema,
@@ -33,7 +36,10 @@ import {
   WizardClassFeatureRecordSchema,
   WizardClassRecordSchema,
 } from "./schema-nonspell.ts";
-import { decodeMagicItemRecordSync } from "./schema.ts";
+import {
+  decodeMagicItemRecordSync,
+  decodeWeaponTemplateRecordSync,
+} from "./schema.ts";
 import type { ItemDestructionPolicy } from "./types.ts";
 
 const decode = <A>(schema: Schema.ConstraintDecoder<A>, input: unknown): A =>
@@ -203,6 +209,47 @@ describe("Surface non-spell schema readers", () => {
       ),
     ).toEqual([]);
 
+    const passive = {
+      condition: { kind: "holding_item" },
+      grants: [{ kind: "grant_resistance", damageType: "acid" }],
+    };
+    const withPassive = (changes: object) => ({
+      ...record,
+      mechanics: {
+        ...withCastings(single).mechanics,
+        passive: { ...passive, ...changes },
+      },
+    });
+    const resisting = decodeMagicItemRecordSync(withPassive({}));
+    expect(resisting).toEqual(withPassive({}));
+    expect(
+      [resisting, decoded, decodeMagicItemRecordSync(record)].map((item) =>
+        "mechanics" in item &&
+        (item.mechanics.family === "spellcasting_charge_pool" ||
+          item.mechanics.family === "shared_charge_pool")
+          ? chargedItemHolderResistances(item.mechanics)
+          : undefined,
+      ),
+    ).toEqual([["acid"], [], []]);
+    const { nodes, edges } = traceMagicItemUnit(resisting);
+    const idOf = (atom: string) =>
+      nodes.find(({ atomKind }) => atomKind === atom)?.id;
+    expect(
+      nodes.find(({ atomKind }) => atomKind === "grant_resistance")?.label,
+    ).toBe("grant_resistance\nacid");
+    expect(edges).toContainEqual({
+      from: idOf("grant"),
+      to: idOf("grant_resistance"),
+      relation: "grants",
+    });
+    for (const [changes, issue] of [
+      [{ grants: [] }, /grants/],
+      [{ condition: { kind: "wearing_item" } }, /condition/],
+    ] as const)
+      expect(() => decodeMagicItemRecordSync(withPassive(changes))).toThrow(
+        issue,
+      );
+
     for (const [invalid, issue] of [
       [{ ...single, spellId: ranged.spellId }, /Duplicate item spell/],
       [
@@ -236,6 +283,122 @@ describe("Surface non-spell schema readers", () => {
     ] as const)
       expect(() =>
         decodeMagicItemRecordSync(withCastings(ranged, invalid)),
+      ).toThrow(issue);
+  });
+
+  test("admits and traces charges that a worn item's wearer throws to detonate as a spell", () => {
+    const { record } = sharedChargeItemFixture();
+    const mechanics = {
+      family: "thrown_spell_detonation",
+      pool: {
+        kind: "charge_pool",
+        poolId: "embers",
+        cap: { kind: "fixed", uses: 5 },
+        initialCount: { kind: "fixed", expr: { dice: 1, dieSize: 4, flat: 1 } },
+      },
+      activationCost: { kind: "standard_action", action: "magic" },
+      condition: { kind: "wearing_item" },
+      throwRangeFeet: 30,
+      detonation: {
+        spellId: "synthetic_burst",
+        castLevel: 2,
+        saveDc: { kind: "fixed", dc: 13 },
+      },
+      furtherCharges: { diceEach: 2, maximumDice: 9 },
+    };
+    const withMechanics = (changes: object) => ({
+      ...record,
+      mechanics: { ...mechanics, ...changes },
+    });
+    const decoded = decodeMagicItemRecordSync(withMechanics({}));
+    expect(decoded).toEqual(withMechanics({}));
+
+    const { nodes, edges } = traceMagicItemUnit(decoded);
+    const [detonation, ...others] = nodes.filter(
+      ({ atomKind }) => atomKind === "detonate_as_spell",
+    );
+    expect(others).toEqual([]);
+    expect(detonation?.label).toBe(
+      "detonate_as_spell\nsynthetic_burst\nlevel 2\nsave DC 13\nthrown 30 ft\neach further charge +2 dice, maximum 9",
+    );
+    const pool = nodes.find(({ atomKind }) => atomKind === "charge");
+    expect(edges).toContainEqual({
+      from: detonation?.id,
+      to: pool?.id,
+      relation: "spends",
+    });
+    expect(
+      edges.filter(
+        ({ from, relation }) =>
+          from === detonation?.id && relation === "requires",
+      ),
+    ).toHaveLength(1);
+
+    const { initialCount: _count, ...uncounted } = mechanics.pool;
+    for (const [invalid, issue] of [
+      [{ condition: { kind: "holding_item" } }, /condition/],
+      [{ throwRangeFeet: 0 }, /throwRangeFeet/],
+      [{ pool: uncounted }, /initialCount/],
+      [{ detonation: { ...mechanics.detonation, castLevel: 0 } }, /castLevel/],
+      [{ furtherCharges: { diceEach: 0, maximumDice: 9 } }, /diceEach/],
+    ] as const)
+      expect(() => decodeMagicItemRecordSync(withMechanics(invalid))).toThrow(
+        issue,
+      );
+  });
+
+  test("admits and traces a thrown weapon that can become a bolt", () => {
+    const [variant] = javelinOfLightningInput.variants;
+    if (variant === undefined) throw new Error("Expected one variant.");
+    const { mechanics } = variant.magic;
+    const withMechanics = (changes: object) => ({
+      ...javelinOfLightningInput,
+      variants: [
+        {
+          ...variant,
+          magic: { ...variant.magic, mechanics: { ...mechanics, ...changes } },
+        },
+      ],
+    });
+    const decoded = decodeWeaponTemplateRecordSync(withMechanics({}));
+    expect(decoded).toEqual(javelinOfLightningInput);
+
+    const { nodes, edges } = traceWeaponTemplateUnit(decoded);
+    const labelOf = (kind: string) =>
+      nodes.filter(({ atomKind }) => atomKind === kind).map((n) => n.label);
+    expect(labelOf("weapon_template_root")).toEqual([
+      "weapon_template_root\nJavelin of Lightning\n(weapon_javelin)",
+    ]);
+    expect(labelOf("replace_damage_type")).toEqual([
+      "replace_damage_type\npiercing -> lightning\nwielder may, on a hit",
+    ]);
+    expect(labelOf("throw_weapon_as_bolt")).toEqual([
+      "throw_weapon_as_bolt\ntarget within 120 ft\n5-ft-wide Line between thrower and target\nDEX save DC 13\n4d6 lightning, half on a success\nreturns to hand",
+    ]);
+    const idOf = (kind: string) =>
+      nodes.find(({ atomKind }) => atomKind === kind)?.id;
+    for (const spent of ["use_count", "attack_slot"])
+      expect(edges).toContainEqual({
+        from: idOf("throw_weapon_as_bolt"),
+        to: idOf(spent),
+        relation: "consumes",
+      });
+
+    const { bolt } = mechanics;
+    for (const [invalid, issue] of [
+      [{ activationCost: { kind: "bonus_action" } }, /activationCost/],
+      [{ resetCadence: { kind: "never" } }, /resetCadence/],
+      [
+        {
+          resource: { kind: "use_count", cap: { kind: "fixed", uses: 2 } },
+        },
+        /uses/,
+      ],
+      [{ bolt: { ...bolt, targetRangeFeet: 0 } }, /targetRangeFeet/],
+      [{ bolt: { ...bolt, onSuccess: { kind: "no_effect" } } }, /onSuccess/],
+    ] as const)
+      expect(() =>
+        decodeWeaponTemplateRecordSync(withMechanics(invalid)),
       ).toThrow(issue);
   });
 

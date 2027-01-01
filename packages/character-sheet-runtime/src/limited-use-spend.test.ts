@@ -287,12 +287,33 @@ describe("Character Sheet runtime / spend a limited use outside a battle", () =>
     });
   });
 
-  test("Giant Ancestry has no uses, and the refusal says that its benefits don't run", () => {
-    const sheet = sheetFor(levelFiveBuild("fighter", "species_goliath"));
+  test("Cloud's Jaunt spends a use on the sheet until none is left", () => {
+    // SRD 5.2.1 character-origins.md, Giant Ancestry: "a number of times equal
+    // to your Proficiency Bonus". A level 5 character has +3.
     const trait = "species_goliath_giant_ancestry";
-    expect(pool(sheet, trait)).toBeUndefined();
-    expect(failureMessage(spend(sheet, trait))).toBe(
-      "Giant Ancestry can't be used on the Character Sheet or in a battle yet: the table applies the chosen benefit and counts its uses.",
+    const fresh = sheetFor(
+      createdBuild("fighter", "species_goliath", 5, "clouds_jaunt"),
+    );
+    expect(pool(fresh, trait)).toMatchObject({ count: 3, expended: 0 });
+    const once = requireSuccess(spend(fresh, trait));
+    expect(pool(once, trait)).toMatchObject({ expended: 1 });
+    expect(once.hitPoints).toEqual(fresh.hitPoints);
+    const spent = requireSuccess(
+      spend(requireSuccess(spend(once, trait)), trait),
+    );
+    expect(pool(spent, trait)).toMatchObject({ expended: 3 });
+    expect(failureMessage(spend(spent, trait))).toBe(
+      "Giant Ancestry has no remaining uses.",
+    );
+  });
+
+  test("Cloud's Jaunt is refused for an Incapacitated character", () => {
+    const sheet = sheetFor(
+      createdBuild("fighter", "species_goliath", 5, "clouds_jaunt"),
+      { conditions: ["stunned"] },
+    );
+    expect(failureMessage(spend(sheet, "species_goliath_giant_ancestry"))).toBe(
+      "Giant Ancestry needs a Bonus Action, which an Incapacitated character can't take.",
     );
   });
 
@@ -315,6 +336,17 @@ describe("Character Sheet runtime / spend a limited use outside a battle", () =>
     expect(pool(sheet, trait)).toMatchObject({ count: 3, expended: 0 });
     expect(failureMessage(spend(sheet, trait))).toBe(
       "Giant Ancestry is used in a battle, as a Reaction to the rolled damage of a weapon or stat block attack that hits the character: the Character Sheet can't spend its uses outside one.",
+    );
+  });
+
+  test("Storm's Thunder counts its uses, and the refusal says that a battle spends them", () => {
+    const sheet = sheetFor(
+      createdBuild("fighter", "species_goliath", 5, "storms_thunder"),
+    );
+    const trait = "species_goliath_giant_ancestry";
+    expect(pool(sheet, trait)).toMatchObject({ count: 3, expended: 0 });
+    expect(failureMessage(spend(sheet, trait))).toBe(
+      "Giant Ancestry is used in a battle, as a Reaction when a creature within 60 feet damages the character: the Character Sheet can't spend its uses outside one.",
     );
   });
 

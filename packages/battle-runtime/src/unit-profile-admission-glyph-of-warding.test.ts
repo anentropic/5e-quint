@@ -10,6 +10,7 @@ import {
   requireResultHole,
   singleTargetSavingThrowOutcomeFill,
 } from "./unit-profile-admission.test-support.ts";
+import { withDefense } from "./weapon-attack-routes.test-support.ts";
 import { withDamageCurse } from "./bestow-curse.test-support.ts";
 import { isConditionActiveEffectEndingBy } from "./active-effect/condition-ledger.ts";
 import {
@@ -1191,7 +1192,7 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
 
   test("stored single-creature release retargets the triggering creature and cleans up the glyph", () => {
     const storedInvocation = storedSpellInvocation(guidingBoltUnitId, 1);
-    const state = stateWithGlyphEffect(
+    const session = sessionWithGlyphEffect(
       requireCompletedGlyphEffect({
         anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
         release: {
@@ -1199,14 +1200,15 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
           storedInvocation,
         },
       }),
-      glyphBattle({
+      {
         preparedSpells: [spellRecord(guidingBoltUnitId)],
         spellSlots: [{ spellLevel: 1, count: 1 }],
         targetHp: 50,
         targetMaxHp: 50,
         extraTargetIds: [thunderwaveSecondTargetId],
-      }),
+      },
     );
+    const { state } = session;
     expect(
       releaseGlyphStoredSpell({
         executionRegistry,
@@ -1392,6 +1394,39 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     if (released.tag !== "released") return;
     expect(glyphEffects(released.state)).toEqual([]);
     expect(Number(released.state.combatants.get(spellTargetId)?.hp)).toBe(34);
+
+    // Limit of today's engine, not a rule: a stored single attack asks for no roll
+    // for Mirror Image's duplicates and opens no window at its hit, while a stored
+    // Ice Knife does both (its test below). The SRD doesn't say whether a stored
+    // spell's attack is a creature's hit (spells.md:3915, "Each time a creature hits
+    // you with an attack roll"; spells.md:2874, "the stored spell takes effect").
+    const hitOn = (hitState: BattleState) =>
+      expectNeedsReleaseHoles(
+        releaseGlyphStoredSpell({
+          executionRegistry,
+          state: hitState,
+          profile: requireGlyphStoredSpellProfile(),
+          witness: storedSingleCreatureReleaseWitness(
+            glyphEffectRef(hitState),
+            [
+              attackRollFill(attackRoll, {
+                total: 18,
+                naturalD20: 12,
+                rollMode: "disadvantage",
+              }),
+            ],
+            spellTargetId,
+            [proximity],
+          ),
+        }),
+      );
+    for (const hitState of [
+      withDefense(state, spellTargetId, "mirrorImage"),
+      stateWithUnrelatedReadiedSpell(session, "attackHit").state,
+    ])
+      expect(requireReleaseHole(hitOn(hitState), "rolledDice")).toEqual(
+        damageRoll,
+      );
     expect(released.state.combatants.get(thunderwaveSecondTargetId)?.hp).toBe(
       state.combatants.get(thunderwaveSecondTargetId)?.hp,
     );
@@ -1598,6 +1633,33 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
       requireReleaseHole(expectNeedsReleaseHoles(needsAttack), "attackRoll"),
       { total: 19, naturalD20: 14 },
     );
+    // The other side of the limit named at the stored Guiding Bolt above.
+    const hitOn = (hitState: BattleState) =>
+      releaseGlyphStoredSpell({
+        executionRegistry,
+        state: hitState,
+        profile: requireGlyphStoredSpellProfile(),
+        witness: { ...initialWitness, fills: [attackFill] },
+      });
+    expect(
+      requireReleaseHole(
+        expectNeedsReleaseHoles(
+          hitOn(withDefense(state, spellTargetId, "mirrorImage")),
+        ),
+        "rolledDice",
+      ),
+    ).toMatchObject({
+      duplicateHitInterceptionRoll: { remainingDuplicates: 3 },
+    });
+    expect(
+      hitOn(stateWithUnrelatedReadiedSpell(session, "attackHit").state),
+    ).toMatchObject({
+      tag: "needsHoles",
+      frontier: {
+        kind: "interruptDecision",
+        decisionHole: { trigger: "attackHit" },
+      },
+    });
     const needsHitDamage = releaseGlyphStoredSpell({
       executionRegistry,
       state,
@@ -5330,6 +5392,98 @@ describe("SRD Glyph of Warding durable occurrence admission", () => {
     },
   );
 
+  // spells.md:4499, Ray of Enfeeblement: the target "subtracts 1d8 from all
+  // its damage rolls", its glyph's too.
+  test("explosive-rune release asks for the 1d8 of an enfeebled glyph caster", () => {
+    const profile = requireGlyphExplosiveRuneProfile();
+    const baseState = battleStateWithAllocatedEffectForTest({
+      state: stateWithGlyphEffect(
+        requireCompletedGlyphEffect({
+          anchor: { kind: "surface", areaId: glyphSurfaceAnchorAreaId },
+          release: { kind: "explosiveRune", damageType: "thunder" },
+        }),
+        glyphBattle({ targetHp: 50, targetMaxHp: 50 }),
+      ),
+      ownerId: spellCasterId,
+      effect: {
+        kind: "sourceDamageRollPenalty",
+        sourceProcedureRef: battleProcedureExecutionRefForTest(
+          "ray-of-enfeeblement",
+        ),
+        sourceCombatantId: spellTargetId,
+        amount: { dice: 1, dieSize: 8 },
+        expiresAt: { kind: "concentration", combatantId: spellTargetId },
+      },
+    });
+    const effect = glyphEffects(baseState)[0];
+    if (effect === undefined) throw new Error("Expected the glyph.");
+    const areaMembership = {
+      kind: "creaturesInArea" as const,
+      affectedTargetIds: [spellTargetId] as const,
+      savingThrowOutcomes: [
+        glyphSavingThrowOutcomeFillForTargets({
+          state: baseState,
+          effect,
+          targetIds: [spellTargetId],
+          outcomes: [
+            { targetId: spellTargetId, succeeded: false, withoutRoll: true },
+          ],
+        }),
+      ],
+      damageRoll: glyphDamageRollFill(
+        glyphExplosiveRuneDamageRollHole({ profile, effect }),
+        [[2, 2, 2, 2, 2]],
+      ),
+      concentrationSavingThrows: [],
+      damageDispositions: [],
+      saveGatedConditionWithRepeatDamageRepeatSaves: [],
+    };
+    const release = (
+      spellDamageReductionRolls: readonly Extract<
+        BattleFill,
+        { readonly kind: "rolledDice" }
+      >[],
+    ) =>
+      releaseGlyphExplosiveRune({
+        state: baseState,
+        profile,
+        witness: {
+          kind: "tableWitnessedGlyphExplosiveRuneRelease",
+          triggerOccurrence: glyphTriggerOccurrenceWitness(
+            glyphEffectRef(baseState),
+          ),
+          coveredAreaId: glyphCoveredAreaId,
+          areaMembership: { ...areaMembership, spellDamageReductionRolls },
+        },
+      });
+
+    const needsPenalty = release([]);
+    if (needsPenalty.tag !== "needsHoles") {
+      throw new Error(`Expected the 1d8 question: ${needsPenalty.tag}`);
+    }
+    const penaltyHole = requireReleaseHole(needsPenalty.holes, "rolledDice");
+    expect(penaltyHole).toMatchObject({
+      sourceDamageRollPenalty: { affectedCombatantId: spellCasterId },
+    });
+    const penalty = glyphDamageRollFill(penaltyHole, [[4]]);
+    for (const wrong of [[9], [1, 1]] as const) {
+      expect(
+        release([glyphDamageRollFill(penaltyHole, [wrong])]),
+      ).toMatchObject({
+        tag: "invalidWitness",
+        reason: "spellDamageReductionMismatch",
+      });
+    }
+    const released = release([penalty]);
+    if (released.tag !== "released") {
+      throw new Error(`Expected the glyph to release: ${released.tag}`);
+    }
+    // 10 thunder, less the 1d8's 4.
+    expect(Number(requireCombatant(released.state, spellTargetId).hp)).toBe(
+      Number(requireCombatant(baseState, spellTargetId).hp) - 6,
+    );
+  });
+
   test("explosive-rune release has no save DC when the caster has two spellcasting classes", () => {
     const state = stateWithGlyphEffect(
       requireCompletedGlyphEffect({
@@ -7145,7 +7299,11 @@ function storedSpiritualWeaponTargetFacts(
 
 function stateWithUnrelatedReadiedSpell(
   session: BattleRuntimeSession,
-  trigger: "spellCast" | "saveFailed" | "afterDamage" = "spellCast",
+  trigger:
+    | "spellCast"
+    | "saveFailed"
+    | "afterDamage"
+    | "attackHit" = "spellCast",
 ): BattleRuntimeSession {
   const state = session.state;
   const caster = requireCombatant(state, spellCasterId);

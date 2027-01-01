@@ -59,6 +59,13 @@
     },
     {
       "sourceKind": "unit",
+      "path": "mechanics.detonation.spellId",
+      "fieldName": "spellId",
+      "targetKind": "unit",
+      "relation": "spell-reference"
+    },
+    {
+      "sourceKind": "unit",
       "path": "mechanics.effects[].spellId",
       "fieldName": "spellId",
       "targetKind": "unit",
@@ -201,6 +208,13 @@
       "sourceKind": "unit",
       "path": "startingEquipment[].items[].unitId",
       "fieldName": "unitId",
+      "targetKind": "unit",
+      "relation": "item-reference"
+    },
+    {
+      "sourceKind": "unit",
+      "path": "weaponApplicability.weaponId",
+      "fieldName": "weaponId",
       "targetKind": "unit",
       "relation": "item-reference"
     }

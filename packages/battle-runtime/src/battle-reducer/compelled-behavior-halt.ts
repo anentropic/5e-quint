@@ -138,7 +138,10 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   // With no action there is no attack, so no weapon change after one.
   changeWeaponAfterAttack: true,
   consumeHeldPotion: true,
+  endMistCloudFormWithBonusAction: true,
   activateHeldItemCharge: true,
+  throwWornItemCharges: true,
+  throwWeaponAsBolt: true,
   // The item rolls, not the creature.
   rollHeldItemDestruction: false,
   // Changing grip is neither a move nor an action (ASSUMPTIONS.md A65).
@@ -159,6 +162,7 @@ const COMPELLED_HALT_SUPPRESSES_RUNTIME_COMMAND = {
   releaseGrapple: false,
   opportunityAttack: false,
   retaliationAttack: false,
+  retaliationDamage: false,
   persistentAreaSaveConditionSave: false,
   persistentAreaSaveConditionEscapeSave: false,
   persistentAreaSaveCompositeSave: false,
