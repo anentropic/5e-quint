@@ -128,6 +128,7 @@ import {
   weaponMasteryUseDecisionHoleIdForTest,
   withSimultaneousEffectOrder,
   withHitOrder,
+  chosenTargetFactsForTest,
 } from "./battle-runtime.test-support.ts";
 import { WEAPON_MASTERY_PUSH_SUPPORT_PROFILE } from "./unit-feature-execution-constants.ts";
 import { battleAmmunitionStock } from "./index.ts";
@@ -135,6 +136,7 @@ import { currentBattleCheckpointFrontierEnvelope } from "./battle-session-execut
 import { ATTACK_TARGET_HOLE_ID } from "./battle-reducer/battle-runtime-protocol.ts";
 import { battleRuntimeSessionWithState } from "./battle-runtime-context.ts";
 import type { BattleFill, BattleHole } from "./battle-state-execution.ts";
+import { secondTargetFact } from "./sanctuary-follow-up-attacks.test-support.ts";
 import type {
   BattleState,
   BattleSubject,
@@ -4137,6 +4139,129 @@ describe("battle runtime: Weapon Mastery", () => {
           ).tag,
         ).toBe("settled");
         expect(goblinIsProne(table.state())).toBe(false);
+        // A released readied attack spends the readied response.
+        expect(table.state().readiedResponses.has(fighterId)).toBe(false);
+      },
+    );
+
+    test.each([
+      {
+        reactionAttack: "opportunityAttack",
+        concentratingGoblin: false,
+        firstHitReaction: false,
+      },
+      {
+        reactionAttack: "opportunityAttack",
+        concentratingGoblin: true,
+        firstHitReaction: false,
+      },
+      {
+        reactionAttack: "releaseReadiedAttack",
+        concentratingGoblin: false,
+        firstHitReaction: false,
+      },
+      {
+        reactionAttack: "opportunityAttack",
+        concentratingGoblin: false,
+        firstHitReaction: true,
+      },
+      {
+        reactionAttack: "releaseReadiedAttack",
+        concentratingGoblin: false,
+        firstHitReaction: true,
+      },
+    ] as const)(
+      "comes before Cleave after a Reaction attack, which opens its own windows ($reactionAttack, concentrating Goblin: $concentratingGoblin, Reaction to the first hit: $firstHitReaction)",
+      ({ reactionAttack, concentratingGoblin, firstHitReaction }) => {
+        // With firstHitReaction, a Rogue in the Goblin's place can answer the
+        // first hit.
+        const table = readiedWizardTable(
+          `battle-${reactionAttack}-cleave-${String(concentratingGoblin)}`,
+          {
+            characterUnitRefs: masteryCleaveUnitRefs(),
+            weaponMasteries: greataxeWeaponMasterySelections(),
+            attack: testGreataxeAttack(),
+          },
+          "Greataxe",
+          {
+            concentratingGoblin,
+            reactionAttack,
+            secondTarget: "uncannyDodgeRogue",
+            ...(firstHitReaction
+              ? { firstTarget: "uncannyDodgeRogue" as const }
+              : {}),
+          },
+        );
+        const started = table.reactionAttackStarted;
+        if (started === null) throw new Error("Expected the Reaction attack.");
+        const hit = table.answer(
+          attackRollFill(pendingHole(started, "attackRoll"), {
+            total: 15,
+            naturalD20: 10,
+          }),
+        );
+        const damageHole = pendingHole(
+          firstHitReaction
+            ? table.declineReaction(hit, "attackHit", goblinId)
+            : hit,
+          "rolledDice",
+        );
+        const dealt = table.answer(damageRollFill(damageHole, 1));
+        // The Goblin's Concentration save belongs to the first attack's
+        // damage, not to Cleave's.
+        const damaged = concentratingGoblin
+          ? table.answer(
+              concentrationSavingThrowFill(
+                pendingHole(dealt, "concentrationSavingThrow"),
+                true,
+              ),
+            )
+          : dealt;
+        const cleaveDecision = pendingHole(
+          table.decline(damaged),
+          "unitFeatureDecision",
+        );
+        expect(cleaveDecision).toMatchObject({ label: "Use Cleave" });
+        const cleaveTarget = pendingHole(
+          table.answer(unitFeatureDecisionFill(cleaveDecision, "use")),
+          "targetChoice",
+        );
+        const selection = attackExecutionSelectionForSubjectForTest(
+          table.subject,
+        );
+        const cleaveRoll = pendingHole(
+          table.answer(
+            targetFill(cleaveTarget, skeletonId, [
+              attackTargetSpatialFact(fighterId, skeletonId, selection),
+              ...chosenTargetFactsForTest(cleaveTarget, skeletonId),
+            ]),
+          ),
+          "attackRoll",
+        );
+        // The Rogue's Uncanny Dodge can answer Cleave's hit.
+        const cleaveDamage = pendingHole(
+          table.declineReaction(
+            table.answer(
+              attackRollFill(cleaveRoll, { total: 15, naturalD20: 10 }),
+            ),
+            "attackHit",
+            skeletonId,
+          ),
+          "rolledDice",
+        );
+        const cleaveDamaged = table.answer(damageRollFill(cleaveDamage, 1));
+        expect(
+          table.declineReaction(cleaveDamaged, "afterDamage", wizardId).tag,
+        ).toBe("settled");
+        const state = table.state();
+        expect(state.combatants.get(skeletonId)?.hp).toBeLessThan(
+          state.combatants.get(skeletonId)?.maxHp ?? 0,
+        );
+        expect(
+          state.currentTurnResources.weaponMasteryCleaveAttackersUsedThisTurn,
+        ).toEqual([fighterId]);
+        expect(state.readiedResponses.has(fighterId)).toBe(false);
+        expect(state.interruptStack).toEqual([]);
       },
     );
 
@@ -5874,4 +5999,134 @@ test("a Light Club offers Slow after resuming damage without applying the damage
     }),
   );
   expect(declined.state.combatants.get(goblinId)?.activeEffects).toEqual([]);
+});
+
+/**
+ * A Greataxe hit on the Goblin for 4 (a 1 and the Strength modifier) and
+ * Cleave's hit on the Skeleton for 4, with Resistance against Slashing on
+ * the creatures named (spells.md:4632).
+ */
+function cleaveOnWarded(wardedIds: readonly CombatantId[]) {
+  const baseState = startBattleRight({
+    battleId: battleId("battle-weapon-mastery-cleave-resistance-die"),
+    combatants: [
+      characterSeed({
+        initiative: 20,
+        characterUnitRefs: masteryCleaveUnitRefs(),
+        weaponMasteries: greataxeWeaponMasterySelections(),
+        attack: testGreataxeAttack(),
+      }),
+      statBlockCreatureInit({ combatantId: goblinId, initiative: 10 }),
+      statBlockCreatureInit({ combatantId: skeletonId, initiative: 9 }),
+    ],
+  });
+  const state = wardedIds.reduce(
+    (warded, id) => withResistanceEffect(warded, id, "slashing", false),
+    baseState,
+  );
+  const subject = fighterAttackSubject(state, "Greataxe");
+  const resolve = (...fills: readonly BattleFill[]) =>
+    resolveBattleSubject({ state, subject, fills: [...fills] });
+  const primaryTarget = attackInitialTargetHole(state, subject);
+  const primaryRoll = attackRollHoleAfterTarget(
+    state,
+    primaryTarget,
+    subject,
+    goblinId,
+  );
+  const primaryDamage = attackDamageHoleAfterHit(
+    state,
+    primaryTarget,
+    primaryRoll,
+    { total: 15, naturalD20: 10 },
+    subject,
+    goblinId,
+  );
+  const primaryHit = [
+    attackTargetFill(
+      primaryTarget,
+      fighterId,
+      goblinId,
+      attackExecutionSelectionForSubjectForTest(subject),
+    ),
+    attackRollFill(primaryRoll, { total: 15, naturalD20: 10 }),
+    damageRollFill(primaryDamage, 1),
+  ];
+  const cleave = (...primary: readonly BattleFill[]) => {
+    const decision = unitFeatureDecisionFill(
+      requireHole(resolve(...primary), "unitFeatureDecision"),
+      "use",
+    );
+    const targetHole = requireHole(
+      resolve(...primary, decision),
+      "targetChoice",
+    );
+    const { targetSpatialFactRequest: request } = targetHole;
+    if (request === undefined) throw new Error("Expected Cleave's fact.");
+    const target = targetFill(targetHole, skeletonId, [
+      attackTargetSpatialFact(
+        fighterId,
+        skeletonId,
+        attackExecutionSelectionForSubjectForTest(subject),
+      ),
+      secondTargetFact(request, skeletonId),
+    ]);
+    const roll = attackRollFill(
+      requireHole(resolve(...primary, decision, target), "attackRoll"),
+      { total: 15, naturalD20: 10 },
+    );
+    const damage = damageRollFill(
+      requireHole(resolve(...primary, decision, target, roll), "rolledDice"),
+      4,
+    );
+    return [...primary, decision, target, roll, damage];
+  };
+  return { resolve, primaryHit, cleave };
+}
+
+function resistanceDieOf(result: ReturnType<typeof resolveBattleSubject>) {
+  if (result.tag !== "needsHoles")
+    throw new Error(`Expected the Resistance die: ${result.tag}`);
+  return requireSpellDamageReductionHole(battleResolutionHolesForTest(result));
+}
+
+test("Cleave's hit asks for the Resistance die of a second target warded against Slashing", () => {
+  const { resolve, primaryHit, cleave } = cleaveOnWarded([skeletonId]);
+  const hit = cleave(...primaryHit);
+  const die = resistanceDieOf(resolve(...hit));
+  for (const { wrong, message } of [
+    { wrong: [5], message: "filled die roll 5 is outside d4" },
+    {
+      wrong: [1, 1],
+      message: "filled dice count does not match current phase",
+    },
+  ] as const) {
+    expect(
+      resolve(...hit, damageRollFillWithGroups(die, [wrong])),
+    ).toMatchObject({ tag: "invalid", message });
+  }
+  const resolved = requireResolved(
+    resolve(...hit, damageRollFillWithGroups(die, [[3]])),
+  );
+  // 10, less 4 Slashing lowered by 3.
+  expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(9));
+});
+
+test("Cleave's hit asks the second target for its own die after the first target's", () => {
+  const { resolve, primaryHit, cleave } = cleaveOnWarded([
+    goblinId,
+    skeletonId,
+  ]);
+  const firstDie = resistanceDieOf(resolve(...primaryHit));
+  const primary = [...primaryHit, damageRollFillWithGroups(firstDie, [[1]])];
+  const hit = cleave(...primary);
+  const secondDie = resistanceDieOf(resolve(...hit));
+  expect(secondDie.holeId).not.toBe(firstDie.holeId);
+  const resolved = requireResolved(
+    resolve(...hit, damageRollFillWithGroups(secondDie, [[2]])),
+  );
+  // 10, less the first hit's 4 Slashing lowered by 1; 10, less Cleave's 4
+  // lowered by 2.
+  expect(resolved.state.combatants.get(goblinId)?.hp).toBe(Hp(7));
+  expect(resolved.state.combatants.get(skeletonId)?.hp).toBe(Hp(8));
 });

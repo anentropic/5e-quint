@@ -938,13 +938,10 @@ function choiceHoleSourceFact(
         };
       },
     ),
-    Match.when(
-      { tag: "loadout" },
-      ({ tag, equipmentUnitId, slot, ...unprojected }) => {
-        noUnprojectedFields(unprojected);
-        return { tag, equipmentUnitId, slot };
-      },
-    ),
+    Match.when({ tag: "loadout" }, ({ tag, slot, ...unprojected }) => {
+      noUnprojectedFields(unprojected);
+      return { tag, slot };
+    }),
     Match.exhaustive,
   );
 }
@@ -1482,6 +1479,7 @@ function equipmentFact(
     owned,
     loadout,
     attunements,
+    weaponDawnUses,
     startingEquipmentCurrencyRemainderCp,
     ...unprojected
   } = equipment;
@@ -1531,6 +1529,7 @@ function equipmentFact(
     owned: projectedOwned,
     loadout: loadoutFact(loadout),
     ...(attunements === undefined ? {} : { attunements }),
+    ...(weaponDawnUses === undefined ? {} : { weaponDawnUses }),
   };
 }
 

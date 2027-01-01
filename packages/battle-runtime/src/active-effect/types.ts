@@ -160,10 +160,17 @@ export type UnhinderedMovementEffect = BattleSpellEffectBase & {
 /**
  * A spell's shape-shift into a misty cloud (Gaseous Form). It can't attack,
  * cast spells or handle objects, and moves only by the Fly Speed that the same
- * casting grants. Talking, narrow openings and liquids are the table's.
+ * source grants. Talking, narrow openings and liquids are the table's.
  */
-export type MistCloudFormEffect = BattleSpellEffectBase & {
+export type MistCloudFormEffect =
+  | MistCloudFormOfCasting
+  | MistCloudFormOfPotion;
+type MistCloudFormEffectBase = BattleSpellEffectBase & {
   readonly kind: "mistCloudForm";
+};
+export type MistCloudFormOfCasting = MistCloudFormEffectBase & {
+  /** What it costs the creature to end the form on itself. */
+  readonly dismissal: "magicAction";
   /** The level it was cast at, which Dispel Magic reads. */
   readonly sourceSpellLevel: BattleSpellEffectLevel;
   readonly expiresAt: Extract<
@@ -171,6 +178,16 @@ export type MistCloudFormEffect = BattleSpellEffectBase & {
     { readonly kind: "concentration" }
   >;
 };
+/** A potion gives the spell's effect without a spell, so the form has no level. */
+type MistCloudFormOfPotion = MistCloudFormEffectBase &
+  OutlivesSource & {
+    readonly dismissal: "bonusAction";
+    readonly expiresAt: Extract<
+      BattleActiveEffectExpiration,
+      { readonly kind: "duration" }
+    >;
+  };
+export type MistCloudFormDismissal = MistCloudFormEffect["dismissal"];
 /**
  * The spell that keeps a creature it brought into the battle there, on that
  * creature. Once this effect is gone the creature disappears, at once or after it
@@ -226,11 +243,12 @@ export type SpellShapeShiftedFormActiveEffect = BattleSpellEffectBase & {
   readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
 };
 export type SpellCreatureSizeChangeDirection = "increase" | "decrease";
-export type SpellCreatureSizeChangeActiveEffect = BattleSpellEffectBase & {
-  readonly kind: "spellCreatureSizeChange";
-  readonly direction: SpellCreatureSizeChangeDirection;
-  readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
-};
+export type SpellCreatureSizeChangeActiveEffect = BattleSpellEffectBase &
+  Partial<OutlivesSource> & {
+    readonly kind: "spellCreatureSizeChange";
+    readonly direction: SpellCreatureSizeChangeDirection;
+    readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
+  };
 export type ControlledVerticalSuspensionActiveEffect = BattleSpellEffectBase &
   BattleReplayAddressableEffect & {
     readonly kind: "controlledVerticalSuspension";
@@ -1007,14 +1025,16 @@ export type BattleActiveEffect = (
       >;
     })
   | (BattleActiveEffectSource &
+      Partial<OutlivesSource> &
       BattleReplayAddressableEffect &
       SpeedModifier & {
         readonly kind: "speedModifier";
       })
-  | (BattleSpellEffectBase & {
-      readonly kind: "specialSpeedGrant";
-      readonly expiresAt: BattleActiveEffectExpiration;
-    } & (
+  | (BattleSpellEffectBase &
+      Partial<OutlivesSource> & {
+        readonly kind: "specialSpeedGrant";
+        readonly expiresAt: BattleActiveEffectExpiration;
+      } & (
         | {
             readonly speedKind: Exclude<BattleSpecialSpeedKind, "fly">;
             readonly speed: { readonly kind: "equalToSpeed" };
@@ -1043,6 +1063,7 @@ export type BattleActiveEffect = (
   | ControlledVerticalSuspensionActiveEffect
   | EnclosingBarrierActiveEffect
   | (BattleSpellEffectBase &
+      Partial<OutlivesSource> &
       BattleReplayAddressableEffect & {
         readonly kind: "spellArmorClassBonus";
         /** The spell that made it: castings of one spell don't combine. */
@@ -1506,15 +1527,16 @@ export type BattleActiveEffect = (
           > & { readonly durationTicks: ElapsedTimeTicks })
         | Extract<BattleActiveEffectExpiration, { readonly kind: "duration" }>;
     })
-  | (BattleSpellEffectBase & {
-      readonly kind: "d20RollModifier";
-      /** The spell that made it: castings of one spell don't combine. */
-      readonly spellCombiningKey: SpellCombiningKey;
-      readonly on: readonly BattleD20RollModifierKind[];
-      readonly delta: BattleD20RollModifierDelta;
-      readonly skillFilter: BattleD20RollModifierSkillFilter;
-      readonly expiresAt: BattleActiveEffectExpiration;
-    })
+  | (BattleSpellEffectBase &
+      Partial<OutlivesSource> & {
+        readonly kind: "d20RollModifier";
+        /** The spell that made it: castings of one spell don't combine. */
+        readonly spellCombiningKey: SpellCombiningKey;
+        readonly on: readonly BattleD20RollModifierKind[];
+        readonly delta: BattleD20RollModifierDelta;
+        readonly skillFilter: BattleD20RollModifierSkillFilter;
+        readonly expiresAt: BattleActiveEffectExpiration;
+      })
   | (BattleSpellEffectBase & {
       readonly kind: "abilityCheckRollMode";
       readonly mode: AttackRollMode;
@@ -1541,6 +1563,7 @@ export type BattleActiveEffect = (
       readonly expiresAt: BattleActiveEffectExpiration;
     })
   | (BattleSpellEffectBase &
+      Partial<OutlivesSource> &
       BattleReplayAddressableEffect & {
         readonly kind: "savingThrowRollMode";
         readonly ability: Ability;
@@ -1548,6 +1571,7 @@ export type BattleActiveEffect = (
         readonly expiresAt: BattleActiveEffectExpiration;
       })
   | (BattleSpellEffectBase &
+      Partial<OutlivesSource> &
       BattleReplayAddressableEffect & {
         readonly kind: "spellGrantedActionResource";
         /** The spell that made it: castings of one spell give one action. */
@@ -1563,29 +1587,32 @@ export type BattleActiveEffect = (
         readonly condition: "incapacitated";
         readonly expiresAt: SpellConcentrationOrStoredDurationExpiration;
       })
-  | (BattleSpellEffectBase & {
-      readonly kind: "damageResistance";
-      readonly damageType: DamageType;
-      readonly expiresAt: BattleActiveEffectExpiration;
-    })
-  | (BattleActiveEffectSource & {
-      /** Advantage on Strength (Athletics) checks to climb, and no others. */
-      readonly kind: "climbingCheckAdvantage";
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "duration" }
-      >;
-    })
-  | (BattleActiveEffectSource & {
-      /** Raises a lower ability score to this one, and changes no other. */
-      readonly kind: "abilityScoreFloor";
-      readonly ability: "str";
-      readonly score: AbilityScore;
-      readonly expiresAt: Extract<
-        BattleActiveEffectExpiration,
-        { readonly kind: "duration" }
-      >;
-    })
+  | (BattleSpellEffectBase &
+      Partial<OutlivesSource> & {
+        readonly kind: "damageResistance";
+        readonly damageType: DamageType;
+        readonly expiresAt: BattleActiveEffectExpiration;
+      })
+  | (BattleActiveEffectSource &
+      OutlivesSource & {
+        /** Advantage on Strength (Athletics) checks to climb, and no others. */
+        readonly kind: "climbingCheckAdvantage";
+        readonly expiresAt: Extract<
+          BattleActiveEffectExpiration,
+          { readonly kind: "duration" }
+        >;
+      })
+  | (BattleActiveEffectSource &
+      OutlivesSource & {
+        /** Raises a lower ability score to this one, and changes no other. */
+        readonly kind: "abilityScoreFloor";
+        readonly ability: "str";
+        readonly score: AbilityScore;
+        readonly expiresAt: Extract<
+          BattleActiveEffectExpiration,
+          { readonly kind: "duration" }
+        >;
+      })
   | (BattleSpellEffectBase & {
       readonly kind: "saveGatedTargetProjection";
       readonly expiresAt: BattleActiveEffectExpiration;
@@ -1597,11 +1624,12 @@ export type BattleActiveEffect = (
         { readonly kind: "concentration" }
       > & { readonly durationTicks: ElapsedTimeTicks };
     })
-  | (BattleSpellEffectBase & {
-      readonly kind: "conditionImmunity";
-      readonly condition: Condition;
-      readonly expiresAt: BattleActiveEffectExpiration;
-    })
+  | (BattleSpellEffectBase &
+      Partial<OutlivesSource> & {
+        readonly kind: "conditionImmunity";
+        readonly condition: Condition;
+        readonly expiresAt: BattleActiveEffectExpiration;
+      })
   | (BattleSpellEffectBase & {
       readonly kind: "turnStartTemporaryHitPoints";
       readonly amount: number;

@@ -45,6 +45,11 @@ _Read when working on:_ D20 rerolls, added dice, saving throws, Magic/Legendary 
 - [A200](docs/assumptions/rolls-hits-and-reactions.md#a200-fire-shields-damage-is-damage-from-the-shielded-creature): Fire Shield's damage is damage from the shielded creature
 - [A201](docs/assumptions/rolls-hits-and-reactions.md#a201-stones-endurance-is-offered-once-an-attacks-damage-is-rolled-and-reduces-it-before-resistance): Stone's Endurance is offered once an attack's damage is rolled, and reduces it before Resistance
 - [A202](docs/assumptions/rolls-hits-and-reactions.md#a202-cleaves-or-horde-breakers-attack-that-a-ward-makes-its-attacker-lose-is-spent): Cleave's or Horde Breaker's attack that a ward makes its attacker lose is spent
+- [A224](docs/assumptions/rolls-hits-and-reactions.md#a224-storms-thunder-is-offered-once-a-creatures-damage-is-dealt-and-its-1d8-is-damage-from-the-goliath): Storm's Thunder is offered once a creature's damage is dealt, and its 1d8 is damage from the Goliath
+- [A226](docs/assumptions/rolls-hits-and-reactions.md#a226-a-readied-attack-that-a-ward-stops-can-turn-to-another-creature-it-reaches): A readied attack that a ward stops can turn to another creature it reaches
+- [A228](docs/assumptions/rolls-hits-and-reactions.md#a228-cleave-can-follow-the-one-melee-attack-of-a-reaction): Cleave can follow the one melee attack of a Reaction
+- [A229](docs/assumptions/rolls-hits-and-reactions.md#a229-one-damage-takes-its-concentration-saves-in-the-order-of-the-damage): One damage takes its Concentration saves in the order of the damage
+- [A230](docs/assumptions/rolls-hits-and-reactions.md#a230-concentration-lost-while-a-readied-spell-is-released-doesnt-start-again): Concentration lost while a readied spell is released doesn't start again
 
 ### Stat Block Attacks and On-Hit Effects
 
@@ -82,6 +87,7 @@ _Read when working on:_ Observer sight, line of sight, light exposure, cover, mo
 - [A194](docs/assumptions/space-sight-movement-and-areas.md#a194-the-movement-question-names-each-creature-that-could-make-an-opportunity-attack-and-the-table-names-the-reaches-the-walk-leaves): The movement question names each creature that could make an Opportunity Attack, and the table names the reaches the walk leaves
 - [A203](docs/assumptions/space-sight-movement-and-areas.md#a203-levitates-self-movement-counts-all-vertical-travel-against-20-feet-per-turn): Levitate's self-movement counts all vertical travel against 20 feet per turn
 - [A204](docs/assumptions/space-sight-movement-and-areas.md#a204-a-push-asks-whether-a-third-creatures-grapple-is-still-in-range-and-open-hand-techniques-push-counts-from-5-feet): A push asks whether a third creature's grapple is still in range, and Open Hand Technique's Push counts from 5 feet
+- [A225](docs/assumptions/space-sight-movement-and-areas.md#a225-clouds-jaunt-is-a-magical-teleport-of-the-goliath-alone-and-a-use-is-spent-where-it-is-taken): Cloud's Jaunt is a magical teleport of the Goliath alone, and a use is spent where it is taken
 
 ### Auras, Emanations, and Persistent Areas
 
@@ -191,6 +197,7 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A207](docs/assumptions/spells-items-weapons-and-classes.md#a207-when-and-how-a-phantasm-deals-its-damage): When and how a phantasm deals its damage
 - [A218](docs/assumptions/spells-items-weapons-and-classes.md#a218-the-table-shows-major-image-and-says-whom-physical-interaction-reveals-it-to): The table shows Major Image, and says whom physical interaction reveals it to
 - [A221](docs/assumptions/spells-items-weapons-and-classes.md#a221-what-a-creature-that-polymorph-turns-into-a-beast-keeps-and-what-ends): What a creature that Polymorph turns into a Beast keeps, and what ends
+- [A227](docs/assumptions/spells-items-weapons-and-classes.md#a227-the-damage-roll-of-dragons-breath-is-its-casters-not-the-exhaling-creatures): The damage roll of Dragon's Breath is its caster's, not the exhaling creature's
 
 ### Magic Items, Potions, and Wands
 
@@ -202,6 +209,8 @@ _Read when working on:_ Weapons, hands, grip, swaps, ammo, Light/Nick, Combining
 - [A151](docs/assumptions/spells-items-weapons-and-classes.md#a151-a-spell-that-takes-a-wands-last-charge-is-finished-before-the-wands-d20-is-rolled): A spell that takes a wand's last charge is finished before the wand's d20 is rolled
 - [A156](docs/assumptions/spells-items-weapons-and-classes.md#a156-a-spell-from-an-item-uses-the-best-of-its-holders-spellcasting-abilities): A spell from an item uses the best of its holder's spellcasting abilities
 - [A159](docs/assumptions/spells-items-weapons-and-classes.md#a159-a-wand-of-paralysis-targets-any-creature-its-holder-sees-and-its-last-charge-is-rolled-for-after-the-save): A Wand of Paralysis targets any creature its holder sees, and its last charge is rolled for after the save
+- [A169](docs/assumptions/spells-items-weapons-and-classes.md#a169-beads-thrown-from-a-necklace-of-fireballs-detonate-together-and-nobody-casts-a-spell): Beads thrown from a Necklace of Fireballs detonate together, and nobody casts a spell
+- [A170](docs/assumptions/spells-items-weapons-and-classes.md#a170-a-javelin-of-lightning-becomes-a-bolt-in-the-place-of-one-attack-of-the-attack-action): A Javelin of Lightning becomes a bolt in the place of one attack of the Attack action
 
 ### Companions, Wild Shape, and Class or Species Features
 

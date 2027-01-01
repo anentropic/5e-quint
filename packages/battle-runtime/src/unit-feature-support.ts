@@ -25,6 +25,8 @@ import type {
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.d20-test-die-minimum
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.giant-ancestry-after-hit
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.giant-ancestry-damage-taken
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.giant-ancestry-retaliatory-damage
+// UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.giant-ancestry-teleport
 // UNIT-PROFILE-COVERAGE: runtime-owner unit-feature.emanation-aura unit-feature.emanation-aura-radius
 import { d20TestFeatureDieOwnUse } from "@dnd/surface/surface/mechanics-admission";
 import {
@@ -191,6 +193,9 @@ export const D20_TEST_NATURAL_ONE_REROLL_SUPPORT_PROFILE =
 export const GIANT_ANCESTRY_AFTER_HIT_SUPPORT_PROFILE = "giantAncestryAfterHit";
 export const GIANT_ANCESTRY_DAMAGE_TAKEN_SUPPORT_PROFILE =
   "giantAncestryDamageTaken";
+export const GIANT_ANCESTRY_RETALIATORY_DAMAGE_SUPPORT_PROFILE =
+  "giantAncestryRetaliatoryDamage";
+export const GIANT_ANCESTRY_TELEPORT_SUPPORT_PROFILE = "giantAncestryTeleport";
 export const PASSIVE_SAVING_THROW_ROLL_MODE_SUPPORT_PROFILE =
   "passiveSavingThrowRollMode";
 export const PASSIVE_ABILITY_CHECK_ROLL_MODE_SUPPORT_PROFILE =
@@ -476,6 +481,8 @@ export const BATTLE_UNIT_SUPPORT_PROFILES = [
   ZERO_HIT_POINT_REPLACEMENT_SUPPORT_PROFILE,
   GIANT_ANCESTRY_AFTER_HIT_SUPPORT_PROFILE,
   GIANT_ANCESTRY_DAMAGE_TAKEN_SUPPORT_PROFILE,
+  GIANT_ANCESTRY_RETALIATORY_DAMAGE_SUPPORT_PROFILE,
+  GIANT_ANCESTRY_TELEPORT_SUPPORT_PROFILE,
 ] as const;
 export type PassiveRangedAttackRollBonusProfile = {
   readonly bonus: 2;
@@ -593,6 +600,28 @@ export type BattleGiantAncestryDamageTakenSupportProfile = {
     readonly dieSize: 12;
     readonly abilityModifier: "con";
   };
+};
+/**
+ * Storm's Thunder: as a Reaction when a creature within range damages its
+ * Goliath, that creature takes the damage of the die.
+ */
+export type BattleGiantAncestryRetaliatoryDamageSupportProfile = {
+  readonly kind: typeof GIANT_ANCESTRY_RETALIATORY_DAMAGE_SUPPORT_PROFILE;
+  readonly name: string;
+  readonly trigger: DamageTakenReactionTrigger;
+  readonly damage: {
+    readonly dice: 1;
+    readonly dieSize: 8;
+    readonly damageType: "thunder";
+  };
+};
+/**
+ * Cloud's Jaunt: the Goliath's choice that its Giant Ancestry resource runs as
+ * a Bonus Action teleport. The Unit feature of the same kind owns it.
+ */
+export type BattleGiantAncestryTeleportSupportProfile = {
+  readonly kind: typeof GIANT_ANCESTRY_TELEPORT_SUPPORT_PROFILE;
+  readonly benefitId: SpeciesAncestryBenefitId;
 };
 export type D20TestNaturalOneRerollProfile = {
   readonly optional: true;
@@ -1546,6 +1575,8 @@ export type BattleUnitSupportProfile =
   | BattleHuntersPreySupportProfile
   | BattleGiantAncestryAfterHitSupportProfile
   | BattleGiantAncestryDamageTakenSupportProfile
+  | BattleGiantAncestryRetaliatoryDamageSupportProfile
+  | BattleGiantAncestryTeleportSupportProfile
   | BattleAttackRollDefenseSupportProfile
   | BattleRogueSteadyAimSupportProfile
   | BattlePotentCantripSupportProfile
@@ -1572,6 +1603,8 @@ export type BattleUnitSupportProfile =
       | "attackActionAreaSaveDamageReplacement"
       | "giantAncestryAfterHit"
       | "giantAncestryDamageTaken"
+      | "giantAncestryRetaliatoryDamage"
+      | "giantAncestryTeleport"
       | "d20TestNaturalOneReroll"
       | "passiveSavingThrowRollMode"
       | "passiveAbilityCheckRollMode"
@@ -2246,6 +2279,16 @@ function battleUnitSupportProfilesForInputWithHuntersPreyAdmission(
     ...battleGiantAncestryDamageTakenSupportsForUnit(
       input.unit,
       input.sourceFacts,
+    ),
+    ...battleGiantAncestryRetaliatoryDamageSupportsForUnit(
+      input.unit,
+      input.sourceFacts,
+    ),
+    ...giantAncestryTeleportOfUnit(input.unit, input.sourceFacts).map(
+      ({ id }): BattleGiantAncestryTeleportSupportProfile => ({
+        kind: GIANT_ANCESTRY_TELEPORT_SUPPORT_PROFILE,
+        benefitId: id,
+      }),
     ),
   );
 
@@ -3475,6 +3518,12 @@ export type SupportedUnitFeatureFacts =
       readonly conditionRemovals: readonly TouchHealingPoolConditionRemoval[];
     }
   | {
+      /** Cloud's Jaunt: a Bonus Action teleport to an unoccupied space the Goliath can see. */
+      readonly kind: "giantAncestryTeleport";
+      readonly name: string;
+      readonly maxDistanceFeet: MovementFeet;
+    }
+  | {
       readonly kind: "bardicInspirationGrant";
       readonly rangeFeet: MovementFeet;
       readonly dieSize: DamageDieSize;
@@ -4352,6 +4401,82 @@ function battleGiantAncestryDamageTakenSupportsForUnit(
       reduction: { dice: dice.dice, dieSize: dice.dieSize, abilityModifier },
     },
   ];
+}
+
+/**
+ * Storm's Thunder, if the Goliath chose it: "When you take damage from a
+ * creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder
+ * damage to that creature" (SRD 5.2.1 character-origins.md, Goliath).
+ */
+function battleGiantAncestryRetaliatoryDamageSupportsForUnit(
+  unit: AuthoredUnitSource,
+  sourceFacts: BattleUnitSupportProfileSourceFacts | undefined,
+): readonly BattleGiantAncestryRetaliatoryDamageSupportProfile[] {
+  if (
+    unit.kind !== "species_trait" ||
+    unit.mechanics.family !== "species_ancestry_benefit_choice"
+  ) {
+    return [];
+  }
+  const chosen = unit.mechanics.options.find(
+    (option) => option.id === sourceFacts?.giantAncestryBenefitId,
+  );
+  if (chosen === undefined || !("retaliation" in chosen)) return [];
+  const { rangeFeet, damage } = chosen.retaliation;
+  return [
+    {
+      kind: GIANT_ANCESTRY_RETALIATORY_DAMAGE_SUPPORT_PROFILE,
+      name: chosen.displayName,
+      trigger: {
+        kind: "takesDamageFromCreature",
+        rangeFeet: movementFeet(rangeFeet),
+        requiresVisibleSource: false,
+      },
+      damage: {
+        dice: damage.dice.dice,
+        dieSize: damage.dice.dieSize,
+        damageType: damage.damageType,
+      },
+    },
+  ];
+}
+
+/**
+ * Cloud's Jaunt, if the Goliath chose it: "As a Bonus Action, you magically
+ * teleport up to 30 feet to an unoccupied space you can see" (SRD 5.2.1
+ * character-origins.md, Goliath).
+ */
+function giantAncestryTeleportOfUnit(
+  unit: AuthoredUnitSource,
+  sourceFacts: BattleUnitSupportProfileSourceFacts | undefined,
+) {
+  if (
+    unit.kind !== "species_trait" ||
+    unit.mechanics.family !== "species_ancestry_benefit_choice"
+  ) {
+    return [];
+  }
+  return unit.mechanics.options.flatMap((option) =>
+    option.id === sourceFacts?.giantAncestryBenefitId && "teleport" in option
+      ? [option]
+      : [],
+  );
+}
+
+/** The Unit feature that runs Cloud's Jaunt with the uses of Giant Ancestry. */
+function giantAncestryTeleportProfileForUnit(
+  unit: AuthoredUnitSource,
+  sourceFacts: BattleUnitSupportProfileSourceFacts | undefined,
+): SupportedUnitFeatureProfile | null {
+  const [chosen] = giantAncestryTeleportOfUnit(unit, sourceFacts);
+  return chosen === undefined
+    ? null
+    : {
+        kind: "giantAncestryTeleport",
+        unit,
+        name: chosen.displayName,
+        maxDistanceFeet: movementFeet(chosen.teleport.rangeFeet),
+      };
 }
 
 type GiantAncestryAfterHitSource = Extract<
@@ -7414,12 +7539,7 @@ export function parseSupportedUnitFeatureProfile(
     parsePassiveRangedAttackRollBonusUnitFeatureProfile(unit) ??
     parseInitiativeProficiencyAndSwapUnitFeatureProfile(unit) ??
     parseAttackRollMissToHitReplacementUnitFeatureProfile(unit) ??
-    (sourceFacts?.draconicAncestryDamageType === undefined
-      ? null
-      : attackActionAreaSaveDamageReplacementProfileForUnit({
-          unit,
-          draconicAncestryDamageType: sourceFacts.draconicAncestryDamageType,
-        })) ??
+    speciesSourceFactUnitFeatureProfile(unit, sourceFacts) ??
     d20TestNaturalOneRerollUnitFeatureProfile(unit) ??
     parseStandingUnitFeatureProfile(unit, classLevels) ??
     parseWeaponDamageDiceRollChoiceUnitFeatureProfile(unit) ??
@@ -7448,6 +7568,21 @@ export function parseSupportedUnitFeatureProfile(
     rogueSteadyAimProfileForUnit(unit) ??
     cantripFeatureProfileForUnit(unit) ??
     grapplerProfileForUnit(unit)
+  );
+}
+
+/** The profiles that need a species trait's chosen ancestry. */
+function speciesSourceFactUnitFeatureProfile(
+  unit: AuthoredUnitSource,
+  sourceFacts: BattleUnitSupportProfileSourceFacts | undefined,
+): SupportedUnitFeatureProfile | null {
+  return (
+    (sourceFacts?.draconicAncestryDamageType === undefined
+      ? null
+      : attackActionAreaSaveDamageReplacementProfileForUnit({
+          unit,
+          draconicAncestryDamageType: sourceFacts.draconicAncestryDamageType,
+        })) ?? giantAncestryTeleportProfileForUnit(unit, sourceFacts)
   );
 }
 

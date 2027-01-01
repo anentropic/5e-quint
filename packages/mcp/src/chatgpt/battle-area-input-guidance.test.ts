@@ -144,7 +144,7 @@ describe("Battle area input guidance", () => {
       "unitFeatureVisibleTargetWithinRange",
     );
     expect(guidance.instructions.join(" ")).toContain(
-      "Keep accepted Saving Throw outcomes and dice",
+      "The battle asks this first; it then asks for the Saving Throws",
     );
   });
 
@@ -661,6 +661,28 @@ describe("Battle area input guidance", () => {
       );
       expect(validate(fill).valid).toBe(accepted);
     }
+  });
+
+  it("asks the table for the Sphere of a thrown item, and none in an Antimagic Field", () => {
+    const {
+      sourceProcedureRef: _spell,
+      areaChoices: _areas,
+      ...save
+    } = holeBase;
+    const [input] = battleInputGuidance({
+      ...save,
+      targetIds: [actorId],
+      areaInput: {
+        kind: "pointOriginSphereSaveDamageArea",
+        rangeFeet: movementFeet(60),
+        radiusFeet: movementFeet(20),
+      },
+    });
+    const told = input?.instructions.join(" ");
+    expect(told).toContain(
+      "a point within areaInput.rangeFeet of the acting creature, computes the Sphere of areaInput.radiusFeet around it",
+    );
+    expect(told).toContain("inside an Antimagic Field, nothing detonates");
   });
 
   it("rejects single-target requests with area requirements and areas without requirements", () => {

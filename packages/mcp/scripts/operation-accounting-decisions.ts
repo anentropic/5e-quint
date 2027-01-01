@@ -1324,6 +1324,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.retaliationDamage": account(
+      "operation",
+      "runtimeCommand.retaliationDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/storms-thunder.ts",
+        "resolveRetaliationDamage",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.standFromProne": account(
       "operation",
       "runtimeCommand.standFromProne",
@@ -1396,6 +1405,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.admittedSubject,
     ),
+    "runtimeCommand.endMistCloudFormWithBonusAction": account(
+      "operation",
+      "runtimeCommand.endMistCloudFormWithBonusAction",
+      at(
+        "packages/battle-runtime/src/battle-reducer/mist-cloud-form-action.ts",
+        "resolveEndMistCloudFormWithBonusAction",
+      ),
+      REASONS.admittedSubject,
+    ),
     "runtimeCommand.consumeHeldPotion": account(
       "operation",
       "runtimeCommand.consumeHeldPotion",
@@ -1420,6 +1438,24 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/held-item-spell-destruction.ts",
         "resolveHeldItemDestructionRoll",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.throwWornItemCharges": account(
+      "operation",
+      "runtimeCommand.throwWornItemCharges",
+      at(
+        "packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts",
+        "resolveWornItemChargeThrow",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.throwWeaponAsBolt": account(
+      "operation",
+      "runtimeCommand.throwWeaponAsBolt",
+      at(
+        "packages/battle-runtime/src/battle-reducer/thrown-weapon-bolt-resolution.ts",
+        "resolveWeaponBoltThrow",
       ),
       REASONS.admittedSubject,
     ),
@@ -1539,6 +1575,15 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/opportunity-attacks.ts",
         "resolveOpportunityAttackCommand",
+      ),
+      REASONS.admittedSubject,
+    ),
+    "runtimeCommand.retaliationDamage": account(
+      "operation",
+      "runtimeCommand.retaliationDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/storms-thunder.ts",
+        "resolveRetaliationDamage",
       ),
       REASONS.admittedSubject,
     ),
@@ -2927,6 +2972,15 @@ export const OPERATION_ACCOUNTING = {
     retaliationAttack: account(
       "operation",
       "retaliationAttack",
+      at(
+        "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
+        "resolveInterruptLifecycleDecision",
+      ),
+      REASONS.interruptSelection,
+    ),
+    retaliationDamage: account(
+      "operation",
+      "retaliationDamage",
       at(
         "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
         "resolveInterruptLifecycleDecision",
@@ -4851,6 +4905,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.binding,
     ),
+    wornChargedItem: account(
+      "internal",
+      "wornChargedItem",
+      at(
+        "packages/battle-runtime/src/battle-reducer/worn-item-detonation.ts",
+        "resolveWornItemChargeThrow",
+      ),
+      REASONS.binding,
+    ),
   },
   unitFeatureProcedures: {
     acrobaticMovement: account(
@@ -5271,6 +5334,15 @@ export const OPERATION_ACCOUNTING = {
       ),
       REASONS.unitActivation,
     ),
+    giantAncestryTeleport: account(
+      "operation",
+      "giantAncestryTeleport",
+      at(
+        "packages/battle-runtime/src/battle-reducer/clouds-jaunt.ts",
+        "resolveGiantAncestryTeleportUnitFeature",
+      ),
+      REASONS.unitActivation,
+    ),
     spellSlotHealingModifier: account(
       "internal",
       "spellSlotHealingModifier",
@@ -5684,6 +5756,19 @@ export const OPERATION_ACCOUNTING = {
       at(
         "packages/battle-runtime/src/battle-reducer/interrupt-lifecycle.ts",
         "resolveReactionRollOrDamageReduction",
+      ),
+    ),
+    giantAncestryRetaliatoryDamage: account(
+      "continuation",
+      "giantAncestryRetaliatoryDamage",
+      at(
+        "packages/battle-runtime/src/battle-reducer/storms-thunder-choices.ts",
+        "retaliatoryDamageChoices",
+      ),
+      REASONS.unitContinuation,
+      at(
+        "packages/battle-runtime/src/battle-reducer/storms-thunder.ts",
+        "resolveRetaliationDamage",
       ),
     ),
     huntersPrey: account(

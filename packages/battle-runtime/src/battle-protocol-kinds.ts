@@ -480,7 +480,11 @@ function runtimeCommandSubjectKind(
       ),
       byCommand("castTriggeredReactionSpell", () => "runtimeReaction" as const),
       byCommand("releaseGrapple", () => "runtimeLinkRelease" as const),
-      byCommand("opportunityAttack", () => "runtimeReaction" as const),
+      byCommand(
+        "opportunityAttack",
+        "retaliationDamage",
+        () => "runtimeReaction" as const,
+      ),
       byCommand(
         "retaliationAttack",
         () => "runtimeCommandRetaliationAttack" as const,
@@ -609,6 +613,10 @@ function runtimeCommandSubjectKind(
     .pipe(
       byCommand("endConcentration", () => "runtimeEffectCleanup" as const),
       byCommand("endOngoingFeature", () => "runtimeEffectCleanup" as const),
+      byCommand(
+        "endMistCloudFormWithBonusAction",
+        () => "runtimeEffectCleanup" as const,
+      ),
       byCommand("reportReadyTrigger", () => "runtimeTableDecision" as const),
       byCommand(
         "reportEmanationAuraMembers",
@@ -694,6 +702,11 @@ function runtimeCommandSubjectKind(
         "activateHeldItemCharge",
         () => "runtimeHeldItemChargeActivation" as const,
       ),
+      byCommand(
+        "throwWornItemCharges",
+        () => "runtimeWornItemChargeThrow" as const,
+      ),
+      byCommand("throwWeaponAsBolt", () => "runtimeWeaponBoltThrow" as const),
       byCommand(
         "rollHeldItemDestruction",
         () => "runtimeHeldItemDestructionRoll" as const,

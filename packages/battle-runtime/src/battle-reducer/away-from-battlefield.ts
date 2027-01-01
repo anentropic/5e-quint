@@ -221,7 +221,10 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   pickUpWeaponToCarry: false,
   changeWeaponAfterAttack: false,
   consumeHeldPotion: false,
+  endMistCloudFormWithBonusAction: false,
   activateHeldItemCharge: false,
+  throwWornItemCharges: false,
+  throwWeaponAsBolt: false,
   // The item rolls, not the creature.
   rollHeldItemDestruction: true,
   changeWeaponGrip: false,
@@ -238,6 +241,7 @@ const AVAILABLE_AWAY_FROM_BATTLEFIELD = {
   endAttachment: false,
   opportunityAttack: false,
   retaliationAttack: false,
+  retaliationDamage: false,
   persistentAreaSaveConditionSave: false,
   persistentAreaSaveConditionEscapeSave: false,
   persistentAreaSaveCompositeSave: false,

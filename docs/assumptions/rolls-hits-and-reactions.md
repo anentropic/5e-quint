@@ -401,7 +401,10 @@ Counterspell cancellation semantics.
 
 **Implementation limit:** Failed-save Reaction windows at a hit use's step open
 only for non-Reaction, non-follow-up attacks (not for Opportunity/Reaction
-attacks, Cleave, or Horde Breaker).
+attacks, Cleave, or Horde Breaker). Horde Breaker's hit offers the on-hit spells
+(A88) as any weapon hit does, while the Bonus Action and a slot are left, and
+their casting opens its Counterspell and Readied-spell windows there. Cleave's
+hit does not offer them yet.
 
 ## A102: Holy Aura's Blinding save happens whatever the hit's damage does to the spell
 
@@ -460,6 +463,23 @@ whether that is damage from the creature. `spells.md`, "Range", and
 **Assumption:** When Cleave's or Horde Breaker's attack targets a creature that Sanctuary wards and the attacker fails the save, the attacker turns the attack to another creature that the use could target, or loses it. A lost attack spends the use for the turn, as a made attack does, but it fires no ammunition and deals no damage.
 
 **Rules basis / gap:** `spells.md`, "Sanctuary": "must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell." `equipment.md`, "Cleave": "You can make this extra attack only once per turn." `classes.md`, "Horde Breaker": "Once on each of your turns". Neither says whether an attack lost to the save was made. The model spends the use, as it spends the first attack of the Attack action that a ward makes the attacker lose: the attacker began the attack by choosing its target (`playing-the-game.md`, "Making an Attack"). A first attack lost to a ward doesn't offer Horde Breaker, which stays available for the next attack of the turn.
+
+## A226: A readied attack that a ward stops can turn to another creature it reaches
+
+**Assumption:** When a released readied attack targets a creature that Sanctuary wards and the attacker fails the save, the attacker can turn the attack to another creature that the readied attack reaches, or lose it. An Opportunity Attack has no other target: its trigger names it, so a failed save loses it. Either way the Reaction is spent. A Retaliation attack never meets the ward: it answers damage that the warded creature dealt, and dealing damage ends Sanctuary. The table gives the new target's facts (its distance, and what a Reaction to the damage needs) with the save, and a new target out of reach is a wrong answer. The save is made as the attack chooses its target, so once the attack is rolled it stays on its new target, even when a Reaction ends the ward that turned it.
+
+**Rules basis / gap:** `spells.md`, "Sanctuary": "must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell." `rules-glossary.md`, "Ready": "you choose the action you will take in response to that trigger"; the readied Attack names no one creature. `rules-glossary.md`, "Opportunity Attacks": the attack is "against the provoking creature". `classes.md`, "Retaliation": "one melee attack against that creature". The rules don't say which creatures a readied attack can choose as a new target. The model offers each creature on the battlefield that the readied attack could be released on.
+
+## A228: Cleave can follow the one melee attack of a Reaction
+
+**Assumption:** This is a reading, not a printed rule. When an Opportunity Attack, a readied attack or Retaliation hits with a weapon whose Cleave the attacker can use, the attacker can make Cleave's extra attack, on any creature's turn. The Reaction pays for its one attack and the mastery property grants the extra one, so Cleave costs nothing more. Its use is the attacker's and counts for the turn in which it is made: an attacker that used Cleave on its own turn can use it again with a Reaction on the next creature's turn, but not with a Reaction in the same turn.
+
+**Rules basis / gap:** `equipment.md`, "Cleave": "If you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach." and "You can make this extra attack only once per turn." `rules-glossary.md`, "Opportunity Attacks": "To make the Opportunity Attack, take a Reaction to make one melee attack with a weapon or an Unarmed Strike against the provoking creature." `classes.md`, "Retaliation", says "one melee attack" too. "Cleave" doesn't say whether the hit can be a Reaction's. "Opportunity Attacks" doesn't say whether "one melee attack" keeps out an attack that its hit grants, nor whether "against the provoking creature" does. The model reads "one melee attack" as what the Reaction buys. "Cleave" asks only for a hit and has a limit of its own, "once per turn", where `classes.md`, "Horde Breaker", says "Once on each of your turns".
+
+Two rulings read "one melee attack" more narrowly:
+
+- A145 gives the Allosaurus no Bite after Claws on another creature's turn. Its Bite too is granted by a hit, but its text has no limit for each turn that would reach other creatures' turns, so the Reaction's one attack is the limit there. A table that finds the two alike can rule them alike.
+- A133 gives no Cleave to a creature under Confusion that rolled 7–8. There "one melee attack" is all that the spell lets the creature do with its action, against a creature that it doesn't choose. A Reaction's text permits an attack and doesn't restrict the creature.
 
 ## A155: The table says which shots Wind Wall deflects, and a deflected shot rolls to hit and misses
 
@@ -531,6 +551,20 @@ The hit's damage is counted with the benefit's own die in it: a Longsword's hit 
 A Wild Shape form keeps no species trait (`classes.md`, "Level 2: Wild Shape", "Game Statistics"), so damage to a Goliath in a form offers no Stone's Endurance.
 
 **Implementation limit:** A Battle offers Stone's Endurance only on the rolled damage of an attack roll that hits the Goliath, from a weapon or a stat block attack, True Strike's weapon attack and an Opportunity Attack included. It doesn't offer it on damage without an attack roll (a saving throw, an area, falling, an ongoing effect), on a character's spell attack, or on fixed damage such as Graze's. The creation question and the Character Sheet say so.
+
+## A224: Storm's Thunder is offered once a creature's damage is dealt, and its 1d8 is damage from the Goliath
+
+**Assumption:** A Battle offers Storm's Thunder to a Goliath that chose it once a creature's attack or spell has dealt damage to it, while the Goliath has its Reaction and a use left and the creature is within 60 feet. The creature that made the attack or cast the spell is the creature that dealt the damage. The Battle takes the distance from the attack or the spell when the table reported it; otherwise the question about the damage asks the table whether the creature is within 60 feet. The Goliath doesn't need to see the creature. The 1d8 Thunder damage is damage from the Goliath to that creature: Resistance and what else changes damage taken apply. A use is spent when the Reaction is taken.
+
+**Rules basis / gap:** `character-origins.md`, "Goliath", says "When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature", but not when the damage counts as taken or how the distance is known. `playing-the-game.md`, "Reactions", says "a Reaction takes place immediately after its trigger unless the Reaction's description says otherwise", and the trigger is the damage taken, so the Reaction comes after it is dealt, as Hellish Rebuke's does. The rule names no sight, so a creature the Goliath can't see triggers it too.
+
+A Wild Shape form keeps no species trait (`classes.md`, "Level 2: Wild Shape", "Game Statistics"), so damage to a Goliath in a form offers no Storm's Thunder. Storm's Thunder is neither an attack nor a spell, so a Goliath in the form of a misty cloud can take it (`spells.md`, "Gaseous Form": "the target can't attack or cast spells"). A barrier that encloses one of the two creatures keeps the Reaction from the other, as it does for Retaliation.
+
+**Implementation limit:** A Battle offers Storm's Thunder only where it knows that the creature is within 60 feet: from an attack's or a spell's reported distance, or from the table's answer where the question about the damage asks it. Weapon and stat block attacks (an Opportunity Attack included), spell attacks, spells that target creatures, Hellish Rebuke and Fire Shield ask it. It isn't offered on the damage of an area that stays, damage at the start or end of a turn, a fall, a glyph, a granted area action or Deflect Attacks's redirected attack. Where a creature within 60 feet damages the Goliath and the Battle offers no Reaction, the table applies the benefit; the creation question and the inspection of the Character Sheet say so.
+
+When one act damages two Goliaths and the first one's Storm's Thunder kills the creature, the second is still offered the Reaction. Its player declines it, or the use is spent for nothing.
+
+The creature that the 1d8 damages can take a Reaction to it only where the Battle already knows what that Reaction needs, such as its own Storm's Thunder after an attack that reported the distance. The roll's question asks the table nothing more, so a Reaction that needs sight, such as Hellish Rebuke, isn't offered to it.
 
 ### Stat Block Attacks and On-Hit Effects
 
@@ -796,3 +830,91 @@ smother after the hit settles and before damage is rolled:
 "Tarrasque" do not specify smother-choice timing, off-turn attack availability
 while grappling, or whether a creature barred from teleporting can still spend a
 slot on a failing teleport.
+
+## A229: One damage takes its Concentration saves in the order of the damage
+
+**Assumption:** When one damage asks several creatures for Concentration saves,
+the battle takes the saves in the order in which it deals the damage. For a
+spell that calls for a save, that is the order in which the table lists the
+targets' saves. The person whose turn it is sets the order there, and the
+battle doesn't ask for it in another question.
+
+- A save waits while an earlier save without an answer could change it, so the
+  table sees which save comes first.
+- A failed save ends that Concentration, and all that ends with it, before the
+  later saves. A save after Bless has ended gets no d4. A creature that the end
+  of Haste leaves Incapacitated loses its own Concentration without a save. A
+  creature that has failed is not asked again in the same damage.
+- All of the damage comes before all of the saves, and so does every drop to 0
+  Hit Points, also that of a creature that is listed later. A creature that its
+  own damage, the damage it shares (Warding Bond), or both drop to 0 loses
+  Concentration and makes no save, and its auras and its Warding Bond no longer
+  help the others' saves.
+- Whatever decides who drops is asked before the saves, in the order of the
+  damage: a way to avoid 0 Hit Points (Relentless Endurance), or whether a
+  creature that dropped was an enemy (Dark One's Blessing). Temporary Hit Points
+  gained that way count against the damage that comes later.
+- Damage shared through Warding Bond is dealt after the damage it comes from, so
+  the warded creature saves before the one that warded it.
+
+**Rules basis / gap:** `rules-glossary.md`, "Simultaneous Effects" lets the
+person whose turn it is order things that happen at the same time.
+`rules-glossary.md`, "Concentration" ends an effect when its creator loses
+Concentration, and ends the Concentration of a creature that is Incapacitated.
+`spells.md`, "Bless" adds the d4 only "before the spell ends", "Haste" leaves
+its target Incapacitated "When the spell ends", and "Warding Bond" ends "if you
+drop to 0 Hit Points". The rules don't say how a table states the order.
+
+**Implementation limit:** Only the damage of a spell whose one saving throw
+halves or avoids it, dealt as the spell is cast (such as Fireball or Cone of
+Cold), follows all of this. The area of a magic item (such as the Necklace of
+Fireballs, A169) also asks one save at a time, and a failed save ends
+Concentration before the later ones. But it deals each creature's damage in
+turn, so a creature listed later drops only after the earlier saves. Ice Knife,
+Magic Missile, later damage from a spell (such as Call Lightning's later strikes
+or Glyph of Warding), Dragon's Breath, monster area saves and other damage to
+several creatures at once still ask every save together.
+
+## A230: Concentration lost while a readied spell is released doesn't start again
+
+**Assumption:** The Concentration that holds a readied spell becomes the
+spell's own Concentration when the released spell takes effect, if the spell
+has one. If the caster loses it before that, it stays lost. That happens when a
+Reaction in the middle of the release makes the caster fail its Concentration
+save, or leaves it Incapacitated or dead. The spell still does what it does at
+once, and everything that lasts with Concentration is lost:
+
+- Mind Spike deals its damage. Its caster doesn't know the target's location.
+- Phantasmal Killer deals its damage. Its target has no Disadvantage, and makes
+  no saves at the end of its turns.
+
+The same holds when the released spell's own damage drops its caster. A caster
+that survives that damage makes no Concentration save for it, because the
+spell's own Concentration starts with that effect. A spell
+whose effect starts no Concentration, such as Mind Spike after a successful
+save, leaves none.
+
+**Rules basis / gap:** `rules-glossary.md`, "Ready [Action]": "holding on to the
+spell's magic requires Concentration, which you can maintain up to the start of
+your next turn. If your Concentration is broken, the spell dissipates without
+taking effect." `rules-glossary.md`, "Concentration": "If the effect's creator
+loses Concentration, the effect ends." and "Your Concentration ends if you have
+the Incapacitated condition or you die." `spells.md`, "Mind Spike": "**Duration:**
+Concentration, up to 1 hour" and "On a failed save, you also always know the
+target's location until the spell ends".
+
+The rules don't say what happens to Concentration at the release, or when it
+breaks after the release has begun. There are two readings:
+
+- The caster concentrates on one spell all along, first to hold it and then to
+  sustain it. Concentration that breaks on the way is broken for that spell.
+- The hold and the spell need Concentration separately. The hold ends at the
+  release, and the spell starts its own when it takes effect, whatever happened
+  to the hold.
+
+The battle takes the first. A190 already lets a spell go on once its release has
+begun, but keeps broken Concentration broken. With the second, the failed save
+would cost the caster nothing. A spell cast on the caster's own turn is
+different: nothing is held yet when its target fails the save, so a Reaction to
+that save finds no Concentration on the spell to break. A caster that such a
+Reaction leaves Incapacitated can't concentrate in either case.

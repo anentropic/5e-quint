@@ -381,6 +381,73 @@ export function traceSpellcastingChargePoolMagicItem(
   });
 }
 
+/** Thrown charges detonate as a spell: an effect of the item, not a casting. */
+export function traceThrownSpellDetonationMagicItem(
+  mechanics: Extract<MagicItemMechanics, { family: "thrown_spell_detonation" }>,
+  nodes: TraceNode[],
+  edges: TraceEdge[],
+  ids: IdGen,
+): TraceNodeId {
+  const { pool, condition, detonation, furtherCharges } = mechanics;
+  const poolId = traceActivationResource(pool, nodes, edges, ids);
+  const procId = ids("act");
+  nodes.push({
+    id: procId,
+    category: "procedure",
+    atomKind: "detonate_as_spell",
+    label: [
+      "detonate_as_spell",
+      detonation.spellId,
+      `level ${detonation.castLevel}`,
+      `save DC ${detonation.saveDc.dc}`,
+      `thrown ${mechanics.throwRangeFeet} ft`,
+      `each further charge +${furtherCharges.diceEach} dice, maximum ${furtherCharges.maximumDice}`,
+    ].join("\n"),
+  });
+  for (const conditionId of traceEquipmentPredicate(condition, nodes, ids)) {
+    edges.push({ from: procId, to: conditionId, relation: "requires" });
+  }
+  traceActivationCost(mechanics.activationCost, procId, nodes, edges, ids);
+  edges.push({ from: procId, to: poolId, relation: "spends" });
+  return procId;
+}
+
+/** The damage type a hit can deal instead, and the bolt a throw can become. */
+export function traceThrownWeaponBoltMagicItem(
+  mechanics: Extract<MagicItemMechanics, { family: "thrown_weapon_bolt" }>,
+  nodes: TraceNode[],
+  edges: TraceEdge[],
+  ids: IdGen,
+): TraceNodeId[] {
+  const { hitDamage, bolt } = mechanics;
+  const hitId = ids("eff");
+  nodes.push({
+    id: hitId,
+    category: "effect",
+    atomKind: "replace_damage_type",
+    label: `replace_damage_type\n${hitDamage.from} -> ${hitDamage.to}\nwielder may, on a hit`,
+  });
+  const procId = ids("act");
+  nodes.push({
+    id: procId,
+    category: "procedure",
+    atomKind: "throw_weapon_as_bolt",
+    label: [
+      "throw_weapon_as_bolt",
+      `target within ${bolt.targetRangeFeet} ft`,
+      `${bolt.line.widthFeet}-ft-wide Line between thrower and target`,
+      `${bolt.save.ability.toUpperCase()} save DC ${bolt.save.dc.dc}`,
+      `${bolt.damage.amount.dice}d${bolt.damage.amount.dieSize} ${bolt.damage.damageType}, half on a success`,
+      "returns to hand",
+    ].join("\n"),
+  });
+  traceActivationCost(mechanics.activationCost, procId, nodes, edges, ids);
+  const useId = traceActivationResource(mechanics.resource, nodes, edges, ids);
+  edges.push({ from: procId, to: useId, relation: "consumes" });
+  traceResetCadence(mechanics.resetCadence, useId, nodes, edges, ids);
+  return [hitId, procId];
+}
+
 export function traceActivatedAbility(
   m: ActivatedAbilityMechanics,
   nodes: TraceNode[],

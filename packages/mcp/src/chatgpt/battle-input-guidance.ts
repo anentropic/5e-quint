@@ -37,7 +37,10 @@ import {
   FALL_DAMAGE_LANDING_INSTRUCTION,
   GRANTED_FLIGHT_END_INSTRUCTION,
 } from "../battle-table-fact-instructions.ts";
-import { battleAreaInputInstructions } from "./battle-area-input-instructions.ts";
+import {
+  battleAreaInputInstructions,
+  battleFeatureAreaInstructions,
+} from "./battle-area-input-instructions.ts";
 import { d20RollModifierInstructions } from "./d20-roll-modifier-input-instructions.ts";
 import {
   attackDiceInstructions,
@@ -142,7 +145,7 @@ function contextualInputInstructions(
 function spatialFactInstructions(hole: BattleHole): readonly string[] {
   if ("sphereFactRequest" in hole)
     return [
-      "Supply exactly one spatialFacts entry matching sphereFactRequest and all table-confirmed targetIds in that Sphere, including the healing target. Keep accepted Saving Throw outcomes and dice; this independent input supplies membership without replacing them.",
+      "Supply exactly one spatialFacts entry matching sphereFactRequest, with every targetId that the table confirms is in that Sphere. The battle asks this first; it then asks for the Saving Throws and the creature that regains Hit Points, among those creatures only.",
     ];
   if ("sizeChangeSpaceRequest" in hole)
     return [
@@ -235,14 +238,8 @@ const lightedObject = ({ maxSize }: { readonly maxSize: string }): string =>
 function savingThrowSpatialInstructions(
   hole: Extract<BattleHole, { readonly kind: "savingThrowOutcome" }>,
 ): readonly string[] {
-  if (
-    "areaInput" in hole &&
-    hole.areaInput !== undefined &&
-    "shapeChoices" in hole.areaInput
-  )
-    return [
-      "Use the acting creature as originAnchorId. The table computes one of areaInput.shapeChoices and reports every affectedTargetId; geometry is not inferred by the engine.",
-    ];
+  const featureArea = battleFeatureAreaInstructions(hole);
+  if (featureArea !== undefined) return featureArea;
   if ("grantedAreaSaveDamageAction" in hole)
     return [
       hole.grantedAreaSaveDamageAction.area.kind === "attachedCreatureCone"

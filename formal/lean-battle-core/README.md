@@ -1,6 +1,6 @@
 # Lean model of the battle rules
 
-Follow the [battle roadmap](ROADMAP.md) for the current replay goal, evidence and next investigations.
+See the [battle roadmap](ROADMAP.md) for current work. BEDR planners can [delegate an independent check](BEDR-VERIFICATION.md) or choose an [execution law](EXECUTION-LAWS.md) to investigate.
 
 A model of the D&D 5e battle rules (SRD 5.2.1) in Lean 4, with proofs about every battle that it can play, and three comparisons that check it:
 
@@ -11,6 +11,18 @@ A model of the D&D 5e battle rules (SRD 5.2.1) in Lean 4, with proofs about ever
 One interpreter runs the rules, and the rules are data. Most of them are translated from the authored content in `packages/surface/content`. The translation is not committed: a script writes it.
 
 Production does not use this folder. Where the two engines disagree, either can be wrong, and the known disagreements are on record with a verdict.
+
+## Reporting research
+
+Lead with the behavior tested, what would have gone wrong and what remains
+unknown. Omit translated record counts unless asked about translation workload.
+A count supplied in the input is not itself a request to report workload.
+They cannot measure rule coverage, correctness or portability. A translated
+spell may expose only its cost. See [choosing a research question](ROADMAP.md#choosing-a-research-question)
+for the evidence a result needs.
+
+Lean, unit tests and MCP play do not replace the
+[Quint-to-production MBT bridge](../../ARCHITECTURE.md#executable-owners).
 
 ## What is needed
 

@@ -18,7 +18,7 @@ import {
   awayFromBattlefieldSubjectIssue,
   combatantIsAwayFromBattlefield,
 } from "./away-from-battlefield.ts";
-import { creatureIsMistCloud } from "../active-effect/mist-cloud-form.ts";
+import { mistCloudFormEndedBy } from "../active-effect/mist-cloud-form.ts";
 import { mistCloudFormSubjectIssue } from "./mist-cloud-form.ts";
 import { heldPotionActs } from "./held-potion.ts";
 // KERNEL-COVERAGE: runtime-owner BATTLE.EQUIPMENT.LOADING_WEAPON
@@ -136,6 +136,8 @@ import {
   activeControlledVerticalSuspensionTargetsControlledBy,
   controlledVerticalSuspensionAltitudeChangeHole,
 } from "./controlled-vertical-suspension.ts";
+import { wornItemChargeThrowActs } from "./worn-item-detonation.ts";
+import { weaponBoltThrowActs } from "./thrown-weapon-bolt.ts";
 import { grantedAreaSaveDamageActionActs } from "./granted-area-save-damage-discovery.ts";
 import {
   combatantCanTakeActions,
@@ -246,6 +248,7 @@ import {
   rollEnclosingBarrierMovementHole,
   withCarriedCreature,
 } from "./movement-holes.ts";
+import { casterCanReleaseReadiedSpell } from "./readied-spell-hold.ts";
 import { readiedSpellInitialHoles } from "./readied-initial-holes.ts";
 import { characterSpellProcedure } from "../character-execution-queries.ts";
 import {
@@ -1111,6 +1114,8 @@ function discoverBattleActsWithoutRouteEvents(
   acts.push(
     ...heldItemChargeActivationActs(state, actorId, battleObserverSenses),
   );
+  acts.push(...wornItemChargeThrowActs(state, actorId));
+  acts.push(...weaponBoltThrowActs(state, actorId));
   const spellActs =
     executionRegistry !== null &&
     combatantCanTakeActions(state, state.combatants.get(actorId))
@@ -1769,7 +1774,8 @@ function readiedSpellReleaseActs(
             caster,
           )
         : undefined;
-    return invocation === undefined
+    return invocation === undefined ||
+      !casterCanReleaseReadiedSpell(state, casterId)
       ? []
       : [
           {
@@ -2748,23 +2754,46 @@ function extinguishFireActs(
     : [];
 }
 
-/** The misty actor's Magic action to end the spell on itself. */
+/** The misty actor's Magic action or Bonus Action to end the form on itself. */
 function endMistCloudFormActs(
   state: BattleState,
   actorId: CombatantId,
 ): readonly BattleActDiscoveryCandidate[] {
   const actor = state.combatants.get(actorId);
-  return creatureIsMistCloud(actor) &&
-    combatantCanTakeActions(state, actor) &&
+  if (!combatantCanTakeActions(state, actor)) return [];
+  const byMagicAction =
+    mistCloudFormEndedBy(actor, "magicAction") !== undefined &&
     !actorHasStatBlockMultiattackActionResource(state, actorId) &&
-    canSpendAction(state.currentTurnResources, "magic")
-    ? [
-        {
-          subject: { tag: "action", actorId, action: "endMistCloudForm" },
-          initialHoles: [],
-        },
-      ]
-    : [];
+    canSpendAction(state.currentTurnResources, "magic");
+  const byBonusAction =
+    mistCloudFormEndedBy(actor, "bonusAction") !== undefined &&
+    canSpendBonusAction(state.currentTurnResources);
+  return [
+    ...(byMagicAction
+      ? [
+          {
+            subject: {
+              tag: "action" as const,
+              actorId,
+              action: "endMistCloudForm" as const,
+            },
+            initialHoles: [],
+          },
+        ]
+      : []),
+    ...(byBonusAction
+      ? [
+          {
+            subject: {
+              tag: "runtimeCommand" as const,
+              actorId,
+              command: "endMistCloudFormWithBonusAction" as const,
+            },
+            initialHoles: [],
+          },
+        ]
+      : []),
+  ];
 }
 
 /** The enclosed actor's action to roll the barrier around it. */

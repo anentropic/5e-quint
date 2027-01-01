@@ -532,6 +532,25 @@ export function withResistanceEffect(
   });
 }
 
+/** The state with this creature concentrating on a spell that has no effect here. */
+export function withSyntheticConcentration(
+  state: BattleState,
+  id: CombatantId,
+): BattleState {
+  return {
+    ...state,
+    combatants: new Map(state.combatants).set(id, {
+      ...requireCombatant(state, id),
+      concentration: {
+        sourceProcedureRef: battleProcedureExecutionRefForTest(
+          "synthetic-concentration",
+        ),
+        effectKind: "spellEffect",
+      },
+    }),
+  };
+}
+
 // The familiar's question names its fact: copy the request and add the target.
 export function spawnedCompanionTouchSpellTargetFill(input: {
   readonly hole: Extract<BattleHole, { readonly kind: "targetChoice" }>;
@@ -790,6 +809,7 @@ export function summonedCreaturePlacementFill(
   hole: Extract<BattleHole, { readonly kind: "summonedCreaturePlacement" }>,
   {
     formOrdinal = 1,
+    distanceFeet = movementFeet(5),
     ...value
   }: Partial<Omit<SummonedCreaturePlacementFill["value"], "formOrdinal">> & {
     readonly formOrdinal?: number;
@@ -802,8 +822,11 @@ export function summonedCreaturePlacementFill(
       combatantId: combatantId("summoned-creature"),
       formOrdinal: PositiveInteger(formOrdinal),
       positionId: battleTablePositionId("summoned-creature-space"),
-      distanceFeet: movementFeet(5),
+      distanceFeet,
       occupancy: "unoccupied",
+      ...(hole.requiresCasterSight === undefined
+        ? {}
+        : { casterSightFacts: { ...POINT_IN_PLAIN_VIEW, distanceFeet } }),
       ...value,
     },
   };

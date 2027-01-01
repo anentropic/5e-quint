@@ -11,6 +11,7 @@ import {
   movementFeet,
   NonNegativeInteger,
   OwnedItemInstanceIdSchema,
+  resourceCount,
 } from "@dnd/shared/types";
 import { ItemChargeActivationIdSchema } from "@dnd/surface/surface/schema";
 import {
@@ -195,11 +196,21 @@ describe("BattleSubject identity", () => {
           "restore_spark",
         ),
       },
+      throwWornItemCharges: {
+        instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
+          "runtime-command-worn-item",
+        ),
+        charges: resourceCount(2),
+      },
+      throwWeaponAsBolt: {
+        weaponObjectId: battleObjectId("runtime-command-thrown-weapon"),
+      },
       rollHeldItemDestruction: {
         instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
           "runtime-command-held-wand",
         ),
       },
+      endMistCloudFormWithBonusAction: {},
       consumeHeldPotion: {
         instanceId: Schema.decodeUnknownSync(OwnedItemInstanceIdSchema)(
           "runtime-command-held-potion",
@@ -275,6 +286,11 @@ describe("BattleSubject identity", () => {
         procedureRef: targetAttackProcedureRef,
         attackAbility: "str",
         attackDamageType: "slashing",
+      },
+      retaliationDamage: {
+        reactorId: targetId,
+        targetId: actorId,
+        procedureRef: targetProcedureRef,
       },
       persistentAreaSaveConditionSave: {
         areaId,

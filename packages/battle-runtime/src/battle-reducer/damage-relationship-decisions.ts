@@ -1,3 +1,4 @@
+import type { SpellDamageApplicationResult } from "./spells-damage-fills.ts";
 import type { BattleSubject } from "../battle-subjects.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { invalidResult } from "./result-helpers.ts";
@@ -344,6 +345,61 @@ type ReceiptAdmission =
       readonly decisions: BattleDamageRelationshipDecisions | undefined;
     };
 
+const scopedRelationshipHoleId = (
+  event: BattleHoleId,
+  targetId: CombatantId,
+): BattleHoleId =>
+  holeId(`${relationshipHoleId(event)}:${JSON.stringify(targetId)}`);
+
+const damageConsequenceAddressesTarget = (
+  fill: BattleFill,
+  event: BattleHoleId,
+  targetId: CombatantId,
+): boolean =>
+  String(fill.holeId).startsWith(
+    fill.kind === "attackDamageDisposition"
+      ? sharedDamageDispositionTargetPrefix(event, targetId)
+      : receiptTargetPrefix(event, targetId),
+  );
+
+/** What one creature's damage asks, in this order. */
+const DAMAGE_QUESTION_ORDER: readonly BattleFill["kind"][] = [
+  "attackDamageDisposition",
+  "damageRelationshipDecisions",
+  "temporaryHitPointChoice",
+];
+
+/**
+ * The answers that a sequence, which waits at one creature's question, hasn't
+ * read. `openKind` is null if the creature's own question comes before all of
+ * those that the sequence asks.
+ */
+export function unreadDamageRelationshipFills(input: {
+  readonly fills: readonly BattleFill[];
+  readonly damageEventHoleId: BattleHoleId;
+  readonly settledTargetIds: readonly CombatantId[];
+  readonly openTargetId: CombatantId;
+  readonly openKind: BattleFill["kind"] | null;
+}): readonly BattleFill[] {
+  const { damageEventHoleId, openKind } = input;
+  const addresses = (fill: BattleFill, targetId: CombatantId): boolean =>
+    fill.kind === "damageRelationshipDecisions"
+      ? fill.holeId === scopedRelationshipHoleId(damageEventHoleId, targetId)
+      : damageConsequenceAddressesTarget(fill, damageEventHoleId, targetId);
+  const readKinds =
+    openKind === null
+      ? []
+      : DAMAGE_QUESTION_ORDER.slice(
+          0,
+          DAMAGE_QUESTION_ORDER.indexOf(openKind) + 1,
+        );
+  return input.fills.filter(
+    (fill) =>
+      !input.settledTargetIds.some((id) => addresses(fill, id)) &&
+      !(readKinds.includes(fill.kind) && addresses(fill, input.openTargetId)),
+  );
+}
+
 function parseDamageOccurrenceAnswers(
   input: DamageRelationshipApplicationInput,
 ) {
@@ -356,17 +412,11 @@ function parseDamageOccurrenceAnswers(
   const keyForTarget = (id: CombatantId) =>
     input.scope === undefined
       ? relationshipHoleId(damageEventHoleId)
-      : holeId(
-          `${relationshipHoleId(damageEventHoleId)}:${JSON.stringify(id)}`,
-        );
+      : scopedRelationshipHoleId(damageEventHoleId, id);
   const addressesTarget = (fill: BattleFill, id: CombatantId): boolean =>
     fill.kind === "damageRelationshipDecisions"
       ? fill.holeId === keyForTarget(id)
-      : String(fill.holeId).startsWith(
-          fill.kind === "attackDamageDisposition"
-            ? sharedDamageDispositionTargetPrefix(damageEventHoleId, id)
-            : receiptTargetPrefix(damageEventHoleId, id),
-        );
+      : damageConsequenceAddressesTarget(fill, damageEventHoleId, id);
   if (
     eventFills.some(
       (fill) => !targetIds.some((id) => addressesTarget(fill, id)),
@@ -582,6 +632,33 @@ function admitPreparedDamageReceipts(input: {
   };
 }
 
+/**
+ * A spell's damage to one target applied, else the die it still asks for or
+ * why a die is refused. With no target left, nothing is dealt.
+ */
+export function resolveSpellDamageApplication(
+  result: SpellDamageApplicationResult,
+  input: Omit<DamageRelationshipApplicationInput, "application"> & {
+    readonly state: BattleState;
+  },
+):
+  | DamageRelationshipApplicationResolution
+  | Exclude<SpellDamageApplicationResult, { readonly tag: "ok" | "noTarget" }> {
+  if (result.tag === "noTarget")
+    return {
+      tag: "ok",
+      state: input.state,
+      decisions: undefined,
+      consumedFills: [],
+    };
+  if (result.tag !== "ok") return result;
+  const { state: _state, ...relationship } = input;
+  return resolveDamageRelationshipApplication({
+    ...relationship,
+    application: result.application,
+  });
+}
+
 export function resolveDamageRelationshipApplication(
   input: DamageRelationshipApplicationInput,
 ): DamageRelationshipApplicationResolution {
@@ -668,7 +745,11 @@ export function resolveDamageRelationshipSequence<Item>(input: {
     state: BattleState,
     item: Item,
     index: number,
-  ) => BattleHitPointDamageApplication | undefined;
+  ) =>
+    | BattleHitPointDamageApplication
+    // What has to be answered before this damage is dealt.
+    | Exclude<DamageRelationshipDecisionFillCheck, { readonly tag: "ok" }>
+    | undefined;
   readonly damageEventHoleId: BattleHoleId;
   readonly fills: readonly BattleFill[];
   readonly scope: DamageRelationshipApplicationInput["scope"];
@@ -678,6 +759,7 @@ export function resolveDamageRelationshipSequence<Item>(input: {
   for (const [index, item] of input.items.entries()) {
     const application = input.application(state, item, index);
     if (application === undefined) continue;
+    if ("tag" in application) return application;
     const resolved = resolveDamageRelationshipApplication({
       application,
       damageEventHoleId: input.damageEventHoleId,

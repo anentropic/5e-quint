@@ -40,6 +40,7 @@ const RUNTIME_NEEDS = {
   endTurn: null,
   endConcentration: null,
   endOngoingFeature: null,
+  endMistCloudFormWithBonusAction: null,
   startSpellCasting: null,
   continueSpellCasting: null,
   move: null,
@@ -65,6 +66,9 @@ const RUNTIME_NEEDS = {
   changeWeaponAfterAttack: null,
   consumeHeldPotion: null,
   activateHeldItemCharge: null,
+  // These saves list only the creatures on the thrower's side of a barrier.
+  throwWornItemCharges: null,
+  throwWeaponAsBolt: null,
   rollHeldItemDestruction: null,
   changeWeaponGrip: null,
   exchangeSpellSlotForFeatureUse: null,
@@ -79,6 +83,8 @@ const RUNTIME_NEEDS = {
   releaseGrapple: null,
   opportunityAttack: "contact",
   retaliationAttack: "contact",
+  // Its choice is offered only when no barrier keeps the two apart.
+  retaliationDamage: null,
   // An area outside doesn't affect the creature the barrier protects from it.
   persistentAreaSaveConditionSave: "crossing",
   persistentAreaSaveConditionEscapeSave: "crossing",

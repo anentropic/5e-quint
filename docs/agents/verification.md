@@ -1,5 +1,11 @@
 # Focused verification
 
+Before changing rules with a spec, a proof, spec, MBT driver or verification
+lane, or assessing or speeding up checks, read
+[executable owners](../../ARCHITECTURE.md#executable-owners). Preserve the
+Quint-to-production MBT bridge. Lean, unit tests and MCP play do not replace it;
+repair or move stale or fake drivers rather than cut the bridge for speed.
+
 Use the owning pnpm scripts for the changed boundary. `pnpm typecheck:affected
 --base REVISION` selects affected packages; proof and model-based lanes have
 separate scripts and resource locks. A changed rules obligation needs its owning
@@ -115,7 +121,7 @@ traces from Quint's Rust evaluator and keeps compiled specs in `.quint-cache/`,
 one cache for each worktree. `pnpm mbt:warm-cache` compiles the specs before the
 tests need them. These variables set what a run explores:
 
-- `MBT_TRACES`: the traces to replay, 4 by default.
+- `MBT_TRACES`: the traces to replay, 4 by default. A test can ask for more.
 - `MBT_MAX_SAMPLES`: the runs to simulate, of which the longest become traces. By
   default 4 for each trace and at least 200.
 - `MBT_STEPS`: a lower limit on the steps of a trace than the test sets.
@@ -220,3 +226,10 @@ inputs match. Keep accepted qualification separate from a diagnostic experiment.
 and the [Linux verification adapter](../../scripts/linux-verification/README.md)
 own execution details. The [review tooling](../../scripts/semantic-review/README.md)
 describes what report validation cannot establish.
+
+## Campaign and lint guides
+
+[Raw Swarm](../../scripts/raw-swarm/README.md) owns campaign authoring, execution
+and review routes. [Lint policy parity](../lint-migration/policy-parity.md) and
+[complexity policy](../lint-migration/complexity.md) explain their checks and
+retain the historical comparisons.

@@ -1,4 +1,5 @@
-// KERNEL-COVERAGE: runtime-owner CHARACTER.BATTLE.HANDOFF.INIT_PROJECTION
+// KERNEL-COVERAGE: runtime-owner CHARACTER.BATTLE.HANDOFF.INIT_PROJECTION BATTLE.ITEM.HELD_ITEM_RESISTANCE
+// UNIT-PROFILE-COVERAGE: runtime-owner magic-item.held-damage-resistance
 import { Match, Option, Result, Schema } from "effect";
 import {
   resourceCount,
@@ -19,6 +20,7 @@ import type {
 } from "@dnd/surface/surface/types";
 import {
   HELD_ITEM_LAST_CHARGE_DESTRUCTION,
+  chargedItemHolderResistances,
   isConsumableMagicItemMechanics,
   itemChargePhaseHasOneEffect,
 } from "@dnd/surface/surface/schema";
@@ -28,7 +30,8 @@ import {
 } from "@dnd/shared-algebras/runtime-dice-algebra";
 import type { RolledDiceGroup } from "@dnd/shared-algebras/runtime-hole-algebra";
 import {
-  DawnOccurrenceIdSchema,
+  CheckedDawnOccurrenceSchema,
+  type CheckedDawnOccurrence,
   type DawnOccurrenceId,
 } from "./character-build-value-schemas.ts";
 import {
@@ -37,12 +40,17 @@ import {
   type CharacterBuildAttunementIssue,
 } from "./character-build-attunement.ts";
 import {
+  characterBuildWeaponDawnUseIssueMessage,
+  type CharacterBuildWeaponDawnUseIssue,
+} from "./character-build-weapon-dawn-use.ts";
+import {
   characterBuildWornItemIssueMessage,
   characterBuildWornItems,
   wornItemDamageTypeOptions,
   wornItemDefinitionBenefits,
   type CharacterBuildWornItemIssue,
 } from "./character-build-worn-items.ts";
+import { wornThrownDetonationDefinition } from "./character-build-worn-detonation.ts";
 import type { RetainedCharacterEquipment } from "./character-development-types.ts";
 import {
   characterBuildArmorTraining,
@@ -176,7 +184,8 @@ type OwnedItemInstanceIssue =
 export type CharacterBuildEquipmentIssue =
   | CharacterBuildEquipmentLoadoutIssue
   | OwnedItemInstanceIssue
-  | CharacterBuildAttunementIssue;
+  | CharacterBuildAttunementIssue
+  | CharacterBuildWeaponDawnUseIssue;
 
 export function ownedItemInstanceIssues(
   owned: RetainedCharacterEquipment["owned"],
@@ -195,7 +204,7 @@ export function ownedItemInstanceIssues(
     seen.add(item.instanceId);
     const definition = unitLibrary.getUnit(item.definitionId);
     issues.push(
-      ...ownedItemStateIssues(item, definition),
+      ...ownedItemStateIssues(item, definition, unitLibrary),
       ...ownedItemDamageTypeIssues(item, definition),
     );
   }
@@ -234,6 +243,7 @@ function ownedItemDamageTypeIssues(
 function ownedItemStateIssues(
   item: CharacterBuildOwnedItemInstance,
   definition: Option.Option<UnitRecord>,
+  unitLibrary: UnitCatalog,
 ): readonly OwnedItemInstanceIssue[] {
   if (Option.isSome(definition)) {
     if (ownedConsumableDefinition(definition.value) !== undefined)
@@ -246,27 +256,32 @@ function ownedItemStateIssues(
             },
           ];
     if (wornItemDefinitionBenefits(definition.value) !== undefined)
-      return ownedItemWithoutChargesIssues(item);
+      return ownedItemWithoutRechargeIssues(item, 0);
+    const thrown = wornThrownDetonationDefinition(
+      definition.value,
+      unitLibrary,
+    );
+    if (thrown !== undefined)
+      return ownedItemWithoutRechargeIssues(item, thrown.cap);
   }
   const pool = ownedItemChargePool(item, definition);
   return Result.isFailure(pool) ? [pool.failure] : [];
 }
 
-/** An item without a charge pool holds no charges and recharges none. */
-function ownedItemWithoutChargesIssues({
-  instanceId,
-  remaining,
-  dawnRecharge,
-}: CharacterBuildOwnedItemInstance): readonly OwnedItemInstanceIssue[] {
+/** An item that recharges none of its charges, and holds up to `cap`. */
+function ownedItemWithoutRechargeIssues(
+  { instanceId, remaining, dawnRecharge }: CharacterBuildOwnedItemInstance,
+  cap: number,
+): readonly OwnedItemInstanceIssue[] {
   return [
-    ...(remaining === 0
+    ...(remaining <= cap
       ? []
       : [
           {
             tag: "ownedItemBalanceAboveCap" as const,
             instanceId,
             remaining,
-            cap: 0,
+            cap,
           },
         ]),
     ...(dawnRecharge === undefined
@@ -436,17 +451,37 @@ export function ownedItemChargePoolInHand(input: {
     : definition;
 }
 
-const DAWN_OCCURRENCE_ORIGINS = ["localDawn", "gmSubstitute"] as const;
-export const CheckedDawnOccurrenceSchema = Schema.Struct({
-  occurrenceId: DawnOccurrenceIdSchema,
-  origin: Schema.Literals(DAWN_OCCURRENCE_ORIGINS),
-});
-
 /**
- * The calling table or time owner attests that this identified local dawn
- * occurred, or that the GM's substitute occurred where dawn does not.
+ * The damage types the magic item in the character's hand gives Resistance to.
+ * An item that asks for Attunement gives none without it.
  */
-export type CheckedDawnOccurrence = typeof CheckedDawnOccurrenceSchema.Type;
+export function characterBuildHeldItemResistances({
+  equipment,
+  unitLibrary,
+}: {
+  readonly equipment: RetainedCharacterEquipment;
+  readonly unitLibrary: UnitCatalog;
+}): readonly DamageType[] {
+  const { heldItem } = equipment.loadout;
+  return equipment.owned.flatMap((item) => {
+    if (
+      item.kind !== "itemInstance" ||
+      item.instanceId !== heldItem?.instanceId
+    )
+      return [];
+    const { definitionId, instanceId } = item;
+    const pool = unitLibrary.getUnit(definitionId).pipe(
+      Option.map((unit) =>
+        ownedItemChargePoolInHand({ unit, instanceId, equipment }),
+      ),
+      Option.getOrUndefined,
+    );
+    return pool === undefined || "unattuned" in pool
+      ? []
+      : chargedItemHolderResistances(pool.mechanics);
+  });
+}
+
 const isCheckedDawnOccurrence = Schema.is(CheckedDawnOccurrenceSchema);
 
 type OwnedItemDawnRechargeInput = {
@@ -802,6 +837,13 @@ export function characterBuildEquipmentIssueMessage(
       { tag: "wornItemUnsupported" },
       characterBuildWornItemIssueMessage,
     ),
+    Match.whenOr(
+      { tag: "weaponDawnUseNotOwned" },
+      { tag: "weaponDawnUseUnsupported" },
+      { tag: "weaponDawnUseRepeated" },
+      { tag: "weaponDawnUseAboveQuantity" },
+      characterBuildWeaponDawnUseIssueMessage,
+    ),
     Match.orElse((matched) =>
       "itemId" in matched
         ? equipmentMagicVariantIssueMessage(matched)
@@ -1110,7 +1152,7 @@ function expectedEquipmentKindForLoadoutSlot(
   );
 }
 
-type EquipmentLoadoutStructureIssue =
+export type EquipmentLoadoutStructureIssue =
   | {
       readonly tag: "twoHandedWeaponInOffHand";
       readonly itemId: CharacterEquipmentItemId;
@@ -1185,7 +1227,7 @@ function weaponRequiresTwoHands(
   );
 }
 
-function equipmentLoadoutStructureIssueMessage(
+export function equipmentLoadoutStructureIssueMessage(
   issue: EquipmentLoadoutStructureIssue,
 ): string {
   return Match.value(issue).pipe(

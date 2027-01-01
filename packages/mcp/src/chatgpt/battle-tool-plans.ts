@@ -14,7 +14,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   activate_held_magic_item: {
     family: "battleActions",
     description:
-      "Choose an offered held magic item activation, or the last-charge roll an item owes after casting a spell. Use provide_battle_input for any recipient, target, Saving Throw, healing roll, or last-charge roll it requests.",
+      "Choose an offered held magic item activation, a throw of a worn item's charges or of a magic weapon as a bolt, or the last-charge roll an item owes after casting a spell. Use provide_battle_input for any recipient, target, area, Saving Throw, healing or damage roll, or last-charge roll it requests.",
   },
   attack: {
     family: "battleActions",
@@ -151,6 +151,11 @@ export const CHATGPT_BATTLE_TOOLS = {
     family: "battleActions",
     description:
       "Use when a combatant prepares an available action or movement for a future trigger. Record the chosen response and trigger, then wait for that trigger before releasing the response.",
+  },
+  deal_reaction_damage: {
+    family: "reactions",
+    description:
+      "Use an admitted Reaction procedure to deal damage to the creature that damaged the reactor.",
   },
   reduce_ability_check: {
     family: "reactions",
@@ -295,7 +300,7 @@ export const CHATGPT_BATTLE_TOOLS = {
   end_misty_form: {
     family: "battleActions",
     description:
-      "Use when a combatant that a spell turned into a misty cloud takes a Magic action to end the spell on itself and return to its own form.",
+      "Use when a combatant in the form of a misty cloud ends the form on itself and returns to its own: with a Magic action when a spell gave it, or with a Bonus Action when a potion did.",
   },
   roll_enclosing_barrier: {
     family: "battleActions",

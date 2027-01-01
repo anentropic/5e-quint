@@ -42,7 +42,7 @@ import {
 } from "./battle-reducer/marked-secondary-damage.ts";
 import { validateRetainedSpellScopedClassFeatures } from "./character-execution-admission.ts";
 import { characterHeldItemProcedureRef } from "./character-execution-queries.ts";
-import { heldItemProcedureKind } from "./held-item-procedure.ts";
+import { characterItemProcedures } from "./held-item-procedure.ts";
 import { damageRelationshipFillBelongsToEvent } from "./battle-reducer/damage-relationship-decisions.ts";
 import { holeId } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { STRICT_OBJECT_PARSE_OPTIONS } from "@dnd/shared/json-schema";
@@ -108,7 +108,10 @@ import {
   type BattleProcedureExecutionRef,
   type BattleReplayStackDepth,
 } from "./identity.ts";
-import { CreatureRevealEmissionFactsSchema } from "./battle-reducer/domain-constants.ts";
+import {
+  CreatureRevealEmissionFactsSchema,
+  HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
+} from "./battle-reducer/domain-constants.ts";
 import {
   everyLastingSpellHasItsCasting,
   spellAttackRidersIncludeCreatureRevealPair,
@@ -123,7 +126,10 @@ import {
   spellAttackSequencePartAttackRollHoleId,
 } from "./battle-reducer/spells-damage-fills.ts";
 import { spellInvocationCastLevel } from "./battle-reducer/spells-effective-level.ts";
-import { triggeredUseDecisionHoleId } from "./battle-reducer/triggered-use-stage.ts";
+import {
+  simultaneousEffectOrderHoleId,
+  triggeredUseDecisionHoleId,
+} from "./battle-reducer/triggered-use-stage.ts";
 import {
   currentInterruptCheckpoint,
   currentInterruptFrame,
@@ -140,6 +146,7 @@ import {
   type InterruptCheckpointIdentity,
 } from "./battle-reducer/interrupt-checkpoint-identity.ts";
 import { interruptedProcedureSubject } from "./battle-reducer/subject-continuation-phase.ts";
+import { spellAttackSequenceCast } from "./battle-reducer/spell-reaction-continuation.ts";
 import { battleResubmittedFillKeepsAcceptedFill } from "./battle-reducer/battle-fill-equality.ts";
 import {
   handledInterruptOccurrenceForCheckpoint,
@@ -159,6 +166,7 @@ import type {
   BattleInterruptedProcedure,
   BattleSpellAttackSequenceProgress,
   BattleAttackHitOrderProgress,
+  BattleHordeBreakerDamage,
   BattleFallingCreatureMitigationTriggerFact,
   BattleStatBlockExecutionCatalog,
 } from "./battle-state-execution.ts";
@@ -168,6 +176,7 @@ import {
   unaskedTableFactIssue,
 } from "./asked-table-facts.ts";
 import { battleHoleAcceptsFill } from "./battle-reducer/hole-helpers.ts";
+import { strayAnswerIssue } from "./battle-runtime-stray-answer.ts";
 import type { BattlePendingProcedure } from "./battle-pending-procedure.ts";
 import type { BattleSubject } from "./battle-subjects.ts";
 import type { HeldOwnedItem, ReadonlyNonEmptyArray } from "@dnd/shared/types";
@@ -681,7 +690,7 @@ function validateRetainedCombatants(
     if (origin.kind !== "character") continue;
     if (Result.isFailure(parseCharacterBattleClassLevels(origin.classLevels)))
       return Result.fail("Saved character class-level facts are invalid.");
-    const itemIssue = retainedHeldItemIssue(retained.state, id, origin);
+    const itemIssue = retainedCharacterItemIssue(retained.state, id, origin);
     if (itemIssue !== null) return Result.fail(itemIssue);
   }
   return Result.succeed(undefined);
@@ -706,7 +715,7 @@ function validateRetainedAttunements(
   return Result.succeed(undefined);
 }
 
-function retainedHeldItemIssue(
+function retainedCharacterItemIssue(
   state: BattleRuntimeSessionContinuation["state"],
   id: CombatantId,
   origin: CharacterBattleCreatureState["origin"],
@@ -717,23 +726,24 @@ function retainedHeldItemIssue(
   const itemIssue =
     poolIssue ??
     heldConsumableIssue(held, pool, origin.heldConsumable, "retained");
-  if (itemIssue !== null || held === undefined) return itemIssue;
+  if (itemIssue !== null) return itemIssue;
   return (
-    retainedHeldItemProcedureIssue(origin, held) ??
-    retainedHeldItemCustodyIssue(state, id, origin, held)
+    retainedItemProcedureIssue(origin) ??
+    (held === undefined
+      ? null
+      : retainedHeldItemCustodyIssue(state, id, origin, held))
   );
 }
 
-function retainedHeldItemProcedureIssue(
+function retainedItemProcedureIssue(
   origin: CharacterBattleCreatureState["origin"],
-  { instanceId }: HeldOwnedItem,
 ): string | null {
-  const kind = heldItemProcedureKind(origin);
-  return kind === undefined ||
-    characterHeldItemProcedureRef(origin.execution, { kind, instanceId }) !==
-      undefined
+  return characterItemProcedures(origin).every(
+    (procedure) =>
+      characterHeldItemProcedureRef(origin.execution, procedure) !== undefined,
+  )
     ? null
-    : "Saved Battle held item has no procedure of its own.";
+    : "Saved Battle held or worn item has no procedure of its own.";
 }
 
 function retainedHeldItemCustodyIssue(
@@ -1373,48 +1383,77 @@ type RetainedSequenceWindow = Extract<
 function validateRetainedAttackHitOrderProgress(
   state: BattleRuntimeSessionContinuation["state"],
 ): Result.Result<void, string> {
-  const continuations = state.interruptStack.flatMap(
-    retainedReplayContinuations,
-  );
-  for (const continuation of continuations) {
-    const progress = continuation.attackHitOrderProgress;
-    if (progress === undefined) continue;
-    if (!retainedAttackHitOrderProgressBelongsToFills(continuation, progress))
-      return Result.fail(
-        "Saved hit's order progress does not belong to its attack's fills.",
-      );
-  }
+  const retained = state.interruptStack.flatMap(retainedHitOrderProgress);
+  if (
+    !retained.every(retainedAttackHitOrderProgressBelongsToFills) ||
+    !state.interruptStack.every(retainedHordeBreakerDamageResumeBelongsToFills)
+  )
+    return Result.fail(
+      "Saved hit's order progress does not belong to its attack's fills.",
+    );
   return Result.succeed(undefined);
 }
 
-/** The replay a saved window goes on with, when it goes on with one. */
-function retainedReplayContinuations(
+/**
+ * A saved hit's order progress, with the fills of the attack it resumes and
+ * that attack's roll: the subject's own attack's, or Horde Breaker's, whose
+ * roll has its own hole. Cleave's hit has no order to keep.
+ */
+type RetainedHitOrderProgress = {
+  readonly fills: readonly BattleFill[];
+  readonly progress: BattleAttackHitOrderProgress;
+  readonly attackRollHoleId: BattleFill["holeId"] | null;
+};
+
+/** The hit's order progress a saved window goes on with, when it has one. */
+function retainedHitOrderProgress(
   entry: BattleRuntimeSessionContinuation["state"]["interruptStack"][number],
-): readonly Extract<BattleInterruptedProcedure, { kind: "replay" }>[] {
-  if (
-    entry.kind !== "replayContinuation" &&
-    entry.kind !== "interruptCheckpoint"
-  )
-    return [];
-  const continuation =
-    entry.kind === "replayContinuation"
-      ? entry.continuation
-      : entry.frame.continuation;
-  return continuation.kind === "replay" ? [continuation] : [];
+): readonly RetainedHitOrderProgress[] {
+  const continuation = retainedWindowContinuation(entry);
+  if (continuation === null) return [];
+  if (continuation.kind === "replay") {
+    const progress = continuation.attackHitOrderProgress;
+    return progress === undefined
+      ? []
+      : [{ fills: continuation.fills, progress, attackRollHoleId: null }];
+  }
+  if (continuation.kind !== "huntersPreyHordeBreaker") return [];
+  const progress = continuation.followUpHitOrderProgress;
+  return progress === undefined
+    ? []
+    : [
+        {
+          fills: continuation.fills,
+          progress,
+          attackRollHoleId: HUNTERS_PREY_HORDE_BREAKER_ATTACK_ROLL_HOLE_ID,
+        },
+      ];
 }
 
-function retainedAttackHitOrderProgressBelongsToFills(
-  continuation: Extract<BattleInterruptedProcedure, { kind: "replay" }>,
-  progress: BattleAttackHitOrderProgress,
-): boolean {
-  const attackRoll = continuation.fills.find(
-    (fill) => fill.kind === "attackRoll",
+/** The continuation a saved window, or a follow-up attack's question, goes on with. */
+function retainedWindowContinuation(
+  entry: BattleRuntimeSessionContinuation["state"]["interruptStack"][number],
+): BattleInterruptedProcedure | null {
+  if (entry.kind === "replayContinuation") return entry.continuation;
+  if (entry.kind === "interruptCheckpoint") return entry.frame.continuation;
+  return entry.kind === "followUpAttack" ? entry.continuation : null;
+}
+
+function retainedAttackHitOrderProgressBelongsToFills({
+  fills,
+  progress,
+  attackRollHoleId,
+}: RetainedHitOrderProgress): boolean {
+  const attackRoll = fills.find(
+    (fill) =>
+      fill.kind === "attackRoll" &&
+      (attackRollHoleId === null || fill.holeId === attackRollHoleId),
   );
   if (attackRoll === undefined) return false;
   const { resumeAfter } = progress;
   return Match.value(resumeAfter).pipe(
     Match.when({ kind: "triggeredUse" }, ({ useRef }) =>
-      retainedFillsOrderUseBeforeDamage(continuation.fills, useRef),
+      retainedFillsOrderUseBeforeDamage(fills, attackRoll.holeId, useRef),
     ),
     Match.when(
       { kind: "spellCastUse" },
@@ -1423,28 +1462,77 @@ function retainedAttackHitOrderProgressBelongsToFills(
         // creature hit, as its own turn before the damage comes.
         (progress.hit.damageSpellUses.includes(useRef) ||
           (progress.hit.hitEffectSpellUses.includes(useRef) &&
-            retainedFillsOrderUseBeforeDamage(continuation.fills, useRef))) &&
-        continuation.fills.some(
-          (fill) =>
-            fill.kind === "triggeredUseDecision" &&
-            fill.value === "use" &&
-            fill.holeId ===
-              triggeredUseDecisionHoleId(
-                { attackRollHoleId: attackRoll.holeId, outcome: "attackHit" },
-                useRef,
-              ),
-        ),
+            retainedFillsOrderUseBeforeDamage(
+              fills,
+              attackRoll.holeId,
+              useRef,
+            ))) &&
+        retainedFillsTakeUse(fills, attackRoll.holeId, useRef),
     ),
     Match.exhaustive,
   );
 }
 
-function retainedFillsOrderUseBeforeDamage(
+/**
+ * A saved window on a spell's casting after Horde Breaker's damage names a
+ * spell Horde Breaker's hit offered, and its fills take it.
+ */
+function retainedHordeBreakerDamageResumeBelongsToFills(
+  entry: BattleRuntimeSessionContinuation["state"]["interruptStack"][number],
+): boolean {
+  const continuation = retainedWindowContinuation(entry);
+  return (
+    (continuation?.kind !== "afterDamageSequenceWithPrimaryAttackFollowUp" &&
+      continuation?.kind !== "huntersPreyHordeBreaker") ||
+    continuation.hordeBreakerDamage === undefined ||
+    hordeBreakerDamageResumeBelongsToFills(
+      continuation.hordeBreakerDamage,
+      continuation.fills,
+    )
+  );
+}
+
+function hordeBreakerDamageResumeBelongsToFills(
+  damage: BattleHordeBreakerDamage,
   fills: readonly BattleFill[],
+): boolean {
+  const { resumeAfter } = damage;
+  return (
+    resumeAfter?.kind !== "spellCastUse" ||
+    (damage.hitAfterDamage.hitEffectSpellUses.includes(resumeAfter.useRef) &&
+      retainedFillsTakeUse(fills, damage.attackRollHoleId, resumeAfter.useRef))
+  );
+}
+
+function retainedFillsTakeUse(
+  fills: readonly BattleFill[],
+  attackRollHoleId: BattleFill["holeId"],
   useRef: BattleProcedureExecutionRef,
 ): boolean {
+  const holeId = triggeredUseDecisionHoleId(
+    { attackRollHoleId, outcome: "attackHit" },
+    useRef,
+  );
+  return fills.some(
+    (fill) =>
+      fill.kind === "triggeredUseDecision" &&
+      fill.value === "use" &&
+      fill.holeId === holeId,
+  );
+}
+
+function retainedFillsOrderUseBeforeDamage(
+  fills: readonly BattleFill[],
+  attackRollHoleId: BattleFill["holeId"],
+  useRef: BattleProcedureExecutionRef,
+): boolean {
+  const orderHoleId = simultaneousEffectOrderHoleId({
+    attackRollHoleId,
+    outcome: "attackHit",
+  });
   return fills.some((fill) => {
-    if (fill.kind !== "simultaneousEffectOrder") return false;
+    if (fill.kind !== "simultaneousEffectOrder" || fill.holeId !== orderHoleId)
+      return false;
     const effects = fill.value.effects;
     const index = effects.findIndex(
       (effect) => effect.kind === "triggeredUse" && effect.useRef === useRef,
@@ -1490,16 +1578,13 @@ function retainedSpellAttackSequenceProgressIssue(
   progress: BattleSpellAttackSequenceProgress,
 ): string | null {
   const { subject } = continuation;
-  if (
-    (subject.tag !== "actionSpell" && subject.tag !== "bonusActionSpell") ||
-    subject.mode.tag !== "cast" ||
-    subject.procedureRef !== progress.sourceProcedureRef
-  )
+  const cast = spellAttackSequenceCast(subject);
+  if (cast === null || cast.procedureRef !== progress.sourceProcedureRef)
     return "Saved spell attack sequence progress does not belong to its cast.";
 
   const attackRollHoleIds = retainedSpellAttackSequenceRollHoleIds(
     state,
-    subject.actorId,
+    cast.casterId,
     progress,
   );
   const attackRollHoleId = attackRollHoleIds[progress.partIndex];
@@ -1508,7 +1593,7 @@ function retainedSpellAttackSequenceProgressIssue(
 
   const windowIssue = retainedSpellAttackSequenceWindowIssue(
     entry,
-    subject.actorId,
+    cast.casterId,
     progress,
     attackRollHoleId,
   );
@@ -3106,65 +3191,103 @@ function invalidTransactionWithRetryOwner(
   },
   resolution: InvalidResolution,
 ): BattleRuntimeTransactionResult {
-  const acceptedOperation = acceptedOperationBeforeInvalid(input);
-  if (
-    acceptedOperation === null ||
-    resolution.envelope.frontier.kind !== "holes" ||
-    !sameBattleSubject(
-      acceptedOperation.subject,
-      resolution.envelope.frontier.replaySubject,
-    )
-  ) {
-    return transactionInvalidResult(
-      input.transaction === null
-        ? resolution
-        : {
-            ...resolution,
-            ...invalidTransactionRetryResolution(
-              input.session,
-              input.transaction,
-              resolution,
-            ),
-          },
-      input.transaction,
-    );
-  }
-  if (input.transaction !== null && acceptedOperation.fills.length === 0) {
-    return transactionInvalidResult(
-      invalidTransactionRetryResolution(
-        input.session,
-        input.transaction,
-        resolution,
-      ),
-      input.transaction,
-    );
-  }
-  const frontier = resolution.envelope.frontier;
-  const retryResolution: NeedsHolesResolution = {
-    tag: "needsHoles",
-    session: resolution.session,
-    envelope: { ...resolution.envelope, frontier },
-  };
+  const answers = answersKeptBeforeInvalid(input, resolution.envelope.frontier);
+  if (answers === null) return refusedWithTheActAsBefore(input, resolution);
+  const { operation, resolution: kept, subject } = answers;
   const transaction = transactionForNeedsHoles(
-    { ...input, operation: acceptedOperation },
-    retryResolution,
-    frontier.replaySubject,
+    { ...input, operation },
+    kept,
+    subject,
   );
   return Result.isFailure(transaction)
     ? transactionDefectResult(resolution, transaction.failure)
     : rememberPendingTransactionStep(
         input,
-        acceptedOperation,
-        transactionInvalidResult(resolution, transaction.success.transaction),
+        operation,
+        transactionInvalidResult(
+          { ...resolution, session: kept.session, envelope: kept.envelope },
+          transaction.success.transaction,
+        ),
       );
 }
 
-function acceptedOperationBeforeInvalid(
+/**
+ * The answers before the refused one that the act keeps, and where it stands
+ * after them: the refusal shows the questions that come then, not those that
+ * they answered. Null if the act stays as it was before the message.
+ */
+function answersKeptBeforeInvalid(
   input: OperationToResolve,
-): Extract<
+  refusedAt: InvalidResolution["envelope"]["frontier"],
+) {
+  if (refusedAt.kind !== "holes") return null;
+  const accepted = acceptedBeforeInvalid(input);
+  if (
+    accepted === null ||
+    !sameBattleSubject(accepted.operation.subject, refusedAt.replaySubject)
+  )
+    return null;
+  const { frontier } = accepted.resolution.envelope;
+  return frontier.kind !== "holes" ||
+    keepsTheActAsBefore(input, accepted.operation, frontier.holes)
+    ? null
+    : { ...accepted, subject: frontier.replaySubject };
+}
+
+/** The refusal, with the battle where it stood before the refused message. */
+function refusedWithTheActAsBefore(
+  { session, transaction }: Pick<OperationToResolve, "session" | "transaction">,
+  resolution: InvalidResolution,
+): BattleRuntimeTransactionResult {
+  return transactionInvalidResult(
+    {
+      ...resolution,
+      ...invalidTransactionRetryResolution(session, transaction, resolution),
+    },
+    transaction,
+  );
+}
+
+type AcceptedOrdinaryOperation = Extract<
   BattleRuntimeTransactionOperation,
   { readonly kind: "ordinarySubject" }
-> | null {
+>;
+
+/**
+ * A refused answer keeps the pending act as it was when it takes no answer. A
+ * refused first answer keeps the act unbegun when beginning it would lose the
+ * question that only its offer lists: who could react to the casting
+ * (Counterspell).
+ */
+function keepsTheActAsBefore(
+  input: OperationToResolve,
+  accepted: AcceptedOrdinaryOperation,
+  asked: readonly BattleHole[],
+): boolean {
+  return input.transaction === null
+    ? dropsOfferedQuestion(input, accepted, asked)
+    : accepted.fills.length === 0;
+}
+
+function dropsOfferedQuestion(
+  input: OperationToResolve,
+  accepted: AcceptedOrdinaryOperation,
+  asked: readonly BattleHole[],
+): boolean {
+  const kept = new Set([
+    ...accepted.fills.map(({ holeId }) => holeId),
+    ...asked.map(({ holeId }) => holeId),
+  ]);
+  return questionsOffered(input).some(
+    (hole) => "spellCastReactionRequests" in hole && !kept.has(hole.holeId),
+  );
+}
+
+/** The answers before the refused one, and where the battle stands after them. */
+function acceptedBeforeInvalid(input: OperationToResolve): {
+  readonly operation: AcceptedOrdinaryOperation;
+  readonly resolution: NeedsHolesResolution;
+} | null {
   if (
     input.operation.kind !== "ordinarySubject" ||
     input.operation.fills.length === 0
@@ -3196,7 +3319,7 @@ function acceptedOperationBeforeInvalid(
       }),
       input.session,
     );
-    if (next.tag === "invalid") return operation;
+    if (next.tag === "invalid") return { operation, resolution: prefix };
   }
   return null;
 }
@@ -3225,25 +3348,95 @@ function resolveOperation(
     });
   return input.isReplay === true
     ? resolution
-    : (unaskedFactRefusal(input, resolution) ?? resolution);
+    : (unaskedAnswerRefusal(input, resolution) ??
+        strayAnswerRefusal(input, resolution) ??
+        resolution);
 }
 
-/**
- * Refuses an operation that says a fact of the table which its question, as it
- * was asked, doesn't ask for. The question stays open. An answer that is wrong
- * in another way keeps its own refusal, and only those before it are checked. A
- * saved game is replayed without this check: its answers were taken before.
- */
-function unaskedFactRefusal(
+/** The refusal of a stray answer. The window or question stays open. */
+function strayAnswerRefusal(
   input: OperationToResolve,
   resolution: BattleRuntimeResolutionResult,
 ): InvalidResolution | null {
-  for (const [index, fill] of answersOf(input.operation).entries()) {
-    if (tableFactsSaidBy(fill).length === 0) continue;
+  const { operation } = input;
+  const answered =
+    operation.kind === "interruptDecision"
+      ? reactionChosen(input.session, operation.fill)
+      : pendingQuestionsOf(input.pendingData, operation.subject);
+  if (answered === null) return null;
+  const message = strayAnswerIssue({
+    ...answered,
+    fills: answersOf(operation),
+    resolution,
+    resolveWith: (fills) =>
+      resolveOperationAnswers({
+        ...input,
+        operation: operationWithAnswers(operation, fills),
+      }),
+  });
+  return message === null
+    ? null
+    : invalidTransactionRetryResolution(input.session, input.transaction, {
+        reason: "invalidFill",
+        message,
+      });
+}
+
+type AnsweredProcedure = {
+  readonly subject: BattleSubject;
+  readonly offered: readonly BattleHole[];
+};
+
+/** The Reaction that the decision takes, with the questions listed with it. */
+function reactionChosen(
+  session: BattleRuntimeSession,
+  { value }: Extract<BattleFill, { readonly kind: "interruptDecision" }>,
+): AnsweredProcedure | null {
+  const { frontier } = currentBattleCheckpointFrontierEnvelope(session);
+  if (frontier.kind !== "interruptDecision" || value.kind === "decline")
+    return null;
+  const choice = interruptChoiceTaken(frontier.choices, value);
+  return choice?.kind === "nestedProcedure"
+    ? { subject: choice.subject, offered: choice.initialHoles }
+    : null;
+}
+
+/** The act that the subject names, with its open questions if it is pending. */
+const pendingQuestionsOf = (
+  pending: BattlePendingTransactionData | null,
+  subject: BattleSubject,
+): AnsweredProcedure => ({
+  subject,
+  offered:
+    pending?.frontier.kind === "ordinaryHoles" &&
+    sameBattleSubject(pending.subject, subject)
+      ? pending.frontier.holes
+      : [],
+});
+
+/**
+ * Refuses an operation that answers what no open question asks: a fact of the
+ * table, or a Concentration save that is already made. The question stays open.
+ * An answer that is wrong in another way keeps its own refusal, and only those
+ * before it are checked. A saved game is replayed without this check: its
+ * answers were taken before.
+ */
+function unaskedAnswerRefusal(
+  input: OperationToResolve,
+  resolution: BattleRuntimeResolutionResult,
+): InvalidResolution | null {
+  const answers = [...answersOf(input.operation).entries()].filter(
+    ([, fill]) =>
+      fill.kind === "concentrationSavingThrow" ||
+      tableFactsSaidBy(fill).length > 0,
+  );
+  for (const [index, fill] of answers) {
     const asked = questionsForAnswer(input, index);
     // After a Reaction window that the answers before it open, nobody has asked yet.
     if (asked === null) return null;
+    const unaskedSave = unaskedConcentrationSaveIssue(asked.holes, fill);
     if (
+      unaskedSave === null &&
       resolution.tag === "invalid" &&
       resolveOperationAnswers({
         ...input,
@@ -3251,7 +3444,7 @@ function unaskedFactRefusal(
       }).tag === "invalid"
     )
       return null;
-    const message = unaskedFactIssue(input, asked.holes, fill);
+    const message = unaskedSave ?? unaskedFactIssue(input, asked.holes, fill);
     if (message !== null)
       return {
         ...invalidTransactionRetryResolution(input.session, input.transaction, {
@@ -3262,6 +3455,19 @@ function unaskedFactRefusal(
       };
   }
   return null;
+}
+
+function unaskedConcentrationSaveIssue(
+  holes: readonly BattleHole[],
+  fill: BattleFill,
+): string | null {
+  return fill.kind === "concentrationSavingThrow" &&
+    !holes.some(
+      (hole) =>
+        hole.holeId === fill.holeId && battleHoleAcceptsFill(hole, fill),
+    )
+    ? "No open question asks for this Concentration Saving Throw. Answer the current question."
+    : null;
 }
 
 function unaskedFactIssue(
@@ -3367,12 +3573,17 @@ const answersOf = (
     ? acceptedFillsForInterrupt(operation.fill)
     : operation.fills;
 
-function operationUpToAnswer(
+const operationUpToAnswer = (
   operation: BattleRuntimeTransactionOperation,
   index: number,
+): BattleRuntimeTransactionOperation =>
+  operationWithAnswers(operation, answersOf(operation).slice(0, index));
+
+function operationWithAnswers(
+  operation: BattleRuntimeTransactionOperation,
+  fills: readonly BattleFill[],
 ): BattleRuntimeTransactionOperation {
-  if (operation.kind === "ordinarySubject")
-    return { ...operation, fills: operation.fills.slice(0, index) };
+  if (operation.kind === "ordinarySubject") return { ...operation, fills };
   const { value } = operation.fill;
   return value.kind === "decline"
     ? operation
@@ -3380,13 +3591,7 @@ function operationUpToAnswer(
         ...operation,
         fill: {
           ...operation.fill,
-          value: {
-            ...value,
-            choice: {
-              ...value.choice,
-              fills: value.choice.fills.slice(0, index),
-            },
-          },
+          value: { ...value, choice: { ...value.choice, fills } },
         },
       };
 }

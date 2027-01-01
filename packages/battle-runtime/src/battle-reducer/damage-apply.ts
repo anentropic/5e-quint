@@ -34,9 +34,13 @@
 // KERNEL-COVERAGE: runtime-owner BATTLE.SPELL.HASTE_LETHARGY_LIFECYCLE
 // KERNEL-COVERAGE: runtime-owner BATTLE.STAT_BLOCK.RESOURCE_LIFECYCLE
 
+import { readiedSpellIsBeingReleased } from "./readied-spell-hold.ts";
 import { combatantOnBattlefield } from "./away-from-battlefield.ts";
 import type { DamageType } from "@dnd/surface/surface/types";
-import { spellShapeShiftedFormEffect } from "../active-effect/assumed-form.ts";
+import {
+  creatureWithOtherTemporaryHitPoints,
+  spellShapeShiftedFormEffect,
+} from "../active-effect/assumed-form.ts";
 import { creatureTakingDamage } from "../active-effect/lifecycle.ts";
 import type { ConditionActiveEffect } from "../active-effect/types.ts";
 import type {
@@ -358,22 +362,12 @@ export function breakBattleConcentrationAfterDamage(input: {
  * once it is done.
  */
 function readiedSpellsAfterConcentrationBreak(
-  { interruptStack, readiedSpells }: BattleState,
+  state: BattleState,
   casterId: CombatantId,
 ): ReadonlyMap<CombatantId, BattleReadiedSpell> {
-  const isReleased = interruptStack.some((frame) => {
-    const subject =
-      frame.kind === "interruptCheckpoint"
-        ? frame.frame.activeInterrupt?.subject
-        : undefined;
-    return (
-      subject?.command === "releaseReadiedSpell" &&
-      subject.readiedSpellCasterId === casterId
-    );
-  });
-  return isReleased
-    ? readiedSpells
-    : new Map([...readiedSpells].filter(([id]) => id !== casterId));
+  return readiedSpellIsBeingReleased(state, casterId)
+    ? state.readiedSpells
+    : new Map([...state.readiedSpells].filter(([id]) => id !== casterId));
 }
 
 type BreakCombatantConcentrationResult = {
@@ -510,10 +504,9 @@ export function applyTemporaryHitPoints(
   combatant: BattleCreatureState,
   temporaryHitPoints: number,
 ): BattleCreatureState {
-  return {
-    ...combatant,
-    tempHp: Hp(Math.max(Number(combatant.tempHp), temporaryHitPoints)),
-  };
+  return temporaryHitPoints > combatant.tempHp
+    ? creatureWithOtherTemporaryHitPoints(combatant, Hp(temporaryHitPoints))
+    : combatant;
 }
 
 type HitPointMaximumIncreaseEffect = Extract<
@@ -1002,7 +995,10 @@ function applyEnemyZeroHitPointTemporaryHitPointsAwards(input: {
       award.beneficiaryId,
       decision.temporaryHitPointReceipt.choice === "keepExisting"
         ? beneficiary
-        : { ...beneficiary, tempHp: award.temporaryHitPoints },
+        : creatureWithOtherTemporaryHitPoints(
+            beneficiary,
+            award.temporaryHitPoints,
+          ),
     );
   }
   return combatants === input.state.combatants
@@ -2594,20 +2590,6 @@ export function concentrationSavingThrowHole(
     return null;
   }
   const holeKey = `${CONCENTRATION_SAVING_THROW_HOLE_INSTANCE_PREFIX}:${combatant.combatantId}`;
-  const contributions = savingThrowContributions(state, combatant, {
-    ability: "con",
-    // The damage taken asks for this save, even when a spell dealt it
-    // (ASSUMPTIONS.md A136).
-    against: AGAINST_NONMAGICAL_EFFECT,
-    procedureSources: {
-      rollModes: concentrationProcedureRollModes(
-        combatant,
-        combatant.concentration,
-      ),
-      automaticSuccessTargetIds: [],
-      bonuses: [],
-    },
-  });
   return {
     kind: "concentrationSavingThrow",
     damageOccurrence: { kind: "untrackedDamage" },
@@ -2617,6 +2599,32 @@ export function concentrationSavingThrowHole(
     combatantId: combatant.combatantId,
     dc: concentrationSavingThrowDc(effectiveDamage),
     damageAmount: toDamageAmount(effectiveDamage),
+    ...concentrationSavingThrowModifiers(
+      state,
+      combatant,
+      combatant.concentration,
+    ),
+  };
+}
+
+/** What changes the creature's save to maintain this Concentration. */
+export function concentrationSavingThrowModifiers(
+  state: BattleState,
+  combatant: BattleCreatureState,
+  concentration: BattleConcentration,
+): Pick<BattleConcentrationSavingThrowHole, "targetBonuses" | "rollMode"> {
+  const contributions = savingThrowContributions(state, combatant, {
+    ability: "con",
+    // The damage taken asks for this save, even when a spell dealt it
+    // (ASSUMPTIONS.md A136).
+    against: AGAINST_NONMAGICAL_EFFECT,
+    procedureSources: {
+      rollModes: concentrationProcedureRollModes(combatant, concentration),
+      automaticSuccessTargetIds: [],
+      bonuses: [],
+    },
+  });
+  return {
     targetBonuses: savingThrowBonusesFromContributions(contributions),
     ...optionalProperty(
       "rollMode",

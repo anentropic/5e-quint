@@ -29,6 +29,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   move: defineChatGptBattleTool("move"),
   multiattack: defineChatGptBattleTool("multiattack"),
   ready_action: defineChatGptBattleTool("ready_action"),
+  deal_reaction_damage: defineChatGptBattleTool("deal_reaction_damage"),
   reduce_ability_check: defineChatGptBattleTool("reduce_ability_check"),
   reduce_attack_damage: defineChatGptBattleTool("reduce_attack_damage"),
   reduce_attack_roll: defineChatGptBattleTool("reduce_attack_roll"),
@@ -142,6 +143,7 @@ export const CHATGPT_BATTLE_EXECUTION_TOOLS = {
   share_companion_senses: defineChatGptBattleTool("share_companion_senses"),
   steady_aim: defineChatGptBattleTool("steady_aim"),
   sustain_ongoing_feature: defineChatGptBattleTool("sustain_ongoing_feature"),
+  teleport_with_feature: defineChatGptBattleTool("teleport_with_feature"),
   temporarily_dismiss_companion: defineChatGptBattleTool(
     "temporarily_dismiss_companion",
   ),

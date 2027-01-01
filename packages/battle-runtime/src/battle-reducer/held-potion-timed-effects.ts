@@ -7,7 +7,10 @@ import {
 } from "@dnd/shared-algebras/elapsed-time-algebra";
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import { Match, Result } from "effect";
-import type { BattleActiveEffectSource } from "../active-effect/source.ts";
+import type {
+  BattleActiveEffectSource,
+  OutlivesSource,
+} from "../active-effect/source.ts";
 import type {
   BattleCreatureState,
   BattleState,
@@ -33,6 +36,7 @@ import {
   type PotionOutcomeInput,
   type PotionOutcomeResolution,
 } from "./held-potion-outcome.ts";
+import { mistCloudFormEffects } from "./mist-cloud-form-effects.ts";
 import { needsHolesResult } from "./needs-holes-result.ts";
 import { battleStateWithCurrentActorSpellGrantedActionResourcesForTargets } from "./spell-granted-action-resource.ts";
 
@@ -49,12 +53,14 @@ type RolledDuration = Extract<
   { readonly kind: "rolled" }
 >;
 
-type TimedEffectFields = BattleActiveEffectSource & {
-  readonly expiresAt: {
-    readonly kind: "duration";
-    readonly durationTicks: PositiveElapsedTimeTicks;
+/** A potion lasts its own time, whether or not whoever gave it stays. */
+type TimedEffectFields = BattleActiveEffectSource &
+  OutlivesSource & {
+    readonly expiresAt: {
+      readonly kind: "duration";
+      readonly durationTicks: PositiveElapsedTimeTicks;
+    };
   };
-};
 
 /** Gives the potion's effects to the creature that swallowed it. */
 export function resolvePotionTimedEffects(
@@ -106,6 +112,7 @@ function stateWithTimedEffects(
       stateWithTimedEffect(state, recipient.combatantId, effect, {
         sourceCombatantId: subject.actorId,
         sourceProcedureRef,
+        outlivesSource: true,
         expiresAt: { kind: "duration", durationTicks },
       }),
     used,
@@ -180,6 +187,13 @@ function stateWithTimedEffect(
           ).reduce<BattleCreatureState>(creatureWithPotionEffect, creature),
         ),
         [creatureId],
+      ),
+    ),
+    Match.when({ kind: "mistCloudForm" }, (benefits) =>
+      changed((creature) =>
+        Object.values(mistCloudFormEffects(benefits, "bonusAction", fields))
+          .flat()
+          .reduce<BattleCreatureState>(creatureWithPotionEffect, creature),
       ),
     ),
     Match.exhaustive,

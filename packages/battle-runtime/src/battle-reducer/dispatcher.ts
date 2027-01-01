@@ -10,7 +10,10 @@ import {
   combatantIsAwayFromBattlefield,
 } from "./away-from-battlefield.ts";
 import { mistCloudFormSubjectIssue } from "./mist-cloud-form.ts";
-import { resolveEndMistCloudForm } from "./mist-cloud-form-action.ts";
+import {
+  resolveEndMistCloudForm,
+  resolveEndMistCloudFormWithBonusAction,
+} from "./mist-cloud-form-action.ts";
 import {
   enclosingBarrierFillIssue,
   enclosingBarrierSubjectIssue,
@@ -135,6 +138,9 @@ import {
   normalizeEarlyEndedOngoingFeatures,
   statBlockLegendaryActionWindowIsOpen,
 } from "./creature-state-execution.ts";
+import type { BattleInterruptTrigger } from "../battle-interrupt-triggers.ts";
+import { resolveWeaponBoltThrow } from "./thrown-weapon-bolt-resolution.ts";
+import { resolveWornItemChargeThrow } from "./worn-item-detonation.ts";
 import { consumeOrCloseLegendaryActionWindow } from "./legendary-action-window.ts";
 import {
   CompanionLifecycleProcedureExecution,
@@ -159,6 +165,7 @@ import {
   resolveInterruptLifecycleDecision,
 } from "./interrupt-lifecycle.ts";
 import { resolveCastTriggeredReactionSpellCommand } from "./triggered-reaction-spell-procedures.ts";
+import { resolveRetaliationDamage } from "./storms-thunder.ts";
 import {
   resolveControlledVerticalSuspensionAltitudeControlCommand,
   resolveReplaceSelfTransformationModeCommand,
@@ -245,6 +252,7 @@ import {
   resolveMartialArtsBonusUnarmedStrike,
   resolveOffHandAttack,
 } from "./attack-offhand.ts";
+import { casterCanReleaseReadiedSpell } from "./readied-spell-hold.ts";
 import {
   resolveReleaseReadiedActionCommand,
   resolveReleaseReadiedMovementCommand,
@@ -338,6 +346,7 @@ import type {
   AdmittedBonusActionStandardActionBattleResolutionInput,
   BattleInterruptRouteOptions,
   BattleFill,
+  BattleResolutionInputForSubject,
   BattleResolutionResult,
   BattleMeleeHitRetaliatoryDamageFrame,
   BattleState,
@@ -362,7 +371,8 @@ type ResolveBattleSubjectInternalOptions = {
 
 type OwnEffectEndingCommandSubject =
   | Parameters<typeof resolveEndConcentrationCommand>[0]["subject"]
-  | Parameters<typeof resolveEndOngoingFeatureCommand>[0]["subject"];
+  | Parameters<typeof resolveEndOngoingFeatureCommand>[0]["subject"]
+  | Parameters<typeof resolveEndMistCloudFormWithBonusAction>[0]["subject"];
 
 /**
  * The fills whose modifiers a cast records for its casting: a weapon attack's
@@ -375,14 +385,18 @@ function spellOwnDamageRollFills(
   return fills.filter((fill) => !answersWeaponAttackDamageRollHole(fill));
 }
 
-/** A creature ending its own Concentration or ongoing feature, with no action. */
+/**
+ * A creature ending its own Concentration or ongoing feature with no action, or
+ * the form a potion gave it with a Bonus Action.
+ */
 function isOwnEffectEndingCommandSubject(
   subject: BattleSubject,
 ): subject is OwnEffectEndingCommandSubject {
   return (
     subject.tag === "runtimeCommand" &&
     (subject.command === "endConcentration" ||
-      subject.command === "endOngoingFeature")
+      subject.command === "endOngoingFeature" ||
+      subject.command === "endMistCloudFormWithBonusAction")
   );
 }
 
@@ -429,6 +443,9 @@ function resolveOwnEffectEndingCommand(
     ),
     Match.when({ command: "endOngoingFeature" }, (endOngoingFeature) =>
       resolveEndOngoingFeatureCommand({ ...input, subject: endOngoingFeature }),
+    ),
+    Match.when({ command: "endMistCloudFormWithBonusAction" }, (endForm) =>
+      resolveEndMistCloudFormWithBonusAction({ ...input, subject: endForm }),
     ),
     Match.exhaustive,
   );
@@ -906,6 +923,7 @@ const INTERRUPT_COMMAND_REQUIRES_CHECKPOINT = {
   castTriggeredReactionSpell: true,
   opportunityAttack: true,
   retaliationAttack: true,
+  retaliationDamage: true,
 } as const satisfies Record<BattleInterruptSubject["command"], boolean>;
 
 // Table reports: facts the table tells the battle, which settle at once.
@@ -925,6 +943,49 @@ type TableReportSubject = Extract<
     readonly command: (typeof TABLE_REPORT_COMMANDS)[number];
   }
 >;
+
+// Reactions with their own resolver, which take the checkpoint's trigger.
+const OWN_REACTION_COMMANDS = [
+  "castTriggeredReactionSpell",
+  "retaliationDamage",
+] as const;
+
+type OwnReactionSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command: (typeof OWN_REACTION_COMMANDS)[number];
+  }
+>;
+
+function isOwnReactionSubject(
+  subject: BattleSubject,
+): subject is OwnReactionSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    OWN_REACTION_COMMANDS.some((command) => command === subject.command)
+  );
+}
+
+function resolveOwnReaction(
+  input: Omit<AdmittedBattleResolutionInput, "subject"> & {
+    readonly subject: OwnReactionSubject;
+    readonly handledInterruptTrigger?: BattleInterruptTrigger;
+  },
+  executionRegistry: SpellProcedureExecutionRegistry,
+): BattleResolutionResult {
+  return Match.value(input.subject).pipe(
+    Match.discriminatorsExhaustive("command")({
+      castTriggeredReactionSpell: (subject) =>
+        resolveCastTriggeredReactionSpellCommand(
+          { ...input, subject },
+          executionRegistry,
+        ),
+      retaliationDamage: (subject) =>
+        resolveRetaliationDamage({ ...input, subject }),
+    }),
+  );
+}
 
 function isTableReportSubject(
   subject: BattleSubject,
@@ -1583,6 +1644,13 @@ function uncommittedBattleSubjectAdmissionResult(
   if (mistCloudFormIssue !== null) {
     return invalidResult(input.state, "staleSubject", mistCloudFormIssue);
   }
+  if (releasesWithoutReaction(input)) {
+    return invalidResult(
+      input.state,
+      "staleSubject",
+      "The readied spell's caster can't take the Reaction that releases it.",
+    );
+  }
   const actionEligibilityIssue = battleSubjectActionEligibilityIssue(
     input.state,
     input.subject,
@@ -1590,6 +1658,19 @@ function uncommittedBattleSubjectAdmissionResult(
   return actionEligibilityIssue === null
     ? null
     : invalidResult(input.state, "staleSubject", actionEligibilityIssue);
+}
+
+/** A Reaction window has already spent the Reaction that it releases with. */
+function releasesWithoutReaction({
+  state,
+  subject,
+}: AdmittedBattleResolutionInput): boolean {
+  return (
+    subject.tag === "runtimeCommand" &&
+    subject.command === "releaseReadiedSpell" &&
+    !isActiveInterruptSubject(state, subject) &&
+    !casterCanReleaseReadiedSpell(state, subject.readiedSpellCasterId)
+  );
 }
 
 function settledAttackHitContinuationMatchesSubject(
@@ -1714,6 +1795,58 @@ function isOrdinarySpellAttackSubject(
   return subject.tag === "actionSpell" || subject.tag === "bonusActionSpell";
 }
 
+type ItemUseSubject = Extract<
+  BattleSubject,
+  {
+    readonly tag: "runtimeCommand";
+    readonly command:
+      | "consumeHeldPotion"
+      | "activateHeldItemCharge"
+      | "throwWornItemCharges"
+      | "throwWeaponAsBolt";
+  }
+>;
+
+function isItemUseSubject(subject: BattleSubject): subject is ItemUseSubject {
+  return (
+    subject.tag === "runtimeCommand" &&
+    (subject.command === "consumeHeldPotion" ||
+      subject.command === "activateHeldItemCharge" ||
+      subject.command === "throwWornItemCharges" ||
+      subject.command === "throwWeaponAsBolt")
+  );
+}
+
+/** A creature uses up an item, or spends the charges or the use of one. */
+function resolveItemUse(
+  input: BattleResolutionInputForSubject<ItemUseSubject>,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
+): BattleResolutionResult {
+  return Match.value(input.subject).pipe(
+    Match.when({ command: "consumeHeldPotion" }, (subject) =>
+      resolveHeldPotion({ ...input, subject }),
+    ),
+    Match.when({ command: "activateHeldItemCharge" }, (subject) =>
+      resolveHeldItemChargeActivation({ ...input, subject }),
+    ),
+    Match.when({ command: "throwWornItemCharges" }, (subject) =>
+      resolveWornItemChargeThrow({
+        ...input,
+        subject,
+        ...optionalProperty("handledInterruptTrigger", handledInterruptTrigger),
+      }),
+    ),
+    Match.when({ command: "throwWeaponAsBolt" }, (subject) =>
+      resolveWeaponBoltThrow({
+        ...input,
+        subject,
+        ...optionalProperty("handledInterruptTrigger", handledInterruptTrigger),
+      }),
+    ),
+    Match.exhaustive,
+  );
+}
+
 type OwedRollSubject = Extract<
   BattleSubject,
   {
@@ -1757,24 +1890,16 @@ function routeImmediateBattleSubject(
     AdmittedBattleResolutionInput,
     { readonly admissionKind: "general" }
   >,
+  handledInterruptTrigger: BattleInterruptTrigger | undefined,
 ) {
   const subject = input.subject;
   if (subject.tag === "runtimeCommand") {
-    if (subject.command === "consumeHeldPotion") {
+    if (isItemUseSubject(subject)) {
       return {
         kind: "immediate",
         result: consumeOrCloseLegendaryActionWindow(
           subject,
-          resolveHeldPotion({ ...input, subject }),
-        ),
-      } as const;
-    }
-    if (subject.command === "activateHeldItemCharge") {
-      return {
-        kind: "immediate",
-        result: consumeOrCloseLegendaryActionWindow(
-          subject,
-          resolveHeldItemChargeActivation({ ...input, subject }),
+          resolveItemUse({ ...input, subject }, handledInterruptTrigger),
         ),
       } as const;
     }
@@ -1872,7 +1997,10 @@ function resolveBattleSubjectAfterD20TestRerolls(
       resolveSpecializedAdmission(input),
     );
   }
-  const subjectRoute = routeImmediateBattleSubject(input);
+  const subjectRoute = routeImmediateBattleSubject(
+    input,
+    handledInterruptTrigger,
+  );
   if (subjectRoute.kind === "immediate") return subjectRoute.result;
   const result = (() => {
     const subject = subjectRoute.subject;
@@ -2088,9 +2216,7 @@ function resolveBattleSubjectAfterD20TestRerolls(
         return castResultWithSpellDamageRollAbilityModifierUses(
           resolveReleaseReadiedSpellCommand(
             { ...input, subject },
-            {
-              ...handledInterruptRouteOption,
-            },
+            interruptConsumerOptions,
           ),
           {
             subject: {
@@ -2132,13 +2258,9 @@ function resolveBattleSubjectAfterD20TestRerolls(
           subject,
         });
       }
-      if (subject.command === "castTriggeredReactionSpell") {
-        return resolveCastTriggeredReactionSpellCommand(
-          {
-            ...input,
-            subject,
-            ...handledInterruptRouteOption,
-          },
+      if (isOwnReactionSubject(subject)) {
+        return resolveOwnReaction(
+          { ...input, subject, ...handledInterruptRouteOption },
           options.executionRegistry,
         );
       }

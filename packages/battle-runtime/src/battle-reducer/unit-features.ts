@@ -102,8 +102,7 @@ import {
   applyAvailableSpellDamageReduction,
   applySpellDamageReductionConsumption,
   damageTakenByTarget,
-  isSourceDamageRollPenaltyRollFill,
-  isSpellDamageReductionRollFill,
+  isLoweringDieRollFill,
   LOWERING_DIE_MISMATCH,
   type DamageTaken,
   type SpellDamageReductionConsumption,
@@ -217,6 +216,7 @@ import {
 import { resolveBonusActionHealingMovement } from "./bonus-action-healing-movement.ts";
 import { resolvePaladinDivineSenseUnitFeature } from "./paladin-divine-sense.ts";
 import { resolveTouchHealingPoolUnitFeature } from "./touch-healing-pool.ts";
+import { resolveGiantAncestryTeleportUnitFeature } from "./clouds-jaunt.ts";
 import type { BattleObserverSenses } from "./observer-sight.ts";
 import { creatureChoiceSightIssue } from "./visible-creature-choice.ts";
 import type {
@@ -375,6 +375,14 @@ function resolveResourceOwnedUnitFeature(
   }
   if (unitFeature.kind === "ongoingFeature") {
     return resolveOngoingFeatureUnitFeature(
+      input,
+      actor,
+      resource,
+      unitFeature,
+    );
+  }
+  if (unitFeature.kind === "giantAncestryTeleport") {
+    return resolveGiantAncestryTeleportUnitFeature(
       input,
       actor,
       resource,
@@ -852,13 +860,11 @@ function resolveMagicActionAreaSaveDamageHealingUnitFeature(
     sphereFacts: fills.value.sphereFacts,
     savingThrows: fills.value.savingThrows,
     healingTarget: fills.value.healingTarget,
+    damageRoll: fills.value.damageRoll,
+    healingRoll: fills.value.healingRoll,
   });
-  /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-  if (validation.tag === "invalid") {
-    /* v8 ignore next -- @preserve -- Malformed resolution input: this branch rejects fills that contradict the admitted subject's discovered holes or current typed runtime constraints. */
+  if (validation.tag === "invalid")
     return invalidResult(input.state, "invalidFill", validation.message);
-  }
-  /* v8 ignore stop -- @preserve */
   if (
     fills.value.sphereFacts === undefined ||
     fills.value.savingThrows === undefined ||
@@ -872,6 +878,7 @@ function resolveMagicActionAreaSaveDamageHealingUnitFeature(
       unitFeature,
       spellSaveDc,
       fills: fills.value,
+      sphereTargetIds: validation.sphereTargetIds,
     });
   }
 
@@ -932,6 +939,7 @@ function resolveMagicActionAreaSaveDamageHealingMissingHoles(input: {
   readonly unitFeature: MechanicalUnitFeature<"magicActionAreaSaveDamageHealing">;
   readonly spellSaveDc: DifficultyClass;
   readonly fills: MagicActionAreaSaveDamageHealingFillSet;
+  readonly sphereTargetIds: readonly CombatantId[] | undefined;
 }): BattleResolutionResult {
   const missingHoles = magicActionAreaSaveDamageHealingMissingHoles({
     state: input.input.state,
@@ -940,6 +948,7 @@ function resolveMagicActionAreaSaveDamageHealingMissingHoles(input: {
     unitFeature: input.unitFeature,
     spellSaveDc: input.spellSaveDc,
     fills: input.fills,
+    sphereTargetIds: input.sphereTargetIds,
   });
   if (!isReadonlyArrayNonEmpty(missingHoles)) {
     return invalidResult(
@@ -1001,17 +1010,8 @@ type UnitFeatureAreaDamageIssue =
 function isDamageConsequenceFill(fill: BattleFill): boolean {
   return (
     belongsToMarkedSecondaryDamage(fill) ||
-    isLoweringDie(fill) ||
+    isLoweringDieRollFill(fill) ||
     isDamageRelationshipAnswer(fill)
-  );
-}
-
-/** A die of Ray of Enfeeblement or Resistance that lowers some damage. */
-function isLoweringDie(fill: BattleFill): fill is BattleRolledDiceFill {
-  return (
-    fill.kind === "rolledDice" &&
-    (isSpellDamageReductionRollFill(fill) ||
-      isSourceDamageRollPenaltyRollFill(fill))
   );
 }
 
@@ -1274,7 +1274,7 @@ function resolveMagicActionAreaSaveDamageHealingAfterSpend(input: {
   const damage = resolveUnitFeatureAreaDamageEntries({
     state: input.input.state,
     source: input.actor,
-    loweringDice: input.input.fills.filter(isLoweringDie),
+    loweringDice: input.input.fills.filter(isLoweringDieRollFill),
     damageTargetIds: input.damageTargetIds,
     outcomesByTargetId: input.outcomesByTargetId,
     halvingSaveAbility: input.savingThrowAbility,
@@ -1590,7 +1590,7 @@ function featureFailedSaveDamageEntries(
   const entries = resolveUnitFeatureAreaDamageEntries({
     state: input.input.state,
     source: input.actor,
-    loweringDice: input.input.fills.filter(isLoweringDie),
+    loweringDice: input.input.fills.filter(isLoweringDieRollFill),
     damageTargetIds: failedTargetIds,
     outcomesByTargetId: new Map(
       input.outcomes.map((outcome) => [outcome.targetId, outcome]),
@@ -1614,7 +1614,7 @@ function withoutFailedSaveDamage(
 ):
   | { readonly tag: "ok"; readonly entries: readonly [] }
   | { readonly tag: "invalid"; readonly message: string } {
-  if (input.input.fills.some(isLoweringDie))
+  if (input.input.fills.some(isLoweringDieRollFill))
     return { tag: "invalid", message: LOWERING_DIE_MISMATCH };
   return input.fills.damageRepeatSaves.length === 0
     ? { tag: "ok", entries: [] }
@@ -2543,7 +2543,7 @@ function resolveAttackActionAreaSaveDamageAfterSpend(input: {
   const damage = resolveUnitFeatureAreaDamageEntries({
     state: input.input.state,
     source: input.actor,
-    loweringDice: input.input.fills.filter(isLoweringDie),
+    loweringDice: input.input.fills.filter(isLoweringDieRollFill),
     damageTargetIds: input.damageTargetIds,
     outcomesByTargetId: input.outcomesByTargetId,
     halvingSaveAbility: input.savingThrowAbility,
@@ -3377,6 +3377,8 @@ type MagicActionAreaSaveDamageHealingValidationInput = {
   readonly sphereFacts: MagicActionAreaSaveDamageHealingFillSet["sphereFacts"];
   readonly savingThrows: MagicActionAreaSaveDamageHealingFillSet["savingThrows"];
   readonly healingTarget: MagicActionAreaSaveDamageHealingFillSet["healingTarget"];
+  readonly damageRoll: MagicActionAreaSaveDamageHealingFillSet["damageRoll"];
+  readonly healingRoll: MagicActionAreaSaveDamageHealingFillSet["healingRoll"];
 };
 
 function validateMagicActionAreaSaveDamageHealing(
@@ -3392,6 +3394,8 @@ function validateMagicActionAreaSaveDamageHealing(
         CombatantId,
         BattleSavingThrowOutcome
       >;
+      /** The creatures in the Sphere, once the table has said. */
+      readonly sphereTargetIds: readonly CombatantId[] | undefined;
     }
   | { readonly tag: "invalid"; readonly message: string } {
   const healingTarget = input.healingTarget?.value;
@@ -3455,6 +3459,7 @@ function validateMagicActionAreaSaveDamageHealing(
     relationshipFacts,
     damageTargetIds: [...outcomesByTargetId.keys()],
     outcomesByTargetId,
+    sphereTargetIds: sphere.sphereTargetIds,
   };
 }
 
@@ -3489,6 +3494,7 @@ function magicActionAreaSaveDamageHealingSphere(
       readonly areaFact: ReturnType<
         typeof magicActionAreaSaveDamageHealingAreaFact
       >;
+      readonly sphereTargetIds: readonly CombatantId[] | undefined;
     }
   | { readonly tag: "invalid"; readonly message: string } {
   const areaFact = magicActionAreaSaveDamageHealingAreaFact(
@@ -3510,7 +3516,27 @@ function magicActionAreaSaveDamageHealingSphere(
     };
   }
   /* v8 ignore stop -- @preserve */
-  return { tag: "ok", areaFact };
+  if (answeredBeforeTheSphere(input))
+    return {
+      tag: "invalid",
+      message:
+        "Magic Action damage and healing needs to know who is in the Sphere before the Saving Throws, the healing target and the dice.",
+    };
+  return { tag: "ok", areaFact, sphereTargetIds: areaFact?.targetIds };
+}
+
+function answeredBeforeTheSphere(
+  input: MagicActionAreaSaveDamageHealingValidationInput,
+): boolean {
+  return (
+    input.sphereFacts === undefined &&
+    [
+      input.savingThrows,
+      input.healingTarget,
+      input.damageRoll,
+      input.healingRoll,
+    ].some((fill) => fill !== undefined)
+  );
 }
 
 function magicActionAreaSaveDamageHealingMembershipIssue(input: {
@@ -3538,15 +3564,9 @@ function magicActionAreaSaveDamageHealingMembershipIssue(input: {
   ).choices;
   if (!areaFact.targetIds.some((targetId) => healingChoices.includes(targetId)))
     return "The Sphere area requires a creature available for the mandatory healing target.";
-  for (const targetId of selectedTargetIds) {
-    /* v8 ignore start -- @preserve -- Malformed resolution input: this guard exists only to reject a fill that contradicts the admitted subject's discovered hole contract. */
-    if (!areaTargetIds.has(targetId)) {
-      /* v8 ignore next -- @preserve -- Malformed Unit-feature fill set: this validation result rejects duplicate, mismatched, out-of-range, or mechanically contradictory feature fills. */
-      return "Magic Action damage and healing target must be in the supplied Sphere area.";
-    }
-    /* v8 ignore stop -- @preserve */
-  }
-  return null;
+  return selectedTargetIds.every((targetId) => areaTargetIds.has(targetId))
+    ? null
+    : "Magic Action damage and healing target must be in the supplied Sphere area.";
 }
 
 function magicActionAreaSaveDamageHealingOutcomes(
@@ -3589,6 +3609,10 @@ function magicActionAreaSaveDamageHealingOutcomes(
   return { tag: "ok", outcomesByTargetId };
 }
 
+/**
+ * What is left to ask. The Sphere comes first: the saves are those of the
+ * creatures in it, and the creature that regains Hit Points is one of them.
+ */
 function magicActionAreaSaveDamageHealingMissingHoles(input: {
   readonly state: BattleState;
   readonly actorId: CombatantId;
@@ -3596,12 +3620,27 @@ function magicActionAreaSaveDamageHealingMissingHoles(input: {
   readonly unitFeature: MagicActionAreaSaveDamageHealingProfile;
   readonly spellSaveDc: DifficultyClass;
   readonly fills: MagicActionAreaSaveDamageHealingFillSet;
+  readonly sphereTargetIds: readonly CombatantId[] | undefined;
 }): readonly (
   | BattleUnitFeatureSavingThrowOutcomeHole
   | BattleUnitFeatureSphereFactsHole
   | BattleTargetChoiceHole
   | BattleUnitFeatureRollHole
 )[] {
+  const { sphereTargetIds } = input;
+  if (sphereTargetIds === undefined)
+    return [
+      magicActionAreaSaveDamageHealingSphereFactsHole(
+        input.actorId,
+        input.procedureRef,
+        input.unitFeature,
+      ),
+    ];
+  const healingTarget = magicActionAreaSaveDamageHealingHealingTargetHole(
+    input.state,
+    input.actorId,
+    input.procedureRef,
+  );
   return [
     ...(input.fills.savingThrows === undefined
       ? [
@@ -3611,15 +3650,7 @@ function magicActionAreaSaveDamageHealingMissingHoles(input: {
             input.procedureRef,
             input.unitFeature,
             input.spellSaveDc,
-          ),
-        ]
-      : []),
-    ...(input.fills.sphereFacts === undefined
-      ? [
-          magicActionAreaSaveDamageHealingSphereFactsHole(
-            input.actorId,
-            input.procedureRef,
-            input.unitFeature,
+            sphereTargetIds,
           ),
         ]
       : []),
@@ -3633,11 +3664,12 @@ function magicActionAreaSaveDamageHealingMissingHoles(input: {
       : []),
     ...(input.fills.healingTarget === undefined
       ? [
-          magicActionAreaSaveDamageHealingHealingTargetHole(
-            input.state,
-            input.actorId,
-            input.procedureRef,
-          ),
+          {
+            ...healingTarget,
+            choices: healingTarget.choices.filter((targetId) =>
+              sphereTargetIds.includes(targetId),
+            ),
+          },
         ]
       : []),
     ...(input.fills.healingRoll === undefined

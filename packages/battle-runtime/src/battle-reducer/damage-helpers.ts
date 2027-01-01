@@ -30,6 +30,7 @@ import {
 import { hasCondition } from "@dnd/shared-algebras/conditions-algebra";
 import { heldCreaturesSharingDamage } from "./monster-holds.ts";
 import { combatantConditions } from "./combatant-conditions.ts";
+import { heldItemResistsDamageType } from "./held-item-damage-defense.ts";
 import { emanationAuraResistsDamageType } from "./emanation-aura-membership.ts";
 import {
   DieRollResult,
@@ -43,6 +44,7 @@ import {
 } from "@dnd/shared-algebras/runtime-hole-algebra";
 import { rolledDiceTotal } from "@dnd/shared-algebras/runtime-dice-algebra";
 import { Match } from "effect";
+import { isReadonlyArrayNonEmpty } from "effect/Array";
 import type {
   BattleEffectExecutionRef,
   BattleProcedureExecutionRef,
@@ -552,6 +554,17 @@ export function isSourceDamageRollPenaltyRollFill(
   return fill.holeId.startsWith(SOURCE_DAMAGE_ROLL_PENALTY_ROLL_HOLE_PREFIX);
 }
 
+/** A die of Ray of Enfeeblement or Resistance that lowers some damage. */
+export function isLoweringDieRollFill(
+  fill: BattleFill,
+): fill is BattleRolledDiceFill {
+  return (
+    fill.kind === "rolledDice" &&
+    (isSpellDamageReductionRollFill(fill) ||
+      isSourceDamageRollPenaltyRollFill(fill))
+  );
+}
+
 export function sourceDamageRollPenaltyRollFillMatchesDamageRoll(
   fill: Extract<BattleFill, { readonly kind: "rolledDice" }>,
   damageRollHoleId: SourceDamageRollPenaltyRoll["damageRollHoleId"],
@@ -718,10 +731,19 @@ function availableSpellDamageReductionEffect(
   target: BattleCreatureState,
   damageByType: ReadonlyMap<DamageType, number>,
 ): AvailableSpellDamageReduction | null {
+  // A creature benefits from Resistance once per turn, whichever casting gave
+  // it (spells.md:4632).
+  if (
+    target.activeEffects.some(
+      (candidate) =>
+        candidate.kind === "spellDamageReduction" && candidate.usedThisTurn,
+    )
+  ) {
+    return null;
+  }
   const effectIndex = target.activeEffects.findIndex(
     (candidate) =>
       candidate.kind === "spellDamageReduction" &&
-      !candidate.usedThisTurn &&
       (damageByType.get(candidate.damageType) ?? 0) > 0,
   );
   const effect = target.activeEffects[effectIndex];
@@ -877,6 +899,116 @@ export function damageRollAdjustmentRefusal(
   return issue.tag === "invalid" && issue.reason === "invalidDice"
     ? issue.message
     : fallback;
+}
+
+export const SPELL_DAMAGE_REDUCTION_MISMATCH =
+  "Spell damage reduction roll does not match an unused matching damage-reduction spell effect.";
+
+/**
+ * The Resistance spell's die against one damage to the target, from the rolls
+ * sent: the die taken off, a question for it, or a refusal. A die that this
+ * damage does not ask for is refused, so it can't be lost.
+ */
+export function spellDamageReductionRollCheck(
+  target: BattleCreatureState,
+  damageByType: ReadonlyMap<DamageType, number>,
+  rolls: readonly Extract<BattleFill, { readonly kind: "rolledDice" }>[],
+):
+  | (Extract<
+      ReturnType<typeof applyAvailableSpellDamageReduction>,
+      { readonly tag: "ok" }
+    > & {
+      readonly roll:
+        | Extract<BattleFill, { readonly kind: "rolledDice" }>
+        | undefined;
+    })
+  | Extract<
+      ReturnType<typeof applyAvailableSpellDamageReduction>,
+      { readonly tag: "needsHoles" }
+    >
+  | { readonly tag: "invalid"; readonly message: string } {
+  const roll = spellDamageReductionRollForTarget(rolls, target, damageByType);
+  if (rolls.some((candidate) => candidate !== roll))
+    return { tag: "invalid", message: SPELL_DAMAGE_REDUCTION_MISMATCH };
+  const reduction = applyAvailableSpellDamageReduction(
+    target,
+    damageByType,
+    roll,
+  );
+  if (reduction.tag === "invalid")
+    return {
+      tag: "invalid",
+      message: damageRollAdjustmentRefusal(
+        reduction,
+        SPELL_DAMAGE_REDUCTION_MISMATCH,
+      ),
+    };
+  return reduction.tag === "ok" ? { ...reduction, roll } : reduction;
+}
+
+/** The Resistance dice sent for the creature's own wards, used or not. */
+export function spellDamageReductionRollsForTarget(
+  rolls: readonly Extract<BattleFill, { readonly kind: "rolledDice" }>[],
+  target: BattleCreatureState,
+): readonly Extract<BattleFill, { readonly kind: "rolledDice" }>[] {
+  const holeIds = new Set(
+    target.activeEffects.flatMap((effect) =>
+      effect.kind === "spellDamageReduction"
+        ? [
+            spellDamageReductionRollProtocolId({
+              effectRef: effect.effectRef,
+              sourceProcedureRef: effect.sourceProcedureRef,
+              sourceCombatantId: effect.sourceCombatantId,
+              targetId: target.combatantId,
+              damageType: effect.damageType,
+            }),
+          ]
+        : [],
+    ),
+  );
+  return rolls.filter((roll) => holeIds.has(String(roll.holeId)));
+}
+
+/**
+ * The Resistance die of each creature that one spell damages at the same time
+ * (spells.md:4632). A die that none of them asks for is refused.
+ */
+export function spellDamageReductionRollChecks(
+  damages: readonly {
+    readonly target: BattleCreatureState;
+    readonly damageByType: ReadonlyMap<DamageType, number>;
+  }[],
+  rolls: readonly Extract<BattleFill, { readonly kind: "rolledDice" }>[],
+):
+  | {
+      readonly tag: "ok";
+      readonly reductions: readonly Extract<
+        ReturnType<typeof spellDamageReductionRollCheck>,
+        { readonly tag: "ok" }
+      >[];
+    }
+  | Exclude<
+      ReturnType<typeof spellDamageReductionRollCheck>,
+      { readonly tag: "ok" }
+    > {
+  const owned = damages.map(({ target }) =>
+    spellDamageReductionRollsForTarget(rolls, target),
+  );
+  if (rolls.some((roll) => !owned.some((mine) => mine.includes(roll))))
+    return { tag: "invalid", message: SPELL_DAMAGE_REDUCTION_MISMATCH };
+  const checks = damages.map(({ target, damageByType }, index) =>
+    spellDamageReductionRollCheck(target, damageByType, owned[index] ?? []),
+  );
+  const invalid = checks.find((check) => check.tag === "invalid");
+  if (invalid?.tag === "invalid") return invalid;
+  const holes = checks.flatMap((check) =>
+    check.tag === "needsHoles" ? [...check.holes] : [],
+  );
+  if (isReadonlyArrayNonEmpty(holes)) return { tag: "needsHoles", holes };
+  return {
+    tag: "ok",
+    reductions: checks.flatMap((check) => (check.tag === "ok" ? [check] : [])),
+  };
 }
 
 export function applyAvailableSpellDamageReduction(
@@ -1367,6 +1499,7 @@ export function combatantHasDamageResistance(
     characterExecutionGrantsPassiveDamageResistance(target, damageType) ||
     emanationAuraResistsDamageType(state, target.combatantId, damageType) ||
     wornItemsResistDamageType(state, target, damageType) ||
+    heldItemResistsDamageType(state, target, damageType) ||
     [...activeOngoingFeatureOccurrencesForCombatant(state, target)].some(
       ([key]) =>
         ongoingFeatureProfileForSourceKey(target, key)?.resistances.includes(
@@ -1392,4 +1525,72 @@ function characterExecutionGrantsPassiveDamageResistance(
       );
     })
   );
+}
+
+/**
+ * A spell's damage after its caster's Ray of Enfeeblement 1d8 (spells.md:4499)
+ * and the target's Resistance die (spells.md:4632), with `afterPenalty` (a
+ * save's halving, curses) between them. The penalized roll comes back too.
+ */
+export function spellDamageAfterLoweringDice(stage: {
+  readonly damageSource: BattleCreatureState | undefined;
+  readonly target: BattleCreatureState;
+  readonly spellDamageByType: ReadonlyMap<DamageType, number>;
+  readonly damageRollHoleId: SourceDamageRollPenaltyRoll["damageRollHoleId"];
+  readonly sourceDamageRollPenaltyRoll:
+    | Extract<BattleFill, { readonly kind: "rolledDice" }>
+    | undefined;
+  readonly spellDamageReductionRolls: readonly Extract<
+    BattleFill,
+    { readonly kind: "rolledDice" }
+  >[];
+  readonly afterPenalty?: (
+    damageByType: ReadonlyMap<DamageType, number>,
+  ) => ReadonlyMap<DamageType, number>;
+  /** A later damage of the spell checks the dice this damage leaves. */
+  readonly laterDamageChecksTheRest?: true;
+}):
+  | (Extract<
+      ReturnType<typeof spellDamageReductionRollCheck>,
+      { readonly tag: "ok" }
+    > & {
+      readonly sourcePenaltyDamageByType: ReadonlyMap<DamageType, number>;
+    })
+  | Exclude<
+      ReturnType<typeof spellDamageReductionRollCheck>,
+      { readonly tag: "ok" }
+    > {
+  const sourcePenalty = applyAvailableSourceDamageRollPenalty(
+    stage.damageSource,
+    stage.spellDamageByType,
+    stage.damageRollHoleId,
+    stage.sourceDamageRollPenaltyRoll,
+  );
+  if (sourcePenalty.tag === "needsHoles") return sourcePenalty;
+  if (sourcePenalty.tag === "invalid")
+    return {
+      tag: "invalid",
+      message: damageRollAdjustmentRefusal(
+        sourcePenalty,
+        "Source damage roll penalty does not match an active source-side damage penalty.",
+      ),
+    };
+  const damageByType =
+    stage.afterPenalty?.(sourcePenalty.damageByType) ??
+    sourcePenalty.damageByType;
+  const ownRoll = spellDamageReductionRollForTarget(
+    stage.spellDamageReductionRolls,
+    stage.target,
+    damageByType,
+  );
+  const reduction = spellDamageReductionRollCheck(
+    stage.target,
+    damageByType,
+    stage.laterDamageChecksTheRest === true
+      ? [ownRoll].filter((roll) => roll !== undefined)
+      : stage.spellDamageReductionRolls,
+  );
+  return reduction.tag === "ok"
+    ? { ...reduction, sourcePenaltyDamageByType: sourcePenalty.damageByType }
+    : reduction;
 }

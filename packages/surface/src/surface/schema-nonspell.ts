@@ -5750,16 +5750,19 @@ type FiendishLegacyMechanicsCodec = Schema.Struct<
 export const FiendishLegacyMechanicsSchema: FiendishLegacyMechanicsCodec =
   Schema.Struct(fiendishLegacyMechanicsFields);
 
-const giantAncestryOptionSchema = <
+const giantAncestryTeleportOptionSchema = <
   const Id extends string,
   const DisplayName extends string,
+  const Teleport extends Schema.Top,
 >(
   id: Id,
   displayName: DisplayName,
+  teleport: Teleport,
 ) =>
   Schema.Struct({
     id: surfaceIdentity(Schema.Literal(id), "id"),
     displayName: surfaceIdentity(Schema.Literal(displayName), "displayName"),
+    teleport,
   });
 
 const giantAncestryAfterHitOptionSchema = <
@@ -5792,6 +5795,21 @@ const giantAncestryDamageTakenOptionSchema = <
     damageTaken,
   });
 
+const giantAncestryRetaliationOptionSchema = <
+  const Id extends string,
+  const DisplayName extends string,
+  const Retaliation extends Schema.Top,
+>(
+  id: Id,
+  displayName: DisplayName,
+  retaliation: Retaliation,
+) =>
+  Schema.Struct({
+    id: surfaceIdentity(Schema.Literal(id), "id"),
+    displayName: surfaceIdentity(Schema.Literal(displayName), "displayName"),
+    retaliation,
+  });
+
 /** "When you hit a target with an attack roll and deal damage to it". */
 const GIANT_ANCESTRY_AFTER_HIT_TRIGGER = Schema.Literal(
   "attack_roll_hit_dealing_damage",
@@ -5815,8 +5833,7 @@ const giantAncestryAfterHitDamageSchema = <
 /**
  * A species trait whose benefit is chosen when the species is chosen, with
  * Proficiency Bonus uses per Long Rest: Giant Ancestry (SRD 5.2.1
- * character-origins.md, Goliath). The benefits after a hit and Stone's
- * Endurance carry their effect; the others carry only their identity.
+ * character-origins.md, Goliath). Each benefit carries its effect.
  */
 const speciesAncestryBenefitChoiceMechanicsFields = codecFields({
   family: Schema.Literal("species_ancestry_benefit_choice"),
@@ -5828,7 +5845,17 @@ const speciesAncestryBenefitChoiceMechanicsFields = codecFields({
   }),
   resetCadence: Schema.Struct({ kind: Schema.Literal("long_rest") }),
   options: Schema.Tuple([
-    giantAncestryOptionSchema("clouds_jaunt", "Cloud's Jaunt"),
+    giantAncestryTeleportOptionSchema(
+      "clouds_jaunt",
+      "Cloud's Jaunt",
+      // "As a Bonus Action, you magically teleport up to 30 feet to an
+      // unoccupied space you can see."
+      Schema.Struct({
+        activation: Schema.Literal("bonus_action"),
+        rangeFeet: Schema.Literal(30),
+        destination: Schema.Literal("unoccupied_space_you_can_see"),
+      }),
+    ),
     giantAncestryAfterHitOptionSchema(
       "fires_burn",
       "Fire's Burn",
@@ -5879,7 +5906,19 @@ const speciesAncestryBenefitChoiceMechanicsFields = codecFields({
         }),
       }),
     ),
-    giantAncestryOptionSchema("storms_thunder", "Storm's Thunder"),
+    giantAncestryRetaliationOptionSchema(
+      "storms_thunder",
+      "Storm's Thunder",
+      // "When you take damage from a creature within 60 feet of you, you can
+      // take a Reaction to deal 1d8 Thunder damage to that creature."
+      Schema.Struct({
+        trigger: Schema.Literal(
+          "reaction_when_you_take_damage_from_a_creature",
+        ),
+        rangeFeet: Schema.Literal(60),
+        damage: giantAncestryAfterHitDamageSchema(8, "thunder"),
+      }),
+    ),
   ]),
 });
 type SpeciesAncestryBenefitChoiceMechanicsCodec = Schema.Struct<
@@ -6552,9 +6591,21 @@ function itemChargeSpellCastingIssues(
   return issues;
 }
 
+/** What the item gives for as long as its holder has it in hand. */
+const HeldItemPassiveSchema = Schema.Struct({
+  condition: Schema.Struct({ kind: Schema.Literal("holding_item") }),
+  grants: Schema.NonEmptyArray(
+    Schema.Struct({
+      kind: Schema.Literal("grant_resistance"),
+      damageType: DamageTypeSchema,
+    }),
+  ),
+});
+
 /** SRD 5.2.1 magic-items.md "Spells Cast from Items". */
 export const SpellcastingChargePoolMagicItemMechanicsSchema = Schema.Struct({
   family: Schema.Literal("spellcasting_charge_pool"),
+  passive: exactOptional(HeldItemPassiveSchema),
   pool: SharedItemChargePoolSchema,
   castings: Schema.NonEmptyArray(ItemChargeSpellCastingSchema),
 }).check(
@@ -6582,6 +6633,94 @@ export const SpellcastingChargePoolMagicItemMechanicsSchema = Schema.Struct({
     });
   }),
 );
+
+/** The damage types a charged item gives its holder Resistance to. */
+export function chargedItemHolderResistances(
+  mechanics:
+    | typeof SharedChargePoolMagicItemMechanicsSchema.Type
+    | typeof SpellcastingChargePoolMagicItemMechanicsSchema.Type,
+): readonly (typeof DamageTypeSchema.Type)[] {
+  return mechanics.family === "spellcasting_charge_pool"
+    ? (mechanics.passive?.grants ?? []).map(({ damageType }) => damageType)
+    : [];
+}
+
+/**
+ * A worn item whose charges its wearer throws, and which detonate together as
+ * a spell that nobody casts. The spell gives the area, its save and what the
+ * area does. The item gives the level, the save DC and how far it is thrown,
+ * and each charge after the first adds dice up to a maximum.
+ */
+export const ThrownSpellDetonationMagicItemMechanicsSchema = Schema.Struct({
+  family: Schema.Literal("thrown_spell_detonation"),
+  pool: Schema.Struct({
+    kind: SharedItemChargePoolSchema.fields.kind,
+    poolId: SharedItemChargePoolSchema.fields.poolId,
+    cap: SharedItemChargePoolSchema.fields.cap,
+    initialCount: ItemRolledDiceAmountSchema,
+  }),
+  activationCost: Schema.Struct({
+    kind: Schema.Literal("standard_action"),
+    action: Schema.Literal("magic"),
+  }),
+  condition: Schema.Struct({ kind: Schema.Literal("wearing_item") }),
+  throwRangeFeet: ItemChargeCountSchema,
+  detonation: Schema.Struct({
+    spellId: surfaceDependency(NonEmptyStringSchema, "spell-reference"),
+    castLevel: SpellSlotLevelSchema,
+    saveDc: ItemFixedSaveDcSchema,
+  }),
+  furtherCharges: Schema.Struct({
+    diceEach: ItemChargeCountSchema,
+    maximumDice: ItemChargeCountSchema,
+  }),
+});
+export type ThrownSpellDetonationMagicItemMechanics =
+  typeof ThrownSpellDetonationMagicItemMechanicsSchema.Type;
+
+/**
+ * A thrown magic weapon with two properties. A hit with it can deal another
+ * damage type. Once until the next dawn, a throw forgoes its attack roll: the
+ * weapon becomes a bolt in a Line between its thrower and the target, and is
+ * back in the thrower's hand afterwards.
+ */
+export const ThrownWeaponBoltMagicItemMechanicsSchema = Schema.Struct({
+  family: Schema.Literal("thrown_weapon_bolt"),
+  hitDamage: Schema.Struct({
+    kind: Schema.Literal("replace_damage_type"),
+    from: DamageTypeSchema,
+    to: DamageTypeSchema,
+    choice: Schema.Literal("wielder_may"),
+  }),
+  activationCost: Schema.Struct({ kind: Schema.Literal("replace_attack") }),
+  resource: Schema.Struct({
+    kind: Schema.Literal("use_count"),
+    cap: Schema.Struct({
+      kind: Schema.Literal("fixed"),
+      uses: Schema.Literal(1),
+    }),
+  }),
+  resetCadence: Schema.Struct({ kind: Schema.Literal("dawn") }),
+  bolt: Schema.Struct({
+    targetRangeFeet: ItemChargeCountSchema,
+    line: Schema.Struct({
+      between: Schema.Literal("thrower_and_target"),
+      widthFeet: ItemChargeCountSchema,
+    }),
+    save: Schema.Struct({ ability: AbilitySchema, dc: ItemFixedSaveDcSchema }),
+    damage: Schema.Struct({
+      damageType: DamageTypeSchema,
+      amount: Schema.Struct({
+        dice: ItemChargeCountSchema,
+        dieSize: DamageDieSizeSchema,
+      }),
+    }),
+    onSuccess: Schema.Struct({ kind: Schema.Literal("half_damage") }),
+  }),
+  afterward: Schema.Struct({ kind: Schema.Literal("returns_to_hand") }),
+});
+export type ThrownWeaponBoltMagicItemMechanics =
+  typeof ThrownWeaponBoltMagicItemMechanicsSchema.Type;
 
 // SRD 5.2.1 magic-items.md "Using a Potion": "Drinking a potion or
 // administering it to another creature requires a Bonus Action."
@@ -6624,10 +6763,19 @@ export const ConsumableEffectsMagicItemMechanicsSchema = Schema.Struct({
     Schema.Struct({
       ...ItemTimedDurationSchema.fields,
       earlyEnd: exactOptional(
-        Schema.Tuple([
-          Schema.Struct({ kind: Schema.Literal("target_makes_attack_roll") }),
-          Schema.Struct({ kind: Schema.Literal("target_deals_damage") }),
-          Schema.Struct({ kind: Schema.Literal("target_casts_spell") }),
+        Schema.Union([
+          Schema.Tuple([
+            Schema.Struct({ kind: Schema.Literal("target_makes_attack_roll") }),
+            Schema.Struct({ kind: Schema.Literal("target_deals_damage") }),
+            Schema.Struct({ kind: Schema.Literal("target_casts_spell") }),
+          ]),
+          // "or until you end the effect as a Bonus Action"
+          Schema.Tuple([
+            Schema.Struct({
+              kind: Schema.Literal("dismissed_by_target"),
+              action: Schema.Literal("bonus_action"),
+            }),
+          ]),
         ]),
       ),
     }),
@@ -6755,6 +6903,8 @@ const magicItemMechanicsMembers = codecMembers(
   CompositeMagicItemMechanicsSchema,
   SharedChargePoolMagicItemMechanicsSchema,
   SpellcastingChargePoolMagicItemMechanicsSchema,
+  ThrownSpellDetonationMagicItemMechanicsSchema,
+  ThrownWeaponBoltMagicItemMechanicsSchema,
   ConsumableHealingMagicItemMechanicsSchema,
   ConsumableEffectsMagicItemMechanicsSchema,
   ConsumableRestorationMagicItemMechanicsSchema,
@@ -7014,7 +7164,11 @@ export const ShieldTemplateRecordSchema: ShieldTemplateRecordCodec =
 const weaponTemplateRecordFields = codecFields({
   ...UnitMetadataSchema.fields,
   kind: Schema.Literal("weapon_template"),
-  template: Schema.Literals(["any_weapon_magic", "ammunition_magic"]),
+  template: Schema.Literals([
+    "any_weapon_magic",
+    "named_weapon_magic",
+    "ammunition_magic",
+  ]),
   ammunitionQuantity: exactOptional(
     Schema.Struct({
       kind: Schema.Literal("typically_found_or_sold"),
@@ -7032,6 +7186,10 @@ const weaponTemplateRecordFields = codecFields({
     }),
     Schema.Struct({
       kind: Schema.Literal("any_melee_weapon"),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("named_weapon"),
+      weaponId: surfaceDependency(NonEmptyStringSchema, "item-reference"),
     }),
     Schema.Struct({
       kind: Schema.Literal("ammunition"),

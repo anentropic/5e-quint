@@ -104,7 +104,10 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   pickUpWeaponToCarry: "action",
   changeWeaponAfterAttack: "weaponChange",
   consumeHeldPotion: "action",
+  endMistCloudFormWithBonusAction: "action",
   activateHeldItemCharge: "action",
+  throwWornItemCharges: "action",
+  throwWeaponAsBolt: "action",
   // The item rolls, not the creature.
   rollHeldItemDestruction: "neither",
   // Changing grip is neither a move nor an action (ASSUMPTIONS.md A65).
@@ -126,6 +129,7 @@ const TURN_PART_BY_RUNTIME_SUBJECT = {
   endAttachment: "neither",
   opportunityAttack: "neither",
   retaliationAttack: "neither",
+  retaliationDamage: "neither",
   persistentAreaSaveConditionSave: "neither",
   persistentAreaSaveConditionEscapeSave: "neither",
   persistentAreaSaveCompositeSave: "neither",

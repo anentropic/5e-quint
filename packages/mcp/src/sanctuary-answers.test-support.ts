@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { expect } from "vitest";
 import { createsCharacter } from "./character-over-tools.test-support.ts";
 import { attacksFrom } from "./damage-reaction-answers.test-support.ts";
+import { familiarTouchRequestOf } from "./familiar-touch-answers.test-support.ts";
 import type {
   Answer,
   Json,
@@ -101,6 +102,44 @@ export const newSpellTarget = (
     ],
   });
 };
+
+const TouchWardSchema = Schema.Struct({
+  replacementTargetKind: Schema.Literals(["attackRoll", "nonAttack"]),
+});
+
+/**
+ * The save fails, and the familiar delivers the Touch spell to this creature
+ * instead, with the facts that `facts` gives for the familiar's fact.
+ */
+export const newFamiliarTouchTarget = (
+  hole: unknown,
+  targetId: string,
+  facts: (touch: Json) => readonly Json[] = (touch) => [touch],
+): Json =>
+  failsWith({
+    kind: "newTarget",
+    replacementTargetKind:
+      Schema.decodeUnknownSync(TouchWardSchema)(hole).replacementTargetKind,
+    targetId,
+    spatialFacts: facts({ ...familiarTouchRequestOf(hole), targetId }),
+  });
+
+/**
+ * The save fails, and the familiar touches this creature instead. Reports what
+ * `reports` says.
+ */
+export const turnsTouchTo =
+  (
+    targetId: string,
+    reports: (hole: Json) => readonly Json[] = () => [],
+  ): Answer =>
+  (hole) =>
+    hole.kind === "targetingSaveInterdictionOutcome"
+      ? newFamiliarTouchTarget(hole, targetId, (touch) => [
+          touch,
+          ...reports(hole),
+        ])
+      : undefined;
 
 export const turnsSpellTo =
   (targetId: string, distanceFeet: number): Answer =>
@@ -255,6 +294,37 @@ export const createsSanctuaryCleric = (table: Table, name: string) =>
       "guiding_bolt",
     ],
   });
+
+/** Starts a battle of a Sanctuary Cleric ("cleric") and an Ogre ("ogre"). */
+export async function startsClericAndOgreBattle(
+  table: Table,
+  battleId: string,
+): Promise<void> {
+  const cleric = await createsSanctuaryCleric(table, "cleric");
+  const { refused, text } = await table.call("start_battle", {
+    battleId,
+    initiativeMode: "direct",
+    companionAdmissions: [],
+    initialCombatants: [
+      {
+        kind: "characterSession",
+        characterId: cleric,
+        combatantId: "cleric",
+        initiative: 20,
+        ammunitionStocks: [],
+      },
+      {
+        kind: "statBlock",
+        statBlockId: "stat_block_ogre",
+        combatantId: "ogre",
+        initiative: 10,
+        ammunitionStocks: [],
+        admissionSource: { kind: "encounterParticipant" },
+      },
+    ],
+  });
+  if (refused) throw new Error(text);
+}
 
 const ReadyHoleSchema = Schema.Struct({
   kind: Schema.Literal("readyDeclaration"),
